@@ -34,11 +34,11 @@
   const appendScript = (src, onerror, waitForLoad = false) => new Promise((resolve, reject) => {
     const script = document.createElement("script");
     script.src = src;
-    script.onload = resolve;
+    script.onload = () => resolve(true);
     script.onerror = () => {
       if (onerror) console[onerror[1] ? "error" : "info"](onerror[0]);
       if (waitForLoad) reject(new Error(onerror?.[0] || "Script unavailable"));
-      else resolve();
+      else resolve(false);
     };
     document.body.appendChild(script);
   });
@@ -64,14 +64,17 @@
       loadOptional("workspace-interactions.js?v=20261116-origin-reactive-1", "BA Labs: interactions réactives désactivées.");
       await appendScript("../i18n.js?v=20261126-bal-json-i18n-1", ["Le module de langues n’a pas pu être chargé. Rechargez la page.", true], true);
       await appendScript("../tracker.js?v=20261127-domain-inheritance-2", ["Le moteur de CultureOps n’a pas pu être chargé. Rechargez la page.", true], true);
+      let prerequisitesLoaded = true;
       for (const [file, message, critical] of config.modules || []) {
         if (domain === "agronomy" && file.startsWith("environmental-data")) {
-          await appendScript(`../${file}`, [message, critical], true);
+          prerequisitesLoaded = await appendScript(`../${file}`, [message, critical]);
         } else {
           loadOptional(file, message, critical);
         }
       }
-      for (const [file, message] of config.afterModules || []) loadOptional(file, message);
+      if (prerequisitesLoaded) {
+        for (const [file, message] of config.afterModules || []) loadOptional(file, message);
+      }
       loadOptional("bal-json-import.js?v=20261128-bal-json-schema-13", "La passerelle BAL-JSON n’a pas pu être chargée.");
     })
     .catch(error => {
