@@ -390,8 +390,8 @@ assert.ok(recordSchema.oneOf.some(ref => ref.$ref === measurementSchema.$id), "m
 assert.ok(recordSchema.oneOf.some(ref => ref.$ref === observationSchema.$id), "observation schema must be registered by id");
 assert.ok(measurementSchema.properties.data.required.includes("raw_value"), "measurement contract must require a flat data.raw_value");
 assert.ok(observationSchema.properties.data.required.includes("value_text"), "observation contract must require a flat data.value_text");
-assert.match(source, /raw_value:\s*"number/, "copyable prompt contract must match the flat measurement payload");
-assert.match(source, /value_text:\s*"description factuelle/, "copyable prompt contract must match the flat observation payload");
+assert.match(source, /"measurementData"[\s\S]*"raw_value"[\s\S]*"raw_unit_code"/, "copyable JSON Schema must define the flat measurement payload");
+assert.match(source, /"observationData"[\s\S]*"value_text"[\s\S]*"observed_at"/, "copyable JSON Schema must define the flat observation payload");
 assert.match(tracker, /BA_LABS_GET_BAL_JSON_CONTEXT/, "tracker must expose only the active tenant BAL-JSON context catalogue");
 assert.match(tracker, /workspaceMeasurementVariables\(measurementVariables, domain\)/, "BAL-JSON context must expose only variables enabled for the active workspace");
 assert.match(source, /contextCatalogue/, "copyable prompt must include the live CultureOps context catalogue");
