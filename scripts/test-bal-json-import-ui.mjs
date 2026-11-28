@@ -93,6 +93,8 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
   assert.equal(h.clipboard.text, "", "prompt must not be generated from an unauthenticated or empty catalogue");
   assert.equal(h.elements.get("balJsonImportStatus").dataset.state, "error");
   assert.match(h.elements.get("balJsonImportStatus").textContent, /Organisation active non vérifiée/i);
+  await h.elements.get("balJsonDownloadPromptButton").click();
+  assert.equal(h.elements.get("balJsonImportStatus").dataset.state, "error", "download must enforce the same live-catalogue guard");
 }
 
 {
