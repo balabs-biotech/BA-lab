@@ -126,6 +126,15 @@
       ? window.BA_LABS_GET_ORGANIZATION_ID() : null;
   }
   function isObject(value) { return !!value && typeof value === "object" && !Array.isArray(value); }
+  function assertAllowedKeys(value, allowed, label) {
+    const unexpected = Object.keys(value).find(key => !allowed.has(key));
+    if (unexpected) throw new Error(label + " contient un champ non reconnu par BAL-JSON v1 : " + unexpected + ".");
+  }
+  function isDateTime(value) {
+    return typeof value === "string" &&
+      /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:Z|[+-]\\d{2}:\\d{2})$/.test(value) &&
+      !Number.isNaN(Date.parse(value));
+  }
   function uuid(value) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || "")); }
   function fail(message) { approvedRecord = null; approvedOrganization = null; importButton.disabled = true; status.textContent = message; status.dataset.state = "error"; }
 
@@ -141,12 +150,23 @@
   function validate(record) {
     const org = currentOrganization();
     if (!org || !uuid(org)) throw new Error("Connectez-vous à CultureOps : organisation active introuvable.");
+    assertAllowedKeys(record, new Set(["contract", "contract_version", "record_type", "record_id", "organization_id", "created_at", "data", "provenance", "extensions"]), "Le record");
     if (record.contract !== "BA-LABS/JSON" || record.contract_version !== "1.0.0") throw new Error("Contrat incompatible : utilisez BA-LABS/JSON version 1.0.0.");
     if (!uuid(record.record_id)) throw new Error("record_id doit être un UUID valide.");
     if (!uuid(record.organization_id) || record.organization_id !== org) throw new Error("Le JSON ne correspond pas à l’organisation actuellement connectée.");
     if (!["measurement", "observation"].includes(record.record_type)) throw new Error("record_type doit être measurement ou observation.");
-    if (!record.created_at || Number.isNaN(Date.parse(record.created_at))) throw new Error("created_at doit être une date ISO-8601 valide.");
+    if (!isDateTime(record.created_at)) throw new Error("created_at doit être une date ISO-8601 avec fuseau horaire.");
     if (!isObject(record.data) || !isObject(record.data.context)) throw new Error("data et data.context sont obligatoires.");
+    const dataKeys = new Set(["variable_code", "context", "method", "instrument", "metadata", "quality_state",
+      ...(record.record_type === "measurement" ? ["raw_value", "raw_unit_code", "normalized_value", "normalized_unit_code", "measured_at"] : ["value_text", "observed_at"])]);
+    assertAllowedKeys(record.data, dataKeys, "data");
+    if (!isObject(record.provenance)) throw new Error("provenance doit être un objet.");
+    assertAllowedKeys(record.provenance, new Set(["source", "model", "review_status"]), "provenance");
+    if (record.extensions !== undefined && !isObject(record.extensions)) throw new Error("extensions doit être un objet.");
+    if (record.data.metadata !== undefined && !isObject(record.data.metadata)) throw new Error("data.metadata doit être un objet.");
+    if (record.data.quality_state !== undefined && record.data.quality_state !== "raw") throw new Error("quality_state doit rester raw à l’import.");
+    if (record.data.method !== undefined && (typeof record.data.method !== "string" || record.data.method.length > 500)) throw new Error("method doit être un texte de 500 caractères maximum.");
+    if (record.data.instrument !== undefined && (typeof record.data.instrument !== "string" || record.data.instrument.length > 200)) throw new Error("instrument doit être un texte de 200 caractères maximum.");
     const liveContext = typeof window.BA_LABS_GET_BAL_JSON_CONTEXT === "function"
       ? window.BA_LABS_GET_BAL_JSON_CONTEXT() : null;
     if (!isObject(liveContext) || liveContext.organization_id !== org || liveContext.workspace !== domain) {
@@ -190,10 +210,12 @@
     if (record.provenance.model !== undefined && (typeof record.provenance.model !== "string" || record.provenance.model.length > 120)) throw new Error("provenance.model doit être un texte de 120 caractères maximum.");
     if (record.record_type === "measurement") {
       if (typeof record.data.raw_value !== "number" || !Number.isFinite(record.data.raw_value)) throw new Error("raw_value doit être un nombre fini.");
-      if (!record.data.raw_unit_code || !record.data.measured_at || Number.isNaN(Date.parse(record.data.measured_at))) throw new Error("raw_unit_code et measured_at sont obligatoires.");
+      if (!record.data.raw_unit_code || !isDateTime(record.data.measured_at)) throw new Error("raw_unit_code et measured_at au format ISO-8601 avec fuseau horaire sont obligatoires.");
+      if (record.data.normalized_value !== undefined && (typeof record.data.normalized_value !== "number" || !Number.isFinite(record.data.normalized_value))) throw new Error("normalized_value doit être un nombre fini.");
+      if (record.data.normalized_unit_code !== undefined && (typeof record.data.normalized_unit_code !== "string" || record.data.normalized_unit_code.length < 1 || record.data.normalized_unit_code.length > 40)) throw new Error("normalized_unit_code doit être un code unité de 1 à 40 caractères.");
     } else {
       if (typeof record.data.value_text !== "string" || !record.data.value_text.trim()) throw new Error("value_text doit contenir une observation factuelle.");
-      if (!record.data.observed_at || Number.isNaN(Date.parse(record.data.observed_at))) throw new Error("observed_at doit être une date ISO-8601 valide.");
+      if (!isDateTime(record.data.observed_at)) throw new Error("observed_at doit être une date ISO-8601 avec fuseau horaire.");
     }
     return org;
   }
