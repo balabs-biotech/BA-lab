@@ -164,15 +164,32 @@
   }
 
   function buildPrompt() {
-    const liveContext = typeof window.BA_LABS_GET_BAL_JSON_CONTEXT === "function"
-      ? window.BA_LABS_GET_BAL_JSON_CONTEXT()
-      : { organization_id: currentOrganization(), workspace: domain, targets: [], variables: [], units: [] };
+    if (typeof window.BA_LABS_GET_BAL_JSON_CONTEXT !== "function") {
+      throw new Error("Catalogue CultureOps indisponible. Connectez-vous puis rechargez l’espace.");
+    }
+    const liveContext = window.BA_LABS_GET_BAL_JSON_CONTEXT();
+    const activeOrganization = currentOrganization();
+    if (!isObject(liveContext) || !uuid(activeOrganization) || liveContext.organization_id !== activeOrganization) {
+      throw new Error("Organisation active non vérifiée. Connectez-vous à CultureOps puis réessayez.");
+    }
+    if (liveContext.workspace !== domain) {
+      throw new Error("L’espace actif a changé. Rechargez CultureOps avant de générer le prompt.");
+    }
+    if (!Array.isArray(liveContext.targets) || liveContext.targets.length === 0) {
+      throw new Error("Aucune cible biologique chargée dans cet espace. Actualisez les données avant de générer le prompt.");
+    }
+    if (!Array.isArray(liveContext.variables) || liveContext.variables.length === 0) {
+      throw new Error("Aucune variable autorisée n’est chargée pour cet espace. Actualisez les données avant de générer le prompt.");
+    }
+    if (!Array.isArray(liveContext.units) || liveContext.units.length === 0) {
+      throw new Error("Aucune unité de mesure n’est chargée. Actualisez les données avant de générer le prompt.");
+    }
     const contextCatalogue = JSON.stringify({
-      organization_id: liveContext.organization_id || currentOrganization(),
-      workspace: liveContext.workspace || domain,
-      targets: Array.isArray(liveContext.targets) ? liveContext.targets : [],
-      variables: Array.isArray(liveContext.variables) ? liveContext.variables : [],
-      units: Array.isArray(liveContext.units) ? liveContext.units : []
+      organization_id: activeOrganization,
+      workspace: domain,
+      targets: liveContext.targets,
+      variables: liveContext.variables,
+      units: liveContext.units
     }, null, 2);
     const workspace = domain === "mycology"
       ? "MYCOLOGY — souches, lignées, générations, morphologie, repiquages, incubation et fructification"
@@ -248,11 +265,16 @@ Demande maintenant les informations manquantes, puis produis l'objet BAL-JSON.`;
     catch (error) { status.textContent = error.message; status.dataset.state = "error"; }
   });
   downloadButton.addEventListener("click", () => {
-    const blob = new Blob([buildPrompt()], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob); const link = document.createElement("a");
-    link.href = url; link.download = "BA-Labs-CultureOps-prompt-BAL-JSON.md";
-    document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
-    status.textContent = "Prompt téléchargé au format Markdown."; status.dataset.state = "success";
+    try {
+      const blob = new Blob([buildPrompt()], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob); const link = document.createElement("a");
+      link.href = url; link.download = "BA-Labs-CultureOps-prompt-BAL-JSON.md";
+      document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+      status.textContent = "Prompt téléchargé au format Markdown."; status.dataset.state = "success";
+    } catch (error) {
+      status.textContent = error.message || "Prompt indisponible.";
+      status.dataset.state = "error";
+    }
   });
   schemaButton.addEventListener("click", async () => {
     try { await copyText(JSON.stringify(schema, null, 2)); status.textContent = "Contrat BAL-JSON copié."; status.dataset.state = "success"; }
