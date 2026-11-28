@@ -147,11 +147,38 @@
     if (!["measurement", "observation"].includes(record.record_type)) throw new Error("record_type doit être measurement ou observation.");
     if (!record.created_at || Number.isNaN(Date.parse(record.created_at))) throw new Error("created_at doit être une date ISO-8601 valide.");
     if (!isObject(record.data) || !isObject(record.data.context)) throw new Error("data et data.context sont obligatoires.");
+    const liveContext = typeof window.BA_LABS_GET_BAL_JSON_CONTEXT === "function"
+      ? window.BA_LABS_GET_BAL_JSON_CONTEXT() : null;
+    if (!isObject(liveContext) || liveContext.organization_id !== org || liveContext.workspace !== domain) {
+      throw new Error("Le catalogue de l’espace actif n’est pas vérifié. Rechargez CultureOps.");
+    }
+    if (!Array.isArray(liveContext.targets) || !Array.isArray(liveContext.variables) || !Array.isArray(liveContext.units)) {
+      throw new Error("Le catalogue de l’espace actif est incomplet. Actualisez les données.");
+    }
     const context = record.data.context;
     if (![context.culture_id, context.plant_culture_id, context.batch_id].some(uuid)) throw new Error("Ajoutez un culture_id, plant_culture_id ou batch_id valide dans data.context.");
     if (uuid(context.culture_id) && uuid(context.plant_culture_id)) throw new Error("Choisissez un seul ancrage biologique : culture ou culture végétale.");
     if (uuid(context.plant_culture_id) && uuid(context.batch_id)) throw new Error("Un lot ne peut pas être combiné avec une culture végétale dans BAL-JSON v1.");
+    const targetExists = (id, type) => liveContext.targets.some(target => target.id === id && (!type || target.type === type));
+    if (uuid(context.culture_id) && !targetExists(context.culture_id, "culture")) throw new Error("La culture indiquée ne figure pas dans le catalogue de cet espace.");
+    if (uuid(context.plant_culture_id) && !targetExists(context.plant_culture_id, "plant_culture")) throw new Error("La culture végétale indiquée ne figure pas dans le catalogue de cet espace.");
+    if (uuid(context.batch_id)) {
+      const batch = liveContext.targets.find(target => target.id === context.batch_id && target.type === "batch");
+      if (!batch) throw new Error("Le lot indiqué ne figure pas dans le catalogue de cet espace.");
+      if (uuid(context.culture_id) && batch.culture_id && batch.culture_id !== context.culture_id) {
+        throw new Error("Le lot et la culture indiqués ne correspondent pas dans le catalogue.");
+      }
+    }
     if (!/^[a-z0-9][a-z0-9_]{1,79}$/i.test(String(record.data.variable_code || ""))) throw new Error("variable_code est obligatoire et doit être un code, pas un libellé.");
+    const variable = liveContext.variables.find(item => item.code === record.data.variable_code);
+    if (!variable) throw new Error("Cette variable n’est pas autorisée dans l’espace actif.");
+    if (record.record_type === "measurement") {
+      const unitCodes = [record.data.raw_unit_code, record.data.normalized_unit_code].filter(Boolean);
+      for (const code of unitCodes) {
+        const unit = liveContext.units.find(item => item.code === code);
+        if (!unit || unit.dimension !== variable.dimension) throw new Error("L’unité indiquée est absente du catalogue ou incompatible avec la dimension de la variable.");
+      }
+    }
     if (!isObject(record.provenance) || record.provenance.review_status !== "unreviewed") throw new Error("provenance.review_status doit rester unreviewed : l’IA ne peut pas valider une observation.");
     if (record.record_type === "measurement") {
       if (typeof record.data.raw_value !== "number" || !Number.isFinite(record.data.raw_value)) throw new Error("raw_value doit être un nombre fini.");
