@@ -10,6 +10,7 @@ const mycology = fs.readFileSync("batch-tracker/styles/mycology-workspace.css", 
 const mycologyEntry = fs.readFileSync("batch-tracker/mycology/index.html", "utf8");
 const greenTechEntry = fs.readFileSync("batch-tracker/green-tech/index.html", "utf8");
 const laboratoryEntry = fs.readFileSync("batch-tracker/laboratory/index.html", "utf8");
+const workspaceLoader = fs.readFileSync("batch-tracker/workspace-loader.js", "utf8");
 
 assert.ok(html.includes('class="app-hero"'), "Each sector must retain the shared workspace header");
 assert.ok(!html.includes('id="ba-particle-field"'), "The obsolete global particle layer must be removed from the shared workspace markup");
@@ -38,9 +39,9 @@ assert.ok(lineage.includes('data-graph-zoom="fit"'), "PixiJS lineage graph must 
 assert.ok(lineage.includes("window.addEventListener(\"pointermove\""), "PixiJS lineage graph must support pointer panning without capturing node taps");
 assert.ok(lineage.includes("graph.width * zoom"), "PixiJS zoom must expand the scrollable canvas surface");
 assert.ok(mycology.includes(".lineage-graph-toolbar"), "Mycology must style the PixiJS controls");
-assert.ok(mycologyEntry.includes("20261117-pixi-graph-controls-159"), "Mycology must load the upgraded PixiJS runtime");
-assert.ok(greenTechEntry.includes("20261117-sector-interaction-160"), "GreenTech must load the interactive sector particle runtime");
-assert.ok(laboratoryEntry.includes("20261117-sector-interaction-160"), "Laboratory must load the interactive sector particle runtime");
+assert.ok(workspaceLoader.includes("mycology-lineage-visuals.js?v=20261117-pixi-graph-controls-159"), "Mycology must load the upgraded PixiJS runtime");
+assert.ok(workspaceLoader.includes("workspace-visuals.js?v=20261117-sector-interaction-160"), "GreenTech must load the interactive sector particle runtime");
+assert.ok(workspaceLoader.includes("workspace-visuals.js?v=20261117-sector-interaction-160"), "Laboratory must load the interactive sector particle runtime");
 
 const laboratoryProcess = fs.readFileSync("batch-tracker/laboratory-process-visuals.js", "utf8");
 const laboratoryStyles = fs.readFileSync("batch-tracker/styles/laboratory-process-map.css", "utf8");
@@ -51,7 +52,7 @@ assert.ok(laboratoryProcess.includes("next.stop()"), "Laboratory process map mus
 assert.ok(laboratoryProcess.includes("observer.disconnect()"), "Laboratory process map must release its observer on page exit");
 assert.ok(laboratoryProcess.includes("La liste détaillée des étapes reste accessible"), "Laboratory process map must retain a semantic fallback");
 assert.ok(laboratoryStyles.includes(".lab-process-map-stage"), "Laboratory process map must have a bounded scrollable stage");
-assert.ok(laboratoryEntry.includes("20261117-lab-process-map-161"), "Laboratory must load the new process map runtime");
+assert.ok(workspaceLoader.includes("laboratory-process-visuals.js?v=20261117-lab-process-map-161"), "Laboratory must load the new process map runtime");
 
 console.log("✓ CultureOps sector-specific visual runtime contract");
 
@@ -65,7 +66,7 @@ assert.ok(greenClimate.includes("resizeObserver.disconnect()"), "GreenTech visua
 assert.ok(greenClimate.includes("plot.replaceChildren()") && !greenClimate.includes("charts.replaceChildren()"), "GreenTech visualization must leave the native NASA POWER chart cards intact");
 assert.ok(greenClimateStyles.includes(".greentech-climate-signature"), "GreenTech climate signature must have its own visual system");
 assert.ok(greenClimateStyles.includes("greentech-climate-values"), "GreenTech visual summary must expose accessible textual values");
-assert.ok(greenTechEntry.includes("20261117-climate-signature-162"), "GreenTech must load the climate signature runtime");
+assert.ok(workspaceLoader.includes("greentech-climate-signature.js?v=20261117-climate-signature-162"), "GreenTech must load the climate signature runtime");
 
 const mycologyActivity = fs.readFileSync("batch-tracker/mycology-activity-timeline.js", "utf8");
 const mycologyActivityStyles = fs.readFileSync("batch-tracker/styles/mycology-activity-timeline.css", "utf8");
@@ -77,4 +78,4 @@ assert.ok(mycologyActivity.includes("resizeObserver?.disconnect()"), "Mycology t
 assert.ok(mycologyActivity.includes("if (!shell.isConnected) target.prepend(shell)"), "Mycology timeline must survive culture selection replacing the history container contents");
 assert.ok(mycologyActivity.includes("L’historique détaillé reste accessible"), "Mycology timeline must preserve its text fallback");
 assert.ok(mycologyActivityStyles.includes(".mycology-activity-stage"), "Mycology timeline must provide a bounded scrollable visualization");
-assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology must load the activity timeline runtime");
+assert.ok(workspaceLoader.includes("mycology-activity-timeline.js?v=20261117-mycology-activity-163"), "Mycology must load the activity timeline runtime");
