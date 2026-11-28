@@ -174,7 +174,8 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
     makeRecord({ extensions: [] }),
     makeRecord({ data: { ...makeRecord().data, metadata: [] } }),
     makeRecord({ data: { ...makeRecord().data, quality_state: "reviewed" } }),
-    makeRecord({ data: { ...makeRecord().data, measured_at: "2026-11-11 09:59" } })
+    makeRecord({ data: { ...makeRecord().data, measured_at: "2026-11-11 09:59" } }),
+    makeRecord({ record_type: "observation", data: { variable_code: "temperature", value_text: "x".repeat(10001), observed_at: "2026-11-11T09:59:00.000Z", context: { culture_id: "b0b0b0b0-0000-4000-8000-000000000001" } } })
   ];
   for (const record of invalidRecords) {
     const h = harness();
