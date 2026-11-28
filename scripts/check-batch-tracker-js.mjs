@@ -108,6 +108,7 @@ console.log("✓ Batch types align with QC template keys; planned and harvested 
 
 if(engine.includes("const BATCH_STAGES = ["))throw new Error("Unused universal batch stage list has returned");
 if(!engine.includes("const BATCH_STAGES_BY_TYPE = {")||!engine.includes("function getBatchStages(batchType)"))throw new Error("Batch-specific stage sequences are missing");
+if(engine.includes("const BATCH_STAGES = ["))throw new Error("Unused universal batch stage list must not return; stage sequences are type-specific");
 for(const type of ["CULTURE","TRICHODERMA","PLEUROTUS_SPAWN","MUSHROOM_PRODUCT","BIOSTIMULANT","FORMULATION"]){
  if(!engine.includes(type+": ["))throw new Error("Batch-specific stage sequence missing: "+type);
 }
