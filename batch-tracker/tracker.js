@@ -202,19 +202,6 @@ function clearAuthenticatedWorkspaceState() {
    ETAPES STANDARD DU BATCH
    ============================================================ */
 
-const BATCH_STAGES = [
-  "preparation",
-  "sterilization",
-  "inoculation",
-  "incubation",
-  "cultivation",
-  "harvest",
-  "formulation",
-  "packaging",
-  "qc",
-  "release"
-];
-
 const BATCH_STAGES_BY_TYPE = {
   CULTURE: ["preparation", "sterilization", "inoculation", "incubation", "cultivation", "qc", "release"],
   TRICHODERMA: ["preparation", "sterilization", "inoculation", "incubation", "cultivation", "formulation", "packaging", "qc", "release"],
