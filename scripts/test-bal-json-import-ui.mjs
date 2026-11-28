@@ -159,7 +159,10 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
   const invalidRecords = [
     makeRecord({ data: { variable_code: "unknown_variable", raw_value: 24, raw_unit_code: "degC", measured_at: "2026-11-11T09:59:00.000Z", context: { culture_id: "b0b0b0b0-0000-4000-8000-000000000001" } } }),
     makeRecord({ data: { variable_code: "temperature", raw_value: 24, raw_unit_code: "unknown_unit", measured_at: "2026-11-11T09:59:00.000Z", context: { culture_id: "b0b0b0b0-0000-4000-8000-000000000001" } } }),
-    makeRecord({ data: { variable_code: "temperature", raw_value: 24, raw_unit_code: "degC", measured_at: "2026-11-11T09:59:00.000Z", context: { culture_id: "c0c0c0c0-0000-4000-8000-000000000001" } } })
+    makeRecord({ data: { variable_code: "temperature", raw_value: 24, raw_unit_code: "degC", measured_at: "2026-11-11T09:59:00.000Z", context: { culture_id: "c0c0c0c0-0000-4000-8000-000000000001" } } }),
+    makeRecord({ data: { variable_code: "temperature", raw_value: 24, raw_unit_code: "degC", measured_at: "2026-11-11T09:59:00.000Z", context: { culture_id: "b0b0b0b0-0000-4000-8000-000000000001", batch_id: "not-a-uuid" } } }),
+    makeRecord({ data: { variable_code: "temperature", raw_value: 24, raw_unit_code: "degC", measured_at: "2026-11-11T09:59:00.000Z", context: { culture_id: "b0b0b0b0-0000-4000-8000-000000000001", arbitrary: "unexpected" } } }),
+    makeRecord({ provenance: { source: "human", review_status: "unreviewed" } })
   ];
   for (const record of invalidRecords) {
     const h = harness();
