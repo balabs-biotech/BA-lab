@@ -34,7 +34,7 @@ const checks = [
   ["calculates agronomic coverage against calendar days, including missing days", /windowStart=Math\.max\(firstDay,lastDay-6\*86400000\)[\s\S]*?windowObservations/],
  ];
 assert.doesNotMatch(entry, /smart-entry\.js/, "Green Tech must not load the biological smart-entry adapter");
-assert.match(loader, /loadScript\("\.\.\/environmental-data\.js[\s\S]*?greentech-climate-signature\.js/, "loads environmental data before the dependent climate visualization");
+assert.ok(loader.includes("environmental-data.js?v=20261027-sentinel-fallback-fix-1") && loader.indexOf("environmental-data.js?v=20261027-sentinel-fallback-fix-1") < loader.indexOf("greentech-climate-signature.js?v=20261117-climate-signature-162"), "loads environmental data before the dependent climate visualization");
 assert.match(loader, /environmental-data\.js\?v=20261027-sentinel-fallback-fix-1/, "uses a cache-busted environmental module path");
 assert.match(loader, /i18n\.js\?v=[^"]+/, "uses a cache-busted localization module path");
 assert.match(i18n, /Lecture agronomique/, "contains localized agronomic synthesis labels");
