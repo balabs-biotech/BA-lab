@@ -4,14 +4,16 @@ import vm from "node:vm";
 
 const source = fs.readFileSync("batch-tracker/bal-json-import.js", "utf8");
 const workspace = fs.readFileSync("batch-tracker/workspace.html", "utf8");
+const workspaceLoader = fs.readFileSync("batch-tracker/workspace-loader.js", "utf8");
 const edgeFunction = fs.readFileSync("supabase/functions/bal-json-ingest/index.ts", "utf8");
 const atomicMigration = fs.readFileSync("supabase/migrations/20261111160000_add_bal_json_atomic_ingestion.sql", "utf8");
 const tracker = fs.readFileSync("batch-tracker/tracker.js", "utf8");
 for (const page of ["batch-tracker/green-tech/index.html", "batch-tracker/mycology/index.html", "batch-tracker/laboratory/index.html"]) {
   const html = fs.readFileSync(page, "utf8");
-  assert.match(html, /bal-json-import\.js/, page + " must load the BAL-JSON client");
-  assert.match(html, /20261128-bal-json-schema-13/, page + " must invalidate cached workspace assets after the BAL-JSON catalogue update");
+  assert.match(html, /workspace-loader\.js/, page + " must use the shared workspace loader");
+  assert.match(html, /data-domain=/, page + " must fix its workspace domain at entry");
 }
+assert.match(workspaceLoader, /bal-json-import\.js\?v=20261128-bal-json-schema-13/, "shared loader must load the versioned BAL-JSON client");
 for (const id of ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus","legacyDomainAdminPanel","legacyDomainTarget","legacyDomainValue","legacyDomainReason","legacyDomainClassifyButton","legacyDomainAdminStatus"]) {
   assert.match(workspace, new RegExp('id="' + id + '"'), "workspace is missing " + id);
 }
