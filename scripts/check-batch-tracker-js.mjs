@@ -3,6 +3,7 @@ import vm from "node:vm";
 const root=fs.readFileSync("index.html","utf8");
 const engine=fs.readFileSync("batch-tracker/tracker.js","utf8");
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
+const loader=fs.readFileSync("batch-tracker/workspace-loader.js","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
 if (engine.includes("window.BALabsDomainEngine.filterMeasurementVariables")) throw new Error("Tracker calls the domain engine without loading that dependency");
 if(!engine.includes('/invalid refresh token|refresh token not found/i')||!engine.includes('auth.signOut({ scope: "local" })')||!engine.includes("La session enregistrée sur cet appareil n’est plus valide"))throw new Error("Invalid local refresh-token recovery is missing");
@@ -13,10 +14,22 @@ const routes=[
 ];
 for(const r of routes){
  const html=fs.readFileSync(r.file,"utf8");
- if(!html.includes(`window.BA_LABS_DOMAIN = "${r.domain}"`))throw new Error("Wrong domain: "+r.file);
- if(!/fetch\("\.\.\/workspace\.html(?:\?v=[^"]*)?"\)/.test(html)||!/script\.src = "\.\.\/tracker\.js(?:\?v=[^"]*)?"/.test(html))throw new Error("Shared engine missing: "+r.file);
+ if(!html.includes(`data-domain="${r.domain}"`))throw new Error("Wrong domain: "+r.file);
+ if(!html.includes('../workspace-loader.js')||html.includes('fetch("../workspace.html')||html.includes('tracker.js?v='))throw new Error("Workspace entry must use the shared loader only: "+r.file);
  if(!root.includes(`href="${r.url}"`))throw new Error("Root link missing: "+r.url);
 }
+for(const required of [
+  'const domain = document.body.dataset.domain;',
+  'window.BA_LABS_DOMAIN = domain;',
+  'fetch("../workspace.html',
+  'loadScript("../tracker.js',
+  'domainModules[domain]',
+  'environmental-data.js',
+  'greentech-climate-signature.js',
+  'mycology-lineage-visuals.js',
+  'laboratory-process-visuals.js',
+  'bal-json-import.js'
+]) if(!loader.includes(required)) throw new Error("Shared workspace loader is missing required boot behavior: "+required);
 if(template.includes('class="domain-switcher"'))throw new Error("Switcher remains inside workspace");
 if(!engine.includes("const modulesByDomain")||!engine.includes('domain !== "laboratory"'))throw new Error("Domain module scope missing");
 if(!/if \(document\.body\.dataset\.domain === "agronomy"\) \{[\s\S]*?await loadPlantCultures\(\);[\s\S]*?\}/.test(engine))throw new Error("Non-agronomy workspaces must not depend on plant registry loading during authentication");
