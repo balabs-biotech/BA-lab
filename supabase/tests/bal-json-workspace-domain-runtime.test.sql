@@ -165,6 +165,8 @@ begin
   if v_result is distinct from 'mycology' then raise exception 'FAIL: legacy culture did not inherit audited material classification'; end if;
 
   if public.is_bal_json_variable_allowed('mycology','cfu') is not true
+     or public.is_bal_json_variable_allowed('mycology','colony_count') is not true
+     or public.is_bal_json_variable_allowed('mycology','dry_biomass') is not true
      or public.is_bal_json_variable_allowed('mycology','root_length') is not false
      or public.is_bal_json_variable_allowed('agronomy','root_length') is not true
      or public.is_bal_json_variable_allowed('agronomy','cfu') is not false then
