@@ -15,6 +15,7 @@ for (const page of ["batch-tracker/green-tech/index.html", "batch-tracker/mycolo
 for (const id of ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus","legacyDomainAdminPanel","legacyDomainTarget","legacyDomainValue","legacyDomainReason","legacyDomainClassifyButton","legacyDomainAdminStatus"]) {
   assert.match(workspace, new RegExp('id="' + id + '"'), "workspace is missing " + id);
 }
+assert.match(workspace, /Copier le schéma JSON Schema/, "schema button must identify the copied artifact as a JSON Schema");
 assert.match(tracker, /window\.BA_LABS_IMPORT_BAL_JSON\s*=\s*\(record\)\s*=>\s*supabaseClient\.functions\.invoke/, "tracker must expose only the authenticated BAL-JSON import operation");
 assert.doesNotMatch(tracker, /window\.BA_LABS_SUPABASE_CLIENT/, "tracker must not expose the whole Supabase client to the bridge");
 assert.match(tracker, /window\.BA_LABS_GET_ORGANIZATION_ID\s*=\s*\(\)\s*=>\s*organizationId/, "tracker must expose the active organization getter");
@@ -89,6 +90,19 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
   const navigator = { clipboard: { async writeText(value) { clipboard.text = value; } } };
   vm.runInNewContext(source, { document, window, navigator, console, JSON, String, RegExp, Promise, TextEncoder }, { filename: "batch-tracker/bal-json-import.js" });
   return { elements, calls, clipboard, get refreshCalls() { return refreshCalls; } };
+}
+
+{
+  const schemaHarness = harness();
+  await schemaHarness.elements.get("balJsonCopySchemaButton").click();
+  const copiedSchema = JSON.parse(schemaHarness.clipboard.text);
+  assert.equal(copiedSchema.$schema, "https://json-schema.org/draft/2020-12/schema");
+  assert.equal(copiedSchema.oneOf.length, 2, "copied JSON Schema must cover measurement and observation");
+  assert.ok(copiedSchema.$defs.measurementData.required.includes("raw_value"));
+  assert.ok(copiedSchema.$defs.observationData.required.includes("value_text"));
+  assert.ok(copiedSchema.$defs.context.not, "copied JSON Schema must reject conflicting biological anchors");
+  assert.equal(copiedSchema.oneOf[0].properties.data.$ref, "#/$defs/measurementData");
+  assert.equal(copiedSchema.oneOf[1].properties.data.$ref, "#/$defs/observationData");
 }
 
 {
