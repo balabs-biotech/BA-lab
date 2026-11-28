@@ -85,6 +85,11 @@ begin
      where m.organization_id = p_organization_id and m.id = p_target_id;
     if not found then raise exception 'material_not_found_or_access_denied'; end if;
 
+    -- Use the same parent lock as culture classification to serialize both paths.
+    perform 1 from public.materials m
+     where m.organization_id = p_organization_id and m.id = p_target_id
+     for update;
+
     select exists (
       select 1
         from public.cultures c
