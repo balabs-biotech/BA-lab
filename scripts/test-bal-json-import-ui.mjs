@@ -78,8 +78,7 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
       workspace: domain,
       targets: [{ type: domain === "agronomy" ? "plant_culture" : "culture", id: "b0b0b0b0-0000-4000-8000-000000000001", code: "TARGET-001", label: "Cible de test" }],
       variables: [
-        { code: "temperature", label: "Température", dimension: "temperature", canonical_unit_code: "degC" },
-        ...(domain === "agronomy" ? [{ code: "plant_height", label: "Hauteur de plante", dimension: "length", canonical_unit_code: "cm" }] : [])
+        { code: "temperature", label: "Température", dimension: "temperature", canonical_unit_code: "degC" }
       ],
       units: [{ code: "degC", label: "°C", dimension: "temperature" }]
     }),
@@ -250,8 +249,8 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
   const record = makeRecord({
     record_type: "observation",
     data: {
-      variable_code: "plant_height",
-      value_text: "Deux nouvelles feuilles observées.",
+      variable_code: "temperature",
+      value_text: "Température foliaire estimée visuellement : 23 °C.",
       observed_at: "2026-11-11T10:00:00.000Z",
       context: { plant_culture_id: "b0b0b0b0-0000-4000-8000-000000000001" }
     }
