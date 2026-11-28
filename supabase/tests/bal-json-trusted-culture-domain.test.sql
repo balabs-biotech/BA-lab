@@ -106,8 +106,16 @@ begin
   if v_created->>'domain' <> 'mycology' then
     raise exception 'FAIL: creation RPC trusted client domain instead of parent';
   end if;
-  if (select metadata->>'domain' from public.materials where id=v_material_id) <> 'mycology'
-     or (select metadata->>'domain' from public.cultures where id=v_culture_id) <> 'mycology' then
+  v_admin_context := public.get_biological_domain_admin_context(
+    '00000000-0000-0000-0000-00000000c911'
+  );
+  if not exists (
+    select 1 from jsonb_array_elements(v_admin_context->'materials') item
+     where item->>'id' = v_material_id::text and item->>'metadata_domain' = 'mycology'
+  ) or not exists (
+    select 1 from jsonb_array_elements(v_admin_context->'cultures') item
+     where item->>'id' = v_culture_id::text and item->>'metadata_domain' = 'mycology'
+  ) then
     raise exception 'FAIL: derived material/culture did not inherit parent domain';
   end if;
 
