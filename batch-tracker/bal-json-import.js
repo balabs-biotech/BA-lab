@@ -214,7 +214,7 @@
       if (record.data.normalized_value !== undefined && (typeof record.data.normalized_value !== "number" || !Number.isFinite(record.data.normalized_value))) throw new Error("normalized_value doit être un nombre fini.");
       if (record.data.normalized_unit_code !== undefined && (typeof record.data.normalized_unit_code !== "string" || record.data.normalized_unit_code.length < 1 || record.data.normalized_unit_code.length > 40)) throw new Error("normalized_unit_code doit être un code unité de 1 à 40 caractères.");
     } else {
-      if (typeof record.data.value_text !== "string" || !record.data.value_text.trim()) throw new Error("value_text doit contenir une observation factuelle.");
+      if (typeof record.data.value_text !== "string" || !record.data.value_text.trim() || record.data.value_text.length > 10000) throw new Error("value_text doit contenir une observation factuelle de 1 à 10 000 caractères.");
       if (!isDateTime(record.data.observed_at)) throw new Error("observed_at doit être une date ISO-8601 avec fuseau horaire.");
     }
     return org;
