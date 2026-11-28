@@ -98,6 +98,31 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
 }
 
 {
+  const base = {
+    organization_id: "a0a0a0a0-0000-4000-8000-000000000001",
+    workspace: "mycology",
+    targets: [{ id: "b0b0b0b0-0000-4000-8000-000000000001" }],
+    variables: [{ code: "temperature" }],
+    units: [{ code: "degC" }]
+  };
+  const invalidContexts = [
+    { ...base, workspace: "laboratory" },
+    { ...base, targets: [] },
+    { ...base, variables: [] },
+    { ...base, units: [] },
+    { ...base, targets: null },
+    { ...base, variables: null },
+    { ...base, units: null }
+  ];
+  for (const context of invalidContexts) {
+    const h = harness({ context });
+    await h.elements.get("balJsonCopyPromptButton").click();
+    assert.equal(h.clipboard.text, "", "prompt must fail closed when the active workspace catalogue is mismatched or incomplete");
+    assert.equal(h.elements.get("balJsonImportStatus").dataset.state, "error");
+  }
+}
+
+{
   const h = harness({ domain: "laboratory" });
   await h.elements.get("balJsonCopyPromptButton").click();
   assert.match(h.clipboard.text, /BA Labs CultureOps/);
