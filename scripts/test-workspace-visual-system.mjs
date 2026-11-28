@@ -40,6 +40,8 @@ assert.ok(lineage.includes("window.addEventListener(\"pointermove\""), "PixiJS l
 assert.ok(lineage.includes("graph.width * zoom"), "PixiJS zoom must expand the scrollable canvas surface");
 assert.ok(mycology.includes(".lineage-graph-toolbar"), "Mycology must style the PixiJS controls");
 assert.ok(workspaceLoader.includes("mycology-lineage-visuals.js?v=20261117-pixi-graph-controls-159"), "Mycology must load the upgraded PixiJS runtime");
+assert.ok(workspaceLoader.includes("environmental-data.js?v=20261027-sentinel-fallback-fix-1") && workspaceLoader.includes("if (prerequisitesLoaded)"), "GreenTech climate visuals must remain conditional on successful environmental initialization");
+assert.ok(workspaceLoader.includes("else resolve(false)"), "An optional module failure must not abort the entire workspace bootstrap");
 assert.ok(workspaceLoader.includes("workspace-visuals.js?v=20261117-sector-interaction-160"), "GreenTech must load the interactive sector particle runtime");
 assert.ok(workspaceLoader.includes("workspace-visuals.js?v=20261117-sector-interaction-160"), "Laboratory must load the interactive sector particle runtime");
 
