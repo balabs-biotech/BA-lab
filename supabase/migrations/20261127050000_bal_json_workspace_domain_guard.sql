@@ -201,7 +201,7 @@ as $$
       'temperature','fresh_mass','dry_mass','wet_biomass','volume'
     ]::text[])
     when p_domain = 'mycology' then p_variable_code = any(array[
-      'cfu','cfu_per_ml','co2_concentration',
+      'cfu','cfu_per_ml','co2_concentration','colony_count','dry_biomass',
       'electrical_conductivity','fresh_mass','generation_time','growth_rate',
       'incubation_time','od600','ph','relative_humidity','temperature',
       'viability','volume','wet_biomass'
