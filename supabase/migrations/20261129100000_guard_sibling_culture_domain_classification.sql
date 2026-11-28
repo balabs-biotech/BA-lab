@@ -49,6 +49,13 @@ begin
      where c.organization_id = p_organization_id and c.id = p_target_id;
     if not found then raise exception 'culture_not_found_or_access_denied'; end if;
 
+    -- Serialize classifications that share a parent material, including concurrent admin requests.
+    if v_material_id is not null then
+      perform 1 from public.materials m
+       where m.organization_id = p_organization_id and m.id = v_material_id
+       for update;
+    end if;
+
     select exists (
       select 1
         from public.cultures c
