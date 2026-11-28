@@ -103,6 +103,46 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
   assert.ok(copiedSchema.$defs.context.not, "copied JSON Schema must reject conflicting biological anchors");
   assert.equal(copiedSchema.oneOf[0].properties.data.$ref, "#/$defs/measurementData");
   assert.equal(copiedSchema.oneOf[1].properties.data.$ref, "#/$defs/observationData");
+
+  const refs = [];
+  const collectRefs = value => {
+    if (!value || typeof value !== "object") return;
+    if (typeof value.$ref === "string") refs.push(value.$ref);
+    Object.values(value).forEach(collectRefs);
+  };
+  collectRefs(copiedSchema);
+  assert.ok(refs.every(ref => ref.startsWith("#/$defs/")), "copied JSON Schema must not depend on remote schema documents");
+
+  const resolveLocalRefs = (root, value) => {
+    if (Array.isArray(value)) return value.map(item => resolveLocalRefs(root, item));
+    if (!value || typeof value !== "object") return value;
+    if (typeof value.$ref === "string") {
+      assert.ok(value.$ref.startsWith("#/"), "only local references may be resolved from the copied schema");
+      const target = value.$ref.slice(2).split("/").reduce((node, key) => node?.[key], root);
+      assert.ok(target, "copied schema reference must resolve: " + value.$ref);
+      return resolveLocalRefs(root, target);
+    }
+    return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolveLocalRefs(root, child)]));
+  };
+  const normalizePublishedSchema = value => {
+    const normalized = JSON.parse(JSON.stringify(value));
+    delete normalized.$schema;
+    delete normalized.$id;
+    delete normalized.title;
+    return normalized;
+  };
+  const publishedMeasurement = JSON.parse(fs.readFileSync("schemas/bal-json/v1/measurement.schema.json", "utf8"));
+  const publishedObservation = JSON.parse(fs.readFileSync("schemas/bal-json/v1/observation.schema.json", "utf8"));
+  assert.deepEqual(
+    resolveLocalRefs(copiedSchema, copiedSchema.oneOf[0]),
+    normalizePublishedSchema(publishedMeasurement),
+    "copied measurement schema must stay structurally identical to the published contract"
+  );
+  assert.deepEqual(
+    resolveLocalRefs(copiedSchema, copiedSchema.oneOf[1]),
+    normalizePublishedSchema(publishedObservation),
+    "copied observation schema must stay structurally identical to the published contract"
+  );
 }
 
 {
