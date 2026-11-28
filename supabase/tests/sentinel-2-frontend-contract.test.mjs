@@ -37,7 +37,7 @@ const greenTechConfig = loader.match(/agronomy:\s*\{[\s\S]*?modules:\s*\[([\s\S]
 assert.ok(greenTechConfig, "Green Tech workspace module configuration must exist");
 assert.doesNotMatch(greenTechConfig, /smart-entry\.js/, "Green Tech must not load the biological smart-entry adapter");
 assert.match(greenTechConfig, /environmental-data\.js\?v=20261027-sentinel-fallback-fix-1/, "uses a cache-busted environmental module path");
-assert.match(loader, /await appendScript\(`\.\.\/\$\{file\}`,[\s\S]*?if \(prerequisitesLoaded\)/, "loads the environmental module after the shared tracker and gates climate visualization on its successful initialization");
+assert.match(loader, /await appendScript\("\.\.\/tracker\.js[\s\S]*?await appendScript\(`\.\.\/\$\{file\}`,[\s\S]*?if \(prerequisitesLoaded\)/, "loads the environmental module after the shared tracker and gates climate visualization on its successful initialization");
 assert.match(loader, /i18n\.js\?v=[^"]+/, "uses a cache-busted localization module path");
 assert.match(i18n, /Lecture agronomique/, "contains localized agronomic synthesis labels");
 assert.match(i18n, /Vegetation trend \(NDVI\)/, "contains localized satellite chart labels");
