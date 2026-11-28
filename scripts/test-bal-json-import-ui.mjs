@@ -10,7 +10,7 @@ const tracker = fs.readFileSync("batch-tracker/tracker.js", "utf8");
 for (const page of ["batch-tracker/green-tech/index.html", "batch-tracker/mycology/index.html", "batch-tracker/laboratory/index.html"]) {
   const html = fs.readFileSync(page, "utf8");
   assert.match(html, /bal-json-import\.js/, page + " must load the BAL-JSON client");
-  assert.match(html, /20261127-legacy-domain-admin-7/, page + " must invalidate cached workspace assets after the BAL-JSON catalogue update");
+  assert.match(html, /20261127-legacy-domain-admin-9/, page + " must invalidate cached workspace assets after the BAL-JSON catalogue update");
 }
 for (const id of ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus","legacyDomainAdminPanel","legacyDomainTarget","legacyDomainValue","legacyDomainReason","legacyDomainClassifyButton","legacyDomainAdminStatus"]) {
   assert.match(workspace, new RegExp('id="' + id + '"'), "workspace is missing " + id);
@@ -60,7 +60,7 @@ function makeRecord(overrides = {}) {
   };
 }
 
-function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-8000-000000000001", result = { status: "inserted", event_id: "e0e0e0e0-0000-4000-8000-000000000001" } } = {}) {
+function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-8000-000000000001", result = { status: "inserted", event_id: "e0e0e0e0-0000-4000-8000-000000000001" }, context = null } = {}) {
   const ids = ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus"];
   const elements = new Map(ids.map(id => [id, element(id)]));
   const calls = [];
@@ -73,11 +73,26 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
     addEventListener() {},
     BA_LABS_IMPORT_BAL_JSON: importBalJson,
     BA_LABS_GET_ORGANIZATION_ID: () => organizationId,
+    BA_LABS_GET_BAL_JSON_CONTEXT: () => context || ({
+      organization_id: organizationId,
+      workspace: domain,
+      targets: [{ type: domain === "agronomy" ? "plant_culture" : "culture", id: "b0b0b0b0-0000-4000-8000-000000000001", code: "TARGET-001", label: "Cible de test" }],
+      variables: [{ code: "temperature", label: "Température", dimension: "temperature", canonical_unit_code: "degC" }],
+      units: [{ code: "degC", label: "°C", dimension: "temperature" }]
+    }),
     BA_LABS_REFRESH_EXPERIMENTAL_DATA: async () => { refreshCalls += 1; },
   };
   const navigator = { clipboard: { async writeText(value) { clipboard.text = value; } } };
   vm.runInNewContext(source, { document, window, navigator, console, JSON, String, RegExp, Promise, TextEncoder }, { filename: "batch-tracker/bal-json-import.js" });
   return { elements, calls, clipboard, get refreshCalls() { return refreshCalls; } };
+}
+
+{
+  const h = harness({ context: { organization_id: null, workspace: "mycology", targets: [], variables: [], units: [] } });
+  await h.elements.get("balJsonCopyPromptButton").click();
+  assert.equal(h.clipboard.text, "", "prompt must not be generated from an unauthenticated or empty catalogue");
+  assert.equal(h.elements.get("balJsonImportStatus").dataset.state, "error");
+  assert.match(h.elements.get("balJsonImportStatus").textContent, /Organisation active non vérifiée/i);
 }
 
 {
