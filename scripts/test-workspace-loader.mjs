@@ -4,7 +4,7 @@ import vm from "node:vm";
 
 const source = fs.readFileSync("batch-tracker/workspace-loader.js", "utf8");
 
-async function boot(domain, { supabase = true, failEnvironmental = false } = {}) {
+async function boot(domain, { supabase = true, failEnvironmental = false, failCore = null, failWorkspaceFetch = false } = {}) {
   const scripts = [];
   const logs = [];
   const root = { innerHTML: "loading" };
@@ -15,6 +15,7 @@ async function boot(domain, { supabase = true, failEnvironmental = false } = {})
         scripts.push(script.src);
         queueMicrotask(() => {
           if (failEnvironmental && script.src.includes("environmental-data.js")) script.onerror?.();
+          else if (failCore && script.src.includes(failCore)) script.onerror?.();
           else script.onload?.();
         });
       },
@@ -30,7 +31,7 @@ async function boot(domain, { supabase = true, failEnvironmental = false } = {})
     window,
     fetch: async () => {
       fetched++;
-      return { ok: true, text: async () => "<main>workspace</main>" };
+      return { ok: !failWorkspaceFetch, text: async () => "<main>workspace</main>" };
     },
     console: {
       info: (...args) => logs.push(["info", ...args]),
@@ -89,3 +90,17 @@ const unknown = await boot("unknown");
 assert.equal(unknown.fetched, 0, "Unknown workspace must not fetch shared content");
 assert.ok(unknown.root.innerHTML.includes("Espace CultureOps inconnu"));
 console.log("✓ Shared loader: unknown domain is rejected");
+
+const failedTracker = await boot("laboratory", { failCore: "tracker.js" });
+assert.ok(failedTracker.root.innerHTML.includes("Le moteur de CultureOps n’a pas pu être chargé"),
+  "A failed core tracker module must display a controlled startup error");
+assert.ok(!failedTracker.scripts.some(src => src.includes("bal-json-import.js")),
+  "BAL-JSON must not initialize when the core tracker failed");
+console.log("✓ Shared loader: core tracker failure blocks dependent modules safely");
+
+const failedWorkspace = await boot("mycology", { failWorkspaceFetch: true });
+assert.ok(failedWorkspace.root.innerHTML.includes("Impossible de charger l’interface commune"),
+  "A failed shared workspace fetch must display a controlled startup error");
+assert.ok(!failedWorkspace.scripts.some(src => src.includes("tracker.js")),
+  "The core tracker must not load when shared workspace markup is unavailable");
+console.log("✓ Shared loader: shared markup failure blocks dependent modules safely");
