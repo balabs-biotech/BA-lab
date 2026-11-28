@@ -444,10 +444,7 @@ jobs:
           set -euo pipefail
           supabase functions serve bal-json-ingest --env-file /tmp/cultureops-functions.env > /tmp/cultureops-edge-function.log 2>&1 &
           for attempt in $(seq 1 40); do
-            status="$(curl --silent --output /dev/null --write-out '%{http_code}' \\
-              --request POST 'http://127.0.0.1:54321/functions/v1/bal-json-ingest' \\
-              --header "apikey: $SUPABASE_ANON_KEY" \\
-              --header 'content-type: application/json' --data '{} ' || true)"
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST 'http://127.0.0.1:54321/functions/v1/bal-json-ingest' --header "apikey: $SUPABASE_ANON_KEY" --header 'content-type: application/json' --data '{} ' || true)"
             if [ "$status" = "401" ] || [ "$status" = "400" ] || [ "$status" = "422" ]; then
               exit 0
             fi
