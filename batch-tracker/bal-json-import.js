@@ -156,6 +156,13 @@
       throw new Error("Le catalogue de l’espace actif est incomplet. Actualisez les données.");
     }
     const context = record.data.context;
+    const contextKeys = new Set(["culture_id", "plant_culture_id", "batch_id", "environment_id", "location_id"]);
+    if (Object.keys(context).some(key => !contextKeys.has(key))) throw new Error("data.context contient un champ non reconnu par BAL-JSON v1.");
+    for (const key of contextKeys) {
+      if (context[key] !== undefined && context[key] !== null && !uuid(context[key])) {
+        throw new Error("L’identifiant " + key + " doit être un UUID valide.");
+      }
+    }
     if (![context.culture_id, context.plant_culture_id, context.batch_id].some(uuid)) throw new Error("Ajoutez un culture_id, plant_culture_id ou batch_id valide dans data.context.");
     if (uuid(context.culture_id) && uuid(context.plant_culture_id)) throw new Error("Choisissez un seul ancrage biologique : culture ou culture végétale.");
     if (uuid(context.plant_culture_id) && uuid(context.batch_id)) throw new Error("Un lot ne peut pas être combiné avec une culture végétale dans BAL-JSON v1.");
@@ -179,7 +186,8 @@
         if (!unit || unit.dimension !== variable.dimension) throw new Error("L’unité indiquée est absente du catalogue ou incompatible avec la dimension de la variable.");
       }
     }
-    if (!isObject(record.provenance) || record.provenance.review_status !== "unreviewed") throw new Error("provenance.review_status doit rester unreviewed : l’IA ne peut pas valider une observation.");
+    if (!isObject(record.provenance) || record.provenance.source !== "ai_assisted" || record.provenance.review_status !== "unreviewed") throw new Error("provenance.source doit être ai_assisted et review_status doit rester unreviewed : l’IA ne peut pas valider une observation.");
+    if (record.provenance.model !== undefined && (typeof record.provenance.model !== "string" || record.provenance.model.length > 120)) throw new Error("provenance.model doit être un texte de 120 caractères maximum.");
     if (record.record_type === "measurement") {
       if (typeof record.data.raw_value !== "number" || !Number.isFinite(record.data.raw_value)) throw new Error("raw_value doit être un nombre fini.");
       if (!record.data.raw_unit_code || !record.data.measured_at || Number.isNaN(Date.parse(record.data.measured_at))) throw new Error("raw_unit_code et measured_at sont obligatoires.");
