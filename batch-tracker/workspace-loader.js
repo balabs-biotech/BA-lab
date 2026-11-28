@@ -6,7 +6,6 @@
   const version = "20261129-shared-workspace-loader-1";
   const domains = {
     mycology: {
-      title: "Mycology",
       modules: [
         ["mycology-lineage-visuals.js?v=20261117-pixi-graph-controls-159", "BA Labs: liste de filiation disponible sans graphe PixiJS."],
         ["mycology-activity-timeline.js?v=20261117-mycology-activity-163", "BA Labs: historique textuel disponible sans chronologie PixiJS."],
@@ -14,7 +13,6 @@
       ],
     },
     agronomy: {
-      title: "Green Tech",
       modules: [
         ["environmental-data.js?v=20261027-sentinel-fallback-fix-1", "Le module de contexte environnemental n’a pas pu être chargé.", true],
       ],
@@ -23,7 +21,6 @@
       ],
     },
     laboratory: {
-      title: "Laboratory",
       modules: [
         ["laboratory-process-visuals.js?v=20261117-lab-process-map-161", "BA Labs: schéma de procédé optionnel indisponible."],
         ["smart-entry.js?v=20261029-assisted-entry-1", "Le module de saisie assistée n’a pas pu être chargé.", true],
@@ -57,7 +54,7 @@
   }
 
   const config = domains[domain];
-  const loadOptional = (file, message) => appendScript(`../${file}`, message ? [message, false] : null);
+  const loadOptional = (file, message, isError = false) => appendScript(`../${file}`, message ? [message, isError] : null);
   Promise.resolve()
     .then(async () => {
       const response = await fetch(`../workspace.html?v=${version}`);
@@ -71,7 +68,7 @@
         if (domain === "agronomy" && file.startsWith("environmental-data")) {
           await appendScript(`../${file}`, [message, critical], true);
         } else {
-          loadOptional(file, message);
+          loadOptional(file, message, critical);
         }
       }
       for (const [file, message] of config.afterModules || []) loadOptional(file, message);
