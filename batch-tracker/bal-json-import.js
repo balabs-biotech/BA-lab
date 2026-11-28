@@ -23,29 +23,279 @@
   let approvedOrganization = null;
 
   const schema = {
-    contract: "BA-LABS/JSON",
-    contract_version: "1.0.0",
-    record_type: "measurement | observation",
-    record_id: "UUID unique généré pour cette proposition",
-    organization_id: "UUID de l'organisation CultureOps connectée",
-    created_at: "date ISO-8601 UTC",
-    data: {
-      variable_code: "code exact d'une variable existante",
-      context: { culture_id: "UUID culture", plant_culture_id: "UUID culture végétale", batch_id: "UUID lot — culture + lot autorisés, mais culture végétale exclusive" },
-      raw_value: "number — obligatoire pour measurement",
-      raw_unit_code: "code unité existant — obligatoire pour measurement",
-      measured_at: "date ISO-8601 — obligatoire pour measurement",
-      value_text: "description factuelle — obligatoire pour observation",
-      observed_at: "date ISO-8601 — obligatoire pour observation",
-      method: "string facultatif",
-      instrument: "string facultatif",
-      metadata: "objet facultatif",
-      quality_state: "raw"
-    },
-    provenance: {
-      source: "ai_assisted",
-      model: "nom du LLM",
-      review_status: "unreviewed"
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "$id": "https://balabs-biotech.github.io/BA-lab/schemas/bal-json/v1/record.schema.json",
+    "title": "BA Labs BAL-JSON v1 record",
+    "oneOf": [
+      {
+        "type": "object",
+        "required": [
+          "contract",
+          "contract_version",
+          "record_type",
+          "record_id",
+          "organization_id",
+          "created_at",
+          "data",
+          "provenance"
+        ],
+        "properties": {
+          "contract": {
+            "const": "BA-LABS/JSON"
+          },
+          "contract_version": {
+            "const": "1.0.0"
+          },
+          "record_type": {
+            "const": "measurement"
+          },
+          "record_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "$ref": "#/$defs/measurementData"
+          },
+          "provenance": {
+            "$ref": "#/$defs/provenance"
+          },
+          "extensions": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      },
+      {
+        "type": "object",
+        "required": [
+          "contract",
+          "contract_version",
+          "record_type",
+          "record_id",
+          "organization_id",
+          "created_at",
+          "data",
+          "provenance"
+        ],
+        "properties": {
+          "contract": {
+            "const": "BA-LABS/JSON"
+          },
+          "contract_version": {
+            "const": "1.0.0"
+          },
+          "record_type": {
+            "const": "observation"
+          },
+          "record_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "organization_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "$ref": "#/$defs/observationData"
+          },
+          "provenance": {
+            "$ref": "#/$defs/provenance"
+          },
+          "extensions": {
+            "type": "object"
+          }
+        },
+        "additionalProperties": false
+      }
+    ],
+    "$defs": {
+      "provenance": {
+        "type": "object",
+        "required": [
+          "source",
+          "review_status"
+        ],
+        "properties": {
+          "source": {
+            "const": "ai_assisted"
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "review_status": {
+            "const": "unreviewed"
+          }
+        },
+        "additionalProperties": false
+      },
+      "context": {
+        "type": "object",
+        "properties": {
+          "culture_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "plant_culture_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "batch_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "environment_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "location_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "culture_id"
+            ]
+          },
+          {
+            "required": [
+              "plant_culture_id"
+            ]
+          },
+          {
+            "required": [
+              "batch_id"
+            ]
+          }
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "culture_id",
+                "plant_culture_id"
+              ]
+            },
+            {
+              "required": [
+                "plant_culture_id",
+                "batch_id"
+              ]
+            }
+          ]
+        },
+        "additionalProperties": false
+      },
+      "measurementData": {
+        "type": "object",
+        "required": [
+          "variable_code",
+          "raw_value",
+          "raw_unit_code",
+          "measured_at",
+          "context"
+        ],
+        "properties": {
+          "variable_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_]{1,79}$"
+          },
+          "raw_value": {
+            "type": "number"
+          },
+          "raw_unit_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "normalized_value": {
+            "type": "number"
+          },
+          "normalized_unit_code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "measured_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "instrument": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "context": {
+            "$ref": "#/$defs/context"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "quality_state": {
+            "const": "raw"
+          }
+        },
+        "additionalProperties": false
+      },
+      "observationData": {
+        "type": "object",
+        "required": [
+          "variable_code",
+          "value_text",
+          "observed_at",
+          "context"
+        ],
+        "properties": {
+          "variable_code": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9_]{1,79}$"
+          },
+          "value_text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 10000
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "method": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "instrument": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "context": {
+            "$ref": "#/$defs/context"
+          },
+          "metadata": {
+            "type": "object"
+          },
+          "quality_state": {
+            "const": "raw"
+          }
+        },
+        "additionalProperties": false
+      }
     }
   };
 
