@@ -10,7 +10,7 @@ const tracker = fs.readFileSync("batch-tracker/tracker.js", "utf8");
 for (const page of ["batch-tracker/green-tech/index.html", "batch-tracker/mycology/index.html", "batch-tracker/laboratory/index.html"]) {
   const html = fs.readFileSync(page, "utf8");
   assert.match(html, /bal-json-import\.js/, page + " must load the BAL-JSON client");
-  assert.match(html, /20261128-bal-json-prompt-10/, page + " must invalidate cached workspace assets after the BAL-JSON catalogue update");
+  assert.match(html, /20261128-bal-json-prompt-11/, page + " must invalidate cached workspace assets after the BAL-JSON catalogue update");
 }
 for (const id of ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus","legacyDomainAdminPanel","legacyDomainTarget","legacyDomainValue","legacyDomainReason","legacyDomainClassifyButton","legacyDomainAdminStatus"]) {
   assert.match(workspace, new RegExp('id="' + id + '"'), "workspace is missing " + id);
@@ -18,6 +18,8 @@ for (const id of ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptB
 assert.match(tracker, /window\.BA_LABS_IMPORT_BAL_JSON\s*=\s*\(record\)\s*=>\s*supabaseClient\.functions\.invoke/, "tracker must expose only the authenticated BAL-JSON import operation");
 assert.doesNotMatch(tracker, /window\.BA_LABS_SUPABASE_CLIENT/, "tracker must not expose the whole Supabase client to the bridge");
 assert.match(tracker, /window\.BA_LABS_GET_ORGANIZATION_ID\s*=\s*\(\)\s*=>\s*organizationId/, "tracker must expose the active organization getter");
+assert.match(source, /contextKeys\.has\(key\)/, "preview must reject unknown BAL-JSON context keys");
+assert.match(source, /record\.provenance\.source !== "ai_assisted"/, "preview must reject non-AI provenance sources");
 assert.match(tracker, /window\.BA_LABS_GET_DOMAIN_ADMIN_CONTEXT/, "tracker must expose a narrow owner/admin-only legacy classification catalogue");
 assert.match(tracker, /rpc\("get_biological_domain_admin_context"/, "admin catalogue must display effective audited classifications from the database");
 assert.match(tracker, /window\.BA_LABS_CLASSIFY_LEGACY_DOMAIN/, "tracker must expose the authenticated classification RPC only");
