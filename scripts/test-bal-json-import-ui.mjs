@@ -77,7 +77,10 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
       organization_id: organizationId,
       workspace: domain,
       targets: [{ type: domain === "agronomy" ? "plant_culture" : "culture", id: "b0b0b0b0-0000-4000-8000-000000000001", code: "TARGET-001", label: "Cible de test" }],
-      variables: [{ code: "temperature", label: "Température", dimension: "temperature", canonical_unit_code: "degC" }],
+      variables: [
+        { code: "temperature", label: "Température", dimension: "temperature", canonical_unit_code: "degC" },
+        ...(domain === "agronomy" ? [{ code: "plant_height", label: "Hauteur de plante", dimension: "length", canonical_unit_code: "cm" }] : [])
+      ],
       units: [{ code: "degC", label: "°C", dimension: "temperature" }]
     }),
     BA_LABS_REFRESH_EXPERIMENTAL_DATA: async () => { refreshCalls += 1; if (refreshError) throw new Error("refresh unavailable"); },
