@@ -37,6 +37,7 @@ async function boot(domain, { supabase = true, failEnvironmental = false } = {})
       error: (...args) => logs.push(["error", ...args]),
     },
     Promise,
+    queueMicrotask,
   }, { filename: "batch-tracker/workspace-loader.js" });
 
   for (let attempt = 0; attempt < 20 && !scripts.some(src => src.includes("bal-json-import.js")); attempt++) {
