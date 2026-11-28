@@ -428,10 +428,15 @@ jobs:
           test -n "${ANON_KEY:-}"
           test -n "${SERVICE_ROLE_KEY:-}"
           {
-            printf 'SUPABASE_API_URL=%s\\n' "$API_URL"
-            printf 'SUPABASE_ANON_KEY=%s\\n' "$ANON_KEY"
-            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\\n' "$SERVICE_ROLE_KEY"
-            printf 'SUPABASE_DB_URL=%s\\n' "$DB_URL"
+            printf 'SUPABASE_URL=%s\n' "$API_URL"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$ANON_KEY"
+            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
+          } > /tmp/cultureops-functions.env
+          {
+            printf 'SUPABASE_API_URL=%s\n' "$API_URL"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$ANON_KEY"
+            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
+            printf 'SUPABASE_DB_URL=%s\n' "$DB_URL"
           } >> "$GITHUB_ENV"
       - name: Serve the real BAL-JSON Edge Function
         shell: bash
