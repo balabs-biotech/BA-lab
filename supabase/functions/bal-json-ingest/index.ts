@@ -16,7 +16,7 @@ const headers = {
   "Cache-Control": "no-store",
 };
 const MAX_BODY_BYTES = 64_000;
-const ajv = new Ajv2020({ allErrors: true, strict: true });
+const ajv = new Ajv2020({ allErrors: true, strict: true, strictRequired: false });
 addFormats(ajv);
 ajv.addSchema(measurementSchema);
 ajv.addSchema(observationSchema);
