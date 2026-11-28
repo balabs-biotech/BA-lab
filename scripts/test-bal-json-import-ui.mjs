@@ -60,7 +60,7 @@ function makeRecord(overrides = {}) {
   };
 }
 
-function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-8000-000000000001", result = { status: "inserted", event_id: "e0e0e0e0-0000-4000-8000-000000000001" }, context = null } = {}) {
+function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-8000-000000000001", result = { status: "inserted", event_id: "e0e0e0e0-0000-4000-8000-000000000001" }, context = null, refreshError = false } = {}) {
   const ids = ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus"];
   const elements = new Map(ids.map(id => [id, element(id)]));
   const calls = [];
@@ -80,7 +80,7 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
       variables: [{ code: "temperature", label: "Température", dimension: "temperature", canonical_unit_code: "degC" }],
       units: [{ code: "degC", label: "°C", dimension: "temperature" }]
     }),
-    BA_LABS_REFRESH_EXPERIMENTAL_DATA: async () => { refreshCalls += 1; },
+    BA_LABS_REFRESH_EXPERIMENTAL_DATA: async () => { refreshCalls += 1; if (refreshError) throw new Error("refresh unavailable"); },
   };
   const navigator = { clipboard: { async writeText(value) { clipboard.text = value; } } };
   vm.runInNewContext(source, { document, window, navigator, console, JSON, String, RegExp, Promise, TextEncoder }, { filename: "batch-tracker/bal-json-import.js" });
@@ -164,6 +164,18 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
   assert.equal(calls[0].options.body.record_id, "d0d0d0d0-0000-4000-8000-000000000001");
   assert.match(elements.get("balJsonImportStatus").textContent, /enregistré/i);
   assert.equal(h.refreshCalls, 1, "successful import must refresh the experimental history");
+}
+
+{
+  const h = harness({ refreshError: true });
+  h.elements.get("balJsonImportSource").value = JSON.stringify(makeRecord());
+  h.elements.get("balJsonPreviewButton").click();
+  await h.elements.get("balJsonImportButton").click();
+  assert.equal(h.calls.length, 1, "database import must happen once even if history refresh fails");
+  assert.equal(h.elements.get("balJsonImportStatus").dataset.state, "success", "refresh failure must not turn a successful write into an import error");
+  assert.match(h.elements.get("balJsonImportStatus").textContent, /Enregistrement confirmé/i);
+  assert.match(h.elements.get("balJsonImportStatus").textContent, /historique n’a pas pu être actualisé/i);
+  assert.equal(h.elements.get("balJsonImportButton").disabled, true, "successful record must not be offered for a second manual import");
 }
 
 {
