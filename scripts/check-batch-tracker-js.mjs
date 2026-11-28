@@ -13,13 +13,16 @@ const routes=[
 ];
 for(const r of routes){
  const html=fs.readFileSync(r.file,"utf8");
- if(!html.includes(`window.BA_LABS_DOMAIN = "${r.domain}"`))throw new Error("Wrong domain: "+r.file);
+ if(!html.includes(`data-domain="${r.domain}"`))throw new Error("Wrong domain: "+r.file);
  if(!html.includes("../workspace-loader.js?v=20261129-shared-workspace-loader-1"))throw new Error("Shared workspace loader missing: "+r.file);
  if(!root.includes(`href="${r.url}"`))throw new Error("Root link missing: "+r.url);
 }
 if(template.includes('class="domain-switcher"'))throw new Error("Switcher remains inside workspace");
 if(!engine.includes("const modulesByDomain")||!engine.includes('domain !== "laboratory"'))throw new Error("Domain module scope missing");
 if(!/if \(document\.body\.dataset\.domain === "agronomy"\) \{[\s\S]*?await loadPlantCultures\(\);[\s\S]*?\}/.test(engine))throw new Error("Non-agronomy workspaces must not depend on plant registry loading during authentication");
+const loader=fs.readFileSync("batch-tracker/workspace-loader.js","utf8");
+for(const domain of ["mycology","agronomy","laboratory"])if(!loader.includes(`${domain}: {`))throw new Error("Workspace loader domain configuration missing: "+domain);
+if(!loader.includes("window.BA_LABS_DOMAIN = domain")||!loader.includes("bal-json-import.js"))throw new Error("Shared loader must set domain context and load BAL-JSON bridge");
 const css=fs.readFileSync("batch-tracker/tracker.css","utf8");
 const activeCss=css.replace(/\/\*[\s\S]*?\*\//g,"");
 for(const obsoleteSelector of [".domain-switcher",".domain-switcher-copy",".domain-overline",".domain-options",".domain-option",".domain-option-icon"]){if(activeCss.includes(obsoleteSelector))throw new Error("Obsolete workspace-switcher CSS remains: "+obsoleteSelector);}
