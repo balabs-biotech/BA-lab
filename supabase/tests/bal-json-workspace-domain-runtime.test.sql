@@ -76,6 +76,22 @@ select '00000000-0000-0000-0000-00000000b911','00000000-0000-0000-0000-00000000b
        '00000000-0000-0000-0000-00000000b924','{}'::jsonb
 where not exists(select 1 from public.cultures where organization_id='00000000-0000-0000-0000-00000000b911' and id='00000000-0000-0000-0000-00000000b934');
 
+-- Two legacy sibling cultures must not be assigned contradictory domains.
+insert into public.materials(organization_id,id,material_code,material_type,state,metadata)
+values ('00000000-0000-0000-0000-00000000b911','00000000-0000-0000-0000-00000000b925',
+        'BALJSON-SIBLING-MATERIAL','strain','active','{}'::jsonb)
+on conflict do nothing;
+insert into public.cultures(organization_id,id,code,culture_type,material_id,metadata)
+select '00000000-0000-0000-0000-00000000b911','00000000-0000-0000-0000-00000000b935',
+       'BALJSON-SIBLING-A',(select code from public.culture_types order by code limit 1),
+       '00000000-0000-0000-0000-00000000b925','{}'::jsonb
+where not exists(select 1 from public.cultures where organization_id='00000000-0000-0000-0000-00000000b911' and id='00000000-0000-0000-0000-00000000b935');
+insert into public.cultures(organization_id,id,code,culture_type,material_id,metadata)
+select '00000000-0000-0000-0000-00000000b911','00000000-0000-0000-0000-00000000b936',
+       'BALJSON-SIBLING-B',(select code from public.culture_types order by code limit 1),
+       '00000000-0000-0000-0000-00000000b925','{}'::jsonb
+where not exists(select 1 from public.cultures where organization_id='00000000-0000-0000-0000-00000000b911' and id='00000000-0000-0000-0000-00000000b936');
+
 insert into public.plant_cultures(organization_id,id,code,crop_type,species_name,cultivar_name,metadata)
 values ('00000000-0000-0000-0000-00000000b911','00000000-0000-0000-0000-00000000b941',
         'BALJSON-PLANT','vegetable','Solanum lycopersicum','Test cultivar','{}'::jsonb)
@@ -155,6 +171,28 @@ begin
   end;
   if not v_caught then raise exception 'FAIL: mismatched explicit culture and batch anchors were accepted'; end if;
 
+
+  -- Sibling cultures sharing one legacy parent cannot be classified into different workspaces.
+  perform public.classify_legacy_biological_domain(
+    v_org,'culture','00000000-0000-0000-0000-00000000b935',
+    'mycology','Verified sibling fungal culture'
+  );
+  v_caught := false;
+  begin
+    perform public.classify_legacy_biological_domain(
+      v_org,'culture','00000000-0000-0000-0000-00000000b936',
+      'laboratory','Attempt conflicting sibling domain'
+    );
+  exception when others then
+    if sqlerrm = 'domain_classification_conflicts_with_related_record' then
+      v_caught := true;
+    else
+      raise;
+    end if;
+  end;
+  if not v_caught then
+    raise exception 'FAIL: sibling cultures sharing one parent material accepted conflicting domains';
+  end if;
 
   -- Owner/admin classification is auditable and becomes the resolver's source for legacy records.
   perform public.classify_legacy_biological_domain(
