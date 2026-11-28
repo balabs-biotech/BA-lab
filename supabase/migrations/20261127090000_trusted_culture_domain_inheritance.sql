@@ -186,7 +186,7 @@ begin
   v_domain := private.get_biological_domain(
     p_organization_id, 'material', parent_material.id, parent_material.metadata ->> 'domain'
   );
-  if v_domain not in ('mycology','laboratory') then
+  if v_domain is null or v_domain not in ('mycology','laboratory') then
     raise exception 'parent_material_domain_unclassified';
   end if;
 
