@@ -5220,32 +5220,8 @@ async function saveMeasurement() {
   let measurementSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const [targetType, targetId] = targetValue.split(":");
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("invalidTarget"));
-    }
+    const { cultureId, batchId, plantCultureId, environmentId, locationId, targetType } =
+      resolveManualRecordTarget(targetValue, cultureWorkflowText("invalidTarget"));
 
     const sameAsCanonical = variable.canonical_unit_code === unit.code;
     const eventPayload = {
@@ -5319,6 +5295,39 @@ async function saveMeasurement() {
       saveMeasurementButton.textContent = cultureWorkflowText("saveMeasure");
     }
   }
+}
+
+function resolveManualRecordTarget(targetValue, invalidTargetMessage) {
+  const [targetType, targetId] = String(targetValue || "").split(":");
+  const target = {
+    cultureId: null,
+    batchId: null,
+    plantCultureId: null,
+    environmentId: null,
+    locationId: null,
+    targetType
+  };
+
+  if (targetType === "culture") {
+    const culture = cultureOptions.find(item => item.id === targetId);
+    if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
+    target.cultureId = culture.id;
+  } else if (targetType === "plant") {
+    const plant = plantCultureOptions.find(item => item.id === targetId);
+    if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
+    target.plantCultureId = plant.id;
+    target.environmentId = plant.environment_id || null;
+    target.locationId = plant.location_id || null;
+  } else if (targetType === "batch") {
+    const batch = latestBatches.find(item => item.id === targetId);
+    if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
+    target.batchId = batch.id;
+    target.cultureId = batch.culture_id || null;
+  } else {
+    throw new Error(invalidTargetMessage);
+  }
+
+  return target;
 }
 
 function belongsToActiveWorkspace(record, eventsById = {}) {
@@ -5447,34 +5456,8 @@ async function saveObservation() {
   let observationSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const parts = targetValue.split(":");
-    const targetType = parts[0];
-    const targetId = parts[1];
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("observationInvalid"));
-    }
+    const { cultureId, batchId, plantCultureId, environmentId, locationId, targetType } =
+      resolveManualRecordTarget(targetValue, cultureWorkflowText("observationInvalid"));
 
     const eventPayload = {
       organization_id: operationOrganizationId,
