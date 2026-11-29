@@ -8094,14 +8094,14 @@ body[data-domain="laboratory"] {
    The earlier theme blocks styled nested panels with cream/white surfaces.
    These higher-specificity rules make the entire authenticated workspace coherent. */
 body[data-domain="agronomy"] .card :is(.culture-catalog-row,.culture-detail,.culture-detail-field,.culture-timeline-entry,.statistics-summary-item,.statistics-chart,.statistics-table-wrap,.overview-observation,.overview-shortcuts,.quick-capture,.quick-capture-tile,.bio-operation-panel,.bio-lineage-panel,.guided-entry-step,.consent-panel,.batch-create-panel,.batch-compare-panel),
-body[data-domain="agronomy"] :is(#contextPanel,.context-panel,.metric-chips span) {
+body[data-domain="agronomy"] :is(#contextPanel,.metric-chips span) {
   background: #202d25 !important;
   color: #e7efe4 !important;
   border-color: #405648 !important;
   box-shadow: none !important;
 }
 body[data-domain="mycology"] .card :is(.culture-catalog-row,.culture-detail,.culture-detail-field,.culture-timeline-entry,.statistics-summary-item,.statistics-chart,.statistics-table-wrap,.overview-observation,.overview-shortcuts,.quick-capture,.quick-capture-tile,.bio-operation-panel,.bio-lineage-panel,.guided-entry-step,.consent-panel,.batch-create-panel,.batch-compare-panel),
-body[data-domain="mycology"] :is(#contextPanel,.context-panel,.metric-chips span) {
+body[data-domain="mycology"] :is(#contextPanel,.metric-chips span) {
   background: #241d19 !important;
   color: #eee4dc !important;
   border: 1px solid #594538 !important;
@@ -8109,7 +8109,7 @@ body[data-domain="mycology"] :is(#contextPanel,.context-panel,.metric-chips span
   box-shadow: none !important;
 }
 body[data-domain="laboratory"] .card :is(.culture-catalog-row,.culture-detail,.culture-detail-field,.culture-timeline-entry,.statistics-summary-item,.statistics-chart,.statistics-table-wrap,.overview-observation,.overview-shortcuts,.quick-capture,.quick-capture-tile,.bio-operation-panel,.bio-lineage-panel,.guided-entry-step,.consent-panel,.batch-create-panel,.batch-compare-panel),
-body[data-domain="laboratory"] :is(#contextPanel,.context-panel,.metric-chips span) {
+body[data-domain="laboratory"] :is(#contextPanel,.metric-chips span) {
   background: #1e2b38 !important;
   color: #e5edf4 !important;
   border-color: #40586d !important;
@@ -8259,7 +8259,7 @@ body[data-domain] :is(.card,.assisted-entry-panel,.assisted-entry-help,.guided-e
   .batch-stages,.stage-list,.stage,.qc-list,.qc-row,.batch-harvest-entry,.batch-event-list,
   .statistics-filters,.statistics-filter-action,.statistics-summary,.statistics-summary-item,
   .statistics-chart,.statistics-table-wrap,.statistics-demo-note,.quick-capture,
-  .quick-capture-tile,.observation-details,#contextPanel,.context-panel) {
+  .quick-capture-tile,.observation-details,#contextPanel) {
   background-color: var(--workspace-panel) !important;
   color: var(--workspace-text) !important;
   border-color: var(--workspace-border) !important;
@@ -8278,7 +8278,7 @@ body[data-domain] :is(.card,.assisted-entry-panel,.assisted-entry-help,.guided-e
   .batch-stages,.stage-list,.stage,.qc-list,.qc-row,.batch-harvest-entry,.batch-event-list,
   .statistics-filters,.statistics-filter-action,.statistics-summary,.statistics-summary-item,
   .statistics-chart,.statistics-table-wrap,.quick-capture,.quick-capture-tile,
-  .observation-details,#contextPanel,.context-panel) :is(h2,h3,h4,p,label,small,strong,span,
+  .observation-details,#contextPanel) :is(h2,h3,h4,p,label,small,strong,span,
   legend,dt,dd,th,td,caption) {
   color: inherit;
 }
@@ -14673,7 +14673,6 @@ body[data-domain] :is(.table-wrapper,.statistics-table-wrap) tbody td {
 body[data-domain] :is(.table-wrapper,.statistics-table-wrap) tbody tr:hover td {
   background: color-mix(in srgb,var(--workspace-panel-raised) 85%,var(--workspace-accent));
 }
-body[data-domain] .context-panel,
 body[data-domain] .quick-capture-tile {
   color: var(--workspace-text);
   border-color: var(--workspace-border);
@@ -21825,7 +21824,7 @@ body[data-domain] .section-nav a[aria-current="page"] {
   background:color-mix(in srgb,var(--domain-accent) 10%,var(--surface)) !important;
   border-color:var(--border-strong) !important;
 }
-body[data-domain] :is(.guided-entry-step,.assisted-entry-panel,.assisted-entry-help,.batch-create-panel,.batch-compare-panel,.quick-capture,.culture-catalog,.culture-detail,.statistics-filters,.observation-details,.consent-panel,.consent-option,.bio-operation-panel,.bio-lineage-panel,#batchQc,#batchEvents,#batchMovementEntry,.context-panel) {
+body[data-domain] :is(.guided-entry-step,.assisted-entry-panel,.assisted-entry-help,.batch-create-panel,.batch-compare-panel,.quick-capture,.culture-catalog,.culture-detail,.statistics-filters,.observation-details,.consent-panel,.consent-option,.bio-operation-panel,.bio-lineage-panel,#batchQc,#batchEvents,#batchMovementEntry) {
   color:var(--text) !important;
   background:var(--surface-2) !important;
   border:1px solid var(--border) !important;
