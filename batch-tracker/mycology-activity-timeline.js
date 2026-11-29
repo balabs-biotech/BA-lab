@@ -88,6 +88,8 @@
   async function render() {
     const token = ++revision;
     const entries = collectEntries();
+    const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));
+    pageIndex = Math.min(Math.max(0, pageIndex), pageCount - 1);
     const signature = JSON.stringify({ pageIndex, entries });
     if (signature === lastRenderedSignature) return;
     if (!entries.length) {
@@ -112,8 +114,6 @@
       if (app) { app.destroy(true, true); app = null; }
       stage.replaceChildren();
       const allEntries = entries.slice().reverse();
-      const pageCount = Math.max(1, Math.ceil(allEntries.length / pageSize));
-      pageIndex = Math.min(pageIndex, pageCount - 1);
       const startIndex = pageIndex * pageSize;
       const ordered = allEntries.slice(startIndex, startIndex + pageSize);
       pageLabel.textContent = (startIndex + 1) + "–" + (startIndex + ordered.length) + " / " + allEntries.length;
