@@ -20,7 +20,7 @@ function assertBalancedCss(source, label) {
     }
     if (quote) {
       if (escaped) escaped = false;
-      else if (char === "\\\\") escaped = true;
+      else if (char.charCodeAt(0) === 92) escaped = true;
       else if (char === quote) quote = "";
       continue;
     }
