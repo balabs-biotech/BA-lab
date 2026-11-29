@@ -34,6 +34,9 @@ function extractFunction(source, name) {
   throw new Error("Could not extract " + name + "()");
 }
 
+const measurementSource = extractFunction(engine, "saveMeasurement");
+const observationSource = extractFunction(engine, "saveObservation");
+
 function callHelper(name, args, domain) {
   const source = extractFunction(engine, name);
   return vm.runInNewContext(
