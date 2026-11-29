@@ -6027,6 +6027,11 @@ async function fetchCultureDetailRows(table, columns, timestamp, organizationId,
   return [...new Map(results.flatMap(result => result.data || []).map(row => [row.id, row])).values()];
 }
 
+function isCurrentCultureDetailRequest(requestId, revision, expectedOrganizationId) {
+  return requestId === cultureDetailRequestId &&
+    isCurrentWorkspaceRevision(revision, expectedOrganizationId);
+}
+
 async function loadCultureDetail(cultureId) {
   const requestId = ++cultureDetailRequestId;
   const loadRevision = authStateRevision;
@@ -6073,7 +6078,7 @@ async function loadCultureDetail(cultureId) {
       .order("created_at", { ascending: false })
       .limit(100);
     if (batchesError) throw new Error("Lots liés à la culture : " + batchesError.message);
-    if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+    if (!isCurrentCultureDetailRequest(requestId, loadRevision, loadOrganizationId)) return;
 
     const batches = cultureBatches || [];
     const batchIds = batches.map(batch => batch.id);
@@ -6090,7 +6095,7 @@ async function loadCultureDetail(cultureId) {
       );
     }
     const eventResults = await Promise.all(eventQueries);
-    if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+    if (!isCurrentCultureDetailRequest(requestId, loadRevision, loadOrganizationId)) return;
     for (const result of eventResults) {
       if (result.error) throw new Error("Événements : " + result.error.message);
     }
@@ -6106,7 +6111,7 @@ async function loadCultureDetail(cultureId) {
         "id, variable_code, value_text, observed_at, event_id, metadata",
         "observed_at", loadOrganizationId, culture.id, linkedEventIds, "Observations")
     ]);
-    if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+    if (!isCurrentCultureDetailRequest(requestId, loadRevision, loadOrganizationId)) return;
     const measurementsByEvent = new Map();
     const observationsByEvent = new Map();
     for (const row of measurements) {
@@ -6232,7 +6237,7 @@ async function loadCultureDetail(cultureId) {
     }
     panel.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   } catch (error) {
-    if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+    if (!isCurrentCultureDetailRequest(requestId, loadRevision, loadOrganizationId)) return;
     console.error("Chargement de la fiche culture :", error);
     timeline.innerHTML = "";
     const message = document.createElement("p");
