@@ -66,7 +66,7 @@ for (const [workspace, entry] of [
     .map((match) => match[1]);
   assert.equal(stylesheets.length, 3, `${workspace} must load only the shared base, shared theme, and one domain stylesheet`);
   for (const href of stylesheets) {
-    const localPath = `batch-tracker/${href.replace(/^\.\.\//, "")}`;
+    const localPath = `batch-tracker/${href.split("?")[0].replace(/^\.\.\//, "")}`;
     assert.ok(fs.existsSync(localPath), `${workspace} stylesheet must exist: ${href}`);
   }
 }
