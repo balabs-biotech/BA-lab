@@ -1036,6 +1036,10 @@ if (!statisticsTableCode.includes('cultureById.get(String(row.culture_id))') ||
   throw new Error("Statistics table culture lookups must normalize IDs to the catalog index key type");
 }
 console.log("✓ Statistics table culture IDs are normalized before index lookup");
+if (!statisticsPreparationCode.includes('String(batch.culture_id) !== String(cultureId)')) {
+  throw new Error("Statistics batch-to-culture matching must normalize both identifier values");
+}
+console.log("✓ Statistics batch-to-culture matching normalizes identifier types");
 
 
 
