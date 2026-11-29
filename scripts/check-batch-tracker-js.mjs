@@ -345,6 +345,15 @@ if (eventLookupStart < 0 || eventLookupEnd < 0) throw new Error("Shared history 
 const eventLookup = engine.slice(eventLookupStart, eventLookupEnd);
 if (!eventLookup.includes('.from("events")') || !eventLookup.includes('.eq("organization_id", organizationId)') ||
     !eventLookup.includes('.in("id", eventIds)')) throw new Error("Shared event lookup lost tenant-scoped filtering");
+const historyLoaderStart=engine.indexOf("async function loadWorkspaceHistoryRows(");
+const historyLoaderEnd=engine.indexOf("async function loadRecentMeasurements()",historyLoaderStart);
+const historyLoader=engine.slice(historyLoaderStart,historyLoaderEnd);
+if (!historyLoader.includes('.eq("organization_id", organizationId)') ||
+    !historyLoader.includes('.limit(1000)') ||
+    !historyLoader.includes("loadWorkspaceEventLookup(eventIds, organizationId)") ||
+    !historyLoader.includes("if (!isCurrent()) return null")) {
+  throw new Error("Shared history loader lost tenant scoping, row limit, event hydration or stale-response checks");
+}
 for (const [fn, requestId, warning] of [
   ["async function loadRecentMeasurements()", "measurementHistoryRequestId", "Détails des événements de mesure indisponibles"],
   ["async function loadRecentObservations()", "observationHistoryRequestId", "Détails des événements d’observation indisponibles"]
@@ -352,13 +361,13 @@ for (const [fn, requestId, warning] of [
   const start = engine.indexOf(fn);
   const next = engine.indexOf("\nasync function ", start + fn.length);
   const block = engine.slice(start, next);
-  if (!block.includes("await loadWorkspaceEventLookup(eventIds, loadOrganizationId)") ||
+  if (!block.includes("await loadWorkspaceHistoryRows(") ||
       !block.includes(requestId) || !block.includes(warning) ||
-      block.indexOf("if (requestId !==") > block.indexOf("if (eventsError)")) {
-    throw new Error("History loader must use the shared tenant-scoped event lookup and reject stale responses: " + fn);
+      !block.includes("() => requestId ===")) {
+    throw new Error("History loader must use the shared tenant-scoped loader with per-history stale-response guards: " + fn);
   }
 }
-console.log("✓ Measurement and observation histories share tenant-scoped event hydration with stale-response guards");
+console.log("✓ Measurement and observation histories share tenant-scoped loading, event hydration and stale-response guards");
 
 for (const [fn, rpc, savedFlag] of [
   ["async function saveMeasurement()", "record_manual_measurement", "measurementSaved"],
