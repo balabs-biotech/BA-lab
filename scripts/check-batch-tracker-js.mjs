@@ -50,8 +50,19 @@ if(!cultureOptionsCode.includes("batchCultureSelect.replaceChildren(")||
    !cultureOptionsCode.includes("Aucune culture disponible")||
    !cultureOptionsCode.includes("culture.code} — ${culture.culture_type || \"culture\"}")||
    cultureOptionsCode.includes("for (\\n    const culture of cultureOptions"))throw new Error("Culture select must use compact, text-safe option rendering and preserve its empty state");
-if(!historyTargetHelper.includes("plantCultureOptions.find")||!historyTargetHelper.includes("latestBatches.find")||!historyTargetHelper.includes("cultureOptions.find")||
-   historyRenderers.split("formatHistoryTarget(row, eventsById)").length-1!==2)throw new Error("Measurement and observation histories must share the same target formatter and preserve plant, batch and culture links");
+const historyIndexesStart=engine.indexOf("function createWorkspaceHistoryIndexes()");
+const historyIndexesEnd=engine.indexOf("async function loadWorkspaceEventLookup()",historyIndexesStart);
+const historyIndexes=engine.slice(historyIndexesStart,historyIndexesEnd);
+if(historyIndexesStart<0||historyIndexesEnd<0||
+   !historyIndexes.includes("new Set(cultureOptions.map(item => item.id))")||
+   !historyIndexes.includes("new Set(plantCultureOptions.map(item => item.id))")||
+   !historyIndexes.includes("new Map(latestBatches.map(item => [item.id, item]))")||
+   !historyIndexes.includes("new Map(cultureOptions.map(item => [item.id, item]))")||
+   !historyIndexes.includes("new Map(plantCultureOptions.map(item => [item.id, item]))")||
+   !historyIndexes.includes("new Map(measurementVariables.map(item => [item.code, item]))")||
+   historyRenderers.split("formatHistoryTarget(row, eventsById, indexes)").length-1!==2||
+   historyRenderers.split("indexes.variablesByCode.get(row.variable_code)").length-1!==2||
+   !historyRenderers.includes("belongsToActiveWorkspace(row, eventsById, indexes)"))throw new Error("Measurement and observation histories must build and reuse indexed workspace lookups for target filtering and rendering");
 
 const workspaceStart=engine.indexOf("function setupDomainWorkspaces()");
 const workspaceEnd=engine.indexOf("\nsetupDomainWorkspaces();",workspaceStart);
