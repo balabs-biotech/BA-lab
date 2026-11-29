@@ -5740,6 +5740,15 @@ async function loadStatistics() {
   const L = getStatisticsTranslations(lang);
   if (!loadOrganizationId) { status.textContent = L.login; return; }
   if (!variableCode) { status.textContent = L.variable; return; }
+  const visibleVariables = workspaceMeasurementVariables(measurementVariables, domain);
+  const visibleTargets = domain === "agronomy" ? plantCultureOptions : cultureOptions;
+  const validVariable = visibleVariables.some(variable => variable.code === variableCode);
+  const validTarget = !selectedTargetId || visibleTargets.some(target => String(target.id) === String(selectedTargetId));
+  const validBatch = !batchId || (domain === "laboratory" && latestBatches.some(batch => String(batch.id) === String(batchId)));
+  if (!validVariable || !validTarget || !validBatch) {
+    status.textContent = "Filtre invalide ou périmé. Actualisez les filtres.";
+    return;
+  }
   const button = document.getElementById("loadStatisticsButton");
   button.disabled = true; setButtonBusy(button, true); button.textContent = L.buttonLoading;
   status.textContent = L.loading; chart.innerHTML = '<p class="muted">' + L.loadingData + '</p>'; summary.innerHTML = ""; tbody.innerHTML = "";
