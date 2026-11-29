@@ -20,7 +20,20 @@ assert.ok(helperEnd > helperStart, "workspace cleanup helper must be complete");
 const listenerStart = tracker.indexOf("supabaseClient.auth.onAuthStateChange(");
 const startupMarker = tracker.indexOf("/* ============================================================\n   DEMARRAGE", listenerStart);
 assert.ok(listenerStart >= 0 && startupMarker > listenerStart, "auth listener must exist");
-const helperSource = tracker.slice(helperStart, helperEnd);
+const hideStart = tracker.indexOf("function hideAuthenticatedWorkspace()");
+assert.ok(hideStart >= 0, "authenticated workspace visibility helper must exist");
+let hideDepth = 0;
+let hideEnd = -1;
+let hideOpened = false;
+for (let i = tracker.indexOf("{", hideStart); i < tracker.length; i += 1) {
+  if (tracker[i] === "{") { hideDepth += 1; hideOpened = true; }
+  if (tracker[i] === "}") {
+    hideDepth -= 1;
+    if (hideOpened && hideDepth === 0) { hideEnd = i + 1; break; }
+  }
+}
+assert.ok(hideEnd > hideStart, "authenticated workspace visibility helper must be complete");
+const helperSource = tracker.slice(helperStart, helperEnd) + "\\n" + tracker.slice(hideStart, hideEnd);
 const listenerSource = tracker.slice(listenerStart, startupMarker);
 
 let authCallback;
