@@ -5823,6 +5823,12 @@ async function loadStatistics() {
     const measurementTimestamps = new WeakMap();
     for (const row of rows) measurementTimestamps.set(row, new Date(row.measured_at || 0).getTime());
     rows.sort((a,b) => measurementTimestamps.get(a) - measurementTimestamps.get(b));
+    const measurementDateTimeLabels = new WeakMap();
+    const formatMeasurementDateTime = (row, fallback) => {
+      if (!row.measured_at) return fallback;
+      if (!measurementDateTimeLabels.has(row)) measurementDateTimeLabels.set(row, new Date(row.measured_at).toLocaleString("fr-FR"));
+      return measurementDateTimeLabels.get(row);
+    };
     const variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
     const canonical = variable?.canonical_unit_code;
     let numericValueCount = 0;
@@ -5840,7 +5846,8 @@ async function loadStatistics() {
         ...row,
         plotValue,
         plotUnit: normalized ? row.normalized_unit_code : row.raw_unit_code,
-        normalized: Boolean(normalized)
+        normalized: Boolean(normalized),
+        plotDateTimeLabel: formatMeasurementDateTime(row, L.unknownDate)
       };
       if (!comparisonUnitResolved) {
         comparisonUnit = preparedRow.plotUnit;
@@ -5881,7 +5888,7 @@ async function loadStatistics() {
       let pointCoordinates="";
       for(let i=0;i<plotted.length;i++){const row=plotted[i];pointCoordinates+=(i?" ":"")+x(i)+","+y(row.plotValue);}
       const polyline=document.createElementNS(ns,"polyline");polyline.setAttribute("points",pointCoordinates);polyline.setAttribute("fill","none");polyline.setAttribute("stroke","#47764d");polyline.setAttribute("stroke-width","2.5");polyline.setAttribute("stroke-linejoin","round");svg.appendChild(polyline);
-      for(let i=0;i<plotted.length;i++){const row=plotted[i],circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x(i));circle.setAttribute("cy",y(row.plotValue));circle.setAttribute("r","3.5");circle.setAttribute("fill","#47764d");const title=document.createElementNS(ns,"title");title.textContent=(row.measured_at?new Date(row.measured_at).toLocaleString("fr-FR"):L.unknownDate)+": "+row.plotValue+" "+(row.plotUnit||"");circle.appendChild(title);svg.appendChild(circle);}
+      for(let i=0;i<plotted.length;i++){const row=plotted[i],circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x(i));circle.setAttribute("cy",y(row.plotValue));circle.setAttribute("r","3.5");circle.setAttribute("fill","#47764d");const title=document.createElementNS(ns,"title");title.textContent=row.plotDateTimeLabel+": "+row.plotValue+" "+(row.plotUnit||"");circle.appendChild(title);svg.appendChild(circle);}
       const xl=document.createElementNS(ns,"text");xl.setAttribute("x",(left+width-right)/2);xl.setAttribute("y",height-10);xl.setAttribute("text-anchor","middle");xl.setAttribute("font-size","11");xl.setAttribute("fill","#4f6252");xl.textContent=L.measurementDate;svg.appendChild(xl);
       const yl=document.createElementNS(ns,"text");yl.setAttribute("transform","translate(15 "+((top+height-bottom)/2)+") rotate(-90)");yl.setAttribute("text-anchor","middle");yl.setAttribute("font-size","11");yl.setAttribute("fill","#4f6252");yl.textContent=(variable?.label||variableCode)+" ("+(canonical||plotted[0].plotUnit||"unité inconnue")+")";svg.appendChild(yl);chart.appendChild(svg);
       const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(plotted[0].measured_at?new Date(plotted[0].measured_at).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(plotted[plotted.length-1].measured_at?new Date(plotted[plotted.length-1].measured_at).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
@@ -5892,7 +5899,7 @@ async function loadStatistics() {
       for (let index = rows.length - 1; index >= firstVisibleIndex; index--) {
         const row = rows[index], culture = cultureById.get(row.culture_id), tr = document.createElement("tr");
         const appendCell = value => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); };
-        appendCell(row.measured_at ? new Date(row.measured_at).toLocaleString("fr-FR") : "Date inconnue");
+        appendCell(formatMeasurementDateTime(row, "Date inconnue"));
         appendCell(culture?.code || (row.culture_id ? L.cultureLinked : L.noCulture));
         appendCell(String(row.raw_value ?? "—"));
         appendCell(row.raw_unit_code || "Unité non renseignée");
