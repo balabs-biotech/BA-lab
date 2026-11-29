@@ -92,6 +92,16 @@ const cultureCatalogTypeCache = new WeakMap();
 const cultureCatalogSearchCache = new WeakMap();
 const cultureCatalogDateCache = new WeakMap();
 const cultureCatalogIdCache = new WeakMap();
+function getCultureCatalogItemById(cultureId) {
+  let culturesById = cultureCatalogIdCache.get(cultureOptions);
+  if (!culturesById) {
+    culturesById = new Map();
+    for (const item of cultureOptions) culturesById.set(String(item.id), item);
+    cultureCatalogIdCache.set(cultureOptions, culturesById);
+  }
+  return culturesById.get(String(cultureId)) || null;
+}
+
 
 let latestBatches = [];
 
@@ -5512,15 +5522,7 @@ function renderCultureCatalog() {
       const action = event.target?.closest?.("button[data-culture-action]");
       if (!action || !list.contains(action)) return;
       const cultureId = action.dataset.cultureId;
-      let culturesById = cultureCatalogIdCache.get(cultureOptions);
-      if (!culturesById) {
-        culturesById = new Map();
-        for (const item of cultureOptions) {
-          culturesById.set(String(item.id), item);
-        }
-        cultureCatalogIdCache.set(cultureOptions, culturesById);
-      }
-      const culture = culturesById.get(cultureId);
+      const culture = getCultureCatalogItemById(cultureId);
       if (!culture) return;
 
       const actionType = action.dataset.cultureAction;
@@ -6090,7 +6092,7 @@ async function loadCultureDetail(cultureId) {
   const requestId = ++cultureDetailRequestId;
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
-  const culture = cultureOptions.find(item => item.id === cultureId);
+  const culture = getCultureCatalogItemById(cultureId);
   const panel = document.getElementById("cultureDetailPanel");
   const title = document.getElementById("cultureDetailTitle");
   const meta = document.getElementById("cultureDetailMeta");
@@ -6163,7 +6165,8 @@ async function loadCultureDetail(cultureId) {
       if (!observationsByEvent.has(row.event_id)) observationsByEvent.set(row.event_id, []);
       observationsByEvent.get(row.event_id).push(row);
     }
-    const variableLabelsByCode = new Map(measurementVariables.map(item => [item.code, item.label]));
+    const variableLabelsByCode = new Map();
+    for (const item of measurementVariables) variableLabelsByCode.set(item.code, item.label);
     const variableLabel = code => variableLabelsByCode.get(code) || code || "Donnée";
     const entries = [];
     const eventIdSet = new Set(linkedEventIds);
