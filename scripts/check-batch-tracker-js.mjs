@@ -866,6 +866,17 @@ if (cultureActionsStart < 0 || cultureActionsEnd < 0 ||
 }
 console.log("✓ Culture catalog action metadata reuses one culture ID conversion and one accessible label per row");
 
+if (!engine.includes("const cultureCatalogIdCache = new WeakMap();") ||
+    !cultureCatalogCode.includes("cultureCatalogIdCache.get(cultureOptions)") ||
+    !cultureCatalogCode.includes("cultureCatalogIdCache.set(cultureOptions, culturesById)") ||
+    !cultureCatalogCode.includes("culturesById.set(String(item.id), item)") ||
+    !cultureCatalogCode.includes("const culture = culturesById.get(cultureId);") ||
+    cultureCatalogCode.includes("cultureOptions.find(item => String(item.id) === cultureId)")) {
+  throw new Error("Culture catalog delegated actions must resolve IDs through a registry-scoped Map rather than scan the culture array per click");
+}
+console.log("✓ Culture catalog delegated actions use a cached ID index instead of a linear lookup per click");
+
+
 
 
 
