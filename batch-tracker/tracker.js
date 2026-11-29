@@ -85,6 +85,9 @@ let referenceData = [];
 
 let cultureOptions = [];
 let plantCultureOptions = [];
+// Catalog caches are scoped to each freshly filtered registry array.
+// loadCultureOptions replaces this array on every successful reload;
+// do not mutate its culture records in place (replace the registry instead).
 const cultureCatalogTypeCache = new WeakMap();
 const cultureCatalogSearchCache = new WeakMap();
 const cultureCatalogDateCache = new WeakMap();
