@@ -14693,8 +14693,7 @@ body[data-domain] .observation-details > * {
   border-color: var(--workspace-border);
   background: var(--workspace-panel-raised);
 }
-body[data-domain] .measurement-history-heading,
-body[data-domain] .context-title { color: var(--workspace-text); }
+body[data-domain] .measurement-history-heading { color: var(--workspace-text); }
 body[data-domain] :is(button,a,input,select,textarea):focus-visible {
   outline-color: var(--workspace-accent);
 }
