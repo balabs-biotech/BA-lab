@@ -19,15 +19,10 @@ for (const [fn, call] of [
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
 const statisticsStart=engine.indexOf("async function loadStatistics()");
-const statisticsEnd=engine.indexOf("\\nfunction biologicalWorkflowText",statisticsStart);
+const statisticsEnd=engine.indexOf("function biologicalWorkflowText",statisticsStart);
 const statisticsCode=engine.slice(statisticsStart,statisticsEnd);
-const statisticsGuardStart=engine.indexOf("function isCurrentStatisticsRequest(");
-const statisticsGuardEnd=engine.indexOf("async function loadStatistics()",statisticsGuardStart);
-const statisticsGuard=engine.slice(statisticsGuardStart,statisticsGuardEnd);
-if(!statisticsGuard.includes("requestId === statisticsRequestId")||
-   !statisticsGuard.includes("isCurrentWorkspaceRevision(revision, expectedOrganizationId)")||
-   !statisticsGuard.includes('domain === (document.body.dataset.domain || "mycology")'))throw new Error("Shared statistics guard lost request, tenant or domain checks");
-if(statisticsCode.split("isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)").length-1!==7)throw new Error("Statistics request paths must all use the shared stale-response guard");
+const statisticsGuard=engine.slice(engine.indexOf("function isCurrentStatisticsRequest("),statisticsStart);
+if(!statisticsGuard.includes("requestId === statisticsRequestId")||!statisticsGuard.includes("isCurrentWorkspaceRevision(revision, expectedOrganizationId)")||!statisticsGuard.includes('domain === (document.body.dataset.domain || "mycology")')||statisticsCode.split("isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)").length-1!==7)throw new Error("Statistics stale-response guard must preserve request, tenant and domain checks across all paths");
 
 if (engine.includes("window.BALabsDomainEngine.filterMeasurementVariables")) throw new Error("Tracker calls the domain engine without loading that dependency");
 if(!engine.includes('/invalid refresh token|refresh token not found/i')||!engine.includes('auth.signOut({ scope: "local" })')||!engine.includes("La session enregistrée sur cet appareil n’est plus valide"))throw new Error("Invalid local refresh-token recovery is missing");
