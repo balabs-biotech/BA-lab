@@ -4919,6 +4919,13 @@ moveBatchButton?.addEventListener("click", moveSelectedBatch);
    MESURES EXPERIMENTALES — MODELE GENERIQUE
    ============================================================ */
 
+function replaceSelectOptions(select, items, placeholderText, getValue, getLabel) {
+  select.replaceChildren(
+    new Option(placeholderText, ""),
+    ...items.map(item => new Option(getLabel(item), getValue(item)))
+  );
+}
+
 async function loadMeasurementReferences() {
   const loadRevision = authStateRevision;
   const [variableResult, unitResult] = await Promise.all([
@@ -4942,32 +4949,21 @@ async function loadMeasurementReferences() {
   measurementUnits = unitResult.data || [];
 
   const visibleVariables = workspaceMeasurementVariables(measurementVariables, document.body.dataset.domain || "mycology");
-  measurementVariableSelect.innerHTML = "";
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = visibleVariables.length
-    ? "Sélectionner un paramètre…"
-    : "Aucun paramètre adapté à cet univers";
-  measurementVariableSelect.appendChild(placeholder);
+  replaceSelectOptions(
+    measurementVariableSelect,
+    visibleVariables,
+    visibleVariables.length ? "Sélectionner un paramètre…" : "Aucun paramètre adapté à cet univers",
+    variable => variable.code,
+    variable => `${variable.label} · ${variable.code}`
+  );
 
-  for (const variable of visibleVariables) {
-    const option = document.createElement("option");
-    option.value = variable.code;
-    option.textContent = `${variable.label} · ${variable.code}`;
-    measurementVariableSelect.appendChild(option);
-  }
-
-  observationVariableSelect.innerHTML = "";
-  const observationPlaceholder = document.createElement("option");
-  observationPlaceholder.value = "";
-  observationPlaceholder.textContent = visibleVariables.length ? "Sélectionner une catégorie…" : "Aucune catégorie adaptée à cet univers";
-  observationVariableSelect.appendChild(observationPlaceholder);
-  for (const variable of visibleVariables) {
-    const option = document.createElement("option");
-    option.value = variable.code;
-    option.textContent = `${variable.label} · ${variable.code}`;
-    observationVariableSelect.appendChild(option);
-  }
+  replaceSelectOptions(
+    observationVariableSelect,
+    visibleVariables,
+    visibleVariables.length ? "Sélectionner une catégorie…" : "Aucune catégorie adaptée à cet univers",
+    variable => variable.code,
+    variable => `${variable.label} · ${variable.code}`
+  );
 
   renderMeasurementTargets();
   updateMeasurementUnits();
@@ -5051,20 +5047,13 @@ function updateMeasurementUnits() {
     ? measurementUnits.filter(unit => unit.dimension === variable.dimension)
     : measurementUnits;
 
-  measurementUnitSelect.innerHTML = "";
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = candidates.length
-    ? "Sélectionner une unité…"
-    : "Aucune unité compatible";
-  measurementUnitSelect.appendChild(placeholder);
-
-  for (const unit of candidates) {
-    const option = document.createElement("option");
-    option.value = unit.code;
-    option.textContent = `${unit.label} · ${unit.code}`;
-    measurementUnitSelect.appendChild(option);
-  }
+  replaceSelectOptions(
+    measurementUnitSelect,
+    candidates,
+    candidates.length ? "Sélectionner une unité…" : "Aucune unité compatible",
+    unit => unit.code,
+    unit => `${unit.label} · ${unit.code}`
+  );
 
   if (candidates.some(unit => unit.code === previous)) {
     measurementUnitSelect.value = previous;
