@@ -5491,6 +5491,47 @@ function renderCultureCatalog() {
   const typeFilter = document.getElementById("cultureTypeFilter");
   if (!list || !count || !search || !typeFilter) return;
 
+  if (list.dataset.cultureActionsBound !== "true") {
+    list.addEventListener("click", event => {
+      const action = event.target?.closest?.("button[data-culture-action]");
+      if (!action || !list.contains(action)) return;
+      const cultureId = action.dataset.cultureId;
+      const culture = cultureOptions.find(item => String(item.id) === cultureId);
+      if (!culture) return;
+
+      const actionType = action.dataset.cultureAction;
+      if (actionType === "history") {
+        loadCultureDetail(culture.id);
+        return;
+      }
+      if (actionType !== "observe" && actionType !== "measure") return;
+
+      measurementTargetSelect.value = "culture:" + culture.id;
+      if (actionType === "observe") {
+        const details = document.querySelector(".observation-details");
+        if (details) details.open = true;
+        if (!observationAtInput.value) {
+          const now = new Date();
+          now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+          observationAtInput.value = now.toISOString().slice(0, 16);
+        }
+      } else if (!measurementAtInput.value) {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        measurementAtInput.value = now.toISOString().slice(0, 16);
+      }
+
+      activateWorkspaceModule("measurementCard");
+      document.getElementById("measurementCard")?.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+      });
+      (actionType === "observe" ? observationValueInput : measurementVariableSelect)
+        .focus({ preventScroll: true });
+    });
+    list.dataset.cultureActionsBound = "true";
+  }
+
   const previousType = typeFilter.value;
   let types = cultureCatalogTypeCache.get(cultureOptions);
   if (!types) {
@@ -5581,52 +5622,27 @@ function renderCultureCatalog() {
     observeAction.type = "button";
     observeAction.className = "culture-catalog-action";
     observeAction.dataset.cultureAction = "observe";
+    observeAction.dataset.cultureId = String(culture.id);
     observeAction.textContent = "＋ Observer";
     observeAction.setAttribute("aria-label", "Ajouter une observation à " + (culture.code || "cette culture"));
-    observeAction.addEventListener("click", () => {
-      measurementTargetSelect.value = "culture:" + culture.id;
-      const details = document.querySelector(".observation-details");
-      if (details) details.open = true;
-      if (!observationAtInput.value) {
-        const now = new Date();
-        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-        observationAtInput.value = now.toISOString().slice(0, 16);
-      }
-      activateWorkspaceModule("measurementCard");
-      document.getElementById("measurementCard")?.scrollIntoView({
-        block: "start",
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-      });
-      observationValueInput.focus({ preventScroll: true });
-    });
+
 
     const measureAction = document.createElement("button");
     measureAction.type = "button";
     measureAction.className = "culture-catalog-action";
     measureAction.dataset.cultureAction = "measure";
+    measureAction.dataset.cultureId = String(culture.id);
     measureAction.textContent = "＋ Mesurer";
     measureAction.setAttribute("aria-label", "Ajouter une mesure à " + (culture.code || "cette culture"));
-    measureAction.addEventListener("click", () => {
-      measurementTargetSelect.value = "culture:" + culture.id;
-      if (!measurementAtInput.value) {
-        const now = new Date();
-        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-        measurementAtInput.value = now.toISOString().slice(0, 16);
-      }
-      activateWorkspaceModule("measurementCard");
-      document.getElementById("measurementCard")?.scrollIntoView({
-        block: "start",
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-      });
-      measurementVariableSelect.focus({ preventScroll: true });
-    });
+
 
     const detailAction = document.createElement("button");
     detailAction.type = "button";
     detailAction.className = "culture-catalog-action";
     detailAction.dataset.cultureAction = "history";
+    detailAction.dataset.cultureId = String(culture.id);
     detailAction.textContent = "Voir la fiche et l’historique";
-    detailAction.addEventListener("click", () => loadCultureDetail(culture.id));
+
 
     actions.append(observeAction, measureAction, detailAction);
     row.append(main, actions);
