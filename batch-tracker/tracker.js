@@ -85,6 +85,7 @@ let referenceData = [];
 
 let cultureOptions = [];
 let plantCultureOptions = [];
+const cultureCatalogTypeCache = new WeakMap();
 
 let latestBatches = [];
 
@@ -5490,14 +5491,28 @@ function renderCultureCatalog() {
   if (!list || !count || !search || !typeFilter) return;
 
   const previousType = typeFilter.value;
-  const types = [...new Set(cultureOptions.map(c => c.culture_type).filter(Boolean))].sort((a,b) => a.localeCompare(b, "fr"));
-  typeFilter.innerHTML = '<option value="">Tous les types</option>';
-  types.forEach(type => {
-    const option = document.createElement("option");
-    option.value = type;
-    option.textContent = type;
-    typeFilter.appendChild(option);
-  });
+  let types = cultureCatalogTypeCache.get(cultureOptions);
+  if (!types) {
+    types = [...new Set(cultureOptions.map(c => c.culture_type).filter(Boolean))]
+      .sort((a,b) => a.localeCompare(b, "fr"));
+    cultureCatalogTypeCache.set(cultureOptions, types);
+  }
+  const optionsMatch = typeFilter.options.length === types.length + 1 &&
+    typeFilter.options[0]?.value === "" &&
+    types.every((type, index) => typeFilter.options[index + 1]?.value === type);
+  if (!optionsMatch) {
+    typeFilter.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "Tous les types";
+    typeFilter.appendChild(allOption);
+    types.forEach(type => {
+      const option = document.createElement("option");
+      option.value = type;
+      option.textContent = type;
+      typeFilter.appendChild(option);
+    });
+  }
   if (types.includes(previousType)) typeFilter.value = previousType;
 
   const query = search.value.trim().toLocaleLowerCase("fr");
