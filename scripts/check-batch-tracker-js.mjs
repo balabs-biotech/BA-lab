@@ -57,7 +57,7 @@ const comparisonQueryCalls =
   comparisonCode.split('fetchComparisonRows("measurements"').length - 1 +
   comparisonCode.split('fetchComparisonRows("observations"').length - 1;
 if(comparisonQueryCalls !== 4) throw new Error("All four comparison relations must use the shared paginated query helper");
-const comparisonQueryHelper=engine.slice(engine.indexOf("function fetchComparisonRows("),engine.indexOf("\\nasync function compareSelectedBatches()"));
+const comparisonQueryHelper=engine.slice(engine.indexOf("function fetchComparisonRows("),engine.indexOf("async function compareSelectedBatches()"));
 if(!comparisonQueryHelper.includes('if (!ids.length) return Promise.resolve({ data: [], error: null })')||
    !comparisonQueryHelper.includes('.eq("organization_id", organizationId).in(relation, ids)')||
    !comparisonQueryHelper.includes('.order(timestamp, { ascending: false }).order("id", { ascending: true })')||
