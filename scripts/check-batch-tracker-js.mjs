@@ -1031,6 +1031,11 @@ if (statisticsTableStart < 0 || statisticsTableEnd < 0 ||
   throw new Error("Statistics table rows must be assembled in one fragment with a shared cell helper");
 }
 console.log("✓ Statistics table rows are inserted in one fragment");
+if (!statisticsTableCode.includes('cultureById.get(String(row.culture_id))') ||
+    !statisticsTableCode.includes('row.culture_id ? cultureById.get(String(row.culture_id)) : null')) {
+  throw new Error("Statistics table culture lookups must normalize IDs to the catalog index key type");
+}
+console.log("✓ Statistics table culture IDs are normalized before index lookup");
 
 
 
