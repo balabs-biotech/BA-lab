@@ -5820,7 +5820,9 @@ async function loadStatistics() {
     const {data,error} = queryResult; if (error) throw new Error(error.message);
     const rows = data || [];
     // Supabase returns a request-local array; sort it in place instead of cloning up to 1,000 rows.
-    rows.sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime());
+    const measurementTimestamps = new WeakMap();
+    for (const row of rows) measurementTimestamps.set(row, new Date(row.measured_at || 0).getTime());
+    rows.sort((a,b) => measurementTimestamps.get(a) - measurementTimestamps.get(b));
     const variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
     const canonical = variable?.canonical_unit_code;
     let numericValueCount = 0;
