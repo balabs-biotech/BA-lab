@@ -19,7 +19,7 @@ for (const [fn, call] of [
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
 const workspaceStart=engine.indexOf("function setupDomainWorkspaces()");
-const workspaceEnd=engine.indexOf("\\nsetupDomainWorkspaces();",workspaceStart);
+const workspaceEnd=engine.indexOf("\nsetupDomainWorkspaces();",workspaceStart);
 const workspaceCode=engine.slice(workspaceStart,workspaceEnd);
 if(!workspaceCode.includes("const isCurrentSwitch = () => switchRevision === workspaceSwitchRevision && activeDomain === document.body.dataset.domain;")||
    workspaceCode.split("!isCurrentSwitch()").length-1!==7||
