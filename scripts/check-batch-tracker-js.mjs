@@ -421,7 +421,7 @@ if (!selectHelper.includes("select.replaceChildren(") || !selectHelper.includes(
   throw new Error("Shared select renderer must rebuild options with text-safe Option nodes");
 }
 for (const [fn, required] of [
-  ["async function loadCultures()", "replaceSelectOptions("],
+  ["async function loadCultureOptions()", "replaceSelectOptions("],
   ["function renderBatchEnvironmentOptions()", "replaceSelectOptions("],
   ["function renderMovementEnvironmentOptions()", "replaceSelectOptions("],
   ["function prepareMovementControls(batch)", "replaceSelectOptions("],
