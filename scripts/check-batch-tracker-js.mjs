@@ -412,3 +412,25 @@ console.log("✓ Atomic measurement/observation writes no longer perform separat
 const forbiddenDirectWrite = engine.match(/\.from\(["'](?:events|measurements|observations)["']\)\s*\.(?:insert|upsert|update|delete)\s*\(/);
 if (forbiddenDirectWrite) throw new Error("Audit-sensitive event/measurement/observation writes must go through validated RPCs, not direct table mutations");
 console.log("✓ Tracker uses RPC-backed writes for events, measurements and observations");
+
+const selectHelperStart = engine.indexOf("function replaceSelectOptions(");
+const selectHelperEnd = engine.indexOf("\nasync function loadMeasurementReferences", selectHelperStart);
+if (selectHelperStart < 0 || selectHelperEnd < 0) throw new Error("Shared select option renderer is missing");
+const selectHelper = engine.slice(selectHelperStart, selectHelperEnd);
+if (!selectHelper.includes("select.replaceChildren(") || !selectHelper.includes("items.map(item => new Option(")) {
+  throw new Error("Shared select renderer must rebuild options with text-safe Option nodes");
+}
+for (const [fn, required] of [
+  ["async function loadCultures()", "replaceSelectOptions("],
+  ["function renderBatchEnvironmentOptions()", "replaceSelectOptions("],
+  ["function renderMovementEnvironmentOptions()", "replaceSelectOptions("],
+  ["function prepareMovementControls(batch)", "replaceSelectOptions("],
+  ["async function loadBatchPlaceOptions()", "replaceSelectOptions("]
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\n}", start);
+  if (start < 0 || next < 0 || !engine.slice(start, next).includes(required)) {
+    throw new Error("Batch culture/place selector must use shared option rendering: " + fn);
+  }
+}
+console.log("✓ Culture, location and environment selectors share text-safe option rendering");
