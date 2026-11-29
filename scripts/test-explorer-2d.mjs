@@ -165,7 +165,7 @@ try {
       await page.waitForFunction(() => document.querySelectorAll('#accessibleNodes button').length >= 8);
       assert.equal(await page.locator('#language').inputValue(), language);
       const languageNodeCount = Number(await page.locator('#field').getAttribute('data-node-count') || 0);
-      assert.ok(languageNodeCount >= 87, `The ${language} tree must retain at least 100 mapped Notion nodes (got ${languageNodeCount})`);
+      assert.ok(languageNodeCount >= 87, `The ${language} tree must retain at least 87 mapped Notion nodes (got ${languageNodeCount})`);
     }
     assert.deepEqual(errors, [], 'No uncaught browser errors');
     assert.deepEqual(consoleErrors, [], 'No browser console errors');
