@@ -5889,9 +5889,15 @@ async function loadStatistics() {
       svg.setAttribute("viewBox","0 0 "+width+" "+height); svg.setAttribute("role","img"); svg.setAttribute("aria-label","Évolution de "+(variable?.label||variableCode)+", unité "+(canonical||plotted[0].plotUnit||"non renseignée")); svg.classList.add("statistics-data-svg");
       for(let tick=0;tick<5;tick++){const value=min+(max-min)*tick/4,yy=y(value),line=document.createElementNS(ns,"line");line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",yy);line.setAttribute("y2",yy);line.setAttribute("stroke","#e5ebe1");svg.appendChild(line);const label=document.createElementNS(ns,"text");label.setAttribute("x",left-9);label.setAttribute("y",yy+4);label.setAttribute("text-anchor","end");label.setAttribute("font-size","11");label.setAttribute("fill","#657267");label.textContent=Number(value.toPrecision(4)).toString();svg.appendChild(label);}
       let pointCoordinates="";
-      for(let i=0;i<plotted.length;i++){const row=plotted[i];pointCoordinates+=(i?" ":"")+x(i)+","+y(row.plotValue);}
+      const pointNodes=document.createDocumentFragment();
+      for(let i=0;i<plotted.length;i++){
+        const row=plotted[i],pointX=x(i),pointY=y(row.plotValue);
+        pointCoordinates+=(i?" ":"")+pointX+","+pointY;
+        const circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",pointX);circle.setAttribute("cy",pointY);circle.setAttribute("r","3.5");circle.setAttribute("fill","#47764d");
+        const title=document.createElementNS(ns,"title");title.textContent=row.plotDateTimeLabel+": "+row.plotValue+" "+(row.plotUnit||"");circle.appendChild(title);pointNodes.appendChild(circle);
+      }
       const polyline=document.createElementNS(ns,"polyline");polyline.setAttribute("points",pointCoordinates);polyline.setAttribute("fill","none");polyline.setAttribute("stroke","#47764d");polyline.setAttribute("stroke-width","2.5");polyline.setAttribute("stroke-linejoin","round");svg.appendChild(polyline);
-      for(let i=0;i<plotted.length;i++){const row=plotted[i],circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x(i));circle.setAttribute("cy",y(row.plotValue));circle.setAttribute("r","3.5");circle.setAttribute("fill","#47764d");const title=document.createElementNS(ns,"title");title.textContent=row.plotDateTimeLabel+": "+row.plotValue+" "+(row.plotUnit||"");circle.appendChild(title);svg.appendChild(circle);}
+      svg.appendChild(pointNodes);
       const xl=document.createElementNS(ns,"text");xl.setAttribute("x",(left+width-right)/2);xl.setAttribute("y",height-10);xl.setAttribute("text-anchor","middle");xl.setAttribute("font-size","11");xl.setAttribute("fill","#4f6252");xl.textContent=L.measurementDate;svg.appendChild(xl);
       const yl=document.createElementNS(ns,"text");yl.setAttribute("transform","translate(15 "+((top+height-bottom)/2)+") rotate(-90)");yl.setAttribute("text-anchor","middle");yl.setAttribute("font-size","11");yl.setAttribute("fill","#4f6252");yl.textContent=(variable?.label||variableCode)+" ("+(canonical||plotted[0].plotUnit||"unité inconnue")+")";svg.appendChild(yl);chart.appendChild(svg);
       const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(plotted[0].measured_at?new Date(plotted[0].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(plotted[plotted.length-1].measured_at?new Date(plotted[plotted.length-1].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
