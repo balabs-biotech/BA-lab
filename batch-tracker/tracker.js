@@ -6231,15 +6231,15 @@ async function fetchCultureDetailRows(table, columns, timestamp, organizationId,
     .eq("organization_id", organizationId);
   if (relatedIds.length) {
     const relatedFilter = relatedIds.join(",");
-    query = query.or(`culture_id.eq.${cultureId},${relatedField}.in.(${relatedFilter})`)
-      .order(timestamp, { ascending: false }).limit(200);
+    query = query.or(`culture_id.eq.${cultureId},${relatedField}.in.(${relatedFilter})`);
   } else {
-    query = query.eq("culture_id", cultureId)
-      .order(timestamp, { ascending: false }).limit(100);
+    query = query.eq("culture_id", cultureId);
   }
-  const { data, error } = await query;
-  if (error) throw new Error(errorLabel + ": " + error.message);
-  return [...new Map((data || []).map(row => [row.id, row])).values()];
+  const result = await fetchAllComparisonPages(
+    query.order(timestamp, { ascending: false }).order("id", { ascending: true })
+  );
+  if (result.error) throw new Error(errorLabel + ": " + result.error.message);
+  return [...new Map((result.data || []).map(row => [row.id, row])).values()];
 }
 
 async function loadCultureDetail(cultureId) {
@@ -6280,17 +6280,17 @@ async function loadCultureDetail(cultureId) {
   timeline.innerHTML = '<p class="muted">Chargement de l’historique lié à cette culture…</p>';
 
   try {
-    const { data: cultureBatches, error: batchesError } = await supabaseClient
-      .from("batches")
-      .select("id, batch_code, name, batch_type, status, current_stage, started_at, completed_at")
-      .eq("organization_id", loadOrganizationId)
-      .eq("culture_id", culture.id)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (batchesError) throw new Error("Lots liés à la culture : " + batchesError.message);
+    const batchesResult = await fetchAllComparisonPages(
+      supabaseClient.from("batches")
+        .select("id, batch_code, name, batch_type, status, current_stage, started_at, completed_at")
+        .eq("organization_id", loadOrganizationId)
+        .eq("culture_id", culture.id)
+        .order("created_at", { ascending: false }).order("id", { ascending: true })
+    );
+    if (batchesResult.error) throw new Error("Lots liés à la culture : " + batchesResult.error.message);
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
 
-    const batches = cultureBatches || [];
+    const batches = batchesResult.data || [];
     const batchIds = batches.map(batch => batch.id);
     const events = await fetchCultureDetailRows("events",
       "id, event_type, occurred_at, batch_id, payload", "occurred_at",
