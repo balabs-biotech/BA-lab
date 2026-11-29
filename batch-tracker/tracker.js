@@ -499,6 +499,20 @@ function hideElement(element) {
 }
 
 
+function hideAuthenticatedWorkspace() {
+  [
+    trackerCard,
+    batchCard,
+    document.getElementById("plantCard"),
+    measurementCard,
+    document.getElementById("statisticsCard"),
+    document.getElementById("overviewCard"),
+    resultCard,
+    signOutButton
+  ].forEach(hideElement);
+}
+
+
 /* ============================================================
    SECURITE AFFICHAGE
    ============================================================ */
@@ -639,6 +653,17 @@ async function claimBALabs(session) {
 }
 
 
+function readAuthCredentials(emailMessage, passwordMessage, minimumPasswordLength = 0) {
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+  if (!email) throw new Error(emailMessage);
+  if (!password) throw new Error(passwordMessage);
+  if (minimumPasswordLength && password.length < minimumPasswordLength) {
+    throw new Error("Le mot de passe doit comporter au moins 6 caractères.");
+  }
+  return { email, password };
+}
+
 /* ============================================================
    CONNEXION
    ============================================================ */
@@ -653,30 +678,7 @@ async function signIn() {
 
   try {
 
-    const email =
-      authEmail.value.trim();
-
-    const password =
-      authPassword.value;
-
-
-    if (!email) {
-
-      throw new Error(
-        "Entrez une adresse email."
-      );
-
-    }
-
-
-    if (!password) {
-
-      throw new Error(
-        "Entrez le mot de passe."
-      );
-
-    }
-
+    const { email, password } = readAuthCredentials("Entrez une adresse email.", "Entrez le mot de passe.");
 
     const {
       error
@@ -739,39 +741,7 @@ async function signUp() {
 
   try {
 
-    const email =
-      authEmail.value.trim();
-
-    const password =
-      authPassword.value;
-
-
-    if (!email) {
-
-      throw new Error(
-        "Entrez une adresse email."
-      );
-
-    }
-
-
-    if (!password) {
-
-      throw new Error(
-        "Entrez un mot de passe."
-      );
-
-    }
-
-
-    if (password.length < 6) {
-
-      throw new Error(
-        "Le mot de passe doit comporter au moins 6 caractères."
-      );
-
-    }
-
+    const { email, password } = readAuthCredentials("Entrez une adresse email.", "Entrez un mot de passe.", 6);
 
     const {
       data,
@@ -891,13 +861,7 @@ async function signOut() {
   if (harvestStatus) harvestStatus.textContent = "Connectez-vous et sélectionnez un lot à l’étape Récolte.";
 
 
-  hideElement(trackerCard);
-  hideElement(batchCard);
-  hideElement(measurementCard);
-  hideElement(document.getElementById("statisticsCard"));
-  hideElement(document.getElementById("overviewCard"));
-  hideElement(resultCard);
-  hideElement(signOutButton);
+  hideAuthenticatedWorkspace();
 
 
   authStatus.textContent =
@@ -921,14 +885,7 @@ async function refreshAuthUI(revision = authStateRevision) {
 
     // Do not leave previous tenant data visible or usable when session verification fails.
     clearAuthenticatedWorkspaceState();
-    hideElement(trackerCard);
-    hideElement(batchCard);
-    hideElement(document.getElementById("plantCard"));
-    hideElement(measurementCard);
-    hideElement(document.getElementById("statisticsCard"));
-    hideElement(document.getElementById("overviewCard"));
-    hideElement(resultCard);
-    hideElement(signOutButton);
+    hideAuthenticatedWorkspace();
     authStatus.textContent = "Session non vérifiable.";
     showMessage(
       "Impossible de vérifier votre session. Vérifiez la connexion Internet puis rechargez la page. Vos données ne sont pas supprimées.",
@@ -943,14 +900,7 @@ async function refreshAuthUI(revision = authStateRevision) {
   if (!session) {
 
     clearAuthenticatedWorkspaceState();
-    hideElement(trackerCard);
-    hideElement(batchCard);
-    hideElement(document.getElementById("plantCard"));
-    hideElement(measurementCard);
-    hideElement(document.getElementById("statisticsCard"));
-    hideElement(document.getElementById("overviewCard"));
-    hideElement(resultCard);
-    hideElement(signOutButton);
+    hideAuthenticatedWorkspace();
 
     authStatus.textContent =
       "Non connecté.";
@@ -2413,7 +2363,6 @@ async function loadCultureOptions() {
   }
 
   const requestedDomain = document.body.dataset.domain;
-  const requestedOrganizationId = organizationId;
   const data = await loadOrganizationRowsInPages(
     "cultures",
     "id, code, culture_type, material_id, started_at, metadata",
@@ -2423,7 +2372,6 @@ async function loadCultureOptions() {
   // A slower response from a workspace we already left must not replace
   // the current workspace's culture registry.
   if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-      requestedOrganizationId !== organizationId ||
       requestedDomain !== document.body.dataset.domain) return;
 
   const activeDomain = requestedDomain;
@@ -2509,7 +2457,6 @@ async function loadLatestBatches() {
   }
 
   const requestedDomain = document.body.dataset.domain;
-  const requestedOrganizationId = organizationId;
   const requestedCultures = cultureOptions.slice();
   const data = await loadOrganizationRowsInPages(
     "batches",
@@ -2519,7 +2466,6 @@ async function loadLatestBatches() {
 
   // Discard late responses after a workspace or organization change.
   if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-      requestedOrganizationId !== organizationId ||
       requestedDomain !== document.body.dataset.domain) return;
 
   // A batch belongs to the workspace of its source culture. The schema
@@ -4795,14 +4741,7 @@ supabaseClient.auth.onAuthStateChange(
     // Hide and invalidate the old tenant immediately on login/logout transitions.
     if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
       clearAuthenticatedWorkspaceState();
-      hideElement(trackerCard);
-      hideElement(batchCard);
-      hideElement(document.getElementById("plantCard"));
-      hideElement(measurementCard);
-      hideElement(document.getElementById("statisticsCard"));
-      hideElement(document.getElementById("overviewCard"));
-      hideElement(resultCard);
-      hideElement(signOutButton);
+      hideAuthenticatedWorkspace();
       authStatus.textContent = "Vérification de la session…";
     }
 
@@ -5298,32 +5237,8 @@ async function saveMeasurement() {
   let measurementSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const [targetType, targetId] = targetValue.split(":");
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("invalidTarget"));
-    }
+    const { cultureId, batchId, plantCultureId, environmentId, locationId, targetType } =
+      resolveManualRecordTarget(targetValue, cultureWorkflowText("invalidTarget"));
 
     const sameAsCanonical = variable.canonical_unit_code === unit.code;
     const eventPayload = {
@@ -5399,6 +5314,39 @@ async function saveMeasurement() {
   }
 }
 
+function resolveManualRecordTarget(targetValue, invalidTargetMessage) {
+  const [targetType, targetId] = String(targetValue || "").split(":");
+  const target = {
+    cultureId: null,
+    batchId: null,
+    plantCultureId: null,
+    environmentId: null,
+    locationId: null,
+    targetType
+  };
+
+  if (targetType === "culture") {
+    const culture = cultureOptions.find(item => item.id === targetId);
+    if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
+    target.cultureId = culture.id;
+  } else if (targetType === "plant") {
+    const plant = plantCultureOptions.find(item => item.id === targetId);
+    if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
+    target.plantCultureId = plant.id;
+    target.environmentId = plant.environment_id || null;
+    target.locationId = plant.location_id || null;
+  } else if (targetType === "batch") {
+    const batch = latestBatches.find(item => item.id === targetId);
+    if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
+    target.batchId = batch.id;
+    target.cultureId = batch.culture_id || null;
+  } else {
+    throw new Error(invalidTargetMessage);
+  }
+
+  return target;
+}
+
 function belongsToActiveWorkspace(record, eventsById = {}) {
   const domain = document.body.dataset.domain || "mycology";
   const event = record.event_id ? eventsById[record.event_id] : null;
@@ -5415,6 +5363,18 @@ function belongsToActiveWorkspace(record, eventsById = {}) {
     (cultureId && cultureOptions.some(culture => culture.id === cultureId)) ||
     (batchId && latestBatches.some(batch => batch.id === batchId))
   );
+}
+
+async function loadWorkspaceEventLookup(eventIds, organizationId) {
+  const eventsById = {};
+  if (!eventIds.length) return { eventsById, error: null };
+  const { data, error } = await supabaseClient
+    .from("events")
+    .select("id, batch_id, culture_id, plant_culture_id")
+    .eq("organization_id", organizationId)
+    .in("id", eventIds);
+  for (const event of data || []) eventsById[event.id] = event;
+  return { eventsById, error };
 }
 
 async function loadRecentMeasurements() {
@@ -5435,19 +5395,9 @@ async function loadRecentMeasurements() {
 
   const rows = data || [];
   const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
-  let eventsById = {};
-  if (eventIds.length) {
-    const { data: events, error: eventsError } = await supabaseClient
-      .from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsError) console.warn("Détails des événements de mesure indisponibles :", eventsError.message);
-    for (const event of events || []) eventsById[event.id] = event;
-  }
-
+  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, loadOrganizationId);
   if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+  if (eventsError) console.warn("Détails des événements de mesure indisponibles :", eventsError.message);
   const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 10);
   if (!visibleRows.length) {
     measurementHistory.innerHTML = '<p class="muted">Aucune mesure enregistrée dans cet univers pour le moment.</p>';
@@ -5525,34 +5475,8 @@ async function saveObservation() {
   let observationSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const parts = targetValue.split(":");
-    const targetType = parts[0];
-    const targetId = parts[1];
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("observationInvalid"));
-    }
+    const { cultureId, batchId, plantCultureId, environmentId, locationId, targetType } =
+      resolveManualRecordTarget(targetValue, cultureWorkflowText("observationInvalid"));
 
     const eventPayload = {
       organization_id: operationOrganizationId,
@@ -5636,19 +5560,9 @@ async function loadRecentObservations() {
   if (query.error) throw new Error("Chargement de l’historique des observations impossible : " + query.error.message);
   const observationRows = query.data || [];
   const eventIds = [...new Set(observationRows.map(row => row.event_id).filter(Boolean))];
-  const eventsById = {};
-
-  if (eventIds.length) {
-    const eventsResult = await supabaseClient.from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsResult.error) console.warn("Détails des événements d’observation indisponibles :", eventsResult.error.message);
-    for (const event of eventsResult.data || []) eventsById[event.id] = event;
-  }
-
+  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, loadOrganizationId);
   if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+  if (eventsError) console.warn("Détails des événements d’observation indisponibles :", eventsError.message);
   recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 8);
   updateOverview();
   if (!recentObservations.length) {
@@ -6902,7 +6816,6 @@ async function loadPlantCultures() {
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
   if (!loadOrganizationId) return;
-  const requestedOrganizationId = organizationId;
   const requestedDomain = document.body.dataset.domain;
   const status = document.getElementById("plantCultureStatus");
   try {
@@ -6912,8 +6825,7 @@ async function loadPlantCultures() {
       "Chargement du registre végétal impossible"
     );
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-        requestedOrganizationId !== organizationId ||
-        requestedDomain !== document.body.dataset.domain ||
+          requestedDomain !== document.body.dataset.domain ||
         requestedDomain !== "agronomy") return;
     renderPlantCultureList(data || []);
     plantCultureOptions = data || [];
@@ -6922,8 +6834,7 @@ async function loadPlantCultures() {
     if (status) status.textContent = "Registre végétal chargé depuis Supabase.";
   } catch (error) {
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-        requestedOrganizationId !== organizationId ||
-        requestedDomain !== document.body.dataset.domain ||
+          requestedDomain !== document.body.dataset.domain ||
         requestedDomain !== "agronomy") return;
     console.error("Chargement du registre végétal impossible :", error);
     initializationWarnings.push("registre végétal");

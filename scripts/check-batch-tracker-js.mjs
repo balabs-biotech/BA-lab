@@ -2,6 +2,20 @@ import fs from "node:fs";
 import vm from "node:vm";
 const root=fs.readFileSync("index.html","utf8");
 const engine=fs.readFileSync("batch-tracker/tracker.js","utf8");
+const authCredentialsStart = engine.indexOf("function readAuthCredentials(");
+const authCredentialsEnd = engine.indexOf("\n/*", authCredentialsStart);
+if (authCredentialsStart < 0 || authCredentialsEnd < 0) throw new Error("Shared auth credential validator is missing");
+const authCredentials = engine.slice(authCredentialsStart, authCredentialsEnd);
+if (!authCredentials.includes("minimumPasswordLength") || !authCredentials.includes("password.length < minimumPasswordLength") ||
+    !authCredentials.includes("return { email, password }")) throw new Error("Shared auth credential validation is incomplete");
+for (const [fn, call] of [
+  ["async function signIn()", 'readAuthCredentials("Entrez une adresse email.", "Entrez le mot de passe.")'],
+  ["async function signUp()", 'readAuthCredentials("Entrez une adresse email.", "Entrez un mot de passe.", 6)']
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\nasync function ", start + fn.length);
+  if (start < 0 || next < 0 || !engine.slice(start, next).includes(call)) throw new Error("Authentication handler lost its credential policy: " + fn);
+}
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
 if (engine.includes("window.BALabsDomainEngine.filterMeasurementVariables")) throw new Error("Tracker calls the domain engine without loading that dependency");
@@ -243,7 +257,7 @@ if(!refreshBlock.includes("revision = authStateRevision")||!refreshBlock.include
 if(!engine.includes("let initializationWarnings = [];")||!engine.includes('initializationWarnings.push("unités")')||!engine.includes('initializationWarnings.push("registre végétal")')||!engine.includes("Chargement partiel"))throw new Error("Partial data-load failures must be reported to the user");
 console.log("✓ Auth refreshes are revision-checked and optional data-load failures are surfaced as partial-load warnings");
 
-if(!refreshBlock.includes("catch (error)")||!refreshBlock.includes("Session non vérifiable.")||!refreshBlock.includes("Impossible de vérifier votre session.")||!refreshBlock.includes("Vos données ne sont pas supprimées.")||!refreshBlock.includes("hideElement(trackerCard)"))throw new Error("Auth session verification failures must fail closed and explain the recovery action");
+if(!refreshBlock.includes("catch (error)")||!refreshBlock.includes("Session non vérifiable.")||!refreshBlock.includes("Impossible de vérifier votre session.")||!refreshBlock.includes("Vos données ne sont pas supprimées.")||!refreshBlock.includes("hideAuthenticatedWorkspace()")||!engine.includes("function hideAuthenticatedWorkspace()")||!engine.includes("    trackerCard,"))throw new Error("Auth session verification failures must fail closed and explain the recovery action");
 console.log("✓ Unverifiable sessions hide protected workspace content and show a recovery message without claiming data loss");
 
 for (const [fn, button, label] of [
@@ -259,6 +273,47 @@ for (const [fn, button, label] of [
   }
 }
 console.log("✓ Measurement and observation writes handle session-verification failures before enabling the write operation");
+
+const targetResolverStart = engine.indexOf("function resolveManualRecordTarget(");
+const targetResolverEnd = engine.indexOf("\nfunction belongsToActiveWorkspace", targetResolverStart);
+if (targetResolverStart < 0 || targetResolverEnd < 0) throw new Error("Shared manual-record target resolver is missing");
+const targetResolver = engine.slice(targetResolverStart, targetResolverEnd);
+for (const required of ["cultureOptions.find", "plantCultureOptions.find", "latestBatches.find", "target.environmentId", "target.locationId", "return target"]) {
+  if (!targetResolver.includes(required)) throw new Error("Shared target resolver is missing " + required);
+}
+for (const [fn, invalidKey] of [
+  ["async function saveMeasurement()", "invalidTarget"],
+  ["async function saveObservation()", "observationInvalid"]
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\nasync function ", start + fn.length);
+  const block = engine.slice(start, next);
+  if (!block.includes('resolveManualRecordTarget(targetValue, cultureWorkflowText("' + invalidKey + '"))')) {
+    throw new Error("Manual record handler does not use shared target resolution: " + fn);
+  }
+}
+console.log("✓ Measurement and observation share one validated culture/plant/batch target resolver");
+
+const eventLookupStart = engine.indexOf("async function loadWorkspaceEventLookup(");
+const eventLookupEnd = engine.indexOf("\nasync function loadRecentMeasurements", eventLookupStart);
+if (eventLookupStart < 0 || eventLookupEnd < 0) throw new Error("Shared history event lookup is missing");
+const eventLookup = engine.slice(eventLookupStart, eventLookupEnd);
+if (!eventLookup.includes('.from("events")') || !eventLookup.includes('.eq("organization_id", organizationId)') ||
+    !eventLookup.includes('.in("id", eventIds)')) throw new Error("Shared event lookup lost tenant-scoped filtering");
+for (const [fn, requestId, warning] of [
+  ["async function loadRecentMeasurements()", "measurementHistoryRequestId", "Détails des événements de mesure indisponibles"],
+  ["async function loadRecentObservations()", "observationHistoryRequestId", "Détails des événements d’observation indisponibles"]
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\nasync function ", start + fn.length);
+  const block = engine.slice(start, next);
+  if (!block.includes("await loadWorkspaceEventLookup(eventIds, loadOrganizationId)") ||
+      !block.includes(requestId) || !block.includes(warning) ||
+      block.indexOf("if (requestId !==") > block.indexOf("if (eventsError)")) {
+    throw new Error("History loader must use the shared tenant-scoped event lookup and reject stale responses: " + fn);
+  }
+}
+console.log("✓ Measurement and observation histories share tenant-scoped event hydration with stale-response guards");
 
 for (const [fn, rpc, savedFlag] of [
   ["async function saveMeasurement()", "record_manual_measurement", "measurementSaved"],

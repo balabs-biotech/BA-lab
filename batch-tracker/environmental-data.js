@@ -487,7 +487,6 @@
     }
     function renderWeatherCharts(data){
       weatherCharts.replaceChildren();
-      const lang="fr";
       const labels={
         air_temperature_max:{title:"Température maximale",unit:"°C",color:"#d78b56"},
         precipitation_corrected:{title:"Précipitations",unit:"mm",color:"#4b9bd5"},
