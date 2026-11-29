@@ -467,8 +467,6 @@ const workflowSessionEnd = engine.indexOf("\nfunction resolveExperimentalTarget(
 assert.ok(workflowSessionStart >= 0 && workflowSessionEnd > workflowSessionStart,
   "shared workflow session guard must be present");
 const workflowSessionSource = engine.slice(workflowSessionStart, workflowSessionEnd);
-const measurementSource = extractFunction(engine, "saveMeasurement");
-const observationSource = extractFunction(engine, "saveObservation");
 assert.match(workflowSessionSource,
   /await getCurrentSession\(\)[\s\S]*?if \(!isCurrentWorkspaceRevision\(revision, orgId\)\) return null;[\s\S]*?if \(!session\)/,
   "shared session guard must reject session results after a workspace transition");
