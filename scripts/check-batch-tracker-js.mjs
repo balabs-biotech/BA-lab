@@ -146,6 +146,11 @@ if (!activityVisual.includes("const axis = new Graphics().moveTo(left + nodeWidt
   throw new Error("Activity timeline must use its continuous axis without allocating redundant per-entry connector graphics");
 }
 console.log("✓ Activity timeline draws one continuous axis without duplicate connector graphics");
+if (!lineageVisual.includes("child && (!node.parentId || !byId.has(node.parentId))") ||
+    lineageVisual.includes("child && !node.parentId) drawEdge")) {
+  throw new Error("Lineage graph must bridge a referenced parent that is absent from the loaded node set");
+}
+console.log("✓ Lineage graph preserves the ancestor chain when a referenced parent is not loaded");
 
 const timelinePageCount = activityVisual.indexOf("const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));");
 const timelinePageClamp = activityVisual.indexOf("pageIndex = Math.min(Math.max(0, pageIndex), pageCount - 1);");
