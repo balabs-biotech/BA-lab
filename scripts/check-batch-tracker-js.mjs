@@ -1019,6 +1019,21 @@ if (statisticsSvgPointsStart < 0 || statisticsSvgPointsEnd < 0 ||
 }
 console.log("✓ Statistics SVG point coordinates are computed once and reused");
 
+const statisticsTableStart = statisticsTimestampCode.indexOf('const firstVisibleIndex = Math.max(0, rows.length - 200);');
+const statisticsTableEnd = statisticsTimestampCode.indexOf('if (rows.length > 200)', statisticsTableStart);
+const statisticsTableCode = statisticsTimestampCode.slice(statisticsTableStart, statisticsTableEnd);
+if (statisticsTableStart < 0 || statisticsTableEnd < 0 ||
+    !statisticsTableCode.includes('const tableRows = document.createDocumentFragment();') ||
+    !statisticsTableCode.includes('const appendCell = (tr, value) =>') ||
+    !statisticsTableCode.includes('tableRows.appendChild(tr);') ||
+    !statisticsTableCode.includes('tbody.appendChild(tableRows);') ||
+    statisticsTableCode.includes('tbody.appendChild(tr);')) {
+  throw new Error("Statistics table rows must be assembled in one fragment with a shared cell helper");
+}
+console.log("✓ Statistics table rows are inserted in one fragment");
+
+
+
 
 
 
