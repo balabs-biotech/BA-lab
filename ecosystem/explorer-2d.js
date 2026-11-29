@@ -55,7 +55,7 @@ function buildNetwork(){
  // Cross-universe connections come only from the Notion relation manifest.
  // page-content links are explicitly distinguished from direct Notion hyperlinks.
  relationIndex=new Map();const relationPairs=new Set();
- let verifiedRelationCount=0,explicitRelationCount=0,contentRelationCount=0;
+ let verifiedRelationCount=0,explicitRelationCount=0,contentRelationCount=0,mycologyCoreConnections=0;
  const addRelationIndex=(id,entry)=>{if(!relationIndex.has(id))relationIndex.set(id,[]);relationIndex.get(id).push(entry);};
  tree.forEach(root=>{
   const source=byId.get(root.id);if(!source)return;
@@ -66,6 +66,7 @@ function buildNetwork(){
    const basis=relation.basis==="notion-link"?"notion-link":"page-content";
    edges.push({a:source,b:target,depth:Math.max(source.level,target.level),cross:true,verified:true,basis,label:relation.label,evidence:relation.evidence,seed:hash(key)});
    verifiedRelationCount++;
+   if(source.id==="myco")mycologyCoreConnections++;
    if(basis==="notion-link")explicitRelationCount++;else contentRelationCount++;
    addRelationIndex(source.id,{target:target.id,label:relation.label,basis,evidence:relation.evidence});
    addRelationIndex(target.id,{target:source.id,label:relation.label,basis,evidence:relation.evidence});
@@ -76,6 +77,7 @@ function buildNetwork(){
  canvas.dataset.explicitRelations=String(explicitRelationCount);
  canvas.dataset.contentRelations=String(contentRelationCount);
  canvas.dataset.crossUniverseConnections=String(crossUniverseConnections);
+ canvas.dataset.mycologyCoreConnections=String(mycologyCoreConnections);
  // Local anastomoses follow spatial proximity, not array order. Each hypha can
  // form one restrained side-connection at its depth, creating irregular meshes
  // while avoiding long chords and the visual regularity of a grid.
