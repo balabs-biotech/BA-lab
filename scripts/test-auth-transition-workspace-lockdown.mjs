@@ -33,7 +33,7 @@ for (let i = tracker.indexOf("{", hideStart); i < tracker.length; i += 1) {
   }
 }
 assert.ok(hideEnd > hideStart, "authenticated workspace visibility helper must be complete");
-const helperSource = tracker.slice(helperStart, helperEnd) + "\\n" + tracker.slice(hideStart, hideEnd);
+const helperSource = tracker.slice(helperStart, helperEnd) + "\n" + tracker.slice(hideStart, hideEnd);
 const listenerSource = tracker.slice(listenerStart, startupMarker);
 
 let authCallback;
