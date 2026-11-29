@@ -79,6 +79,22 @@ if(cultureDetailCode.split('fetchCultureDetailRows("measurements"').length-1 + c
 if(!cultureDetailCode.includes('"batch_id", batchIds')||!cultureDetailCode.includes('events.sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0))'))throw new Error("Culture detail event lookup lost batch relation or chronological ordering");
 if(cultureDetailCode.includes("const uniqueRows ="))throw new Error("Culture detail retains duplicated result deduplication logic");
 
+const lineageStart=engine.indexOf("async function loadBiologicalLineage(cultureId)");
+const lineageEnd=engine.indexOf("\nasync function ",lineageStart);
+const lineageCode=engine.slice(lineageStart,lineageEnd);
+const biologicalSaveStart=engine.indexOf("async function saveBiologicalOperation()");
+const biologicalSaveEnd=engine.indexOf("\nlet cultureDetailRequestId",biologicalSaveStart);
+const biologicalSaveCode=engine.slice(biologicalSaveStart,biologicalSaveEnd);
+if(!lineageCode.includes(".from('cultures')")||!lineageCode.includes(".eq('organization_id', loadOrganizationId)")||
+   !lineageCode.includes(".from('materials')")||!lineageCode.includes(".eq('organization_id', loadOrganizationId)")||
+   !lineageCode.includes(".limit(1000)")||!lineageCode.includes(".limit(2000)")||
+   !lineageCode.includes("isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)"))throw new Error("Biological lineage must retain tenant-scoped culture/material reads, limits and workspace freshness guards");
+if(!cultureDetailCode.includes("loadBiologicalLineage(culture.id)")||
+   biologicalSaveCode.split("loadCultureDetail(cultureId)").length-1!==1||
+   biologicalSaveCode.includes("loadBiologicalLineage(cultureId)"))throw new Error("Biological operation save must refresh lineage only through the culture detail loader, not issue a duplicate lineage load");
+console.log("✓ Biological lineage refresh is single-triggered after an operation; tenant scope, limits and stale-workspace guards remain intact");
+
+
 const statisticsStart=engine.indexOf("async function loadStatistics()");
 const statisticsEnd=engine.indexOf("function biologicalWorkflowText",statisticsStart);
 const statisticsCode=engine.slice(statisticsStart,statisticsEnd);
