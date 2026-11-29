@@ -772,3 +772,16 @@ if (!engine.includes("if (!ancestors.length && !descendantCount)") ||
   throw new Error("Lineage empty state must use the grouped descendant count after removing the flat descendants array");
 }
 console.log("✓ Lineage empty state uses the grouped descendant count without stale flat-array references");
+
+const cultureDetailStart=engine.indexOf("async function loadCultureDetail(");
+const cultureDetailEnd=engine.indexOf("\nfunction ",cultureDetailStart);
+const cultureDetailCode=engine.slice(cultureDetailStart,cultureDetailEnd);
+if(cultureDetailStart<0||cultureDetailEnd<0||
+   !cultureDetailCode.includes("const variableLabelsByCode = new Map(measurementVariables.map(item => [item.code, item.label]));")||
+   !cultureDetailCode.includes("variableLabelsByCode.get(code)")||
+   !cultureDetailCode.includes("const eventIdSet = new Set(linkedEventIds);")||
+   cultureDetailCode.includes("measurementVariables.find(item => item.code === code)")||
+   cultureDetailCode.includes("new Set(events.map(event => event.id))")) {
+  throw new Error("Culture detail must index variable labels once and reuse the linked event IDs for membership checks");
+}
+console.log("✓ Culture detail uses a variable-label index and reuses linked event IDs");
