@@ -1064,6 +1064,20 @@ if (!statisticsPreparationCode.includes('const hasNormalizedValue = row.normaliz
 }
 console.log("✓ Statistics never silently pairs a normalized value with the raw unit");
 
+const comparisonCodeStart = engine.indexOf("const measurementVariableByCode = new Map(measurementVariables.map(variable => [variable.code, variable]));");
+const comparisonCodeEnd = engine.indexOf("const table = document.createElement(\"table\");", comparisonCodeStart);
+const comparisonCode = engine.slice(comparisonCodeStart, comparisonCodeEnd);
+if (!comparisonCode.includes('row.quality_state === "excluded"') ||
+    !comparisonCode.includes('const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";') ||
+    !comparisonCode.includes('hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code') ||
+    !comparisonCode.includes('!unit || unit.dimension !== variable.dimension') ||
+    !comparisonCode.includes('Number.isFinite(value)') ||
+    !comparisonCode.includes('JSON.stringify([comparable.variable, comparable.unit, comparable.quality])') ||
+    !comparisonCode.includes('JSON.parse(key)')) {
+  throw new Error("Comparative summaries must include only numeric, dimension-compatible measurements with an explicit matching unit");
+}
+console.log("✓ Comparative summaries exclude incomplete, excluded and dimension-incompatible measurements");
+
 if (!statisticsPreparationCode.includes('const unitByCode = new Map(measurementUnits.map(unit => [unit.code, unit]));') ||
     !statisticsPreparationCode.includes('canonicalUnit.dimension === variable.dimension') ||
     !statisticsPreparationCode.includes('const hasVariableDimension = typeof variable?.dimension === "string"') ||
