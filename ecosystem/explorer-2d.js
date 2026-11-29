@@ -1,6 +1,6 @@
 import { createPixiRenderer } from "./explorer-2d-pixi.js?v=zoom-label-gating-1";
 const LANGS=["fr","en","ar","pt"];
-const PALETTE={bio:"#79a991",myco:"#b18fc2",soil:"#c19b73",lab:"#80aeb8",products:"#c88773",iot:"#7eaaa3",work:"#aa9cbb",evidence:"#b5b58d"};
+const PALETTE={myco:"#b18fc2",microbiology:"#79a991",plants:"#9dbb78",soil:"#c19b73",bioprocess:"#d09b68",biomaterials:"#b88b78",instrumentation:"#80aeb8",digital:"#8c9fc6",physical:"#b5b58d"};
 const COPY={
 fr:{title:"Réseau vivant",desc:"Un cœur mycologique relié à huit univers scientifiques.",hint:"GLISSER · PINCER POUR ZOOMER · 1 CLIC POUR SÉLECTIONNER · DOUBLE-CLIC POUR OUVRIR NOTION",root:"UNIVERS",branch:"BRANCHE",leaf:"RESSOURCE",open:"Ouvrir la ressource ↗",children:"ramifications",home:"Vue globale",loading:"Déploiement du réseau…",error:"Impossible de charger le réseau.",focus:"Centrer",back:"Vue précédente",count:"éléments",relations:"Connexions documentées"},
 en:{title:"Living network",desc:"A mycology core connected to eight scientific universes.",hint:"DRAG · PINCH TO ZOOM · CLICK TO SELECT · DOUBLE-CLICK TO OPEN NOTION",root:"UNIVERSE",branch:"BRANCH",leaf:"RESOURCE",open:"Open resource ↗",children:"branches",home:"Overview",loading:"Growing the network…",error:"Could not load the network.",focus:"Focus",back:"Previous view",count:"items",relations:"Documented connections"},
@@ -21,8 +21,8 @@ function buildNetwork(){
  const anchors=[[0,0],[-.08,-.69],[.55,-.49],[.76,.10],[.40,.64],[-.24,.70],[-.72,.37],[-.74,-.28],[-.34,-.66]];
  tree.forEach((root,i)=>{
   const anchor=anchors[i%anchors.length],seed=hash(root.id);
-  const rx=anchor[0]*510+((seed&255)/255-.5)*58;
-  const ry=anchor[1]*430+(((seed>>>8)&255)/255-.5)*54;
+  const rx=root.id==="myco"?0:anchor[0]*510+((seed&255)/255-.5)*58;
+  const ry=root.id==="myco"?0:anchor[1]*430+(((seed>>>8)&255)/255-.5)*54;
   const angle=Math.atan2(ry,rx)+(((seed>>>16)&255)/255-.5)*.34;
   const rootNode={id:root.id,title:root.title,x:rx,y:ry,r:root.id==="myco"?16:11,level:0,data:root,rootId:root.id,parent:null,angle};
   nodes.push(rootNode);byId.set(root.id,rootNode);
