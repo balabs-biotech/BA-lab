@@ -103,6 +103,7 @@ let measurementHistoryRequestId = 0;
 let observationHistoryRequestId = 0;
 let initializationWarnings = [];
 let measurementVariables = [];
+let measurementVariablesLoaded = false;
 let measurementUnits = [];
 let quantityUnitOptions = [];
 let quantityUnitOptionsLoaded = false;
@@ -135,6 +136,7 @@ function clearAuthenticatedWorkspaceState() {
   selectedBatchId = null;
   selectedBatch = null;
   measurementVariables = [];
+  measurementVariablesLoaded = false;
   measurementUnits = [];
   quantityUnitOptions = [];
   quantityUnitOptionsLoaded = false;
@@ -813,6 +815,8 @@ async function signOut() {
   selectedBatch = null;
   quantityUnitOptions = [];
   quantityUnitOptionsLoaded = false;
+  measurementVariables = [];
+  measurementVariablesLoaded = false;
   if (harvestQuantityInput) harvestQuantityInput.value = "";
   if (harvestUnitInput) harvestUnitInput.value = "";
   if (harvestNoteInput) harvestNoteInput.value = "";
@@ -4906,15 +4910,18 @@ function replaceSelectOptions(select, items, placeholderText, getValue, getLabel
 
 async function loadMeasurementReferences() {
   const loadRevision = authStateRevision;
+  const variableResultPromise = measurementVariablesLoaded
+    ? Promise.resolve({ data: measurementVariables, error: null })
+    : supabaseClient.from("variables")
+      .select("code, label, dimension, canonical_unit_code, description")
+      .order("label");
   const unitResultPromise = quantityUnitOptionsLoaded
     ? Promise.resolve({ data: quantityUnitOptions, error: null })
     : supabaseClient.from("units")
       .select("code, label, dimension")
       .order("code");
   const [variableResult, unitResult] = await Promise.all([
-    supabaseClient.from("variables")
-      .select("code, label, dimension, canonical_unit_code, description")
-      .order("label"),
+    variableResultPromise,
     unitResultPromise
   ]);
 
@@ -4927,6 +4934,7 @@ async function loadMeasurementReferences() {
   }
 
   measurementVariables = variableResult.data || [];
+  measurementVariablesLoaded = true;
   measurementUnits = unitResult.data || [];
 
   const visibleVariables = workspaceMeasurementVariables(measurementVariables, document.body.dataset.domain || "mycology");
