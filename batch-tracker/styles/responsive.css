@@ -40,7 +40,7 @@
     margin:8px 0 !important;
     padding:8px 14px !important;
   }
-  html body[data-domain].workspace-authenticated .app-hero :is(.hero-art,.hero-description,.hero-tags,.hero-note) {
+  html body[data-domain].workspace-authenticated .app-hero :is(.hero-art,.hero-description,.hero-tags) {
     display:none !important;
   }
   html body[data-domain].workspace-authenticated .app-hero h1 {

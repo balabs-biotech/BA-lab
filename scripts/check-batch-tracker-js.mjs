@@ -13,13 +13,16 @@ const routes=[
 ];
 for(const r of routes){
  const html=fs.readFileSync(r.file,"utf8");
- if(!html.includes(`window.BA_LABS_DOMAIN = "${r.domain}"`))throw new Error("Wrong domain: "+r.file);
- if(!/fetch\("\.\.\/workspace\.html(?:\?v=[^"]*)?"\)/.test(html)||!/script\.src = "\.\.\/tracker\.js(?:\?v=[^"]*)?"/.test(html))throw new Error("Shared engine missing: "+r.file);
+ if(!html.includes(`data-domain="${r.domain}"`))throw new Error("Wrong domain: "+r.file);
+ if(!html.includes("../workspace-loader.js?v=20261129-shared-workspace-loader-1"))throw new Error("Shared workspace loader missing: "+r.file);
  if(!root.includes(`href="${r.url}"`))throw new Error("Root link missing: "+r.url);
 }
 if(template.includes('class="domain-switcher"'))throw new Error("Switcher remains inside workspace");
 if(!engine.includes("const modulesByDomain")||!engine.includes('domain !== "laboratory"'))throw new Error("Domain module scope missing");
 if(!/if \(document\.body\.dataset\.domain === "agronomy"\) \{[\s\S]*?await loadPlantCultures\(\);[\s\S]*?\}/.test(engine))throw new Error("Non-agronomy workspaces must not depend on plant registry loading during authentication");
+const loader=fs.readFileSync("batch-tracker/workspace-loader.js","utf8");
+for(const domain of ["mycology","agronomy","laboratory"])if(!loader.includes(`${domain}: {`))throw new Error("Workspace loader domain configuration missing: "+domain);
+if(!loader.includes("window.BA_LABS_DOMAIN = domain")||!loader.includes("bal-json-import.js"))throw new Error("Shared loader must set domain context and load BAL-JSON bridge");
 const css=fs.readFileSync("batch-tracker/tracker.css","utf8");
 const activeCss=css.replace(/\/\*[\s\S]*?\*\//g,"");
 for(const obsoleteSelector of [".domain-switcher",".domain-switcher-copy",".domain-overline",".domain-options",".domain-option",".domain-option-icon"]){if(activeCss.includes(obsoleteSelector))throw new Error("Obsolete workspace-switcher CSS remains: "+obsoleteSelector);}
@@ -104,6 +107,7 @@ if(!template.includes('min="0.000001"'))throw new Error("Planned batch quantity 
 console.log("✓ Batch types align with QC template keys; planned and harvested quantities use canonical units");
 
 if(!engine.includes("const BATCH_STAGES_BY_TYPE = {")||!engine.includes("function getBatchStages(batchType)"))throw new Error("Batch-specific stage sequences are missing");
+if(engine.includes("const BATCH_STAGES = ["))throw new Error("Unused universal batch stage list must not return; stage sequences are type-specific");
 for(const type of ["CULTURE","TRICHODERMA","PLEUROTUS_SPAWN","MUSHROOM_PRODUCT","BIOSTIMULANT","FORMULATION"]){
  if(!engine.includes(type+": ["))throw new Error("Batch-specific stage sequence missing: "+type);
 }
@@ -246,6 +250,16 @@ console.log("✓ Auth refreshes are revision-checked and optional data-load fail
 if(!refreshBlock.includes("catch (error)")||!refreshBlock.includes("Session non vérifiable.")||!refreshBlock.includes("Impossible de vérifier votre session.")||!refreshBlock.includes("Vos données ne sont pas supprimées.")||!refreshBlock.includes("hideElement(trackerCard)"))throw new Error("Auth session verification failures must fail closed and explain the recovery action");
 console.log("✓ Unverifiable sessions hide protected workspace content and show a recovery message without claiming data loss");
 
+const sessionGuardStart = engine.indexOf("async function getWorkflowSession(");
+const sessionGuardEnd = engine.indexOf("\nfunction resolveExperimentalTarget(", sessionGuardStart);
+if (sessionGuardStart < 0 || sessionGuardEnd < 0) throw new Error("Shared workflow session guard is missing");
+const sessionGuard = engine.slice(sessionGuardStart, sessionGuardEnd);
+if (!sessionGuard.includes("await getCurrentSession()") ||
+    !sessionGuard.includes("isCurrentWorkspaceRevision(revision, orgId)") ||
+    !sessionGuard.includes("Impossible de vérifier votre session.") ||
+    !sessionGuard.includes("Aucune ${recordLabel} n’a été enregistrée.")) {
+  throw new Error("Shared workflow session guard must verify the current session and fail closed before writes");
+}
 for (const [fn, button, label] of [
   ["async function saveMeasurement()", "saveMeasurementButton.disabled = true;", "mesure"],
   ["async function saveObservation()", "saveObservationButton.disabled = true;", "observation"]
@@ -254,12 +268,12 @@ for (const [fn, button, label] of [
   const next = engine.indexOf("\nasync function ", start + fn.length);
   if (start < 0 || next < 0) throw new Error("Could not isolate " + label + " save handler");
   const block = engine.slice(start, next);
-  if (!block.includes("let session;") || !block.includes("catch (error)") || !block.includes("Impossible de vérifier votre session.") || !block.includes("Aucune " + label + " n’a été enregistrée.") || block.indexOf("Impossible de vérifier votre session.") > block.indexOf(button)) {
-    throw new Error("Session verification failure must be handled before writing " + label + " data");
+  const guardCall = block.indexOf("await getWorkflowSession(operationRevision, operationOrganizationId, \"" + label + "\")");
+  if (guardCall < 0 || !block.includes("if (!session) return;") || guardCall > block.indexOf(button)) {
+    throw new Error("Session verification must complete before enabling the " + label + " write operation");
   }
 }
-console.log("✓ Measurement and observation writes handle session-verification failures before enabling the write operation");
-
+console.log("✓ Measurement and observation writes share a fail-closed session guard before enabling write operations");
 for (const [fn, rpc, savedFlag] of [
   ["async function saveMeasurement()", "record_manual_measurement", "measurementSaved"],
   ["async function saveObservation()", "record_manual_observation", "observationSaved"]

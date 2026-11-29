@@ -85,6 +85,8 @@ jobs:
         run: |
           node scripts/check-batch-tracker-js.mjs
           node supabase/tests/copernicus-sentinel-catalogue.test.mjs
+          node --check batch-tracker/workspace-loader.js
+          node scripts/test-workspace-loader.mjs
           node --check batch-tracker/environmental-data.js
           node scripts/check-i18n.mjs
           node scripts/test-environmental-fallback.mjs

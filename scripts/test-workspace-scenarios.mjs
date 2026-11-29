@@ -34,6 +34,9 @@ function extractFunction(source, name) {
   throw new Error("Could not extract " + name + "()");
 }
 
+const measurementSource = extractFunction(engine, "saveMeasurement");
+const observationSource = extractFunction(engine, "saveObservation");
+
 function callHelper(name, args, domain) {
   const source = extractFunction(engine, name);
   return vm.runInNewContext(
@@ -457,30 +460,115 @@ assert.ok(comparisonRenderIndex > previousComparisonGuard,
 console.log("✓ Batch comparison: stale async reads cannot render into another workspace");
 
 
-// Manual measurement and observation flows must reject stale session results.
-const measurementStart = engine.indexOf("async function saveMeasurement() {");
-const measurementEnd = engine.indexOf("\n}\n\nfunction belongsToActiveWorkspace", measurementStart) + 2;
-assert.ok(measurementStart >= 0 && measurementEnd > measurementStart,
-  "saveMeasurement handler must be present");
-const measurementSource = engine.slice(measurementStart, measurementEnd);
-const observationStart = engine.indexOf("async function saveObservation() {");
-const observationEnd = engine.indexOf("\n}\n\nasync function loadRecentObservations", observationStart) + 2;
-assert.ok(observationStart >= 0 && observationEnd > observationStart,
-  "saveObservation handler must be present");
-const observationSource = engine.slice(observationStart, observationEnd);
+// Manual measurement and observation flows share a guard that rejects stale
+// session results before either write handler enables its save operation.
+const workflowSessionStart = engine.indexOf("async function getWorkflowSession(");
+const workflowSessionEnd = engine.indexOf("\nfunction resolveExperimentalTarget(", workflowSessionStart);
+assert.ok(workflowSessionStart >= 0 && workflowSessionEnd > workflowSessionStart,
+  "shared workflow session guard must be present");
+const workflowSessionSource = engine.slice(workflowSessionStart, workflowSessionEnd);
+assert.match(workflowSessionSource,
+  /await getCurrentSession\(\)[\s\S]*?if \(!isCurrentWorkspaceRevision\(revision, orgId\)\) return null;[\s\S]*?if \(!session\)/,
+  "shared session guard must reject session results after a workspace transition");
 for (const [name, source] of [
   ["measurement", measurementSource],
   ["observation", observationSource]
 ]) {
   assert.match(source,
-    /catch \(error\) \{\s*if \(!isCurrentWorkspaceRevision\(operationRevision, operationOrganizationId\)\) return;/,
-    `${name} session failures from an obsolete workspace must not display errors`);
-  assert.match(source,
-    /if \(!isCurrentWorkspaceRevision\(operationRevision, operationOrganizationId\)\) return;\s*if \(!session\)/,
-    `${name} must reject a session resolved after a workspace transition`);
+    /await getWorkflowSession\(operationRevision, operationOrganizationId, "(?:mesure|observation)"\);\s*if \(!session\) return;/,
+    `${name} must use the shared stale-session guard before writing`);
 }
-console.log("✓ Measurements and observations: stale session failures and resolutions are discarded");
+console.log("✓ Measurements and observations: shared guard discards stale session resolutions");
 
+const sessionGuardFunction = `async ${extractFunction(engine, "getWorkflowSession")}`;
+async function runWorkflowSession({ stale = false, fail = false } = {}) {
+  const messages = [];
+  let revision = 1;
+  const context = {
+    getCurrentSession: async () => {
+      if (stale) { revision = 2; return { user: { id: "user-test" } }; }
+      if (fail) throw new Error("Session provider unavailable");
+      return { user: { id: "user-test" } };
+    },
+    isCurrentWorkspaceRevision(value, orgId) {
+      return value === revision && orgId === "org-test";
+    },
+    showMessage(message, type) { messages.push({ message, type }); },
+    cultureWorkflowText: key => key,
+    console
+  };
+  const getSession = vm.runInNewContext(`${sessionGuardFunction}; getWorkflowSession`, context);
+  return { result: await getSession(1, "org-test", "mesure"), messages };
+}
+const currentWorkflowSession = await runWorkflowSession();
+assert.equal(currentWorkflowSession.result.user.id, "user-test");
+assert.equal(currentWorkflowSession.messages.length, 0);
+const staleWorkflowSession = await runWorkflowSession({ stale: true });
+assert.equal(staleWorkflowSession.result, null);
+assert.equal(staleWorkflowSession.messages.length, 0);
+const failedWorkflowSession = await runWorkflowSession({ fail: true });
+assert.equal(failedWorkflowSession.result, null);
+assert.equal(failedWorkflowSession.messages.length, 1);
+assert.equal(failedWorkflowSession.messages[0].type, "error");
+assert.match(failedWorkflowSession.messages[0].message, /Aucune mesure n’a été enregistrée/);
+console.log("✓ Shared workflow session helper: success, stale resolution and provider failure");
+
+const targetResolverSource = extractFunction(engine, "resolveExperimentalTarget");
+const resolveTarget = vm.runInNewContext(`${targetResolverSource}; resolveExperimentalTarget`, {
+  cultureOptions: [{ id: "culture-1" }],
+  plantCultureOptions: [{ id: "plant-1", environment_id: "environment-1", location_id: "location-1" }],
+  latestBatches: [{ id: "batch-1", culture_id: "culture-1" }],
+  cultureWorkflowText: key => key
+});
+const cultureTarget = resolveTarget("culture:culture-1", "invalidTarget");
+const plantTarget = resolveTarget("plant:plant-1", "invalidTarget");
+const batchTarget = resolveTarget("batch:batch-1", "invalidTarget");
+assert.equal(cultureTarget.cultureId, "culture-1");
+assert.equal(plantTarget.plantCultureId, "plant-1");
+assert.equal(plantTarget.environmentId, "environment-1");
+assert.equal(plantTarget.locationId, "location-1");
+assert.equal(batchTarget.batchId, "batch-1");
+assert.equal(batchTarget.cultureId, "culture-1");
+assert.throws(() => resolveTarget("unknown:target", "invalidTarget"), /invalidTarget/);
+console.log("✓ Shared biological target resolver: culture, plant, batch and invalid target");
+
+const eventContextSource = `async ${extractFunction(engine, "loadEventContext")}`;
+let eventQueryCount = 0;
+const loadEvents = vm.runInNewContext(`${eventContextSource}; loadEventContext`, {
+  supabaseClient: {
+    from(table) {
+      assert.equal(table, "events");
+      return {
+        select() {
+          return {
+            eq(column, orgId) {
+              assert.equal(column, "organization_id");
+              assert.equal(orgId, "org-test");
+              return {
+                in(field, ids) {
+                  assert.equal(field, "id");
+                  eventQueryCount++;
+                  assert.equal(ids.length, 1);
+                  assert.equal(ids[0], "event-1");
+                  return Promise.resolve({ data: [{ id: "event-1", batch_id: "batch-1" }], error: null });
+                }
+              };
+            }
+          };
+        }
+      };
+    }
+  },
+  console
+});
+const eventContext = await loadEvents([{ event_id: "event-1" }], "org-test", () => false, "de mesure");
+assert.equal(eventContext["event-1"].batch_id, "batch-1");
+const staleEventContext = await loadEvents([{ event_id: "event-1" }], "org-test", () => true, "de mesure");
+assert.equal(staleEventContext, null);
+const emptyEventContext = await loadEvents([{ event_id: null }], "org-test", () => false, "de mesure");
+assert.equal(Object.keys(emptyEventContext).length, 0);
+assert.equal(eventQueryCount, 2);
+console.log("✓ Shared event-context loader: mapped events, stale response rejection and empty history");
 
 // Batch detail loading must handle rejected network requests without leaking
 // errors from an obsolete request into the active workspace. The event journal
