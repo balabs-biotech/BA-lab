@@ -5307,6 +5307,16 @@ async function loadWorkspaceEventLookup(eventIds, organizationId) {
   return { eventsById, error };
 }
 
+function formatHistoryTarget(row, eventsById) {
+  const plant = plantCultureOptions.find(item => item.id === row.plant_culture_id);
+  if (plant) return `AgriTech · ${escapeHtml(plant.code)} · ${escapeHtml(plant.cultivar_name || plant.crop_type)}`;
+  const batchId = row.event_id ? eventsById[row.event_id]?.batch_id : null;
+  const batch = batchId ? latestBatches.find(item => item.id === batchId) : null;
+  if (batch) return `Lot · ${escapeHtml(batch.batch_code)}`;
+  const culture = cultureOptions.find(item => item.id === row.culture_id);
+  return culture ? `Culture · ${escapeHtml(culture.code)}` : "Cible liée par identifiant";
+}
+
 async function loadRecentMeasurements() {
   const requestId = ++measurementHistoryRequestId;
   const loadRevision = authStateRevision;
@@ -5336,17 +5346,7 @@ async function loadRecentMeasurements() {
 
   measurementHistory.innerHTML = visibleRows.map(row => {
     const variable = measurementVariables.find(item => item.code === row.variable_code);
-    const culture = cultureOptions.find(item => item.id === row.culture_id);
-    const batchId = row.event_id ? eventsById[row.event_id]?.batch_id : null;
-    const batch = batchId ? latestBatches.find(item => item.id === batchId) : null;
-    const plant = plantCultureOptions.find(item => item.id === row.plant_culture_id);
-    const target = plant
-      ? `AgriTech · ${escapeHtml(plant.code)} · ${escapeHtml(plant.cultivar_name || plant.crop_type)}`
-      : batch
-        ? `Lot · ${escapeHtml(batch.batch_code)}`
-        : culture
-          ? `Culture · ${escapeHtml(culture.code)}`
-          : "Cible liée par identifiant";
+    const target = formatHistoryTarget(row, eventsById);
     const stamp = row.measured_at ? new Date(row.measured_at).toLocaleString() : "Date inconnue";
     const note = row.metadata?.note ? `<div class="measurement-meta">${escapeHtml(row.metadata.note)}</div>` : "";
     const method = row.method ? ` · ${escapeHtml(row.method)}` : "";
@@ -5502,13 +5502,7 @@ async function loadRecentObservations() {
 
   observationHistory.innerHTML = recentObservations.map(row => {
     const variable = measurementVariables.find(item => item.code === row.variable_code);
-    const culture = cultureOptions.find(item => item.id === row.culture_id);
-    const batchId = row.event_id ? (eventsById[row.event_id] || {}).batch_id : null;
-    const batch = batchId ? latestBatches.find(item => item.id === batchId) : null;
-    const plant = plantCultureOptions.find(item => item.id === row.plant_culture_id);
-    const target = plant ? "AgriTech · " + escapeHtml(plant.code) + " · " + escapeHtml(plant.cultivar_name || plant.crop_type) :
-      batch ? "Lot · " + escapeHtml(batch.batch_code) :
-      culture ? "Culture · " + escapeHtml(culture.code) : "Cible liée par identifiant";
+    const target = formatHistoryTarget(row, eventsById);
     const stamp = row.observed_at ? new Date(row.observed_at).toLocaleString() : "Date inconnue";
     const note = row.metadata && row.metadata.note
       ? '<div class="measurement-meta">' + escapeHtml(row.metadata.note) + '</div>' : "";
