@@ -2100,7 +2100,6 @@ body[data-domain="mycology"] .progress-track {
 #authCard input { min-width: 0; }
 #batchCard, #measurementCard, #statisticsCard, #trackerCard { min-width: 0; }
 @media (max-width: 700px) {
-  .container { width: 100%; }
   .app-hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
