@@ -200,7 +200,7 @@
       const current = nodes.find(n => n.role === "current");
       orderedAncestors.forEach((node, index) => {
         const child = orderedAncestors[index + 1] || current;
-        if (child && !node.parentId) drawEdge(byId.get(node.id), byId.get(child.id));
+        if (child && (!node.parentId || !byId.has(node.parentId))) drawEdge(byId.get(node.id), byId.get(child.id));
       });
 
       const drawNode = (node, point) => {
