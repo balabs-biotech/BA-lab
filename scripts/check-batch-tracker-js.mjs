@@ -32,6 +32,13 @@ const selectHelper=engine.slice(selectHelperStart,selectHelperEnd);
 const measurementReferencesStart=engine.indexOf("async function loadMeasurementReferences()");
 const measurementReferencesEnd=engine.indexOf("function renderMeasurementTargets()",measurementReferencesStart);
 const measurementReferencesCode=engine.slice(measurementReferencesStart,measurementReferencesEnd);
+if(!measurementReferencesCode.includes("fetchAllComparisonPages(")||
+   !measurementReferencesCode.includes('.order("label", { ascending: true }).order("code", { ascending: true })')||
+   !measurementReferencesCode.includes('.order("code", { ascending: true })')||
+   !measurementReferencesCode.includes("const loadDomain = document.body.dataset.domain || \"mycology\";")||
+   !measurementReferencesCode.includes("const isCurrent = () => loadRevision === authStateRevision")||
+   !measurementReferencesCode.includes("if (!isCurrent()) return;")||
+   !measurementReferencesCode.includes("measurementVariablesLoaded = true;"))throw new Error("Measurement reference catalogs must use stable complete pagination, preserve cache state and reject stale domain responses");
 const measurementUnitsStart=engine.indexOf("function updateMeasurementUnits()");
 const measurementUnitsEnd=engine.indexOf("function cultureWorkflowText(",measurementUnitsStart);
 const measurementUnitsCode=engine.slice(measurementUnitsStart,measurementUnitsEnd);
@@ -587,10 +594,11 @@ const historyLoaderStart=engine.indexOf("async function loadWorkspaceHistoryRows
 const historyLoaderEnd=engine.indexOf("async function loadRecentMeasurements()",historyLoaderStart);
 const historyLoader=engine.slice(historyLoaderStart,historyLoaderEnd);
 if (!historyLoader.includes('.eq("organization_id", organizationId)') ||
+    !historyLoader.includes('.order(timestamp, { ascending: false }).order("id", { ascending: true })') ||
     !historyLoader.includes('.limit(1000)') ||
     !historyLoader.includes("loadWorkspaceEventLookup(eventIds, organizationId)") ||
     !historyLoader.includes("if (!isCurrent()) return null")) {
-  throw new Error("Shared history loader lost tenant scoping, row limit, event hydration or stale-response checks");
+  throw new Error("Shared history loader lost tenant scoping, deterministic capped ordering, event hydration or stale-response checks");
 }
 for (const [fn, requestId, warning] of [
   ["async function loadRecentMeasurements()", "measurementHistoryRequestId", "Détails des événements de mesure indisponibles"],
