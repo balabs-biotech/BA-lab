@@ -5888,7 +5888,6 @@ async function saveBiologicalOperation(event) {
     message.textContent = biologicalWorkflowText("saved") + (result?.children?.length ? ' · ' + result.children.length + biologicalWorkflowText("childCreated") : '.') + notionSyncWarning;
     await loadCultureOptions();
     await loadCultureDetail(cultureId);
-    await loadBiologicalLineage(cultureId);
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return; message.textContent = biologicalWorkflowText("failed") + (error.message || biologicalWorkflowText("notSaved")); }
   finally {
