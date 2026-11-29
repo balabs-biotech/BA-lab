@@ -5802,7 +5802,11 @@ async function loadStatistics() {
         for (const result of eventResults) {
           if (result.error) throw new Error("Chargement du périmètre des statistiques impossible : " + result.error.message);
         }
-        const workspaceEventIds = [...new Set(eventResults.flatMap(result => (result.data || []).map(event => event.id)))];
+        const workspaceEventIdSet = new Set();
+        for (const result of eventResults) {
+          for (const event of result.data || []) workspaceEventIdSet.add(event.id);
+        }
+        const workspaceEventIds = [...workspaceEventIdSet];
         const scopeClauses = [];
         if (cultureIds.length) scopeClauses.push("culture_id.in.(" + cultureIds.join(",") + ")");
         if (workspaceEventIds.length) scopeClauses.push("event_id.in.(" + workspaceEventIds.join(",") + ")");
