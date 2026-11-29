@@ -1081,6 +1081,17 @@ if (measurementQueryStart < 0 || !measurementQueryCode.includes('.eq("organizati
 }
 console.log("✓ Statistics measurement and event queries retain organization scoping and stale-request guards");
 
+if (!statisticsPreparationCode.includes('const visibleVariables = workspaceMeasurementVariables(measurementVariables, domain);') ||
+    !statisticsPreparationCode.includes('const visibleTargets = domain === "agronomy" ? plantCultureOptions : cultureOptions;') ||
+    !statisticsPreparationCode.includes('visibleVariables.some(variable => variable.code === variableCode)') ||
+    !statisticsPreparationCode.includes('visibleTargets.some(target => String(target.id) === String(selectedTargetId))') ||
+    !statisticsPreparationCode.includes('latestBatches.some(batch => String(batch.id) === String(batchId))') ||
+    !statisticsPreparationCode.includes('Filtre invalide ou périmé. Actualisez les filtres.')) {
+  throw new Error("Statistics filters must be validated against the active workspace catalogs before querying");
+}
+console.log("✓ Statistics filters are validated against active workspace catalogs before Supabase queries");
+
+
 
 
 const demoChartStart = engine.indexOf("const demoSets = {");
