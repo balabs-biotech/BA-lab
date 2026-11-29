@@ -190,6 +190,8 @@
   schedule();
   window.addEventListener("pagehide", () => {
     observer.disconnect();
+    cancelAnimationFrame(frame);
+    revision += 1;
     if (app) app.destroy(true, true);
     app = null;
   }, { once: true });
