@@ -2480,9 +2480,13 @@ async function compareSelectedBatches() {
     const cultureIds = [...new Set(batches.map(batch => batch.culture_id).filter(Boolean))];
     const environmentIds = [...new Set(batches.map(batch => batch.environment_id).filter(Boolean))];
     const [stageResult, cultureMeasurementResult, environmentMeasurementResult, cultureContextResult] = await Promise.all([
-      supabaseClient.from("batch_stages")
-        .select("batch_id,stage_code,status,sequence_no,started_at,completed_at")
-        .eq("organization_id", operationOrganizationId).in("batch_id", ids),
+      fetchAllComparisonPages(
+        supabaseClient.from("batch_stages")
+          .select("batch_id,stage_code,status,sequence_no,started_at,completed_at")
+          .eq("organization_id", operationOrganizationId).in("batch_id", ids)
+          .order("batch_id", { ascending: true })
+          .order("sequence_no", { ascending: true })
+      ),
       fetchComparisonRows("measurements",
         "id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason",
         operationOrganizationId, "culture_id", cultureIds, "measured_at"),
