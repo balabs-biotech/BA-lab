@@ -140,22 +140,8 @@ html body[data-domain] #measurementCard > .section-kicker {
 }
 
 
-/* PASS 220 — Mycology labels use the light copper tier, not the dark brand base. */
-html body[data-domain="mycology"] :is(.section-kicker,.panel-kicker,.card-kicker) {
-  color:#D69A78 !important;
-  -webkit-text-fill-color:#D69A78 !important;
-}
-
-
-/* PASS 221 — the measurement panel also uses legacy section-label/context-eyebrow hooks. */
-html body[data-domain="mycology"] #measurementCard :is(.section-kicker,.section-label,.panel-kicker,.context-eyebrow) {
-  color:#D69A78 !important;
-  -webkit-text-fill-color:#D69A78 !important;
-}
-
-
-/* PASS 222 — final Mycology editorial contrast for bridge and operation journal. */
-html body[data-domain="mycology"] :is(.context-eyebrow,.section-kicker,.section-kicker-label) {
+/* Mycology editorial labels — one copper contrast rule for legacy and current hooks. */
+html body[data-domain="mycology"] :is(.section-kicker,.panel-kicker,.card-kicker,.section-label,.context-eyebrow,.section-kicker-label) {
   color:#D69A78 !important;
   -webkit-text-fill-color:#D69A78 !important;
 }
