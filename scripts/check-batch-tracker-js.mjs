@@ -1065,7 +1065,7 @@ if (!statisticsPreparationCode.includes('const hasNormalizedValue = row.normaliz
 console.log("✓ Statistics never silently pairs a normalized value with the raw unit");
 
 const comparisonCodeStart = engine.indexOf("const measurementVariableByCode = new Map(measurementVariables.map(variable => [variable.code, variable]));");
-const comparisonCodeEnd = engine.indexOf("const table = document.createElement(\"table\");", comparisonCodeStart);
+const comparisonCodeEnd = engine.indexOf("batches.forEach(batch => {", comparisonCodeStart);
 const comparisonCode = engine.slice(comparisonCodeStart, comparisonCodeEnd);
 if (!comparisonCode.includes('row.quality_state === "excluded"') ||
     !comparisonCode.includes('const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";') ||
