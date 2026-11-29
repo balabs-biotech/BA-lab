@@ -1056,13 +1056,15 @@ console.log("✓ Statistics batch-to-culture matching normalizes identifier type
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
-if (!statisticsPreparationCode.includes('if (!comparisonUnitResolved && preparedRow.plotUnit) {') ||
-    !statisticsPreparationCode.includes('typeof (normalized ? row.normalized_unit_code : row.raw_unit_code) === "string"') ||
-    !statisticsPreparationCode.includes('.trim()') ||
-    !statisticsPreparationCode.includes('if (comparisonUnit && preparedRow.plotUnit === comparisonUnit && Number.isFinite(preparedRow.plotTimestamp)) {')) {
-  throw new Error("Statistics plotting must select the first non-empty unit and reject missing or whitespace-only unit codes");
+if (!statisticsPreparationCode.includes('const unitByCode = new Map(measurementUnits.map(unit => [unit.code, unit]));') ||
+    !statisticsPreparationCode.includes('canonicalUnit.dimension === variable.dimension') ||
+    !statisticsPreparationCode.includes('const hasVariableDimension = typeof variable?.dimension === "string"') ||
+    !statisticsPreparationCode.includes('plotUnitDefinition?.dimension === variable.dimension') ||
+    !statisticsPreparationCode.includes('if (!comparisonUnitResolved && unitMatchesVariableDimension)') ||
+    !statisticsPreparationCode.includes('unitMatchesVariableDimension && preparedRow.plotUnit === comparisonUnit')) {
+  throw new Error("Statistics plotting must validate canonical and observed unit dimensions against the selected variable");
 }
-console.log("✓ Statistics unit comparison ignores missing unit codes when choosing the comparison unit");
+console.log("✓ Statistics plotting rejects units whose catalog dimension differs from the selected variable");
 
 if (!statisticsPreparationCode.includes("let numericValueCount = 0;") ||
     !statisticsPreparationCode.includes("numericValueCount++;") ||
