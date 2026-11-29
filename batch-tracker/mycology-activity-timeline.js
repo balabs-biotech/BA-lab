@@ -16,6 +16,7 @@
   const zoomLabel = shell.querySelector("[data-activity-zoom-label]");
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   let PIXI = null, app = null, zoom = 1, baseWidth = 0, frame = 0, revision = 0, pageIndex = 0;
+  let lastRenderedSignature = "";
 
   const pageSize = 24;
   const pageLabel = shell.querySelector("[data-activity-page-label]");
@@ -87,6 +88,8 @@
   async function render() {
     const token = ++revision;
     const entries = collectEntries();
+    const signature = JSON.stringify({ pageIndex, entries });
+    if (signature === lastRenderedSignature) return;
     if (!entries.length) {
       if (app) { app.destroy(true, true); app = null; }
       stage.replaceChildren();
@@ -99,6 +102,7 @@
       previousPage.disabled = true;
       nextPage.disabled = true;
       shell.dataset.state = "empty";
+      lastRenderedSignature = signature;
       return;
     }
     let pendingApp = null;
@@ -160,10 +164,12 @@
       next.render();
       next.stop();
       applyZoom(1);
+      lastRenderedSignature = signature;
       shell.dataset.state = "ready";
     } catch (error) {
       console.info("BA Labs: chronologie PixiJS indisponible; historique textuel conservé.", error);
       if (pendingApp) { pendingApp.destroy(true, true); pendingApp = null; }
+      lastRenderedSignature = signature;
       fallback("La chronologie graphique est indisponible. L’historique détaillé reste accessible.");
     }
   }
