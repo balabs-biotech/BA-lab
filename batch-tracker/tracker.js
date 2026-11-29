@@ -5717,22 +5717,30 @@ async function loadStatistics() {
     if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
     const {data,error} = queryResult; if (error) throw new Error(error.message);
     const rows = (data || []).slice().sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime()), variable = measurementVariables.find(item => item.code === variableCode), cultureById = new Map(cultureOptions.map(culture => [culture.id,culture]));
+    const canonical = variable?.canonical_unit_code;
     const prepared = [];
+    const plotted = [];
+    let comparisonUnit = canonical;
+    let comparisonUnitResolved = Boolean(canonical);
     for (const row of rows) {
       const normalized = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "" && row.normalized_unit_code;
       const raw = normalized ? row.normalized_value : row.raw_value;
       const hasValue = raw !== null && raw !== undefined && raw !== "" && typeof raw !== "boolean";
       const plotValue = hasValue ? Number(raw) : NaN;
       if (!Number.isFinite(plotValue)) continue;
-      prepared.push({
+      const preparedRow = {
         ...row,
         plotValue,
         plotUnit: normalized ? row.normalized_unit_code : row.raw_unit_code,
         normalized: Boolean(normalized)
-      });
+      };
+      prepared.push(preparedRow);
+      if (!comparisonUnitResolved) {
+        comparisonUnit = preparedRow.plotUnit;
+        comparisonUnitResolved = true;
+      }
+      if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) plotted.push(preparedRow);
     }
-    const canonical = variable?.canonical_unit_code;
-    const plotted = canonical ? prepared.filter(row => row.plotUnit === canonical) : (prepared[0]?.plotUnit ? prepared.filter(row => row.plotUnit === prepared[0].plotUnit) : []);
     const excluded = prepared.length - plotted.length;
     const addSummary = (label,value) => { const item=document.createElement("div"); item.className="statistics-summary-item"; const name=document.createElement("span"); name.textContent=label; const number=document.createElement("strong"); number.textContent=value; item.append(name,number); summary.appendChild(item); };
     addSummary(L.loadedMeasurements,String(rows.length)); addSummary(L.numericValues,String(prepared.length)); addSummary(L.comparableValues,String(plotted.length));
