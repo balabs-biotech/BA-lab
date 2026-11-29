@@ -92,14 +92,18 @@ const cultureCatalogTypeCache = new WeakMap();
 const cultureCatalogSearchCache = new WeakMap();
 const cultureCatalogDateCache = new WeakMap();
 const cultureCatalogIdCache = new WeakMap();
-function getCultureCatalogItemById(cultureId) {
+function getCultureCatalogIndex() {
   let culturesById = cultureCatalogIdCache.get(cultureOptions);
   if (!culturesById) {
     culturesById = new Map();
     for (const item of cultureOptions) culturesById.set(String(item.id), item);
     cultureCatalogIdCache.set(cultureOptions, culturesById);
   }
-  return culturesById.get(String(cultureId)) || null;
+  return culturesById;
+}
+
+function getCultureCatalogItemById(cultureId) {
+  return getCultureCatalogIndex().get(String(cultureId)) || null;
 }
 
 
@@ -5810,7 +5814,7 @@ async function loadStatistics() {
     const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents ? {data:[],error:null} : await query;
     if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
     const {data,error} = queryResult; if (error) throw new Error(error.message);
-    const rows = (data || []).slice().sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime()), variable = measurementVariables.find(item => item.code === variableCode), cultureById = new Map(cultureOptions.map(culture => [culture.id,culture]));
+    const rows = (data || []).slice().sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime()), variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
     const canonical = variable?.canonical_unit_code;
     const prepared = [];
     const plotted = [];
