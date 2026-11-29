@@ -6059,21 +6059,26 @@ async function loadBiologicalLineage(cultureId) {
   if (!target || !loadOrganizationId) return;
   target.textContent = biologicalWorkflowText("loading");
   try {
-    const { data, error } = await supabaseClient.from('cultures')
-      .select('id,code,culture_type,material_id,parent_culture_id,started_at,metadata')
-      .eq('organization_id', loadOrganizationId).order('created_at', { ascending: true }).limit(1000);
-    if (error) throw error;
+    const culturesResult = await fetchAllComparisonPages(
+      supabaseClient.from('cultures')
+        .select('id,code,culture_type,material_id,parent_culture_id,started_at,metadata')
+        .eq('organization_id', loadOrganizationId)
+        .order('created_at', { ascending: true }).order('id', { ascending: true })
+    );
+    if (culturesResult.error) throw culturesResult.error;
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    const rows = data || [];
+    const rows = culturesResult.data || [];
     const byId = new Map(rows.map(row => [row.id, row]));
     const current = byId.get(cultureId);
     if (!current) { target.textContent = biologicalWorkflowText("missing"); return; }
-    const { data: materials, error: materialError } = await supabaseClient.from('materials')
-      .select('id,material_code,material_type,parent_material_id,generation,state,strain_id')
-      .eq('organization_id', loadOrganizationId).limit(2000);
-    if (materialError) throw materialError;
+    const materialsResult = await fetchAllComparisonPages(
+      supabaseClient.from('materials')
+        .select('id,material_code,material_type,parent_material_id,generation,state,strain_id')
+        .eq('organization_id', loadOrganizationId).order('id', { ascending: true })
+    );
+    if (materialsResult.error) throw materialsResult.error;
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    const materialById = new Map((materials || []).map(item => [item.id, item]));
+    const materialById = new Map((materialsResult.data || []).map(item => [item.id, item]));
     const materialChain = []; let materialId = current.material_id; let materialGuard = 0;
     while (materialId && materialGuard++ < 50) { const material = materialById.get(materialId); if (!material) break; materialChain.unshift(material); materialId = material.parent_material_id; }
     const ancestors = []; let parentId = current.parent_culture_id; let guard = 0;
@@ -6163,7 +6168,7 @@ async function loadBiologicalLineage(cultureId) {
       });
     }
     if (!ancestors.length && !descendantCount) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = biologicalWorkflowText("noLineage"); target.appendChild(p); }
-    if (rows.length >= 1000) { const note = document.createElement('p'); note.className = 'muted'; note.textContent = biologicalWorkflowText("partial"); target.appendChild(note); }
+    if (descendantCount >= 200) { const note = document.createElement('p'); note.className = 'muted'; note.textContent = biologicalWorkflowText("partial"); target.appendChild(note); }
   } catch (error) { if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return; target.textContent = biologicalWorkflowText("loadError") + (error.message || error); }
 }
 
