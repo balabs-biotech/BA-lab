@@ -5317,27 +5317,36 @@ function formatHistoryTarget(row, eventsById) {
   return culture ? `Culture · ${escapeHtml(culture.code)}` : "Cible liée par identifiant";
 }
 
+async function loadWorkspaceHistoryRows(table, columns, timestamp, organizationId, isCurrent, loadError, eventWarning) {
+  const { data, error } = await supabaseClient.from(table).select(columns)
+    .eq("organization_id", organizationId)
+    .order(timestamp, { ascending: false }).limit(1000);
+  if (!isCurrent()) return null;
+  if (error) throw new Error(loadError + error.message);
+  const rows = data || [];
+  const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
+  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, organizationId);
+  if (!isCurrent()) return null;
+  if (eventsError) console.warn(eventWarning, eventsError.message);
+  return { rows, eventsById };
+}
+
 async function loadRecentMeasurements() {
   const requestId = ++measurementHistoryRequestId;
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
   if (!loadOrganizationId || !measurementHistory) return;
 
-  const { data, error } = await supabaseClient
-    .from("measurements")
-    .select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, culture_id, plant_culture_id, event_id, metadata")
-    .eq("organization_id", loadOrganizationId)
-    .order("measured_at", { ascending: false })
-    .limit(1000);
-
-  if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  if (error) throw new Error(`Chargement de l’historique des mesures impossible : ${error.message}`);
-
-  const rows = data || [];
-  const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
-  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, loadOrganizationId);
-  if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  if (eventsError) console.warn("Détails des événements de mesure indisponibles :", eventsError.message);
+  const history = await loadWorkspaceHistoryRows(
+    "measurements",
+    "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, culture_id, plant_culture_id, event_id, metadata",
+    "measured_at", loadOrganizationId,
+    () => requestId === measurementHistoryRequestId && isCurrentWorkspaceRevision(loadRevision, loadOrganizationId),
+    "Chargement de l’historique des mesures impossible : ",
+    "Détails des événements de mesure indisponibles :"
+  );
+  if (!history) return;
+  const { rows, eventsById } = history;
   const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 10);
   if (!visibleRows.length) {
     measurementHistory.innerHTML = '<p class="muted">Aucune mesure enregistrée dans cet univers pour le moment.</p>';
@@ -5480,19 +5489,16 @@ async function loadRecentObservations() {
   const loadOrganizationId = organizationId;
   if (!loadOrganizationId || !observationHistory) return;
 
-  const query = await supabaseClient.from("observations")
-    .select("id, variable_code, value_text, observed_at, culture_id, plant_culture_id, event_id, metadata")
-    .eq("organization_id", loadOrganizationId)
-    .order("observed_at", { ascending: false })
-    .limit(1000);
-
-  if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  if (query.error) throw new Error("Chargement de l’historique des observations impossible : " + query.error.message);
-  const observationRows = query.data || [];
-  const eventIds = [...new Set(observationRows.map(row => row.event_id).filter(Boolean))];
-  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, loadOrganizationId);
-  if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  if (eventsError) console.warn("Détails des événements d’observation indisponibles :", eventsError.message);
+  const history = await loadWorkspaceHistoryRows(
+    "observations",
+    "id, variable_code, value_text, observed_at, culture_id, plant_culture_id, event_id, metadata",
+    "observed_at", loadOrganizationId,
+    () => requestId === observationHistoryRequestId && isCurrentWorkspaceRevision(loadRevision, loadOrganizationId),
+    "Chargement de l’historique des observations impossible : ",
+    "Détails des événements d’observation indisponibles :"
+  );
+  if (!history) return;
+  const { rows: observationRows, eventsById } = history;
   recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 8);
   updateOverview();
   if (!recentObservations.length) {
