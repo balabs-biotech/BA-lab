@@ -888,12 +888,12 @@ if (!engine.includes("const cultureCatalogIdCache = new WeakMap();") ||
 console.log("✓ Culture catalog delegated actions use a cached ID index instead of a linear lookup per click");
 
 const cultureLoaderStart = engine.indexOf("async function loadCultureOptions()");
-const cultureLoaderEnd = engine.indexOf("\\n/*", cultureLoaderStart);
+const cultureLoaderEnd = engine.indexOf("\n/*", cultureLoaderStart);
 const cultureLoaderCode = engine.slice(cultureLoaderStart, cultureLoaderEnd);
 if (cultureLoaderStart < 0 || cultureLoaderEnd < 0 ||
     !engine.includes("Catalog caches are scoped to each freshly filtered registry array.") ||
     !cultureLoaderCode.includes("cultureOptions = (data || []).filter(culture =>") ||
-    /cultureOptions\\.(?:push|splice|sort|reverse)\\s*\\(/.test(engine)) {
+    /cultureOptions\.(?:push|splice|sort|reverse)\s*\(/.test(engine)) {
   throw new Error("Culture catalog caches require a freshly replaced registry array and must not rely on in-place registry mutation");
 }
 console.log("✓ Culture catalog cache invalidation is tied to a freshly filtered registry array");
