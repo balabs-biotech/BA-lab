@@ -118,9 +118,12 @@
       if (!levels.has(node.depth)) levels.set(node.depth, []);
       levels.get(node.depth).push(node);
     });
-    const maxDepth = Math.max(0, ...levels.keys());
+    let maxDepth = 0, maxCount = 1;
+    levels.forEach((items, depth) => {
+      if (depth > maxDepth) maxDepth = depth;
+      if (items.length > maxCount) maxCount = items.length;
+    });
     const gapX = 226, gapY = 104, left = 34;
-    const maxCount = Math.max(1, ...[...levels.values()].map(items => items.length));
     const height = Math.max(210, maxCount * gapY + 112);
     const currentX = left + ancestors.length * gapX;
     const positions = new Map();
