@@ -56,6 +56,21 @@ assert.ok(laboratoryProcess.includes("La liste détaillée des étapes reste acc
 assert.ok(laboratoryStyles.includes(".lab-process-map-stage"), "Laboratory process map must have a bounded scrollable stage");
 assert.ok(workspaceLoader.includes("laboratory-process-visuals.js?v=20261117-lab-process-map-161"), "Laboratory must load the new process map runtime");
 
+
+for (const [workspace, entry] of [
+  ["Mycology", mycologyEntry],
+  ["GreenTech", greenTechEntry],
+  ["Laboratory", laboratoryEntry],
+]) {
+  const stylesheets = [...entry.matchAll(/<link\\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi)]
+    .map((match) => match[1]);
+  assert.equal(stylesheets.length, 3, `${workspace} must load only the shared base, shared theme, and one domain stylesheet`);
+  for (const href of stylesheets) {
+    const localPath = `batch-tracker/${href.replace(/^\\.\\//, "")}`;
+    assert.ok(fs.existsSync(localPath), `${workspace} stylesheet must exist: ${href}`);
+  }
+}
+
 console.log("✓ CultureOps sector-specific visual runtime contract");
 
 const greenClimate = fs.readFileSync("batch-tracker/greentech-climate-signature.js", "utf8");
