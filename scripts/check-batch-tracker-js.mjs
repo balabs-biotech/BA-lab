@@ -81,6 +81,14 @@ const statisticsEnd=engine.indexOf("function biologicalWorkflowText",statisticsS
 const statisticsCode=engine.slice(statisticsStart,statisticsEnd);
 const statisticsGuard=engine.slice(engine.indexOf("function isCurrentStatisticsRequest("),statisticsStart);
 if(!statisticsGuard.includes("requestId === statisticsRequestId")||!statisticsGuard.includes("isCurrentWorkspaceRevision(revision, expectedOrganizationId)")||!statisticsGuard.includes('domain === (document.body.dataset.domain || "mycology")')||statisticsCode.split("isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)").length-1!==7)throw new Error("Statistics stale-response guard must preserve request, tenant and domain checks across all paths");
+const quantityUnitsStart=engine.indexOf("async function loadQuantityUnitOptions()");
+const quantityUnitsEnd=engine.indexOf("function renderMovementEnvironmentOptions()",quantityUnitsStart);
+const quantityUnitsCode=engine.slice(quantityUnitsStart,quantityUnitsEnd);
+const measurementReferencesStart=engine.indexOf("async function loadMeasurementReferences()");
+const measurementReferencesEnd=engine.indexOf("function renderMeasurementTargets()",measurementReferencesStart);
+const measurementReferencesCode=engine.slice(measurementReferencesStart,measurementReferencesEnd);
+if(!engine.includes("let quantityUnitOptionsLoaded = false;")||!quantityUnitsCode.includes("quantityUnitOptionsLoaded = true;")||!quantityUnitsCode.includes("quantityUnitOptionsLoaded = false;")||!measurementReferencesCode.includes("quantityUnitOptionsLoaded\n    ? Promise.resolve({ data: quantityUnitOptions, error: null })")||!measurementReferencesCode.includes('supabaseClient.from("units")'))throw new Error("Unit catalog reuse must retain loaded-state tracking and retry the units query when the initial load failed");
+if(!engine.slice(engine.indexOf("function clearAuthenticatedWorkspaceState()"),engine.indexOf("function isCurrentWorkspaceRevision(")).includes("quantityUnitOptionsLoaded = false;"))throw new Error("Unit catalog cache must be invalidated when authenticated workspace state is cleared");
 if(!statisticsCode.includes('.eq("organization_id", loadOrganizationId)')||!statisticsCode.includes('.or("culture_id.eq." + cultureId')||statisticsCode.includes("cultureEventQueries")||statisticsCode.includes("Promise.all(cultureEventQueries)"))throw new Error("Culture statistics must combine direct and batch-linked event lookup in one tenant-scoped query");
 
 if (engine.includes("window.BALabsDomainEngine.filterMeasurementVariables")) throw new Error("Tracker calls the domain engine without loading that dependency");
