@@ -5759,7 +5759,7 @@ async function loadStatistics() {
       // by created_at DESC / id DESC during workspace initialization/refresh.
       const cultureBatchIds = [];
       for (const batch of latestBatches) {
-        if (batch.culture_id !== cultureId) continue;
+        if (String(batch.culture_id) !== String(cultureId)) continue;
         cultureBatchIds.push(batch.id);
         if (cultureBatchIds.length === 1000) break;
       }
