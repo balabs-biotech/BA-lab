@@ -581,6 +581,27 @@ for (const [fn, requestId, warning] of [
 }
 console.log("✓ Measurement and observation histories share tenant-scoped loading, event hydration and stale-response guards");
 
+const historyOrchestratorStart = engine.indexOf("async function loadWorkspaceHistories()");
+const historyOrchestratorEnd = engine.indexOf("\\nasync function loadRecentMeasurements()", historyOrchestratorStart);
+const historyOrchestrator = engine.slice(historyOrchestratorStart, historyOrchestratorEnd);
+if (historyOrchestratorStart < 0 || historyOrchestratorEnd < 0 ||
+    !historyOrchestrator.includes("const indexes = createWorkspaceHistoryIndexes();") ||
+    !historyOrchestrator.includes("loadRecentMeasurements(indexes)") ||
+    !historyOrchestrator.includes("loadRecentObservations(indexes)")) {
+  throw new Error("Paired history refreshes must reuse one workspace index snapshot");
+}
+for (const fn of ["async function loadRecentMeasurements(indexes = null)", "async function loadRecentObservations(indexes = null)"]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\\nasync function ", start + fn.length);
+  const block = engine.slice(start, next);
+  if (!block.includes("indexes || createWorkspaceHistoryIndexes()") ||
+      !block.includes("belongsToActiveWorkspace(row, eventsById, historyIndexes)")) {
+    throw new Error("Individual history refreshes must retain a local index fallback and workspace filtering: " + fn);
+  }
+}
+console.log("✓ Paired history refreshes share one index snapshot; standalone refreshes retain safe local indexes");
+
+
 for (const [fn, rpc, savedFlag] of [
   ["async function saveMeasurement()", "record_manual_measurement", "measurementSaved"],
   ["async function saveObservation()", "record_manual_observation", "observationSaved"]
