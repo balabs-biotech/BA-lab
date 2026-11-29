@@ -642,8 +642,4 @@ html body[data-domain="mycology"] .card :is(
 ) {
   color:#e2b092 !important;
 }
-html body[data-domain="mycology"] #measurementCard .bal-json-panel :is(
-  .muted,.help-text,.field-hint,.form-hint
-) {
-  color:#b8c6bc !important;
-}
+
