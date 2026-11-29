@@ -24,7 +24,7 @@
   if (!window.supabase || typeof window.supabase.createClient !== "function") { showError("data"); return; }
   if (!["mycology", "agronomy", "laboratory"].includes(domain)) { showError("interface"); return; }
   window.BA_LABS_DOMAIN = domain;
-  fetch("../workspace.html?v=20261126-bal-json-live-catalogue-2")
+  fetch("../workspace.html?v=20261129-bal-json-contract-label-1")
     .then(response => {
       if (!response.ok) throw new Error("Impossible de charger l’interface commune.");
       return response.text();
