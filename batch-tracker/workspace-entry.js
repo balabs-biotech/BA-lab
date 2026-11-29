@@ -50,12 +50,17 @@
           bridge()
         ]);
       } else if (domain === "agronomy") {
+        let environmentalLoaded = true;
         try {
           await load("../environmental-data.js?v=20261027-sentinel-fallback-fix-1");
         } catch (error) {
+          environmentalLoaded = false;
           console.error("Le module de contexte environnemental n’a pas pu être chargé.");
         }
-        await Promise.all([bridge(), optional("../greentech-climate-signature.js?v=20261117-climate-signature-162", "BA Labs: synthèse graphique météo optionnelle indisponible.")]);
+        await bridge();
+        if (environmentalLoaded) {
+          await optional("../greentech-climate-signature.js?v=20261117-climate-signature-162", "BA Labs: synthèse graphique météo optionnelle indisponible.");
+        }
       } else {
         await Promise.all([
           optional("../laboratory-process-visuals.js?v=20261117-lab-process-map-161", "BA Labs: schéma de procédé optionnel indisponible."),
