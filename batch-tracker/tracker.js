@@ -6015,6 +6015,18 @@ async function saveBiologicalOperation(event) {
 
 let cultureDetailRequestId = 0;
 
+async function fetchCultureDetailRows(table, columns, timestamp, organizationId, cultureId, eventIds, errorLabel) {
+  const query = relation => supabaseClient.from(table).select(columns)
+    .eq("organization_id", organizationId).eq(relation, relation === "culture_id" ? cultureId : eventIds)
+    .order(timestamp, { ascending: false }).limit(100);
+  const queries = [query("culture_id")];
+  if (eventIds.length) queries.push(query("event_id"));
+  const results = await Promise.all(queries);
+  const failed = results.find(result => result.error);
+  if (failed) throw new Error(errorLabel + ": " + failed.error.message);
+  return [...new Map(results.flatMap(result => result.data || []).map(row => [row.id, row])).values()];
+}
+
 async function loadCultureDetail(cultureId) {
   const requestId = ++cultureDetailRequestId;
   const loadRevision = authStateRevision;
@@ -6086,41 +6098,15 @@ async function loadCultureDetail(cultureId) {
     eventResults.forEach(result => (result.data || []).forEach(event => eventsById.set(event.id, event)));
     const events = [...eventsById.values()].sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0));
     const linkedEventIds = events.map(event => event.id);
-    const measurementQueries = [
-      supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, measured_at, event_id, metadata")
-        .eq("organization_id", loadOrganizationId).eq("culture_id", culture.id)
-        .order("measured_at", { ascending: false }).limit(100)
-    ];
-    const observationQueries = [
-      supabaseClient.from("observations").select("id, variable_code, value_text, observed_at, event_id, metadata")
-        .eq("organization_id", loadOrganizationId).eq("culture_id", culture.id)
-        .order("observed_at", { ascending: false }).limit(100)
-    ];
-    if (linkedEventIds.length) {
-      measurementQueries.push(
-        supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, measured_at, event_id, metadata")
-          .eq("organization_id", loadOrganizationId).in("event_id", linkedEventIds)
-          .order("measured_at", { ascending: false }).limit(100)
-      );
-      observationQueries.push(
-        supabaseClient.from("observations").select("id, variable_code, value_text, observed_at, event_id, metadata")
-          .eq("organization_id", loadOrganizationId).in("event_id", linkedEventIds)
-          .order("observed_at", { ascending: false }).limit(100)
-      );
-    }
-    const [measurementResults, observationResults] = await Promise.all([
-      Promise.all(measurementQueries), Promise.all(observationQueries)
+    const [measurements, observations] = await Promise.all([
+      fetchCultureDetailRows("measurements",
+        "id, variable_code, raw_value, raw_unit_code, measured_at, event_id, metadata",
+        "measured_at", loadOrganizationId, culture.id, linkedEventIds, "Mesures"),
+      fetchCultureDetailRows("observations",
+        "id, variable_code, value_text, observed_at, event_id, metadata",
+        "observed_at", loadOrganizationId, culture.id, linkedEventIds, "Observations")
     ]);
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    for (const result of measurementResults) {
-      if (result.error) throw new Error("Mesures : " + result.error.message);
-    }
-    for (const result of observationResults) {
-      if (result.error) throw new Error("Observations : " + result.error.message);
-    }
-    const uniqueRows = results => [...new Map(results.flatMap(result => result.data || []).map(row => [row.id, row])).values()];
-    const measurements = uniqueRows(measurementResults);
-    const observations = uniqueRows(observationResults);
     const measurementsByEvent = new Map();
     const observationsByEvent = new Map();
     for (const row of measurements) {
@@ -6246,7 +6232,6 @@ async function loadCultureDetail(cultureId) {
     }
     panel.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   } catch (error) {
-    if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
     console.error("Chargement de la fiche culture :", error);
     timeline.innerHTML = "";
