@@ -6015,12 +6015,12 @@ async function saveBiologicalOperation(event) {
 
 let cultureDetailRequestId = 0;
 
-async function fetchCultureDetailRows(table, columns, timestamp, organizationId, cultureId, eventIds, errorLabel) {
+async function fetchCultureDetailRows(table, columns, timestamp, organizationId, cultureId, relatedField, relatedIds, errorLabel) {
   const baseQuery = () => supabaseClient.from(table).select(columns)
     .eq("organization_id", organizationId)
     .order(timestamp, { ascending: false }).limit(100);
   const queries = [baseQuery().eq("culture_id", cultureId)];
-  if (eventIds.length) queries.push(baseQuery().in("event_id", eventIds));
+  if (relatedIds.length) queries.push(baseQuery().in(relatedField, relatedIds));
   const results = await Promise.all(queries);
   const failed = results.find(result => result.error);
   if (failed) throw new Error(errorLabel + ": " + failed.error.message);
@@ -6077,34 +6077,19 @@ async function loadCultureDetail(cultureId) {
 
     const batches = cultureBatches || [];
     const batchIds = batches.map(batch => batch.id);
-    const eventQueries = [
-      supabaseClient.from("events").select("id, event_type, occurred_at, batch_id, payload")
-        .eq("organization_id", loadOrganizationId).eq("culture_id", culture.id)
-        .order("occurred_at", { ascending: false }).limit(100)
-    ];
-    if (batchIds.length) {
-      eventQueries.push(
-        supabaseClient.from("events").select("id, event_type, occurred_at, batch_id, payload")
-          .eq("organization_id", loadOrganizationId).in("batch_id", batchIds)
-          .order("occurred_at", { ascending: false }).limit(100)
-      );
-    }
-    const eventResults = await Promise.all(eventQueries);
+    const events = await fetchCultureDetailRows("events",
+      "id, event_type, occurred_at, batch_id, payload", "occurred_at",
+      loadOrganizationId, culture.id, "batch_id", batchIds, "Événements");
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    for (const result of eventResults) {
-      if (result.error) throw new Error("Événements : " + result.error.message);
-    }
-    const eventsById = new Map();
-    eventResults.forEach(result => (result.data || []).forEach(event => eventsById.set(event.id, event)));
-    const events = [...eventsById.values()].sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0));
+    events.sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0));
     const linkedEventIds = events.map(event => event.id);
     const [measurements, observations] = await Promise.all([
       fetchCultureDetailRows("measurements",
         "id, variable_code, raw_value, raw_unit_code, measured_at, event_id, metadata",
-        "measured_at", loadOrganizationId, culture.id, linkedEventIds, "Mesures"),
+        "measured_at", loadOrganizationId, culture.id, "event_id", linkedEventIds, "Mesures"),
       fetchCultureDetailRows("observations",
         "id, variable_code, value_text, observed_at, event_id, metadata",
-        "observed_at", loadOrganizationId, culture.id, linkedEventIds, "Observations")
+        "observed_at", loadOrganizationId, culture.id, "event_id", linkedEventIds, "Observations")
     ]);
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
     const measurementsByEvent = new Map();
