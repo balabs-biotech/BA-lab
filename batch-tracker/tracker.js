@@ -2448,6 +2448,15 @@ async function fetchAllComparisonPages(queryBuilder, pageSize = 1000) {
   }
 }
 
+function fetchComparisonRows(table, columns, organizationId, relation, ids, timestamp) {
+  if (!ids.length) return Promise.resolve({ data: [], error: null });
+  return fetchAllComparisonPages(
+    supabaseClient.from(table).select(columns)
+      .eq("organization_id", organizationId).in(relation, ids)
+      .order(timestamp, { ascending: false }).order("id", { ascending: true })
+  );
+}
+
 async function compareSelectedBatches() {
   const operationRevision = authStateRevision;
   const operationOrganizationId = organizationId;
@@ -2487,18 +2496,12 @@ async function compareSelectedBatches() {
       supabaseClient.from("batch_stages")
         .select("batch_id,stage_code,status,sequence_no,started_at,completed_at")
         .eq("organization_id", operationOrganizationId).in("batch_id", ids),
-      cultureIds.length
-        ? fetchAllComparisonPages(supabaseClient.from("measurements")
-            .select("id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason")
-            .eq("organization_id", operationOrganizationId).in("culture_id", cultureIds)
-            .order("measured_at", { ascending: false }).order("id", { ascending: true }))
-        : Promise.resolve({data:[],error:null}),
-      environmentIds.length
-        ? fetchAllComparisonPages(supabaseClient.from("measurements")
-            .select("id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason")
-            .eq("organization_id", operationOrganizationId).in("environment_id", environmentIds)
-            .order("measured_at", { ascending: false }).order("id", { ascending: true }))
-        : Promise.resolve({data:[],error:null}),
+      fetchComparisonRows("measurements",
+        "id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason",
+        operationOrganizationId, "culture_id", cultureIds, "measured_at"),
+      fetchComparisonRows("measurements",
+        "id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason",
+        operationOrganizationId, "environment_id", environmentIds, "measured_at"),
       cultureIds.length
         ? supabaseClient.from("cultures")
             .select("id,experiment_id,experimental_unit_id")
@@ -2512,13 +2515,11 @@ async function compareSelectedBatches() {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     const cultureContexts = cultureContextResult.data || [];
     const unitIds = [...new Set(cultureContexts.map(row => row.experimental_unit_id).filter(Boolean))];
-    const [unitResult] = await Promise.all([
-      unitIds.length
-        ? supabaseClient.from("experimental_units")
-            .select("id,experiment_id,unit_code,replicate_no,treatment_code")
-            .eq("organization_id", operationOrganizationId).in("id", unitIds)
-        : Promise.resolve({data:[],error:null})
-    ]);
+    const unitResult = unitIds.length
+      ? await supabaseClient.from("experimental_units")
+          .select("id,experiment_id,unit_code,replicate_no,treatment_code")
+          .eq("organization_id", operationOrganizationId).in("id", unitIds)
+      : { data: [], error: null };
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     if (unitResult.error) throw new Error("Chargement des unités expérimentales impossible : " + unitResult.error.message);
     const units = unitResult.data || [];
@@ -2543,20 +2544,14 @@ async function compareSelectedBatches() {
         unit: unit ? [unit.unit_code, unit.treatment_code ? `${labels.treatment} ${unit.treatment_code}` : null, unit.replicate_no != null ? `${labels.replicate} ${unit.replicate_no}` : null].filter(Boolean).join(" · ") : (language === "en" ? "Not specified" : language === "pt" ? "Não indicado" : language === "ar" ? "غير محدد" : "Non renseignée"), experimentalUnitId: unit?.id || null
       }];
     }));
-    const observationCultureResult = cultureIds.length
-      ? await fetchAllComparisonPages(supabaseClient.from("observations")
-          .select("id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state")
-          .eq("organization_id", operationOrganizationId).in("culture_id", cultureIds)
-          .order("observed_at", { ascending: false }).order("id", { ascending: true }))
-      : {data:[],error:null};
+    const observationCultureResult = await fetchComparisonRows("observations",
+      "id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state",
+      operationOrganizationId, "culture_id", cultureIds, "observed_at");
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     if (observationCultureResult.error) throw new Error("Chargement des observations de culture impossible : " + observationCultureResult.error.message);
-    const observationUnitResult = unitIds.length
-      ? await fetchAllComparisonPages(supabaseClient.from("observations")
-          .select("id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state")
-          .eq("organization_id", operationOrganizationId).in("experimental_unit_id", unitIds)
-          .order("observed_at", { ascending: false }).order("id", { ascending: true }))
-      : {data:[],error:null};
+    const observationUnitResult = await fetchComparisonRows("observations",
+      "id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state",
+      operationOrganizationId, "experimental_unit_id", unitIds, "observed_at");
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     if (observationUnitResult.error) throw new Error("Chargement des observations expérimentales impossible : " + observationUnitResult.error.message);
     const observationMap = new Map();
