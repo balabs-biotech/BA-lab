@@ -24,7 +24,7 @@ function buildNetwork(){
   const rx=anchor[0]*510+((seed&255)/255-.5)*58;
   const ry=anchor[1]*430+(((seed>>>8)&255)/255-.5)*54;
   const angle=Math.atan2(ry,rx)+(((seed>>>16)&255)/255-.5)*.34;
-  const rootNode={id:root.id,title:root.title,x:rx,y:ry,r:12,level:0,data:root,rootId:root.id,parent:null,angle};
+  const rootNode={id:root.id,title:root.title,x:rx,y:ry,r:root.id==="myco"?16:11,level:0,data:root,rootId:root.id,parent:null,angle};
   nodes.push(rootNode);byId.set(root.id,rootNode);
   const walk=(data,parent,depth,branchAngle,path)=>{
    const expandSections=items=>items.flatMap(item=>item.kind==="section"?expandSections(item.children||[]):[item]);
