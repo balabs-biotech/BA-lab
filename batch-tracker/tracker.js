@@ -5239,6 +5239,72 @@ function cultureWorkflowText(key) {
   return (messages[lang] || messages.fr)[key] || messages.fr[key] || key;
 }
 
+async function getWorkflowSession(revision, orgId, recordLabel) {
+  let session;
+  try {
+    session = await getCurrentSession();
+  } catch (error) {
+    if (!isCurrentWorkspaceRevision(revision, orgId)) return null;
+    console.error(`Vérification de session avant ${recordLabel} impossible :`, error);
+    showMessage(`Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune ${recordLabel} n’a été enregistrée.`, "error");
+    return null;
+  }
+  if (!isCurrentWorkspaceRevision(revision, orgId)) return null;
+  if (!session) showMessage(cultureWorkflowText("expired"), "error");
+  return session || null;
+}
+
+
+function resolveExperimentalTarget(targetValue, invalidTargetKey) {
+  const [targetType, targetId] = String(targetValue || "").split(":");
+  let cultureId = null;
+  let batchId = null;
+  let plantCultureId = null;
+  let environmentId = null;
+  let locationId = null;
+
+  if (targetType === "culture") {
+    const culture = cultureOptions.find(item => item.id === targetId);
+    if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
+    cultureId = culture.id;
+  } else if (targetType === "plant") {
+    const plant = plantCultureOptions.find(item => item.id === targetId);
+    if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
+    plantCultureId = plant.id;
+    environmentId = plant.environment_id || null;
+    locationId = plant.location_id || null;
+  } else if (targetType === "batch") {
+    const batch = latestBatches.find(item => item.id === targetId);
+    if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
+    batchId = batch.id;
+    cultureId = batch.culture_id || null;
+  } else {
+    throw new Error(cultureWorkflowText(invalidTargetKey));
+  }
+
+  return { targetType, cultureId, batchId, plantCultureId, environmentId, locationId };
+}
+
+
+async function loadEventContext(rows, orgId, isStale, recordLabel) {
+  const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
+  if (!eventIds.length) return {};
+
+  const { data, error } = await supabaseClient
+    .from("events")
+    .select("id, batch_id, culture_id, plant_culture_id")
+    .eq("organization_id", orgId)
+    .in("id", eventIds);
+
+  if (isStale()) return null;
+  if (error) console.warn(`Détails des événements ${recordLabel} indisponibles :`, error.message);
+
+  const eventsById = {};
+  for (const event of data || []) eventsById[event.id] = event;
+  return eventsById;
+}
+
+
 async function saveMeasurement() {
   const operationRevision = authStateRevision;
   const operationOrganizationId = organizationId;
@@ -5265,53 +5331,16 @@ async function saveMeasurement() {
     return;
   }
 
-  let session;
-  try {
-    session = await getCurrentSession();
-  } catch (error) {
-    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
-    console.error("Vérification de session avant mesure impossible :", error);
-    showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune mesure n’a été enregistrée.", "error");
-    return;
-  }
-  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
-  if (!session) {
-    showMessage(cultureWorkflowText("expired"), "error");
-    return;
-  }
+  const session = await getWorkflowSession(operationRevision, operationOrganizationId, "mesure");
+  if (!session) return;
 
   saveMeasurementButton.disabled = true;
   saveMeasurementButton.textContent = cultureWorkflowText("saving");
   let measurementSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const [targetType, targetId] = targetValue.split(":");
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("invalidTarget"));
-    }
-
+    const { targetType, cultureId, batchId, plantCultureId, environmentId, locationId } =
+      resolveExperimentalTarget(targetValue, "invalidTarget");
     const sameAsCanonical = variable.canonical_unit_code === unit.code;
     const eventPayload = {
       organization_id: operationOrganizationId,
@@ -5421,18 +5450,13 @@ async function loadRecentMeasurements() {
   if (error) throw new Error(`Chargement de l’historique des mesures impossible : ${error.message}`);
 
   const rows = data || [];
-  const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
-  let eventsById = {};
-  if (eventIds.length) {
-    const { data: events, error: eventsError } = await supabaseClient
-      .from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsError) console.warn("Détails des événements de mesure indisponibles :", eventsError.message);
-    for (const event of events || []) eventsById[event.id] = event;
-  }
+  const eventsById = await loadEventContext(
+    rows,
+    loadOrganizationId,
+    () => requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId),
+    "de mesure"
+  );
+  if (!eventsById) return;
 
   if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
   const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 10);
@@ -5492,55 +5516,16 @@ async function saveObservation() {
     return;
   }
 
-  let session;
-  try {
-    session = await getCurrentSession();
-  } catch (error) {
-    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
-    console.error("Vérification de session avant observation impossible :", error);
-    showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune observation n’a été enregistrée.", "error");
-    return;
-  }
-  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
-  if (!session) {
-    showMessage(cultureWorkflowText("expired"), "error");
-    return;
-  }
+  const session = await getWorkflowSession(operationRevision, operationOrganizationId, "observation");
+  if (!session) return;
 
   saveObservationButton.disabled = true;
   saveObservationButton.textContent = cultureWorkflowText("saving");
   let observationSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const parts = targetValue.split(":");
-    const targetType = parts[0];
-    const targetId = parts[1];
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("observationInvalid"));
-    }
-
+    const { targetType, cultureId, batchId, plantCultureId, environmentId, locationId } =
+      resolveExperimentalTarget(targetValue, "observationInvalid");
     const eventPayload = {
       organization_id: operationOrganizationId,
       event_type: "observation_recorded",
@@ -5622,18 +5607,13 @@ async function loadRecentObservations() {
   if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
   if (query.error) throw new Error("Chargement de l’historique des observations impossible : " + query.error.message);
   const observationRows = query.data || [];
-  const eventIds = [...new Set(observationRows.map(row => row.event_id).filter(Boolean))];
-  const eventsById = {};
-
-  if (eventIds.length) {
-    const eventsResult = await supabaseClient.from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsResult.error) console.warn("Détails des événements d’observation indisponibles :", eventsResult.error.message);
-    for (const event of eventsResult.data || []) eventsById[event.id] = event;
-  }
+  const eventsById = await loadEventContext(
+    observationRows,
+    loadOrganizationId,
+    () => requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId),
+    "d’observation"
+  );
+  if (!eventsById) return;
 
   if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
   recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 8);
