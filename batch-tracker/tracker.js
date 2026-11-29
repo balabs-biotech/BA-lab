@@ -6016,11 +6016,11 @@ async function saveBiologicalOperation(event) {
 let cultureDetailRequestId = 0;
 
 async function fetchCultureDetailRows(table, columns, timestamp, organizationId, cultureId, eventIds, errorLabel) {
-  const query = relation => supabaseClient.from(table).select(columns)
-    .eq("organization_id", organizationId).eq(relation, relation === "culture_id" ? cultureId : eventIds)
+  const baseQuery = () => supabaseClient.from(table).select(columns)
+    .eq("organization_id", organizationId)
     .order(timestamp, { ascending: false }).limit(100);
-  const queries = [query("culture_id")];
-  if (eventIds.length) queries.push(query("event_id"));
+  const queries = [baseQuery().eq("culture_id", cultureId)];
+  if (eventIds.length) queries.push(baseQuery().in("event_id", eventIds));
   const results = await Promise.all(queries);
   const failed = results.find(result => result.error);
   if (failed) throw new Error(errorLabel + ": " + failed.error.message);
