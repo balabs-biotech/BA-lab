@@ -250,6 +250,16 @@ console.log("✓ Auth refreshes are revision-checked and optional data-load fail
 if(!refreshBlock.includes("catch (error)")||!refreshBlock.includes("Session non vérifiable.")||!refreshBlock.includes("Impossible de vérifier votre session.")||!refreshBlock.includes("Vos données ne sont pas supprimées.")||!refreshBlock.includes("hideElement(trackerCard)"))throw new Error("Auth session verification failures must fail closed and explain the recovery action");
 console.log("✓ Unverifiable sessions hide protected workspace content and show a recovery message without claiming data loss");
 
+const sessionGuardStart = engine.indexOf("async function getWorkflowSession(");
+const sessionGuardEnd = engine.indexOf("\nfunction resolveExperimentalTarget(", sessionGuardStart);
+if (sessionGuardStart < 0 || sessionGuardEnd < 0) throw new Error("Shared workflow session guard is missing");
+const sessionGuard = engine.slice(sessionGuardStart, sessionGuardEnd);
+if (!sessionGuard.includes("await getCurrentSession()") ||
+    !sessionGuard.includes("isCurrentWorkspaceRevision(revision, orgId)") ||
+    !sessionGuard.includes("Impossible de vérifier votre session.") ||
+    !sessionGuard.includes("Aucune ${recordLabel} n’a été enregistrée.")) {
+  throw new Error("Shared workflow session guard must verify the current session and fail closed before writes");
+}
 for (const [fn, button, label] of [
   ["async function saveMeasurement()", "saveMeasurementButton.disabled = true;", "mesure"],
   ["async function saveObservation()", "saveObservationButton.disabled = true;", "observation"]
@@ -258,12 +268,12 @@ for (const [fn, button, label] of [
   const next = engine.indexOf("\nasync function ", start + fn.length);
   if (start < 0 || next < 0) throw new Error("Could not isolate " + label + " save handler");
   const block = engine.slice(start, next);
-  if (!block.includes("let session;") || !block.includes("catch (error)") || !block.includes("Impossible de vérifier votre session.") || !block.includes("Aucune " + label + " n’a été enregistrée.") || block.indexOf("Impossible de vérifier votre session.") > block.indexOf(button)) {
-    throw new Error("Session verification failure must be handled before writing " + label + " data");
+  const guardCall = block.indexOf("await getWorkflowSession(operationRevision, operationOrganizationId, \"" + label + "\")");
+  if (guardCall < 0 || !block.includes("if (!session) return;") || guardCall > block.indexOf(button)) {
+    throw new Error("Session verification must complete before enabling the " + label + " write operation");
   }
 }
-console.log("✓ Measurement and observation writes handle session-verification failures before enabling the write operation");
-
+console.log("✓ Measurement and observation writes share a fail-closed session guard before enabling write operations");
 for (const [fn, rpc, savedFlag] of [
   ["async function saveMeasurement()", "record_manual_measurement", "measurementSaved"],
   ["async function saveObservation()", "record_manual_observation", "observationSaved"]
