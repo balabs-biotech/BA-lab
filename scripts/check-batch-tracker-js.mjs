@@ -140,6 +140,12 @@ for (const [source, required, label] of [
 new vm.Script(lineageVisual,{filename:"batch-tracker/mycology-lineage-visuals.js"});
 new vm.Script(activityVisual,{filename:"batch-tracker/mycology-activity-timeline.js"});
 console.log("✓ Mycology lineage and activity visuals skip unchanged data snapshots while retaining selection identity and timeline pagination");
+if (!activityVisual.includes("const axis = new Graphics().moveTo(left + nodeWidth / 2, y).lineTo(baseWidth - left - nodeWidth / 2, y)") ||
+    activityVisual.includes("const connector = new Graphics()") ||
+    activityVisual.includes("root.addChild(connector)")) {
+  throw new Error("Activity timeline must use its continuous axis without allocating redundant per-entry connector graphics");
+}
+console.log("✓ Activity timeline draws one continuous axis without duplicate connector graphics");
 
 const timelinePageCount = activityVisual.indexOf("const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));");
 const timelinePageClamp = activityVisual.indexOf("pageIndex = Math.min(Math.max(0, pageIndex), pageCount - 1);");
