@@ -735,4 +735,18 @@ if(dataChartStart<0||dataChartEnd<0||
 }
 console.log("✓ Data SVG computes bounds and polyline coordinates without intermediate arrays");
 
-
+const comparableStart=statisticsCode.indexOf("const canonical = variable?.canonical_unit_code;");
+const comparableEnd=statisticsCode.indexOf("const excluded = prepared.length - plotted.length;",comparableStart);
+const comparableCode=statisticsCode.slice(comparableStart,comparableEnd);
+if(comparableStart<0||comparableEnd<0||
+   !comparableCode.includes("const plotted = [];")||
+   !comparableCode.includes("let comparisonUnit = canonical;")||
+   !comparableCode.includes("let comparisonUnitResolved = Boolean(canonical);")||
+   !comparableCode.includes("if (!comparisonUnitResolved)")||
+   !comparableCode.includes("comparisonUnit = preparedRow.plotUnit;")||
+   !comparableCode.includes("if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) plotted.push(preparedRow);")||
+   !comparableCode.includes("prepared.push(preparedRow);")||
+   comparableCode.includes("prepared.filter(row => row.plotUnit")) {
+  throw new Error("Comparable statistics must be selected during the numeric preparation pass while preserving canonical/first-row unit fallback");
+}
+console.log("✓ Comparable statistics are collected during numeric preparation without a second filtering pass");
