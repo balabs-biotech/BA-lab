@@ -4522,16 +4522,10 @@ reloadBatchButton.addEventListener(
 
     try {
 
-      await loadLatestBatches();
-
-      if (
-        selectedBatchId
-      ) {
-
-        await loadBatch(
-          selectedBatchId
-        );
-
+      if (selectedBatchId) {
+        await refreshBatchViews(selectedBatchId);
+      } else {
+        await loadLatestBatches();
       }
 
     }
