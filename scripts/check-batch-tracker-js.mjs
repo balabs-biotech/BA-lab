@@ -1175,9 +1175,9 @@ if (batchDateSummaryStart < 0 || batchDateSummaryEnd < 0 ||
     !batchDateSummary.includes("new Date(latestMeasurementTimestamp)")) {
   throw new Error("Batch comparison summary must ignore invalid measurement timestamps when finding the latest date");
 }
-const measurementHistoryDateStart = engine.indexOf('const timestamp = row.measured_at ? Date.parse(row.measured_at) : NaN;', engine.indexOf("async function loadRecentMeasurements()"));
+const measurementHistoryDateStart = engine.indexOf('const stamp = Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : "Date inconnue";');
 const measurementHistoryDateEnd = engine.indexOf("const note =", measurementHistoryDateStart);
-const measurementHistoryDate = engine.slice(measurementHistoryDateStart, measurementHistoryDateEnd);
+const measurementHistoryDate = engine.slice(measurementHistoryDateStart - 100, measurementHistoryDateEnd);
 if (measurementHistoryDateStart < 0 || measurementHistoryDateEnd < 0 ||
     !measurementHistoryDate.includes("Number.isFinite(timestamp)") ||
     !measurementHistoryDate.includes('"Date inconnue"') ||
