@@ -31,10 +31,8 @@
     })
     .then(async markup => {
       root.innerHTML = markup;
-      await Promise.all([
-        optional("../workspace-visuals.js?v=20261126-organic-mycelium-cover-1", "BA Labs: effets visuels optionnels indisponibles."),
-        optional("../workspace-interactions.js?v=20261126-module-keyboard-1", "BA Labs: interactions réactives désactivées.")
-      ]);
+      void optional("../workspace-visuals.js?v=20261126-organic-mycelium-cover-1", "BA Labs: effets visuels optionnels indisponibles.");
+      void optional("../workspace-interactions.js?v=20261126-module-keyboard-1", "BA Labs: interactions réactives désactivées.");
       try {
         await load("../i18n.js?v=20261126-bal-json-i18n-1");
       } catch (error) { showError("language"); return; }
