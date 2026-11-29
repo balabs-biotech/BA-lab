@@ -785,3 +785,18 @@ if(cultureDetailStart<0||cultureDetailEnd<0||
   throw new Error("Culture detail must index variable labels once and reuse the linked event IDs for membership checks");
 }
 console.log("✓ Culture detail uses a variable-label index and reuses linked event IDs");
+
+const cultureCatalogStart=engine.indexOf("function renderCultureCatalog()");
+const cultureCatalogEnd=engine.indexOf("\\nfunction ",cultureCatalogStart+1);
+const cultureCatalogCode=engine.slice(cultureCatalogStart,cultureCatalogEnd);
+if(cultureCatalogStart<0||cultureCatalogEnd<0||
+   !engine.includes("const cultureCatalogTypeCache = new WeakMap();")||
+   !cultureCatalogCode.includes("cultureCatalogTypeCache.get(cultureOptions)")||
+   !cultureCatalogCode.includes("cultureCatalogTypeCache.set(cultureOptions, types)")||
+   !cultureCatalogCode.includes("const optionsMatch = typeFilter.options.length === types.length + 1")||
+   !cultureCatalogCode.includes("if (!optionsMatch)")||
+   cultureCatalogCode.includes("typeFilter.innerHTML = '<option value=\\"\\">Tous les types</option>'")) {
+  throw new Error("Culture catalog type options must be cached per culture registry and DOM options must not be rebuilt on every search keystroke");
+}
+console.log("✓ Culture catalog caches sorted type options per registry and avoids rebuilding unchanged filter DOM");
+
