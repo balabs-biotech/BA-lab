@@ -235,6 +235,10 @@
       lastRenderedNodes = nodes.slice();
       shell.dataset.graphState = "ready";
     } catch (error) {
+      if (token !== renderToken) {
+        if (pendingApp) { pendingApp.destroy(true, true); pendingApp = null; }
+        return;
+      }
       console.info("BA Labs: carte PixiJS indisponible, liste de filiation conservée.", error);
       if (pendingApp) { pendingApp.destroy(true, true); pendingApp = null; }
       lastRenderedNodes = nodes.slice();
