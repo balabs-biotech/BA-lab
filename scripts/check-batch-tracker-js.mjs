@@ -852,6 +852,21 @@ if (!engine.includes("const cultureCatalogDateCache = new WeakMap();") ||
 }
 console.log("✓ Culture catalog reuses localized date labels and refreshes them when started_at changes");
 
+const cultureActionsStart = cultureCatalogCode.indexOf("const actions = document.createElement(\\"div\\");");
+const cultureActionsEnd = cultureCatalogCode.indexOf("actions.append(observeAction, measureAction, detailAction);", cultureActionsStart);
+const cultureActionsCode = cultureCatalogCode.slice(cultureActionsStart, cultureActionsEnd);
+if (cultureActionsStart < 0 || cultureActionsEnd < 0 ||
+    !cultureActionsCode.includes("const cultureId = String(culture.id);") ||
+    !cultureActionsCode.includes('const actionCultureLabel = culture.code || "cette culture";') ||
+    (cultureActionsCode.match(/dataset\\.cultureId = cultureId;/g) || []).length !== 3 ||
+    (cultureActionsCode.match(/String\\(culture.id\\)/g) || []).length !== 1 ||
+    !cultureActionsCode.includes('"Ajouter une observation à " + actionCultureLabel') ||
+    !cultureActionsCode.includes('"Ajouter une mesure à " + actionCultureLabel')) {
+  throw new Error("Culture catalog actions must reuse the row culture ID and accessible label without repeating conversions");
+}
+console.log("✓ Culture catalog action metadata reuses one culture ID conversion and one accessible label per row");
+
+
 
 
 
