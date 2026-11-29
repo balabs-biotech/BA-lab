@@ -18,6 +18,13 @@ for (const [fn, call] of [
 }
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
+const workspaceStart=engine.indexOf("function setupDomainWorkspaces()");
+const workspaceEnd=engine.indexOf("\\nsetupDomainWorkspaces();",workspaceStart);
+const workspaceCode=engine.slice(workspaceStart,workspaceEnd);
+if(!workspaceCode.includes("const isCurrentSwitch = () => switchRevision === workspaceSwitchRevision && activeDomain === document.body.dataset.domain;")||
+   workspaceCode.split("!isCurrentSwitch()").length-1!==7||
+   workspaceCode.includes("switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain"))throw new Error("Workspace switching must use the shared stale-switch guard at every async boundary");
+
 const cultureDetailStart=engine.indexOf("async function loadCultureDetail(cultureId)");
 const cultureDetailEnd=engine.indexOf("\nfunction ",cultureDetailStart);
 const cultureDetailCode=engine.slice(cultureDetailStart,cultureDetailEnd);
