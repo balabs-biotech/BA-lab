@@ -19,7 +19,7 @@ for (const [fn, call] of [
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
 const cultureDetailStart=engine.indexOf("async function loadCultureDetail(cultureId)");
-const cultureDetailEnd=engine.indexOf("\\nfunction ",cultureDetailStart);
+const cultureDetailEnd=engine.indexOf("\nfunction ",cultureDetailStart);
 const cultureDetailCode=engine.slice(cultureDetailStart,cultureDetailEnd);
 const cultureDetailHelperStart=engine.indexOf("async function fetchCultureDetailRows(");
 const cultureDetailHelperEnd=engine.indexOf("async function loadCultureDetail(cultureId)",cultureDetailHelperStart);
@@ -30,7 +30,7 @@ if(!cultureDetailHelper.includes('.eq("organization_id", organizationId)')||
    !cultureDetailHelper.includes('.limit(100)')||
    !cultureDetailHelper.includes("new Map(")||
    !cultureDetailHelper.includes("errorLabel + \": \" + failed.error.message"))throw new Error("Culture detail query helper lost tenant, relation, limit, deduplication or error safeguards");
-if((cultureDetailCode.match(/fetchCultureDetailRows\\("(?:measurements|observations)"/g)||[]).length!==2)throw new Error("Culture detail measurements and observations must use the shared query helper");
+if(cultureDetailCode.split('fetchCultureDetailRows("measurements"').length-1 + cultureDetailCode.split('fetchCultureDetailRows("observations"').length-1 !== 2)throw new Error("Culture detail measurements and observations must use the shared query helper");
 if(cultureDetailCode.includes("const uniqueRows ="))throw new Error("Culture detail retains duplicated result deduplication logic");
 
 const statisticsStart=engine.indexOf("async function loadStatistics()");
