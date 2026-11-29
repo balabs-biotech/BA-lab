@@ -146,10 +146,6 @@
       ordered.forEach((item, index) => {
         const x = left + index * (nodeWidth + gap);
         const color = colors[item.kind];
-        if (index) {
-          const connector = new Graphics().moveTo(x - gap, y).lineTo(x, y).stroke({ color: 0x765c4d, alpha: 0.75, width: 2 });
-          root.addChild(connector);
-        }
         const card = new Container();
         card.position.set(x, 18);
         card.addChild(new Graphics().roundRect(0, 0, nodeWidth, 54, 9).fill({ color: 0x292725, alpha: 0.98 }).stroke({ color, alpha: 0.68, width: 1.2 }));
