@@ -8,7 +8,7 @@ Un seul espace Canvas 2D continu, explorable par zoom progressif. Les huit unive
 - **Graphe hiérarchique global** : tous les descendants des huit arbres JSON sont positionnés dès le chargement. La profondeur est révélée progressivement selon le niveau de zoom; aucune navigation par remplacement de scène.
 - **Zoom profond** : zoom molette, boutons et pincement tactile; caméra centrée sur le point de zoom; niveaux de zoom élevés pour parcourir les branches les plus fines.
 - **Sélection directe** : toucher/clic sur un nœud sélectionne et centre la ressource. La fiche flottante propose explicitement le lien Notion, sans redirection automatique.
-- **Données** : arbres notion-tree.fr/en/ar/pt.json, sans duplication de contenu.
+- **Données** : manifestes notion-universes.fr/en/ar/pt.json : un cœur mycologique et huit univers scientifiques, sans duplication de contenu.
 - **DaisyUI 5.8.1** : commandes et fiche de sélection uniquement. Le réseau biologique reste dessiné par Canvas.
 - **Accessibilité** : liste DOM des nœuds visibles, libellés ARIA et prise en compte de prefers-reduced-motion.
 
