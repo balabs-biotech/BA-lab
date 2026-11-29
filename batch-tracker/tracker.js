@@ -72,6 +72,47 @@ window.BA_LABS_GET_BAL_JSON_CONTEXT = () => {
 };
 window.BA_LABS_IMPORT_BAL_JSON = (record) =>
   supabaseClient.functions.invoke("bal-json-ingest", { body: record });
+async function getAuthenticatedDomainAdminRole(expectedOrganizationId) {
+  if (!expectedOrganizationId || organizationId !== expectedOrganizationId) {
+    throw new Error("Le contexte de l'organisation a changé. Rechargez la page.");
+  }
+  const { data: authData, error: authError } = await supabaseClient.auth.getUser();
+  if (authError || !authData?.user?.id) throw new Error("Session authentifiée indisponible.");
+  const { data: membership, error: membershipError } = await supabaseClient
+    .from("organization_members")
+    .select("role")
+    .eq("organization_id", expectedOrganizationId)
+    .eq("user_id", authData.user.id)
+    .maybeSingle();
+  if (membershipError) throw membershipError;
+  const role = membership?.role || null;
+  if (!["owner", "admin"].includes(role)) {
+    throw new Error("La classification des archives est réservée aux propriétaires et administrateurs.");
+  }
+  return role;
+}
+window.BA_LABS_GET_DOMAIN_ADMIN_CONTEXT = async () => {
+  const expectedOrganizationId = organizationId;
+  const role = await getAuthenticatedDomainAdminRole(expectedOrganizationId);
+  const { data, error } = await supabaseClient.rpc("get_biological_domain_admin_context", {
+    p_organization_id: expectedOrganizationId
+  });
+  if (organizationId !== expectedOrganizationId) throw new Error("Le contexte de l'organisation a changé. Rechargez la page.");
+  if (error) throw error;
+  return { ...(data || {}), organization_id: expectedOrganizationId, role };
+};
+window.BA_LABS_CLASSIFY_LEGACY_DOMAIN = async (targetType, targetId, domain, reason) => {
+  const expectedOrganizationId = organizationId;
+  await getAuthenticatedDomainAdminRole(expectedOrganizationId);
+  if (organizationId !== expectedOrganizationId) throw new Error("Le contexte de l'organisation a changé. Rechargez la page.");
+  return supabaseClient.rpc("classify_legacy_biological_domain", {
+    p_organization_id: expectedOrganizationId,
+    p_target_type: targetType,
+    p_target_id: targetId,
+    p_domain: domain,
+    p_reason: reason
+  });
+};
 window.BA_LABS_REFRESH_EXPERIMENTAL_DATA = async () => {
   const results = await loadWorkspaceHistories();
   return { refreshed: results.every(result => result.status === "fulfilled") };
@@ -145,6 +186,7 @@ function clearAuthenticatedWorkspaceState() {
   if (sectionNavigation) sectionNavigation.hidden = true;
   // Remove the previous tenant context before an auth transition can yield.
   organizationId = null;
+  window.dispatchEvent(new CustomEvent("ba-labs-organization-cleared"));
   organization = null;
   strainOptions = [];
   referenceData = [];
@@ -953,6 +995,7 @@ async function initializeAuthenticatedTracker(
     // still current; an obsolete claim must never overwrite the active tenant.
     organization = claim.organization;
     organizationId = claim.organization.id;
+    window.dispatchEvent(new CustomEvent("ba-labs-organization-ready"));
 
     if (!organizationId) {
 
