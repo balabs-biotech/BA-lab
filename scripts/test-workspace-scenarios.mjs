@@ -457,30 +457,25 @@ assert.ok(comparisonRenderIndex > previousComparisonGuard,
 console.log("✓ Batch comparison: stale async reads cannot render into another workspace");
 
 
-// Manual measurement and observation flows must reject stale session results.
-const measurementStart = engine.indexOf("async function saveMeasurement() {");
-const measurementEnd = engine.indexOf("\n}\n\nfunction belongsToActiveWorkspace", measurementStart) + 2;
-assert.ok(measurementStart >= 0 && measurementEnd > measurementStart,
-  "saveMeasurement handler must be present");
-const measurementSource = engine.slice(measurementStart, measurementEnd);
-const observationStart = engine.indexOf("async function saveObservation() {");
-const observationEnd = engine.indexOf("\n}\n\nasync function loadRecentObservations", observationStart) + 2;
-assert.ok(observationStart >= 0 && observationEnd > observationStart,
-  "saveObservation handler must be present");
-const observationSource = engine.slice(observationStart, observationEnd);
+// Manual measurement and observation flows share a guard that rejects stale
+// session results before either write handler enables its save operation.
+const workflowSessionStart = engine.indexOf("async function getWorkflowSession(");
+const workflowSessionEnd = engine.indexOf("\nfunction resolveExperimentalTarget(", workflowSessionStart);
+assert.ok(workflowSessionStart >= 0 && workflowSessionEnd > workflowSessionStart,
+  "shared workflow session guard must be present");
+const workflowSessionSource = engine.slice(workflowSessionStart, workflowSessionEnd);
+assert.match(workflowSessionSource,
+  /await getCurrentSession\(\)[\s\S]*?if \(!isCurrentWorkspaceRevision\(revision, orgId\)\) return null;[\s\S]*?if \(!session\)/,
+  "shared session guard must reject session results after a workspace transition");
 for (const [name, source] of [
   ["measurement", measurementSource],
   ["observation", observationSource]
 ]) {
   assert.match(source,
-    /catch \(error\) \{\s*if \(!isCurrentWorkspaceRevision\(operationRevision, operationOrganizationId\)\) return;/,
-    `${name} session failures from an obsolete workspace must not display errors`);
-  assert.match(source,
-    /if \(!isCurrentWorkspaceRevision\(operationRevision, operationOrganizationId\)\) return;\s*if \(!session\)/,
-    `${name} must reject a session resolved after a workspace transition`);
+    /await getWorkflowSession\(operationRevision, operationOrganizationId, "(?:mesure|observation)"\);\s*if \(!session\) return;/,
+    `${name} must use the shared stale-session guard before writing`);
 }
-console.log("✓ Measurements and observations: stale session failures and resolutions are discarded");
-
+console.log("✓ Measurements and observations: shared guard discards stale session resolutions");
 
 // Batch detail loading must handle rejected network requests without leaking
 // errors from an obsolete request into the active workspace. The event journal
