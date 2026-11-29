@@ -548,7 +548,8 @@ const loadEvents = vm.runInNewContext(`${eventContextSource}; loadEventContext`,
                 in(field, ids) {
                   assert.equal(field, "id");
                   eventQueryCount++;
-                  assert.deepEqual(ids, ["event-1"]);
+                  assert.equal(ids.length, 1);
+                  assert.equal(ids[0], "event-1");
                   return Promise.resolve({ data: [{ id: "event-1", batch_id: "batch-1" }], error: null });
                 }
               };
