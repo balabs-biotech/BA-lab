@@ -102,7 +102,19 @@ if(!activityTimeline.includes("new MutationObserver(records =>")||
    !activityTimeline.includes("collectEntries()")||
    activityTimeline.includes("ResizeObserver")||
    activityTimeline.includes("resizeObserver"))throw new Error("Activity timeline must rerender on source-entry mutations without redundant container-resize rebuilds");
-console.log("✓ Mycology activity timeline rerenders on data changes without rebuilding PixiJS on container resize");
+console.log("✓ Mycology activity timeline rerenders on data changes without rebuilding PixiJS on container resize");\n
+const lineageVisual=fs.readFileSync("batch-tracker/mycology-lineage-visuals.js","utf8");
+const activityVisual=fs.readFileSync("batch-tracker/mycology-activity-timeline.js","utf8");
+for (const [source, required, label] of [
+  [lineageVisual, ["lastRenderedNodes", "sameRenderedNodes(nodes)", "node.button === previous.button", "if (app && sameRenderedNodes(nodes)) return", "lastRenderedNodes = nodes.slice()"], "lineage graph"],
+  [activityVisual, ["lastRenderedSignature", "JSON.stringify({ pageIndex, entries })", "if (signature === lastRenderedSignature) return", "lastRenderedSignature = signature"], "activity timeline"]
+]) {
+  for (const snippet of required) if (!source.includes(snippet)) throw new Error(label + " must skip unchanged visual data: " + snippet);
+}
+new vm.Script(lineageVisual,{filename:"batch-tracker/mycology-lineage-visuals.js"});
+new vm.Script(activityVisual,{filename:"batch-tracker/mycology-activity-timeline.js"});
+console.log("✓ Mycology lineage and activity visuals skip unchanged data snapshots while retaining selection identity and timeline pagination");
+
 
 
 
