@@ -1062,6 +1062,27 @@ if (!statisticsPreparationCode.includes("let numericValueCount = 0;") ||
 console.log("✓ Statistics preparation counts numeric values without a redundant prepared array");
 
 
+const statisticsTenantScope = statisticsPreparationCode;
+const measurementQueryStart = statisticsTenantScope.indexOf('let query = supabaseClient.from("measurements")');
+const measurementQueryEnd = statisticsTenantScope.indexOf(';', measurementQueryStart);
+const measurementQueryCode = statisticsTenantScope.slice(measurementQueryStart, measurementQueryEnd);
+const batchEventQueryStart = statisticsTenantScope.indexOf('const {data: batchEvents, error: batchEventsError}');
+const batchEventQueryEnd = statisticsTenantScope.indexOf(';', batchEventQueryStart);
+const batchEventQueryCode = statisticsTenantScope.slice(batchEventQueryStart, batchEventQueryEnd);
+const cultureEventQueryStart = statisticsTenantScope.indexOf('const cultureEventsQuery = supabaseClient.from("events")');
+const cultureEventQueryEnd = statisticsTenantScope.indexOf(';', cultureEventQueryStart);
+const cultureEventQueryCode = statisticsTenantScope.slice(cultureEventQueryStart, cultureEventQueryEnd);
+if (measurementQueryStart < 0 || !measurementQueryCode.includes('.eq("organization_id", loadOrganizationId)') ||
+    batchEventQueryStart < 0 || !batchEventQueryCode.includes('.eq("organization_id", loadOrganizationId)') ||
+    cultureEventQueryStart < 0 || !cultureEventQueryCode.includes('.eq("organization_id", loadOrganizationId)') ||
+    !statisticsTenantScope.includes('eventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId)')) ||
+    !statisticsTenantScope.includes('isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)')) {
+  throw new Error("Statistics data queries must remain organization-scoped and stale-request guarded");
+}
+console.log("✓ Statistics measurement and event queries retain organization scoping and stale-request guards");
+
+
+
 const demoChartStart = engine.indexOf("const demoSets = {");
 const demoChartEnd = engine.indexOf("const note=document.createElement", demoChartStart);
 const demoChartCode = engine.slice(demoChartStart, demoChartEnd);
