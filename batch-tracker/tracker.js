@@ -5633,30 +5633,32 @@ function renderCultureCatalog() {
 
     const actions = document.createElement("div");
     actions.className = "culture-catalog-actions";
+    const cultureId = String(culture.id);
+    const actionCultureLabel = culture.code || "cette culture";
 
     const observeAction = document.createElement("button");
     observeAction.type = "button";
     observeAction.className = "culture-catalog-action";
     observeAction.dataset.cultureAction = "observe";
-    observeAction.dataset.cultureId = String(culture.id);
+    observeAction.dataset.cultureId = cultureId;
     observeAction.textContent = "＋ Observer";
-    observeAction.setAttribute("aria-label", "Ajouter une observation à " + (culture.code || "cette culture"));
+    observeAction.setAttribute("aria-label", "Ajouter une observation à " + actionCultureLabel);
 
 
     const measureAction = document.createElement("button");
     measureAction.type = "button";
     measureAction.className = "culture-catalog-action";
     measureAction.dataset.cultureAction = "measure";
-    measureAction.dataset.cultureId = String(culture.id);
+    measureAction.dataset.cultureId = cultureId;
     measureAction.textContent = "＋ Mesurer";
-    measureAction.setAttribute("aria-label", "Ajouter une mesure à " + (culture.code || "cette culture"));
+    measureAction.setAttribute("aria-label", "Ajouter une mesure à " + actionCultureLabel);
 
 
     const detailAction = document.createElement("button");
     detailAction.type = "button";
     detailAction.className = "culture-catalog-action";
     detailAction.dataset.cultureAction = "history";
-    detailAction.dataset.cultureId = String(culture.id);
+    detailAction.dataset.cultureId = cultureId;
     detailAction.textContent = "Voir la fiche et l’historique";
 
 
