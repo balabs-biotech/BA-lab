@@ -787,7 +787,7 @@ if(cultureDetailStart<0||cultureDetailEnd<0||
 console.log("✓ Culture detail uses a variable-label index and reuses linked event IDs");
 
 const cultureCatalogStart=engine.indexOf("function renderCultureCatalog()");
-const cultureCatalogEnd=engine.indexOf("\\nfunction ",cultureCatalogStart+1);
+const cultureCatalogEnd=engine.indexOf("\nfunction ",cultureCatalogStart+1);
 const cultureCatalogCode=engine.slice(cultureCatalogStart,cultureCatalogEnd);
 if(cultureCatalogStart<0||cultureCatalogEnd<0||
    !engine.includes("const cultureCatalogTypeCache = new WeakMap();")||
@@ -833,6 +833,15 @@ for (const required of [
   }
 }
 console.log("✓ Culture catalog uses one delegated click listener and preserves observe/measure/history actions");
+
+if (!cultureCatalogCode.includes("const fragment = document.createDocumentFragment();") ||
+    !cultureCatalogCode.includes("fragment.appendChild(row);") ||
+    !cultureCatalogCode.includes("list.appendChild(fragment);") ||
+    cultureCatalogCode.includes("list.appendChild(row);")) {
+  throw new Error("Culture catalog rows must be assembled in a DocumentFragment and inserted into the live list once");
+}
+console.log("✓ Culture catalog batches row insertion through one DocumentFragment append");
+
 
 
 
