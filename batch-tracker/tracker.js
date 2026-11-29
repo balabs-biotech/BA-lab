@@ -5865,11 +5865,13 @@ async function loadStatistics() {
       const preparedRow = {
         ...row,
         plotValue,
-        plotUnit: normalized ? row.normalized_unit_code : row.raw_unit_code,
+        plotUnit: typeof (normalized ? row.normalized_unit_code : row.raw_unit_code) === "string"
+          ? (normalized ? row.normalized_unit_code : row.raw_unit_code).trim()
+          : "",
         normalized: Boolean(normalized),
         plotTimestamp: measurementTimestamps.get(row)
       };
-      if (!comparisonUnitResolved) {
+      if (!comparisonUnitResolved && preparedRow.plotUnit) {
         comparisonUnit = preparedRow.plotUnit;
         comparisonUnitResolved = true;
       }
