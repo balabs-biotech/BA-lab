@@ -5168,14 +5168,25 @@ function resolveManualRecordTarget(targetValue, invalidTargetMessage) {
 }
 
 function createWorkspaceHistoryIndexes() {
-  return {
-    cultureIds: new Set(cultureOptions.map(item => item.id)),
-    plantIds: new Set(plantCultureOptions.map(item => item.id)),
-    batchesById: new Map(latestBatches.map(item => [item.id, item])),
-    culturesById: new Map(cultureOptions.map(item => [item.id, item])),
-    plantsById: new Map(plantCultureOptions.map(item => [item.id, item])),
-    variablesByCode: new Map(measurementVariables.map(item => [item.code, item]))
+  const indexes = {
+    cultureIds: new Set(),
+    plantIds: new Set(),
+    batchesById: new Map(),
+    culturesById: new Map(),
+    plantsById: new Map(),
+    variablesByCode: new Map()
   };
+  for (const item of cultureOptions) {
+    indexes.cultureIds.add(item.id);
+    indexes.culturesById.set(item.id, item);
+  }
+  for (const item of plantCultureOptions) {
+    indexes.plantIds.add(item.id);
+    indexes.plantsById.set(item.id, item);
+  }
+  for (const item of latestBatches) indexes.batchesById.set(item.id, item);
+  for (const item of measurementVariables) indexes.variablesByCode.set(item.code, item);
+  return indexes;
 }
 
 function belongsToActiveWorkspace(record, eventsById = {}, indexes = null) {
