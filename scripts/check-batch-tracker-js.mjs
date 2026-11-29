@@ -710,3 +710,13 @@ if(statisticsStart<0||statisticsEnd<0||
   throw new Error("Statistics event intersections and culture-batch selection must use indexed membership and a bounded single pass");
 }
 console.log("✓ Statistics uses Set membership for event intersections and a bounded single pass for culture batches");
+
+if (!statisticsCode.includes("const firstVisibleIndex = Math.max(0, rows.length - 200);") ||
+    !statisticsCode.includes("for (let index = rows.length - 1; index >= firstVisibleIndex; index--)") ||
+    statisticsCode.includes("rows.slice().reverse().slice(0,200)") ||
+    statisticsCode.includes("cells.forEach(") ||
+    !statisticsCode.includes("appendCell(row.method || \"—\")")) {
+  throw new Error("Statistics table must render the newest 200 rows in descending order without temporary row/cell arrays");
+}
+console.log("✓ Statistics table renders the newest 200 rows in descending order without temporary row/cell arrays");
+
