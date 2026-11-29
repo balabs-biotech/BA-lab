@@ -86,6 +86,7 @@ let referenceData = [];
 let cultureOptions = [];
 let plantCultureOptions = [];
 const cultureCatalogTypeCache = new WeakMap();
+const cultureCatalogSearchCache = new WeakMap();
 
 let latestBatches = [];
 
@@ -5517,12 +5518,25 @@ function renderCultureCatalog() {
 
   const query = search.value.trim().toLocaleLowerCase("fr");
   const selectedType = typeFilter.value;
-  const filtered = cultureOptions.filter(culture => {
-    const matchesQuery = [culture.code, culture.culture_type].some(value =>
-      String(value || "").toLocaleLowerCase("fr").includes(query)
-    );
-    return matchesQuery && (!selectedType || culture.culture_type === selectedType);
-  });
+  let searchIndex = cultureCatalogSearchCache.get(cultureOptions);
+  if (!searchIndex) {
+    searchIndex = new Map();
+    for (const culture of cultureOptions) {
+      searchIndex.set(culture, [
+        String(culture.code || "").toLocaleLowerCase("fr"),
+        String(culture.culture_type || "").toLocaleLowerCase("fr")
+      ]);
+    }
+    cultureCatalogSearchCache.set(cultureOptions, searchIndex);
+  }
+  const filtered = [];
+  for (const culture of cultureOptions) {
+    if (selectedType && culture.culture_type !== selectedType) continue;
+    const searchableFields = searchIndex.get(culture) || ["", ""];
+    if (searchableFields[0].includes(query) || searchableFields[1].includes(query)) {
+      filtered.push(culture);
+    }
+  }
 
   count.textContent = String(filtered.length);
   list.innerHTML = "";
