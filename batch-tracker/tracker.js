@@ -2550,15 +2550,36 @@ async function compareSelectedBatches() {
     });
     const measurements = [...measurementMap.values()];
     // Unit-aware comparison: never treat values in different units as directly comparable.
+    const measurementVariableByCode = new Map(measurementVariables.map(variable => [variable.code, variable]));
+    const measurementUnitByCode = new Map(measurementUnits.map(unit => [unit.code, unit]));
+    const getComparableMeasurement = row => {
+      if (!row || row.quality_state === "excluded") return null;
+      const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";
+      const rawValue = hasNormalizedValue ? row.normalized_value : row.raw_value;
+      if (rawValue === null || rawValue === undefined || rawValue === "" || typeof rawValue === "boolean" ||
+          (typeof rawValue === "string" && !rawValue.trim())) return null;
+      const value = Number(rawValue);
+      if (!Number.isFinite(value)) return null;
+      const unitCodeValue = hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code;
+      const unitCode = typeof unitCodeValue === "string" ? unitCodeValue.trim() : "";
+      if (!unitCode) return null;
+      const variable = measurementVariableByCode.get(row.variable_code);
+      const unit = measurementUnitByCode.get(unitCode);
+      if (!variable || typeof variable.dimension !== "string" || !variable.dimension.trim() ||
+          !unit || unit.dimension !== variable.dimension) return null;
+      return {
+        variable: row.variable_code,
+        unit: unitCode,
+        quality: row.quality_state || "raw",
+        value
+      };
+    };
     const measurementUnitsByVariable = new Map();
     measurements.forEach(row => {
-      if (row.quality_state === "excluded") return;
-      const value = row.normalized_value ?? row.raw_value;
-      if (value == null || !Number.isFinite(Number(value))) return;
-      const variable = row.variable_code || "variable inconnue";
-      const unit = row.normalized_value != null ? (row.normalized_unit_code || "") : (row.raw_unit_code || "");
-      if (!measurementUnitsByVariable.has(variable)) measurementUnitsByVariable.set(variable, new Set());
-      measurementUnitsByVariable.get(variable).add(unit || "(unité non renseignée)");
+      const comparable = getComparableMeasurement(row);
+      if (!comparable) return;
+      if (!measurementUnitsByVariable.has(comparable.variable)) measurementUnitsByVariable.set(comparable.variable, new Set());
+      measurementUnitsByVariable.get(comparable.variable).add(comparable.unit);
     });
     const unitMismatchCount = [...measurementUnitsByVariable.values()].filter(units => units.size > 1).length;
     const table = document.createElement("table");
@@ -2568,13 +2589,11 @@ async function compareSelectedBatches() {
     const summarize = rows => {
       const groups = new Map();
       rows.forEach(row => {
-        if (row.quality_state === "excluded") return;
-        const value = row.normalized_value ?? row.raw_value;
-        if (value == null || !Number.isFinite(Number(value))) return;
-        const unit = row.normalized_value != null ? (row.normalized_unit_code || "") : (row.raw_unit_code || "");
-        const key = `${row.variable_code || "variable inconnue"}||${unit}||${row.quality_state || "raw"}`;
+        const comparable = getComparableMeasurement(row);
+        if (!comparable) return;
+        const key = JSON.stringify([comparable.variable, comparable.unit, comparable.quality]);
         if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(Number(value));
+        groups.get(key).push(comparable.value);
       });
       const language = window.BALabsI18n?.language || "fr";
       const labels = {
@@ -2584,7 +2603,7 @@ async function compareSelectedBatches() {
         ar: {mean:"المتوسط",median:"الوسيط",quartiles:"الربيع الأول–الثالث",outliers:"قيم شاذة محتملة (قاعدة المدى الربيعي)",outlierCaution:"تحتاج إلى مراجعة ولا تعني أنها خاطئة تلقائيًا",range:"الحد الأدنى–الأقصى",excluded:"مستبعدة",nonNumeric:"قيم غير رقمية",empty:"لا توجد قياسات رقمية قابلة للاستخدام"}
       }[language] || {mean:"moyenne",median:"médiane",quartiles:"Q1–Q3",outliers:"valeurs atypiques (règle IQR)",outlierCaution:"à examiner, pas automatiquement erronées",range:"min–max",excluded:"exclues",nonNumeric:"valeurs non numériques",empty:"Aucune mesure numérique exploitable"};
       const summaries = [...groups.entries()].map(([key, values]) => {
-        const [variable, unit, quality] = key.split("||");
+        const [variable, unit, quality] = JSON.parse(key);
         const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
         let min = Infinity;
         let max = -Infinity;
@@ -2611,13 +2630,11 @@ async function compareSelectedBatches() {
         return `${variable}${unit ? " (" + unit + ")" : ""}: ${labels.mean} ${fmt(mean)}, ${labels.median} ${fmt(median)}, ${labels.quartiles} ${fmt(q1)}–${fmt(q3)}, ${labels.range} ${fmt(min)}–${fmt(max)}${outlierSummary}, n_mesures=${values.length} [${quality}]`;
       });
       const excluded = rows.filter(row => row.quality_state === "excluded").length;
-      const nonNumeric = rows.filter(row => {
-        if (row.quality_state === "excluded") return false;
-        const value = row.normalized_value ?? row.raw_value;
-        return value == null || !Number.isFinite(Number(value));
-      }).length;
+      const nonComparable = rows.filter(row =>
+        row.quality_state !== "excluded" && !getComparableMeasurement(row)
+      ).length;
       if (excluded) summaries.push(`${labels.excluded}: ${excluded}`);
-      if (nonNumeric) summaries.push(`${labels.nonNumeric}: ${nonNumeric}`);
+      if (nonComparable) summaries.push(`${labels.nonNumeric}: ${nonComparable}`);
       return summaries.length ? summaries.join("; ") : labels.empty;
     };
     batches.forEach(batch => {
