@@ -42,8 +42,8 @@
       const bridge = () => optional("../bal-json-import.js?v=20261126-bal-json-live-catalogue-2", "La passerelle BAL-JSON n’a pas pu être chargée.");
       if (domain === "mycology") {
         await Promise.all([
-          optional("../mycology-lineage-visuals.js?v=20261117-pixi-graph-controls-159", "BA Labs: liste de filiation disponible sans graphe PixiJS."),
-          optional("../mycology-activity-timeline.js?v=20261117-mycology-activity-163", "BA Labs: historique textuel disponible sans chronologie PixiJS."),
+          optional("../mycology-lineage-visuals.js?v=20261129-pixi-lifecycle-37", "BA Labs: liste de filiation disponible sans graphe PixiJS."),
+          optional("../mycology-activity-timeline.js?v=20261129-pixi-lifecycle-37", "BA Labs: historique textuel disponible sans chronologie PixiJS."),
           optional("../smart-entry.js?v=20261029-assisted-entry-1", "Le module de saisie assistée n’a pas pu être chargé."),
           bridge()
         ]);
