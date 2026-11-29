@@ -88,6 +88,7 @@ let plantCultureOptions = [];
 const cultureCatalogTypeCache = new WeakMap();
 const cultureCatalogSearchCache = new WeakMap();
 const cultureCatalogDateCache = new WeakMap();
+const cultureCatalogIdCache = new WeakMap();
 
 let latestBatches = [];
 
@@ -5497,7 +5498,15 @@ function renderCultureCatalog() {
       const action = event.target?.closest?.("button[data-culture-action]");
       if (!action || !list.contains(action)) return;
       const cultureId = action.dataset.cultureId;
-      const culture = cultureOptions.find(item => String(item.id) === cultureId);
+      let culturesById = cultureCatalogIdCache.get(cultureOptions);
+      if (!culturesById) {
+        culturesById = new Map();
+        for (const item of cultureOptions) {
+          culturesById.set(String(item.id), item);
+        }
+        cultureCatalogIdCache.set(cultureOptions, culturesById);
+      }
+      const culture = culturesById.get(cultureId);
       if (!culture) return;
 
       const actionType = action.dataset.cultureAction;
