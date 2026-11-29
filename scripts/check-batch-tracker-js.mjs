@@ -812,4 +812,27 @@ if (!engine.includes("const cultureCatalogSearchCache = new WeakMap();") ||
 }
 console.log("✓ Culture catalog search reuses normalized code/type fields and avoids per-keystroke normalization allocations");
 
+if (!cultureCatalogCode.includes('if (list.dataset.cultureActionsBound !== "true")') ||
+    !cultureCatalogCode.includes('list.addEventListener("click", event =>') ||
+    !cultureCatalogCode.includes('event.target?.closest?.("button[data-culture-action]")') ||
+    !cultureCatalogCode.includes('cultureOptions.find(item => String(item.id) === cultureId)') ||
+    (cultureCatalogCode.match(/dataset.cultureId = String\\(culture.id\\)/g) || []).length !== 3 ||
+    cultureCatalogCode.includes('Action.addEventListener("click"')) {
+  throw new Error("Culture catalog actions must use one delegated list listener rather than per-row click closures");
+}
+for (const required of [
+  'if (actionType === "history")',
+  'loadCultureDetail(culture.id)',
+  'observationAtInput.value',
+  'measurementAtInput.value',
+  'activateWorkspaceModule("measurementCard")',
+  'observationValueInput : measurementVariableSelect'
+]) {
+  if (!cultureCatalogCode.includes(required)) {
+    throw new Error("Delegated culture action handling lost behavior: " + required);
+  }
+}
+console.log("✓ Culture catalog uses one delegated click listener and preserves observe/measure/history actions");
+
+
 
