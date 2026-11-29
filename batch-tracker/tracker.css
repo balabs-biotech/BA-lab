@@ -648,18 +648,14 @@ body{min-height:100vh;padding:22px 22px 30px 236px;background:radial-gradient(el
 #authCard{display:grid;grid-template-columns:minmax(160px,.8fr) minmax(180px,1fr) minmax(180px,1fr) auto;align-items:center;column-gap:16px;row-gap:6px}
 #authCard .section-kicker,#authCard h2,#authCard>.muted,#authCard #authStatus,#authCard #signOutButton{grid-column:1/-1}
 #authCard label{margin:5px 0 0}#authCard input{min-width:0}#authCard .auth-actions{display:flex;gap:8px;align-self:end}#authCard .auth-actions button{margin-top:0;min-width:120px}#authCard #authStatus{margin-top:5px}
-#contextPanel{grid-area:context;position:sticky;top:16px;align-self:start;display:grid;gap:13px;min-width:0;padding:17px;border:1px solid #d6e0d3;border-radius:15px;background:linear-gradient(160deg,#f9fbf7,#edf3e9);box-shadow:0 4px 18px rgba(24,52,31,.035)}
-.context-eyebrow{color:#637966;font-size:10px;font-weight:800;letter-spacing:.12em}.context-title{margin:0;font-size:17px;letter-spacing:-.025em}.context-copy{margin:-5px 0 0;color:#627164;font-size:12px;line-height:1.55}
 .data-flow{display:grid;gap:7px;margin:0;padding:0;list-style:none}.data-flow li{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid #dce6d8;border-radius:9px;background:rgba(255,255,255,.76);color:#314937;font-size:12px;font-weight:650}
-.data-flow li span{display:inline-grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:7px;background:#e8f0e3;color:#315a3b;font-size:10px}
-.context-divider{height:1px;background:#d9e3d6;margin:2px 0}.metric-chips{display:flex;flex-wrap:wrap;gap:6px}.metric-chips span{padding:5px 7px;border:1px solid #d4e0d0;border-radius:7px;background:#fff;color:#37563b;font-size:11px;font-weight:650}
-.context-note{margin:0;padding:10px;border-left:3px solid #b2c99e;border-radius:0 8px 8px 0;background:#e8f0e3;color:#506651;font-size:11px;line-height:1.55}
+.data-flow li span{display:inline-grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:7px;background:#e8f0e3;color:#315a3b;font-size:10px}.metric-chips{display:flex;flex-wrap:wrap;gap:6px}.metric-chips span{padding:5px 7px;border:1px solid #d4e0d0;border-radius:7px;background:#fff;color:#37563b;font-size:11px;font-weight:650}
 #trackerCard .grid,#batchCard .grid,#batchCard .batch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #trackerCard .consent-panel{padding:13px}#batchCard input,#batchCard select,#trackerCard input,#trackerCard select{min-width:0}
 button,input,select,textarea{border-radius:9px}button{min-height:42px}.hidden{display:none!important}
 @media(min-width:1500px){.container{grid-template-columns:minmax(0,1fr) 320px;gap:18px}.app-hero{padding:28px 34px}.card{padding:26px}}
 @media(max-width:1120px){body{padding-left:228px}.container{grid-template-columns:minmax(0,1fr) 250px;gap:12px}.app-hero{grid-template-columns:minmax(0,1fr) 150px;padding:20px}.card{padding:18px}#authCard{grid-template-columns:minmax(140px,.8fr) minmax(150px,1fr) minmax(150px,1fr)}#authCard .auth-actions{grid-column:1/-1}}
-@media(max-width:820px){body{padding:12px}.container{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "message" "auth" "tracker" "batch" "context" "result";gap:12px}.app-toolbar{position:sticky;inset:auto;width:100%;min-height:0;padding:9px 10px;flex-direction:row;align-items:center;gap:10px;overflow-x:auto;border:1px solid #d7e0d5;border-radius:13px}.toolbar-brand{padding:0;border:0;flex:0 0 auto}.brand-wordmark small{display:none}.section-nav{flex-direction:row;gap:4px}.section-nav a{min-height:38px;padding:6px 8px;white-space:nowrap}.nav-number{display:none}.toolbar-status{display:none}.app-hero{grid-template-columns:minmax(0,1fr);padding:20px;min-height:0}.hero-art{display:none}#authCard{display:block}#authCard .auth-actions{display:grid;grid-template-columns:1fr 1fr}#authCard .auth-actions button{min-width:0}#contextPanel{position:static}}
+@media(max-width:820px){body{padding:12px}.container{display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"hero" "message" "auth" "tracker" "batch" "context" "result";gap:12px}.app-toolbar{position:sticky;inset:auto;width:100%;min-height:0;padding:9px 10px;flex-direction:row;align-items:center;gap:10px;overflow-x:auto;border:1px solid #d7e0d5;border-radius:13px}.toolbar-brand{padding:0;border:0;flex:0 0 auto}.brand-wordmark small{display:none}.section-nav{flex-direction:row;gap:4px}.section-nav a{min-height:38px;padding:6px 8px;white-space:nowrap}.nav-number{display:none}.toolbar-status{display:none}.app-hero{grid-template-columns:minmax(0,1fr);padding:20px;min-height:0}.hero-art{display:none}#authCard{display:block}#authCard .auth-actions{display:grid;grid-template-columns:1fr 1fr}#authCard .auth-actions button{min-width:0}}
 @media(max-width:520px){body{padding:8px}.card{padding:15px}#trackerCard .grid,#batchCard .grid,#batchCard .batch-grid{grid-template-columns:minmax(0,1fr)}.app-hero h1{font-size:29px}.hero-tags{flex-wrap:wrap}.section-nav a{font-size:11px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
@@ -680,7 +676,6 @@ button,input,select,textarea{border-radius:9px}button{min-height:42px}.hidden{di
   #trackerCard .grid, #batchCard .grid, #batchCard .batch-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  #contextPanel { max-height: calc(100vh - 32px); overflow-y: auto; }
 }
 @media (min-width: 821px) and (max-width: 1350px) {
   .container {
@@ -693,13 +688,6 @@ button,input,select,textarea{border-radius:9px}button{min-height:42px}.hidden{di
       "context context"
       "result result";
   }
-  #contextPanel { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-  #contextPanel .context-eyebrow:first-child,
-  #contextPanel .context-title,
-  #contextPanel .context-copy:first-of-type,
-  #contextPanel .data-flow,
-  #contextPanel .context-note,
-  #contextPanel .context-divider:last-of-type { grid-column: 1 / -1; }
 }
 
 
@@ -738,7 +726,6 @@ button,input,select,textarea{border-radius:9px}button{min-height:42px}.hidden{di
       "measurements measurements context"
       "result result result";
   }
-  #contextPanel { grid-row: 5 / span 2; }
 }
 @media (min-width: 821px) and (max-width: 1350px) {
   .container {
@@ -1058,10 +1045,6 @@ body[data-domain="mycology"] .section-nav a[aria-current="page"]{
 }
 body[data-domain="mycology"] :is(input,select,textarea,button,a):focus-visible {outline-color:#a94f1d}
 body[data-domain="mycology"] .guided-entry-step {box-shadow:4px 4px 0 #d7bba6}
-
-
-/* Human-facing workspace: keep internal data-model/architecture notes out of operational pages. */
-#contextPanel { display: none !important; }
 .container {
   grid-template-columns: minmax(0, 1fr) !important;
   grid-template-areas:
@@ -13793,33 +13776,6 @@ body[data-domain] .shortcut-index {
   background:color-mix(in srgb,var(--workspace-accent) 14%,var(--workspace-control));
   color:var(--workspace-accent); font-weight:850;
 }
-body[data-domain] #contextPanel {
-  border-color:var(--workspace-border);
-  background:linear-gradient(155deg,var(--workspace-panel-raised),var(--workspace-panel));
-  color:var(--workspace-text);
-  box-shadow:0 10px 28px rgba(0,0,0,.14);
-}
-body[data-domain] #contextPanel .context-eyebrow {color:var(--workspace-accent)}
-body[data-domain] #contextPanel .context-title {color:var(--workspace-text)}
-body[data-domain] #contextPanel .context-copy {color:var(--workspace-muted)}
-body[data-domain] #contextPanel .data-flow li {
-  border-color:var(--workspace-border); background:var(--workspace-control);
-  color:var(--workspace-text);
-}
-body[data-domain] #contextPanel .data-flow li span {
-  background:color-mix(in srgb,var(--workspace-accent) 16%,var(--workspace-control));
-  color:var(--workspace-accent);
-}
-body[data-domain] #contextPanel .context-divider {background:var(--workspace-border)}
-body[data-domain] #contextPanel .metric-chips span {
-  border-color:var(--workspace-border); background:var(--workspace-control);
-  color:var(--workspace-text);
-}
-body[data-domain] #contextPanel .context-note {
-  border-color:var(--workspace-accent);
-  background:color-mix(in srgb,var(--workspace-accent) 11%,var(--workspace-panel));
-  color:var(--workspace-text);
-}
 body[data-domain] #message > .card {
   margin:0 0 15px; padding:13px 16px; border-radius:12px;
   font-size:.72rem; line-height:1.6; font-weight:650;
@@ -13869,7 +13825,6 @@ body[data-domain] :is(#overviewCard,#trackerCard,#plantCard,#batchCard,#measurem
   body[data-domain] .section-nav a {min-height:36px; padding:7px 9px; font-size:.62rem}
   body[data-domain] .overview-shortcuts {padding:12px}
   body[data-domain] .overview-shortcut {min-height:54px}
-  body[data-domain] #contextPanel {position:static}
 }
 @media(prefers-reduced-motion:reduce) {
   body[data-domain] .overview-shortcut {transition:none!important; transform:none!important}
@@ -19911,10 +19866,6 @@ body[data-domain="laboratory"] :is(a,button,input,select,textarea):focus-visible
   body[data-domain="agronomy"] .overview-lower,
   body[data-domain="laboratory"] .overview-lower {
     grid-template-columns:minmax(0,1fr);
-  }
-  body[data-domain="agronomy"] #contextPanel,
-  body[data-domain="laboratory"] #contextPanel {
-    position:static;
   }
 }
 @media(max-width:480px) {
