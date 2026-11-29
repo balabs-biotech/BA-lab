@@ -766,3 +766,9 @@ if(lineageStart<0||lineageEnd<0||
   throw new Error("Lineage descendants must be grouped by generation during bounded BFS, without repeated full-list filtering/mapping");
 }
 console.log("✓ Lineage descendants are grouped during bounded BFS and rendered without per-generation rescans");
+
+if (!engine.includes("if (!ancestors.length && !descendantCount)") ||
+    engine.includes("if (!ancestors.length && !descendants.length)")) {
+  throw new Error("Lineage empty state must use the grouped descendant count after removing the flat descendants array");
+}
+console.log("✓ Lineage empty state uses the grouped descendant count without stale flat-array references");
