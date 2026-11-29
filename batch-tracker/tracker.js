@@ -5835,12 +5835,18 @@ async function loadStatistics() {
     const rows = data || [];
     // Supabase returns a request-local array; sort it in place instead of cloning up to 1,000 rows.
     const measurementTimestamps = new WeakMap();
-    for (const row of rows) measurementTimestamps.set(row, new Date(row.measured_at || 0).getTime());
-    rows.sort((a,b) => measurementTimestamps.get(a) - measurementTimestamps.get(b));
+    for (const row of rows) measurementTimestamps.set(row, row.measured_at ? Date.parse(row.measured_at) : NaN);
+    rows.sort((a,b) => {
+      const aTimestamp = measurementTimestamps.get(a), bTimestamp = measurementTimestamps.get(b);
+      if (!Number.isFinite(aTimestamp)) return Number.isFinite(bTimestamp) ? -1 : 0;
+      if (!Number.isFinite(bTimestamp)) return 1;
+      return aTimestamp - bTimestamp;
+    });
     const measurementDateTimeLabels = new WeakMap();
     const formatMeasurementDateTime = (row, fallback) => {
-      if (!row.measured_at) return fallback;
-      if (!measurementDateTimeLabels.has(row)) measurementDateTimeLabels.set(row, new Date(row.measured_at).toLocaleString("fr-FR"));
+      const timestamp = measurementTimestamps.get(row);
+      if (!Number.isFinite(timestamp)) return fallback;
+      if (!measurementDateTimeLabels.has(row)) measurementDateTimeLabels.set(row, new Date(timestamp).toLocaleString("fr-FR"));
       return measurementDateTimeLabels.get(row);
     };
     const variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
@@ -5867,7 +5873,7 @@ async function loadStatistics() {
         comparisonUnit = preparedRow.plotUnit;
         comparisonUnitResolved = true;
       }
-      if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) {
+      if (comparisonUnit && preparedRow.plotUnit === comparisonUnit && Number.isFinite(preparedRow.plotTimestamp)) {
         preparedRow.plotDateTimeLabel = formatMeasurementDateTime(row, L.unknownDate);
         plotted.push(preparedRow);
       }
@@ -5914,7 +5920,7 @@ async function loadStatistics() {
       svg.appendChild(pointNodes);
       const xl=document.createElementNS(ns,"text");xl.setAttribute("x",(left+width-right)/2);xl.setAttribute("y",height-10);xl.setAttribute("text-anchor","middle");xl.setAttribute("font-size","11");xl.setAttribute("fill","#4f6252");xl.textContent=L.measurementDate;svg.appendChild(xl);
       const yl=document.createElementNS(ns,"text");yl.setAttribute("transform","translate(15 "+((top+height-bottom)/2)+") rotate(-90)");yl.setAttribute("text-anchor","middle");yl.setAttribute("font-size","11");yl.setAttribute("fill","#4f6252");yl.textContent=(variable?.label||variableCode)+" ("+(canonical||plotted[0].plotUnit||"unité inconnue")+")";svg.appendChild(yl);chart.appendChild(svg);
-      const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(plotted[0].measured_at?new Date(plotted[0].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(plotted[plotted.length-1].measured_at?new Date(plotted[plotted.length-1].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
+      const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(Number.isFinite(plotted[0].plotTimestamp)?new Date(plotted[0].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(Number.isFinite(plotted[plotted.length-1].plotTimestamp)?new Date(plotted[plotted.length-1].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
     }
     if(!rows.length) tbody.innerHTML='<tr><td colspan="5">' + L.noRows + '</td></tr>';
     else {
