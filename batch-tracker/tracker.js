@@ -5818,7 +5818,10 @@ async function loadStatistics() {
     const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents ? {data:[],error:null} : await query;
     if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
     const {data,error} = queryResult; if (error) throw new Error(error.message);
-    const rows = (data || []).slice().sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime()), variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
+    const rows = data || [];
+    // Supabase returns a request-local array; sort it in place instead of cloning up to 1,000 rows.
+    rows.sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime());
+    const variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
     const canonical = variable?.canonical_unit_code;
     let numericValueCount = 0;
     const plotted = [];
