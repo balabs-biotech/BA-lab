@@ -72,10 +72,10 @@ export async function createPixiRenderer(canvas){
   junctions.position.copyFrom(filaments.position);junctions.scale.set(scale);
   const live=new Set();
   const shortRoots={
-   fr:{bio:"BIOTECH",myco:"MYCO",soil:"TECHNOSOIL",lab:"LABO",products:"PRODUITS",iot:"IOT",work:"R&D",evidence:"PREUVES"},
-   en:{bio:"BIOTECH",myco:"MYCOLOGY",soil:"TECHNOSOIL",lab:"LAB",products:"PRODUCTS",iot:"IOT",work:"PROJECTS",evidence:"EVIDENCE"},
-   ar:{bio:"حيوية",myco:"فطريات",soil:"تربة",lab:"مختبر",products:"منتجات",iot:"إنترنت",work:"مشاريع",evidence:"الأدلة"},
-   pt:{bio:"BIOTECH",myco:"MICO",soil:"TECHNOSOIL",lab:"LAB",products:"PRODUTOS",iot:"IOT",work:"PROJETOS",evidence:"EVIDÊNCIAS"}
+   fr:{myco:"MYCOLOGIE",microbiology:"MICROBIOLOGIE",plants:"SCIENCES VÉGÉTALES",soil:"SOLS & ÉCOSYSTÈMES",bioprocess:"BIOPROCÉDÉS",biomaterials:"BIOMATIÈRES",instrumentation:"INSTRUMENTATION",digital:"DONNÉES",physical:"SCIENCES PHYSIQUES"},
+   en:{myco:"MYCOLOGY",microbiology:"MICROBIOLOGY",plants:"PLANT SCIENCES",soil:"SOILS & ECOSYSTEMS",bioprocess:"BIOPROCESSES",biomaterials:"BIOMATERIALS",instrumentation:"INSTRUMENTATION",digital:"DATA",physical:"PHYSICAL SCIENCES"},
+   ar:{myco:"علم الفطريات",microbiology:"الأحياء الدقيقة",plants:"علوم النبات",soil:"التربة",bioprocess:"العمليات الحيوية",biomaterials:"المواد الحيوية",instrumentation:"الأجهزة والهندسة",digital:"البيانات",physical:"العلوم الفيزيائية"},
+   pt:{myco:"MICOLOGIA",microbiology:"MICROBIOLOGIA",plants:"CIÊNCIAS VEGETAIS",soil:"SOLOS & ECOSSISTEMAS",bioprocess:"BIOPROCESSOS",biomaterials:"BIOMATERIAIS",instrumentation:"INSTRUMENTAÇÃO",digital:"DADOS",physical:"CIÊNCIAS FÍSICAS"}
   };
   const candidates=[];
   for(const n of nodes){
