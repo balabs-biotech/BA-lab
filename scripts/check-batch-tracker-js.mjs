@@ -71,6 +71,28 @@ if(!workspaceCode.includes("const isCurrentSwitch = () => switchRevision === wor
    workspaceCode.split("!isCurrentSwitch()").length-1!==7||
    workspaceCode.includes("switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain"))throw new Error("Workspace switching must use the shared stale-switch guard at every async boundary");
 
+const workspaceCatalogStart=engine.indexOf("async function loadOrganizationRowsInPages(");
+const workspaceCatalogEnd=engine.indexOf("async function loadCultureOptions()",workspaceCatalogStart);
+const workspaceCatalogHelper=engine.slice(workspaceCatalogStart,workspaceCatalogEnd);
+if(workspaceCatalogStart<0||workspaceCatalogEnd<0||
+   !workspaceCatalogHelper.includes('.eq("organization_id", requestedOrganizationId)')||
+   !workspaceCatalogHelper.includes('.order("created_at", { ascending: false })')||
+   !workspaceCatalogHelper.includes('.order("id", { ascending: false })')||
+   !workspaceCatalogHelper.includes('.range(offset, offset + pageSize - 1)')||
+   !workspaceCatalogHelper.includes('requestedOrganizationId !== organizationId || !isCurrent()'))throw new Error("Workspace catalogs must use tenant-scoped stable pagination and abort stale page requests");
+for (const [loader, label] of [
+  ["async function loadCultureOptions()", "Chargement des cultures impossible"],
+  ["async function loadLatestBatches()", "Chargement des batchs impossible"],
+  ["async function loadPlantCultures()", "Chargement du registre végétal impossible"]
+]) {
+  const start=engine.indexOf(loader);
+  const end=engine.indexOf("\nasync function ",start+loader.length);
+  const code=engine.slice(start,end<0?engine.length:end);
+  if(start<0||!code.includes("loadOrganizationRowsInPages(")||!code.includes(label)||
+     !code.includes("isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)"))throw new Error("Workspace catalog loader lost paginated stale-workspace protection: "+loader);
+}
+console.log("✓ Culture, batch and plant catalogs use stable tenant-scoped pagination with stale-page cancellation");
+
 const cultureDetailStart=engine.indexOf("async function loadCultureDetail(cultureId)");
 const cultureDetailEnd=engine.indexOf("\nfunction ",cultureDetailStart);
 const cultureDetailCode=engine.slice(cultureDetailStart,cultureDetailEnd);
@@ -80,12 +102,14 @@ const cultureDetailHelper=engine.slice(cultureDetailHelperStart,cultureDetailHel
 if(!cultureDetailHelper.includes('.eq("organization_id", organizationId)')||
    !cultureDetailHelper.includes('query.or(`culture_id.eq.${cultureId},${relatedField}.in.(${relatedFilter})`)')||
    !cultureDetailHelper.includes('relatedIds.join(",")')||
-   !cultureDetailHelper.includes('.limit(200)')||
+   !cultureDetailHelper.includes("fetchAllComparisonPages(")||
    !cultureDetailHelper.includes('.eq("culture_id", cultureId)')||
-   !cultureDetailHelper.includes('.limit(100)')||
+   !cultureDetailHelper.includes('.order(timestamp, { ascending: false }).order("id", { ascending: true })')||
+   cultureDetailHelper.includes('.limit(200)')||
+   cultureDetailHelper.includes('.limit(100)')||
    !cultureDetailHelper.includes("new Map(")||
-   !cultureDetailHelper.includes("errorLabel + \": \" + error.message")||
-   cultureDetailHelper.includes("Promise.all(queries)"))throw new Error("Culture detail query helper must combine tenant-scoped culture/relation reads while retaining limits, deduplication and error handling");
+   !cultureDetailHelper.includes("errorLabel + \": \" + result.error.message")||
+   cultureDetailHelper.includes("Promise.all(queries)"))throw new Error("Culture detail query helper must combine tenant-scoped culture/relation reads with stable full pagination, deduplication and error handling");
 if(cultureDetailCode.split('fetchCultureDetailRows("measurements"').length-1 + cultureDetailCode.split('fetchCultureDetailRows("observations"').length-1 + cultureDetailCode.split('fetchCultureDetailRows("events"').length-1 !== 3)throw new Error("Culture detail events, measurements and observations must use the shared query helper");
 if(!cultureDetailCode.includes('"batch_id", batchIds')||!cultureDetailCode.includes('events.sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0))'))throw new Error("Culture detail event lookup lost batch relation or chronological ordering");
 if(cultureDetailCode.includes("const uniqueRows ="))throw new Error("Culture detail retains duplicated result deduplication logic");
@@ -98,8 +122,10 @@ const biologicalSaveEnd=engine.indexOf("\nlet cultureDetailRequestId",biological
 const biologicalSaveCode=engine.slice(biologicalSaveStart,biologicalSaveEnd);
 if(!lineageCode.includes(".from('cultures')")||!lineageCode.includes(".eq('organization_id', loadOrganizationId)")||
    !lineageCode.includes(".from('materials')")||!lineageCode.includes(".eq('organization_id', loadOrganizationId)")||
-   !lineageCode.includes(".limit(1000)")||!lineageCode.includes(".limit(2000)")||
-   !lineageCode.includes("isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)"))throw new Error("Biological lineage must retain tenant-scoped culture/material reads, limits and workspace freshness guards");
+   !lineageCode.includes("fetchAllComparisonPages(")||
+   lineageCode.includes(".limit(1000)")||lineageCode.includes(".limit(2000)")||
+   !lineageCode.includes("descendantsTruncated")||
+   !lineageCode.includes("isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)"))throw new Error("Biological lineage must retain tenant-scoped full pagination, real descendant truncation detection and workspace freshness guards");
 if(!cultureDetailCode.includes("loadBiologicalLineage(culture.id)")||
    biologicalSaveCode.split("loadCultureDetail(cultureId)").length-1!==1||
    biologicalSaveCode.includes("loadBiologicalLineage(cultureId)"))throw new Error("Biological operation save must refresh lineage only through the culture detail loader, not issue a duplicate lineage load");
