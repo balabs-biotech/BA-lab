@@ -106,7 +106,6 @@ if(!template.includes('id="bioChildCodesField"')||!engine.includes("function set
 if(!template.includes('min="0.000001"'))throw new Error("Planned batch quantity does not require a positive value");
 console.log("✓ Batch types align with QC template keys; planned and harvested quantities use canonical units");
 
-if(engine.includes("const BATCH_STAGES = ["))throw new Error("Unused universal batch stage list has returned");
 if(!engine.includes("const BATCH_STAGES_BY_TYPE = {")||!engine.includes("function getBatchStages(batchType)"))throw new Error("Batch-specific stage sequences are missing");
 if(engine.includes("const BATCH_STAGES = ["))throw new Error("Unused universal batch stage list must not return; stage sequences are type-specific");
 for(const type of ["CULTURE","TRICHODERMA","PLEUROTUS_SPAWN","MUSHROOM_PRODUCT","BIOSTIMULANT","FORMULATION"]){
