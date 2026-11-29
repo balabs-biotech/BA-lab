@@ -5811,27 +5811,43 @@ async function loadStatistics() {
     let noMatchingCultureBatchEvents = false;
     let noWorkspaceTargets = false;
     if (batchId) {
-      const {data: batchEvents, error: batchEventsError} = await supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).eq("batch_id", batchId);
-      if (batchEventsError) throw new Error("Chargement des événements du lot impossible : " + batchEventsError.message);
+      const batchEventsResult = await fetchAllComparisonPages(
+        supabaseClient.from("events").select("id")
+          .eq("organization_id", loadOrganizationId).eq("batch_id", batchId)
+          .order("id", { ascending: true })
+      );
+      if (batchEventsResult.error) throw new Error("Chargement des événements du lot impossible : " + batchEventsResult.error.message);
       if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
-      batchEventIds = (batchEvents || []).map(event => event.id);
+      batchEventIds = [...new Set((batchEventsResult.data || []).map(event => event.id))];
     }
     if (cultureId) {
-      // latestBatches is already tenant-scoped, workspace-filtered and ordered
-      // by created_at DESC / id DESC during workspace initialization/refresh.
-      const cultureBatchIds = [];
-      for (const batch of latestBatches) {
-        if (String(batch.culture_id) !== String(cultureId)) continue;
-        cultureBatchIds.push(batch.id);
-        if (cultureBatchIds.length === 1000) break;
+      // latestBatches is already tenant-scoped and workspace-filtered.
+      // Fetch event IDs page-by-page and split batch IDs to avoid both the
+      // PostgREST row cap and oversized IN filters.
+      const cultureBatchIds = latestBatches
+        .filter(batch => String(batch.culture_id) === String(cultureId))
+        .map(batch => batch.id);
+      const cultureEventIdSet = new Set();
+      const directCultureEvents = await fetchAllComparisonPages(
+        supabaseClient.from("events").select("id")
+          .eq("organization_id", loadOrganizationId).eq("culture_id", cultureId)
+          .order("id", { ascending: true })
+      );
+      if (directCultureEvents.error) throw new Error("Chargement des événements liés à la culture impossible : " + directCultureEvents.error.message);
+      for (const event of directCultureEvents.data || []) cultureEventIdSet.add(event.id);
+      for (let offset = 0; offset < cultureBatchIds.length; offset += 500) {
+        const batchIdChunk = cultureBatchIds.slice(offset, offset + 500);
+        const batchEventsResult = await fetchAllComparisonPages(
+          supabaseClient.from("events").select("id")
+            .eq("organization_id", loadOrganizationId).in("batch_id", batchIdChunk)
+            .order("id", { ascending: true })
+        );
+        if (batchEventsResult.error) throw new Error("Chargement des événements liés aux lots de la culture impossible : " + batchEventsResult.error.message);
+        for (const event of batchEventsResult.data || []) cultureEventIdSet.add(event.id);
+        if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       }
-      const cultureEventsQuery = supabaseClient.from("events").select("id")
-        .eq("organization_id", loadOrganizationId)
-        .or("culture_id.eq." + cultureId + (cultureBatchIds.length ? ",batch_id.in.(" + cultureBatchIds.join(",") + ")" : ""));
-      const {data: cultureEvents, error: cultureEventsError} = await cultureEventsQuery;
       if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
-      if (cultureEventsError) throw new Error("Chargement des événements liés à la culture impossible : " + cultureEventsError.message);
-      cultureEventIds = [...new Set((cultureEvents || []).map(event => event.id))];
+      cultureEventIds = [...cultureEventIdSet];
     }
     let query = supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata").eq("organization_id", loadOrganizationId).eq("variable_code", variableCode).order("measured_at", {ascending:false}).limit(1000);
     if (plantCultureId) {
