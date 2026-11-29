@@ -29,11 +29,13 @@ try {
       nodes: Number(el.dataset.nodeCount || 0),
       edges: Number(el.dataset.edgeCount || 0),
       verifiedRelations: Number(el.dataset.verifiedRelations || 0),
-      crossUniverseConnections: Number(el.dataset.crossUniverseConnections || 0)
+      crossUniverseConnections: Number(el.dataset.crossUniverseConnections || 0),
+      mycologyCoreConnections: Number(el.dataset.mycologyCoreConnections || 0)
     }));
     assert.equal(topology.universes, 9, 'The graph must show the mycology core plus eight scientific universes');
     assert.ok(topology.verifiedRelations >= 14, 'Cross-universe filaments must come from documented Notion relationships, not spatial proximity');
     assert.ok(topology.crossUniverseConnections >= 14, 'The overview must expose a connected evidence-backed universe network');
+    assert.equal(topology.mycologyCoreConnections, 8, 'The mycology core must connect directly to each of the eight scientific universes');
     const mappedTree = await page.evaluate(async () => {
       const response = await fetch('./notion-universes.fr.json');
       const tree = await response.json();
