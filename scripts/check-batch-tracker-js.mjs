@@ -137,6 +137,19 @@ if (lineagePanelGuard < 0 || lineageReadyMarker < lineagePanelGuard ||
 }
 console.log("✓ Lineage visual remains retryable when its host panel is not yet available");
 
+for (const required of [
+  "const handlePointerMove = event =>",
+  'window.addEventListener("pointermove", handlePointerMove)',
+  'window.removeEventListener("pointermove", handlePointerMove)',
+  'window.removeEventListener("pointerup", stopDrag)',
+  'window.removeEventListener("pointercancel", stopDrag)',
+  "cancelAnimationFrame(frame)",
+  "renderToken += 1"
+]) {
+  if (!lineageVisual.includes(required)) throw new Error("Lineage graph must release global listeners and pending work on pagehide: " + required);
+}
+console.log("✓ Lineage graph releases global pointer listeners and cancels stale scheduled renders on pagehide");
+
 
 
 
