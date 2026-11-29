@@ -167,6 +167,10 @@
       lastRenderedSignature = signature;
       shell.dataset.state = "ready";
     } catch (error) {
+      if (token !== revision) {
+        if (pendingApp) { pendingApp.destroy(true, true); pendingApp = null; }
+        return;
+      }
       console.info("BA Labs: chronologie PixiJS indisponible; historique textuel conservé.", error);
       if (pendingApp) { pendingApp.destroy(true, true); pendingApp = null; }
       lastRenderedSignature = signature;
