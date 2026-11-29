@@ -455,6 +455,20 @@ function hideElement(element) {
 }
 
 
+function hideAuthenticatedWorkspace() {
+  [
+    trackerCard,
+    batchCard,
+    document.getElementById("plantCard"),
+    measurementCard,
+    document.getElementById("statisticsCard"),
+    document.getElementById("overviewCard"),
+    resultCard,
+    signOutButton
+  ].forEach(hideElement);
+}
+
+
 /* ============================================================
    SECURITE AFFICHAGE
    ============================================================ */
@@ -876,14 +890,7 @@ async function refreshAuthUI(revision = authStateRevision) {
 
     // Do not leave previous tenant data visible or usable when session verification fails.
     clearAuthenticatedWorkspaceState();
-    hideElement(trackerCard);
-    hideElement(batchCard);
-    hideElement(document.getElementById("plantCard"));
-    hideElement(measurementCard);
-    hideElement(document.getElementById("statisticsCard"));
-    hideElement(document.getElementById("overviewCard"));
-    hideElement(resultCard);
-    hideElement(signOutButton);
+    hideAuthenticatedWorkspace();
     authStatus.textContent = "Session non vérifiable.";
     showMessage(
       "Impossible de vérifier votre session. Vérifiez la connexion Internet puis rechargez la page. Vos données ne sont pas supprimées.",
@@ -898,14 +905,7 @@ async function refreshAuthUI(revision = authStateRevision) {
   if (!session) {
 
     clearAuthenticatedWorkspaceState();
-    hideElement(trackerCard);
-    hideElement(batchCard);
-    hideElement(document.getElementById("plantCard"));
-    hideElement(measurementCard);
-    hideElement(document.getElementById("statisticsCard"));
-    hideElement(document.getElementById("overviewCard"));
-    hideElement(resultCard);
-    hideElement(signOutButton);
+    hideAuthenticatedWorkspace();
 
     authStatus.textContent =
       "Non connecté.";
@@ -4730,14 +4730,7 @@ supabaseClient.auth.onAuthStateChange(
     // Hide and invalidate the old tenant immediately on login/logout transitions.
     if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
       clearAuthenticatedWorkspaceState();
-      hideElement(trackerCard);
-      hideElement(batchCard);
-      hideElement(document.getElementById("plantCard"));
-      hideElement(measurementCard);
-      hideElement(document.getElementById("statisticsCard"));
-      hideElement(document.getElementById("overviewCard"));
-      hideElement(resultCard);
-      hideElement(signOutButton);
+      hideAuthenticatedWorkspace();
       authStatus.textContent = "Vérification de la session…";
     }
 
