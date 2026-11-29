@@ -173,9 +173,6 @@ body[data-domain] [role="button"]:not([aria-disabled="true"]) {
   }
 }
 @media (max-width: 640px) {
-  body[data-domain] .hero-particle-field {
-    opacity: .42;
-  }
   body[data-domain] .card {
     transition: border-color 180ms ease, box-shadow 180ms ease;
   }
