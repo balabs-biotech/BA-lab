@@ -5300,6 +5300,18 @@ function belongsToActiveWorkspace(record, eventsById = {}) {
   );
 }
 
+async function loadWorkspaceEventLookup(eventIds, organizationId) {
+  const eventsById = {};
+  if (!eventIds.length) return { eventsById, error: null };
+  const { data, error } = await supabaseClient
+    .from("events")
+    .select("id, batch_id, culture_id, plant_culture_id")
+    .eq("organization_id", organizationId)
+    .in("id", eventIds);
+  for (const event of data || []) eventsById[event.id] = event;
+  return { eventsById, error };
+}
+
 async function loadRecentMeasurements() {
   const requestId = ++measurementHistoryRequestId;
   const loadRevision = authStateRevision;
@@ -5318,19 +5330,9 @@ async function loadRecentMeasurements() {
 
   const rows = data || [];
   const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
-  let eventsById = {};
-  if (eventIds.length) {
-    const { data: events, error: eventsError } = await supabaseClient
-      .from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsError) console.warn("Détails des événements de mesure indisponibles :", eventsError.message);
-    for (const event of events || []) eventsById[event.id] = event;
-  }
-
+  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, loadOrganizationId);
   if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+  if (eventsError) console.warn("Détails des événements de mesure indisponibles :", eventsError.message);
   const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 10);
   if (!visibleRows.length) {
     measurementHistory.innerHTML = '<p class="muted">Aucune mesure enregistrée dans cet univers pour le moment.</p>';
@@ -5493,19 +5495,9 @@ async function loadRecentObservations() {
   if (query.error) throw new Error("Chargement de l’historique des observations impossible : " + query.error.message);
   const observationRows = query.data || [];
   const eventIds = [...new Set(observationRows.map(row => row.event_id).filter(Boolean))];
-  const eventsById = {};
-
-  if (eventIds.length) {
-    const eventsResult = await supabaseClient.from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsResult.error) console.warn("Détails des événements d’observation indisponibles :", eventsResult.error.message);
-    for (const event of eventsResult.data || []) eventsById[event.id] = event;
-  }
-
+  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, loadOrganizationId);
   if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+  if (eventsError) console.warn("Détails des événements d’observation indisponibles :", eventsError.message);
   recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 8);
   updateOverview();
   if (!recentObservations.length) {
