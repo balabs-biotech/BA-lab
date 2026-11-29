@@ -1035,11 +1035,7 @@ html body[data-domain="mycology"] #trackerCard .culture-detail-field span {
   font-weight:760 !important;
   letter-spacing:.105em !important;
 }
-html body[data-domain="mycology"] #trackerCard .culture-detail-field strong {
-  font-size:12px !important;
-  line-height:1.45 !important;
-  font-variant-numeric:tabular-nums !important;
-}
+
 html body[data-domain="mycology"] #trackerCard .bio-operation-panel,
 html body[data-domain="mycology"] #trackerCard .bio-lineage-panel {
   position:relative !important;
@@ -1093,10 +1089,7 @@ html body[data-domain="mycology"] #trackerCard .bio-operation-form :is(input,sel
   color:#e3e9e2 !important;
   font-size:11px !important;
 }
-html body[data-domain="mycology"] #trackerCard .bio-operation-form textarea {
-  min-height:76px !important;
-  resize:vertical !important;
-}
+
 html body[data-domain="mycology"] #trackerCard .bio-operation-form small {
   display:block !important;
   margin-top:5px !important;
@@ -1317,10 +1310,7 @@ html body[data-domain="mycology"] #trackerCard .culture-catalog-action[data-cult
   background:rgba(201,130,89,.055) !important;
   color:#dca88a !important;
 }
-html body[data-domain="mycology"] #trackerCard .culture-catalog-action:focus-visible {
-  outline:2px solid #e0ad91 !important;
-  outline-offset:3px !important;
-}
+
 @media(hover:hover) and (pointer:fine) {
   html body[data-domain="mycology"] #trackerCard .culture-catalog-row:hover {
     transform:translateY(-2px) !important;
