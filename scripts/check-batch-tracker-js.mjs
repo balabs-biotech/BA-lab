@@ -858,8 +858,8 @@ const cultureActionsCode = cultureCatalogCode.slice(cultureActionsStart, culture
 if (cultureActionsStart < 0 || cultureActionsEnd < 0 ||
     !cultureActionsCode.includes("const cultureId = String(culture.id);") ||
     !cultureActionsCode.includes('const actionCultureLabel = culture.code || "cette culture";') ||
-    (cultureActionsCode.match(/dataset\\.cultureId = cultureId;/g) || []).length !== 3 ||
-    (cultureActionsCode.match(/String\\(culture.id\\)/g) || []).length !== 1 ||
+    (cultureActionsCode.split("dataset.cultureId = cultureId;").length - 1) !== 3 ||
+    (cultureActionsCode.split("String(culture.id)").length - 1) !== 1 ||
     !cultureActionsCode.includes('"Ajouter une observation à " + actionCultureLabel') ||
     !cultureActionsCode.includes('"Ajouter une mesure à " + actionCultureLabel')) {
   throw new Error("Culture catalog actions must reuse the row culture ID and accessible label without repeating conversions");
