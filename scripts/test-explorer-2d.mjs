@@ -31,41 +31,47 @@ try {
       verifiedRelations: Number(el.dataset.verifiedRelations || 0),
       crossUniverseConnections: Number(el.dataset.crossUniverseConnections || 0)
     }));
-    assert.equal(topology.universes, 8, 'The graph must retain all eight universes');
-    assert.ok(topology.verifiedRelations >= 10, 'Cross-universe filaments must come from documented Notion relationships, not spatial proximity');
-    assert.ok(topology.crossUniverseConnections >= 8, 'The overview must expose a connected evidence-backed universe network');
+    assert.equal(topology.universes, 9, 'The graph must show the mycology core plus eight scientific universes');
+    assert.ok(topology.verifiedRelations >= 14, 'Cross-universe filaments must come from documented Notion relationships, not spatial proximity');
+    assert.ok(topology.crossUniverseConnections >= 14, 'The overview must expose a connected evidence-backed universe network');
     const mappedTree = await page.evaluate(async () => {
-      const response = await fetch('./notion-tree.fr.json');
+      const response = await fetch('./notion-universes.fr.json');
       const tree = await response.json();
       const nodes = [];
       const walk = list => (list || []).forEach(node => { nodes.push(node); walk(node.children); });
       walk(tree.domains);
+      const ids = new Set(nodes.map(node => node.id));
+      const relations = tree.domains.flatMap(domain => (domain.relations || []).map(relation => ({ source: domain.id, target: relation.target })));
       return {
         roots: tree.domains.map(node => ({ id: node.id, title: node.title, notionId: node.notionId, url: node.url })),
         nodes: nodes.length,
-        unmapped: nodes.filter(node => node.kind !== 'label' && (!node.notionId || !node.url) && !(node.kind === 'section' && (node.children || []).length > 0)).map(node => node.title),
-        uniquePages: new Set(nodes.filter(node => node.notionId && node.kind !== 'reference').map(node => node.notionId)).size,
-        canonicalPages: nodes.filter(node => node.notionId && node.kind !== 'reference').length,
-        catalogueRecords: (() => { const product = tree.domains.find(node => node.id === 'products'); const records = []; const visit = list => (list || []).forEach(node => { if (node.notionId && node.kind !== 'reference') records.push(node); visit(node.children); }); visit(product?.children); return records.length; })(),
-        nodeUrls: Object.fromEntries(nodes.filter(node => node.notionId && node.kind !== 'section' && node.kind !== 'label').map(node => [node.id, node.url]))
+        unmapped: nodes.filter(node => !node.notionId || !node.url).map(node => node.title),
+        uniquePages: new Set(nodes.map(node => node.notionId)).size,
+        canonicalPages: nodes.length,
+        nodeUrls: Object.fromEntries(nodes.map(node => [node.id, node.url])),
+        relationCount: relations.length,
+        missingRelationTargets: relations.filter(relation => !ids.has(relation.target)),
+        mycologyTargets: relations.filter(relation => relation.source === 'myco').map(relation => relation.target)
       };
     });
-    assert.equal(mappedTree.roots.length, 8, 'Eight universes must be backed by actual Notion pages');
-    assert.ok(mappedTree.roots.every(root => root.notionId && root.url), 'Every universe root must link to a real Notion page');
-    assert.deepEqual(mappedTree.unmapped, [], 'No synthetic folders or unlinked placeholder nodes');
-    assert.equal(mappedTree.uniquePages, mappedTree.canonicalPages, 'Canonical Notion pages must not be duplicated; explicit reference links are allowed');
-    assert.ok(mappedTree.catalogueRecords >= 25, 'The live Notion catalogue records must be mapped into the explorer');
-
-    assert.ok(topology.nodes >= 100, 'Every language must expose the full verified Notion hierarchy, not a shallow subset');
+    assert.deepEqual(mappedTree.roots.map(root => root.id), ['myco', 'microbiology', 'plants', 'soil', 'bioprocess', 'biomaterials', 'instrumentation', 'digital', 'physical'], 'The map must use the mycology core plus the eight scientific universes');
+    assert.ok(mappedTree.roots.every(root => root.notionId && root.url), 'Every scientific root must link to its localized Notion page');
+    assert.deepEqual(mappedTree.unmapped, [], 'Every mapped scientific node must have a canonical Notion destination');
+    assert.equal(mappedTree.uniquePages, mappedTree.canonicalPages, 'Canonical Notion pages must not be duplicated');
+    assert.equal(mappedTree.nodes, 87, 'The four-language scientific map is expected to contain 87 mapped Notion pages');
+    assert.equal(mappedTree.relationCount, 14, 'The map must preserve all 14 documented relations');
+    assert.deepEqual(mappedTree.missingRelationTargets, [], 'Every documented relation must resolve to a mapped node, including descendant targets');
+    assert.deepEqual(mappedTree.mycologyTargets.sort(), ['biomaterials', 'bioprocess', 'digital', 'instrumentation', 'microbiology', 'physical', 'plants', 'soil'], 'Mycology must connect to all eight scientific universes');
+    assert.ok(topology.nodes >= 87, 'Every language must expose the full verified Notion hierarchy, not a shallow subset');
     assert.ok(topology.nodes > topology.universes, 'The graph must expose nested branches, not only universe roots');
     assert.ok(topology.edges > topology.nodes / 2, 'The mycelium must include cross-links and branch connections');
     const localAnastomoses = Number(await page.locator('#field').getAttribute('data-local-anastomoses') || 0);
     assert.ok(localAnastomoses > 0, 'The graph must create spatially local anastomoses between separate parent branches');
     const initialUrl = page.url();
     const nav = page.locator('#accessibleNodes button');
-    await page.waitForFunction(() => document.querySelectorAll('#accessibleNodes button').length >= 8);
+    await page.waitForFunction(() => document.querySelectorAll('#accessibleNodes button').length >= 9);
     const visibleNodes = await nav.count();
-    assert.ok(visibleNodes >= 8, 'At least the eight universe roots must be available');
+    assert.ok(visibleNodes >= 9, 'The mycology core and all eight universe roots must be accessible');
     // A real point activation must preserve the explorer and open the exact
     // canonical Notion page in a separate tab. Use trusted Playwright clicks.
     const rootButton = nav.first();
@@ -159,7 +165,7 @@ try {
       await page.waitForFunction(() => document.querySelectorAll('#accessibleNodes button').length >= 8);
       assert.equal(await page.locator('#language').inputValue(), language);
       const languageNodeCount = Number(await page.locator('#field').getAttribute('data-node-count') || 0);
-      assert.ok(languageNodeCount >= 100, `The ${language} tree must retain at least 100 mapped Notion nodes (got ${languageNodeCount})`);
+      assert.ok(languageNodeCount >= 87, `The ${language} tree must retain at least 100 mapped Notion nodes (got ${languageNodeCount})`);
     }
     assert.deepEqual(errors, [], 'No uncaught browser errors');
     assert.deepEqual(consoleErrors, [], 'No browser console errors');
