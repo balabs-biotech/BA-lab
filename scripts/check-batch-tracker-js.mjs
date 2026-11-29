@@ -898,6 +898,26 @@ if (cultureLoaderStart < 0 || cultureLoaderEnd < 0 ||
 }
 console.log("✓ Culture catalog cache invalidation is tied to a freshly filtered registry array");
 
+const historyIndexesStart = engine.indexOf("function createWorkspaceHistoryIndexes()");
+const historyIndexesEnd = engine.indexOf("\\nfunction belongsToActiveWorkspace", historyIndexesStart);
+const historyIndexesCode = engine.slice(historyIndexesStart, historyIndexesEnd);
+if (historyIndexesStart < 0 || historyIndexesEnd < 0 ||
+    !historyIndexesCode.includes("for (const item of cultureOptions)") ||
+    !historyIndexesCode.includes("indexes.cultureIds.add(item.id)") ||
+    !historyIndexesCode.includes("indexes.culturesById.set(item.id, item)") ||
+    !historyIndexesCode.includes("for (const item of plantCultureOptions)") ||
+    !historyIndexesCode.includes("indexes.plantIds.add(item.id)") ||
+    !historyIndexesCode.includes("indexes.plantsById.set(item.id, item)") ||
+    !historyIndexesCode.includes("for (const item of latestBatches)") ||
+    !historyIndexesCode.includes("indexes.batchesById.set(item.id, item)") ||
+    !historyIndexesCode.includes("for (const item of measurementVariables)") ||
+    !historyIndexesCode.includes("indexes.variablesByCode.set(item.code, item)") ||
+    /(?:cultureOptions|plantCultureOptions|latestBatches|measurementVariables)\\.map\\(/.test(historyIndexesCode)) {
+  throw new Error("Workspace history indexes must be populated directly without intermediate mapped arrays");
+}
+console.log("✓ Workspace history indexes are populated in direct passes without temporary mapped arrays");
+
+
 
 
 
