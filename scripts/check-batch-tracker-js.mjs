@@ -944,3 +944,15 @@ console.log("✓ Culture detail reuses the catalog ID index and avoids temporary
 
 
 
+
+
+const statisticsStart = engine.indexOf("async function loadStatistics()");
+const statisticsEnd = engine.indexOf("\\nfunction ", statisticsStart + 20);
+const statisticsCode = engine.slice(statisticsStart, statisticsEnd);
+if (!engine.includes("function getCultureCatalogIndex()") ||
+    !engine.includes("return getCultureCatalogIndex().get(String(cultureId))") ||
+    !statisticsCode.includes("cultureById = getCultureCatalogIndex()") ||
+    statisticsCode.includes("new Map(cultureOptions.map(")) {
+  throw new Error("Statistics must reuse the registry-scoped culture catalog index");
+}
+console.log("✓ Statistics rendering reuses the registry-scoped culture index");
