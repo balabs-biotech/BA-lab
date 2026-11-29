@@ -1218,3 +1218,20 @@ if (!statsCap.includes("rows.length >= 1000 ? L.capped") ||
   throw new Error("Statistics must keep an explicit truncation warning at its 1,000-row cap");
 }
 console.log("✓ Measurement history and statistics disclose their 1,000-row limits; batch comparisons page through all results");
+
+
+const sharedCultureWarningStart = engine.indexOf("const selectedCultureIds = batches.map(batch => batch.culture_id).filter(Boolean);");
+const sharedCultureWarningEnd = engine.indexOf("const statusParts = [", sharedCultureWarningStart);
+const sharedCultureWarning = engine.slice(sharedCultureWarningStart, sharedCultureWarningEnd);
+if (sharedCultureWarningStart < 0 || sharedCultureWarningEnd < 0 ||
+    !sharedCultureWarning.includes("selectedCultureIds.length - new Set(selectedCultureIds).size") ||
+    !sharedCultureWarning.includes("labels.sharedCulture(sharedCultureCount)")) {
+  throw new Error("Batch comparison must disclose repeated culture measurements when multiple selected batches share one culture");
+}
+const comparisonStart = engine.indexOf("async function compareSelectedBatches()");
+const comparisonEnd = engine.indexOf("\nasync function ", comparisonStart + 40);
+const comparison = engine.slice(comparisonStart, comparisonEnd);
+if (!["leurs mesures de culture sont répétées","their culture measurements are repeated","as suas medições são repetidas","وتتكرر قياساتها"].every(phrase => comparison.includes(phrase))) {
+  throw new Error("Shared-culture comparison warning must be localized across supported languages");
+}
+console.log("✓ Batch comparison warns when a shared culture causes the same culture measurements to appear in multiple batch rows");
