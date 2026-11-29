@@ -5649,10 +5649,12 @@ async function loadStatistics() {
       batchEventIds = (batchEvents || []).map(event => event.id);
     }
     if (cultureId) {
-      const {data: cultureBatches, error: cultureBatchesError} = await supabaseClient.from("batches").select("id").eq("organization_id", loadOrganizationId).eq("culture_id", cultureId).order("created_at", {ascending:false}).limit(1000);
-      if (cultureBatchesError) throw new Error("Chargement des lots liés à la culture impossible : " + cultureBatchesError.message);
-      if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
-      const cultureBatchIds = (cultureBatches || []).map(batch => batch.id);
+      // latestBatches is already tenant-scoped, workspace-filtered and ordered
+      // by created_at DESC / id DESC during workspace initialization/refresh.
+      const cultureBatchIds = latestBatches
+        .filter(batch => batch.culture_id === cultureId)
+        .slice(0, 1000)
+        .map(batch => batch.id);
       const cultureEventsQuery = supabaseClient.from("events").select("id")
         .eq("organization_id", loadOrganizationId)
         .or("culture_id.eq." + cultureId + (cultureBatchIds.length ? ",batch_id.in.(" + cultureBatchIds.join(",") + ")" : ""));
