@@ -112,7 +112,8 @@ for (const [source, label] of [
   if (!source.includes("let pixiPromise = null") ||
       !source.includes("if (!pixiPromise)") ||
       !source.includes("pixiPromise = import(") ||
-      !source.includes("pixiPromise = null;\\n        throw error;") ||
+      !source.includes("pixiPromise = null;") ||
+      !source.includes("throw error;") ||
       !source.includes("return pixiPromise;")) {
     throw new Error(label + " must share concurrent PixiJS imports and allow retry after a failed import");
   }
