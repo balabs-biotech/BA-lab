@@ -1056,6 +1056,16 @@ console.log("✓ Statistics batch-to-culture matching normalizes identifier type
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
+const statisticsQueryStart = engine.indexOf('let query = supabaseClient.from("measurements").select("id, variable_code, raw_value');
+const statisticsQueryEnd = engine.indexOf("const queryResult =", statisticsQueryStart);
+const statisticsQueryCode = engine.slice(statisticsQueryStart, statisticsQueryEnd);
+if (!statisticsQueryCode.includes("const periodEnd = new Date();") ||
+    !statisticsQueryCode.includes("const periodStart = new Date(periodEnd);") ||
+    !statisticsQueryCode.includes('query.gte("measured_at", periodStart.toISOString()).lte("measured_at", periodEnd.toISOString())')) {
+  throw new Error("Finite statistics periods must be bounded by both start and current end timestamps");
+}
+console.log("✓ Statistics date windows exclude future measurements beyond the captured period end");
+
 if (!statisticsPreparationCode.includes('const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";') ||
     !statisticsPreparationCode.includes('const raw = hasNormalizedValue ? row.normalized_value : row.raw_value;') ||
     !statisticsPreparationCode.includes('hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code') ||
