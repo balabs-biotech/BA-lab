@@ -62,12 +62,12 @@ for (const [workspace, entry] of [
   ["GreenTech", greenTechEntry],
   ["Laboratory", laboratoryEntry],
 ]) {
-  const stylesheets = [...entry.matchAll(/<link\\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi)]
+  const stylesheets = [...entry.matchAll(/<link\b[^>]*rel=["']stylesheet["'][^>]*href=["']([^"']+)["'][^>]*>/gi)]
     .map((match) => match[1]);
-  assert.equal(stylesheets.length, 3, `${workspace} must load only the shared base, shared theme, and one domain stylesheet`);
+  assert.equal(stylesheets.length, 3, \`\${workspace} must load only the shared base, shared theme, and one domain stylesheet\`);
   for (const href of stylesheets) {
-    const localPath = `batch-tracker/${href.replace(/^\.\.\//, "")}`;
-    assert.ok(fs.existsSync(localPath), `${workspace} stylesheet must exist: ${href}`);
+    const localPath = \`batch-tracker/\${href.replace(/^\.\.\//, "")}\`;
+    assert.ok(fs.existsSync(localPath), \`\${workspace} stylesheet must exist: \${href}\`);
   }
 }
 
