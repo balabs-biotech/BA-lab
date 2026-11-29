@@ -5222,13 +5222,14 @@ async function loadWorkspaceHistoryRows(table, columns, timestamp, organizationI
 }
 
 async function loadWorkspaceHistories() {
+  const indexes = createWorkspaceHistoryIndexes();
   return Promise.allSettled([
-    loadRecentMeasurements(),
-    loadRecentObservations()
+    loadRecentMeasurements(indexes),
+    loadRecentObservations(indexes)
   ]);
 }
 
-async function loadRecentMeasurements() {
+async function loadRecentMeasurements(indexes = null) {
   const requestId = ++measurementHistoryRequestId;
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
@@ -5244,16 +5245,16 @@ async function loadRecentMeasurements() {
   );
   if (!history) return;
   const { rows, eventsById } = history;
-  const indexes = createWorkspaceHistoryIndexes();
-  const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById, indexes)).slice(0, 10);
+  const historyIndexes = indexes || createWorkspaceHistoryIndexes();
+  const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById, historyIndexes)).slice(0, 10);
   if (!visibleRows.length) {
     measurementHistory.innerHTML = '<p class="muted">Aucune mesure enregistrée dans cet univers pour le moment.</p>';
     return;
   }
 
   measurementHistory.innerHTML = visibleRows.map(row => {
-    const variable = indexes.variablesByCode.get(row.variable_code);
-    const target = formatHistoryTarget(row, eventsById, indexes);
+    const variable = historyIndexes.variablesByCode.get(row.variable_code);
+    const target = formatHistoryTarget(row, eventsById, historyIndexes);
     const stamp = row.measured_at ? new Date(row.measured_at).toLocaleString() : "Date inconnue";
     const note = row.metadata?.note ? `<div class="measurement-meta">${escapeHtml(row.metadata.note)}</div>` : "";
     const method = row.method ? ` · ${escapeHtml(row.method)}` : "";
@@ -5381,7 +5382,7 @@ async function saveObservation() {
   }
 }
 
-async function loadRecentObservations() {
+async function loadRecentObservations(indexes = null) {
   const requestId = ++observationHistoryRequestId;
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
@@ -5397,8 +5398,8 @@ async function loadRecentObservations() {
   );
   if (!history) return;
   const { rows: observationRows, eventsById } = history;
-  const indexes = createWorkspaceHistoryIndexes();
-  recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById, indexes)).slice(0, 8);
+  const historyIndexes = indexes || createWorkspaceHistoryIndexes();
+  recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById, historyIndexes)).slice(0, 8);
   updateOverview();
   if (!recentObservations.length) {
     observationHistory.innerHTML = '<p class="muted">Aucune observation enregistrée dans cet univers pour le moment.</p>';
@@ -5406,8 +5407,8 @@ async function loadRecentObservations() {
   }
 
   observationHistory.innerHTML = recentObservations.map(row => {
-    const variable = indexes.variablesByCode.get(row.variable_code);
-    const target = formatHistoryTarget(row, eventsById, indexes);
+    const variable = historyIndexes.variablesByCode.get(row.variable_code);
+    const target = formatHistoryTarget(row, eventsById, historyIndexes);
     const stamp = row.observed_at ? new Date(row.observed_at).toLocaleString() : "Date inconnue";
     const note = row.metadata && row.metadata.note
       ? '<div class="measurement-meta">' + escapeHtml(row.metadata.note) + '</div>' : "";
