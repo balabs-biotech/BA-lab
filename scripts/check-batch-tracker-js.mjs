@@ -842,6 +842,17 @@ if (!cultureCatalogCode.includes("const fragment = document.createDocumentFragme
 }
 console.log("✓ Culture catalog batches row insertion through one DocumentFragment append");
 
+if (!engine.includes("const cultureCatalogDateCache = new WeakMap();") ||
+    !cultureCatalogCode.includes("cultureCatalogDateCache.get(cultureOptions)") ||
+    !cultureCatalogCode.includes("cultureCatalogDateCache.set(cultureOptions, dateLabels)") ||
+    !cultureCatalogCode.includes("const startedAt = culture.started_at || \\"\\";") ||
+    !cultureCatalogCode.includes("dateLabel.startedAt !== startedAt") ||
+    !cultureCatalogCode.includes("date.textContent = dateLabel.text;")) {
+  throw new Error("Culture catalog must cache localized date labels per registry and invalidate each label when started_at changes");
+}
+console.log("✓ Culture catalog reuses localized date labels and refreshes them when started_at changes");
+
+
 
 
 
