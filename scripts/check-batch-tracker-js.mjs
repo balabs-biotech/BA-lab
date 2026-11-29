@@ -1056,6 +1056,14 @@ console.log("✓ Statistics batch-to-culture matching normalizes identifier type
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
+if (!statisticsPreparationCode.includes('if (!comparisonUnitResolved && preparedRow.plotUnit) {') ||
+    !statisticsPreparationCode.includes('typeof (normalized ? row.normalized_unit_code : row.raw_unit_code) === "string"') ||
+    !statisticsPreparationCode.includes('.trim()') ||
+    !statisticsPreparationCode.includes('if (comparisonUnit && preparedRow.plotUnit === comparisonUnit && Number.isFinite(preparedRow.plotTimestamp)) {')) {
+  throw new Error("Statistics plotting must select the first non-empty unit and reject missing or whitespace-only unit codes");
+}
+console.log("✓ Statistics unit comparison ignores missing unit codes when choosing the comparison unit");
+
 if (!statisticsPreparationCode.includes("let numericValueCount = 0;") ||
     !statisticsPreparationCode.includes("numericValueCount++;") ||
     !statisticsPreparationCode.includes("const excluded = numericValueCount - plotted.length;") ||
