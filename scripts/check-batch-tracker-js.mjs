@@ -129,6 +129,14 @@ for (const [source, token, label] of [
 }
 console.log("✓ Stale PixiJS failures cannot replace a newer culture selection or leak a pending application");
 
+const lineagePanelGuard = lineageVisual.indexOf('const panel = target.closest(".bio-lineage-panel");');
+const lineageReadyMarker = lineageVisual.indexOf('target.dataset.graphEnhanced = "true";');
+if (lineagePanelGuard < 0 || lineageReadyMarker < lineagePanelGuard ||
+    !lineageVisual.slice(lineagePanelGuard, lineageReadyMarker).includes("if (!panel) return;")) {
+  throw new Error("Lineage visual must validate its host panel before marking the target initialized");
+}
+console.log("✓ Lineage visual remains retryable when its host panel is not yet available");
+
 
 
 
