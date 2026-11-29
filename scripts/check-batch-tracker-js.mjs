@@ -956,3 +956,18 @@ if (!engine.includes("function getCultureCatalogIndex()") ||
   throw new Error("Statistics must reuse the registry-scoped culture catalog index");
 }
 console.log("✓ Statistics rendering reuses the registry-scoped culture index");
+
+
+const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
+const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
+const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
+if (!statisticsPreparationCode.includes("let numericValueCount = 0;") ||
+    !statisticsPreparationCode.includes("numericValueCount++;") ||
+    !statisticsPreparationCode.includes("const excluded = numericValueCount - plotted.length;") ||
+    !statisticsPreparationCode.includes("String(numericValueCount)") ||
+    statisticsPreparationCode.includes("const prepared = [];") ||
+    statisticsPreparationCode.includes("prepared.push(") ||
+    statisticsPreparationCode.includes("prepared.length")) {
+  throw new Error("Statistics preparation must count numeric values without allocating a redundant prepared array");
+}
+console.log("✓ Statistics preparation counts numeric values without a redundant prepared array");
