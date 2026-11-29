@@ -1091,6 +1091,18 @@ if (!statisticsPreparationCode.includes('const visibleVariables = workspaceMeasu
 }
 console.log("✓ Statistics filters are validated against active workspace catalogs before Supabase queries");
 
+if (!statisticsPreparationCode.includes('const periodDays = period === "all" ? null : Number(period);') ||
+    !statisticsPreparationCode.includes('Number.isSafeInteger(periodDays)') ||
+    !statisticsPreparationCode.includes('periodDays <= 0 || periodDays > 3650') ||
+    !statisticsPreparationCode.includes('if (periodDays !== null)') ||
+    !statisticsPreparationCode.includes('since.setDate(since.getDate() - periodDays)') ||
+    !statisticsPreparationCode.includes('const sinceIso = since.toISOString();') ||
+    statisticsPreparationCode.includes('Number(period)); query = query.gte')) {
+  throw new Error("Statistics period must be validated as a bounded positive integer before constructing the date filter");
+}
+console.log("✓ Statistics period is validated before its date filter is constructed");
+
+
 
 
 
