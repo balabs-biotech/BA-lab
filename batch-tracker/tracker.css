@@ -234,7 +234,7 @@
         linear-gradient(180deg, #f4f6f0 0%, var(--bg) 58%, #edf1e9 100%);
     }
 
-    .container { max-width: 1080px; }
+    
 
     .app-hero {
       position: relative;
@@ -255,7 +255,7 @@
       box-shadow: 0 18px 42px rgba(27, 61, 41, .15);
     }
 
-    .hero-copy { position: relative; z-index: 1; }
+    
     .eyebrow {
       display: flex;
       align-items: center;
@@ -280,7 +280,7 @@
       line-height: 1.02;
       letter-spacing: -.045em;
     }
-    .app-hero h1 span { color: #d9b66e; }
+    
     .hero-description {
       max-width: 550px;
       margin: 17px 0 0;
@@ -288,12 +288,7 @@
       font-size: 15px;
       line-height: 1.7;
     }
-    .hero-tags {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-top: 22px;
-    }
+    
     .hero-tags span {
       display: inline-flex;
       align-items: center;
@@ -340,7 +335,7 @@
       border-radius: 8px;
       background: #c7a15d;
     }
-    .card h3 { color: #294a35; }
+    
     label { margin-top: 18px; font-size: 14px; }
     .hint { line-height: 1.5; }
     input, select, textarea {
@@ -441,21 +436,12 @@
         #edf1e9;
       color: var(--text);
     }
-    .container { max-width: 1120px; }
+    
 
-    .app-hero {
-      min-height: 310px;
-      grid-template-columns: minmax(0, 1.4fr) minmax(240px, .6fr);
-      padding: clamp(30px, 4.5vw, 52px);
-      border-radius: 28px;
-      background:
-        radial-gradient(circle at 82% 28%, rgba(190, 216, 174, .18), transparent 18rem),
-        linear-gradient(124deg, #102f21 0%, #17432e 52%, #2b6243 100%);
-      box-shadow: 0 24px 56px rgba(26, 54, 36, .17);
-    }
-    .app-hero h1 { max-width: 650px; font-size: clamp(36px, 5vw, 56px); }
-    .hero-description { max-width: 510px; font-size: 15.5px; }
-    .hero-art { min-height: 215px; }
+    
+    
+    
+    
 
     .app-toolbar {
       position: relative;
@@ -476,13 +462,8 @@
       display: flex; align-items: center; gap: 11px;
       min-width: 172px; color: var(--text); text-decoration: none;
     }
-    .brand-symbol {
-      display: grid; place-items: center; width: 42px; height: 42px;
-      border-radius: 13px; color: #e7d29b;
-      background: #183f2c;
-      box-shadow: inset 0 0 0 1px rgba(255,255,255,.12);
-    }
-    .brand-symbol svg { width: 30px; height: 30px; }
+    
+    
     .brand-wordmark strong {
       display: block; font-size: 12px; letter-spacing: .14em; font-weight: 850;
     }
@@ -491,7 +472,7 @@
       font-size: 9px; font-weight: 750; letter-spacing: .13em;
     }
     .toolbar-divider { width: 1px; height: 34px; background: #e1e7dc; }
-    .section-nav { display: flex; align-items: center; flex: 1; gap: 7px; }
+    
     .section-nav a {
       display: inline-flex; align-items: center; gap: 8px;
       padding: 10px 13px; border: 1px solid transparent; border-radius: 11px;
@@ -507,10 +488,7 @@
       padding: 9px 11px; border: 1px solid #e0e8db; border-radius: 999px;
       color: #627163; background: #f7f9f4; font-size: 9px; font-weight: 800; letter-spacing: .09em;
     }
-    .status-pulse {
-      width: 7px; height: 7px; border-radius: 50%; background: #80a66e;
-      box-shadow: 0 0 0 4px rgba(128,166,110,.14);
-    }
+    
 
     .card {
       padding: clamp(23px, 3.5vw, 36px);
@@ -634,20 +612,20 @@ body{min-height:100vh;padding:22px 22px 30px 236px;background:radial-gradient(el
 .container{width:100%;max-width:none;margin:0;display:grid;grid-template-columns:minmax(0,1fr) 292px;grid-template-areas:"hero hero" "message message" "auth auth" "tracker context" "batch context" "result result";align-items:start;gap:16px}
 .app-hero{grid-area:hero;display:grid;grid-template-columns:minmax(0,1fr) minmax(160px,240px);align-items:center;gap:20px;margin:0;padding:24px 28px;min-height:168px;overflow:hidden;border:1px solid #d7e0d4;border-radius:18px;background:linear-gradient(115deg,#fbfcf9 0%,#f2f6ef 62%,#e4edde 100%);box-shadow:0 5px 20px rgba(29,56,35,.045)}
 .app-hero h1{max-width:760px;font-size:clamp(27px,3vw,40px);line-height:1.06;letter-spacing:-.04em}
-.hero-description{max-width:700px;margin:10px 0 0}.hero-tags{gap:7px;margin-top:14px}.hero-tags span{padding:5px 9px;font-size:11px}.hero-art{width:100%;min-height:130px;transform:scale(.86)}
+.hero-description{max-width:700px;margin:10px 0 0}.hero-tags span{padding:5px 9px;font-size:11px}.hero-art{width:100%;min-height:130px;transform:scale(.86)}
 .app-toolbar{position:fixed;z-index:50;inset:0 auto 0 0;width:210px;min-height:100vh;padding:22px 14px;display:flex;flex-direction:column;align-items:stretch;gap:22px;border:0;border-right:1px solid #d7e0d5;border-radius:0;background:rgba(250,252,248,.96);box-shadow:5px 0 24px rgba(24,52,31,.035);backdrop-filter:blur(16px)}
-.toolbar-brand{padding:3px 5px 18px;border-bottom:1px solid var(--border)}.toolbar-divider{display:none}
-.section-nav{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+.toolbar-brand{padding:3px 5px 18px;border-bottom:1px solid var(--border)}
+
 .section-nav a{display:flex;align-items:center;gap:10px;min-height:44px;padding:10px 11px;border:1px solid transparent;border-radius:10px;color:#3e5544;font-size:13px;font-weight:650;text-decoration:none;transition:background .16s ease,border-color .16s ease,transform .16s ease}
 .section-nav a:hover{background:#edf3e9;border-color:#dce7d8;transform:translateX(2px)}
 .nav-number{display:inline-grid;place-items:center;width:25px;height:25px;flex:0 0 25px;border-radius:8px;background:#e7eee3;color:#42664a;font-size:10px;font-variant-numeric:tabular-nums}
 .toolbar-status{display:flex;align-items:flex-start;gap:8px;margin-top:auto;padding:13px 9px;border-radius:10px;background:#eef4ea;color:#49614c;font-size:10px;line-height:1.5;letter-spacing:.08em;white-space:normal}
 #message{grid-area:message;margin:0}#authCard{grid-area:auth;margin:0}#trackerCard{grid-area:tracker;min-width:0;margin:0}#batchCard{grid-area:batch;min-width:0;margin:0}#resultCard{grid-area:result;margin:0}
-.card{padding:22px;border:1px solid #dce4d9;border-radius:15px;box-shadow:0 4px 18px rgba(24,52,31,.035)}
+
 .section-kicker{margin-bottom:12px}h2{font-size:21px;letter-spacing:-.025em}h3{margin-top:23px}
 #authCard{display:grid;grid-template-columns:minmax(160px,.8fr) minmax(180px,1fr) minmax(180px,1fr) auto;align-items:center;column-gap:16px;row-gap:6px}
 #authCard .section-kicker,#authCard h2,#authCard>.muted,#authCard #authStatus,#authCard #signOutButton{grid-column:1/-1}
-#authCard label{margin:5px 0 0}#authCard input{min-width:0}#authCard .auth-actions{display:flex;gap:8px;align-self:end}#authCard .auth-actions button{margin-top:0;min-width:120px}#authCard #authStatus{margin-top:5px}
+#authCard label{margin:5px 0 0}#authCard input{min-width:0}#authCard .auth-actions{display:flex;gap:8px;align-self:end}#authCard .auth-actions button{margin-top:0;min-width:120px}
 
 
 #trackerCard .grid,#batchCard .grid,#batchCard .batch-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -692,7 +670,7 @@ button,input,select,textarea{border-radius:9px}button{min-height:42px}.hidden{di
 
 
 /* Keep navigation first in the document flow on touch layouts. */
-.app-toolbar { grid-area: nav; }
+
 @media (min-width: 821px) and (max-width: 1350px) {
   .container { grid-template-areas: "nav nav" "hero hero" "message message" "auth auth" "tracker batch" "context context" "result result"; }
 }
@@ -758,7 +736,7 @@ button,input,select,textarea{border-radius:9px}button{min-height:42px}.hidden{di
 
 
 /* Single active workspace: modules are views, not simultaneous pages. */
-.container{grid-template-columns:minmax(0,1fr) 292px;grid-template-areas:"hero hero" "message message" "auth auth" "workspace context" "result result"}
+
 #overviewCard,#trackerCard,#batchCard,#measurementCard,#statisticsCard{grid-area:workspace;min-width:0;margin:0}
 .overview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:18px}
 .overview-heading h2{margin-bottom:8px}
@@ -860,7 +838,7 @@ button,input,select,textarea{border-radius:9px}button{min-height:42px}.hidden{di
 @media(max-width:520px){.overview-heading{display:block}.overview-live{margin-top:12px}.overview-metrics{grid-template-columns:minmax(0,1fr)}.overview-metric{grid-template-columns:minmax(0,1fr) auto;align-items:center}.overview-metric-note{grid-column:1/-1}.overview-metric strong{grid-column:2;grid-row:1/3}.overview-section-heading{align-items:flex-start;flex-direction:column}}
 #resultCard{grid-area:result}
 .workspace-inactive{display:none!important}
-.section-nav a[aria-current="page"]{background:#e8f0e4;border-color:#cfddc9;color:#183b2a}
+
 @media(max-width:1120px){.container{grid-template-columns:minmax(0,1fr) 250px;grid-template-areas:"hero hero" "message message" "auth auth" "workspace context" "result result"}}
 @media(max-width:820px){.container{grid-template-columns:minmax(0,1fr);grid-template-areas:"nav" "hero" "message" "auth" "workspace" "context" "result"}}
 
@@ -882,16 +860,16 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .card label{color:#263d2c;font-weight:650}
 .card input:disabled,.card select:disabled,.card textarea:disabled{color:#59675d!important;background:#edf1ec!important;-webkit-text-fill-color:#59675d}
 .card .secondary-button,.card .culture-catalog-action,.card .overview-shortcut{color:#24442e}
-.card button:disabled{opacity:.58;cursor:not-allowed}
+
 .card{border-color:#d2ddd0;box-shadow:0 5px 22px rgba(24,52,31,.055)}
-.section-nav a{color:#304a35}
-.section-nav a:hover{background:#edf3e9;color:#183b2a}
+
+
 .culture-catalog-row,.culture-detail-field,.culture-timeline-entry,.statistics-summary-item,.statistics-chart,.statistics-table-wrap{
   box-shadow:0 2px 8px rgba(24,52,31,.035)
 }
 .culture-catalog-row:hover{border-color:#a8bea2;background:#fbfdf9}
-.statistics-table th{background:#f0f4ed;color:#344b38}
-.statistics-table td{color:#24372a}
+
+
 @media(max-width:820px){
   .app-toolbar{box-shadow:0 3px 14px rgba(24,52,31,.08)}
   .section-nav{min-width:max-content}
@@ -930,10 +908,10 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 @media(prefers-reduced-motion:reduce){.quick-capture-tile{transition:none}.quick-capture-tile:hover{transform:none}}
 
 /* Hero contrast fix: the hero background is light, but its child elements kept the original light-on-dark colours. */
-.app-hero h1{color:var(--brand)}
-.app-hero h1 span{color:#8a6a2c}
+
+
 .eyebrow{color:#3e5544}
-.hero-description{color:#3f4d42}
+
 .hero-tags span{color:var(--brand);background:#fff;border-color:var(--border-strong)}
 .hero-tags span span{color:#8a6a2c}
 .hero-art{color:var(--brand)}
@@ -1043,17 +1021,7 @@ body[data-domain="mycology"] .section-nav a[aria-current="page"]{
 }
 body[data-domain="mycology"] :is(input,select,textarea,button,a):focus-visible {outline-color:#a94f1d}
 body[data-domain="mycology"] .guided-entry-step {box-shadow:4px 4px 0 #d7bba6}
-.container {
-  grid-template-columns: minmax(0, 1fr) !important;
-  grid-template-areas:
-    "nav"
-    "hero"
-    "message"
-    "auth"
-    "workspace"
-    "measurements"
-    "result" !important;
-}
+
 @media (max-width: 820px) {
   .container {
     grid-template-columns: minmax(0, 1fr) !important;
@@ -1794,16 +1762,13 @@ body { line-height: 1.55; }
   box-shadow: var(--ui-elevation);
 }
 .toolbar-brand { flex-shrink: 0; }
-.section-nav { min-width: 0; flex-wrap: wrap; }
+
 .section-nav a {
   min-height: 40px;
   border-color: transparent;
   border-radius: 10px;
 }
-.section-nav a[aria-current="page"] {
-  border-color: var(--ui-line);
-  background: var(--ui-accent-soft);
-}
+
 .toolbar-status { flex-shrink: 0; }
 
 .universe-home-link {
@@ -1836,9 +1801,7 @@ body { line-height: 1.55; }
 }
 .card h2 { line-height: 1.25; }
 .card h2::before { background: var(--ui-accent); }
-.section-kicker {
-  letter-spacing: .12em;
-}
+
 .kicker-line {
   opacity: .65;
 }
@@ -2090,10 +2053,7 @@ body[data-domain="mycology"] .progress-track {
   background: var(--surface-2);
   border-radius: 12px;
 }
-.statistics-summary-item strong {
-  font-size: clamp(20px, 2.3vw, 28px);
-  color: var(--ui-accent);
-}
+
 .statistics-chart {
   border-color: var(--ui-line);
   border-radius: 12px;
@@ -2388,7 +2348,7 @@ body[data-domain="agronomy"] .environmental-weather-chart svg { color: #f1f5ef; 
 
 
 /* CultureOps overview refresh — legible counters, restrained meters, progressive disclosure. */
-#overviewCard .overview-heading { align-items: flex-start; gap: 18px; }
+
 #overviewCard .overview-heading .muted { max-width: 66ch; line-height: 1.6; }
 #overviewCard .overview-metrics { align-items: stretch; gap: 14px; }
 #overviewCard .overview-metric {
@@ -2468,7 +2428,7 @@ body[data-domain="agronomy"] .environmental-weather-chart svg { color: #f1f5ef; 
   line-height: 1.45;
 }
 #overviewCard .overview-observations-details[open] summary { margin-bottom: 10px; }
-#overviewCard .overview-footnote { line-height: 1.6; }
+
 
 body[data-domain="mycology"] #overviewCard {
   --overview-card-bg: #fffaf4;
@@ -2734,7 +2694,7 @@ body[data-domain] .app-toolbar {
   box-shadow: var(--ui-shadow-soft);
   backdrop-filter: blur(18px) saturate(1.15);
 }
-body[data-domain] .toolbar-brand { flex: 0 0 auto; }
+
 body[data-domain] .section-nav {
   min-width: 0;
   scrollbar-width: thin;
@@ -2771,10 +2731,7 @@ body[data-domain] .universe-home-link:hover {
   border-color: var(--border-strong);
   background: var(--surface-2);
 }
-body[data-domain] .app-hero {
-  isolation: isolate;
-  box-shadow: var(--ui-shadow-soft);
-}
+
 body[data-domain] .card {
   min-width: 0;
   scroll-margin-top: 112px;
@@ -3063,9 +3020,7 @@ body[data-domain] .guided-entry-step.is-ready {
   box-shadow: inset 3px 0 0 var(--brand);
 }
 
-body[data-domain] .entry-step-mark {
-  color: var(--brand);
-}
+
 body[data-domain] .entry-intro {
   margin-bottom: 16px;
 }
@@ -3342,18 +3297,14 @@ body[data-domain] .statistics-chart,
 body[data-domain] .statistics-table-wrap {
   border-radius: 14px;
 }
-body[data-domain="agronomy"] {
-  --workspace-accent: #91bd78;
-}
+
 body[data-domain="agronomy"] #plantCard::before {
   width: 5px;
 }
 body[data-domain="agronomy"] #plantCard .section-kicker {
   color: #a9d68f;
 }
-body[data-domain="mycology"] {
-  --workspace-accent: #b96b3e;
-}
+
 body[data-domain="mycology"] #trackerCard::before,
 body[data-domain="mycology"] #measurementCard::before,
 body[data-domain="mycology"] #statisticsCard::before {
@@ -3379,9 +3330,7 @@ body[data-domain="mycology"] .statistics-filters {
   background: #f0e3d7;
   border-color: #d7bba6;
 }
-body[data-domain="laboratory"] {
-  --workspace-accent: #4e8bbd;
-}
+
 body[data-domain="laboratory"] #trackerCard::before,
 body[data-domain="laboratory"] #batchCard::before,
 body[data-domain="laboratory"] #measurementCard::before,
@@ -4308,17 +4257,9 @@ body[data-domain] #statisticsCard {
 body[data-domain] #overviewCard {
   border-top: 3px solid var(--workspace-accent, var(--brand));
 }
-body[data-domain] #overviewCard .overview-live {
-  flex: 0 0 auto;
-}
-body[data-domain] #overviewCard .overview-live > span {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--workspace-accent, var(--brand)) 16%, transparent);
-}
-body[data-domain] #overviewCard .overview-activity,
-body[data-domain] #overviewCard .overview-shortcuts {
-  min-width: 0;
-  border-radius: 13px;
-}
+
+
+
 body[data-domain] #overviewCard .overview-observations-details {
   min-width: 0;
 }
@@ -4341,10 +4282,7 @@ body[data-domain] #overviewCard .overview-observations-details[open] > summary {
 body[data-domain] #overviewCard .overview-observations {
   min-width: 0;
 }
-body[data-domain] #overviewCard .overview-shortcut {
-  min-width: 0;
-  text-align: start;
-}
+
 body[data-domain] #statisticsCard {
   border-top: 3px solid var(--workspace-accent, var(--brand));
 }
@@ -4524,10 +4462,7 @@ html[dir="rtl"] body[data-domain] .statistics-footnote {
    CULTUREOPS — cross-workspace shell consistency
    Pass 9 · shared navigation, hierarchy and interaction rhythm
    ============================================================ */
-body[data-domain] .container {
-  width: min(100% - 32px, 1440px);
-  margin-inline: auto;
-}
+
 body[data-domain] .app-toolbar {
   position: sticky;
   top: 0;
@@ -4588,9 +4523,7 @@ body[data-domain] .universe-home-link {
   font-weight: 700;
   text-decoration: none;
 }
-body[data-domain] .universe-home-link:hover {
-  color: var(--workspace-accent, var(--brand));
-}
+
 body[data-domain] .app-hero {
   position: relative;
   isolation: isolate;
@@ -4611,15 +4544,8 @@ body[data-domain] .app-hero::before {
 body[data-domain] .hero-copy {
   min-width: 0;
 }
-body[data-domain] .hero-description {
-  max-width: 66ch;
-  line-height: 1.75;
-}
-body[data-domain] .hero-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+
+
 body[data-domain] .hero-tags > span {
   min-height: 30px;
   display: inline-flex;
@@ -4745,10 +4671,7 @@ body[data-domain] .app-toolbar {
   gap: clamp(10px, 1.5vw, 18px);
   min-width: 0;
 }
-body[data-domain] .toolbar-brand {
-  flex: 0 0 auto;
-  min-width: max-content;
-}
+
 body[data-domain] .brand-wordmark {
   line-height: 1.05;
 }
@@ -5367,10 +5290,7 @@ body[data-domain] .section-nav a .nav-number {
   font-size: 9px;
   font-variant-numeric: tabular-nums;
 }
-body[data-domain] .section-nav a[aria-current="page"] .nav-number {
-  background: var(--workspace-accent, var(--brand));
-  color: #101510;
-}
+
 body[data-domain] .skip-link {
   z-index: 1000;
 }
@@ -6475,16 +6395,9 @@ body[data-domain] .app-toolbar {
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   box-shadow: 0 8px 24px rgb(0 0 0 / .12);
 }
-body[data-domain] .toolbar-brand {
-  flex: 0 0 auto;
-  min-width: 0;
-}
-body[data-domain] .brand-wordmark strong {
-  letter-spacing: .12em;
-}
-body[data-domain] .brand-wordmark small {
-  letter-spacing: .16em;
-}
+
+
+
 body[data-domain] .toolbar-divider {
   flex: 0 0 1px;
   align-self: stretch;
@@ -6508,14 +6421,8 @@ body[data-domain] .section-nav a {
   line-height: 1.3;
   white-space: nowrap;
 }
-body[data-domain] .section-nav a:hover {
-  border-color: var(--border);
-  background: var(--surface-2);
-}
-body[data-domain] .section-nav a:focus-visible {
-  outline: 2px solid var(--workspace-accent, var(--brand));
-  outline-offset: 2px;
-}
+
+
 body[data-domain] .section-nav .nav-number {
   color: var(--workspace-accent, var(--muted));
   font-size: 10px;
@@ -6554,13 +6461,8 @@ body[data-domain] .hero-copy,
 body[data-domain] .hero-art {
   min-width: 0;
 }
-body[data-domain] .hero-description {
-  max-width: 62ch;
-  line-height: 1.7;
-}
-body[data-domain] .hero-tags {
-  gap: 8px;
-}
+
+
 body[data-domain] .hero-tags > span {
   min-height: 30px;
   display: inline-flex;
@@ -7370,19 +7272,8 @@ body[data-domain] #overviewCard .overview-metric strong {
   font-weight: 780;
   letter-spacing: -.045em;
 }
-body[data-domain] #overviewCard .overview-meter {
-  height: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--workspace-accent, var(--brand)) 12%, var(--surface-2));
-}
-body[data-domain] #overviewCard .overview-meter > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--workspace-accent, var(--brand));
-  transition: width .25s ease;
-}
+
+
 body[data-domain] #overviewCard .overview-lower {
   align-items: start;
 }
@@ -7531,21 +7422,13 @@ body[data-domain] #batchCard #createBatchButton {
   --ui-control: #141c18;
   --ui-shadow: 0 14px 34px rgba(0,0,0,.20);
 }
-body[data-domain] {
-  color-scheme: dark;
-  background: var(--ui-bg) !important;
-  color: var(--ui-text);
-}
-body[data-domain] .app-toolbar {
-  background: rgba(24,33,28,.96) !important;
-  border-color: var(--ui-line) !important;
-  box-shadow: 0 12px 32px rgba(0,0,0,.22) !important;
-}
+
+
 body[data-domain] .toolbar-brand,
 body[data-domain] .brand-wordmark,
 body[data-domain] .section-nav a,
 body[data-domain] .toolbar-status { color: var(--ui-text) !important; }
-body[data-domain] .brand-symbol { background: #26352c; color: var(--domain-accent); }
+
 body[data-domain] .toolbar-status { background: var(--ui-panel-raised); border: 1px solid var(--ui-line); }
 body[data-domain] .app-hero {
   background:
@@ -7555,9 +7438,8 @@ body[data-domain] .app-hero {
   box-shadow: var(--ui-shadow) !important;
   color: var(--ui-text) !important;
 }
-body[data-domain] .app-hero h1,
-body[data-domain] .app-hero h1 span { color: var(--ui-text) !important; }
-body[data-domain] .app-hero h1 span { color: var(--domain-accent) !important; }
+
+
 body[data-domain] .eyebrow,
 body[data-domain] .hero-description { color: var(--ui-muted) !important; }
 body[data-domain] .hero-tags span {
@@ -7648,14 +7530,9 @@ body[data-domain] .measurement-stamp,
 body[data-domain] .statistics-footnote,
 body[data-domain] .culture-timeline-date,
 body[data-domain] .culture-timeline-entry p { color: var(--ui-muted) !important; }
-body[data-domain] .statistics-table th { background: #26322b !important; color: var(--ui-muted) !important; }
+
 body[data-domain] .statistics-table td { color: var(--ui-text) !important; border-color: var(--ui-line) !important; }
-body[data-domain] .section-nav a:hover,
-body[data-domain] .section-nav a[aria-current="page"] {
-  background: color-mix(in srgb, var(--domain-accent) 13%, var(--ui-panel)) !important;
-  border-color: color-mix(in srgb, var(--domain-accent) 38%, var(--ui-line)) !important;
-  color: var(--domain-accent) !important;
-}
+
 body[data-domain] .overview-live,
 body[data-domain] .culture-catalog-count,
 body[data-domain] .shortcut-index,
@@ -7959,13 +7836,10 @@ body[data-domain] .guided-entry-step.is-ready {
   border-color: var(--domain-accent) !important;
   background: color-mix(in srgb, var(--domain-accent) 9%, var(--ui-panel)) !important;
 }
-body[data-domain] .app-toolbar {
-  background: rgba(22,30,25,.94) !important;
-  border-color: var(--ui-line) !important;
-}
+
 body[data-domain] .toolbar-brand,
 body[data-domain] .section-nav a { color: var(--ui-soft) !important; }
-body[data-domain] .toolbar-divider { background: var(--ui-line) !important; }
+
 body[data-domain] .toolbar-status {
   background: var(--ui-panel-raised) !important;
   border-color: var(--ui-line) !important;
@@ -8108,11 +7982,8 @@ body[data-domain] .bio-operation-form {
 }
 body[data-domain] .bio-operation-form > div,
 body[data-domain] .grid > div { min-width: 0; }
-body[data-domain] .card :is(input,select,textarea) {
-  min-height: 42px;
-  border-radius: 9px !important;
-}
-body[data-domain] .card textarea { min-height: 96px; }
+
+
 body[data-domain] .card :is(input,select,textarea):focus {
   border-color: var(--domain-accent) !important;
 }
@@ -8252,10 +8123,7 @@ body[data-domain] :is(.culture-catalog-row,.overview-shortcut,.quick-capture-til
 body[data-domain] :is(.culture-catalog-row,.overview-shortcut,.quick-capture-tile):hover {
   border-color: var(--workspace-accent) !important;
 }
-body[data-domain] .section-nav a[aria-current="page"] {
-  color: var(--workspace-accent) !important;
-  border-color: var(--workspace-accent) !important;
-}
+
 body[data-domain] :is(.success,.warning,.error) { border-style: solid !important; }
 @media (max-width: 760px) {
   body[data-domain] :is(.overview-metrics,.overview-lower,.culture-catalog-list,
@@ -8281,19 +8149,8 @@ body[data-domain] {
     radial-gradient(ellipse at 92% 36%, rgba(255,255,255,.025), transparent 30rem),
     var(--workspace-bg) !important;
 }
-body[data-domain]::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  opacity: .16;
-  background-image:
-    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0, rgba(255,255,255,.018) 1px, transparent 1px, transparent 4px),
-    repeating-linear-gradient(90deg, rgba(255,255,255,.012) 0, rgba(255,255,255,.012) 1px, transparent 1px, transparent 5px);
-  mask-image: linear-gradient(180deg, #000 0%, rgba(0,0,0,.45) 65%, transparent 100%);
-}
-body[data-domain] .container { max-width: 1160px; }
+
+
 
 /* Navigation: a compact instrument rail, not a generic website navbar. */
 body[data-domain] .app-toolbar {
@@ -8312,18 +8169,10 @@ body[data-domain] .app-toolbar {
   box-shadow: 0 12px 32px rgba(0,0,0,.22);
   backdrop-filter: blur(18px);
 }
-body[data-domain] .brand-symbol {
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border: 1px solid color-mix(in srgb, var(--workspace-accent) 35%, var(--workspace-border));
-  border-radius: 11px;
-  background: color-mix(in srgb, var(--workspace-accent) 10%, var(--workspace-panel-raised));
-}
-body[data-domain] .brand-wordmark strong { letter-spacing: .13em; font-size: 12px; }
-body[data-domain] .brand-wordmark small { letter-spacing: .19em; font-size: 9px; }
-body[data-domain] .section-nav { gap: 5px; }
+
+
+
+
 body[data-domain] .section-nav a {
   min-height: 38px;
   display: inline-flex;
@@ -8336,10 +8185,7 @@ body[data-domain] .section-nav a {
   font-size: 12px;
   transition: color .18s ease, background .18s ease, border-color .18s ease;
 }
-body[data-domain] .section-nav a:hover,
-body[data-domain] .section-nav a[aria-current="page"] {
-  background: color-mix(in srgb, var(--workspace-accent) 9%, var(--workspace-panel)) !important;
-}
+
 body[data-domain] .nav-number {
   color: var(--workspace-accent);
   font-size: 9px;
@@ -8352,18 +8198,10 @@ body[data-domain] .toolbar-status {
   font-size: 9px;
   letter-spacing: .13em;
 }
-body[data-domain] .status-pulse {
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--workspace-accent) 13%, transparent);
-}
+
 
 /* Domain hero: preserve the distinct material language of each workspace. */
-body[data-domain] .app-hero {
-  min-height: 248px;
-  margin: 0 0 24px;
-  border: 1px solid color-mix(in srgb, var(--workspace-accent) 32%, var(--workspace-border)) !important;
-  border-radius: 20px;
-  box-shadow: 0 20px 48px rgba(0,0,0,.24), inset 0 1px 0 rgba(255,255,255,.045);
-}
+
 body[data-domain] .app-hero::after {
   content: "";
   position: absolute;
@@ -8372,7 +8210,7 @@ body[data-domain] .app-hero::after {
   background: linear-gradient(110deg, transparent 35%, rgba(255,255,255,.035) 58%, transparent 78%);
 }
 body[data-domain] .app-hero h1 { letter-spacing: -.052em; }
-body[data-domain] .hero-art { opacity: .84; }
+
 body[data-domain="agronomy"] .app-hero {
   background:
     radial-gradient(circle at 78% 28%, rgba(180,244,119,.17), transparent 17rem),
@@ -8440,12 +8278,7 @@ body[data-domain] .section-kicker {
   font-size: 9px;
   letter-spacing: .17em;
 }
-body[data-domain] .entry-step-mark {
-  color: var(--workspace-accent) !important;
-  font-size: 10px;
-  font-weight: 800;
-  letter-spacing: .13em;
-}
+
 body[data-domain] .muted,
 body[data-domain] .hint { line-height: 1.65; }
 
@@ -8873,10 +8706,7 @@ body[data-domain] #message .info.error {
   border-color: color-mix(in srgb, #d97870 48%, var(--workspace-border)) !important;
   background: color-mix(in srgb, #702f2d 22%, var(--workspace-panel)) !important;
 }
-body[data-domain] #authCard {
-  max-width: 760px;
-  margin-inline: auto;
-}
+
 body[data-domain] #authCard > .muted {
   max-width: 58ch;
   margin: 8px 0 18px;
@@ -9540,44 +9370,15 @@ body[data-domain] #overviewCard {
     radial-gradient(ellipse at 92% 0%, color-mix(in srgb, var(--workspace-accent) 10%, transparent), transparent 28rem),
     var(--workspace-panel) !important;
 }
-body[data-domain] #overviewCard .overview-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 18px;
-  margin: 8px 0 22px;
-}
-body[data-domain] #overviewCard .overview-heading h2 {
-  margin: 0 0 8px;
-  font-size: clamp(21px, 2.2vw, 29px);
-  letter-spacing: -.035em;
-}
+
+
 body[data-domain] #overviewCard .overview-heading .muted {
   max-width: 690px;
   line-height: 1.65;
   font-size: 11px;
 }
-body[data-domain] #overviewCard .overview-live {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  padding: 7px 10px;
-  border: 1px solid color-mix(in srgb, var(--workspace-accent) 35%, var(--workspace-border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--workspace-accent) 8%, var(--workspace-panel-raised));
-  color: var(--workspace-text);
-  font-size: 10px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-body[data-domain] #overviewCard .overview-live > span {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--workspace-accent);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--workspace-accent) 14%, transparent);
-}
+
+
 body[data-domain] #overviewCard .overview-metrics {
   display: grid;
   grid-template-columns: repeat(3,minmax(0,1fr));
@@ -9592,13 +9393,7 @@ body[data-domain] #overviewCard .overview-metric {
     linear-gradient(145deg, color-mix(in srgb, var(--workspace-accent) 6%, transparent), transparent 70%),
     var(--workspace-panel-raised);
 }
-body[data-domain] #overviewCard .overview-metric-label {
-  color: var(--workspace-muted);
-  font-size: 10px;
-  font-weight: 750;
-  letter-spacing: .055em;
-  text-transform: uppercase;
-}
+
 body[data-domain] #overviewCard .overview-metric strong {
   display: block;
   margin: 8px 0 11px;
@@ -9607,18 +9402,8 @@ body[data-domain] #overviewCard .overview-metric strong {
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
-body[data-domain] #overviewCard .overview-meter {
-  height: 4px;
-  overflow: hidden;
-  border-radius: 99px;
-  background: color-mix(in srgb, var(--workspace-muted) 20%, transparent);
-}
-body[data-domain] #overviewCard .overview-meter > span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--workspace-accent);
-}
+
+
 body[data-domain] #overviewCard .overview-metric-note {
   display: block;
   margin-top: 8px;
@@ -9626,12 +9411,7 @@ body[data-domain] #overviewCard .overview-metric-note {
   font-size: 9px;
   line-height: 1.45;
 }
-body[data-domain] #overviewCard .overview-lower {
-  display: grid;
-  grid-template-columns: minmax(0,1.35fr) minmax(240px,.8fr);
-  gap: 12px;
-  margin-top: 13px;
-}
+
 body[data-domain] #overviewCard :is(.overview-activity,.overview-shortcuts) {
   min-width: 0;
   padding: 16px;
@@ -9688,32 +9468,17 @@ body[data-domain] #overviewCard .overview-shortcut + .overview-shortcut {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
-body[data-domain] #overviewCard .overview-shortcut:hover {
-  border-color: var(--workspace-border);
-  background: color-mix(in srgb, var(--workspace-accent) 8%, var(--workspace-panel));
-}
+
 body[data-domain] #overviewCard .shortcut-index {
   color: var(--workspace-accent);
   font-size: 10px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-body[data-domain] #overviewCard .overview-shortcut strong,
-body[data-domain] #overviewCard .overview-shortcut small { display: block; }
-body[data-domain] #overviewCard .overview-shortcut strong { font-size: 11px; }
-body[data-domain] #overviewCard .overview-shortcut small {
-  margin-top: 3px;
-  color: var(--workspace-muted);
-  font-size: 9px;
-}
-body[data-domain] #overviewCard .overview-footnote {
-  margin: 14px 0 0;
-  padding-top: 12px;
-  border-top: 1px solid var(--workspace-border);
-  color: var(--workspace-muted);
-  font-size: 9px;
-  line-height: 1.6;
-}
+
+
+
+
 body[data-domain] .bio-operation-panel,
 body[data-domain] .bio-lineage-panel { padding: clamp(15px,2vw,22px); }
 body[data-domain] .bio-operation-panel h4,
@@ -10032,7 +9797,7 @@ body[data-domain] #measurementCard .quick-capture {
     linear-gradient(135deg,color-mix(in srgb,var(--workspace-accent) 8%,transparent),transparent 62%),
     var(--workspace-panel-raised);
 }
-body[data-domain] #measurementCard > .grid { margin: 13px 0; }
+
 body[data-domain] #measurementCard > textarea,
 body[data-domain] #measurementCard > input { width: 100%; box-sizing: border-box; }
 body[data-domain] #measurementCard .observation-details {
@@ -10555,9 +10320,7 @@ body[data-domain] .section-nav a:focus-visible {
   background: color-mix(in srgb, var(--vui-accent) 7%, var(--workspace-panel)) !important;
   transform: translateY(-1px);
 }
-body[data-domain] .section-nav a .nav-number {
-  color: var(--vui-accent) !important;
-}
+
 
 /* Bento dashboard — clear hierarchy, restrained glow and stronger data legibility. */
 body[data-domain] #overviewCard .overview-metrics {
@@ -10631,10 +10394,7 @@ body[data-domain] #overviewCard .overview-meter {
   margin: auto 0 8px;
   background: color-mix(in srgb, var(--workspace-muted) 17%, var(--workspace-panel));
 }
-body[data-domain] #overviewCard .overview-meter > span {
-  background: linear-gradient(90deg, color-mix(in srgb, var(--vui-accent) 72%, white), var(--vui-accent));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--vui-accent) 34%, transparent);
-}
+
 body[data-domain] #overviewCard .overview-metric-note {
   position: relative;
   z-index: 1;
@@ -11086,7 +10846,7 @@ body[data-domain] .culture-timeline-entry strong { color:var(--workspace-text); 
 body[data-domain] .culture-timeline-entry p { margin:5px 0 0; color:var(--workspace-muted); font-size:11px; line-height:1.6; overflow-wrap:anywhere; }
 body[data-domain] .culture-timeline-entry .culture-catalog-action { flex:0 0 auto; }
 
-body[data-domain] #measurementCard>.grid { gap:12px; margin:13px 0; }
+
 body[data-domain] #measurementCard>label {
   display:block; margin:12px 0 6px; color:var(--workspace-muted); font-size:10px;
   font-weight:750; letter-spacing:.06em; text-transform:uppercase;
@@ -11796,7 +11556,7 @@ body[data-domain] #measurementCard .measurement-stamp {
 #measurementCard .quick-capture-tile small { display:block; margin-top:.2rem; color:var(--muted); font-size:.65rem; line-height:1.35; }
 #measurementCard .quick-capture-arrow { color:var(--muted); font-size:.8rem; }
 #measurementCard .quick-capture-tip { margin:.9rem 0 0; color:var(--muted); font-size:.7rem; line-height:1.5; }
-#measurementCard > .grid { gap:1rem; margin:.9rem 0; }
+
 #measurementCard > label { display:block; margin:.9rem 0 .4rem; font-size:.78rem; font-weight:650; }
 #measurementCard > .grid label { display:block; margin-bottom:.4rem; font-size:.78rem; font-weight:650; }
 #measurementCard input,
@@ -11821,7 +11581,7 @@ body[data-domain] #measurementCard .measurement-stamp {
   display:flex; align-items:center; justify-content:space-between; gap:1rem; margin:1.35rem 0 .8rem;
 }
 #measurementCard .measurement-history-heading h3 { margin:.25rem 0 0; font-size:1rem; }
-#measurementCard .measurement-history { display:grid; gap:.65rem; }
+
 #measurementCard .measurement-entry {
   grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:.55rem 1rem;
   padding:.95rem 1rem; border:1px solid var(--border); border-radius:12px;
@@ -13226,9 +12986,7 @@ body[data-domain] #measurementCard .quick-capture-tip {
   margin:12px 0 0; padding-top:10px; border-top:1px solid var(--workspace-border);
   color:var(--workspace-muted); font-size:.61rem; line-height:1.55;
 }
-body[data-domain] #measurementCard > .grid {
-  gap:12px; margin:12px 0;
-}
+
 body[data-domain] #measurementCard :is(label,.context-eyebrow) {
   color:var(--workspace-text); font-size:.67rem; font-weight:750;
 }
@@ -13619,34 +13377,19 @@ body[data-domain] .app-toolbar {
   color:var(--workspace-text);
 }
 body[data-domain] .toolbar-brand {color:var(--workspace-text)}
-body[data-domain] .brand-wordmark small {color:var(--workspace-muted)}
-body[data-domain] .toolbar-divider {background:var(--workspace-border)}
-body[data-domain] .section-nav {min-width:0; flex-wrap:wrap; gap:5px}
-body[data-domain] .section-nav a {
-  min-height:39px; padding:8px 10px; border:1px solid transparent;
-  border-radius:9px; color:var(--workspace-muted);
-  font-size:.68rem; font-weight:750; white-space:nowrap;
-}
-body[data-domain] .section-nav a:hover {
-  border-color:var(--workspace-border);
-  background:var(--workspace-panel-raised); color:var(--workspace-text);
-}
-body[data-domain] .section-nav a[aria-current="page"] {
-  border-color:color-mix(in srgb,var(--workspace-accent) 52%,var(--workspace-border));
-  background:color-mix(in srgb,var(--workspace-accent) 15%,var(--workspace-panel-raised));
-  color:var(--workspace-text);
-  box-shadow:inset 0 -2px 0 var(--workspace-accent);
-}
+
+
+
+
+
+
 body[data-domain] .section-nav .nav-number {color:var(--workspace-accent)}
 body[data-domain] .toolbar-status {
   flex:0 0 auto; border-color:var(--workspace-border);
   background:var(--workspace-control); color:var(--workspace-muted);
   font-size:.57rem; letter-spacing:.07em;
 }
-body[data-domain] .status-pulse {
-  background:var(--workspace-accent);
-  box-shadow:0 0 0 4px color-mix(in srgb,var(--workspace-accent) 16%,transparent);
-}
+
 body[data-domain] .overview-shortcuts {
   gap:9px; padding:clamp(13px,1.8vw,18px);
   border-color:var(--workspace-border);
@@ -13922,66 +13665,38 @@ body[data-domain="laboratory"] {
   --ui-accent-soft: #eaf1f7;
   --ui-accent-line: #c9d9e7;
 }
-body[data-domain] .app-toolbar {
-  border: 1px solid var(--ui-line);
-  border-radius: 15px;
-  background: rgba(255,255,255,.94);
-  box-shadow: 0 4px 16px rgba(22,39,27,.045);
-  backdrop-filter: blur(12px);
-}
+
 body[data-domain] .toolbar-brand { color: var(--ui-ink); }
-body[data-domain] .brand-symbol {
-  color: var(--ui-accent);
-  background: var(--ui-accent-soft);
-  border: 1px solid var(--ui-accent-line);
-}
-body[data-domain] .brand-wordmark strong { color: var(--ui-ink); letter-spacing: .11em; }
-body[data-domain] .brand-wordmark small,
-body[data-domain] .toolbar-status { color: var(--ui-muted); }
-body[data-domain] .status-pulse { background: var(--ui-accent); box-shadow: 0 0 0 4px var(--ui-accent-soft); }
+
+
+
+
 body[data-domain] .section-nav a {
   border: 1px solid transparent;
   border-radius: 9px;
   color: #455248;
   transition: background .16s ease, border-color .16s ease, color .16s ease;
 }
-body[data-domain] .section-nav a:hover,
-body[data-domain] .section-nav a[aria-current="page"] {
-  border-color: var(--ui-accent-line);
-  background: var(--ui-accent-soft);
-  color: var(--ui-accent-strong);
-}
+
 
 body[data-domain] .universe-home-link {
   color: var(--ui-accent-strong);
   text-decoration-color: var(--ui-accent-line);
 }
-body[data-domain] .app-hero {
-  border: 1px solid rgba(255,255,255,.08);
-  border-radius: 20px;
-  background:
-    radial-gradient(circle at 86% 18%, color-mix(in srgb,var(--ui-accent) 30%,transparent), transparent 18rem),
-    linear-gradient(125deg,#17211b 0%,#202b24 62%,#26342b 100%);
-  box-shadow: 0 14px 34px rgba(18,31,22,.13);
-}
+
 body[data-domain] .eyebrow { color: #d4dfd5; }
 body[data-domain] .eyebrow-dot { background: var(--ui-accent); box-shadow: 0 0 0 4px color-mix(in srgb,var(--ui-accent) 18%,transparent); }
 body[data-domain] .hero-copy h1 { color: #fbfcf9; letter-spacing: -.045em; }
 body[data-domain] .hero-copy h1 span { color: color-mix(in srgb,var(--ui-accent) 88%,#fff); }
-body[data-domain] .hero-description { color: #d0d9d1; max-width: 58ch; }
+
 body[data-domain] .hero-tags span {
   border: 1px solid rgba(255,255,255,.14);
   border-radius: 8px;
   background: rgba(255,255,255,.055);
   color: #e7eee8;
 }
-body[data-domain] .card {
-  border: 1px solid var(--ui-line);
-  border-radius: 16px;
-  background: var(--ui-panel);
-  box-shadow: var(--ui-shadow);
-}
-body[data-domain] .card h2 { color: var(--ui-ink); }
+
+
 body[data-domain] .card h2::before {
   background: linear-gradient(180deg,var(--ui-accent),var(--ui-accent-strong));
 }
@@ -14128,23 +13843,14 @@ body[data-domain] {
   --ui-line: var(--workspace-border);
   --ui-shadow: 0 10px 26px rgba(0,0,0,.14);
 }
-body[data-domain] .app-toolbar {
-  border-color: var(--workspace-border);
-  background: color-mix(in srgb,var(--workspace-panel) 94%,transparent);
-  box-shadow: 0 5px 18px rgba(0,0,0,.12);
-}
+
 body[data-domain] .brand-wordmark strong,
 body[data-domain] .toolbar-brand,
 body[data-domain] .toolbar-status { color: var(--workspace-text); }
-body[data-domain] .brand-wordmark small { color: var(--workspace-muted); }
-body[data-domain] .section-nav a { color: var(--workspace-muted); }
-body[data-domain] .section-nav a:hover,
-body[data-domain] .section-nav a[aria-current="page"] {
-  color: var(--workspace-text);
-  background: color-mix(in srgb,var(--workspace-accent) 13%,var(--workspace-panel));
-  border-color: color-mix(in srgb,var(--workspace-accent) 35%,var(--workspace-border));
-}
-body[data-domain] .universe-home-link { color: var(--workspace-accent); }
+
+
+
+
 body[data-domain] .card {
   color: var(--workspace-text);
   background: var(--workspace-panel) !important;
@@ -14429,21 +14135,15 @@ body[data-domain] .brand-symbol {
   background: var(--balabs-forest);
   border-color: var(--balabs-line);
 }
-body[data-domain] .brand-wordmark small,
-body[data-domain] .toolbar-status { color: var(--balabs-muted); }
+
 body[data-domain] .section-nav a {
   color: var(--balabs-mineral);
   border-color: transparent;
   background: transparent;
 }
-body[data-domain] .section-nav a:hover,
-body[data-domain] .section-nav a[aria-current="page"] {
-  color: var(--balabs-paper);
-  border-color: var(--balabs-line);
-  background: var(--balabs-forest);
-}
+
 body[data-domain] .nav-number { color: var(--ui-accent); }
-body[data-domain] .universe-home-link { color: var(--balabs-copper); }
+
 body[data-domain] .app-hero {
   border-color: var(--balabs-line);
   background:
@@ -14452,7 +14152,7 @@ body[data-domain] .app-hero {
 }
 body[data-domain] .hero-copy h1 { color: var(--balabs-paper); }
 body[data-domain] .hero-copy h1 span { color: var(--balabs-copper); }
-body[data-domain] .hero-description { color: var(--balabs-mineral); }
+
 body[data-domain] .hero-tags span {
   color: var(--balabs-mineral);
   border-color: var(--balabs-line);
@@ -14588,7 +14288,7 @@ body[data-domain] .stage.active {
   background: color-mix(in srgb,var(--workspace-panel-raised) 86%,var(--workspace-accent));
   box-shadow: inset 3px 0 var(--workspace-accent);
 }
-body[data-domain] .status-pulse { background: var(--workspace-accent); }
+
 body[data-domain] :is(.table-wrapper,.statistics-table-wrap) {
   border-color: var(--workspace-border);
   background: var(--workspace-panel);
@@ -14817,10 +14517,7 @@ body[data-domain] #cultureDetailPanel .culture-timeline-entry p {
 body[data-domain] #cultureDetailPanel .culture-timeline-entry .culture-catalog-action {
   white-space:nowrap;
 }
-body[data-domain] #measurementCard .measurement-history {
-  display:grid;
-  gap:8px;
-}
+
 body[data-domain] #measurementCard .measurement-entry {
   display:grid;
   grid-template-columns:minmax(0,1fr) minmax(105px,auto);
@@ -15571,13 +15268,8 @@ body[data-domain] #batchCard :is(input,select,textarea):focus-visible {
    CULTUREOPS INTERIOR REFINEMENT — PASS 76
    Measurement capture, qualitative observations and feedback
    ============================================================ */
-body[data-domain] #measurementCard {
-  gap:14px;
-}
-body[data-domain] #measurementCard > .muted {
-  max-width:78ch;
-  line-height:1.65;
-}
+
+
 body[data-domain] #measurementCard > .grid {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
@@ -15619,11 +15311,7 @@ body[data-domain] #measurementCard :is(input,select,textarea)::placeholder {
   color:var(--workspace-muted);
   opacity:.75;
 }
-body[data-domain] #measurementCard :is(input,select,textarea):focus-visible {
-  border-color:var(--workspace-accent);
-  outline:2px solid color-mix(in srgb,var(--workspace-accent) 35%,transparent);
-  outline-offset:1px;
-}
+
 body[data-domain] #measurementCard #saveMeasurementButton,
 body[data-domain] #measurementCard #saveObservationButton {
   justify-self:start;
@@ -15652,16 +15340,7 @@ body[data-domain] #measurementCard .measurement-history {
   min-width:0;
   gap:9px;
 }
-body[data-domain] #measurementCard .measurement-history > .muted {
-  margin:0;
-  padding:15px;
-  border:1px dashed var(--workspace-border);
-  border-radius:10px;
-  background:var(--workspace-panel);
-  color:var(--workspace-muted);
-  font-size:.68rem;
-  line-height:1.6;
-}
+
 body[data-domain] #measurementCard .measurement-entry {
   align-items:start;
   gap:8px 14px;
@@ -15998,9 +15677,7 @@ body[data-domain] #statisticsCard .statistics-footnote {
   font-size:.62rem;
   line-height:1.6;
 }
-body[data-domain] #overviewCard .overview-metrics {
-  gap:11px;
-}
+
 body[data-domain] #overviewCard .overview-metric {
   min-width:0;
   padding:clamp(13px,1.8vw,18px);
@@ -16017,33 +15694,14 @@ body[data-domain] #overviewCard .overview-metric strong {
   font-variant-numeric:tabular-nums;
   letter-spacing:-.04em;
 }
-body[data-domain] #overviewCard .overview-meter {
-  height:5px;
-  overflow:hidden;
-  border-radius:999px;
-  background:var(--workspace-border);
-}
+
 body[data-domain] #overviewCard .overview-meter span {
   height:100%;
   border-radius:inherit;
 }
-body[data-domain] #overviewCard .overview-metric-note {
-  color:var(--workspace-muted);
-  font-size:.61rem;
-  line-height:1.45;
-}
-body[data-domain] #overviewCard .overview-lower {
-  gap:13px;
-  margin-top:16px;
-}
-body[data-domain] #overviewCard .overview-activity,
-body[data-domain] #overviewCard .overview-shortcuts {
-  min-width:0;
-  padding:clamp(13px,1.8vw,18px);
-  border:1px solid var(--workspace-border);
-  border-radius:13px;
-  background:var(--workspace-panel);
-}
+
+
+
 body[data-domain] #overviewCard .overview-section-heading {
   color:var(--workspace-text);
   font-size:.78rem;
@@ -19018,16 +18676,8 @@ body[data-domain="laboratory"] {
   color-scheme:dark;
   background:var(--workspace-bg);
 }
-body[data-domain="agronomy"] {
-  --workspace-accent:#91b77e;
-  --workspace-accent-soft:#263a2d;
-  --workspace-accent-border:#587052;
-}
-body[data-domain="laboratory"] {
-  --workspace-accent:#78a9d2;
-  --workspace-accent-soft:#22374a;
-  --workspace-accent-border:#496b88;
-}
+
+
 body[data-domain="agronomy"] .app-toolbar,
 body[data-domain="laboratory"] .app-toolbar,
 body[data-domain="agronomy"] .card,
@@ -20258,13 +19908,8 @@ body[data-domain="mycology"] :focus-visible {
 
 /* Shared workstation frame: clear hierarchy between navigation,
    domain identity, module surfaces and operational controls. */
-body[data-domain] {
-  background:var(--workspace-bg,#111b1d) !important;
-  color:var(--workspace-text,#e7eee7) !important;
-}
-body[data-domain] .container {
-  width:min(1440px,calc(100% - 36px));
-}
+
+
 body[data-domain] .app-toolbar {
   position:sticky;
   top:8px;
@@ -20293,12 +19938,7 @@ body[data-domain] .universe-home-link {
   font-size:.67rem;
   text-decoration:none;
 }
-body[data-domain] .app-hero {
-  min-height:230px;
-  margin:0 0 18px;
-  padding:clamp(22px,4vw,42px) !important;
-  border-radius:15px !important;
-}
+
 body[data-domain] .app-hero .hero-description {
   max-width:62ch;
   font-size:.82rem;
@@ -20358,10 +19998,7 @@ body[data-domain] .card :is(input,select,textarea) {
   font-size:.74rem;
   color-scheme:dark;
 }
-body[data-domain] .card textarea {
-  min-height:86px;
-  resize:vertical;
-}
+
 body[data-domain] .card :is(input,select,textarea):focus-visible,
 body[data-domain] .card button:focus-visible,
 body[data-domain] .section-nav a:focus-visible {
@@ -20378,10 +20015,7 @@ body[data-domain] .card button:not(.secondary-button):not(.small-button) {
   font-size:.69rem;
   font-weight:760;
 }
-body[data-domain] .card button:disabled {
-  opacity:.42;
-  cursor:not-allowed;
-}
+
 body[data-domain] .statistics-table-wrap,
 body[data-domain] .statistics-chart,
 body[data-domain] .quick-capture,
@@ -21340,11 +20974,7 @@ body[data-domain="agronomy"] { --accent:#9bb58f; }
 body[data-domain="mycology"] { --accent:#c18462; }
 body[data-domain="laboratory"] { --accent:#8baecb; }
 
-body[data-domain] .container {
-  width:min(100% - 40px,1440px) !important;
-  max-width:1440px !important;
-  margin-inline:auto !important;
-}
+
 body[data-domain] .app-toolbar,
 body[data-domain] .card {
   color:var(--text) !important;
@@ -21353,10 +20983,7 @@ body[data-domain] .card {
   border-radius:14px !important;
   box-shadow:0 10px 28px rgba(0,0,0,.16) !important;
 }
-body[data-domain] .app-toolbar {
-  min-height:62px;
-  padding:10px 16px !important;
-}
+
 body[data-domain] .app-hero {
   min-height:250px;
   display:grid;
@@ -21385,12 +21012,7 @@ body[data-domain] .app-hero h1 {
   font-weight:760 !important;
   letter-spacing:-.045em !important;
 }
-body[data-domain] .app-hero .eyebrow {
-  color:var(--accent) !important;
-  font-size:.65rem;
-  font-weight:800;
-  letter-spacing:.14em;
-}
+
 body[data-domain] .hero-art { color:var(--accent) !important; }
 body[data-domain] .hero-tags span {
   color:#e9eeea !important;
@@ -21431,17 +21053,9 @@ body[data-domain] .section-kicker {
   font-size:.63rem;
   letter-spacing:.13em;
 }
-body[data-domain] .section-kicker .kicker-line { background:var(--border-strong) !important; }
-body[data-domain] .section-nav a {
-  color:#cbd6d0 !important;
-  border:1px solid transparent !important;
-  border-radius:8px !important;
-}
-body[data-domain] .section-nav a[aria-current="page"] {
-  color:var(--accent) !important;
-  background:rgba(255,255,255,.055) !important;
-  border-color:var(--border-strong) !important;
-}
+
+
+
 body[data-domain] .universe-home-link {
   color:var(--muted) !important;
   background:transparent !important;
@@ -21491,7 +21105,7 @@ body[data-domain] .card button:hover,
 body[data-domain] .card .culture-catalog-action:hover {
   filter:brightness(1.08);
 }
-body[data-domain] .card button:disabled { opacity:.48; cursor:not-allowed; }
+
 body[data-domain] .guided-entry-step,
 body[data-domain] .assisted-entry-panel,
 body[data-domain] .batch-create-panel,
@@ -21555,10 +21169,7 @@ body[data-domain] .culture-catalog-action[data-culture-action="history"] {
   background:transparent !important;
   border-color:var(--border-strong) !important;
 }
-body[data-domain] .statistics-table th {
-  color:#e9eeea !important;
-  background:#293936 !important;
-}
+
 body[data-domain] .statistics-table td {
   color:#d4ded8 !important;
   border-color:var(--border) !important;
@@ -21699,8 +21310,7 @@ body[data-domain] .auth-card {
   border-color:var(--border) !important;
   box-shadow:0 10px 28px rgba(0,0,0,.2) !important;
 }
-body[data-domain] .app-toolbar,
-body[data-domain] .card { border-radius:14px !important; }
+
 body[data-domain] .app-hero {
   color:var(--paper) !important;
   background:
@@ -21736,11 +21346,7 @@ body[data-domain] :is(.section-nav a,.universe-home-link) {
   background:transparent !important;
   border-radius:8px !important;
 }
-body[data-domain] .section-nav a[aria-current="page"] {
-  color:var(--domain-accent) !important;
-  background:color-mix(in srgb,var(--domain-accent) 10%,var(--surface)) !important;
-  border-color:var(--border-strong) !important;
-}
+
 body[data-domain] :is(.guided-entry-step,.assisted-entry-panel,.assisted-entry-help,.batch-create-panel,.batch-compare-panel,.quick-capture,.culture-catalog,.culture-detail,.statistics-filters,.observation-details,.consent-panel,.consent-option,.bio-operation-panel,.bio-lineage-panel,#batchQc,#batchEvents,#batchMovementEntry) {
   color:var(--text) !important;
   background:var(--surface-2) !important;
@@ -22842,22 +22448,7 @@ html body[data-domain] #batchCard #batchList .batch-item:focus-visible {
 /* BA LABS CULTUREOPS — PASS 108: normalize inherited domain-specific interiors */
 /* The three workspaces share typography, surfaces, borders and component density.
    Domain identity is expressed only through --domain-accent. */
-html body[data-domain] {
-  --bg:#11191a !important;
-  --surface:#1b2525 !important;
-  --surface-2:#222f2e !important;
-  --surface-raised:#293735 !important;
-  --control-bg:#151f1e !important;
-  --border:#394846 !important;
-  --border-strong:#52645f !important;
-  --text:#e9eeea !important;
-  --muted:#aab8b1 !important;
-  --paper:#f2f1e9 !important;
-  color-scheme:dark !important;
-  color:var(--text) !important;
-  background:var(--bg) !important;
-  font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
-}
+
 html body[data-domain] .app-toolbar,
 html body[data-domain] .card,
 html body[data-domain] .panel,
@@ -22922,12 +22513,7 @@ html body[data-domain] .card :is(
 html body[data-domain] .card :is(.muted,.hint,.culture-catalog-meta,.batch-stat-label,.qc-code) {
   color:var(--muted) !important;
 }
-html body[data-domain] .card :is(input,select,textarea) {
-  color:var(--text) !important;
-  background:var(--control-bg) !important;
-  border:1px solid var(--border-strong) !important;
-  border-radius:9px !important;
-}
+
 html body[data-domain] .card :is(input,select,textarea)::placeholder {
   color:var(--muted) !important;
   opacity:1 !important;
@@ -23076,23 +22662,9 @@ html body[data-domain] .info {
 /* BA LABS CULTUREOPS — PASS 110
    Shared page composition: hero, cards and catalogue rows use one layout
    contract in all three workspaces. Domain accents remain token-driven. */
-html body[data-domain] .app-hero {
-  min-height:220px !important;
-  display:grid !important;
-  grid-template-columns:minmax(0,1.2fr) minmax(180px,.8fr) !important;
-  align-items:center !important;
-  gap:20px !important;
-  padding:clamp(22px,3vw,36px) !important;
-  border:1px solid var(--border) !important;
-  border-radius:14px !important;
-  background:linear-gradient(120deg,var(--hero-start),var(--hero-mid) 62%,var(--hero-end)) !important;
-  box-shadow:none !important;
-}
-html body[data-domain] .hero-copy { max-width:700px !important; }
-html body[data-domain] .hero-art {
-  min-height:160px !important;
-  opacity:.72 !important;
-}
+
+
+
 html body[data-domain] .card {
   display:flex !important;
   flex-direction:column !important;
@@ -23104,11 +22676,7 @@ html body[data-domain] .card {
   background:var(--surface) !important;
   box-shadow:0 8px 26px rgba(0,0,0,.12) !important;
 }
-html body[data-domain] .card > .section-kicker {
-  width:100%;
-  padding-bottom:10px;
-  border-bottom:1px solid var(--border);
-}
+
 html body[data-domain] :is(
   .culture-catalog-row,
   .culture-detail,
