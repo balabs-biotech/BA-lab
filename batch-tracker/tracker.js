@@ -5685,7 +5685,7 @@ async function loadStatistics() {
       if (cultureBatchesError) throw new Error("Chargement des lots liés à la culture impossible : " + cultureBatchesError.message);
       if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       const cultureBatchIds = (cultureBatches || []).map(batch => batch.id);
-      let cultureEventsQuery = supabaseClient.from("events").select("id")
+      const cultureEventsQuery = supabaseClient.from("events").select("id")
         .eq("organization_id", loadOrganizationId)
         .or("culture_id.eq." + cultureId + (cultureBatchIds.length ? ",batch_id.in.(" + cultureBatchIds.join(",") + ")" : ""));
       const {data: cultureEvents, error: cultureEventsError} = await cultureEventsQuery;
