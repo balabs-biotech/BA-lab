@@ -5732,6 +5732,7 @@ async function loadStatistics() {
   const plantCultureId = domain === "agronomy" ? selectedTargetId : "";
   const batchId = domain === "laboratory" ? document.getElementById("statisticsBatch").value : "";
   const period = document.getElementById("statisticsPeriod").value;
+  const periodDays = period === "all" ? null : Number(period);
   const status = document.getElementById("statisticsStatus");
   const chart = document.getElementById("statisticsChart");
   const summary = document.getElementById("statisticsSummary");
@@ -5747,6 +5748,10 @@ async function loadStatistics() {
   const validBatch = !batchId || (domain === "laboratory" && latestBatches.some(batch => String(batch.id) === String(batchId)));
   if (!validVariable || !validTarget || !validBatch) {
     status.textContent = "Filtre invalide ou périmé. Actualisez les filtres.";
+    return;
+  }
+  if (periodDays !== null && (!Number.isSafeInteger(periodDays) || periodDays <= 0 || periodDays > 3650)) {
+    status.textContent = "Période invalide. Sélectionnez une période proposée.";
     return;
   }
   const button = document.getElementById("loadStatisticsButton");
@@ -5823,7 +5828,7 @@ async function loadStatistics() {
         else noWorkspaceTargets = true;
       }
     }
-    if (period !== "all") { const since = new Date(); since.setDate(since.getDate() - Number(period)); query = query.gte("measured_at", since.toISOString()); }
+    if (periodDays !== null) { const since = new Date(); since.setDate(since.getDate() - periodDays); const sinceIso = since.toISOString(); query = query.gte("measured_at", sinceIso); }
     const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents ? {data:[],error:null} : await query;
     if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
     const {data,error} = queryResult; if (error) throw new Error(error.message);
