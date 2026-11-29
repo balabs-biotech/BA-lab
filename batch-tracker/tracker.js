@@ -5908,7 +5908,7 @@ async function loadStatistics() {
       const tableRows = document.createDocumentFragment();
       const appendCell = (tr, value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); };
       for (let index = rows.length - 1; index >= firstVisibleIndex; index--) {
-        const row = rows[index], culture = cultureById.get(row.culture_id), tr = document.createElement("tr");
+        const row = rows[index], culture = row.culture_id ? cultureById.get(String(row.culture_id)) : null, tr = document.createElement("tr");
         appendCell(tr, formatMeasurementDateTime(row, "Date inconnue"));
         appendCell(tr, culture?.code || (row.culture_id ? L.cultureLinked : L.noCulture));
         appendCell(tr, String(row.raw_value ?? "—"));
