@@ -609,6 +609,17 @@ async function claimBALabs(session) {
 }
 
 
+function readAuthCredentials(emailMessage, passwordMessage, minimumPasswordLength = 0) {
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+  if (!email) throw new Error(emailMessage);
+  if (!password) throw new Error(passwordMessage);
+  if (minimumPasswordLength && password.length < minimumPasswordLength) {
+    throw new Error("Le mot de passe doit comporter au moins 6 caractères.");
+  }
+  return { email, password };
+}
+
 /* ============================================================
    CONNEXION
    ============================================================ */
@@ -623,30 +634,7 @@ async function signIn() {
 
   try {
 
-    const email =
-      authEmail.value.trim();
-
-    const password =
-      authPassword.value;
-
-
-    if (!email) {
-
-      throw new Error(
-        "Entrez une adresse email."
-      );
-
-    }
-
-
-    if (!password) {
-
-      throw new Error(
-        "Entrez le mot de passe."
-      );
-
-    }
-
+    const { email, password } = readAuthCredentials("Entrez une adresse email.", "Entrez le mot de passe.");
 
     const {
       error
@@ -709,39 +697,7 @@ async function signUp() {
 
   try {
 
-    const email =
-      authEmail.value.trim();
-
-    const password =
-      authPassword.value;
-
-
-    if (!email) {
-
-      throw new Error(
-        "Entrez une adresse email."
-      );
-
-    }
-
-
-    if (!password) {
-
-      throw new Error(
-        "Entrez un mot de passe."
-      );
-
-    }
-
-
-    if (password.length < 6) {
-
-      throw new Error(
-        "Le mot de passe doit comporter au moins 6 caractères."
-      );
-
-    }
-
+    const { email, password } = readAuthCredentials("Entrez une adresse email.", "Entrez un mot de passe.", 6);
 
     const {
       data,
