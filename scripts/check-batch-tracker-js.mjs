@@ -800,3 +800,16 @@ if(cultureCatalogStart<0||cultureCatalogEnd<0||
 }
 console.log("✓ Culture catalog caches sorted type options per registry and avoids rebuilding unchanged filter DOM");
 
+if (!engine.includes("const cultureCatalogSearchCache = new WeakMap();") ||
+    !cultureCatalogCode.includes("cultureCatalogSearchCache.get(cultureOptions)") ||
+    !cultureCatalogCode.includes("cultureCatalogSearchCache.set(cultureOptions, searchIndex)") ||
+    !cultureCatalogCode.includes("String(culture.code || \\"\\").toLocaleLowerCase(\\"fr\\")") ||
+    !cultureCatalogCode.includes("String(culture.culture_type || \\"\\").toLocaleLowerCase(\\"fr\\")") ||
+    !cultureCatalogCode.includes("searchableFields[0].includes(query) || searchableFields[1].includes(query)") ||
+    cultureCatalogCode.includes("[culture.code, culture.culture_type].some(") ||
+    cultureCatalogCode.includes("cultureOptions.filter(culture =>")) {
+  throw new Error("Culture catalog search must reuse per-registry normalized fields and preserve separate code/type matching");
+}
+console.log("✓ Culture catalog search reuses normalized code/type fields and avoids per-keystroke normalization allocations");
+
+
