@@ -23,12 +23,11 @@
   const previousPage = shell.querySelector('[data-activity-page="prev"]');
   const nextPage = shell.querySelector('[data-activity-page="next"]');
   function collectEntries() {
-    return [...target.querySelectorAll(":scope > .culture-timeline-entry")].map((entry, index) => {
+    return [...target.querySelectorAll(":scope > .culture-timeline-entry")].map(entry => {
       const time = entry.querySelector("time");
       const heading = entry.querySelector("strong");
       const description = entry.querySelector("p");
       const dateLabel = time?.textContent?.trim() || "Date non renseignée";
-      const timestamp = time?.dateTime ? Date.parse(time.dateTime) : Date.parse(dateLabel);
       const title = heading?.textContent?.trim() || "Enregistrement";
       const detail = description?.textContent?.trim() || "";
       const combined = (title + " " + detail).toLowerCase();
@@ -37,7 +36,7 @@
         : combined.includes("lot") ? "batch"
         : combined.includes("opération") || combined.includes("operation") ? "operation"
         : "event";
-      return { index, title, detail, dateLabel, timestamp: Number.isFinite(timestamp) ? timestamp : null, kind };
+      return { title, detail, dateLabel, kind };
     });
   }
 
