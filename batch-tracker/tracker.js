@@ -5845,7 +5845,12 @@ async function loadStatistics() {
         else noWorkspaceTargets = true;
       }
     }
-    if (periodDays !== null) { const since = new Date(); since.setDate(since.getDate() - periodDays); const sinceIso = since.toISOString(); query = query.gte("measured_at", sinceIso); }
+    if (periodDays !== null) {
+      const periodEnd = new Date();
+      const periodStart = new Date(periodEnd);
+      periodStart.setDate(periodStart.getDate() - periodDays);
+      query = query.gte("measured_at", periodStart.toISOString()).lte("measured_at", periodEnd.toISOString());
+    }
     const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents ? {data:[],error:null} : await query;
     if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
     const {data,error} = queryResult; if (error) throw new Error(error.message);
