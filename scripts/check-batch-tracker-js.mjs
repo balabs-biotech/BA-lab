@@ -1186,3 +1186,35 @@ if (measurementHistoryDateStart < 0 || measurementHistoryDateEnd < 0 ||
 }
 console.log("✓ Batch comparison summaries and measurement history ignore invalid dates instead of displaying Invalid Date");
 
+
+
+const comparisonPagingStart = engine.indexOf("async function fetchAllComparisonPages(");
+const comparisonPagingEnd = engine.indexOf("function fetchComparisonRows(", comparisonPagingStart);
+const comparisonPaging = engine.slice(comparisonPagingStart, comparisonPagingEnd);
+if (comparisonPagingStart < 0 || comparisonPagingEnd < 0 ||
+    !comparisonPaging.includes("queryBuilder.range(from, from + pageSize - 1)") ||
+    !comparisonPaging.includes("if (page.length < pageSize) return { data: rows, error: null };") ||
+    !comparisonPaging.includes("from += pageSize")) {
+  throw new Error("Batch comparison must fetch every page rather than silently truncating at the first 1,000 rows");
+}
+const historyCapStart = engine.indexOf("async function loadWorkspaceHistoryRows(");
+const historyCapEnd = engine.indexOf("async function loadWorkspaceHistories()", historyCapStart);
+const historyCap = engine.slice(historyCapStart, historyCapEnd);
+const measurementHistoryCapStart = engine.indexOf("async function loadRecentMeasurements(");
+const measurementHistoryCapEnd = engine.indexOf("async function saveObservation()", measurementHistoryCapStart);
+const measurementHistoryCap = engine.slice(measurementHistoryCapStart, measurementHistoryCapEnd);
+if (!historyCap.includes("capped: rows.length === 1000") ||
+    !measurementHistoryCap.includes("const { rows, eventsById, capped } = history;") ||
+    !measurementHistoryCap.includes('cultureWorkflowText("measurementHistoryCapped")') ||
+    !measurementHistoryCap.includes("measurementHistory.appendChild(notice)")) {
+  throw new Error("Measurement history must disclose when its organization-wide 1,000-row source query may be truncated");
+}
+const statsCapStart = engine.indexOf("async function loadStatistics()");
+const statsCapEnd = engine.indexOf("\nasync function ", statsCapStart + 20);
+const statsCap = engine.slice(statsCapStart, statsCapEnd);
+if (!statsCap.includes("rows.length >= 1000 ? L.capped") ||
+    !statsCap.includes("query = supabaseClient.from(\"measurements\")") ||
+    !statsCap.includes(".limit(1000)")) {
+  throw new Error("Statistics must keep an explicit truncation warning at its 1,000-row cap");
+}
+console.log("✓ Measurement history and statistics disclose their 1,000-row limits; batch comparisons page through all results");
