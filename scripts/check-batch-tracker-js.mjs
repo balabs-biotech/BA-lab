@@ -975,7 +975,7 @@ const statisticsSortStart = engine.indexOf("async function loadStatistics()");
 const statisticsSortEnd = engine.indexOf("\\nfunction ", statisticsSortStart + 20);
 const statisticsSortCode = engine.slice(statisticsSortStart, statisticsSortEnd);
 if (!statisticsSortCode.includes("const rows = data || [];") ||
-    !statisticsSortCode.includes("rows.sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime());") ||
+    !statisticsSortCode.includes("rows.sort((a,b) => {") || !statisticsSortCode.includes("if (!Number.isFinite(aTimestamp)) return Number.isFinite(bTimestamp) ? -1 : 0;") ||
     statisticsSortCode.includes("(data || []).slice().sort(")) {
   throw new Error("Statistics rows must be sorted in their request-local array without cloning the full result set");
 }
@@ -985,8 +985,10 @@ const statisticsTimestampStart = engine.indexOf("async function loadStatistics()
 const statisticsTimestampEnd = engine.indexOf("\\nfunction ", statisticsTimestampStart + 20);
 const statisticsTimestampCode = engine.slice(statisticsTimestampStart, statisticsTimestampEnd);
 if (!statisticsTimestampCode.includes("const measurementTimestamps = new WeakMap();") ||
-    !statisticsTimestampCode.includes("for (const row of rows) measurementTimestamps.set(row, new Date(row.measured_at || 0).getTime());") ||
-    !statisticsTimestampCode.includes("rows.sort((a,b) => measurementTimestamps.get(a) - measurementTimestamps.get(b));") ||
+    !statisticsTimestampCode.includes("for (const row of rows) measurementTimestamps.set(row, row.measured_at ? Date.parse(row.measured_at) : NaN);") ||
+    !statisticsTimestampCode.includes("if (!Number.isFinite(aTimestamp)) return Number.isFinite(bTimestamp) ? -1 : 0;") ||
+    !statisticsTimestampCode.includes("if (!Number.isFinite(bTimestamp)) return 1;") ||
+    !statisticsTimestampCode.includes("return aTimestamp - bTimestamp;") ||
     statisticsTimestampCode.includes("rows.sort((a,b) => new Date(a.measured_at || 0).getTime()")) {
   throw new Error("Statistics sorting must parse each measurement timestamp once rather than constructing dates in every comparator call");
 }
@@ -996,7 +998,11 @@ const statisticsDateLabelHelper = 'const formatMeasurementDateTime = (row, fallb
 if (!statisticsTimestampCode.includes(statisticsDateLabelHelper) ||
     !statisticsTimestampCode.includes('const measurementDateTimeLabels = new WeakMap();') ||
     !statisticsTimestampCode.includes('preparedRow.plotDateTimeLabel = formatMeasurementDateTime(row, L.unknownDate);') ||
-    !statisticsTimestampCode.includes('if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) {') ||
+    !statisticsTimestampCode.includes('if (comparisonUnit && preparedRow.plotUnit === comparisonUnit && Number.isFinite(preparedRow.plotTimestamp)) {') ||
+    !statisticsTimestampCode.includes('const timestamp = measurementTimestamps.get(row);') ||
+    !statisticsTimestampCode.includes('if (!Number.isFinite(timestamp)) return fallback;') ||
+    !statisticsTimestampCode.includes('new Date(timestamp).toLocaleString("fr-FR")') ||
+    !statisticsTimestampCode.includes('Number.isFinite(plotted[0].plotTimestamp)') ||
     !statisticsTimestampCode.includes('plotTimestamp: measurementTimestamps.get(row)') ||
     !statisticsTimestampCode.includes('new Date(plotted[0].plotTimestamp).toLocaleDateString("fr-FR")') ||
     !statisticsTimestampCode.includes('title.textContent=row.plotDateTimeLabel+') ||
