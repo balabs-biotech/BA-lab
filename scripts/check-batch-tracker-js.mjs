@@ -971,6 +971,16 @@ if (!statisticsEventScopeCode.includes("const workspaceEventIdSet = new Set();")
 }
 console.log("✓ Statistics event IDs are deduplicated in a direct pass without nested temporary arrays");
 
+const statisticsSortStart = engine.indexOf("async function loadStatistics()");
+const statisticsSortEnd = engine.indexOf("\\nfunction ", statisticsSortStart + 20);
+const statisticsSortCode = engine.slice(statisticsSortStart, statisticsSortEnd);
+if (!statisticsSortCode.includes("const rows = data || [];") ||
+    !statisticsSortCode.includes("rows.sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime());") ||
+    statisticsSortCode.includes("(data || []).slice().sort(")) {
+  throw new Error("Statistics rows must be sorted in their request-local array without cloning the full result set");
+}
+console.log("✓ Statistics rows are sorted in place without a redundant full-array clone");
+
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
