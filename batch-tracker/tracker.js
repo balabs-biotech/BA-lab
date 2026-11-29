@@ -5768,7 +5768,20 @@ async function loadStatistics() {
       const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(plotted[0].measured_at?new Date(plotted[0].measured_at).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(plotted[plotted.length-1].measured_at?new Date(plotted[plotted.length-1].measured_at).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
     }
     if(!rows.length) tbody.innerHTML='<tr><td colspan="5">' + L.noRows + '</td></tr>';
-    else { rows.slice().reverse().slice(0,200).forEach(row=>{const tr=document.createElement("tr"),culture=cultureById.get(row.culture_id),cells=[row.measured_at?new Date(row.measured_at).toLocaleString("fr-FR"):"Date inconnue",culture?.code||(row.culture_id?L.cultureLinked:L.noCulture),String(row.raw_value??"—"),row.raw_unit_code||"Unité non renseignée",row.method||"—"];cells.forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});tbody.appendChild(tr);});if(rows.length>200){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=L.limited(rows.length);tr.appendChild(td);tbody.appendChild(tr);}}
+    else {
+      const firstVisibleIndex = Math.max(0, rows.length - 200);
+      for (let index = rows.length - 1; index >= firstVisibleIndex; index--) {
+        const row = rows[index], culture = cultureById.get(row.culture_id), tr = document.createElement("tr");
+        const appendCell = value => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); };
+        appendCell(row.measured_at ? new Date(row.measured_at).toLocaleString("fr-FR") : "Date inconnue");
+        appendCell(culture?.code || (row.culture_id ? L.cultureLinked : L.noCulture));
+        appendCell(String(row.raw_value ?? "—"));
+        appendCell(row.raw_unit_code || "Unité non renseignée");
+        appendCell(row.method || "—");
+        tbody.appendChild(tr);
+      }
+      if (rows.length > 200) { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 5; td.textContent = L.limited(rows.length); tr.appendChild(td); tbody.appendChild(tr); }
+    }
   } catch(error) { if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.innerHTML=""; tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
   finally { if (isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) { button.disabled=false; setButtonBusy(button, false); button.textContent=L.buttonAnalyze; } }
 }
