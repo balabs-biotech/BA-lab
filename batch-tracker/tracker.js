@@ -5593,6 +5593,7 @@ function renderCultureCatalog() {
     return;
   }
 
+  const fragment = document.createDocumentFragment();
   filtered.forEach(culture => {
     const row = document.createElement("article");
     row.className = "culture-catalog-row";
@@ -5646,8 +5647,9 @@ function renderCultureCatalog() {
 
     actions.append(observeAction, measureAction, detailAction);
     row.append(main, actions);
-    list.appendChild(row);
+    fragment.appendChild(row);
   });
+  list.appendChild(fragment);
 }
 
 function getStatisticsTranslations(language) {
