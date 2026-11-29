@@ -5569,8 +5569,8 @@ function renderCultureCatalog() {
 
   const query = search.value.trim().toLocaleLowerCase("fr");
   const selectedType = typeFilter.value;
-  let searchIndex = cultureCatalogSearchCache.get(cultureOptions);
-  if (!searchIndex) {
+  let searchIndex = query ? cultureCatalogSearchCache.get(cultureOptions) : null;
+  if (query && !searchIndex) {
     searchIndex = new Map();
     for (const culture of cultureOptions) {
       searchIndex.set(culture, [
@@ -5583,8 +5583,13 @@ function renderCultureCatalog() {
   const filtered = [];
   for (const culture of cultureOptions) {
     if (selectedType && culture.culture_type !== selectedType) continue;
-    const searchableFields = searchIndex.get(culture) || ["", ""];
-    if (searchableFields[0].includes(query) || searchableFields[1].includes(query)) {
+    if (!query) {
+      filtered.push(culture);
+      continue;
+    }
+    const searchableFields = searchIndex.get(culture);
+    if (searchableFields &&
+        (searchableFields[0].includes(query) || searchableFields[1].includes(query))) {
       filtered.push(culture);
     }
   }
