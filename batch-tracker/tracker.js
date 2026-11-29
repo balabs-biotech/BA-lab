@@ -5903,15 +5903,19 @@ async function saveBiologicalOperation(event) {
 let cultureDetailRequestId = 0;
 
 async function fetchCultureDetailRows(table, columns, timestamp, organizationId, cultureId, relatedField, relatedIds, errorLabel) {
-  const baseQuery = () => supabaseClient.from(table).select(columns)
-    .eq("organization_id", organizationId)
-    .order(timestamp, { ascending: false }).limit(100);
-  const queries = [baseQuery().eq("culture_id", cultureId)];
-  if (relatedIds.length) queries.push(baseQuery().in(relatedField, relatedIds));
-  const results = await Promise.all(queries);
-  const failed = results.find(result => result.error);
-  if (failed) throw new Error(errorLabel + ": " + failed.error.message);
-  return [...new Map(results.flatMap(result => result.data || []).map(row => [row.id, row])).values()];
+  let query = supabaseClient.from(table).select(columns)
+    .eq("organization_id", organizationId);
+  if (relatedIds.length) {
+    const relatedFilter = relatedIds.join(",");
+    query = query.or(`culture_id.eq.${cultureId},${relatedField}.in.(${relatedFilter})`)
+      .order(timestamp, { ascending: false }).limit(200);
+  } else {
+    query = query.eq("culture_id", cultureId)
+      .order(timestamp, { ascending: false }).limit(100);
+  }
+  const { data, error } = await query;
+  if (error) throw new Error(errorLabel + ": " + error.message);
+  return [...new Map((data || []).map(row => [row.id, row])).values()];
 }
 
 async function loadCultureDetail(cultureId) {
