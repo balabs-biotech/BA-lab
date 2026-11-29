@@ -1165,3 +1165,24 @@ if (!demoChartCode.includes('let demoPointCoordinates="";') ||
   throw new Error("Illustrative chart coordinates must be assembled directly without a mapped temporary array");
 }
 console.log("✓ Illustrative chart coordinates are assembled without a mapped temporary array");
+
+const batchDateSummaryStart = engine.indexOf("const latestMeasurementTimestamp = linkedRows.reduce(");
+const batchDateSummaryEnd = engine.indexOf("const values = [", batchDateSummaryStart);
+const batchDateSummary = engine.slice(batchDateSummaryStart, batchDateSummaryEnd);
+if (batchDateSummaryStart < 0 || batchDateSummaryEnd < 0 ||
+    !batchDateSummary.includes("Date.parse(row.measured_at)") ||
+    !batchDateSummary.includes("Number.isFinite(timestamp)") ||
+    !batchDateSummary.includes("new Date(latestMeasurementTimestamp)")) {
+  throw new Error("Batch comparison summary must ignore invalid measurement timestamps when finding the latest date");
+}
+const measurementHistoryDateStart = engine.indexOf('const timestamp = row.measured_at ? Date.parse(row.measured_at) : NaN;', engine.indexOf("async function loadRecentMeasurements()"));
+const measurementHistoryDateEnd = engine.indexOf("const note =", measurementHistoryDateStart);
+const measurementHistoryDate = engine.slice(measurementHistoryDateStart, measurementHistoryDateEnd);
+if (measurementHistoryDateStart < 0 || measurementHistoryDateEnd < 0 ||
+    !measurementHistoryDate.includes("Number.isFinite(timestamp)") ||
+    !measurementHistoryDate.includes('"Date inconnue"') ||
+    measurementHistoryDate.includes("new Date(row.measured_at).toLocaleString()")) {
+  throw new Error("Measurement history must render missing and invalid timestamps consistently as unknown");
+}
+console.log("✓ Batch comparison summaries and measurement history ignore invalid dates instead of displaying Invalid Date");
+
