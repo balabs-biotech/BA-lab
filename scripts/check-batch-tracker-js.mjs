@@ -26,6 +26,14 @@ const measurementHistoryEnd=engine.indexOf("async function saveObservation()",me
 const observationHistoryStart=engine.indexOf("async function loadRecentObservations()");
 const observationHistoryEnd=engine.indexOf("\\nfunction ",observationHistoryStart);
 const historyRenderers=engine.slice(measurementHistoryStart,measurementHistoryEnd)+engine.slice(observationHistoryStart,observationHistoryEnd);
+const cultureOptionsStart=engine.indexOf("async function loadCultureOptions()");
+const cultureOptionsEnd=engine.indexOf("/* ============================================================\\n   BATCHS EXISTANTS",cultureOptionsStart);
+const cultureOptionsCode=engine.slice(cultureOptionsStart,cultureOptionsEnd);
+if(!cultureOptionsCode.includes("batchCultureSelect.replaceChildren(")||
+   !cultureOptionsCode.includes("new Option(")||
+   !cultureOptionsCode.includes("Aucune culture disponible")||
+   !cultureOptionsCode.includes("culture.code} — ${culture.culture_type || \"culture\"}")||
+   cultureOptionsCode.includes("for (\\n    const culture of cultureOptions"))throw new Error("Culture select must use compact, text-safe option rendering and preserve its empty state");
 if(!historyTargetHelper.includes("plantCultureOptions.find")||!historyTargetHelper.includes("latestBatches.find")||!historyTargetHelper.includes("cultureOptions.find")||
    historyRenderers.split("formatHistoryTarget(row, eventsById)").length-1!==2)throw new Error("Measurement and observation histories must share the same target formatter and preserve plant, batch and culture links");
 
