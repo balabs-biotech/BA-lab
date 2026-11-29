@@ -958,6 +958,19 @@ if (!engine.includes("function getCultureCatalogIndex()") ||
 console.log("✓ Statistics rendering reuses the registry-scoped culture index");
 
 
+const statisticsEventScopeStart = engine.indexOf("async function loadStatistics()");
+const statisticsEventScopeEnd = engine.indexOf("\\nfunction ", statisticsEventScopeStart + 20);
+const statisticsEventScopeCode = engine.slice(statisticsEventScopeStart, statisticsEventScopeEnd);
+if (!statisticsEventScopeCode.includes("const workspaceEventIdSet = new Set();") ||
+    !statisticsEventScopeCode.includes("for (const result of eventResults)") ||
+    !statisticsEventScopeCode.includes("for (const event of result.data || []) workspaceEventIdSet.add(event.id);") ||
+    !statisticsEventScopeCode.includes("const workspaceEventIds = [...workspaceEventIdSet];") ||
+    statisticsEventScopeCode.includes("eventResults.flatMap(") ||
+    statisticsEventScopeCode.includes("(result.data || []).map(event => event.id)")) {
+  throw new Error("Statistics event scope must deduplicate IDs in a direct pass without flatMap/map intermediate arrays");
+}
+console.log("✓ Statistics event IDs are deduplicated in a direct pass without nested temporary arrays");
+
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
