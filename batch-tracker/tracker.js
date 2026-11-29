@@ -2342,7 +2342,6 @@ async function loadCultureOptions() {
   }
 
   const requestedDomain = document.body.dataset.domain;
-  const requestedOrganizationId = organizationId;
   const data = await loadOrganizationRowsInPages(
     "cultures",
     "id, code, culture_type, material_id, started_at, metadata",
@@ -2352,7 +2351,6 @@ async function loadCultureOptions() {
   // A slower response from a workspace we already left must not replace
   // the current workspace's culture registry.
   if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-      requestedOrganizationId !== organizationId ||
       requestedDomain !== document.body.dataset.domain) return;
 
   const activeDomain = requestedDomain;
@@ -2438,7 +2436,6 @@ async function loadLatestBatches() {
   }
 
   const requestedDomain = document.body.dataset.domain;
-  const requestedOrganizationId = organizationId;
   const requestedCultures = cultureOptions.slice();
   const data = await loadOrganizationRowsInPages(
     "batches",
@@ -2448,7 +2445,6 @@ async function loadLatestBatches() {
 
   // Discard late responses after a workspace or organization change.
   if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-      requestedOrganizationId !== organizationId ||
       requestedDomain !== document.body.dataset.domain) return;
 
   // A batch belongs to the workspace of its source culture. The schema
@@ -6807,7 +6803,6 @@ async function loadPlantCultures() {
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
   if (!loadOrganizationId) return;
-  const requestedOrganizationId = organizationId;
   const requestedDomain = document.body.dataset.domain;
   const status = document.getElementById("plantCultureStatus");
   try {
@@ -6817,8 +6812,7 @@ async function loadPlantCultures() {
       "Chargement du registre végétal impossible"
     );
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-        requestedOrganizationId !== organizationId ||
-        requestedDomain !== document.body.dataset.domain ||
+          requestedDomain !== document.body.dataset.domain ||
         requestedDomain !== "agronomy") return;
     renderPlantCultureList(data || []);
     plantCultureOptions = data || [];
@@ -6827,8 +6821,7 @@ async function loadPlantCultures() {
     if (status) status.textContent = "Registre végétal chargé depuis Supabase.";
   } catch (error) {
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-        requestedOrganizationId !== organizationId ||
-        requestedDomain !== document.body.dataset.domain ||
+          requestedDomain !== document.body.dataset.domain ||
         requestedDomain !== "agronomy") return;
     console.error("Chargement du registre végétal impossible :", error);
     initializationWarnings.push("registre végétal");
