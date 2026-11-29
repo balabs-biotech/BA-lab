@@ -7,7 +7,6 @@
   const host = document.getElementById("workspace-root") || document.body;
   let pixi = null, app = null, scheduled = 0, renderRevision = 0;
 
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const panel = document.createElement("section");
   panel.className = "greentech-climate-signature";
   panel.setAttribute("aria-label", "Synthèse visuelle des séries météo historiques");
