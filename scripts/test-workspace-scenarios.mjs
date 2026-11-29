@@ -188,6 +188,11 @@ console.log("✓ Scenario histories: plant, mycology and lab records stay within
 assert.match(engine, /async function loadOrganizationRowsInPages\(/);
 assert.match(engine, /\.range\(offset, offset \+ pageSize - 1\)/);
 assert.match(engine, /requestedOrganizationId !== organizationId/);
+const revisionGuardStart = engine.indexOf("function isCurrentWorkspaceRevision(");
+const revisionGuardEnd = engine.indexOf("\nfunction clearAuthenticatedWorkspaceState", revisionGuardStart);
+assert.ok(revisionGuardStart >= 0 && revisionGuardEnd > revisionGuardStart, "workspace revision guard must exist");
+assert.match(engine.slice(revisionGuardStart, revisionGuardEnd), /organizationId === expectedOrganizationId/,
+  "workspace revision guard must validate tenant identity as well as auth revision");
 assert.match(engine, /const visibleCultureIds = new Set\(requestedCultures\.map\(culture => culture\.id\)\)/);
 assert.match(engine, /requestedDomain !== document\.body\.dataset\.domain/);
 console.log("✓ Culture, batch and plant registries paginate and discard stale workspace responses");
