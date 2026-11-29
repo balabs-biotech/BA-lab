@@ -4913,22 +4913,29 @@ function replaceSelectOptions(select, items, placeholderText, getValue, getLabel
 
 async function loadMeasurementReferences() {
   const loadRevision = authStateRevision;
+  const loadDomain = document.body.dataset.domain || "mycology";
+  const isCurrent = () => loadRevision === authStateRevision &&
+    loadDomain === (document.body.dataset.domain || "mycology");
   const variableResultPromise = measurementVariablesLoaded
     ? Promise.resolve({ data: measurementVariables, error: null })
-    : supabaseClient.from("variables")
-      .select("code, label, dimension, canonical_unit_code, description")
-      .order("label");
+    : fetchAllComparisonPages(
+        supabaseClient.from("variables")
+          .select("code, label, dimension, canonical_unit_code, description")
+          .order("label", { ascending: true }).order("code", { ascending: true })
+      );
   const unitResultPromise = quantityUnitOptionsLoaded
     ? Promise.resolve({ data: quantityUnitOptions, error: null })
-    : supabaseClient.from("units")
-      .select("code, label, dimension")
-      .order("code");
+    : fetchAllComparisonPages(
+        supabaseClient.from("units")
+          .select("code, label, dimension")
+          .order("code", { ascending: true })
+      );
   const [variableResult, unitResult] = await Promise.all([
     variableResultPromise,
     unitResultPromise
   ]);
 
-  if (loadRevision !== authStateRevision) return;
+  if (!isCurrent()) return;
   if (variableResult.error) {
     throw new Error(`Chargement des paramètres de mesure impossible : ${variableResult.error.message}`);
   }
@@ -4940,7 +4947,7 @@ async function loadMeasurementReferences() {
   measurementVariablesLoaded = true;
   measurementUnits = unitResult.data || [];
 
-  const visibleVariables = workspaceMeasurementVariables(measurementVariables, document.body.dataset.domain || "mycology");
+  const visibleVariables = workspaceMeasurementVariables(measurementVariables, loadDomain);
   replaceSelectOptions(
     measurementVariableSelect,
     visibleVariables,
@@ -4961,7 +4968,6 @@ async function loadMeasurementReferences() {
   updateMeasurementUnits();
   renderStatisticsFilters();
 }
-
 function renderMeasurementTargets() {
   if (!measurementTargetSelect) return;
   const previous = measurementTargetSelect.value;
@@ -5285,7 +5291,7 @@ function formatHistoryTarget(row, eventsById, indexes = null) {
 async function loadWorkspaceHistoryRows(table, columns, timestamp, organizationId, isCurrent, loadError, eventWarning) {
   const { data, error } = await supabaseClient.from(table).select(columns)
     .eq("organization_id", organizationId)
-    .order(timestamp, { ascending: false }).limit(1000);
+    .order(timestamp, { ascending: false }).order("id", { ascending: true }).limit(1000);
   if (!isCurrent()) return null;
   if (error) throw new Error(loadError + error.message);
   const rows = data || [];
