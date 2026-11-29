@@ -115,6 +115,20 @@ new vm.Script(lineageVisual,{filename:"batch-tracker/mycology-lineage-visuals.js
 new vm.Script(activityVisual,{filename:"batch-tracker/mycology-activity-timeline.js"});
 console.log("✓ Mycology lineage and activity visuals skip unchanged data snapshots while retaining selection identity and timeline pagination");
 
+for (const [source, token, label] of [
+  [lineageVisual, "renderToken", "lineage graph"],
+  [activityVisual, "revision", "activity timeline"]
+]) {
+  const catchStart = source.lastIndexOf("} catch (error) {");
+  const catchEnd = source.indexOf("\\n    }", catchStart);
+  const catchBlock = source.slice(catchStart, catchEnd < 0 ? undefined : catchEnd);
+  if (catchStart < 0 || !catchBlock.includes("if (token !== " + token + ")") ||
+      !catchBlock.includes("pendingApp.destroy(true, true)") || !catchBlock.includes("return;")) {
+    throw new Error(label + " must discard stale render failures and dispose of any pending PixiJS application");
+  }
+}
+console.log("✓ Stale PixiJS failures cannot replace a newer culture selection or leak a pending application");
+
 
 
 
