@@ -720,3 +720,19 @@ if (!statisticsCode.includes("const firstVisibleIndex = Math.max(0, rows.length 
 }
 console.log("✓ Statistics table renders the newest 200 rows in descending order without temporary row/cell arrays");
 
+const dataChartStart=statisticsCode.indexOf("let min=Infinity,max=-Infinity;");
+const dataChartEnd=statisticsCode.indexOf("const xl=document.createElementNS",dataChartStart);
+const dataChart=statisticsCode.slice(dataChartStart,dataChartEnd);
+if(dataChartStart<0||dataChartEnd<0||
+   !dataChart.includes("for (const row of plotted)")||
+   !dataChart.includes("let pointCoordinates=\"\";")||
+   !dataChart.includes("pointCoordinates+=(i?\" \" : \"\")")||
+   !dataChart.includes("for(let i=0;i<plotted.length;i++)")||
+   dataChart.includes("plotted.map(row=>row.plotValue)")||
+   dataChart.includes("plotted.map((row,i)=>")||
+   dataChart.includes("plotted.forEach(")) {
+  throw new Error("Data SVG rendering must compute bounds and points without intermediate value/coordinate arrays");
+}
+console.log("✓ Data SVG computes bounds and polyline coordinates without intermediate arrays");
+
+
