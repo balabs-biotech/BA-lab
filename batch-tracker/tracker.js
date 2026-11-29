@@ -6071,9 +6071,10 @@ async function loadCultureDetail(cultureId) {
       if (!observationsByEvent.has(row.event_id)) observationsByEvent.set(row.event_id, []);
       observationsByEvent.get(row.event_id).push(row);
     }
-    const variableLabel = code => measurementVariables.find(item => item.code === code)?.label || code || "Donnée";
+    const variableLabelsByCode = new Map(measurementVariables.map(item => [item.code, item.label]));
+    const variableLabel = code => variableLabelsByCode.get(code) || code || "Donnée";
     const entries = [];
-    const eventIdSet = new Set(events.map(event => event.id));
+    const eventIdSet = new Set(linkedEventIds);
     for (const event of events) {
       const linkedMeasurements = measurementsByEvent.get(event.id) || [];
       const linkedObservations = observationsByEvent.get(event.id) || [];
