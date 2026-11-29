@@ -5960,7 +5960,7 @@ async function loadStatistics() {
     const excluded = numericValueCount - plotted.length;
     const addSummary = (label,value) => { const item=document.createElement("div"); item.className="statistics-summary-item"; const name=document.createElement("span"); name.textContent=label; const number=document.createElement("strong"); number.textContent=value; item.append(name,number); summary.appendChild(item); };
     addSummary(L.loadedMeasurements,String(rows.length)); addSummary(L.numericValues,String(numericValueCount)); addSummary(L.comparableValues,String(plotted.length));
-    status.textContent = rows.length >= 1000 ? L.capped : rows.length ? (excluded ? L.excluded(excluded) : "") + L.loaded : L.empty;
+    status.textContent = rows.length ? (excluded ? L.excluded(excluded) : "") + L.loaded : L.empty;
     chart.innerHTML = "";
     if (plotted.length < 2) {
       const demoSets = {
