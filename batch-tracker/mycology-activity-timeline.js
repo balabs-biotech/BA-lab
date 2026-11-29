@@ -21,8 +21,6 @@
   const pageLabel = shell.querySelector("[data-activity-page-label]");
   const previousPage = shell.querySelector('[data-activity-page="prev"]');
   const nextPage = shell.querySelector('[data-activity-page="next"]');
-  let resizeObserver = null;
-
   function collectEntries() {
     return [...target.querySelectorAll(":scope > .culture-timeline-entry")].map((entry, index) => {
       const time = entry.querySelector("time");
@@ -179,12 +177,9 @@
     if (records.some(record => record.target !== shell && !shell.contains(record.target))) schedule();
   });
   observer.observe(target, { childList: true, subtree: true });
-  resizeObserver = new ResizeObserver(schedule);
-  resizeObserver.observe(target);
   schedule();
   window.addEventListener("pagehide", () => {
     observer.disconnect();
-    resizeObserver?.disconnect();
     if (app) app.destroy(true, true);
     app = null;
   }, { once: true });
