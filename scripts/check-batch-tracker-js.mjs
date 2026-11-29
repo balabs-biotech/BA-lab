@@ -992,6 +992,19 @@ if (!statisticsTimestampCode.includes("const measurementTimestamps = new WeakMap
 }
 console.log("✓ Statistics sorting caches each measurement timestamp before comparison");
 
+const statisticsDateLabelHelper = 'const formatMeasurementDateTime = (row, fallback) => {';
+if (!statisticsTimestampCode.includes(statisticsDateLabelHelper) ||
+    !statisticsTimestampCode.includes('const measurementDateTimeLabels = new WeakMap();') ||
+    !statisticsTimestampCode.includes('plotDateTimeLabel: formatMeasurementDateTime(row, L.unknownDate)') ||
+    !statisticsTimestampCode.includes('title.textContent=row.plotDateTimeLabel+') ||
+    !statisticsTimestampCode.includes('appendCell(formatMeasurementDateTime(row, "Date inconnue"));') ||
+    statisticsTimestampCode.includes('new Date(row.measured_at).toLocaleString("fr-FR")') && !statisticsTimestampCode.includes('measurementDateTimeLabels.set(row, new Date(row.measured_at).toLocaleString("fr-FR"))')) {
+  throw new Error("Statistics date labels must share a lazy WeakMap cache between SVG tooltips and table rows");
+}
+console.log("✓ Statistics date labels share a lazy per-row cache between chart and table");
+
+
+
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
