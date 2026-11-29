@@ -5919,7 +5919,7 @@ async function loadStatistics() {
       }
     }
     const rows = [...measurementRowsById.values()];
-    // Supabase returns a request-local array; sort it in place instead of cloning up to 1,000 rows.
+    // Merge results from chunked scope queries, then sort the request-local array in place.
     const measurementTimestamps = new WeakMap();
     for (const row of rows) measurementTimestamps.set(row, row.measured_at ? Date.parse(row.measured_at) : NaN);
     rows.sort((a,b) => {
