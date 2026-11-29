@@ -2943,14 +2943,15 @@ async function loadBatch(
       .eq("organization_id", loadOrganizationId)
       .eq("batch_id", batchId)
       .order("check_code"),
-    supabaseClient
-      .from("events")
-      .select("id,event_type,occurred_at,payload,location_id,environment_id")
-      .eq("organization_id", loadOrganizationId)
-      .eq("batch_id", batchId)
-      .order("occurred_at", { ascending: false })
-      .limit(50)
-      .then(result => result, error => ({ data: null, error }))
+    fetchAllComparisonPages(
+      supabaseClient
+        .from("events")
+        .select("id,event_type,occurred_at,payload,location_id,environment_id")
+        .eq("organization_id", loadOrganizationId)
+        .eq("batch_id", batchId)
+        .order("occurred_at", { ascending: false })
+        .order("id", { ascending: true })
+    ).then(result => result, error => ({ data: null, error }))
   ]);
 
   if (requestId !== batchDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
