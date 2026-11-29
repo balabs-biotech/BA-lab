@@ -105,6 +105,7 @@ let initializationWarnings = [];
 let measurementVariables = [];
 let measurementUnits = [];
 let quantityUnitOptions = [];
+let quantityUnitOptionsLoaded = false;
 let batchLocationOptions = [];
 let batchEnvironmentOptions = [];
 let recentObservations = [];
@@ -136,6 +137,7 @@ function clearAuthenticatedWorkspaceState() {
   measurementVariables = [];
   measurementUnits = [];
   quantityUnitOptions = [];
+  quantityUnitOptionsLoaded = false;
   batchLocationOptions = [];
   batchEnvironmentOptions = [];
   recentObservations = [];
@@ -809,6 +811,8 @@ async function signOut() {
   latestBatches = [];
   selectedBatchId = null;
   selectedBatch = null;
+  quantityUnitOptions = [];
+  quantityUnitOptionsLoaded = false;
   if (harvestQuantityInput) harvestQuantityInput.value = "";
   if (harvestUnitInput) harvestUnitInput.value = "";
   if (harvestNoteInput) harvestNoteInput.value = "";
@@ -4692,6 +4696,7 @@ async function loadQuantityUnitOptions() {
     if (error) throw error;
 
     quantityUnitOptions = data || [];
+    quantityUnitOptionsLoaded = true;
     for (const select of selects) {
       for (const unit of quantityUnitOptions) {
         const option = document.createElement("option");
@@ -4716,6 +4721,7 @@ async function loadQuantityUnitOptions() {
     console.error("Référentiel des unités indisponible :", error);
     initializationWarnings.push("unités");
     quantityUnitOptions = [];
+    quantityUnitOptionsLoaded = false;
     for (const select of selects) {
       select.disabled = true;
       if (select.options[0]) select.options[0].textContent = "Unités indisponibles";
@@ -4900,13 +4906,16 @@ function replaceSelectOptions(select, items, placeholderText, getValue, getLabel
 
 async function loadMeasurementReferences() {
   const loadRevision = authStateRevision;
+  const unitResultPromise = quantityUnitOptionsLoaded
+    ? Promise.resolve({ data: quantityUnitOptions, error: null })
+    : supabaseClient.from("units")
+      .select("code, label, dimension")
+      .order("code");
   const [variableResult, unitResult] = await Promise.all([
     supabaseClient.from("variables")
       .select("code, label, dimension, canonical_unit_code, description")
       .order("label"),
-    supabaseClient.from("units")
-      .select("code, label, dimension")
-      .order("code")
+    unitResultPromise
   ]);
 
   if (loadRevision !== authStateRevision) return;
