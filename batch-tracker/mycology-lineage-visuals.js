@@ -45,11 +45,12 @@
       stage.classList.add("is-panning");
     }
   });
-  window.addEventListener("pointermove", event => {
+  const handlePointerMove = event => {
     if (!drag) return;
     stage.scrollLeft = drag.left - (event.clientX - drag.x);
     stage.scrollTop = drag.top - (event.clientY - drag.y);
-  });
+  };
+  window.addEventListener("pointermove", handlePointerMove);
   const stopDrag = () => { drag = null; stage.classList.remove("is-panning"); };
   window.addEventListener("pointerup", stopDrag);
   window.addEventListener("pointercancel", stopDrag);
@@ -256,6 +257,12 @@
   scheduleRender();
   window.addEventListener("pagehide", () => {
     observer.disconnect();
+    cancelAnimationFrame(frame);
+    renderToken += 1;
+    window.removeEventListener("pointermove", handlePointerMove);
+    window.removeEventListener("pointerup", stopDrag);
+    window.removeEventListener("pointercancel", stopDrag);
+    stopDrag();
     if (app) app.destroy(true, true);
     app = null;
   }, { once: true });
