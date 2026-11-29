@@ -5842,18 +5842,26 @@ async function loadBiologicalLineage(cultureId) {
       if (!childrenByParent.has(row.parent_culture_id)) childrenByParent.set(row.parent_culture_id, []);
       childrenByParent.get(row.parent_culture_id).push(row);
     });
-    const descendants = [];
+    const descendantsByDepth = new Map();
+    let descendantCount = 0;
     const queue = [{ id: current.id, depth: 0 }];
     const visited = new Set([current.id]);
-    for (let queueIndex = 0; queueIndex < queue.length && descendants.length < 200; queueIndex += 1) {
+    for (let queueIndex = 0; queueIndex < queue.length && descendantCount < 200; queueIndex += 1) {
       const node = queue[queueIndex];
       const children = childrenByParent.get(node.id) || [];
       for (const child of children) {
         if (visited.has(child.id)) continue;
         visited.add(child.id);
         const depth = node.depth + 1;
-        descendants.push({ ...child, depth });
+        let generation = descendantsByDepth.get(depth);
+        if (!generation) {
+          generation = { label: biologicalWorkflowText("generation") + depth, items: [] };
+          descendantsByDepth.set(depth, generation);
+        }
+        generation.items.push({ row: child, label: generation.label, depth });
+        descendantCount += 1;
         queue.push({ id: child.id, depth });
+        if (descendantCount >= 200) break;
       }
     }
     const renderNode = (row, label, role = 'related', depth = 0) => {
@@ -5904,12 +5912,12 @@ async function loadBiologicalLineage(cultureId) {
     }
     if (ancestors.length) makeGroup(biologicalWorkflowText("parents"), ancestors.map(row => ({ row, label: biologicalWorkflowText("parentCulture") })), 'ancestor');
     makeGroup(biologicalWorkflowText("selected"), [{ row: current, label: biologicalWorkflowText("openSheet") }], 'current');
-    if (descendants.length) {
-      const generations = [...new Set(descendants.map(row => row.depth))].sort((a, b) => a - b);
+    if (descendantCount) {
+      const generations = [...descendantsByDepth.keys()].sort((a, b) => a - b);
       generations.forEach(depth => {
-        const generationRows = descendants.filter(row => row.depth === depth);
-        makeGroup(biologicalWorkflowText("descendants") + ' · ' + biologicalWorkflowText("generation") + depth + ' (' + generationRows.length + ')',
-          generationRows.map(row => ({ row, label: biologicalWorkflowText("generation") + depth, depth })), 'descendant');
+        const generation = descendantsByDepth.get(depth);
+        makeGroup(biologicalWorkflowText("descendants") + ' · ' + generation.label + ' (' + generation.items.length + ')',
+          generation.items, 'descendant');
       });
     }
     if (!ancestors.length && !descendants.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = biologicalWorkflowText("noLineage"); target.appendChild(p); }
