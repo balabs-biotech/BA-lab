@@ -6844,6 +6844,13 @@ function setupDomainWorkspaces() {
           const historyResults = await loadWorkspaceHistories();
           if (historyResults.some(result => result.status === "rejected")) {
             console.warn("Un ou plusieurs historiques n’ont pas pu être actualisés.");
+            if (historyResults[0].status === "rejected" && measurementHistory) {
+              measurementHistory.textContent = "Impossible d’actualiser l’historique des mesures dans cet univers.";
+            }
+            if (historyResults[1].status === "rejected") {
+              recentObservations = [];
+              if (observationHistory) observationHistory.textContent = "Impossible d’actualiser l’historique des observations dans cet univers.";
+            }
           }
           if (!isCurrentSwitch()) return;
           updateOverview();
