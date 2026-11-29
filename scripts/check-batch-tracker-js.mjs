@@ -291,6 +291,27 @@ for (const [fn, invalidKey] of [
 }
 console.log("✓ Measurement and observation share one validated culture/plant/batch target resolver");
 
+const eventLookupStart = engine.indexOf("async function loadWorkspaceEventLookup(");
+const eventLookupEnd = engine.indexOf("\nasync function loadRecentMeasurements", eventLookupStart);
+if (eventLookupStart < 0 || eventLookupEnd < 0) throw new Error("Shared history event lookup is missing");
+const eventLookup = engine.slice(eventLookupStart, eventLookupEnd);
+if (!eventLookup.includes('.from("events")') || !eventLookup.includes('.eq("organization_id", organizationId)') ||
+    !eventLookup.includes('.in("id", eventIds)')) throw new Error("Shared event lookup lost tenant-scoped filtering");
+for (const [fn, requestId, warning] of [
+  ["async function loadRecentMeasurements()", "measurementHistoryRequestId", "Détails des événements de mesure indisponibles"],
+  ["async function loadRecentObservations()", "observationHistoryRequestId", "Détails des événements d’observation indisponibles"]
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\nasync function ", start + fn.length);
+  const block = engine.slice(start, next);
+  if (!block.includes("await loadWorkspaceEventLookup(eventIds, loadOrganizationId)") ||
+      !block.includes(requestId) || !block.includes(warning) ||
+      block.indexOf("if (requestId !==") > block.indexOf("if (eventsError)")) {
+    throw new Error("History loader must use the shared tenant-scoped event lookup and reject stale responses: " + fn);
+  }
+}
+console.log("✓ Measurement and observation histories share tenant-scoped event hydration with stale-response guards");
+
 for (const [fn, rpc, savedFlag] of [
   ["async function saveMeasurement()", "record_manual_measurement", "measurementSaved"],
   ["async function saveObservation()", "record_manual_observation", "observationSaved"]
