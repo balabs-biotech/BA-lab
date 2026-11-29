@@ -120,7 +120,7 @@ for (const [source, token, label] of [
   [activityVisual, "revision", "activity timeline"]
 ]) {
   const catchStart = source.lastIndexOf("} catch (error) {");
-  const catchEnd = source.indexOf("\\n    }", catchStart);
+  const catchEnd = source.indexOf("\n    }", catchStart);
   const catchBlock = source.slice(catchStart, catchEnd < 0 ? undefined : catchEnd);
   if (catchStart < 0 || !catchBlock.includes("if (token !== " + token + ")") ||
       !catchBlock.includes("pendingApp.destroy(true, true)") || !catchBlock.includes("return;")) {
