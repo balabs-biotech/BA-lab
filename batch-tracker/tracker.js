@@ -2285,9 +2285,9 @@ async function createCulture() {
    CULTURES DISPONIBLES POUR LES BATCHS
    ============================================================ */
 
-async function loadOrganizationRowsInPages(tableName, columns, errorLabel, pageSize = 250) {
+async function loadOrganizationRowsInPages(tableName, columns, errorLabel, isCurrent = () => true, pageSize = 250) {
   const requestedOrganizationId = organizationId;
-  if (!requestedOrganizationId) return [];
+  if (!requestedOrganizationId || !isCurrent()) return [];
   const rows = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabaseClient
@@ -2298,7 +2298,7 @@ async function loadOrganizationRowsInPages(tableName, columns, errorLabel, pageS
       .order("id", { ascending: false })
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error(`${errorLabel} : ${error.message}`);
-    if (requestedOrganizationId !== organizationId) return [];
+    if (requestedOrganizationId !== organizationId || !isCurrent()) return [];
     const page = data || [];
     rows.push(...page);
     if (page.length < pageSize) break;
@@ -2321,7 +2321,9 @@ async function loadCultureOptions() {
   const data = await loadOrganizationRowsInPages(
     "cultures",
     "id, code, culture_type, material_id, started_at, metadata",
-    "Chargement des cultures impossible"
+    "Chargement des cultures impossible",
+    () => isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) &&
+      requestedDomain === document.body.dataset.domain
   );
 
   // A slower response from a workspace we already left must not replace
@@ -2379,7 +2381,9 @@ async function loadLatestBatches() {
   const data = await loadOrganizationRowsInPages(
     "batches",
     "id, batch_code, name, batch_type, status, current_stage, culture_id, environment_id, material_id, planned_at, quantity_planned, quantity_actual, quantity_unit_code, created_at",
-    "Chargement des batchs impossible"
+    "Chargement des batchs impossible",
+    () => isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) &&
+      requestedDomain === document.body.dataset.domain
   );
 
   // Discard late responses after a workspace or organization change.
@@ -6945,7 +6949,9 @@ async function loadPlantCultures() {
     const data = await loadOrganizationRowsInPages(
       "plant_cultures",
       "id,code,crop_type,species_name,cultivar_name,quantity,unit_code,location_id,environment_id,substrate,started_at,status,notes",
-      "Chargement du registre végétal impossible"
+      "Chargement du registre végétal impossible",
+      () => isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) &&
+        requestedDomain === document.body.dataset.domain && requestedDomain === "agronomy"
     );
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
           requestedDomain !== document.body.dataset.domain ||
