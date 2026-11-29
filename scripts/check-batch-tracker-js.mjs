@@ -852,7 +852,7 @@ if (!engine.includes("const cultureCatalogDateCache = new WeakMap();") ||
 }
 console.log("✓ Culture catalog reuses localized date labels and refreshes them when started_at changes");
 
-const cultureActionsStart = cultureCatalogCode.indexOf("const actions = document.createElement(\\"div\\");");
+const cultureActionsStart = cultureCatalogCode.indexOf("const actions = document.createElement(\"div\");");
 const cultureActionsEnd = cultureCatalogCode.indexOf("actions.append(observeAction, measureAction, detailAction);", cultureActionsStart);
 const cultureActionsCode = cultureCatalogCode.slice(cultureActionsStart, cultureActionsEnd);
 if (cultureActionsStart < 0 || cultureActionsEnd < 0 ||
