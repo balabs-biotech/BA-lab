@@ -81,6 +81,7 @@ const statisticsEnd=engine.indexOf("function biologicalWorkflowText",statisticsS
 const statisticsCode=engine.slice(statisticsStart,statisticsEnd);
 const statisticsGuard=engine.slice(engine.indexOf("function isCurrentStatisticsRequest("),statisticsStart);
 if(!statisticsGuard.includes("requestId === statisticsRequestId")||!statisticsGuard.includes("isCurrentWorkspaceRevision(revision, expectedOrganizationId)")||!statisticsGuard.includes('domain === (document.body.dataset.domain || "mycology")')||statisticsCode.split("isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)").length-1!==7)throw new Error("Statistics stale-response guard must preserve request, tenant and domain checks across all paths");
+if(!statisticsCode.includes('.eq("organization_id", loadOrganizationId)')||!statisticsCode.includes('.or("culture_id.eq." + cultureId')||statisticsCode.includes("cultureEventQueries")||statisticsCode.includes("Promise.all(cultureEventQueries)"))throw new Error("Culture statistics must combine direct and batch-linked event lookup in one tenant-scoped query");
 
 if (engine.includes("window.BALabsDomainEngine.filterMeasurementVariables")) throw new Error("Tracker calls the domain engine without loading that dependency");
 if(!engine.includes('/invalid refresh token|refresh token not found/i')||!engine.includes('auth.signOut({ scope: "local" })')||!engine.includes("La session enregistrée sur cet appareil n’est plus valide"))throw new Error("Invalid local refresh-token recovery is missing");
