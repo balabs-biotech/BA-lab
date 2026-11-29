@@ -5717,6 +5717,12 @@ function getStatisticsTranslations(language) {
 
 let statisticsRequestId = 0;
 
+function isCurrentStatisticsRequest(requestId, revision, expectedOrganizationId, domain) {
+  return requestId === statisticsRequestId &&
+    isCurrentWorkspaceRevision(revision, expectedOrganizationId) &&
+    domain === (document.body.dataset.domain || "mycology");
+}
+
 async function loadStatistics() {
   const requestId = ++statisticsRequestId;
   const loadRevision = authStateRevision;
@@ -5747,13 +5753,13 @@ async function loadStatistics() {
     if (batchId) {
       const {data: batchEvents, error: batchEventsError} = await supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).eq("batch_id", batchId);
       if (batchEventsError) throw new Error("Chargement des événements du lot impossible : " + batchEventsError.message);
-      if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
+      if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       batchEventIds = (batchEvents || []).map(event => event.id);
     }
     if (cultureId) {
       const {data: cultureBatches, error: cultureBatchesError} = await supabaseClient.from("batches").select("id").eq("organization_id", loadOrganizationId).eq("culture_id", cultureId).order("created_at", {ascending:false}).limit(1000);
       if (cultureBatchesError) throw new Error("Chargement des lots liés à la culture impossible : " + cultureBatchesError.message);
-      if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
+      if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       const cultureBatchIds = (cultureBatches || []).map(batch => batch.id);
       const cultureEventQueries = [
         supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).eq("culture_id", cultureId)
@@ -5762,7 +5768,7 @@ async function loadStatistics() {
         cultureEventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("batch_id", cultureBatchIds));
       }
       const cultureEventResults = await Promise.all(cultureEventQueries);
-      if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
+      if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       for (const result of cultureEventResults) {
         if (result.error) throw new Error("Chargement des événements liés à la culture impossible : " + result.error.message);
       }
@@ -5794,7 +5800,7 @@ async function loadStatistics() {
         if (cultureIds.length) eventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("culture_id", cultureIds));
         if (batchIds.length) eventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("batch_id", batchIds));
         const eventResults = await Promise.all(eventQueries);
-        if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
+        if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
         for (const result of eventResults) {
           if (result.error) throw new Error("Chargement du périmètre des statistiques impossible : " + result.error.message);
         }
@@ -5808,7 +5814,7 @@ async function loadStatistics() {
     }
     if (period !== "all") { const since = new Date(); since.setDate(since.getDate() - Number(period)); query = query.gte("measured_at", since.toISOString()); }
     const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents ? {data:[],error:null} : await query;
-    if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
+    if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
     const {data,error} = queryResult; if (error) throw new Error(error.message);
     const rows = (data || []).slice().sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime()), variable = measurementVariables.find(item => item.code === variableCode), cultureById = new Map(cultureOptions.map(culture => [culture.id,culture]));
     const prepared = rows.map(row => { const normalized = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "" && row.normalized_unit_code; const raw = normalized ? row.normalized_value : row.raw_value; const hasValue = raw !== null && raw !== undefined && raw !== "" && typeof raw !== "boolean"; return {...row, plotValue:hasValue ? Number(raw) : NaN, plotUnit:normalized ? row.normalized_unit_code : row.raw_unit_code, normalized:Boolean(normalized)}; }).filter(row => Number.isFinite(row.plotValue));
@@ -5850,8 +5856,8 @@ async function loadStatistics() {
     }
     if(!rows.length) tbody.innerHTML='<tr><td colspan="5">' + L.noRows + '</td></tr>';
     else { rows.slice().reverse().slice(0,200).forEach(row=>{const tr=document.createElement("tr"),culture=cultureById.get(row.culture_id),cells=[row.measured_at?new Date(row.measured_at).toLocaleString("fr-FR"):"Date inconnue",culture?.code||(row.culture_id?L.cultureLinked:L.noCulture),String(row.raw_value??"—"),row.raw_unit_code||"Unité non renseignée",row.method||"—"];cells.forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});tbody.appendChild(tr);});if(rows.length>200){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=L.limited(rows.length);tr.appendChild(td);tbody.appendChild(tr);}}
-  } catch(error) { if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.innerHTML=""; tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
-  finally { if (requestId === statisticsRequestId && isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) && domain === (document.body.dataset.domain || "mycology")) { button.disabled=false; setButtonBusy(button, false); button.textContent=L.buttonAnalyze; } }
+  } catch(error) { if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.innerHTML=""; tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
+  finally { if (isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) { button.disabled=false; setButtonBusy(button, false); button.textContent=L.buttonAnalyze; } }
 }
 
 function biologicalWorkflowText(key, count = 0) {
