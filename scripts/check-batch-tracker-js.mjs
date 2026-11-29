@@ -105,6 +105,20 @@ if(!activityTimeline.includes("new MutationObserver(records =>")||
 console.log("✓ Mycology activity timeline rerenders on data changes without rebuilding PixiJS on container resize");
 if(activityTimeline.includes("const timestamp =")||activityTimeline.includes("timestamp:")||activityTimeline.includes("return { index, title"))throw new Error("Activity timeline must not retain unused entry index/timestamp metadata");
 console.log("✓ Activity timeline keeps only entry fields consumed by its renderer");\n
+for (const [source, label] of [
+  [lineageVisual, "lineage graph"],
+  [activityVisual, "activity timeline"]
+]) {
+  if (!source.includes("let pixiPromise = null") ||
+      !source.includes("if (!pixiPromise)") ||
+      !source.includes("pixiPromise = import(") ||
+      !source.includes("pixiPromise = null;\\n        throw error;") ||
+      !source.includes("return pixiPromise;")) {
+    throw new Error(label + " must share concurrent PixiJS imports and allow retry after a failed import");
+  }
+}
+console.log("✓ Mycology visualizations memoize concurrent PixiJS imports and reset failed imports for retry");
+
 const workspaceEntry=fs.readFileSync("batch-tracker/workspace-entry.js","utf8");
 for (const required of [
   "../mycology-lineage-visuals.js?v=20261129-pixi-lifecycle-37",
