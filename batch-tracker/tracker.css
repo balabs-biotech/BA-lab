@@ -631,7 +631,7 @@
     .batch-item:hover { border-color: #b8cdb2; background: #f5f9f1; }
     #message .card { padding: 15px 18px; border-radius: 13px; }
     .sync-line { margin-top: 15px; padding-top: 15px; border-top: 1px solid #e8ede4; }
-    .skip-link { border-radius: 10px; }
+    
 
     @media (max-width: 850px) {
       body { padding: 14px 13px 42px; }
@@ -952,8 +952,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   .app-toolbar{box-shadow:0 3px 14px rgba(24,52,31,.08)}
   .section-nav{min-width:max-content}
   .section-nav a{font-size:12px}
-  .overview-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .statistics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  
+  
 }
 @media(max-width:520px){
   .overview-metrics,.statistics-filters,.statistics-summary{grid-template-columns:minmax(0,1fr)}
@@ -1097,7 +1097,7 @@ body[data-domain="mycology"] .hero-tags span,
 body[data-domain="mycology"] .hero-note {
   background:#f0dfd0; color:#56331f; border-color:#d7bba6;
 }
-body[data-domain="mycology"] .hero-art{color:#a94f1d}
+
 body[data-domain="mycology"] .culture-catalog-meta span:first-child,
 body[data-domain="mycology"] .culture-catalog-action[data-culture-action="observe"],
 body[data-domain="mycology"] .section-nav a[aria-current="page"]{
@@ -2237,7 +2237,7 @@ body[data-domain="mycology"] .overview-observation {
 body[data-domain="mycology"] .culture-timeline-entry { border-left: 3px solid #a94f1d; }
 body[data-domain="mycology"] .statistics-summary-item strong { color: #853d16; }
 body[data-domain="mycology"] .statistics-table th { background: #eee1d4; }
-body[data-domain="mycology"] .stage.active { background: #f4e4d7; border-color: #a94f1d; }
+
 body[data-domain="mycology"] .progress-bar { background: #a94f1d; }
 body[data-domain="mycology"] .overview-observation strong { color: #35251d; }
 
@@ -4858,10 +4858,7 @@ body[data-domain] .app-toolbar {
   gap: clamp(10px, 1.5vw, 18px);
   min-width: 0;
 }
-body[data-domain] .toolbar-brand {
-  flex: 0 0 auto;
-  min-width: max-content;
-}
+
 body[data-domain] .brand-wordmark {
   line-height: 1.05;
 }
@@ -5575,9 +5572,7 @@ body[data-domain] .guided-entry-step {
   border-radius: 12px;
   background: var(--surface);
 }
-body[data-domain] .guided-entry-step.is-locked {
-  opacity: .72;
-}
+
 body[data-domain] .guided-entry-step[hidden] {
   display: none !important;
 }
@@ -5809,15 +5804,7 @@ body[data-domain] .qc-code {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-body[data-domain] .batch-event-item {
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--workspace-accent, var(--brand));
-  border-radius: 10px;
-  background: var(--surface);
-  overflow-wrap: anywhere;
-}
+
 body[data-domain] .batch-event-item :is(p, strong, span, time) {
   overflow-wrap: anywhere;
   line-height: 1.5;
@@ -5829,13 +5816,7 @@ body[data-domain] .measurement-entry {
   border-radius: 10px;
   background: var(--surface);
 }
-body[data-domain] .measurement-meta,
-body[data-domain] .measurement-stamp {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
+
 body[data-domain] .measurement-value {
   color: var(--text);
   font-size: 15px;
@@ -6517,10 +6498,7 @@ body[data-domain] .statistics-table {
   min-width: 620px;
   font-variant-numeric: tabular-nums;
 }
-body[data-domain] .statistics-table :is(th, td) {
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
+
 body[data-domain] .statistics-table caption {
   padding: 10px 0;
   color: var(--muted);
@@ -6848,9 +6826,7 @@ html[dir="rtl"] body[data-domain] .universe-home-link {
     flex: 1 1 100%;
     width: 100%;
   }
-  body[data-domain] .toolbar-status {
-    margin-inline-start: auto;
-  }
+  
 }
 @media (max-width: 600px) {
   body[data-domain] .app-toolbar {
@@ -8106,8 +8082,8 @@ body[data-domain] button.secondary-button {
   border: 1px solid var(--ui-line) !important;
 }
 body[data-domain] .success { background: #1d3327 !important; color: #c5e2c9 !important; border-color: #42664d !important; }
-body[data-domain] .warning { background: #392f1d !important; color: #f0d39a !important; border-color: #76613a !important; }
-body[data-domain] .error { background: #3b2422 !important; color: #f4c4bd !important; border-color: #87504a !important; }
+
+
 body[data-domain] hr,
 body[data-domain] .divider { border-color: var(--ui-line) !important; }
 body[data-domain] :focus-visible {
@@ -9135,7 +9111,7 @@ body[data-domain] .guided-entry-step {
   border-radius: 12px;
   background: color-mix(in srgb, var(--workspace-panel-raised) 65%, transparent);
 }
-body[data-domain] .guided-entry-step[hidden] { display: none !important; }
+
 body[data-domain] .guided-entry-step.is-locked {
   border-style: dashed;
   opacity: .72;
@@ -9227,7 +9203,7 @@ body[data-domain] .culture-lineage-node {
   text-align: left;
   overflow-wrap: anywhere;
 }
-body[data-domain] button.culture-lineage-node { cursor: pointer; }
+
 body[data-domain] button.culture-lineage-node:hover {
   border-color: var(--workspace-accent);
   background: color-mix(in srgb, var(--workspace-accent) 8%, var(--workspace-panel));
@@ -9374,7 +9350,7 @@ body[data-domain] .culture-catalog-row {
   border-inline-start: 3px solid color-mix(in srgb, var(--workspace-accent) 72%, var(--workspace-border)) !important;
   box-shadow: 0 7px 20px rgba(0,0,0,.14);
 }
-body[data-domain] .culture-catalog-main { flex: 1 1 auto; min-width: 0; }
+
 body[data-domain] .culture-catalog-code {
   display: block;
   overflow-wrap: anywhere;
@@ -9502,7 +9478,7 @@ body[data-domain] .measurement-entry {
   border-radius: 11px;
   background: var(--workspace-panel-raised) !important;
 }
-body[data-domain] .measurement-entry > div:first-child { min-width: 0; }
+
 body[data-domain] .measurement-entry strong {
   color: var(--workspace-text) !important;
   font-size: 12px;
@@ -9880,8 +9856,8 @@ body[data-domain] .bio-operation-form {
   gap: 12px;
   margin-top: 14px;
 }
-body[data-domain] .bio-operation-form > div { min-width: 0; }
-body[data-domain] .bio-operation-form .bio-operation-wide { grid-column: 1 / -1; }
+
+
 body[data-domain] .bio-operation-form label,
 body[data-domain] .statistics-filters label {
   display: block;
@@ -9904,7 +9880,7 @@ body[data-domain] .statistics-filters {
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 12px;
 }
-body[data-domain] .statistics-filters > div { min-width: 0; }
+
 body[data-domain] .statistics-filters .statistics-filter-action { display: flex; align-items: end; }
 body[data-domain] .statistics-filters .statistics-filter-action button { width: 100%; }
 @media (max-width: 760px) {
@@ -10565,7 +10541,7 @@ body[data-domain] .measurement-entry {
   border-radius: 10px;
   background: var(--workspace-panel-raised);
 }
-body[data-domain] .measurement-entry > div:first-child { min-width: 0; }
+
 body[data-domain] .measurement-entry strong {
   color: var(--workspace-text);
   font-size: 12px;
@@ -10584,11 +10560,7 @@ body[data-domain] .measurement-value {
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
-body[data-domain] .measurement-stamp {
-  grid-column: 1 / -1;
-  padding-top: 7px;
-  border-top: 1px solid var(--workspace-border);
-}
+
 body[data-domain] .statistics-table-wrap {
   min-width: 0;
   overflow-x: auto;
@@ -10654,9 +10626,7 @@ body[data-domain] .statistics-table tbody tr:last-child td { border-bottom: 0; }
   body[data-domain] .culture-detail-timeline .culture-timeline-date {
     justify-self: start;
   }
-  body[data-domain] .measurement-entry {
-    grid-template-columns: minmax(0,1fr);
-  }
+  
   body[data-domain] .measurement-value { text-align: start; }
 }
 
@@ -10831,9 +10801,7 @@ body[data-domain] :is(button, a, input, select, textarea, summary):focus-visible
   }
 }
 @media (max-width: 460px) {
-  body[data-domain] #overviewCard .overview-metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  
   body[data-domain] #overviewCard .overview-metric {
     min-height: 142px;
   }
@@ -13734,7 +13702,7 @@ body[data-domain] #cultureDetailPanel :is(button,input,select,textarea):focus-vi
   outline:2px solid var(--workspace-accent); outline-offset:3px;
 }
 @media(max-width:720px) {
-  body[data-domain] #cultureDetailPanel .culture-detail-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  
   body[data-domain] #cultureDetailPanel .bio-operation-form {grid-template-columns:minmax(0,1fr)}
   body[data-domain] #cultureDetailPanel .bio-operation-wide {grid-column:auto}
 }
@@ -14286,7 +14254,7 @@ body[data-domain] .universe-home-link:focus-visible {
   body[data-domain] .card { border-radius: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  body[data-domain] .section-nav a { transition: none; }
+  
 }
 
 
@@ -14621,7 +14589,7 @@ body[data-domain] .section-nav a[aria-current="page"] {
   border-color: var(--balabs-line);
   background: var(--balabs-forest);
 }
-body[data-domain] .nav-number { color: var(--ui-accent); }
+
 body[data-domain] .universe-home-link { color: var(--balabs-copper); }
 body[data-domain] .app-hero {
   border-color: var(--balabs-line);
@@ -14899,9 +14867,7 @@ body[data-domain] #cultureDetailPanel .bio-operation-form {
 body[data-domain] #cultureDetailPanel .bio-operation-form > div {
   min-width:0;
 }
-body[data-domain] #cultureDetailPanel .bio-operation-form .bio-operation-wide {
-  grid-column:1/-1;
-}
+
 body[data-domain] #cultureDetailPanel .bio-operation-form small {
   display:block;
   margin-top:5px;
@@ -15144,9 +15110,7 @@ body[data-domain] #statisticsCard .statistics-table-wrap {
   body[data-domain] #cultureDetailPanel .bio-operation-form {
     grid-template-columns:minmax(0,1fr);
   }
-  body[data-domain] #cultureDetailPanel .bio-operation-form .bio-operation-wide {
-    grid-column:auto;
-  }
+  
   body[data-domain] #cultureDetailPanel .bio-operation-form button {
     width:100%;
   }
@@ -15978,12 +15942,8 @@ body[data-domain] #message > .card {
   body[data-domain] #measurementCard .measurement-entry,
   body[data-domain] #measurementCard #observationHistory .measurement-entry {
     grid-template-columns:minmax(0,1fr);  }
-  body[data-domain] #measurementCard .measurement-value {
-    text-align:left;
-  }
-  body[data-domain] #measurementCard .measurement-stamp {
-    grid-column:auto;
-  }
+  
+  
 }
 @media(prefers-reduced-motion:reduce) {
   body[data-domain] #measurementCard *,  body[data-domain] #message > .card {
@@ -21217,12 +21177,7 @@ body[data-domain="mycology"] .culture-catalog-meta {
   color:#aab8ad !important;
   font-size:.61rem;
 }
-body[data-domain="mycology"] .culture-catalog-actions {
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  gap:6px;
-}
+
 body[data-domain="mycology"] .culture-catalog-action {
   min-height:32px;
   padding:6px 9px !important;
@@ -21251,12 +21206,7 @@ body[data-domain="mycology"] .culture-detail-heading {
   justify-content:space-between;
   gap:12px;
 }
-body[data-domain="mycology"] .culture-detail-summary {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:9px;
-  margin:14px 0;
-}
+
 body[data-domain="mycology"] .culture-detail-field {
   display:grid;
   gap:6px;
@@ -21816,7 +21766,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
 @media(max-width:480px) {
   body[data-domain] .container { width:calc(100% - 18px) !important; }
   body[data-domain] .app-hero { padding:22px !important; border-radius:13px !important; }
-  body[data-domain] .card { padding:15px !important; border-radius:11px !important; }
+  
 }
 
 
@@ -22048,7 +21998,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
   body[data-domain] #authCard .auth-actions button { font-size:12px !important; }
 }
 @media(max-width:720px) {
-  body[data-domain] .app-toolbar { position:relative; top:auto; flex-wrap:wrap; }
+  
 }
 
 /* Mobile entry: keep the sign-in action in the first viewport. */
