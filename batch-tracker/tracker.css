@@ -959,8 +959,8 @@ body[data-domain="agronomy"]{--bg:#101714;--surface:#19231e;--surface-2:#222f28;
 body[data-domain="agronomy"] .app-toolbar,body[data-domain="agronomy"] .card,body[data-domain="agronomy"] #contextPanel{background:var(--surface);border-color:var(--border);color:var(--text);box-shadow:0 8px 24px rgba(0,0,0,.17)}
 body[data-domain="agronomy"] .app-hero{background:linear-gradient(135deg,#192a21 0%,#101714 76%);border:1px solid #35483d;color:#f1f5ef}
 body[data-domain="agronomy"] .app-hero h1,body[data-domain="agronomy"] .app-hero h1 span{color:#f1f5ef}
-body[data-domain="agronomy"] .eyebrow,body[data-domain="agronomy"] .hero-description,body[data-domain="agronomy"] .hero-note small{color:#b6c8bb}
-body[data-domain="agronomy"] .hero-tags span,body[data-domain="agronomy"] .hero-note{background:#222f28;color:#f1f5ef;border-color:#506657}
+body[data-domain="agronomy"] .eyebrow,body[data-domain="agronomy"] .hero-description{color:#b6c8bb}
+body[data-domain="agronomy"] .hero-tags span{background:#222f28;color:#f1f5ef;border-color:#506657}
 body[data-domain="agronomy"] .hero-art{color:#a7f36a}
 body[data-domain="agronomy"] .card h2,body[data-domain="agronomy"] .card h3,body[data-domain="agronomy"] .card p,body[data-domain="agronomy"] .card li,body[data-domain="agronomy"] .card label,body[data-domain="agronomy"] .card legend,body[data-domain="agronomy"] .card strong,body[data-domain="agronomy"] .card .muted{color:var(--text)}
 body[data-domain="agronomy"] .card .culture-catalog-row,body[data-domain="agronomy"] .card .culture-detail-field,body[data-domain="agronomy"] .card .culture-timeline-entry,body[data-domain="agronomy"] .card .statistics-summary-item,body[data-domain="agronomy"] .card .statistics-chart,body[data-domain="agronomy"] .card .statistics-table-wrap,body[data-domain="agronomy"] .quick-capture{background:#202d25;border-color:#35483d;color:#f1f5ef;box-shadow:none}
@@ -982,7 +982,7 @@ body[data-domain="mycology"] .app-toolbar,body[data-domain="mycology"] .card,bod
 body[data-domain="mycology"] .app-hero{background:#20211c;border:2px solid #20211c;border-radius:2px;color:#fffdf5;box-shadow:6px 6px 0 #a94f1d}
 body[data-domain="mycology"] .app-hero h1,body[data-domain="mycology"] .app-hero h1 span{color:#fffdf5}
 body[data-domain="mycology"] .eyebrow,body[data-domain="mycology"] .hero-description{color:#e5e0d0}
-body[data-domain="mycology"] .hero-tags span,body[data-domain="mycology"] .hero-note{background:#a94f1d;color:#20211c;border:2px solid #20211c;border-radius:2px}
+body[data-domain="mycology"] .hero-tags span{background:#a94f1d;color:#20211c;border:2px solid #20211c;border-radius:2px}
 body[data-domain="mycology"] .hero-art{color:#a94f1d}
 body[data-domain="mycology"] .card h2,body[data-domain="mycology"] .card h3{font-family:Arial,Helvetica,sans-serif;font-weight:900;letter-spacing:-.04em;text-transform:uppercase}
 body[data-domain="mycology"] .card .culture-catalog-row,body[data-domain="mycology"] .card .culture-detail-field,body[data-domain="mycology"] .card .culture-timeline-entry,body[data-domain="mycology"] .card .statistics-summary-item,body[data-domain="mycology"] .card .statistics-chart,body[data-domain="mycology"] .card .statistics-table-wrap,body[data-domain="mycology"] .quick-capture{background:#fffdf5;border:2px solid #20211c;border-radius:2px;box-shadow:3px 3px 0 #20211c;color:#20211c}
@@ -1001,7 +1001,7 @@ body[data-domain="laboratory"] .app-toolbar,body[data-domain="laboratory"] .card
 body[data-domain="laboratory"] .app-hero{background:linear-gradient(135deg,#fff 0%,#e4eef7 100%);border:1px solid #c7d6e4;color:#183a59}
 body[data-domain="laboratory"] .app-hero h1,body[data-domain="laboratory"] .app-hero h1 span,body[data-domain="laboratory"] .card h2,body[data-domain="laboratory"] .card h3{color:#183a59}
 body[data-domain="laboratory"] .eyebrow,body[data-domain="laboratory"] .hero-description{color:#476078}
-body[data-domain="laboratory"] .hero-tags span,body[data-domain="laboratory"] .hero-note{background:#fff;color:#215b91;border-color:#c7d6e4}
+body[data-domain="laboratory"] .hero-tags span{background:#fff;color:#215b91;border-color:#c7d6e4}
 body[data-domain="laboratory"] .hero-art{color:#215b91}
 body[data-domain="laboratory"] .card .culture-catalog-row,body[data-domain="laboratory"] .card .culture-detail-field,body[data-domain="laboratory"] .card .culture-timeline-entry,body[data-domain="laboratory"] .card .statistics-summary-item,body[data-domain="laboratory"] .card .statistics-chart,body[data-domain="laboratory"] .card .statistics-table-wrap,body[data-domain="laboratory"] .quick-capture{background:#fff;border-color:#c7d6e4;border-radius:8px;box-shadow:0 2px 9px rgba(24,58,89,.05);color:#183a59}
 body[data-domain="laboratory"] .culture-catalog-code,body[data-domain="laboratory"] .statistics-summary-item strong,body[data-domain="laboratory"] .statistics-table caption{color:#215b91}
@@ -1031,10 +1031,8 @@ body[data-domain="mycology"] .app-hero {
 body[data-domain="mycology"] .app-hero h1,
 body[data-domain="mycology"] .app-hero h1 span,
 body[data-domain="mycology"] .eyebrow,
-body[data-domain="mycology"] .hero-description,
-body[data-domain="mycology"] .hero-note small {color:#fff7ed}
-body[data-domain="mycology"] .hero-tags span,
-body[data-domain="mycology"] .hero-note {
+body[data-domain="mycology"] .hero-description {color:#fff7ed}
+body[data-domain="mycology"] .hero-tags span {
   background:#f0dfd0; color:#56331f; border-color:#d7bba6;
 }
 body[data-domain="mycology"] .hero-art{color:#a94f1d}
@@ -1136,8 +1134,7 @@ body[data-domain="agronomy"] .app-hero {
   border-color: #3b5040;
 }
 body[data-domain="agronomy"] .hero-art{ color: #a4c997; }
-body[data-domain="agronomy"] .hero-tags span,
-body[data-domain="agronomy"] .hero-note {
+body[data-domain="agronomy"] .hero-tags span {
   background: #293a2e;
   color: #e8eee7;
   border-color: #4b624e;
@@ -1252,12 +1249,10 @@ body[data-domain="mycology"] .app-hero {
 body[data-domain="mycology"] .app-hero h1,
 body[data-domain="mycology"] .app-hero h1 span,
 body[data-domain="mycology"] .eyebrow,
-body[data-domain="mycology"] .hero-description,
-body[data-domain="mycology"] .hero-note small {
+body[data-domain="mycology"] .hero-description {
   color: #f0e6dc;
 }
-body[data-domain="mycology"] .hero-tags span,
-body[data-domain="mycology"] .hero-note {
+body[data-domain="mycology"] .hero-tags span {
   background: #3b3028;
   color: #f0e6dc;
   border: 1px solid #604b3b;
@@ -3194,11 +3189,6 @@ html[dir="rtl"] body[data-domain] .app-hero {
 html[dir="rtl"] body[data-domain] .hero-tags {
   justify-content: flex-start;
 }
-html[dir="rtl"] body[data-domain] .hero-note {
-  right: auto;
-  left: 0;
-  direction: rtl;
-}
 html[dir="rtl"] body[data-domain] .section-kicker,
 html[dir="rtl"] body[data-domain] .overview-heading,
 html[dir="rtl"] body[data-domain] .culture-catalog-heading {
@@ -4716,7 +4706,6 @@ html[dir="rtl"] body[data-domain] .section-nav {
   direction: rtl;
 }
 html[dir="rtl"] body[data-domain] .hero-art,
-html[dir="rtl"] body[data-domain] .hero-core,
 html[dir="rtl"] body[data-domain] .brand-symbol,
 html[dir="rtl"] body[data-domain] .statistics-chart {
   direction: ltr;
@@ -7620,17 +7609,13 @@ body[data-domain] .app-hero h1,
 body[data-domain] .app-hero h1 span { color: var(--ui-text) !important; }
 body[data-domain] .app-hero h1 span { color: var(--domain-accent) !important; }
 body[data-domain] .eyebrow,
-body[data-domain] .hero-description,
-body[data-domain] .hero-note small { color: var(--ui-muted) !important; }
-body[data-domain] .hero-tags span,
-body[data-domain] .hero-note {
+body[data-domain] .hero-description { color: var(--ui-muted) !important; }
+body[data-domain] .hero-tags span {
   background: var(--ui-panel-raised) !important;
   color: var(--ui-text) !important;
   border: 1px solid var(--ui-line) !important;
 }
 body[data-domain] .hero-art { color: var(--domain-accent) !important; }
-body[data-domain] .hero-orbit { border-color: color-mix(in srgb, var(--domain-accent) 32%, transparent) !important; }
-body[data-domain] .hero-core { background: color-mix(in srgb, var(--domain-accent) 8%, transparent) !important; border-color: color-mix(in srgb, var(--domain-accent) 42%, transparent) !important; }
 body[data-domain] .card,
 body[data-domain] #contextPanel,
 body[data-domain] .guided-entry-step,
@@ -8444,12 +8429,6 @@ body[data-domain] .app-hero::after {
 }
 body[data-domain] .app-hero h1 { letter-spacing: -.052em; }
 body[data-domain] .hero-art { opacity: .84; }
-body[data-domain] .hero-orbit { border-color: color-mix(in srgb, var(--workspace-accent) 35%, transparent); }
-body[data-domain] .hero-core {
-  border-color: color-mix(in srgb, var(--workspace-accent) 55%, transparent);
-  box-shadow: 0 0 0 13px color-mix(in srgb, var(--workspace-accent) 5%, transparent),
-              0 0 48px color-mix(in srgb, var(--workspace-accent) 13%, transparent);
-}
 body[data-domain="agronomy"] .app-hero {
   background:
     radial-gradient(circle at 78% 28%, rgba(180,244,119,.17), transparent 17rem),
@@ -8464,10 +8443,6 @@ body[data-domain="laboratory"] .app-hero {
   background:
     radial-gradient(circle at 78% 24%, rgba(120,184,232,.18), transparent 18rem),
     linear-gradient(120deg,#172a3a 0%,#1b2936 58%,#17212c 100%) !important;
-}
-body[data-domain] .hero-note {
-  border-color: color-mix(in srgb, var(--workspace-accent) 30%, transparent);
-  background: rgba(8,14,18,.34);
 }
 
 /* Panels: distinct elevation levels and a subtle spotlight on interaction. */
@@ -14068,13 +14043,6 @@ body[data-domain] .hero-tags span {
   background: rgba(255,255,255,.055);
   color: #e7eee8;
 }
-body[data-domain] .hero-core {
-  color: var(--ui-accent);
-  border-color: color-mix(in srgb,var(--ui-accent) 50%,transparent);
-  background: color-mix(in srgb,var(--ui-accent) 12%,#1d2921);
-}
-body[data-domain] .hero-note { color: #e7eee8; }
-body[data-domain] .hero-note small { color: #b7c4b9; }
 body[data-domain] .card {
   border: 1px solid var(--ui-line);
   border-radius: 16px;
@@ -17183,8 +17151,7 @@ body[data-domain="mycology"].workspace-authenticated .app-hero .hero-tags {
   display:none !important;
 }
 body[data-domain="mycology"].workspace-authenticated .app-hero .hero-art,
-body[data-domain="mycology"].workspace-authenticated .app-hero .hero-visual,
-body[data-domain="mycology"].workspace-authenticated .app-hero .hero-note {
+body[data-domain="mycology"].workspace-authenticated .app-hero .hero-visual {
   opacity:.72;
   transform:scale(.72);
   transform-origin:right center;
@@ -17370,8 +17337,7 @@ body[data-domain="mycology"] #overviewCard .overview-footnote {
     padding:13px 14px !important;
   }
   body[data-domain="mycology"].workspace-authenticated .app-hero .hero-art,
-  body[data-domain="mycology"].workspace-authenticated .app-hero .hero-visual,
-  body[data-domain="mycology"].workspace-authenticated .app-hero .hero-note {
+  body[data-domain="mycology"].workspace-authenticated .app-hero .hero-visual {
     display:none !important;
   }
   body[data-domain="mycology"] #overviewCard .overview-heading {
@@ -18081,11 +18047,6 @@ body[data-domain="mycology"] .app-hero :is(h1,.hero-description,.hero-tags,.eyeb
 body[data-domain="mycology"] .app-hero .hero-description { color:#bdc8bf !important; }
 body[data-domain="mycology"] .app-hero .eyebrow { color:#d69a78 !important; }
 body[data-domain="mycology"] .hero-art { color:#d69a78 !important; }
-body[data-domain="mycology"] .hero-note {
-  border-color:#526258 !important;
-  background:#17221d !important;
-  color:#eee8df !important;
-}
 body[data-domain="mycology"] .card {
   border:1px solid #40534d !important;
   border-radius:13px !important;
@@ -19166,18 +19127,12 @@ body[data-domain="agronomy"] .app-hero :is(h1,h1 span),
 body[data-domain="laboratory"] .app-hero :is(h1,h1 span) {
   color:var(--workspace-heading) !important;
 }
-body[data-domain="agronomy"] .app-hero :is(.eyebrow,.hero-description,.hero-note small),
-body[data-domain="laboratory"] .app-hero :is(.eyebrow,.hero-description,.hero-note small) {
-  color:var(--workspace-muted) !important;
-}
 body[data-domain="agronomy"] .hero-art,
 body[data-domain="laboratory"] .hero-art {
   color:var(--workspace-accent) !important;
 }
 body[data-domain="agronomy"] .hero-tags span,
-body[data-domain="agronomy"] .hero-note,
-body[data-domain="laboratory"] .hero-tags span,
-body[data-domain="laboratory"] .hero-note {
+body[data-domain="laboratory"] .hero-tags span {
   border:1px solid var(--workspace-border) !important;
   border-radius:7px !important;
   background:var(--workspace-panel) !important;
@@ -19949,11 +19904,7 @@ body[data-domain="mycology"] .app-hero h1 span,
 body[data-domain="mycology"] .app-hero .eyebrow-dot {
   color:var(--myco-copper) !important;
 }
-body[data-domain="mycology"] .app-hero :is(.eyebrow,.hero-description,.hero-note small) {
-  color:var(--myco-muted) !important;
-}
-body[data-domain="mycology"] .hero-tags span,
-body[data-domain="mycology"] .hero-note {
+body[data-domain="mycology"] .hero-tags span {
   border:1px solid var(--myco-line) !important;
   border-radius:8px !important;
   background:rgba(32,45,39,.82) !important;
@@ -20647,8 +20598,7 @@ body[data-domain="mycology"] .app-hero .hero-description {
   color:#c0cbc0 !important;
   max-width:55ch;
 }
-body[data-domain="mycology"] .hero-tags span,
-body[data-domain="mycology"] .hero-note {
+body[data-domain="mycology"] .hero-tags span {
   border-color:#526157 !important;
   background:rgba(17,27,22,.62) !important;
   color:#e0e7de !important;
@@ -21507,8 +21457,7 @@ body[data-domain] .app-hero {
 body[data-domain] .app-hero h1,
 body[data-domain] .app-hero h1 span,
 body[data-domain] .app-hero .eyebrow,
-body[data-domain] .app-hero .hero-description,
-body[data-domain] .app-hero .hero-note small {
+body[data-domain] .app-hero .hero-description {
   color:#edf1ed !important;
   font-family:inherit !important;
   text-transform:none !important;
@@ -21527,8 +21476,7 @@ body[data-domain] .app-hero .eyebrow {
   letter-spacing:.14em;
 }
 body[data-domain] .hero-art { color:var(--accent) !important; }
-body[data-domain] .hero-tags span,
-body[data-domain] .hero-note {
+body[data-domain] .hero-tags span {
   color:#e9eeea !important;
   background:#293936 !important;
   border:1px solid #4a5d57 !important;
@@ -21848,10 +21796,6 @@ body[data-domain] .app-hero {
   box-shadow:0 14px 34px rgba(0,0,0,.22) !important;
   font-family:inherit !important;
 }
-body[data-domain] .app-hero :is(h1,h2,h3,span,p,small,.eyebrow,.hero-description,.hero-note) {
-  color:var(--paper) !important;
-  font-family:inherit !important;
-}
 body[data-domain] .app-hero :is(.eyebrow,.hero-art),
 body[data-domain] .section-kicker,
 body[data-domain] .section-kicker-label,
@@ -21938,11 +21882,6 @@ body[data-domain] .culture-catalog-action[data-culture-action="observe"] {
   border-color:var(--domain-accent) !important;
 }
 body[data-domain] :is(button,.button,.culture-catalog-action):disabled { opacity:.48; }
-body[data-domain] :is(.statistics-table th,.hero-tags span,.hero-note) {
-  color:var(--paper) !important;
-  background:var(--surface-2) !important;
-  border-color:var(--border) !important;
-}
 body[data-domain] .statistics-table td { color:var(--text) !important; border-color:var(--border) !important; }
 body[data-domain] :is(.progress,.overview-meter) { background:var(--control-bg) !important; }
 body[data-domain] :is(.progress-bar,.overview-meter span) { background:var(--domain-accent) !important; }
@@ -22002,8 +21941,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
 
 @media(max-width:700px) {
   body[data-domain]:not(.workspace-authenticated) .app-hero .hero-description,
-  body[data-domain]:not(.workspace-authenticated) .app-hero .hero-tags,
-  body[data-domain]:not(.workspace-authenticated) .app-hero .hero-note {
+  body[data-domain]:not(.workspace-authenticated) .app-hero .hero-tags {
     display:none !important;
   }
   body[data-domain]:not(.workspace-authenticated) .app-hero {
@@ -22028,8 +21966,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
   }
   body[data-domain].workspace-authenticated .app-hero .hero-art,
   body[data-domain].workspace-authenticated .app-hero .hero-description,
-  body[data-domain].workspace-authenticated .app-hero .hero-tags,
-  body[data-domain].workspace-authenticated .app-hero .hero-note {
+  body[data-domain].workspace-authenticated .app-hero .hero-tags {
     display:none !important;
   }
 }
