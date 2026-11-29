@@ -659,3 +659,17 @@ for (const [fn, required] of [
   }
 }
 console.log("✓ Batch mutations refresh list/detail together and retain the originally selected batch id");
+
+const statisticsStart=engine.indexOf("async function loadStatistics()");
+const statisticsEnd=engine.indexOf("\nasync function ",statisticsStart+1);
+const statisticsCode=engine.slice(statisticsStart,statisticsEnd);
+if(statisticsStart<0||statisticsEnd<0||
+   !statisticsCode.includes("const batchEventIdSet = new Set(batchEventIds);")||
+   !statisticsCode.includes("cultureEventIds.filter(id => batchEventIdSet.has(id))")||
+   !statisticsCode.includes("for (const batch of latestBatches)")||
+   !statisticsCode.includes("if (cultureBatchIds.length === 1000) break;")||
+   statisticsCode.includes("batchEventIds.includes(id)")||
+   statisticsCode.includes(".filter(batch => batch.culture_id === cultureId)")) {
+  throw new Error("Statistics event intersections and culture-batch selection must use indexed membership and a bounded single pass");
+}
+console.log("✓ Statistics uses Set membership for event intersections and a bounded single pass for culture batches");
