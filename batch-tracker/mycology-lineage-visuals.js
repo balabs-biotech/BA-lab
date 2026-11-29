@@ -59,7 +59,7 @@
     event.preventDefault();
     applyZoom(zoom + (event.deltaY < 0 ? 0.08 : -0.08));
   }, { passive: false });
-  let PIXI = null;
+  let pixiPromise = null;
   let app = null;
 
   let frame = 0;
@@ -99,9 +99,14 @@
     if (revealList) details.open = true;
   }
 
-  async function loadPixi() {
-    if (!PIXI) PIXI = await import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs");
-    return PIXI;
+  function loadPixi() {
+    if (!pixiPromise) {
+      pixiPromise = import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs").catch(error => {
+        pixiPromise = null;
+        throw error;
+      });
+    }
+    return pixiPromise;
   }
 
   function layout(nodes) {
