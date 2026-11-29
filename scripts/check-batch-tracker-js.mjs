@@ -103,6 +103,15 @@ if(!activityTimeline.includes("new MutationObserver(records =>")||
    activityTimeline.includes("ResizeObserver")||
    activityTimeline.includes("resizeObserver"))throw new Error("Activity timeline must rerender on source-entry mutations without redundant container-resize rebuilds");
 console.log("✓ Mycology activity timeline rerenders on data changes without rebuilding PixiJS on container resize");\n
+const workspaceEntry=fs.readFileSync("batch-tracker/workspace-entry.js","utf8");
+for (const required of [
+  "../mycology-lineage-visuals.js?v=20261129-pixi-lifecycle-37",
+  "../mycology-activity-timeline.js?v=20261129-pixi-lifecycle-37"
+]) {
+  if (!workspaceEntry.includes(required)) throw new Error("Mycology visualization module cache key must be refreshed with lifecycle changes: " + required);
+}
+console.log("✓ Mycology visualization modules use refreshed cache keys for the lifecycle update");
+
 const lineageVisual=fs.readFileSync("batch-tracker/mycology-lineage-visuals.js","utf8");
 const activityVisual=fs.readFileSync("batch-tracker/mycology-activity-timeline.js","utf8");
 for (const [source, required, label] of [
