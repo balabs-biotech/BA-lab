@@ -47,7 +47,7 @@
         y += Math.sin(angle) * span;
         nodes.push({ x, y, phase: random(seed + i * 11.3) * 6.28, amp: depth === 0 ? 1.5 : 1.1 });
       }
-      return { nodes, depth, colour, seed };
+      return { nodes, depth, colour };
     };
     const rebuild = () => {
       const rect = host.getBoundingClientRect();
@@ -106,7 +106,7 @@
               const p = mainPaths[i].nodes[a], q = mainPaths[j].nodes[b];
               const distance = Math.hypot(q.x - p.x, q.y - p.y);
               if (distance > Math.min(width, height) * .035 &&
-                  distance < Math.min(width, height) * .28) bridges.push({ p, q, distance, index: bridges.length });
+                  distance < Math.min(width, height) * .28) bridges.push({ p, q, distance });
             }
           }
         }
