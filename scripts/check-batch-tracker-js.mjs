@@ -53,9 +53,14 @@ if(!engine.includes("async function fetchAllComparisonPages")||!engine.includes(
 const comparisonStart=engine.indexOf("async function compareSelectedBatches()");
 const comparisonEnd=engine.indexOf('document.getElementById("compareBatchesButton")?.addEventListener',comparisonStart);
 const comparisonCode=engine.slice(comparisonStart,comparisonEnd);
-if((comparisonCode.match(/fetchAllComparisonPages\(supabaseClient\.from\("(?:measurements|observations)"\)/g)||[]).length!==4)throw new Error("Measurements and observations are not fully paginated");
-if((comparisonCode.match(/\.limit\(1000\)/g)||[]).length!==0)throw new Error("Batch comparison still has a hard 1,000-row cap");
-if(!comparisonCode.includes('.order("measured_at", { ascending: false }).order("id", { ascending: true })')||!comparisonCode.includes('.order("observed_at", { ascending: false }).order("id", { ascending: true })'))throw new Error("Paginated comparison queries lack deterministic ordering");
+if((comparisonCode.match(/fetchComparisonRows\\("(?:measurements|observations)"/g)||[]).length!==4)throw new Error("All four comparison relations must use the shared paginated query helper");
+const comparisonQueryHelper=engine.slice(engine.indexOf("function fetchComparisonRows("),engine.indexOf("\\nasync function compareSelectedBatches()"));
+if(!comparisonQueryHelper.includes('if (!ids.length) return Promise.resolve({ data: [], error: null })')||
+   !comparisonQueryHelper.includes('.eq("organization_id", organizationId).in(relation, ids)')||
+   !comparisonQueryHelper.includes('.order(timestamp, { ascending: false }).order("id", { ascending: true })')||
+   !comparisonQueryHelper.includes("fetchAllComparisonPages("))throw new Error("Shared comparison query helper lost empty-result, tenant, pagination or deterministic-order safeguards");
+if((comparisonCode.match(/fetchAllComparisonPages\\(supabaseClient\\.from/g)||[]).length!==0)throw new Error("Comparison queries bypass the shared pagination helper");
+if((comparisonCode.match(/\\.limit\\(1000\\)/g)||[]).length!==0)throw new Error("Batch comparison still has a hard 1,000-row cap");
 if(!engine.includes("normalized_value,normalized_unit_code")||!engine.includes("raw_value,raw_unit_code"))throw new Error("Numeric measurement fields missing from comparison");
 if(!engine.includes('row.quality_state === "excluded"'))throw new Error("Excluded measurements are not handled explicitly");
 if(!engine.includes("min–max")||!engine.includes("values.length"))throw new Error("Descriptive numeric summary missing");
