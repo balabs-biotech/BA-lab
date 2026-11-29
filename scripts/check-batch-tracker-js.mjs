@@ -812,6 +812,17 @@ if (!engine.includes("const cultureCatalogSearchCache = new WeakMap();") ||
 }
 console.log("✓ Culture catalog search reuses normalized code/type fields and avoids per-keystroke normalization allocations");
 
+if (!cultureCatalogCode.includes("let searchIndex = query ? cultureCatalogSearchCache.get(cultureOptions) : null;") ||
+    !cultureCatalogCode.includes("if (query && !searchIndex)") ||
+    !cultureCatalogCode.includes("if (!query) {") ||
+    !cultureCatalogCode.includes("filtered.push(culture);") ||
+    !cultureCatalogCode.includes("continue;") ||
+    cultureCatalogCode.includes("const searchableFields = searchIndex.get(culture) || [\\"\\", \\"\\"];")) {
+  throw new Error("Culture catalog must skip search-index construction and lookup entirely for an empty query");
+}
+console.log("✓ Culture catalog skips normalized search-index construction for an empty query");
+
+
 if (!cultureCatalogCode.includes('if (list.dataset.cultureActionsBound !== "true")') ||
     !cultureCatalogCode.includes('list.addEventListener("click", event =>') ||
     !cultureCatalogCode.includes('event.target?.closest?.("button[data-culture-action]")') ||
