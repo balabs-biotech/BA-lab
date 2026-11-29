@@ -1056,6 +1056,14 @@ console.log("✓ Statistics batch-to-culture matching normalizes identifier type
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
+if (!statisticsPreparationCode.includes('const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";') ||
+    !statisticsPreparationCode.includes('const raw = hasNormalizedValue ? row.normalized_value : row.raw_value;') ||
+    !statisticsPreparationCode.includes('hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code') ||
+    !statisticsPreparationCode.includes('normalized: hasNormalizedValue,')) {
+  throw new Error("A present normalized value must never fall back to raw data when its normalized unit is missing");
+}
+console.log("✓ Statistics never silently pairs a normalized value with the raw unit");
+
 if (!statisticsPreparationCode.includes('const unitByCode = new Map(measurementUnits.map(unit => [unit.code, unit]));') ||
     !statisticsPreparationCode.includes('canonicalUnit.dimension === variable.dimension') ||
     !statisticsPreparationCode.includes('const hasVariableDimension = typeof variable?.dimension === "string"') ||
