@@ -315,38 +315,6 @@
       min-height: 190px;
       color: #dce9d4;
     }
-    .hero-orbit {
-      position: absolute;
-      width: 190px; height: 190px;
-      border: 1px solid rgba(225, 239, 218, .18);
-      border-radius: 50%;
-    }
-    .orbit-two { width: 145px; height: 145px; border-style: dashed; opacity: .7; }
-    .hero-core {
-      display: grid;
-      place-items: center;
-      width: 116px; height: 116px;
-      border: 1px solid rgba(231, 241, 224, .4);
-      border-radius: 50%;
-      background: rgba(236, 245, 229, .09);
-      box-shadow: 0 0 0 13px rgba(236, 245, 229, .035), 0 0 42px rgba(206, 230, 190, .1);
-    }
-    .hero-core svg { width: 88px; height: 88px; }
-    .hero-note {
-      position: absolute;
-      right: 0; bottom: 0;
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      padding: 10px 13px;
-      border: 1px solid rgba(233, 242, 226, .18);
-      border-radius: 12px;
-      background: rgba(8, 33, 21, .28);
-      backdrop-filter: blur(8px);
-    }
-    .hero-note-mark { width: 7px; height: 27px; border-radius: 8px; background: #d6a85c; }
-    .hero-note strong { display: block; font-size: 11px; letter-spacing: .12em; }
-    .hero-note small { display: block; margin-top: 2px; color: #d0ded0; font-size: 10px; }
 
     .card {
       position: relative;
@@ -427,11 +395,6 @@
       .app-hero h1 { font-size: clamp(32px, 9vw, 43px); }
       .hero-description { font-size: 14px; }
       .hero-art { min-height: 130px; margin-top: 4px; }
-      .hero-orbit { width: 132px; height: 132px; }
-      .orbit-two { width: 100px; height: 100px; }
-      .hero-core { width: 84px; height: 84px; box-shadow: 0 0 0 8px rgba(236, 245, 229, .035); }
-      .hero-core svg { width: 65px; height: 65px; }
-      .hero-note { right: 2px; bottom: 0; }
       .hero-tags { gap: 6px; }
       .hero-tags span { font-size: 10px; }
       .card { padding: 19px; }
@@ -493,8 +456,6 @@
     .app-hero h1 { max-width: 650px; font-size: clamp(36px, 5vw, 56px); }
     .hero-description { max-width: 510px; font-size: 15.5px; }
     .hero-art { min-height: 215px; }
-    .hero-orbit { width: 210px; height: 210px; }
-    .orbit-two { width: 158px; height: 158px; }
 
     .app-toolbar {
       position: relative;
@@ -642,10 +603,6 @@
       .section-nav a { flex: 1; justify-content: center; }
       .app-hero { grid-template-columns: minmax(0,1fr); gap: 0; }
       .hero-art { min-height: 145px; margin-top: 12px; }
-      .hero-orbit { width: 145px; height: 145px; }
-      .orbit-two { width: 108px; height: 108px; }
-      .hero-core { width: 90px; height: 90px; }
-      .hero-core svg { width: 67px; height: 67px; }
     }
     @media (max-width: 520px) {
       .toolbar-divider { display: none; }
@@ -993,10 +950,6 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
 .hero-tags span{color:var(--brand);background:#fff;border-color:var(--border-strong)}
 .hero-tags span span{color:#8a6a2c}
 .hero-art{color:var(--brand)}
-.hero-orbit{border-color:rgba(24,59,42,.22)}
-.hero-core{border-color:rgba(24,59,42,.3);background:rgba(24,59,42,.05);box-shadow:none}
-.hero-note{color:var(--brand);background:#fff;border-color:var(--border-strong);backdrop-filter:none}
-.hero-note small{color:#4b5d50}
 
 /* Entry navigation and progressive culture capture */
 .universe-home-link{display:inline-flex;align-items:center;gap:8px;margin:0 0 18px;padding:9px 12px;border:1px solid var(--border);border-radius:9px;color:var(--text);text-decoration:none;font-size:12px;font-weight:750}
@@ -2107,11 +2060,6 @@ body[data-domain="mycology"] .progress-track {
     border-radius: 15px;
   }
   .hero-art { min-height: 110px; }
-  .hero-orbit { width: 110px; height: 110px; }
-  .orbit-two { width: 82px; height: 82px; }
-  .hero-core { width: 74px; height: 74px; }
-  .hero-core svg { width: 72px; height: 72px; }
-  .hero-note { right: 0; bottom: 0; }
   #authCard { grid-template-columns: minmax(0, 1fr); }
   #authCard .section-kicker,
   #authCard h2,
