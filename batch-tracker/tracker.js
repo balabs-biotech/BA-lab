@@ -2322,19 +2322,12 @@ async function loadCultureOptions() {
   renderStatisticsFilters();
   updateOverview();
 
-  batchCultureSelect.replaceChildren(
-    new Option(
-      cultureOptions.length
-        ? "Sélectionner une culture..."
-        : "Aucune culture disponible",
-      ""
-    ),
-    ...cultureOptions.map(culture =>
-      new Option(
-        `${culture.code} — ${culture.culture_type || "culture"}`,
-        culture.id
-      )
-    )
+  replaceSelectOptions(
+    batchCultureSelect,
+    cultureOptions,
+    cultureOptions.length ? "Sélectionner une culture..." : "Aucune culture disponible",
+    culture => culture.id,
+    culture => `${culture.code} — ${culture.culture_type || "culture"}`
   );
 
 }
@@ -4749,34 +4742,26 @@ function renderMovementEnvironmentOptions() {
       ? !environment.location_id || environment.location_id === locationId
       : !environment.location_id
   );
-  moveBatchEnvironmentInput.replaceChildren();
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "Aucun environnement";
-  moveBatchEnvironmentInput.appendChild(placeholder);
-  for (const environment of available) {
-    const option = document.createElement("option");
-    option.value = environment.id;
-    option.textContent = environment.name;
-    moveBatchEnvironmentInput.appendChild(option);
-  }
+  replaceSelectOptions(
+    moveBatchEnvironmentInput,
+    available,
+    "Aucun environnement",
+    environment => environment.id,
+    environment => environment.name
+  );
   moveBatchEnvironmentInput.value = available.some(environment => environment.id === current) ? current : "";
   moveBatchEnvironmentInput.disabled = available.length === 0 || !selectedBatch;
 }
 
 function prepareMovementControls(batch) {
   if (!moveBatchLocationInput || !moveBatchEnvironmentInput || !moveBatchButton || !moveBatchStatus) return;
-  moveBatchLocationInput.replaceChildren();
-  const noLocation = document.createElement("option");
-  noLocation.value = "";
-  noLocation.textContent = "Aucun emplacement";
-  moveBatchLocationInput.appendChild(noLocation);
-  for (const location of batchLocationOptions) {
-    const option = document.createElement("option");
-    option.value = location.id;
-    option.textContent = location.name || location.code || location.id;
-    moveBatchLocationInput.appendChild(option);
-  }
+  replaceSelectOptions(
+    moveBatchLocationInput,
+    batchLocationOptions,
+    "Aucun emplacement",
+    location => location.id,
+    location => location.name || location.code || location.id
+  );
   moveBatchLocationInput.value = batch?.location_id || "";
   renderMovementEnvironmentOptions();
   moveBatchEnvironmentInput.value = batch?.environment_id || "";
@@ -4853,17 +4838,13 @@ function renderBatchEnvironmentOptions() {
       ? !environment.location_id || environment.location_id === selectedLocationId
       : !environment.location_id
   );
-  batchEnvironmentInput.replaceChildren();
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "Aucun environnement";
-  batchEnvironmentInput.appendChild(placeholder);
-  for (const environment of available) {
-    const option = document.createElement("option");
-    option.value = environment.id;
-    option.textContent = environment.name;
-    batchEnvironmentInput.appendChild(option);
-  }
+  replaceSelectOptions(
+    batchEnvironmentInput,
+    available,
+    "Aucun environnement",
+    environment => environment.id,
+    environment => environment.name
+  );
   batchEnvironmentInput.disabled = available.length === 0;
 }
 
@@ -4884,17 +4865,13 @@ async function loadBatchPlaceOptions() {
     if (environmentsError) throw environmentsError;
     batchLocationOptions = locations || [];
     batchEnvironmentOptions = environments || [];
-    batchLocationInput.replaceChildren();
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Aucun emplacement";
-    batchLocationInput.appendChild(placeholder);
-    for (const location of batchLocationOptions) {
-      const option = document.createElement("option");
-      option.value = location.id;
-      option.textContent = location.code ? location.name + " (" + location.code + ")" : location.name;
-      batchLocationInput.appendChild(option);
-    }
+    replaceSelectOptions(
+      batchLocationInput,
+      batchLocationOptions,
+      "Aucun emplacement",
+      location => location.id,
+      location => location.code ? location.name + " (" + location.code + ")" : location.name
+    );
     batchLocationInput.disabled = batchLocationOptions.length === 0;
     renderBatchEnvironmentOptions();
   } catch (error) {
