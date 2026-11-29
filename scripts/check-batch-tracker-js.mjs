@@ -150,6 +150,16 @@ for (const required of [
 }
 console.log("✓ Lineage graph releases global pointer listeners and cancels stale scheduled renders on pagehide");
 
+for (const required of [
+  "observer.disconnect()",
+  "cancelAnimationFrame(frame)",
+  "revision += 1",
+  "if (app) app.destroy(true, true)"
+]) {
+  if (!activityTimeline.includes(required)) throw new Error("Activity timeline must invalidate pending renders and release resources on pagehide: " + required);
+}
+console.log("✓ Activity timeline cancels scheduled and in-flight renders on pagehide");
+
 
 
 
