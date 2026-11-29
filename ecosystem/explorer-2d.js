@@ -1,4 +1,4 @@
-import { createPixiRenderer } from "./explorer-2d-pixi.js?v=zoom-label-gating-1";
+import { createPixiRenderer } from "./explorer-2d-pixi.js?v=myco-core-hierarchy-1";
 const LANGS=["fr","en","ar","pt"];
 const PALETTE={myco:"#b18fc2",microbiology:"#79a991",plants:"#9dbb78",soil:"#c19b73",bioprocess:"#d09b68",biomaterials:"#b88b78",instrumentation:"#80aeb8",digital:"#8c9fc6",physical:"#b5b58d"};
 const COPY={
