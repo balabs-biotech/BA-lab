@@ -860,13 +860,7 @@ async function signOut() {
   if (harvestStatus) harvestStatus.textContent = "Connectez-vous et sélectionnez un lot à l’étape Récolte.";
 
 
-  hideElement(trackerCard);
-  hideElement(batchCard);
-  hideElement(measurementCard);
-  hideElement(document.getElementById("statisticsCard"));
-  hideElement(document.getElementById("overviewCard"));
-  hideElement(resultCard);
-  hideElement(signOutButton);
+  hideAuthenticatedWorkspace();
 
 
   authStatus.textContent =
