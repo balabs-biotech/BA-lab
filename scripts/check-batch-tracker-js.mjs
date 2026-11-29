@@ -67,11 +67,14 @@ const cultureDetailHelperStart=engine.indexOf("async function fetchCultureDetail
 const cultureDetailHelperEnd=engine.indexOf("async function loadCultureDetail(cultureId)",cultureDetailHelperStart);
 const cultureDetailHelper=engine.slice(cultureDetailHelperStart,cultureDetailHelperEnd);
 if(!cultureDetailHelper.includes('.eq("organization_id", organizationId)')||
+   !cultureDetailHelper.includes('query.or(`culture_id.eq.${cultureId},${relatedField}.in.(${relatedFilter})`)')||
+   !cultureDetailHelper.includes('relatedIds.join(",")')||
+   !cultureDetailHelper.includes('.limit(200)')||
    !cultureDetailHelper.includes('.eq("culture_id", cultureId)')||
-   !cultureDetailHelper.includes('.in(relatedField, relatedIds)')||
    !cultureDetailHelper.includes('.limit(100)')||
    !cultureDetailHelper.includes("new Map(")||
-   !cultureDetailHelper.includes("errorLabel + \": \" + failed.error.message"))throw new Error("Culture detail query helper lost tenant, relation, limit, deduplication or error safeguards");
+   !cultureDetailHelper.includes("errorLabel + \": \" + error.message")||
+   cultureDetailHelper.includes("Promise.all(queries)"))throw new Error("Culture detail query helper must combine tenant-scoped culture/relation reads while retaining limits, deduplication and error handling");
 if(cultureDetailCode.split('fetchCultureDetailRows("measurements"').length-1 + cultureDetailCode.split('fetchCultureDetailRows("observations"').length-1 + cultureDetailCode.split('fetchCultureDetailRows("events"').length-1 !== 3)throw new Error("Culture detail events, measurements and observations must use the shared query helper");
 if(!cultureDetailCode.includes('"batch_id", batchIds')||!cultureDetailCode.includes('events.sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0))'))throw new Error("Culture detail event lookup lost batch relation or chronological ordering");
 if(cultureDetailCode.includes("const uniqueRows ="))throw new Error("Culture detail retains duplicated result deduplication logic");
