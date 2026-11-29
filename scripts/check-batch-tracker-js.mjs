@@ -995,7 +995,10 @@ console.log("✓ Statistics sorting caches each measurement timestamp before com
 const statisticsDateLabelHelper = 'const formatMeasurementDateTime = (row, fallback) => {';
 if (!statisticsTimestampCode.includes(statisticsDateLabelHelper) ||
     !statisticsTimestampCode.includes('const measurementDateTimeLabels = new WeakMap();') ||
-    !statisticsTimestampCode.includes('plotDateTimeLabel: formatMeasurementDateTime(row, L.unknownDate)') ||
+    !statisticsTimestampCode.includes('preparedRow.plotDateTimeLabel = formatMeasurementDateTime(row, L.unknownDate);') ||
+    !statisticsTimestampCode.includes('if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) {') ||
+    !statisticsTimestampCode.includes('plotTimestamp: measurementTimestamps.get(row)') ||
+    !statisticsTimestampCode.includes('new Date(plotted[0].plotTimestamp).toLocaleDateString("fr-FR")') ||
     !statisticsTimestampCode.includes('title.textContent=row.plotDateTimeLabel+') ||
     !statisticsTimestampCode.includes('appendCell(formatMeasurementDateTime(row, "Date inconnue"));') ||
     statisticsTimestampCode.includes('new Date(row.measured_at).toLocaleString("fr-FR")') && !statisticsTimestampCode.includes('measurementDateTimeLabels.set(row, new Date(row.measured_at).toLocaleString("fr-FR"))')) {
