@@ -66,7 +66,7 @@ for (const [workspace, entry] of [
     .map((match) => match[1]);
   assert.equal(stylesheets.length, 3, `${workspace} must load only the shared base, shared theme, and one domain stylesheet`);
   for (const href of stylesheets) {
-    const localPath = `batch-tracker/${href.split("?")[0].replace(/^\.\.\//, "")}`;
+    const localPath = `batch-tracker/${href.split("?")[0].startsWith("./") ? href.split("?")[0].slice(2) : href.split("?")[0]}`;
     assert.ok(fs.existsSync(localPath), `${workspace} stylesheet must exist: ${href}`);
   }
 }
@@ -76,7 +76,7 @@ const unifiedImports = [...unifiedStyles.matchAll(/@import\s+url\(["']([^"']+)["
 assert.equal(unifiedImports.length, 7, "CultureOps shared theme must retain its seven intentional visual layers");
 assert.equal(new Set(unifiedImports.map((href) => href.split("?")[0])).size, unifiedImports.length, "CultureOps shared theme imports must not duplicate a stylesheet");
 for (const href of unifiedImports) {
-  const localPath = `batch-tracker/${href.split("?")[0].replace(/^\.\//, "")}`;
+  const localPath = `batch-tracker/${href.split("?")[0].startsWith("./") ? href.split("?")[0].slice(2) : href.split("?")[0]}`;
   assert.ok(fs.existsSync(localPath), `CultureOps shared theme import must exist: ${href}`);
 }
 
