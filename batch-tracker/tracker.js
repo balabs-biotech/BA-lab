@@ -2853,11 +2853,10 @@ async function loadBatch(
 
 
 
-  const {
-    data: stages,
-    error: stagesError
-  } =
-    await supabaseClient
+  // Les trois lectures sont indépendantes après validation du lot.
+  // Le journal reste facultatif : son échec ne bloque ni les étapes ni le QC.
+  const [stagesResult, qcResult, batchEventsResult] = await Promise.all([
+    supabaseClient
       .from("batch_stages")
       .select(`
         id,
@@ -2871,37 +2870,10 @@ async function loadBatch(
         notes,
         metadata
       `)
-      .eq(
-        "organization_id",
-        loadOrganizationId
-      )
-      .eq(
-        "batch_id",
-        batchId
-      )
-      .order(
-        "sequence_no"
-      );
-
-  if (requestId !== batchDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-
-  if (stagesError) {
-
-    showMessage(
-      `Chargement des étapes impossible : ${stagesError.message}`,
-      "error"
-    );
-
-    return;
-
-  }
-
-
-  const {
-    data: qcChecks,
-    error: qcError
-  } =
-    await supabaseClient
+      .eq("organization_id", loadOrganizationId)
+      .eq("batch_id", batchId)
+      .order("sequence_no"),
+    supabaseClient
       .from("batch_qc_checks")
       .select(`
         id,
@@ -2916,50 +2888,35 @@ async function loadBatch(
         checked_at,
         checked_by
       `)
-      .eq(
-        "organization_id",
-        loadOrganizationId
-      )
-      .eq(
-        "batch_id",
-        batchId
-      )
-      .order(
-        "check_code"
-      );
-
-  if (requestId !== batchDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-
-  if (qcError) {
-
-    showMessage(
-      `Chargement du QC impossible : ${qcError.message}`,
-      "error"
-    );
-
-    return;
-
-  }
-
-  // Le journal est en lecture seule : il réutilise les événements déjà reliés au lot.
-  // Une indisponibilité du journal ne doit pas empêcher l'accès aux étapes ou au QC.
-  let batchEventsData = [];
-  let batchEventsError = null;
-  try {
-    const batchEventsResult = await supabaseClient
+      .eq("organization_id", loadOrganizationId)
+      .eq("batch_id", batchId)
+      .order("check_code"),
+    supabaseClient
       .from("events")
       .select("id,event_type,occurred_at,payload,location_id,environment_id")
       .eq("organization_id", loadOrganizationId)
       .eq("batch_id", batchId)
       .order("occurred_at", { ascending: false })
-      .limit(50);
-    batchEventsData = batchEventsResult.data || [];
-    batchEventsError = batchEventsResult.error;
-  } catch (error) {
-    batchEventsError = error;
-  }
+      .limit(50)
+      .then(result => result, error => ({ data: null, error }))
+  ]);
 
   if (requestId !== batchDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+
+  const { data: stages, error: stagesError } = stagesResult;
+  if (stagesError) {
+    showMessage(`Chargement des étapes impossible : ${stagesError.message}`, "error");
+    return;
+  }
+
+  const { data: qcChecks, error: qcError } = qcResult;
+  if (qcError) {
+    showMessage(`Chargement du QC impossible : ${qcError.message}`, "error");
+    return;
+  }
+
+  const batchEventsData = batchEventsResult.data || [];
+  const batchEventsError = batchEventsResult.error;
 
   selectedBatch = batch;
 
