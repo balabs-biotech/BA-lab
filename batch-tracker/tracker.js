@@ -6091,13 +6091,15 @@ async function loadBiologicalLineage(cultureId) {
     });
     const descendantsByDepth = new Map();
     let descendantCount = 0;
+    let descendantsTruncated = false;
     const queue = [{ id: current.id, depth: 0 }];
     const visited = new Set([current.id]);
-    for (let queueIndex = 0; queueIndex < queue.length && descendantCount < 200; queueIndex += 1) {
+    for (let queueIndex = 0; queueIndex < queue.length && !descendantsTruncated; queueIndex += 1) {
       const node = queue[queueIndex];
       const children = childrenByParent.get(node.id) || [];
       for (const child of children) {
         if (visited.has(child.id)) continue;
+        if (descendantCount >= 200) { descendantsTruncated = true; break; }
         visited.add(child.id);
         const depth = node.depth + 1;
         let generation = descendantsByDepth.get(depth);
@@ -6108,7 +6110,6 @@ async function loadBiologicalLineage(cultureId) {
         generation.items.push({ row: child, label: generation.label, depth });
         descendantCount += 1;
         queue.push({ id: child.id, depth });
-        if (descendantCount >= 200) break;
       }
     }
     const renderNode = (row, label, role = 'related', depth = 0) => {
@@ -6168,7 +6169,7 @@ async function loadBiologicalLineage(cultureId) {
       });
     }
     if (!ancestors.length && !descendantCount) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = biologicalWorkflowText("noLineage"); target.appendChild(p); }
-    if (descendantCount >= 200) { const note = document.createElement('p'); note.className = 'muted'; note.textContent = biologicalWorkflowText("partial"); target.appendChild(note); }
+    if (descendantsTruncated) { const note = document.createElement('p'); note.className = 'muted'; note.textContent = biologicalWorkflowText("partial"); target.appendChild(note); }
   } catch (error) { if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return; target.textContent = biologicalWorkflowText("loadError") + (error.message || error); }
 }
 
