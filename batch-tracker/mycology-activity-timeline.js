@@ -15,7 +15,7 @@
   const stage = shell.querySelector(".mycology-activity-stage");
   const zoomLabel = shell.querySelector("[data-activity-zoom-label]");
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-  let PIXI = null, app = null, zoom = 1, baseWidth = 0, frame = 0, revision = 0, pageIndex = 0;
+  let pixiPromise = null, app = null, zoom = 1, baseWidth = 0, frame = 0, revision = 0, pageIndex = 0;
   let lastRenderedSignature = "";
 
   const pageSize = 24;
@@ -61,9 +61,14 @@
     shell.dataset.state = "fallback";
   }
 
-  async function loadPixi() {
-    if (!PIXI) PIXI = await import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs");
-    return PIXI;
+  function loadPixi() {
+    if (!pixiPromise) {
+      pixiPromise = import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs").catch(error => {
+        pixiPromise = null;
+        throw error;
+      });
+    }
+    return pixiPromise;
   }
 
   function applyZoom(value) {
