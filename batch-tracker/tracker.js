@@ -2322,57 +2322,20 @@ async function loadCultureOptions() {
   renderStatisticsFilters();
   updateOverview();
 
-  batchCultureSelect.innerHTML =
-    "";
-
-
-  const defaultOption =
-    document.createElement(
-      "option"
-    );
-
-
-  defaultOption.value =
-    "";
-
-
-  defaultOption.textContent =
-    cultureOptions.length
-      ? "Sélectionner une culture..."
-      : "Aucune culture disponible";
-
-
-  batchCultureSelect.appendChild(
-    defaultOption
+  batchCultureSelect.replaceChildren(
+    new Option(
+      cultureOptions.length
+        ? "Sélectionner une culture..."
+        : "Aucune culture disponible",
+      ""
+    ),
+    ...cultureOptions.map(culture =>
+      new Option(
+        `${culture.code} — ${culture.culture_type || "culture"}`,
+        culture.id
+      )
+    )
   );
-
-
-  for (
-    const culture of cultureOptions
-  ) {
-
-    const option =
-      document.createElement(
-        "option"
-      );
-
-
-    option.value =
-      culture.id;
-
-
-    option.textContent =
-      `${culture.code} — ${
-        culture.culture_type ||
-        "culture"
-      }`;
-
-
-    batchCultureSelect.appendChild(
-      option
-    );
-
-  }
 
 }
 
