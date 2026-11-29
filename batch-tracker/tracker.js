@@ -2337,6 +2337,13 @@ async function loadCultureOptions() {
    BATCHS EXISTANTS
    ============================================================ */
 
+async function refreshBatchViews(batchId, revision = authStateRevision, expectedOrganizationId = organizationId) {
+  if (!batchId || !isCurrentWorkspaceRevision(revision, expectedOrganizationId)) return;
+  await Promise.all([loadLatestBatches(), loadBatch(batchId)]);
+  return isCurrentWorkspaceRevision(revision, expectedOrganizationId);
+}
+
+
 async function loadLatestBatches() {
 
   const loadRevision = authStateRevision;
@@ -3025,6 +3032,8 @@ async function recordBatchHarvest() {
     showMessage("La récolte ne peut être enregistrée que pendant l’étape Récolte d’un lot ouvert.", "error");
     return;
   }
+  const batch = selectedBatch;
+  const batchId = batch.id;
   const quantityText = harvestQuantityInput.value.trim();
   const quantity = Number(quantityText);
   const unitCode = harvestUnitInput.value.trim();
@@ -3043,17 +3052,17 @@ async function recordBatchHarvest() {
     if (unitError) throw new Error("Vérification de l’unité impossible : " + unitError.message);
     if (!unit) throw new Error("Code d’unité inconnu. Utilisez un code déjà présent dans le référentiel des unités.");
     // events requires exactly one biological/material/sample/unit anchor in addition to batch_id.
-    const eventAnchor = selectedBatch.culture_id
-      ? { culture_id: selectedBatch.culture_id }
-      : selectedBatch.material_id
-        ? { material_id: selectedBatch.material_id }
+    const eventAnchor = batch.culture_id
+      ? { culture_id: batch.culture_id }
+      : batch.material_id
+        ? { material_id: batch.material_id }
         : null;
     if (!eventAnchor) {
       throw new Error("Ce lot doit être lié à une culture ou à un matériau pour enregistrer une récolte dans le journal biologique.");
     }
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
     const { data: eventId, error } = await supabaseClient.rpc("record_batch_harvest", {
-      p_batch_id: selectedBatch.id,
+      p_batch_id: batchId,
       p_quantity: quantity,
       p_unit_code: unit.code,
       p_note: note || null
@@ -3064,8 +3073,7 @@ async function recordBatchHarvest() {
     harvestQuantityInput.value = "";
     harvestNoteInput.value = "";
     showMessage("Récolte enregistrée dans la chronologie du lot.", "success");
-    await loadBatch(selectedBatch.id);
-    await loadLatestBatches();
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     console.error("Enregistrement récolte :", error);
@@ -4201,18 +4209,10 @@ async function createBatch() {
     );
 
 
-    await loadLatestBatches();
-
-
-    if (
-      createdBatch &&
-      createdBatch.id
-    ) {
-
-      await loadBatch(
-        createdBatch.id
-      );
-
+    if (createdBatch?.id) {
+      await refreshBatchViews(createdBatch.id, operationRevision, operationOrganizationId);
+    } else {
+      await loadLatestBatches();
     }
 
   }
@@ -4311,6 +4311,7 @@ async function advanceBatch() {
   }
 
 
+  const batchId = selectedBatchId;
   const expectedStage =
     selectedBatch.current_stage;
 
@@ -4350,7 +4351,7 @@ async function advanceBatch() {
         {
 
           p_batch_id:
-            selectedBatchId,
+            batchId,
 
           p_expected_stage:
             expectedStage
@@ -4386,11 +4387,7 @@ async function advanceBatch() {
     );
 
 
-    await loadLatestBatches();
-
-    await loadBatch(
-      selectedBatchId
-    );
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
 
   }
 
@@ -4448,6 +4445,8 @@ async function releaseBatch() {
     "Vérification QC...";
 
 
+  const batchId = selectedBatchId;
+
   try {
 
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
@@ -4460,7 +4459,7 @@ async function releaseBatch() {
         {
 
           p_batch_id:
-            selectedBatchId
+            batchId
 
         }
       );
@@ -4487,11 +4486,7 @@ async function releaseBatch() {
     );
 
 
-    await loadLatestBatches();
-
-    await loadBatch(
-      selectedBatchId
-    );
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
 
   }
 
@@ -4791,6 +4786,7 @@ async function moveSelectedBatch() {
     showMessage("Un lot clôturé ne peut pas être déplacé depuis ce formulaire.", "error");
     return;
   }
+  const batchId = selectedBatchId;
   const locationId = moveBatchLocationInput?.value || null;
   const environmentId = moveBatchEnvironmentInput?.value || null;
   const note = moveBatchNoteInput?.value.trim() || null;
@@ -4806,7 +4802,7 @@ async function moveSelectedBatch() {
   try {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
     const { data, error } = await supabaseClient.rpc("move_batch_to_location", {
-      p_batch_id: selectedBatchId,
+      p_batch_id: batchId,
       p_location_id: locationId,
       p_environment_id: environmentId,
       p_note: note
@@ -4815,8 +4811,7 @@ async function moveSelectedBatch() {
     if (error) throw error;
     if (!data?.event_id) throw new Error("La RPC n’a pas confirmé la création de l’événement de déplacement.");
     if (moveBatchNoteInput) moveBatchNoteInput.value = "";
-    await loadLatestBatches();
-    await loadBatch(selectedBatchId);
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
     showMessage("Déplacement enregistré dans la chronologie du lot.", "success");
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
