@@ -5685,18 +5685,13 @@ async function loadStatistics() {
       if (cultureBatchesError) throw new Error("Chargement des lots liés à la culture impossible : " + cultureBatchesError.message);
       if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       const cultureBatchIds = (cultureBatches || []).map(batch => batch.id);
-      const cultureEventQueries = [
-        supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).eq("culture_id", cultureId)
-      ];
-      if (cultureBatchIds.length) {
-        cultureEventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("batch_id", cultureBatchIds));
-      }
-      const cultureEventResults = await Promise.all(cultureEventQueries);
+      let cultureEventsQuery = supabaseClient.from("events").select("id")
+        .eq("organization_id", loadOrganizationId)
+        .or("culture_id.eq." + cultureId + (cultureBatchIds.length ? ",batch_id.in.(" + cultureBatchIds.join(",") + ")" : ""));
+      const {data: cultureEvents, error: cultureEventsError} = await cultureEventsQuery;
       if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
-      for (const result of cultureEventResults) {
-        if (result.error) throw new Error("Chargement des événements liés à la culture impossible : " + result.error.message);
-      }
-      cultureEventIds = [...new Set(cultureEventResults.flatMap(result => (result.data || []).map(event => event.id)))];
+      if (cultureEventsError) throw new Error("Chargement des événements liés à la culture impossible : " + cultureEventsError.message);
+      cultureEventIds = [...new Set((cultureEvents || []).map(event => event.id))];
     }
     let query = supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata").eq("organization_id", loadOrganizationId).eq("variable_code", variableCode).order("measured_at", {ascending:false}).limit(1000);
     if (plantCultureId) {
