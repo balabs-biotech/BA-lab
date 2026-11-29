@@ -5,10 +5,10 @@
   if (document.body.dataset.domain !== "mycology") return;
   const target = document.getElementById("cultureLineage");
   if (!target || target.dataset.graphEnhanced === "true") return;
-  target.dataset.graphEnhanced = "true";
 
   const panel = target.closest(".bio-lineage-panel");
   if (!panel) return;
+  target.dataset.graphEnhanced = "true";
   const shell = document.createElement("div");
   shell.className = "lineage-graph-shell";
   shell.innerHTML = '<div class="lineage-graph-heading"><span>CARTE DE FILIATION</span><small>Vue PixiJS · sélectionnez un nœud pour ouvrir sa fiche</small></div><div class="lineage-graph-legend" aria-label="Légende"><span data-kind="ancestor">Origines</span><span data-kind="current">Sélectionnée</span><span data-kind="descendant">Descendantes</span></div><div class="lineage-graph-toolbar" role="group" aria-label="Commandes de la carte"><button type="button" data-graph-zoom="out" aria-label="Réduire le zoom">−</button><button type="button" data-graph-zoom="in" aria-label="Augmenter le zoom">+</button><button type="button" data-graph-zoom="fit">Recentrer</button><span class="lineage-graph-zoom-label" aria-live="polite">100 %</span></div><div class="lineage-graph-stage" tabindex="0" aria-label="Carte de filiation interactive. Utilisez les commandes de zoom ou faites glisser la carte."><p class="lineage-graph-status">Préparation de la carte de filiation…</p></div>'
