@@ -1997,8 +1997,7 @@ textarea:focus-visible {
   .universe-home-link { margin-bottom: 10px; }
   .card { box-shadow: 0 8px 22px rgba(0, 0, 0, .10); }
   .statistics-table { display: block; overflow-x: auto; }
-}@media (prefers-reduced-motion: reduce) {
-  .universe-home-link, .section-nav a, .batch-item, .overview-shortcut,
+}@media (prefers-reduced-motion: reduce) {  .universe-home-link, .section-nav a, .batch-item, .overview-shortcut,
   .culture-catalog-action{ transition: none !important; }
 }
 
@@ -3997,8 +3996,7 @@ body[data-domain] .statistics-table-wrap tr:last-child td {
 body[data-domain="mycology"] .culture-catalog-row,
 body[data-domain="mycology"] .culture-detail,
 body[data-domain="mycology"] .culture-timeline-entry,body[data-domain="mycology"] .measurement-entry,
-body[data-domain="mycology"] .batch-list .batch-item {
-  border-inline-start-color: #b96b3e;
+body[data-domain="mycology"] .batch-list .batch-item {  border-inline-start-color: #b96b3e;
 }
 body[data-domain="laboratory"] .culture-catalog-row,
 body[data-domain="laboratory"] .culture-detail,
@@ -4579,9 +4577,7 @@ body[data-domain] .statistics-footnote {
 body[data-domain] #batchCompareResults .statistics-table {
   min-width: 980px;
 }
-body[data-domain] #batchCompareResults:empty {
-  display: none;
-}
+
 html[dir="rtl"] body[data-domain] .statistics-chart {
   direction: ltr;
   text-align: left;
@@ -5997,8 +5993,7 @@ body[data-domain] #overviewRecentObservations:empty::before {
   content: "Aucune observation chargée pour le moment.";
   display: block;  padding: 14px 15px;
   border: 1px dashed var(--border-strong, var(--border));
-  border-radius: 10px;
-  color: var(--muted);
+  border-radius: 10px;  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -7997,8 +7992,7 @@ body[data-domain] .qc-row,
 body[data-domain] .culture-catalog-row,
 body[data-domain] .statistics-summary-item,
 body[data-domain] .measurement-card,
-body[data-domain] .observation-card,
-body[data-domain] .environment-card {
+body[data-domain] .observation-card,body[data-domain] .environment-card {
   background: var(--ui-panel) !important;
   color: var(--ui-text) !important;
   border-color: var(--ui-line) !important;
@@ -9997,8 +9991,7 @@ body[data-domain] #trackerCard .assisted-entry-panel > label {
 }
 body[data-domain] #trackerCard .assisted-entry-panel textarea {
   min-height: 108px;
-  border-color: var(--workspace-border);
-  border-radius: 10px;
+  border-color: var(--workspace-border);  border-radius: 10px;
   background: var(--workspace-control);
   color: var(--workspace-text);
   font-size: 11px;
@@ -10940,9 +10933,7 @@ body[data-domain] #batchCompareStatus {
   background: color-mix(in srgb, var(--workspace-accent) 6%, var(--workspace-panel));
   line-height: 1.6;
 }
-body[data-domain] #batchCompareResults:empty {
-  display: none;
-}
+
 body[data-domain] #batchCompareResults:not(:empty) {
   margin-top: 3px;
 }
@@ -11997,8 +11988,7 @@ body[data-domain] #measurementCard .measurement-stamp {
   border:1px solid var(--border); border-radius:14px; background:var(--surface-2);
 }
 #measurementCard .observation-details > summary {
-  display:flex; align-items:center; justify-content:space-between; gap:1rem;
-  cursor:pointer; color:var(--text); font-size:.84rem; font-weight:700; list-style:none;
+  display:flex; align-items:center; justify-content:space-between; gap:1rem;  cursor:pointer; color:var(--text); font-size:.84rem; font-weight:700; list-style:none;
 }
 #measurementCard .observation-details > summary::-webkit-details-marker { display:none; }
 #measurementCard .observation-details > summary::after { content:"＋"; color:var(--brand,var(--muted)); font-size:1rem; }
@@ -13997,8 +13987,7 @@ body[data-domain] :is(.table-wrapper,.statistics-table-wrap) table {
 body[data-domain] :is(.table-wrapper,.statistics-table-wrap) thead th {
   position:sticky; top:0; z-index:1; padding:11px 13px;
   border-bottom:1px solid var(--workspace-border);
-  background:var(--workspace-panel-raised); color:var(--workspace-muted);
-  font-size:.59rem; font-weight:820; letter-spacing:.055em;
+  background:var(--workspace-panel-raised); color:var(--workspace-muted);  font-size:.59rem; font-weight:820; letter-spacing:.055em;
   text-align:left; white-space:nowrap;
 }
 body[data-domain] :is(.table-wrapper,.statistics-table-wrap) tbody td {
@@ -15997,8 +15986,7 @@ body[data-domain] #message > .card {
   }
 }
 @media(prefers-reduced-motion:reduce) {
-  body[data-domain] #measurementCard *,
-  body[data-domain] #message > .card {
+  body[data-domain] #measurementCard *,  body[data-domain] #message > .card {
     animation:none!important;
     transition:none!important;
   }
@@ -17997,8 +17985,7 @@ body[data-domain="mycology"] #cultureDetailPanel .culture-lineage-node {
   align-content:center;
   flex:0 0 145px;
   gap:4px;
-  min-width:0;
-  min-height:60px;
+  min-width:0;  min-height:60px;
   margin:0 !important;
   padding:9px !important;
   border:1px solid #526258 !important;
@@ -19997,8 +19984,7 @@ body[data-domain="laboratory"] :is(a,button,input,select,textarea):focus-visible
    data registers and responsive form layouts.
    ============================================================ */
 body[data-domain="mycology"] {
-  --myco-bg:#111917;
-  --myco-surface:#19231f;
+  --myco-bg:#111917;  --myco-surface:#19231f;
   --myco-panel:#202d27;
   --myco-panel-raised:#293831;
   --myco-line:#46594f;
@@ -21997,8 +21983,7 @@ body[data-domain] :is(.culture-catalog-meta span:first-child,.assisted-entry-tag
   border-radius:6px !important;
 }
 body[data-domain] :is(input,select,textarea,.language-control select) {
-  color:var(--paper) !important;
-  background:var(--control-bg) !important;
+  color:var(--paper) !important;  background:var(--control-bg) !important;
   border:1px solid var(--border-strong) !important;
   border-radius:8px !important;
   box-shadow:none !important;
