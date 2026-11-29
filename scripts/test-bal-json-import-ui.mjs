@@ -7,11 +7,18 @@ const workspace = fs.readFileSync("batch-tracker/workspace.html", "utf8");
 const edgeFunction = fs.readFileSync("supabase/functions/bal-json-ingest/index.ts", "utf8");
 const atomicMigration = fs.readFileSync("supabase/migrations/20261111160000_add_bal_json_atomic_ingestion.sql", "utf8");
 const tracker = fs.readFileSync("batch-tracker/tracker.js", "utf8");
-for (const page of ["batch-tracker/green-tech/index.html", "batch-tracker/mycology/index.html", "batch-tracker/laboratory/index.html"]) {
+const workspaceEntry = fs.readFileSync("batch-tracker/workspace-entry.js", "utf8");
+for (const [page, domain] of [
+  ["batch-tracker/green-tech/index.html", "agronomy"],
+  ["batch-tracker/mycology/index.html", "mycology"],
+  ["batch-tracker/laboratory/index.html", "laboratory"]
+]) {
   const html = fs.readFileSync(page, "utf8");
-  assert.match(html, /bal-json-import\.js/, page + " must load the BAL-JSON client");
-  assert.match(html, /20261126-bal-json-live-catalogue-2/, page + " must invalidate cached workspace assets after the BAL-JSON catalogue update");
+  assert.match(html, new RegExp('data-domain="' + domain + '"'), page + " must declare its workspace domain");
+  assert.match(html, /workspace-entry\\.js\\?v=20261129-shared-entry-1/, page + " must use the shared workspace entry point");
 }
+assert.match(workspaceEntry, /bal-json-import\\.js\\?v=20261126-bal-json-live-catalogue-2/, "the shared workspace entry point must load the BAL-JSON client with the current cache key");
+assert.match(workspaceEntry, /workspace\\.html\\?v=20261126-bal-json-live-catalogue-2/, "the shared workspace entry point must load the current shared workspace markup");
 for (const id of ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus"]) {
   assert.match(workspace, new RegExp('id="' + id + '"'), "workspace is missing " + id);
 }
