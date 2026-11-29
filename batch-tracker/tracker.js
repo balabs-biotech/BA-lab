@@ -5849,7 +5849,7 @@ async function loadStatistics() {
       if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       cultureEventIds = [...cultureEventIdSet];
     }
-    let query = supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata").eq("organization_id", loadOrganizationId).eq("variable_code", variableCode).order("measured_at", {ascending:false}).limit(1000);
+    let query = supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata").eq("organization_id", loadOrganizationId).eq("variable_code", variableCode).order("measured_at", {ascending:false}).order("id", {ascending:true});
     if (plantCultureId) {
       query = query.eq("plant_culture_id", plantCultureId);
     } else if (cultureId && batchId) {
@@ -5898,7 +5898,9 @@ async function loadStatistics() {
       periodStart.setDate(periodStart.getDate() - periodDays);
       query = query.gte("measured_at", periodStart.toISOString()).lte("measured_at", periodEnd.toISOString());
     }
-    const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents ? {data:[],error:null} : await query;
+    const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents
+      ? {data:[],error:null}
+      : await fetchAllComparisonPages(query, 1000);
     if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
     const {data,error} = queryResult; if (error) throw new Error(error.message);
     const rows = data || [];
