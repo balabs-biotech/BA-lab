@@ -158,6 +158,18 @@ if (!lineageVisual.includes("let maxDepth = 0, maxCount = 1;") ||
   throw new Error("Lineage layout sizing must avoid spread and intermediate arrays over descendant levels");
 }
 console.log("✓ Lineage layout computes maximum depth and level size without spread/intermediate arrays");
+const lineageTraversalStart = engine.indexOf("const childrenByParent = new Map();");
+const lineageTraversalEnd = engine.indexOf("const renderNode = (row, label", lineageTraversalStart);
+const lineageTraversal = engine.slice(lineageTraversalStart, lineageTraversalEnd);
+if (lineageTraversalStart < 0 || lineageTraversalEnd < 0 ||
+    !lineageTraversal.includes("childrenByParent.get(node.id) || []") ||
+    !lineageTraversal.includes("for (let queueIndex = 0; queueIndex < queue.length") ||
+    !lineageTraversal.includes("const visited = new Set([current.id])") ||
+    lineageTraversal.includes("rows.filter(row => row.parent_culture_id === node.id)") ||
+    lineageTraversal.includes("queue.shift()")) {
+  throw new Error("Biological lineage traversal must index children once and advance its BFS queue by index");
+}
+console.log("✓ Biological lineage builds a parent-to-children index and traverses the queue without repeated scans or shifts");
 
 const timelinePageCount = activityVisual.indexOf("const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));");
 const timelinePageClamp = activityVisual.indexOf("pageIndex = Math.min(Math.max(0, pageIndex), pageCount - 1);");
