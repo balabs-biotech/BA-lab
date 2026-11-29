@@ -60,7 +60,7 @@ function makeRecord(overrides = {}) {
   };
 }
 
-function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-8000-000000000001", result = { status: "inserted", event_id: "e0e0e0e0-0000-4000-8000-000000000001" } } = {}) {
+function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-8000-000000000001", result = { status: "inserted", event_id: "e0e0e0e0-0000-4000-8000-000000000001" }, context = null } = {}) {
   const ids = ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus"];
   const elements = new Map(ids.map(id => [id, element(id)]));
   const calls = [];
@@ -72,11 +72,31 @@ function harness({ domain = "mycology", organizationId = "a0a0a0a0-0000-4000-800
     BA_LABS_DOMAIN: domain,
     BA_LABS_IMPORT_BAL_JSON: importBalJson,
     BA_LABS_GET_ORGANIZATION_ID: () => organizationId,
+    BA_LABS_GET_BAL_JSON_CONTEXT: context ? () => context : undefined,
     BA_LABS_REFRESH_EXPERIMENTAL_DATA: async () => { refreshCalls += 1; },
   };
   const navigator = { clipboard: { async writeText(value) { clipboard.text = value; } } };
   vm.runInNewContext(source, { document, window, navigator, console, JSON, String, RegExp, Promise, TextEncoder }, { filename: "batch-tracker/bal-json-import.js" });
   return { elements, calls, clipboard, get refreshCalls() { return refreshCalls; } };
+}
+
+{
+  const h = harness({
+    domain: "mycology",
+    context: {
+      organization_id: "a0a0a0a0-0000-4000-8000-000000000001",
+      workspace: "mycology",
+      targets: [{ type: "culture", id: "b0b0b0b0-0000-4000-8000-000000000001", code: "PLEURO-01", label: "Pleurotus ostreatus" }],
+      variables: [{ code: "temperature", label: "Température", dimension: "temperature", canonical_unit_code: "degC" }],
+      units: [{ code: "degC", label: "°C", dimension: "temperature" }]
+    }
+  });
+  await h.elements.get("balJsonCopyPromptButton").click();
+  assert.match(h.clipboard.text, /PLEURO-01/);
+  assert.match(h.clipboard.text, /Pleurotus ostreatus/);
+  assert.match(h.clipboard.text, /"canonical_unit_code": "degC"/);
+  assert.match(h.clipboard.text, /"code": "degC"/);
+  assert.match(h.clipboard.text, /"workspace": "mycology"/);
 }
 
 {
