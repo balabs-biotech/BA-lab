@@ -1002,22 +1002,19 @@ async function initializeAuthenticatedTracker(
       if (initRevision !== authStateRevision) return;
       saveMeasurementButton.disabled = false;
       saveObservationButton.disabled = false;
-      try {
-        await loadRecentMeasurements();
-        if (initRevision !== authStateRevision) return;
-      }
-      catch (historyError) {
-        if (initRevision !== authStateRevision) return;
+      const [measurementHistoryResult, observationHistoryResult] = await Promise.allSettled([
+        loadRecentMeasurements(),
+        loadRecentObservations()
+      ]);
+      if (initRevision !== authStateRevision) return;
+      if (measurementHistoryResult.status === "rejected") {
+        const historyError = measurementHistoryResult.reason;
         console.error("Historique des mesures indisponible :", historyError);
         initializationWarnings.push("historique des mesures");
         measurementHistory.textContent = "Impossible de charger l’historique des mesures. L’enregistrement reste disponible.";
       }
-      try {
-        await loadRecentObservations();
-        if (initRevision !== authStateRevision) return;
-      }
-      catch (observationHistoryError) {
-        if (initRevision !== authStateRevision) return;
+      if (observationHistoryResult.status === "rejected") {
+        const observationHistoryError = observationHistoryResult.reason;
         console.error("Historique des observations indisponible :", observationHistoryError);
         initializationWarnings.push("historique des observations");
         observationHistory.textContent = "Impossible de charger l’historique des observations. L’enregistrement reste disponible.";
