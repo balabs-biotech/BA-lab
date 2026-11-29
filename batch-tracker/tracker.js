@@ -2654,10 +2654,11 @@ async function compareSelectedBatches() {
             row.variable_code + " — " + row.value_text + (row.quality_state === "excluded" ? " [" + labels.excluded + "]" : "")
           ).join(" ; ") + (batchObservations.length > 3 ? " ; …" : "")
         : labels.noObservations;
-      const lastDate = linkedRows.reduce((latest, row) => {
-        const date = row.measured_at ? new Date(row.measured_at) : null;
-        return date && (!latest || date > latest) ? date : latest;
-      }, null);
+      const latestMeasurementTimestamp = linkedRows.reduce((latest, row) => {
+        const timestamp = row.measured_at ? Date.parse(row.measured_at) : NaN;
+        return Number.isFinite(timestamp) && (!Number.isFinite(latest) || timestamp > latest) ? timestamp : latest;
+      }, NaN);
+      const lastDate = Number.isFinite(latestMeasurementTimestamp) ? new Date(latestMeasurementTimestamp) : null;
       const values = [
         `${batch.batch_code || "—"} — ${batch.name || "Sans nom"}`,
         batch.batch_type || "—",
@@ -5304,7 +5305,8 @@ async function loadRecentMeasurements(indexes = null) {
   measurementHistory.innerHTML = visibleRows.map(row => {
     const variable = historyIndexes.variablesByCode.get(row.variable_code);
     const target = formatHistoryTarget(row, eventsById, historyIndexes);
-    const stamp = row.measured_at ? new Date(row.measured_at).toLocaleString() : "Date inconnue";
+    const timestamp = row.measured_at ? Date.parse(row.measured_at) : NaN;
+    const stamp = Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : "Date inconnue";
     const note = row.metadata?.note ? `<div class="measurement-meta">${escapeHtml(row.metadata.note)}</div>` : "";
     const method = row.method ? ` · ${escapeHtml(row.method)}` : "";
     const instrument = row.instrument ? ` · ${escapeHtml(row.instrument)}` : "";
