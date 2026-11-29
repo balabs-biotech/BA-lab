@@ -63,6 +63,16 @@
 
   let frame = 0;
   let renderToken = 0;
+  let lastRenderedNodes = [];
+  function sameRenderedNodes(nodes) {
+    return nodes.length === lastRenderedNodes.length && nodes.every((node, index) => {
+      const previous = lastRenderedNodes[index];
+      return node.id === previous.id && node.parentId === previous.parentId &&
+        node.role === previous.role && node.depth === previous.depth &&
+        node.title === previous.title && node.subtitle === previous.subtitle &&
+        node.button === previous.button;
+    });
+  }
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const colors = { ancestor: 0x9b9a8f, current: 0xc98259, descendant: 0xd9a36e, line: 0x765c4d, text: 0xe9eee7, muted: 0xb6aaa0 };
 
@@ -124,8 +134,10 @@
   async function render() {
     const token = ++renderToken;
     const nodes = collectNodes();
+    if (app && sameRenderedNodes(nodes)) return;
     if (!nodes.length) {
       if (app) { app.destroy(true, true); app = null; }
+      lastRenderedNodes = [];
       showFallback("La carte apparaîtra lorsqu’une culture sera sélectionnée.");
       return;
     }
@@ -220,10 +232,12 @@
       // running a permanent GPU ticker. Rebuild only when the lineage data changes.
       nextApp.render();
       nextApp.stop();
+      lastRenderedNodes = nodes.slice();
       shell.dataset.graphState = "ready";
     } catch (error) {
       console.info("BA Labs: carte PixiJS indisponible, liste de filiation conservée.", error);
       if (pendingApp) { pendingApp.destroy(true, true); pendingApp = null; }
+      lastRenderedNodes = nodes.slice();
       shell.dataset.graphState = "fallback";
       showFallback("La visualisation graphique est indisponible. La liste détaillée reste accessible ci-dessous.", true);
     }
