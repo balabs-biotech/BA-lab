@@ -5905,16 +5905,18 @@ async function loadStatistics() {
     if(!rows.length) tbody.innerHTML='<tr><td colspan="5">' + L.noRows + '</td></tr>';
     else {
       const firstVisibleIndex = Math.max(0, rows.length - 200);
+      const tableRows = document.createDocumentFragment();
+      const appendCell = (tr, value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); };
       for (let index = rows.length - 1; index >= firstVisibleIndex; index--) {
         const row = rows[index], culture = cultureById.get(row.culture_id), tr = document.createElement("tr");
-        const appendCell = value => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); };
-        appendCell(formatMeasurementDateTime(row, "Date inconnue"));
-        appendCell(culture?.code || (row.culture_id ? L.cultureLinked : L.noCulture));
-        appendCell(String(row.raw_value ?? "—"));
-        appendCell(row.raw_unit_code || "Unité non renseignée");
-        appendCell(row.method || "—");
-        tbody.appendChild(tr);
+        appendCell(tr, formatMeasurementDateTime(row, "Date inconnue"));
+        appendCell(tr, culture?.code || (row.culture_id ? L.cultureLinked : L.noCulture));
+        appendCell(tr, String(row.raw_value ?? "—"));
+        appendCell(tr, row.raw_unit_code || "Unité non renseignée");
+        appendCell(tr, row.method || "—");
+        tableRows.appendChild(tr);
       }
+      tbody.appendChild(tableRows);
       if (rows.length > 200) { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 5; td.textContent = L.limited(rows.length); tr.appendChild(td); tbody.appendChild(tr); }
     }
   } catch(error) { if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.innerHTML=""; tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
