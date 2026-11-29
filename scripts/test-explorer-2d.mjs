@@ -101,7 +101,7 @@ try {
     // Regression: clicking the visible text label (not only its tiny node
     // anchor) must open the exact Notion resource. Black Pearl is the fixture.
     const blackPearl = await page.evaluate(async () => {
-      const data = await (await fetch('./notion-tree.fr.json')).json();
+      const data = await (await fetch('./notion-universes.fr.json')).json();
       let result = null;
       const visit = (items, parent = null) => (items || []).forEach(node => {
         if (node.id === 'myco-black-pearl') result = { parentId: parent?.id || null, url: node.url, title: node.title };
