@@ -15,9 +15,9 @@ for (const [page, domain] of [
 ]) {
   const html = fs.readFileSync(page, "utf8");
   assert.match(html, new RegExp('data-domain="' + domain + '"'), page + " must declare its workspace domain");
-  assert.match(html, /workspace-entry\\.js\\?v=20261129-shared-entry-1/, page + " must use the shared workspace entry point");
+  assert.match(html, /workspace-entry\.js\?v=20261129-shared-entry-1/, page + " must use the shared workspace entry point");
 }
-assert.match(workspaceEntry, /bal-json-import\\.js\\?v=20261126-bal-json-live-catalogue-2/, "the shared workspace entry point must load the BAL-JSON client with the current cache key");
+assert.match(workspaceEntry, /bal-json-import\.js\?v=20261126-bal-json-live-catalogue-2/, "the shared workspace entry point must load the BAL-JSON client with the current cache key");
 assert.match(workspaceEntry, /workspace\\.html\\?v=20261126-bal-json-live-catalogue-2/, "the shared workspace entry point must load the current shared workspace markup");
 for (const id of ["balJsonImportPanel","balJsonImportSource","balJsonCopyPromptButton","balJsonDownloadPromptButton","balJsonCopySchemaButton","balJsonPreviewButton","balJsonImportButton","balJsonPreview","balJsonImportStatus"]) {
   assert.match(workspace, new RegExp('id="' + id + '"'), "workspace is missing " + id);
