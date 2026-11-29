@@ -102,7 +102,9 @@ if(!activityTimeline.includes("new MutationObserver(records =>")||
    !activityTimeline.includes("collectEntries()")||
    activityTimeline.includes("ResizeObserver")||
    activityTimeline.includes("resizeObserver"))throw new Error("Activity timeline must rerender on source-entry mutations without redundant container-resize rebuilds");
-console.log("✓ Mycology activity timeline rerenders on data changes without rebuilding PixiJS on container resize");\n
+console.log("✓ Mycology activity timeline rerenders on data changes without rebuilding PixiJS on container resize");
+if(activityTimeline.includes("const timestamp =")||activityTimeline.includes("timestamp:")||activityTimeline.includes("return { index, title"))throw new Error("Activity timeline must not retain unused entry index/timestamp metadata");
+console.log("✓ Activity timeline keeps only entry fields consumed by its renderer");\n
 const workspaceEntry=fs.readFileSync("batch-tracker/workspace-entry.js","utf8");
 for (const required of [
   "../mycology-lineage-visuals.js?v=20261129-pixi-lifecycle-37",
