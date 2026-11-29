@@ -26,6 +26,22 @@ const measurementHistoryEnd=engine.indexOf("async function saveObservation()",me
 const observationHistoryStart=engine.indexOf("async function loadRecentObservations()");
 const observationHistoryEnd=engine.indexOf("\\nfunction ",observationHistoryStart);
 const historyRenderers=engine.slice(measurementHistoryStart,measurementHistoryEnd)+engine.slice(observationHistoryStart,observationHistoryEnd);
+const selectHelperStart=engine.indexOf("function replaceSelectOptions(");
+const selectHelperEnd=engine.indexOf("async function loadMeasurementReferences()",selectHelperStart);
+const selectHelper=engine.slice(selectHelperStart,selectHelperEnd);
+const measurementReferencesStart=engine.indexOf("async function loadMeasurementReferences()");
+const measurementReferencesEnd=engine.indexOf("function renderMeasurementTargets()",measurementReferencesStart);
+const measurementReferencesCode=engine.slice(measurementReferencesStart,measurementReferencesEnd);
+const measurementUnitsStart=engine.indexOf("function updateMeasurementUnits()");
+const measurementUnitsEnd=engine.indexOf("function cultureWorkflowText(",measurementUnitsStart);
+const measurementUnitsCode=engine.slice(measurementUnitsStart,measurementUnitsEnd);
+if(!selectHelper.includes("select.replaceChildren(")||!selectHelper.includes("new Option(")||
+   !measurementReferencesCode.includes("replaceSelectOptions(\\n    measurementVariableSelect")||
+   !measurementReferencesCode.includes("replaceSelectOptions(\\n    observationVariableSelect")||
+   !measurementUnitsCode.includes("replaceSelectOptions(\\n    measurementUnitSelect")||
+   !measurementReferencesCode.includes("Aucun paramètre adapté à cet univers")||
+   !measurementReferencesCode.includes("Aucune catégorie adaptée à cet univers")||
+   !measurementUnitsCode.includes("Aucune unité compatible"))throw new Error("Measurement, observation and unit selects must share safe option rendering and preserve domain-specific empty states");
 const cultureOptionsStart=engine.indexOf("async function loadCultureOptions()");
 const cultureOptionsEnd=engine.indexOf("/* ============================================================\\n   BATCHS EXISTANTS",cultureOptionsStart);
 const cultureOptionsCode=engine.slice(cultureOptionsStart,cultureOptionsEnd);
