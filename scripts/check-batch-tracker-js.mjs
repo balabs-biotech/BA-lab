@@ -750,3 +750,19 @@ if(comparableStart<0||comparableEnd<0||
   throw new Error("Comparable statistics must be selected during the numeric preparation pass while preserving canonical/first-row unit fallback");
 }
 console.log("✓ Comparable statistics are collected during numeric preparation without a second filtering pass");
+
+const lineageStart=engine.indexOf("const descendantsByDepth = new Map();");
+const lineageEnd=engine.indexOf("const renderNode = (row, label",lineageStart);
+const lineageGrouping=engine.slice(lineageStart,lineageEnd);
+if(lineageStart<0||lineageEnd<0||
+   !lineageGrouping.includes("let descendantCount = 0;")||
+   !lineageGrouping.includes("generation.items.push({ row: child, label: generation.label, depth });")||
+   !lineageGrouping.includes("descendantCount < 200")||
+   !lineageGrouping.includes("if (descendantCount >= 200) break;")||
+   !lineageGrouping.includes("descendantsByDepth.keys()")||
+   !lineageGrouping.includes("generation.items, 'descendant'")||
+   lineageGrouping.includes("descendants.filter(")||
+   lineageGrouping.includes("descendants.map(")) {
+  throw new Error("Lineage descendants must be grouped by generation during bounded BFS, without repeated full-list filtering/mapping");
+}
+console.log("✓ Lineage descendants are grouped during bounded BFS and rendered without per-generation rescans");
