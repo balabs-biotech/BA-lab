@@ -6885,6 +6885,7 @@ function setupDomainWorkspaces() {
     const switchRevision = ++workspaceSwitchRevision;
     const activeDomain = Object.hasOwn(modes, domain) ? domain : "agronomy";
     const config = modes[activeDomain];
+    const isCurrentSwitch = () => switchRevision === workspaceSwitchRevision && activeDomain === document.body.dataset.domain;
     document.body.dataset.domain = activeDomain;
     buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.domainChoice === activeDomain)));
     if (heading) heading.textContent = config.heading;
@@ -6950,29 +6951,29 @@ function setupDomainWorkspaces() {
 
       void (async () => {
         try {
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+          if (!isCurrentSwitch()) return;
           if (activeDomain === "agronomy") {
             cultureOptions = [];
             latestBatches = [];
             renderMeasurementTargets();
             renderStatisticsFilters();
             await loadPlantCultures();
-            if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+            if (!isCurrentSwitch()) return;
           } else {
             await loadCultureOptions();
-            if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+            if (!isCurrentSwitch()) return;
             await loadLatestBatches();
-            if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+            if (!isCurrentSwitch()) return;
           }
           renderMeasurementTargets();
           renderStatisticsFilters();
           await loadMeasurementReferences();
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+          if (!isCurrentSwitch()) return;
           await Promise.all([loadRecentMeasurements(), loadRecentObservations()]);
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+          if (!isCurrentSwitch()) return;
           updateOverview();
         } catch (error) {
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+          if (!isCurrentSwitch()) return;
           console.error("Actualisation de l’espace de travail impossible :", error);
           showMessage("L’espace a changé, mais certaines données n’ont pas pu être actualisées. Utilisez Actualiser ou rechargez la page.", "warning");
         }
