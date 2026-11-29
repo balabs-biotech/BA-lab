@@ -445,12 +445,7 @@ html body[data-domain] .universe-home-link {
     scroll-snap-align:start !important;
   }
 }
-@media(prefers-reduced-motion:reduce) {
-  html body[data-domain] .section-nav a,
-  html body[data-domain] .section-nav a::after {
-    transition:none !important;
-  }
-}
+
 
 
 /* PASS 141 — precise interaction states.
