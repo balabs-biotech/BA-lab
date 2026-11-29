@@ -5859,8 +5859,8 @@ async function loadStatistics() {
     let comparisonUnit = canonicalUnit && hasVariableDimension && canonicalUnit.dimension === variable.dimension ? canonical : "";
     let comparisonUnitResolved = Boolean(comparisonUnit);
     for (const row of rows) {
-      const normalized = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "" && row.normalized_unit_code;
-      const raw = normalized ? row.normalized_value : row.raw_value;
+      const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";
+      const raw = hasNormalizedValue ? row.normalized_value : row.raw_value;
       const hasValue = raw !== null && raw !== undefined && raw !== "" && typeof raw !== "boolean";
       const plotValue = hasValue ? Number(raw) : NaN;
       if (!Number.isFinite(plotValue)) continue;
@@ -5868,10 +5868,10 @@ async function loadStatistics() {
       const preparedRow = {
         ...row,
         plotValue,
-        plotUnit: typeof (normalized ? row.normalized_unit_code : row.raw_unit_code) === "string"
-          ? (normalized ? row.normalized_unit_code : row.raw_unit_code).trim()
+        plotUnit: typeof (hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code) === "string"
+          ? (hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code).trim()
           : "",
-        normalized: Boolean(normalized),
+        normalized: hasNormalizedValue,
         plotTimestamp: measurementTimestamps.get(row)
       };
       const plotUnitDefinition = preparedRow.plotUnit ? unitByCode.get(preparedRow.plotUnit) : null;
