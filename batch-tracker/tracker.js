@@ -5785,8 +5785,26 @@ async function loadBiologicalLineage(cultureId) {
     while (materialId && materialGuard++ < 50) { const material = materialById.get(materialId); if (!material) break; materialChain.unshift(material); materialId = material.parent_material_id; }
     const ancestors = []; let parentId = current.parent_culture_id; let guard = 0;
     while (parentId && guard++ < 50) { const parent = byId.get(parentId); if (!parent) break; ancestors.unshift(parent); parentId = parent.parent_culture_id; }
-    const descendants = []; const queue = [{ id: current.id, depth: 0 }]; const visited = new Set([current.id]);
-    while (queue.length && descendants.length < 200) { const node = queue.shift(); for (const child of rows.filter(row => row.parent_culture_id === node.id)) { if (visited.has(child.id)) continue; visited.add(child.id); descendants.push({ ...child, depth: node.depth + 1 }); queue.push({ id: child.id, depth: node.depth + 1 }); } }
+    const childrenByParent = new Map();
+    rows.forEach(row => {
+      if (!row.parent_culture_id) return;
+      if (!childrenByParent.has(row.parent_culture_id)) childrenByParent.set(row.parent_culture_id, []);
+      childrenByParent.get(row.parent_culture_id).push(row);
+    });
+    const descendants = [];
+    const queue = [{ id: current.id, depth: 0 }];
+    const visited = new Set([current.id]);
+    for (let queueIndex = 0; queueIndex < queue.length && descendants.length < 200; queueIndex += 1) {
+      const node = queue[queueIndex];
+      const children = childrenByParent.get(node.id) || [];
+      for (const child of children) {
+        if (visited.has(child.id)) continue;
+        visited.add(child.id);
+        const depth = node.depth + 1;
+        descendants.push({ ...child, depth });
+        queue.push({ id: child.id, depth });
+      }
+    }
     const renderNode = (row, label, role = 'related', depth = 0) => {
       const node = document.createElement('button');
       node.type = 'button';
