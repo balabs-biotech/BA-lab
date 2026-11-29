@@ -118,7 +118,7 @@ function resize(){const r=canvas.parentElement.getBoundingClientRect();w=r.width
 function draw(){if(!pixiRenderer)return;pixiRenderer.render({nodes,edges,selected,scale,offset,width:w,height:h,reduced,lang,time:performance.now()});}
 function renderUniverseRail(){
  const rail=$("universeRail");if(!rail)return;rail.replaceChildren();
- const names={fr:{bio:"BIO",myco:"MYCO",soil:"SOL",lab:"R&D",products:"OBJ",iot:"IoT",work:"PROJ",evidence:"DOC"},en:{bio:"BIO",myco:"MYCO",soil:"SOIL",lab:"R&D",products:"KIT",iot:"IoT",work:"WORK",evidence:"LOG"},ar:{bio:"حيوي",myco:"فطر",soil:"تربة",lab:"بحث",products:"عدة",iot:"IoT",work:"عمل",evidence:"توثيق"},pt:{bio:"BIO",myco:"MICO",soil:"SOLO",lab:"I&D",products:"KIT",iot:"IoT",work:"PROJ",evidence:"DOC"}};
+ const names={fr:{myco:"MYCO",microbiology:"MICRO",plants:"PLANTES",soil:"SOLS",bioprocess:"BIOPROC",biomaterials:"BIOMAT",instrumentation:"INGÉ",digital:"DATA",physical:"PHYS"},en:{myco:"MYCO",microbiology:"MICRO",plants:"PLANTS",soil:"SOIL",bioprocess:"BIOPROC",biomaterials:"BIOMAT",instrumentation:"ENG",digital:"DATA",physical:"PHYS"},ar:{myco:"فطر",microbiology:"أحياء",plants:"نبات",soil:"تربة",bioprocess:"تحويل",biomaterials:"مواد",instrumentation:"هندسة",digital:"بيانات",physical:"فيزياء"},pt:{myco:"MICO",microbiology:"MICRO",plants:"PLANTAS",soil:"SOLO",bioprocess:"BIOPROC",biomaterials:"BIOMAT",instrumentation:"ENG",digital:"DADOS",physical:"FÍSICA"}};
  tree.forEach(root=>{const b=el("button","universe-point",(names[lang]||names.fr)[root.id]||root.title.slice(0,4));b.type="button";b.dataset.universe=root.id;b.title=root.title;b.setAttribute("aria-label",root.title);b.onclick=()=>{const n=byId.get(root.id);if(n)focusNode(n);};rail.append(b);});
  syncUniverseRail(selected);
 }
