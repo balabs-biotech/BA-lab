@@ -2,6 +2,20 @@ import fs from "node:fs";
 import vm from "node:vm";
 const root=fs.readFileSync("index.html","utf8");
 const engine=fs.readFileSync("batch-tracker/tracker.js","utf8");
+const authCredentialsStart = engine.indexOf("function readAuthCredentials(");
+const authCredentialsEnd = engine.indexOf("\\n/*", authCredentialsStart);
+if (authCredentialsStart < 0 || authCredentialsEnd < 0) throw new Error("Shared auth credential validator is missing");
+const authCredentials = engine.slice(authCredentialsStart, authCredentialsEnd);
+if (!authCredentials.includes("minimumPasswordLength") || !authCredentials.includes("password.length < minimumPasswordLength") ||
+    !authCredentials.includes("return { email, password }")) throw new Error("Shared auth credential validation is incomplete");
+for (const [fn, call] of [
+  ["async function signIn()", 'readAuthCredentials("Entrez une adresse email.", "Entrez le mot de passe.")'],
+  ["async function signUp()", 'readAuthCredentials("Entrez une adresse email.", "Entrez un mot de passe.", 6)']
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\\nasync function ", start + fn.length);
+  if (start < 0 || next < 0 || !engine.slice(start, next).includes(call)) throw new Error("Authentication handler lost its credential policy: " + fn);
+}
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
 if (engine.includes("window.BALabsDomainEngine.filterMeasurementVariables")) throw new Error("Tracker calls the domain engine without loading that dependency");
