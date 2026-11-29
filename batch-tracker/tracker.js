@@ -73,10 +73,7 @@ window.BA_LABS_GET_BAL_JSON_CONTEXT = () => {
 window.BA_LABS_IMPORT_BAL_JSON = (record) =>
   supabaseClient.functions.invoke("bal-json-ingest", { body: record });
 window.BA_LABS_REFRESH_EXPERIMENTAL_DATA = async () => {
-  const results = await Promise.allSettled([
-    loadRecentMeasurements(),
-    loadRecentObservations()
-  ]);
+  const results = await loadWorkspaceHistories();
   return { refreshed: results.every(result => result.status === "fulfilled") };
 };
 
@@ -1002,10 +999,7 @@ async function initializeAuthenticatedTracker(
       if (initRevision !== authStateRevision) return;
       saveMeasurementButton.disabled = false;
       saveObservationButton.disabled = false;
-      const [measurementHistoryResult, observationHistoryResult] = await Promise.allSettled([
-        loadRecentMeasurements(),
-        loadRecentObservations()
-      ]);
+      const [measurementHistoryResult, observationHistoryResult] = await loadWorkspaceHistories();
       if (initRevision !== authStateRevision) return;
       if (measurementHistoryResult.status === "rejected") {
         const historyError = measurementHistoryResult.reason;
@@ -5220,6 +5214,13 @@ async function loadWorkspaceHistoryRows(table, columns, timestamp, organizationI
   return { rows, eventsById };
 }
 
+async function loadWorkspaceHistories() {
+  return Promise.allSettled([
+    loadRecentMeasurements(),
+    loadRecentObservations()
+  ]);
+}
+
 async function loadRecentMeasurements() {
   const requestId = ++measurementHistoryRequestId;
   const loadRevision = authStateRevision;
@@ -6840,7 +6841,10 @@ function setupDomainWorkspaces() {
           renderStatisticsFilters();
           await loadMeasurementReferences();
           if (!isCurrentSwitch()) return;
-          await Promise.all([loadRecentMeasurements(), loadRecentObservations()]);
+          const historyResults = await loadWorkspaceHistories();
+          if (historyResults.some(result => result.status === "rejected")) {
+            console.warn("Un ou plusieurs historiques n’ont pas pu être actualisés.");
+          }
           if (!isCurrentSwitch()) return;
           updateOverview();
         } catch (error) {
