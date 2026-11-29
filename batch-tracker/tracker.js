@@ -5255,14 +5255,17 @@ function belongsToActiveWorkspace(record, eventsById = {}, indexes = null) {
 
 async function loadWorkspaceEventLookup(eventIds, organizationId) {
   const eventsById = {};
-  if (!eventIds.length) return { eventsById, error: null };
-  const { data, error } = await supabaseClient
-    .from("events")
-    .select("id, batch_id, culture_id, plant_culture_id")
-    .eq("organization_id", organizationId)
-    .in("id", eventIds);
-  for (const event of data || []) eventsById[event.id] = event;
-  return { eventsById, error };
+  for (let offset = 0; offset < eventIds.length; offset += 500) {
+    const eventIdChunk = eventIds.slice(offset, offset + 500);
+    const { data, error } = await supabaseClient
+      .from("events")
+      .select("id, batch_id, culture_id, plant_culture_id")
+      .eq("organization_id", organizationId)
+      .in("id", eventIdChunk);
+    if (error) return { eventsById, error };
+    for (const event of data || []) eventsById[event.id] = event;
+  }
+  return { eventsById, error: null };
 }
 
 function formatHistoryTarget(row, eventsById, indexes = null) {
