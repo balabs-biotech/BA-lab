@@ -971,3 +971,16 @@ if (!statisticsPreparationCode.includes("let numericValueCount = 0;") ||
   throw new Error("Statistics preparation must count numeric values without allocating a redundant prepared array");
 }
 console.log("✓ Statistics preparation counts numeric values without a redundant prepared array");
+
+
+const demoChartStart = engine.indexOf("const demoSets = {");
+const demoChartEnd = engine.indexOf("const note=document.createElement", demoChartStart);
+const demoChartCode = engine.slice(demoChartStart, demoChartEnd);
+if (!demoChartCode.includes('let demoPointCoordinates="";') ||
+    !demoChartCode.includes('demoPointCoordinates+=(i?" ":"")+x(i)+","+y(values[i]);') ||
+    !demoChartCode.includes('polyline.setAttribute("points",demoPointCoordinates)') ||
+    demoChartCode.includes("values.map(") ||
+    demoChartCode.includes(".join(\" \" )")) {
+  throw new Error("Illustrative chart coordinates must be assembled directly without a mapped temporary array");
+}
+console.log("✓ Illustrative chart coordinates are assembled without a mapped temporary array");
