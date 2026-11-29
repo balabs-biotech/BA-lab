@@ -151,6 +151,13 @@ if (!lineageVisual.includes("child && (!node.parentId || !byId.has(node.parentId
   throw new Error("Lineage graph must bridge a referenced parent that is absent from the loaded node set");
 }
 console.log("✓ Lineage graph preserves the ancestor chain when a referenced parent is not loaded");
+if (!lineageVisual.includes("let maxDepth = 0, maxCount = 1;") ||
+    !lineageVisual.includes("levels.forEach((items, depth) => {\n      if (depth > maxDepth) maxDepth = depth;\n      if (items.length > maxCount) maxCount = items.length;\n    });") ||
+    lineageVisual.includes("Math.max(0, ...levels.keys())") ||
+    lineageVisual.includes("[...levels.values()].map(items => items.length)")) {
+  throw new Error("Lineage layout sizing must avoid spread and intermediate arrays over descendant levels");
+}
+console.log("✓ Lineage layout computes maximum depth and level size without spread/intermediate arrays");
 
 const timelinePageCount = activityVisual.indexOf("const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));");
 const timelinePageClamp = activityVisual.indexOf("pageIndex = Math.min(Math.max(0, pageIndex), pageCount - 1);");
