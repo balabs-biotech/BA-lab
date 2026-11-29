@@ -115,6 +115,16 @@ new vm.Script(lineageVisual,{filename:"batch-tracker/mycology-lineage-visuals.js
 new vm.Script(activityVisual,{filename:"batch-tracker/mycology-activity-timeline.js"});
 console.log("✓ Mycology lineage and activity visuals skip unchanged data snapshots while retaining selection identity and timeline pagination");
 
+const timelinePageCount = activityVisual.indexOf("const pageCount = Math.max(1, Math.ceil(entries.length / pageSize));");
+const timelinePageClamp = activityVisual.indexOf("pageIndex = Math.min(Math.max(0, pageIndex), pageCount - 1);");
+const timelineSignature = activityVisual.indexOf("const signature = JSON.stringify({ pageIndex, entries });");
+if (timelinePageCount < 0 || timelinePageClamp < timelinePageCount || timelineSignature < timelinePageClamp ||
+    activityVisual.includes("Math.ceil(allEntries.length / pageSize)")) {
+  throw new Error("Activity timeline must normalize its page index before computing the render signature");
+}
+console.log("✓ Activity timeline normalizes pagination before signature comparison to avoid stale-page rebuilds");
+
+
 for (const [source, token, label] of [
   [lineageVisual, "renderToken", "lineage graph"],
   [activityVisual, "revision", "activity timeline"]
