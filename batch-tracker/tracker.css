@@ -975,7 +975,7 @@ body[data-domain="mycology"] .overview-metric,body[data-domain="mycology"] .over
 body[data-domain="mycology"] .overview-metric strong,body[data-domain="mycology"] .overview-metric-label,body[data-domain="mycology"] .overview-shortcuts h3{color:#20211c}
 body[data-domain="mycology"] .statistics-table th{background:#e5e0d0;color:#20211c}
 body[data-domain="laboratory"]{--bg:#edf3f8;--surface:#fff;--surface-2:#f1f6fb;--border:#c7d6e4;--border-strong:#8ea8be;--text:#183a59;--muted:#476078;--brand:#215b91;--brand-hover:#174875;--focus:#0a70c4;--ok:#216b43;--warn:#8b5a00;color-scheme:light;background:var(--bg)}
-body[data-domain="laboratory"] .app-toolbar,body[data-domain="laboratory"] .card,background:#fff;border-color:#c7d6e4;color:#183a59;box-shadow:0 3px 14px rgba(24,58,89,.06)}
+body[data-domain="laboratory"] .app-toolbar,body[data-domain="laboratory"] .card{background:#fff;border-color:#c7d6e4;color:#183a59;box-shadow:0 3px 14px rgba(24,58,89,.06)}
 body[data-domain="laboratory"] .app-hero{background:linear-gradient(135deg,#fff 0%,#e4eef7 100%);border:1px solid #c7d6e4;color:#183a59}
 body[data-domain="laboratory"] .app-hero h1,body[data-domain="laboratory"] .app-hero h1 span,body[data-domain="laboratory"] .card h2,body[data-domain="laboratory"] .card h3{color:#183a59}
 body[data-domain="laboratory"] .eyebrow,body[data-domain="laboratory"] .hero-description{color:#476078}

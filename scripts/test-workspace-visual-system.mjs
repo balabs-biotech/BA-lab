@@ -2,6 +2,44 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 const html = fs.readFileSync("batch-tracker/workspace.html", "utf8");
+const legacyStyles = fs.readFileSync("batch-tracker/tracker.css", "utf8");
+
+function assertBalancedCss(source, label) {
+  let depth = 0;
+  let quote = "";
+  let escaped = false;
+  let comment = false;
+
+  for (let i = 0; i < source.length; i++) {
+    const char = source[i];
+    const next = source[i + 1];
+
+    if (comment) {
+      if (char === "*" && next === "/") { comment = false; i++; }
+      continue;
+    }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (char === "\\\\") escaped = true;
+      else if (char === quote) quote = "";
+      continue;
+    }
+    if (char === "/" && next === "*") { comment = true; i++; continue; }
+    if (char === "'" || char === '"') { quote = char; continue; }
+    if (char === "{") depth++;
+    else if (char === "}") {
+      depth--;
+      assert.ok(depth >= 0, label + " contains a closing brace without an opening brace");
+    }
+  }
+
+  assert.equal(depth, 0, label + " contains an unclosed CSS block");
+  assert.equal(quote, "", label + " contains an unclosed string");
+  assert.equal(comment, false, label + " contains an unclosed comment");
+}
+
+assertBalancedCss(legacyStyles, "CultureOps legacy tracker stylesheet");
+
 const visuals = fs.readFileSync("batch-tracker/workspace-visuals.js", "utf8");
 const motion = fs.readFileSync("batch-tracker/styles/motion.css", "utf8");
 const shared = fs.readFileSync("batch-tracker/styles/workspace-components.css", "utf8");
