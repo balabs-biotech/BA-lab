@@ -5816,7 +5816,7 @@ async function loadStatistics() {
     const {data,error} = queryResult; if (error) throw new Error(error.message);
     const rows = (data || []).slice().sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime()), variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
     const canonical = variable?.canonical_unit_code;
-    const prepared = [];
+    let numericValueCount = 0;
     const plotted = [];
     let comparisonUnit = canonical;
     let comparisonUnitResolved = Boolean(canonical);
@@ -5826,22 +5826,22 @@ async function loadStatistics() {
       const hasValue = raw !== null && raw !== undefined && raw !== "" && typeof raw !== "boolean";
       const plotValue = hasValue ? Number(raw) : NaN;
       if (!Number.isFinite(plotValue)) continue;
+      numericValueCount++;
       const preparedRow = {
         ...row,
         plotValue,
         plotUnit: normalized ? row.normalized_unit_code : row.raw_unit_code,
         normalized: Boolean(normalized)
       };
-      prepared.push(preparedRow);
       if (!comparisonUnitResolved) {
         comparisonUnit = preparedRow.plotUnit;
         comparisonUnitResolved = true;
       }
       if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) plotted.push(preparedRow);
     }
-    const excluded = prepared.length - plotted.length;
+    const excluded = numericValueCount - plotted.length;
     const addSummary = (label,value) => { const item=document.createElement("div"); item.className="statistics-summary-item"; const name=document.createElement("span"); name.textContent=label; const number=document.createElement("strong"); number.textContent=value; item.append(name,number); summary.appendChild(item); };
-    addSummary(L.loadedMeasurements,String(rows.length)); addSummary(L.numericValues,String(prepared.length)); addSummary(L.comparableValues,String(plotted.length));
+    addSummary(L.loadedMeasurements,String(rows.length)); addSummary(L.numericValues,String(numericValueCount)); addSummary(L.comparableValues,String(plotted.length));
     status.textContent = rows.length >= 1000 ? L.capped : rows.length ? (excluded ? L.excluded(excluded) : "") + L.loaded : L.empty;
     chart.innerHTML = "";
     if (plotted.length < 2) {
