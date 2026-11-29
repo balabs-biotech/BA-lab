@@ -981,6 +981,17 @@ if (!statisticsSortCode.includes("const rows = data || [];") ||
 }
 console.log("✓ Statistics rows are sorted in place without a redundant full-array clone");
 
+const statisticsTimestampStart = engine.indexOf("async function loadStatistics()");
+const statisticsTimestampEnd = engine.indexOf("\\nfunction ", statisticsTimestampStart + 20);
+const statisticsTimestampCode = engine.slice(statisticsTimestampStart, statisticsTimestampEnd);
+if (!statisticsTimestampCode.includes("const measurementTimestamps = new WeakMap();") ||
+    !statisticsTimestampCode.includes("for (const row of rows) measurementTimestamps.set(row, new Date(row.measured_at || 0).getTime());") ||
+    !statisticsTimestampCode.includes("rows.sort((a,b) => measurementTimestamps.get(a) - measurementTimestamps.get(b));") ||
+    statisticsTimestampCode.includes("rows.sort((a,b) => new Date(a.measured_at || 0).getTime()")) {
+  throw new Error("Statistics sorting must parse each measurement timestamp once rather than constructing dates in every comparator call");
+}
+console.log("✓ Statistics sorting caches each measurement timestamp before comparison");
+
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
 const statisticsPreparationEnd = engine.indexOf("\nfunction ", statisticsPreparationStart + 20);
 const statisticsPreparationCode = engine.slice(statisticsPreparationStart, statisticsPreparationEnd);
