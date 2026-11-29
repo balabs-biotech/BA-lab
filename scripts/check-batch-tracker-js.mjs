@@ -434,3 +434,40 @@ for (const [fn, required] of [
   }
 }
 console.log("✓ Culture, location and environment selectors share text-safe option rendering");
+
+const refreshStart = engine.indexOf("async function refreshBatchViews(");
+const refreshEnd = engine.indexOf("\n\nasync function loadLatestBatches()", refreshStart);
+if (refreshStart < 0 || refreshEnd < 0) throw new Error("Shared batch refresh helper is missing");
+const refreshHelper = engine.slice(refreshStart, refreshEnd);
+if (!refreshHelper.includes("Promise.all([loadLatestBatches(), loadBatch(batchId)])") ||
+    !refreshHelper.includes("isCurrentWorkspaceRevision(revision, expectedOrganizationId)")) {
+  throw new Error("Batch refresh must load list/detail together and retain workspace revision guards");
+}
+for (const [fn, required] of [
+  ["async function createBatch()", "refreshBatchViews(createdBatch.id, operationRevision, operationOrganizationId)"],
+  ["async function recordBatchHarvest()", "refreshBatchViews(batchId, operationRevision, operationOrganizationId)"],
+  ["async function advanceBatch()", "refreshBatchViews(batchId, operationRevision, operationOrganizationId)"],
+  ["async function releaseBatch()", "refreshBatchViews(batchId, operationRevision, operationOrganizationId)"],
+  ["async function moveSelectedBatch()", "refreshBatchViews(batchId, operationRevision, operationOrganizationId)"]
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\nasync function ", start + fn.length);
+  const end = next < 0 ? engine.length : next;
+  if (start < 0 || !engine.slice(start, end).includes(required)) {
+    throw new Error("Batch mutation must use the shared guarded refresh: " + fn);
+  }
+}
+for (const [fn, required] of [
+  ["async function advanceBatch()", "p_batch_id:\n            batchId"],
+  ["async function releaseBatch()", "p_batch_id:\n            batchId"],
+  ["async function moveSelectedBatch()", "p_batch_id: batchId"],
+  ["async function recordBatchHarvest()", "p_batch_id: batchId"]
+]) {
+  const start = engine.indexOf(fn);
+  const next = engine.indexOf("\nasync function ", start + fn.length);
+  const end = next < 0 ? engine.length : next;
+  if (start < 0 || !engine.slice(start, end).includes(required)) {
+    throw new Error("Batch mutation must use its captured batch id: " + fn);
+  }
+}
+console.log("✓ Batch mutations refresh list/detail together and retain the originally selected batch id");
