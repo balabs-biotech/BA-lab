@@ -18,6 +18,17 @@ for (const [fn, call] of [
 }
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
+const historyTargetStart=engine.indexOf("function formatHistoryTarget(");
+const historyTargetEnd=engine.indexOf("async function loadRecentMeasurements()",historyTargetStart);
+const historyTargetHelper=engine.slice(historyTargetStart,historyTargetEnd);
+const measurementHistoryStart=engine.indexOf("async function loadRecentMeasurements()");
+const measurementHistoryEnd=engine.indexOf("async function saveObservation()",measurementHistoryStart);
+const observationHistoryStart=engine.indexOf("async function loadRecentObservations()");
+const observationHistoryEnd=engine.indexOf("\\nfunction ",observationHistoryStart);
+const historyRenderers=engine.slice(measurementHistoryStart,measurementHistoryEnd)+engine.slice(observationHistoryStart,observationHistoryEnd);
+if(!historyTargetHelper.includes("plantCultureOptions.find")||!historyTargetHelper.includes("latestBatches.find")||!historyTargetHelper.includes("cultureOptions.find")||
+   historyRenderers.split("formatHistoryTarget(row, eventsById)").length-1!==2)throw new Error("Measurement and observation histories must share the same target formatter and preserve plant, batch and culture links");
+
 const workspaceStart=engine.indexOf("function setupDomainWorkspaces()");
 const workspaceEnd=engine.indexOf("\nsetupDomainWorkspaces();",workspaceStart);
 const workspaceCode=engine.slice(workspaceStart,workspaceEnd);
