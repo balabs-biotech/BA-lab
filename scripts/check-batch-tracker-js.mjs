@@ -1006,6 +1006,21 @@ if (!statisticsTimestampCode.includes(statisticsDateLabelHelper) ||
 }
 console.log("✓ Statistics date labels share a lazy per-row cache between chart and table");
 
+const statisticsSvgPointsStart = statisticsTimestampCode.indexOf('const pointNodes=document.createDocumentFragment();');
+const statisticsSvgPointsEnd = statisticsTimestampCode.indexOf('svg.appendChild(pointNodes);', statisticsSvgPointsStart);
+const statisticsSvgPointsCode = statisticsTimestampCode.slice(statisticsSvgPointsStart, statisticsSvgPointsEnd);
+if (statisticsSvgPointsStart < 0 || statisticsSvgPointsEnd < 0 ||
+    !statisticsSvgPointsCode.includes('const row=plotted[i],pointX=x(i),pointY=y(row.plotValue);') ||
+    !statisticsSvgPointsCode.includes('circle.setAttribute("cx",pointX);circle.setAttribute("cy",pointY);') ||
+    !statisticsSvgPointsCode.includes('pointCoordinates+=(i?" ":"")+pointX+","+pointY;') ||
+    statisticsSvgPointsCode.includes('x(i)') && statisticsSvgPointsCode.split('x(i)').length > 2 ||
+    statisticsSvgPointsCode.includes('y(row.plotValue)') && statisticsSvgPointsCode.split('y(row.plotValue)').length > 2) {
+  throw new Error("Statistics SVG points must compute each point coordinate once and reuse it for the polyline and marker");
+}
+console.log("✓ Statistics SVG point coordinates are computed once and reused");
+
+
+
 
 
 const statisticsPreparationStart = engine.indexOf("async function loadStatistics()");
