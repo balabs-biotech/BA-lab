@@ -5160,22 +5160,29 @@ function resolveManualRecordTarget(targetValue, invalidTargetMessage) {
   return target;
 }
 
-function belongsToActiveWorkspace(record, eventsById = {}) {
+function createWorkspaceHistoryIndexes() {
+  return {
+    cultureIds: new Set(cultureOptions.map(item => item.id)),
+    plantIds: new Set(plantCultureOptions.map(item => item.id)),
+    batchesById: new Map(latestBatches.map(item => [item.id, item])),
+    culturesById: new Map(cultureOptions.map(item => [item.id, item])),
+    plantsById: new Map(plantCultureOptions.map(item => [item.id, item])),
+    variablesByCode: new Map(measurementVariables.map(item => [item.code, item]))
+  };
+}
+
+function belongsToActiveWorkspace(record, eventsById = {}, indexes = null) {
   const domain = document.body.dataset.domain || "mycology";
   const event = record.event_id ? eventsById[record.event_id] : null;
   const cultureId = record.culture_id || event?.culture_id;
   const plantId = record.plant_culture_id || event?.plant_culture_id;
   const batchId = event?.batch_id;
-  if (domain === "agronomy") {
-    return Boolean(plantId && plantCultureOptions.some(plant => plant.id === plantId));
-  }
-  if (domain === "mycology") {
-    return Boolean(cultureId && cultureOptions.some(culture => culture.id === cultureId));
-  }
-  return Boolean(
-    (cultureId && cultureOptions.some(culture => culture.id === cultureId)) ||
-    (batchId && latestBatches.some(batch => batch.id === batchId))
-  );
+  const cultureExists = id => indexes ? indexes.cultureIds.has(id) : cultureOptions.some(culture => culture.id === id);
+  const plantExists = id => indexes ? indexes.plantIds.has(id) : plantCultureOptions.some(plant => plant.id === id);
+  const batchExists = id => indexes ? indexes.batchesById.has(id) : latestBatches.some(batch => batch.id === id);
+  if (domain === "agronomy") return Boolean(plantId && plantExists(plantId));
+  if (domain === "mycology") return Boolean(cultureId && cultureExists(cultureId));
+  return Boolean((cultureId && cultureExists(cultureId)) || (batchId && batchExists(batchId)));
 }
 
 async function loadWorkspaceEventLookup(eventIds, organizationId) {
@@ -5190,13 +5197,13 @@ async function loadWorkspaceEventLookup(eventIds, organizationId) {
   return { eventsById, error };
 }
 
-function formatHistoryTarget(row, eventsById) {
-  const plant = plantCultureOptions.find(item => item.id === row.plant_culture_id);
+function formatHistoryTarget(row, eventsById, indexes = null) {
+  const plant = indexes ? indexes.plantsById.get(row.plant_culture_id) : plantCultureOptions.find(item => item.id === row.plant_culture_id);
   if (plant) return `AgriTech · ${escapeHtml(plant.code)} · ${escapeHtml(plant.cultivar_name || plant.crop_type)}`;
   const batchId = row.event_id ? eventsById[row.event_id]?.batch_id : null;
-  const batch = batchId ? latestBatches.find(item => item.id === batchId) : null;
+  const batch = batchId ? (indexes ? indexes.batchesById.get(batchId) : latestBatches.find(item => item.id === batchId)) : null;
   if (batch) return `Lot · ${escapeHtml(batch.batch_code)}`;
-  const culture = cultureOptions.find(item => item.id === row.culture_id);
+  const culture = indexes ? indexes.culturesById.get(row.culture_id) : cultureOptions.find(item => item.id === row.culture_id);
   return culture ? `Culture · ${escapeHtml(culture.code)}` : "Cible liée par identifiant";
 }
 
@@ -5237,15 +5244,16 @@ async function loadRecentMeasurements() {
   );
   if (!history) return;
   const { rows, eventsById } = history;
-  const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 10);
+  const indexes = createWorkspaceHistoryIndexes();
+  const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById, indexes)).slice(0, 10);
   if (!visibleRows.length) {
     measurementHistory.innerHTML = '<p class="muted">Aucune mesure enregistrée dans cet univers pour le moment.</p>';
     return;
   }
 
   measurementHistory.innerHTML = visibleRows.map(row => {
-    const variable = measurementVariables.find(item => item.code === row.variable_code);
-    const target = formatHistoryTarget(row, eventsById);
+    const variable = indexes.variablesByCode.get(row.variable_code);
+    const target = formatHistoryTarget(row, eventsById, indexes);
     const stamp = row.measured_at ? new Date(row.measured_at).toLocaleString() : "Date inconnue";
     const note = row.metadata?.note ? `<div class="measurement-meta">${escapeHtml(row.metadata.note)}</div>` : "";
     const method = row.method ? ` · ${escapeHtml(row.method)}` : "";
@@ -5389,7 +5397,8 @@ async function loadRecentObservations() {
   );
   if (!history) return;
   const { rows: observationRows, eventsById } = history;
-  recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 8);
+  const indexes = createWorkspaceHistoryIndexes();
+  recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById, indexes)).slice(0, 8);
   updateOverview();
   if (!recentObservations.length) {
     observationHistory.innerHTML = '<p class="muted">Aucune observation enregistrée dans cet univers pour le moment.</p>';
@@ -5397,8 +5406,8 @@ async function loadRecentObservations() {
   }
 
   observationHistory.innerHTML = recentObservations.map(row => {
-    const variable = measurementVariables.find(item => item.code === row.variable_code);
-    const target = formatHistoryTarget(row, eventsById);
+    const variable = indexes.variablesByCode.get(row.variable_code);
+    const target = formatHistoryTarget(row, eventsById, indexes);
     const stamp = row.observed_at ? new Date(row.observed_at).toLocaleString() : "Date inconnue";
     const note = row.metadata && row.metadata.note
       ? '<div class="measurement-meta">' + escapeHtml(row.metadata.note) + '</div>' : "";
