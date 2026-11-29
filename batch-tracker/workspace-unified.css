@@ -144,34 +144,6 @@ body[data-domain] .hero-copy,
 body[data-domain] .hero-art {
   z-index: 1;
 }
-body[data-domain] .hero-particle-field {
-  position: absolute !important;
-  inset: 0 !important;
-  z-index: 0 !important;
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  opacity: .62;
-  pointer-events: none;
-}
-body[data-domain] .hero-core {
-  position: relative;
-  isolation: isolate;
-  overflow: visible;
-}
-body[data-domain] .hero-core svg[hidden] {
-  display: none !important;
-}
-body[data-domain] .hero-pixi-canvas {
-  position: absolute !important;
-  inset: 0;
-  z-index: 2;
-  display: block;
-  width: 100% !important;
-  height: 100% !important;
-  border-radius: 50%;
-  pointer-events: none;
-}
 body[data-domain] .app-hero h1 span {
   color: var(--workspace-accent, #b4f477);
   text-shadow: 0 0 24px color-mix(in srgb, var(--workspace-accent, #b4f477) 24%, transparent);
