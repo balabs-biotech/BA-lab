@@ -5658,10 +5658,12 @@ async function loadStatistics() {
     if (cultureId) {
       // latestBatches is already tenant-scoped, workspace-filtered and ordered
       // by created_at DESC / id DESC during workspace initialization/refresh.
-      const cultureBatchIds = latestBatches
-        .filter(batch => batch.culture_id === cultureId)
-        .slice(0, 1000)
-        .map(batch => batch.id);
+      const cultureBatchIds = [];
+      for (const batch of latestBatches) {
+        if (batch.culture_id !== cultureId) continue;
+        cultureBatchIds.push(batch.id);
+        if (cultureBatchIds.length === 1000) break;
+      }
       const cultureEventsQuery = supabaseClient.from("events").select("id")
         .eq("organization_id", loadOrganizationId)
         .or("culture_id.eq." + cultureId + (cultureBatchIds.length ? ",batch_id.in.(" + cultureBatchIds.join(",") + ")" : ""));
@@ -5674,7 +5676,8 @@ async function loadStatistics() {
     if (plantCultureId) {
       query = query.eq("plant_culture_id", plantCultureId);
     } else if (cultureId && batchId) {
-      const matchingEventIds = cultureEventIds.filter(id => batchEventIds.includes(id));
+      const batchEventIdSet = new Set(batchEventIds);
+      const matchingEventIds = cultureEventIds.filter(id => batchEventIdSet.has(id));
       if (matchingEventIds.length) query = query.in("event_id", matchingEventIds);
       else noMatchingCultureBatchEvents = true;
     } else if (cultureId) {
