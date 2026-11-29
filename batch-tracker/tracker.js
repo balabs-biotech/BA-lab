@@ -5847,13 +5847,16 @@ async function loadStatistics() {
         plotValue,
         plotUnit: normalized ? row.normalized_unit_code : row.raw_unit_code,
         normalized: Boolean(normalized),
-        plotDateTimeLabel: formatMeasurementDateTime(row, L.unknownDate)
+        plotTimestamp: measurementTimestamps.get(row)
       };
       if (!comparisonUnitResolved) {
         comparisonUnit = preparedRow.plotUnit;
         comparisonUnitResolved = true;
       }
-      if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) plotted.push(preparedRow);
+      if (comparisonUnit && preparedRow.plotUnit === comparisonUnit) {
+        preparedRow.plotDateTimeLabel = formatMeasurementDateTime(row, L.unknownDate);
+        plotted.push(preparedRow);
+      }
     }
     const excluded = numericValueCount - plotted.length;
     const addSummary = (label,value) => { const item=document.createElement("div"); item.className="statistics-summary-item"; const name=document.createElement("span"); name.textContent=label; const number=document.createElement("strong"); number.textContent=value; item.append(name,number); summary.appendChild(item); };
@@ -5891,7 +5894,7 @@ async function loadStatistics() {
       for(let i=0;i<plotted.length;i++){const row=plotted[i],circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x(i));circle.setAttribute("cy",y(row.plotValue));circle.setAttribute("r","3.5");circle.setAttribute("fill","#47764d");const title=document.createElementNS(ns,"title");title.textContent=row.plotDateTimeLabel+": "+row.plotValue+" "+(row.plotUnit||"");circle.appendChild(title);svg.appendChild(circle);}
       const xl=document.createElementNS(ns,"text");xl.setAttribute("x",(left+width-right)/2);xl.setAttribute("y",height-10);xl.setAttribute("text-anchor","middle");xl.setAttribute("font-size","11");xl.setAttribute("fill","#4f6252");xl.textContent=L.measurementDate;svg.appendChild(xl);
       const yl=document.createElementNS(ns,"text");yl.setAttribute("transform","translate(15 "+((top+height-bottom)/2)+") rotate(-90)");yl.setAttribute("text-anchor","middle");yl.setAttribute("font-size","11");yl.setAttribute("fill","#4f6252");yl.textContent=(variable?.label||variableCode)+" ("+(canonical||plotted[0].plotUnit||"unité inconnue")+")";svg.appendChild(yl);chart.appendChild(svg);
-      const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(plotted[0].measured_at?new Date(plotted[0].measured_at).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(plotted[plotted.length-1].measured_at?new Date(plotted[plotted.length-1].measured_at).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
+      const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(plotted[0].measured_at?new Date(plotted[0].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(plotted[plotted.length-1].measured_at?new Date(plotted[plotted.length-1].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
     }
     if(!rows.length) tbody.innerHTML='<tr><td colspan="5">' + L.noRows + '</td></tr>';
     else {
