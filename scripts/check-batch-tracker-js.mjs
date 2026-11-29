@@ -24,7 +24,7 @@ const historyTargetHelper=engine.slice(historyTargetStart,historyTargetEnd);
 const measurementHistoryStart=engine.indexOf("async function loadRecentMeasurements()");
 const measurementHistoryEnd=engine.indexOf("async function saveObservation()",measurementHistoryStart);
 const observationHistoryStart=engine.indexOf("async function loadRecentObservations()");
-const observationHistoryEnd=engine.indexOf("\\nfunction ",observationHistoryStart);
+const observationHistoryEnd=engine.indexOf("\nfunction ",observationHistoryStart);
 const historyRenderers=engine.slice(measurementHistoryStart,measurementHistoryEnd)+engine.slice(observationHistoryStart,observationHistoryEnd);
 const selectHelperStart=engine.indexOf("function replaceSelectOptions(");
 const selectHelperEnd=engine.indexOf("async function loadMeasurementReferences()",selectHelperStart);
@@ -918,7 +918,7 @@ if (historyIndexesStart < 0 || historyIndexesEnd < 0 ||
 console.log("✓ Workspace history indexes are populated in direct passes without temporary mapped arrays");
 
 const cultureLookupStart = engine.indexOf("function getCultureCatalogItemById(");
-const cultureLookupEnd = engine.indexOf("\\nfunction ", cultureLookupStart + 10);
+const cultureLookupEnd = engine.indexOf("\nfunction ", cultureLookupStart + 10);
 const cultureLookupCode = engine.slice(cultureLookupStart, cultureLookupEnd);
 const cultureDetailStart = engine.indexOf("async function loadCultureDetail(cultureId)");
 const cultureDetailEnd = engine.indexOf("\\nasync function ", cultureDetailStart + 20);
@@ -947,7 +947,7 @@ console.log("✓ Culture detail reuses the catalog ID index and avoids temporary
 
 
 const statisticsStart = engine.indexOf("async function loadStatistics()");
-const statisticsEnd = engine.indexOf("\\nfunction ", statisticsStart + 20);
+const statisticsEnd = engine.indexOf("\nfunction ", statisticsStart + 20);
 const statisticsCode = engine.slice(statisticsStart, statisticsEnd);
 if (!engine.includes("function getCultureCatalogIndex()") ||
     !engine.includes("return getCultureCatalogIndex().get(String(cultureId))") ||
