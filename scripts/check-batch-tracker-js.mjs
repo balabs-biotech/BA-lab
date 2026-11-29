@@ -258,7 +258,7 @@ for (const [fn, button, label] of [
 console.log("✓ Measurement and observation writes handle session-verification failures before enabling the write operation");
 
 const targetResolverStart = engine.indexOf("function resolveManualRecordTarget(");
-const targetResolverEnd = engine.indexOf("\\nfunction belongsToActiveWorkspace", targetResolverStart);
+const targetResolverEnd = engine.indexOf("\nfunction belongsToActiveWorkspace", targetResolverStart);
 if (targetResolverStart < 0 || targetResolverEnd < 0) throw new Error("Shared manual-record target resolver is missing");
 const targetResolver = engine.slice(targetResolverStart, targetResolverEnd);
 for (const required of ["cultureOptions.find", "plantCultureOptions.find", "latestBatches.find", "target.environmentId", "target.locationId", "return target"]) {
@@ -269,7 +269,7 @@ for (const [fn, invalidKey] of [
   ["async function saveObservation()", "observationInvalid"]
 ]) {
   const start = engine.indexOf(fn);
-  const next = engine.indexOf("\\nasync function ", start + fn.length);
+  const next = engine.indexOf("\nasync function ", start + fn.length);
   const block = engine.slice(start, next);
   if (!block.includes('resolveManualRecordTarget(targetValue, cultureWorkflowText("' + invalidKey + '"))')) {
     throw new Error("Manual record handler does not use shared target resolution: " + fn);
