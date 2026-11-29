@@ -5253,12 +5253,17 @@ function createWorkspaceHistoryIndexes() {
 function belongsToActiveWorkspace(record, eventsById = {}, indexes = null) {
   const domain = document.body.dataset.domain || "mycology";
   const event = record.event_id ? eventsById[record.event_id] : null;
-  const cultureId = record.culture_id || event?.culture_id;
+  const batchId = event?.batch_id || record.batch_id || null;
+  const batch = batchId
+    ? (indexes ? indexes.batchesById.get(batchId) : latestBatches.find(item => item.id === batchId))
+    : null;
+  // Resolve indirect culture links through the batch, but never infer a
+  // workspace from batch_type or from an identifier outside the active registry.
+  const cultureId = record.culture_id || event?.culture_id || batch?.culture_id;
   const plantId = record.plant_culture_id || event?.plant_culture_id;
-  const batchId = event?.batch_id;
   const cultureExists = id => indexes ? indexes.cultureIds.has(id) : cultureOptions.some(culture => culture.id === id);
   const plantExists = id => indexes ? indexes.plantIds.has(id) : plantCultureOptions.some(plant => plant.id === id);
-  const batchExists = id => indexes ? indexes.batchesById.has(id) : latestBatches.some(batch => batch.id === id);
+  const batchExists = id => indexes ? indexes.batchesById.has(id) : latestBatches.some(item => item.id === id);
   if (domain === "agronomy") return Boolean(plantId && plantExists(plantId));
   if (domain === "mycology") return Boolean(cultureId && cultureExists(cultureId));
   return Boolean((cultureId && cultureExists(cultureId)) || (batchId && batchExists(batchId)));
