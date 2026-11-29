@@ -5849,61 +5849,76 @@ async function loadStatistics() {
       if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       cultureEventIds = [...cultureEventIdSet];
     }
-    let query = supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata").eq("organization_id", loadOrganizationId).eq("variable_code", variableCode).order("measured_at", {ascending:false}).order("id", {ascending:true});
+    const createMeasurementsQuery = () => {
+      let measurementQuery = supabaseClient.from("measurements")
+        .select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata")
+        .eq("organization_id", loadOrganizationId)
+        .eq("variable_code", variableCode)
+        .order("measured_at", {ascending:false})
+        .order("id", {ascending:true});
+      if (periodDays !== null) {
+        const periodEnd = new Date();
+        const periodStart = new Date(periodEnd);
+        periodStart.setDate(periodStart.getDate() - periodDays);
+        measurementQuery = measurementQuery.gte("measured_at", periodStart.toISOString()).lte("measured_at", periodEnd.toISOString());
+      }
+      return measurementQuery;
+    };
+    const measurementQueries = [];
+    const appendChunkedMeasurementQueries = (column, ids) => {
+      for (let offset = 0; offset < ids.length; offset += 500) {
+        const idChunk = ids.slice(offset, offset + 500);
+        measurementQueries.push(createMeasurementsQuery().in(column, idChunk));
+      }
+    };
     if (plantCultureId) {
-      query = query.eq("plant_culture_id", plantCultureId);
+      measurementQueries.push(createMeasurementsQuery().eq("plant_culture_id", plantCultureId));
     } else if (cultureId && batchId) {
       const batchEventIdSet = new Set(batchEventIds);
       const matchingEventIds = cultureEventIds.filter(id => batchEventIdSet.has(id));
-      if (matchingEventIds.length) query = query.in("event_id", matchingEventIds);
+      if (matchingEventIds.length) appendChunkedMeasurementQueries("event_id", matchingEventIds);
       else noMatchingCultureBatchEvents = true;
     } else if (cultureId) {
-      query = cultureEventIds.length
-        ? query.or("culture_id.eq." + cultureId + ",event_id.in.(" + cultureEventIds.join(",") + ")")
-        : query.eq("culture_id", cultureId);
-    } else if (batchId && batchEventIds.length) {
-      query = query.in("event_id", batchEventIds);
+      measurementQueries.push(createMeasurementsQuery().eq("culture_id", cultureId));
+      appendChunkedMeasurementQueries("event_id", cultureEventIds);
+    } else if (batchId) {
+      appendChunkedMeasurementQueries("event_id", batchEventIds);
+    } else if (domain === "agronomy") {
+      const plantIds = plantCultureOptions.map(plant => plant.id);
+      if (plantIds.length) appendChunkedMeasurementQueries("plant_culture_id", plantIds);
+      else noWorkspaceTargets = true;
+    } else {
+      const cultureIds = cultureOptions.map(culture => culture.id);
+      const batchIds = domain === "laboratory" ? latestBatches.map(batch => batch.id) : [];
+      const workspaceEventIdSet = new Set();
+      for (const [column, ids] of [["culture_id", cultureIds], ["batch_id", batchIds]]) {
+        for (let offset = 0; offset < ids.length; offset += 500) {
+          const idChunk = ids.slice(offset, offset + 500);
+          const eventResult = await fetchAllComparisonPages(
+            supabaseClient.from("events").select("id")
+              .eq("organization_id", loadOrganizationId).in(column, idChunk)
+              .order("id", {ascending:true})
+          );
+          if (eventResult.error) throw new Error("Chargement du périmètre des statistiques impossible : " + eventResult.error.message);
+          for (const event of eventResult.data || []) workspaceEventIdSet.add(event.id);
+          if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
+        }
+      }
+      if (cultureIds.length) appendChunkedMeasurementQueries("culture_id", cultureIds);
+      appendChunkedMeasurementQueries("event_id", [...workspaceEventIdSet]);
+      if (!measurementQueries.length) noWorkspaceTargets = true;
     }
-    if (!plantCultureId && !cultureId && !batchId) {
-      if (domain === "agronomy") {
-        const plantIds = plantCultureOptions.map(plant => plant.id);
-        if (plantIds.length) query = query.in("plant_culture_id", plantIds);
-        else noWorkspaceTargets = true;
-      } else {
-        const cultureIds = cultureOptions.map(culture => culture.id);
-        const batchIds = domain === "laboratory" ? latestBatches.map(batch => batch.id) : [];
-        const eventQueries = [];
-        if (cultureIds.length) eventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("culture_id", cultureIds));
-        if (batchIds.length) eventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("batch_id", batchIds));
-        const eventResults = await Promise.all(eventQueries);
+    const measurementRowsById = new Map();
+    if (!noWorkspaceTargets && !noMatchingCultureBatchEvents && !(batchId && !batchEventIds.length) &&
+        !(cultureId && !cultureEventIds.length && batchId)) {
+      for (const measurementQuery of measurementQueries) {
+        const queryResult = await fetchAllComparisonPages(measurementQuery, 1000);
+        if (queryResult.error) throw new Error(queryResult.error.message);
+        for (const row of queryResult.data || []) measurementRowsById.set(row.id, row);
         if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
-        for (const result of eventResults) {
-          if (result.error) throw new Error("Chargement du périmètre des statistiques impossible : " + result.error.message);
-        }
-        const workspaceEventIdSet = new Set();
-        for (const result of eventResults) {
-          for (const event of result.data || []) workspaceEventIdSet.add(event.id);
-        }
-        const workspaceEventIds = [...workspaceEventIdSet];
-        const scopeClauses = [];
-        if (cultureIds.length) scopeClauses.push("culture_id.in.(" + cultureIds.join(",") + ")");
-        if (workspaceEventIds.length) scopeClauses.push("event_id.in.(" + workspaceEventIds.join(",") + ")");
-        if (scopeClauses.length) query = query.or(scopeClauses.join(","));
-        else noWorkspaceTargets = true;
       }
     }
-    if (periodDays !== null) {
-      const periodEnd = new Date();
-      const periodStart = new Date(periodEnd);
-      periodStart.setDate(periodStart.getDate() - periodDays);
-      query = query.gte("measured_at", periodStart.toISOString()).lte("measured_at", periodEnd.toISOString());
-    }
-    const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents
-      ? {data:[],error:null}
-      : await fetchAllComparisonPages(query, 1000);
-    if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
-    const {data,error} = queryResult; if (error) throw new Error(error.message);
-    const rows = data || [];
+    const rows = [...measurementRowsById.values()];
     // Supabase returns a request-local array; sort it in place instead of cloning up to 1,000 rows.
     const measurementTimestamps = new WeakMap();
     for (const row of rows) measurementTimestamps.set(row, row.measured_at ? Date.parse(row.measured_at) : NaN);
