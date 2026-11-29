@@ -94,6 +94,17 @@ if(!cultureDetailCode.includes("loadBiologicalLineage(culture.id)")||
    biologicalSaveCode.includes("loadBiologicalLineage(cultureId)"))throw new Error("Biological operation save must refresh lineage only through the culture detail loader, not issue a duplicate lineage load");
 console.log("✓ Biological lineage refresh is single-triggered after an operation; tenant scope, limits and stale-workspace guards remain intact");
 
+const activityTimeline=fs.readFileSync("batch-tracker/mycology-activity-timeline.js","utf8");
+new vm.Script(activityTimeline,{filename:"batch-tracker/mycology-activity-timeline.js"});
+if(!activityTimeline.includes("new MutationObserver(records =>")||
+   !activityTimeline.includes("records.some(record => record.target !== shell && !shell.contains(record.target))")||
+   !activityTimeline.includes("observer.observe(target, { childList: true, subtree: true })")||
+   !activityTimeline.includes("collectEntries()")||
+   activityTimeline.includes("ResizeObserver")||
+   activityTimeline.includes("resizeObserver"))throw new Error("Activity timeline must rerender on source-entry mutations without redundant container-resize rebuilds");
+console.log("✓ Mycology activity timeline rerenders on data changes without rebuilding PixiJS on container resize");
+
+
 
 const statisticsStart=engine.indexOf("async function loadStatistics()");
 const statisticsEnd=engine.indexOf("function biologicalWorkflowText",statisticsStart);
