@@ -71,6 +71,16 @@ for (const [workspace, entry] of [
   }
 }
 
+const unifiedStyles = fs.readFileSync("batch-tracker/workspace-unified.css", "utf8");
+const unifiedImports = [...unifiedStyles.matchAll(/@import\\s+url\\(["']([^"']+)["']\\)\\s*;/gi)].map((match) => match[1]);
+assert.equal(unifiedImports.length, 7, "CultureOps shared theme must retain its seven intentional visual layers");
+assert.equal(new Set(unifiedImports.map((href) => href.split("?")[0])).size, unifiedImports.length, "CultureOps shared theme imports must not duplicate a stylesheet");
+for (const href of unifiedImports) {
+  const localPath = `batch-tracker/${href.split("?")[0].replace(/^\\.\\//, "")}`;
+  assert.ok(fs.existsSync(localPath), `CultureOps shared theme import must exist: ${href}`);
+}
+
+console.log("✓ CultureOps shared stylesheet dependency contract");
 console.log("✓ CultureOps sector-specific visual runtime contract");
 
 const greenClimate = fs.readFileSync("batch-tracker/greentech-climate-signature.js", "utf8");
