@@ -5850,11 +5850,14 @@ async function loadStatistics() {
       return measurementDateTimeLabels.get(row);
     };
     const variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
+    const unitByCode = new Map(measurementUnits.map(unit => [unit.code, unit]));
     const canonical = variable?.canonical_unit_code;
+    const canonicalUnit = canonical ? unitByCode.get(canonical) : null;
+    const hasVariableDimension = typeof variable?.dimension === "string" && Boolean(variable.dimension.trim());
     let numericValueCount = 0;
     const plotted = [];
-    let comparisonUnit = canonical;
-    let comparisonUnitResolved = Boolean(canonical);
+    let comparisonUnit = canonicalUnit && hasVariableDimension && canonicalUnit.dimension === variable.dimension ? canonical : "";
+    let comparisonUnitResolved = Boolean(comparisonUnit);
     for (const row of rows) {
       const normalized = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "" && row.normalized_unit_code;
       const raw = normalized ? row.normalized_value : row.raw_value;
@@ -5871,11 +5874,14 @@ async function loadStatistics() {
         normalized: Boolean(normalized),
         plotTimestamp: measurementTimestamps.get(row)
       };
-      if (!comparisonUnitResolved && preparedRow.plotUnit) {
+      const plotUnitDefinition = preparedRow.plotUnit ? unitByCode.get(preparedRow.plotUnit) : null;
+      const unitMatchesVariableDimension = hasVariableDimension &&
+        plotUnitDefinition?.dimension === variable.dimension;
+      if (!comparisonUnitResolved && unitMatchesVariableDimension) {
         comparisonUnit = preparedRow.plotUnit;
         comparisonUnitResolved = true;
       }
-      if (comparisonUnit && preparedRow.plotUnit === comparisonUnit && Number.isFinite(preparedRow.plotTimestamp)) {
+      if (comparisonUnit && unitMatchesVariableDimension && preparedRow.plotUnit === comparisonUnit && Number.isFinite(preparedRow.plotTimestamp)) {
         preparedRow.plotDateTimeLabel = formatMeasurementDateTime(row, L.unknownDate);
         plotted.push(preparedRow);
       }
