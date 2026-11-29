@@ -2542,6 +2542,20 @@ async function compareSelectedBatches() {
       if (row.id) observationMap.set(row.id, row);
     });
     const observations = [...observationMap.values()];
+    // Sort once after deduplication: valid timestamps first, newest first.
+    // Invalid/missing dates stay available but cannot disrupt chronological order.
+    const observationTimestamps = new WeakMap();
+    for (const row of observations) {
+      const timestamp = row.observed_at ? Date.parse(row.observed_at) : NaN;
+      observationTimestamps.set(row, timestamp);
+    }
+    observations.sort((a, b) => {
+      const aTimestamp = observationTimestamps.get(a);
+      const bTimestamp = observationTimestamps.get(b);
+      if (!Number.isFinite(aTimestamp)) return Number.isFinite(bTimestamp) ? 1 : 0;
+      if (!Number.isFinite(bTimestamp)) return -1;
+      return bTimestamp - aTimestamp;
+    });
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     const stages = stageResult.data || [];
     const measurementMap = new Map();
@@ -2645,10 +2659,11 @@ async function compareSelectedBatches() {
       const linked = new Map([...cultureLinked, ...environmentLinked].map(row => [row.id, row]));
       const linkedRows = [...linked.values()];
       const context = batch.culture_id ? contextsByCultureId.get(batch.culture_id) : null;
+      // observations is already globally ordered; filtering preserves that order.
       const batchObservations = observations.filter(row =>
         (batch.culture_id && row.culture_id === batch.culture_id) ||
         (context?.experimentalUnitId && row.experimental_unit_id === context.experimentalUnitId)
-      ).sort((a, b) => new Date(b.observed_at) - new Date(a.observed_at));
+      );
       const observationSummary = batchObservations.length
         ? labels.observations(batchObservations.length) + " : " + batchObservations.slice(0, 3).map(row =>
             row.variable_code + " — " + row.value_text + (row.quality_state === "excluded" ? " [" + labels.excluded + "]" : "")
