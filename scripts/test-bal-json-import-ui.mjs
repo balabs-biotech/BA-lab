@@ -15,10 +15,10 @@ for (const [page, domain] of [
 ]) {
   const html = fs.readFileSync(page, "utf8");
   assert.match(html, new RegExp('data-domain="' + domain + '"'), page + " must declare its workspace domain");
-  assert.match(html, /workspace-entry\.js\?v=20261129-shared-entry-1/, page + " must use the shared workspace entry point");
+  assert.match(html, /workspace-entry\.js\?v=20261129-shared-entry-2/, page + " must use the shared workspace entry point");
 }
-assert.match(workspaceEntry, /bal-json-import\.js\?v=20261126-bal-json-live-catalogue-2/, "the shared workspace entry point must load the BAL-JSON client with the current cache key");
-assert.match(workspaceEntry, /workspace\.html\?v=20261126-bal-json-live-catalogue-2/, "the shared workspace entry point must load the current shared workspace markup");
+assert.match(workspaceEntry, /bal-json-import\.js\?v=20261129-bal-json-contract-label-1/, "the shared workspace entry point must load the BAL-JSON client with the current cache key");
+assert.match(workspaceEntry, /workspace\.html\?v=20261129-bal-json-contract-label-1/, "the shared workspace entry point must load the current shared workspace markup");
 assert.match(workspaceEntry, /void optional\("\.\.\/workspace-visuals\.js/, "optional workspace visuals must not block core startup");
 assert.match(workspaceEntry, /void optional\("\.\.\/workspace-interactions\.js/, "optional workspace interactions must not block core startup");
 assert.ok(workspaceEntry.indexOf("void optional(\"../workspace-visuals.js") < workspaceEntry.indexOf('await load("../i18n.js'), "optional visuals must start before core localization without being awaited");
