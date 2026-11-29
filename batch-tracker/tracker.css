@@ -1072,9 +1072,9 @@ body[data-domain="laboratory"] .culture-catalog-action[data-culture-action="hist
 body[data-domain="laboratory"] .overview-metric,body[data-domain="laboratory"] .overview-activity,body[data-domain="laboratory"] .overview-shortcuts{background:#f7fafd;border-color:#c7d6e4;color:#183a59}
 body[data-domain="laboratory"] .overview-metric strong,body[data-domain="laboratory"] .overview-metric-label,body[data-domain="laboratory"] .overview-shortcuts h3{color:#183a59}
 body[data-domain="laboratory"] .section-nav a[aria-current="page"]{background:#e4eef7;border-color:#b6ccdf;color:#183a59}
-@media(max-width:900px){}
-@media(max-width:600px){}
-@media(prefers-reduced-motion:reduce){}
+
+
+
 
 
 /* Mycology palette repair: override every legacy fluorescent accent with terracotta. */
@@ -14253,9 +14253,7 @@ body[data-domain] .universe-home-link:focus-visible {
   body[data-domain] .app-hero { border-radius: 16px; }
   body[data-domain] .card { border-radius: 13px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  
-}
+
 
 
 /* ============================================================
@@ -21997,9 +21995,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
   body[data-domain] #authCard .auth-actions { grid-template-columns:1fr 1fr !important; gap:6px !important; }
   body[data-domain] #authCard .auth-actions button { font-size:12px !important; }
 }
-@media(max-width:720px) {
-  
-}
+
 
 /* Mobile entry: keep the sign-in action in the first viewport. */
 @media(max-width:700px) {
