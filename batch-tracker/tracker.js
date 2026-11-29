@@ -87,6 +87,7 @@ let cultureOptions = [];
 let plantCultureOptions = [];
 const cultureCatalogTypeCache = new WeakMap();
 const cultureCatalogSearchCache = new WeakMap();
+const cultureCatalogDateCache = new WeakMap();
 
 let latestBatches = [];
 
@@ -5594,6 +5595,11 @@ function renderCultureCatalog() {
   }
 
   const fragment = document.createDocumentFragment();
+  let dateLabels = cultureCatalogDateCache.get(cultureOptions);
+  if (!dateLabels) {
+    dateLabels = new Map();
+    cultureCatalogDateCache.set(cultureOptions, dateLabels);
+  }
   filtered.forEach(culture => {
     const row = document.createElement("article");
     row.className = "culture-catalog-row";
@@ -5610,9 +5616,18 @@ function renderCultureCatalog() {
     meta.appendChild(type);
     const date = document.createElement("span");
     date.className = "culture-catalog-started";
-    date.textContent = culture.started_at
-      ? "Démarrage : " + new Date(culture.started_at).toLocaleDateString("fr-FR")
-      : "Date de démarrage non renseignée";
+    const startedAt = culture.started_at || "";
+    let dateLabel = dateLabels.get(culture);
+    if (!dateLabel || dateLabel.startedAt !== startedAt) {
+      dateLabel = {
+        startedAt,
+        text: startedAt
+          ? "Démarrage : " + new Date(startedAt).toLocaleDateString("fr-FR")
+          : "Date de démarrage non renseignée"
+      };
+      dateLabels.set(culture, dateLabel);
+    }
+    date.textContent = dateLabel.text;
     meta.appendChild(date);
     main.append(code, meta);
 
