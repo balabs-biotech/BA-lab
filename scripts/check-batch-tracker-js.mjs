@@ -581,6 +581,22 @@ for (const [fn, requestId, warning] of [
 }
 console.log("✓ Measurement and observation histories share tenant-scoped loading, event hydration and stale-response guards");
 
+const statisticsStart = engine.indexOf("async function loadStatistics()");
+const statisticsEnd = engine.indexOf("\\nfunction biologicalWorkflowText", statisticsStart);
+const statisticsCode = engine.slice(statisticsStart, statisticsEnd);
+if (statisticsStart < 0 || statisticsEnd < 0 ||
+    !statisticsCode.includes("const prepared = [];") ||
+    !statisticsCode.includes("for (const row of rows)") ||
+    !statisticsCode.includes("if (!Number.isFinite(plotValue)) continue;") ||
+    !statisticsCode.includes("prepared.push({") ||
+    statisticsCode.includes("rows.map(row => { const normalized =") ||
+    !statisticsCode.includes('.eq("organization_id", loadOrganizationId)') ||
+    !statisticsCode.includes("isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)")) {
+  throw new Error("Statistics preparation must use one allocation pass and retain tenant/request guards");
+}
+console.log("✓ Statistics preparation filters numeric values in one pass without changing unit selection or tenant guards");
+
+
 const historyOrchestratorStart = engine.indexOf("async function loadWorkspaceHistories()");
 const historyOrchestratorEnd = engine.indexOf("\\nasync function loadRecentMeasurements()", historyOrchestratorStart);
 const historyOrchestrator = engine.slice(historyOrchestratorStart, historyOrchestratorEnd);
