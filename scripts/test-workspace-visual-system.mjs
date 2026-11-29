@@ -198,6 +198,6 @@ assert.ok(editorial.includes(".overview-observations-details > summary") && edit
 
 assert.ok(editorial.includes("#measurementCard > #measurementTitle") && editorial.includes("-webkit-text-fill-color:#E8EEE8 !important"), "Measurement workspace title must remain high-contrast across legacy domain overrides");
 
-assert.ok(editorial.includes("#measurementCard :is(.section-kicker,.section-label,.panel-kicker,.context-eyebrow)") && editorial.includes("color:#D69A78 !important"), "Mycology measurement section labels must use light copper text");
+assert.ok(editorial.includes('#measurementCard .section-label') && editorial.includes('html body[data-domain="mycology"] :is(.section-kicker,.panel-kicker,.card-kicker,.context-eyebrow,.section-kicker-label)') && editorial.includes("color:#D69A78 !important"), "Mycology labels must use light copper while legacy section-label stays scoped to the measurement panel");
 
-assert.ok(editorial.includes(':is(.context-eyebrow,.section-kicker,.section-kicker-label)') && editorial.includes('#resultCard h2'), "Mycology secondary headings and operation journal must retain readable contrast");
+assert.ok(editorial.includes(".context-eyebrow,.section-kicker-label") && editorial.includes('#resultCard h2'), "Mycology secondary headings and operation journal must retain readable contrast");
