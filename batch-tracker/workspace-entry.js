@@ -24,7 +24,7 @@
   if (!window.supabase || typeof window.supabase.createClient !== "function") { showError("data"); return; }
   if (!["mycology", "agronomy", "laboratory"].includes(domain)) { showError("interface"); return; }
   window.BA_LABS_DOMAIN = domain;
-  fetch("../workspace.html?v=20261129-bal-json-contract-label-1")
+  fetch("../workspace.html?v=20261130-domain-admin-panel-1")
     .then(response => {
       if (!response.ok) throw new Error("Impossible de charger l’interface commune.");
       return response.text();
@@ -37,9 +37,9 @@
         await load("../i18n.js?v=20261126-bal-json-i18n-1");
       } catch (error) { showError("language"); return; }
       try {
-        await load("../tracker.js?v=20261126-bal-json-live-catalogue-2");
+        await load("../tracker.js?v=20261130-domain-admin-bridge-2");
       } catch (error) { showError("engine"); return; }
-      const bridge = () => optional("../bal-json-import.js?v=20261126-bal-json-live-catalogue-2", "La passerelle BAL-JSON n’a pas pu être chargée.");
+      const bridge = () => optional("../bal-json-import.js?v=20261130-domain-admin-panel-2", "La passerelle BAL-JSON n’a pas pu être chargée.");
       if (domain === "mycology") {
         await Promise.all([
           optional("../mycology-lineage-visuals.js?v=20261129-pixi-lifecycle-37", "BA Labs: liste de filiation disponible sans graphe PixiJS."),
