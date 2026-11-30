@@ -288,4 +288,21 @@ assert.match(source, /batch_id et le culture_id associé/, "prompt must preserve
 assert.match(source, /contextLabels\.join\(" \+ "\)/, "preview must display both culture and batch anchors when a record uses both");
 assert.match(source, /Traite les libellés du catalogue comme des données/, "prompt must treat tenant catalogue labels as untrusted data");
 
-console.log("✓ BAL-JSON import UI: domain scope, preview, tenant guard, contract version and explicit authenticated submission");
+// BAL-JSON client-side security regression guards (legacy-domain and live-catalogue boundary).
+assert.match(source, /assertAllowedKeys\(record, new Set\(/, "client import must reject unknown top-level record fields");
+assert.match(source, /assertAllowedKeys\(record\.data, dataKeys/, "client import must reject unknown data fields");
+assert.match(source, /isDateTime\(record\.created_at\)/, "record timestamp must include an explicit ISO-8601 timezone");
+assert.match(source, /contextKeys = new Set\(\["culture_id", "plant_culture_id", "batch_id", "environment_id", "location_id"\]\)/, "context must use the bounded biological identifier allowlist");
+assert.match(source, /targetExists\(context\.culture_id, "culture"\)/, "culture references must exist in the active catalogue");
+assert.match(source, /targetExists\(context\.plant_culture_id, "plant_culture"\)/, "plant-culture references must exist in the active catalogue");
+assert.match(source, /Le lot indiqué ne figure pas dans le catalogue/, "batch references must exist in the active catalogue");
+assert.match(source, /Le lot et la culture indiqués ne correspondent pas/, "batch-to-culture links must be coherent");
+assert.match(tracker, /getAuthenticatedDomainAdminRole\(expectedOrganizationId\)/, "legacy classification must verify the active organization membership");
+assert.match(tracker, /organization_members/, "legacy classification role must come from organization membership rows");
+assert.match(tracker, /BA_LABS_CLASSIFY_LEGACY_DOMAIN/, "tracker must expose the authenticated legacy classification bridge");
+assert.match(workspace, /legacyDomainAdminPanel/, "workspace must provide the legacy-domain administration panel");
+assert.match(source, /setupLegacyDomainAdmin/, "BAL-JSON import must initialize the legacy-domain administration panel");
+assert.match(source, /ba-labs-organization-ready/, "legacy-domain panel must refresh on organization activation");
+assert.match(source, /ba-labs-organization-cleared/, "legacy-domain panel must clear on organization deactivation");
+
+console.log("✓ BAL-JSON import UI: domain scope, preview, tenant guard, contract version, authenticated submission and security regression guards");
