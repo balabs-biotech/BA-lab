@@ -1,0 +1,166 @@
+/* BA Labs CultureOps — horizontal, page-based workspace navigation.
+   Existing cards and form nodes are moved, never cloned, so their event handlers,
+   IDs, data state and Supabase bindings remain intact. */
+(() => {
+  "use strict";
+  const main = document.querySelector("#main.container");
+  const nav = document.getElementById("sectionNavigation");
+  if (!main || !nav || main.dataset.pageNavigation === "ready") return;
+  const cards = {
+    overview: document.getElementById("overviewCard"),
+    cultures: document.getElementById("trackerCard"),
+    plants: document.getElementById("plantCard"),
+    production: document.getElementById("batchCard"),
+    observations: document.getElementById("measurementCard"),
+    analytics: document.getElementById("statisticsCard")
+  };
+  if (Object.values(cards).some(card => !card)) return;
+  main.dataset.pageNavigation = "ready";
+
+  const domain = document.body.dataset.domain || "laboratory";
+  const pageDefinitions = [
+    { id:"overview", title:"Vue générale", eyebrow:"01 / PILOTAGE", description:"L’essentiel de votre activité biologique, au même endroit.", cover:"chapter-research.jpg", nodes:["overview"] },
+    { id:"cultures", title:"Cultures", eyebrow:"02 / CULTURES", description:"Souches, cultures végétales, générations et filiation.", cover:domain === "mycology" ? "universe-myco.jpg" : domain === "agronomy" ? "universe-soil.jpg" : "chapter-catalogue.jpg", nodes:["cultures","plants"] },
+    { id:"production", title:"Production & lots", eyebrow:"03 / PRODUCTION", description:"Suivez les étapes, les mouvements, les quantités et la qualité.", cover:"chapter-catalogue.jpg", nodes:["production"] },
+    { id:"observations", title:"Observations", eyebrow:"04 / MESURES", description:"Consignez les mesures, les observations et leur historique.", cover:"chapter-research.jpg", nodes:["observations"] },
+    { id:"analytics", title:"Analyses & statistiques", eyebrow:"05 / ANALYSE", description:"Prenez du recul sur vos données et vos indicateurs.", cover:"chapter-about.jpg", nodes:["analytics"] }
+  ];
+  const pageRoot = document.createElement("div");
+  pageRoot.className = "workspace-pages";
+  pageRoot.id = "workspacePages";
+  pageRoot.setAttribute("aria-label", "Pages de l’espace de travail");
+
+  const makeBrandMark = () => `<span class="workspace-page-brand" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path d="M24 42V27M24 27C18 25 12 20 7 9M24 27C30 25 36 20 41 9M24 27C17 25 10 27 5 35M24 27C31 25 38 27 43 35" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 27 24 7" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></span>`;
+  const pageNodes = new Map();
+  pageDefinitions.forEach(def => {
+    const page = document.createElement("section");
+    page.className = "workspace-page";
+    page.id = `page-${def.id}`;
+    page.dataset.page = def.id;
+    page.hidden = true;
+    page.setAttribute("aria-label", def.title);
+    const hero = document.createElement("header");
+    hero.className = "workspace-page-hero";
+    hero.dataset.page = def.id;
+    hero.style.setProperty("--workspace-page-cover", `url("../../ecosystem/assets/${def.cover}")`);
+    hero.innerHTML = `<div class="workspace-page-hero-copy"><span class="workspace-page-eyebrow">${def.eyebrow}</span><h2>${def.title}</h2><p>${def.description}</p></div>${makeBrandMark()}<span class="workspace-page-index">${String(pageDefinitions.indexOf(def)+1).padStart(2,"0")} <i>/ 05</i></span>`;
+    const content = document.createElement("div");
+    content.className = "workspace-page-content";
+    def.nodes.forEach(key => {
+      const node = cards[key];
+      pageNodes.set(key, page);
+      content.appendChild(node);
+    });
+    const controls = document.createElement("footer");
+    controls.className = "workspace-page-controls";
+    controls.innerHTML = `<button type="button" class="workspace-page-prev" data-page-step="-1">← Précédent</button><span class="workspace-page-count" aria-live="polite">${def.eyebrow}</span><button type="button" class="workspace-page-next" data-page-step="1">Suivant →</button>`;
+    page.append(hero, content, controls);
+    pageRoot.appendChild(page);
+  });
+
+  const authCard = document.getElementById("authCard");
+  const resultCard = document.getElementById("resultCard");
+  const insertionPoint = authCard || main.querySelector(".app-hero");
+  insertionPoint?.after(pageRoot);
+  if (resultCard && resultCard.parentElement === main) pageRoot.after(resultCard);
+
+  nav.replaceChildren();
+  pageDefinitions.forEach((def, index) => {
+    const link = document.createElement("a");
+    link.href = `#page-${def.id}`;
+    link.dataset.pageTarget = def.id;
+    link.innerHTML = `<span class="nav-number">${String(index+1).padStart(2,"0")}</span><span>${def.title}</span>`;
+    nav.appendChild(link);
+  });
+
+  let activeIndex = 0;
+  const pages = [...pageRoot.querySelectorAll(".workspace-page")];
+  const links = [...nav.querySelectorAll("[data-page-target]")];
+  const reduceMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const isAuthenticated = () => document.body.classList.contains("workspace-authenticated");
+
+  function showPage(index, options = {}) {
+    const next = Math.max(0, Math.min(pages.length - 1, index));
+    activeIndex = next;
+    pages.forEach((page, i) => {
+      page.hidden = i !== next;
+      page.classList.toggle("is-active", i === next);
+      page.setAttribute("aria-hidden", String(i !== next));
+    });
+    links.forEach((link, i) => {
+      if (i === next) link.setAttribute("aria-current","page");
+      else link.removeAttribute("aria-current");
+    });
+    pageRoot.dataset.activePage = pageDefinitions[next].id;
+    pageRoot.querySelectorAll(".workspace-page-count").forEach(node => {
+      node.textContent = `PAGE ${String(next+1).padStart(2,"0")} / 05`;
+    });
+    const prev = pages[next].querySelector(".workspace-page-prev");
+    const forward = pages[next].querySelector(".workspace-page-next");
+    if (prev) prev.disabled = next === 0;
+    if (forward) forward.disabled = next === pages.length - 1;
+    if (options.updateHash !== false && isAuthenticated()) {
+      const hash = `#page-${pageDefinitions[next].id}`;
+      if (location.hash !== hash) history.replaceState(null, "", hash);
+    }
+    if (options.focus) pages[next].querySelector(".workspace-page-hero h2")?.focus?.();
+    if (options.scroll !== false) {
+      const top = nav.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({ top: Math.max(0, top - 12), behavior: reduceMotion ? "auto" : "smooth" });
+    }
+  }
+
+  nav.addEventListener("click", event => {
+    const link = event.target.closest("[data-page-target]");
+    if (!link) return;
+    event.preventDefault();
+    showPage(pageDefinitions.findIndex(def => def.id === link.dataset.pageTarget));
+  });
+  pageRoot.addEventListener("click", event => {
+    const button = event.target.closest("[data-page-step]");
+    if (!button || button.disabled) return;
+    showPage(activeIndex + Number(button.dataset.pageStep));
+  });
+  window.addEventListener("popstate", () => {
+    const index = pageDefinitions.findIndex(def => `#page-${def.id}` === location.hash);
+    if (index >= 0) showPage(index, { updateHash:false, scroll:false });
+  });
+
+  // Swipe horizontally to change page; vertical gestures remain native scrolling.
+  let touchStart = null;
+  pageRoot.addEventListener("pointerdown", event => {
+    if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
+    if (event.target.closest("input,textarea,select,button,a,[contenteditable=true],.statistics-chart,.culture-lineage")) return;
+    touchStart = { x:event.clientX, y:event.clientY, id:event.pointerId };
+  }, { passive:true });
+  pageRoot.addEventListener("pointerup", event => {
+    if (!touchStart || touchStart.id !== event.pointerId) return;
+    const dx = event.clientX - touchStart.x;
+    const dy = event.clientY - touchStart.y;
+    touchStart = null;
+    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+    const rtl = getComputedStyle(pageRoot).direction === "rtl";
+    showPage(activeIndex + ((dx < 0) !== rtl ? 1 : -1));
+  }, { passive:true });
+  pageRoot.addEventListener("pointercancel", () => { touchStart = null; }, { passive:true });
+
+  document.addEventListener("keydown", event => {
+    if (!isAuthenticated() || !(event.target instanceof Element)) return;
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.target.closest("input,textarea,select,[contenteditable=true],button,a")) return;
+    if (!["ArrowLeft","ArrowRight"].includes(event.key)) return;
+    const rtl = getComputedStyle(pageRoot).direction === "rtl";
+    event.preventDefault();
+    showPage(activeIndex + ((event.key === "ArrowRight") !== rtl ? 1 : -1), { scroll:false });
+  });
+
+  const reveal = () => {
+    if (!isAuthenticated()) return;
+    const requested = pageDefinitions.findIndex(def => `#page-${def.id}` === location.hash);
+    showPage(requested >= 0 ? requested : activeIndex, { updateHash: !location.hash.startsWith("#page-"), scroll:false });
+  };
+  const observer = new MutationObserver(reveal);
+  observer.observe(document.body, { attributes:true, attributeFilter:["class"] });
+  observer.observe(nav, { attributes:true, attributeFilter:["hidden"] });
+  reveal();
+})();
