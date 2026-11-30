@@ -74,9 +74,9 @@ assert.ok(lineage.includes("function showFallback(message, revealList = false)")
 assert.ok(mycology.includes(".lineage-graph-toolbar"), "Mycology must style the PixiJS controls");
 assert.ok(mycology.includes(".lineage-graph-toolbar button:focus-visible"), "Mycology lineage controls must expose a visible keyboard focus state");
 assert.ok(mycology.includes("min-width:40px !important") && mycology.includes("min-height:40px !important"), "Mycology lineage controls must meet the 40px touch target");
-assert.ok(mycologyEntry.includes("20261117-pixi-graph-controls-159"), "Mycology must load the upgraded PixiJS runtime");
-assert.ok(greenTechEntry.includes("20261126-organic-mycelium-cover-1"), "GreenTech must load the shared BA Labs organic visual runtime");
-assert.ok(laboratoryEntry.includes("20261126-organic-mycelium-cover-1"), "Laboratory must load the shared BA Labs organic visual runtime");
+assert.ok(workspaceEntry.includes("../mycology-lineage-visuals.js?v=20261129-pixi-lifecycle-37"), "The shared bootstrap must load the Mycology lineage enhancement");
+assert.ok(lineage.includes('import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs")'), "Mycology lineage must load the pinned PixiJS runtime on demand");
+assert.ok(workspaceEntry.includes("../workspace-visuals.js?v=20261126-organic-mycelium-cover-1"), "All workspaces must load the shared BA Labs organic visual runtime through the common bootstrap");
 
 const laboratoryProcess = fs.readFileSync("batch-tracker/laboratory-process-visuals.js", "utf8");
 const laboratoryStyles = fs.readFileSync("batch-tracker/styles/laboratory-process-map.css", "utf8");
