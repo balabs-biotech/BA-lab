@@ -93,6 +93,14 @@
       else { link.removeAttribute("aria-current"); link.setAttribute("aria-selected","false"); link.setAttribute("tabindex","-1"); }
     });
     pageRoot.dataset.activePage = pageDefinitions[next].id;
+    const activeLink = links[next];
+    if (activeLink) {
+      const navBox = nav.getBoundingClientRect();
+      const linkBox = activeLink.getBoundingClientRect();
+      if (linkBox.left < navBox.left || linkBox.right > navBox.right) {
+        nav.scrollTo({ left: activeLink.offsetLeft - nav.offsetLeft - (nav.clientWidth - activeLink.clientWidth) / 2, behavior: reduceMotion ? "auto" : "smooth" });
+      }
+    }
     pageRoot.querySelectorAll(".workspace-page-count").forEach(node => {
       node.textContent = `PAGE ${String(next+1).padStart(2,"0")} / 05`;
     });

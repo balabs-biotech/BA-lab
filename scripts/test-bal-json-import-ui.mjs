@@ -15,7 +15,7 @@ for (const [page, domain] of [
 ]) {
   const html = fs.readFileSync(page, "utf8");
   assert.match(html, new RegExp('data-domain="' + domain + '"'), page + " must declare its biological workspace");
-  assert.match(html, /workspace-entry\.js\?v=20261130-editorial-pass-2/, page + " must use the current shared workspace bootstrap");
+  assert.match(html, /workspace-entry\.js\?v=20261130-editorial-pass-3/, page + " must use the current shared workspace bootstrap");
 }
 assert.match(workspaceEntry, /bal-json-import\.js\?v=20261130-domain-admin-panel-2/, "shared bootstrap must load the current BAL-JSON client");
 assert.match(workspaceEntry, /workspace\.html\?v=20261130-cultureops-release-1/, "shared bootstrap must load the current workspace shell");
