@@ -199,6 +199,7 @@ assert.ok(editorial.includes("var(--workspace-accent)") && editorial.includes("p
 assert.ok(editorial.includes(".overview-section-heading h3") && editorial.includes("color:var(--ba-paper) !important"), "Legacy workspace section headings must use high-contrast mineral text");
 assert.ok(editorial.includes(".overview-observations-details > summary") && editorial.includes("color:#B8C6BD !important"), "Legacy observation labels and metric metadata must remain legible on dark surfaces");
 
+assert.ok(editorial.includes("-webkit-text-fill-color: currentColor !important") && editorial.includes("body[data-domain=\"mycology\"] .card:not(.app-hero) *"), "Mycology dark-card text must not inherit the legacy dark-brown WebKit fill");
 assert.ok(editorial.includes("#measurementCard > #measurementTitle") && editorial.includes("-webkit-text-fill-color:#E8EEE8 !important"), "Measurement workspace title must remain high-contrast across legacy domain overrides");
 
 assert.ok(editorial.includes('#measurementCard .section-label') && editorial.includes('html body[data-domain="mycology"] :is(.section-kicker,.panel-kicker,.card-kicker,.context-eyebrow,.section-kicker-label)') && editorial.includes("color:#D69A78 !important"), "Mycology labels must use light copper while legacy section-label stays scoped to the measurement panel");
