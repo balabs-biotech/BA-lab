@@ -548,7 +548,9 @@ try {
               ".overview-metric-label",
               ".overview-metric strong",
               ".overview-metric-note",
+              ".overview-live",
               ".overview-activity h3",
+              ".overview-shortcuts h3",
               ".overview-shortcut strong",
             ];
             const rootBackground = getComputedStyle(document.querySelector("#overviewCard")).backgroundColor;
