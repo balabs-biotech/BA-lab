@@ -154,3 +154,11 @@ html body[data-domain] .workspace-page-hero[data-page="cultures"] { --page-accen
   html body[data-domain] .workspace-page { animation:none !important; }
   html body[data-domain] .workspace-page-hero::before { transition:none !important; }
 }
+
+/* PASS 218 — keep CultureOps modules behind the authenticated session.
+   The server remains the authority for data access; this is the matching UI gate. */
+html body[data-domain]:not(.workspace-authenticated) .workspace-pages,
+html body[data-domain]:not(.workspace-authenticated) .section-nav,
+html body[data-domain]:not(.workspace-authenticated) #resultCard {
+  display:none !important;
+}
