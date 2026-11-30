@@ -504,13 +504,15 @@ try {
             }
           }
         });
+        await page.waitForSelector("#workspacePages", { timeout: 7000 });
+        await page.locator('#sectionNavigation [data-page-target="overview"]').click();
+        await page.waitForFunction(() => document.querySelector("#page-overview")?.hidden === false, null, { timeout: 5000 });
         await page.evaluate(() => {
           document.documentElement.scrollTop = 0;
           document.body.scrollTop = 0;
           window.scrollTo(0, 0);
         });
         await page.waitForFunction(() => window.scrollY === 0);
-        await page.waitForFunction(() => document.querySelector("#page-overview")?.hidden === false, null, { timeout: 5000 });
         const overviewPath = path.join(artifactDir, `${workspace.slug}-${viewport.name}-overview-preview.png`);
         await page.screenshot({ path: overviewPath, fullPage: true, animations: "disabled" });
         const overviewState = await page.evaluate(() => {
