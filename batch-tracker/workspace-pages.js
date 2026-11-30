@@ -42,7 +42,7 @@
     const hero = document.createElement("header");
     hero.className = "workspace-page-hero";
     hero.dataset.page = def.id;
-    hero.style.setProperty("--workspace-page-cover", `url("../../ecosystem/assets/${def.cover}")`);
+    hero.style.setProperty("--workspace-page-cover", `url("../ecosystem/assets/${def.cover}")`);
     hero.innerHTML = `<div class="workspace-page-hero-copy"><span class="workspace-page-eyebrow">${def.eyebrow}</span><h2>${def.title}</h2><p>${def.description}</p></div>${makeBrandMark()}<span class="workspace-page-index">${String(pageDefinitions.indexOf(def)+1).padStart(2,"0")} <i>/ 05</i></span>`;
     const content = document.createElement("div");
     content.className = "workspace-page-content";
