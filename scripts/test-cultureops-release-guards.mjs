@@ -70,4 +70,6 @@ assert.match(editorial, /html body\[data-domain="mycology"\] #measurementCard > 
 assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261130-auth-gate-2/);
 for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261130-auth-gate-2/);
 
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /editorial-harmonization\.css\?v=20261130-mycology-text-fill-contrast-1/);
+
 console.log("✓ CultureOps release guards: shared bootstrap, server-derived domain, tenant-filtered catalogue, BAL-JSON and Mycology contrast");
