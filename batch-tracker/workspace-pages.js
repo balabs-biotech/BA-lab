@@ -92,7 +92,7 @@
       if (i === next) { link.setAttribute("aria-current","page"); link.setAttribute("aria-selected","true"); link.setAttribute("tabindex","0"); }
       else { link.removeAttribute("aria-current"); link.setAttribute("aria-selected","false"); link.setAttribute("tabindex","-1"); }
     });
-    pageRoot.dataset.activePage = pageDefinitions[next].id;
+    pageRoot.dataset.activePage = pageDefinitions[next].id;\n    const activeLink = links[next];\n    if (activeLink) {\n      const navBox = nav.getBoundingClientRect();\n      const linkBox = activeLink.getBoundingClientRect();\n      if (linkBox.left < navBox.left || linkBox.right > navBox.right) {\n        nav.scrollTo({ left: activeLink.offsetLeft - nav.clientWidth / 2 + activeLink.clientWidth / 2, behavior: reduceMotion ? "auto" : "smooth" });\n      }\n    }
     pageRoot.querySelectorAll(".workspace-page-count").forEach(node => {
       node.textContent = `PAGE ${String(next+1).padStart(2,"0")} / 05`;
     });
