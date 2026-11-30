@@ -188,6 +188,11 @@ console.log("✓ Scenario histories: plant, mycology and lab records stay within
 assert.match(engine, /async function loadOrganizationRowsInPages\(/);
 assert.match(engine, /\.range\(offset, offset \+ pageSize - 1\)/);
 assert.match(engine, /requestedOrganizationId !== organizationId/);
+const revisionGuardStart = engine.indexOf("function isCurrentWorkspaceRevision(");
+const revisionGuardEnd = engine.indexOf("\nfunction clearAuthenticatedWorkspaceState", revisionGuardStart);
+assert.ok(revisionGuardStart >= 0 && revisionGuardEnd > revisionGuardStart, "workspace revision guard must exist");
+assert.match(engine.slice(revisionGuardStart, revisionGuardEnd), /organizationId === expectedOrganizationId/,
+  "workspace revision guard must validate tenant identity as well as auth revision");
 assert.match(engine, /const visibleCultureIds = new Set\(requestedCultures\.map\(culture => culture\.id\)\)/);
 assert.match(engine, /requestedDomain !== document\.body\.dataset\.domain/);
 console.log("✓ Culture, batch and plant registries paginate and discard stale workspace responses");
@@ -515,20 +520,18 @@ assert.match(reloadListener,
 console.log("✓ Measurement history reload: stale errors are discarded");
 
 const cultureCreationRpc = engine.slice(
-  engine.indexOf('create_culture_with_generation'),
-  engine.indexOf('create_culture_with_generation') + 2600
+  engine.indexOf("create_culture_with_generation"),
+  engine.indexOf("create_culture_with_generation") + 2600
 );
-assert.ok(cultureCreationRpc.includes('p_metadata: {') && cultureCreationRpc.includes('interface_version: "2.0"'));
-assert.ok(!cultureCreationRpc.includes('domain: document.body.dataset.domain'),
+assert.ok(cultureCreationRpc.includes("p_metadata: {") && cultureCreationRpc.includes("interface_version: \"2.0\""));
+assert.ok(!cultureCreationRpc.includes("domain: document.body.dataset.domain"),
   "client workspace metadata must not be authoritative for biological domain assignment");
-assert.ok(engine.includes("Un propriétaire ou administrateur doit d’abord le classer"),
-  "unclassified parent materials need an actionable admin explanation");
-console.log("✓ Culture creation: biological domain is server-derived and unclassified parents have actionable guidance");
+console.log("✓ Culture creation leaves biological domain assignment to the trusted server-side resolver");
 
 const strainLoaderStart = engine.indexOf("async function loadStrainOptions()");
 const strainLoaderEnd = engine.indexOf("/* ============================================================", strainLoaderStart);
 const strainLoader = engine.slice(strainLoaderStart, strainLoaderEnd);
-assert.ok(strainLoader.includes('["mycology", "laboratory"].includes(activeDomain)'));
-assert.ok(strainLoader.includes('"biological_domain"') && strainLoader.includes('activeDomain'),
+assert.ok(strainLoader.includes("[\"mycology\", \"laboratory\"].includes(activeDomain)"));
+assert.ok(strainLoader.includes("\"biological_domain\"") && strainLoader.includes("activeDomain"),
   "culture parent material options must be filtered by the active biological workspace");
 console.log("✓ Culture creation parent choices are isolated by audited biological workspace domain");

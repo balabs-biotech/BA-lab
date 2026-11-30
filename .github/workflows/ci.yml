@@ -399,7 +399,6 @@ jobs:
         env:
           BALABS_STORE_URL: http://127.0.0.1:8767/store/index.html
 
-
   cultureops-authenticated-e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 35
