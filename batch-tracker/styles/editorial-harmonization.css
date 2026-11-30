@@ -168,7 +168,7 @@ html body[data-domain="mycology"] .card:not(.app-hero) *::after {
 
 /* PASS 221 — stable CultureOps toolbar and readable mobile chapter navigation.
    Keep the five-page model; make the active chapter legible and discoverable. */
-html body[data-domain] .app-toolbar {
+html body[data-domain].workspace-authenticated .app-toolbar {
   display:grid !important;
   grid-template-columns:auto minmax(0,1fr) auto auto !important;
   grid-template-areas:"brand nav language status" !important;
@@ -177,9 +177,9 @@ html body[data-domain] .app-toolbar {
   row-gap:0 !important;
   min-height:72px !important;
 }
-html body[data-domain] .toolbar-brand { grid-area:brand !important; }
-html body[data-domain] .section-nav { grid-area:nav !important; }
-html body[data-domain] .language-control {
+html body[data-domain].workspace-authenticated .toolbar-brand { grid-area:brand !important; }
+html body[data-domain].workspace-authenticated .section-nav { grid-area:nav !important; }
+html body[data-domain].workspace-authenticated .language-control {
   grid-area:language !important;
   display:flex !important;
   align-items:center !important;
@@ -190,7 +190,7 @@ html body[data-domain] .language-control {
   white-space:nowrap !important;
   font-size:9px !important;
 }
-html body[data-domain] .language-control select {
+html body[data-domain].workspace-authenticated .language-control select {
   width:auto !important;
   min-width:82px !important;
   max-width:104px !important;
@@ -198,14 +198,14 @@ html body[data-domain] .language-control select {
   padding:5px 7px !important;
   font-size:10px !important;
 }
-html body[data-domain] .toolbar-status {
+html body[data-domain].workspace-authenticated .toolbar-status {
   grid-area:status !important;
   justify-self:end !important;
   margin:0 !important;
   white-space:nowrap !important;
   font-size:8px !important;
 }
-html body[data-domain] .universe-home-link {
+html body[data-domain].workspace-authenticated .universe-home-link {
   display:inline-flex !important;
   align-items:center !important;
   justify-self:end !important;
@@ -222,40 +222,40 @@ html body[data-domain] .universe-home-link {
   line-height:1.2 !important;
   text-decoration:none !important;
 }
-html body[data-domain] .universe-home-link:hover {
+html body[data-domain].workspace-authenticated .universe-home-link:hover {
   border-color:color-mix(in srgb,var(--domain-accent) 42%,transparent) !important;
   color:#edf2ed !important;
 }
 @media(max-width:900px) {
-  html body[data-domain] .app-toolbar {
+  html body[data-domain].workspace-authenticated .app-toolbar {
     grid-template-columns:auto auto minmax(0,1fr) !important;
     grid-template-areas:"brand language status" "nav nav nav" !important;
     column-gap:10px !important;
     row-gap:9px !important;
     padding:10px 12px !important;
   }
-  html body[data-domain] .toolbar-status { justify-self:end !important; }
-  html body[data-domain] .section-nav { width:100% !important; }
+  html body[data-domain].workspace-authenticated .toolbar-status { justify-self:end !important; }
+  html body[data-domain].workspace-authenticated .section-nav { width:100% !important; }
 }
 @media(max-width:600px) {
-  html body[data-domain] .app-toolbar {
+  html body[data-domain].workspace-authenticated .app-toolbar {
     grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
     grid-template-areas:"brand language status" "nav nav nav" !important;
     column-gap:7px !important;
     row-gap:8px !important;
     padding:9px !important;
   }
-  html body[data-domain] .toolbar-brand { min-width:0 !important; }
-  html body[data-domain] .toolbar-brand .brand-wordmark strong { font-size:11px !important; }
-  html body[data-domain] .toolbar-brand .brand-wordmark small { font-size:7px !important; }
-  html body[data-domain] .language-control { gap:3px !important; font-size:8px !important; }
-  html body[data-domain] .language-control select {
+  html body[data-domain].workspace-authenticated .toolbar-brand { min-width:0 !important; }
+  html body[data-domain].workspace-authenticated .toolbar-brand .brand-wordmark strong { font-size:11px !important; }
+  html body[data-domain].workspace-authenticated .toolbar-brand .brand-wordmark small { font-size:7px !important; }
+  html body[data-domain].workspace-authenticated .language-control { gap:3px !important; font-size:8px !important; }
+  html body[data-domain].workspace-authenticated .language-control select {
     min-width:76px !important;
     max-width:86px !important;
     min-height:32px !important;
     font-size:10px !important;
   }
-  html body[data-domain] .toolbar-status {
+  html body[data-domain].workspace-authenticated .toolbar-status {
     max-width:100% !important;
     justify-self:end !important;
     overflow:hidden !important;
@@ -263,7 +263,7 @@ html body[data-domain] .universe-home-link:hover {
     font-size:7px !important;
     letter-spacing:.035em !important;
   }
-  html body[data-domain] .section-nav {
+  html body[data-domain].workspace-authenticated .section-nav {
     display:flex !important;
     flex-wrap:nowrap !important;
     justify-content:flex-start !important;
@@ -280,10 +280,10 @@ html body[data-domain] .universe-home-link:hover {
     scrollbar-color:var(--domain-accent) rgba(174,196,181,.12) !important;
     scroll-snap-type:x mandatory !important;
   }
-  html body[data-domain] .section-nav::-webkit-scrollbar { display:block !important; height:3px !important; }
-  html body[data-domain] .section-nav::-webkit-scrollbar-track { background:rgba(174,196,181,.12) !important; border-radius:9px !important; }
-  html body[data-domain] .section-nav::-webkit-scrollbar-thumb { background:var(--domain-accent) !important; border-radius:9px !important; }
-  html body[data-domain] .section-nav a {
+  html body[data-domain].workspace-authenticated .section-nav::-webkit-scrollbar { display:block !important; height:3px !important; }
+  html body[data-domain].workspace-authenticated .section-nav::-webkit-scrollbar-track { background:rgba(174,196,181,.12) !important; border-radius:9px !important; }
+  html body[data-domain].workspace-authenticated .section-nav::-webkit-scrollbar-thumb { background:var(--domain-accent) !important; border-radius:9px !important; }
+  html body[data-domain].workspace-authenticated .section-nav a {
     flex:0 0 82px !important;
     min-width:82px !important;
     min-height:52px !important;
@@ -295,14 +295,14 @@ html body[data-domain] .universe-home-link:hover {
     overflow-wrap:normal !important;
     scroll-snap-align:start !important;
   }
-  html body[data-domain] .section-nav a .nav-number {
+  html body[data-domain].workspace-authenticated .section-nav a .nav-number {
     display:grid !important;
     width:18px !important;
     min-width:18px !important;
     height:16px !important;
     font-size:8px !important;
   }
-  html body[data-domain] .section-nav::after {
+  html body[data-domain].workspace-authenticated .section-nav::after {
     content:"→" !important;
     position:sticky !important;
     right:0 !important;
@@ -319,20 +319,20 @@ html body[data-domain] .universe-home-link:hover {
     font-size:17px !important;
     pointer-events:none !important;
   }
-  html body[data-domain] .universe-home-link {
+  html body[data-domain].workspace-authenticated .universe-home-link {
     min-height:28px !important;
     padding:4px 8px !important;
     font-size:9px !important;
   }
 }
 @media(max-width:360px) {
-  html body[data-domain] .section-nav a {
+  html body[data-domain].workspace-authenticated .section-nav a {
     flex-basis:76px !important;
     min-width:76px !important;
     font-size:9px !important;
   }
-  html body[data-domain] .section-nav a .nav-number { display:grid !important; }
+  html body[data-domain].workspace-authenticated .section-nav a .nav-number { display:grid !important; }
 }
 @media(prefers-reduced-motion:reduce) {
-  html body[data-domain] .section-nav { scroll-behavior:auto !important; }
+  html body[data-domain].workspace-authenticated .section-nav { scroll-behavior:auto !important; }
 }
