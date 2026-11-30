@@ -105,11 +105,13 @@
     satelliteMapPanel.querySelector("h3").textContent="Carte satellite";
     satelliteMapPanel.append(locationControl,satelliteMapStatus,satelliteMap);
     panel.append(satelliteMapPanel,vegetationChart,agroSynthesisPanel,weatherCharts,uvComparisonPanel);
-    const hero=document.querySelector(".app-hero");
-    if(hero?.parentNode) hero.parentNode.insertBefore(panel,hero.nextSibling);
-    else plant.parentNode.insertBefore(panel,plant);
-    const nav=document.querySelector(".section-nav");
-    if(nav && !document.getElementById("envNav")) { const a=node("a",{href:"#environmentalCard",id:"envNav"},"Contexte environnemental"); nav.append(a); }
+    const observationsContent=document.querySelector("#page-observations .workspace-page-content");
+    if(observationsContent) observationsContent.append(panel);
+    else {
+      const hero=document.querySelector(".app-hero");
+      if(hero?.parentNode) hero.parentNode.insertBefore(panel,hero.nextSibling);
+      else plant.parentNode.insertBefore(panel,plant);
+    }
 
     let satelliteLeafletMap=null, satelliteMarker=null, satelliteGridCircle=null, selectedSentinelSceneDate=null, selectedSentinelDisplayMode="ndvi";
     let environmentalAuthRevision=0, environmentalSelectionRevision=0, environmentalRowsRequest=0, environmentalSatelliteRequest=0;
