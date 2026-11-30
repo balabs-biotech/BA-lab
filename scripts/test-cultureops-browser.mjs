@@ -126,6 +126,30 @@ try {
           const nav = document.querySelector("#sectionNavigation");
           if (nav) nav.hidden = false;
         });
+        const heroCovers = [];
+        for (const pageId of ["overview", "cultures", "production", "observations", "analytics"]) {
+          await page.locator(`#sectionNavigation [data-page-target="${pageId}"]`).click();
+          const cover = await page.evaluate(async () => {
+            const hero = document.querySelector(".workspace-page:not([hidden]) .workspace-page-hero");
+            const background = getComputedStyle(hero, "::before").backgroundImage;
+            const match = background.match(/url\\(["']?([^"')]+)["']?\\)/);
+            const url = match?.[1] || "";
+            if (!url) return { url, loaded:false };
+            const image = new Image();
+            const loaded = await new Promise(resolve => {
+              image.onload = () => resolve(true);
+              image.onerror = () => resolve(false);
+              image.src = url;
+            });
+            return { url, loaded: loaded && image.naturalWidth > 0 };
+          });
+          heroCovers.push(cover);
+        }
+        if (new Set(heroCovers.map(cover => cover.url)).size !== 5 ||
+            heroCovers.some(cover => !cover.loaded || !cover.url.includes("/ecosystem/assets/"))) {
+          failures.push(`${workspace.slug}: chapter hero covers are not five distinct, loaded repository assets ${JSON.stringify(heroCovers)}`);
+        }
+        await page.locator('#sectionNavigation [data-page-target="observations"]').click();
         await page.evaluate(domain => {
           const organizationId = "a0a0a0a0-0000-4000-8000-000000000001";
           const cultureId = "b0b0b0b0-0000-4000-8000-000000000001";
