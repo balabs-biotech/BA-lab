@@ -240,10 +240,12 @@ assert.match(statistics, /if \(!loadOrganizationId\)/,
   "statistics must reject a missing captured organization");
 assert.ok(!statistics.includes('.eq("organization_id", organizationId)'),
   "statistics queries must use the captured organization ID");
-assert.ok((statistics.match(/isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)/g) || []).length >= 6,
+assert.ok((statistics.match(/isCurrentStatisticsRequest\(requestId, loadRevision, loadOrganizationId, domain\)/g) || []).length >= 7,
   "statistics must reject stale workspace results at request, error and UI-restoration boundaries");
-assert.match(statistics, /domain !== \(document\.body\.dataset\.domain \|\| "mycology"\)/,
-  "statistics must discard results after a domain switch");
+const statisticsGuard = getFunctionBlock("isCurrentStatisticsRequest");
+assert.match(statisticsGuard, /isCurrentWorkspaceRevision\(revision, expectedOrganizationId\)/);
+assert.match(statisticsGuard, /domain === \(document\.body\.dataset\.domain \|\| "mycology"\)/,
+  "statistics must discard results after a tenant or domain switch");
 assert.match(statistics, /isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\).*button\.disabled=false/s,
   "statistics must not restore a stale workspace button");
 
