@@ -238,12 +238,14 @@ try {
             overflowX: nav ? getComputedStyle(nav).overflowX : "missing",
             scrollWidth: nav?.scrollWidth || 0,
             clientWidth: nav?.clientWidth || 0,
+            toolbarHeight: Math.round(document.querySelector(".app-toolbar")?.getBoundingClientRect().height || 0),
+            bodyPaddingBottom: parseFloat(getComputedStyle(document.body).paddingBottom) || 0,
             tabWidths: tabs.map(tab => Math.round(tab.getBoundingClientRect().width)),
             labels: tabs.map(tab => tab.querySelector(".nav-label")?.textContent?.trim() || "")
           };
         });
         if (mobileNav.count !== 5 || !["auto", "scroll"].includes(mobileNav.overflowX) ||
-            mobileNav.scrollWidth <= mobileNav.clientWidth || mobileNav.tabWidths.some(width => width < 76)) {
+            mobileNav.scrollWidth <= mobileNav.clientWidth || mobileNav.tabWidths.some(width => width < 76) || mobileNav.toolbarHeight > 110 || mobileNav.bodyPaddingBottom < mobileNav.toolbarHeight + 8) {
           failures.push(`${workspace.slug}/${viewport.name}: authenticated chapter navigation is not horizontally discoverable ${JSON.stringify(mobileNav)}`);
         }
         await page.locator('.section-nav a[data-page-target="analytics"]').click();
