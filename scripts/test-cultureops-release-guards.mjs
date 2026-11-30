@@ -23,7 +23,7 @@ for (const [path, domain] of [
 assert.match(entry, /workspace\.html\?v=20261130-cultureops-release-1/);
 assert.match(entry, /workspace-pages\.js\?v=20261130-editorial-pass-4/);
 assert.match(pages, /pageDefinitions/);
-assert.match(pages, /\.\.\/ecosystem\/assets\//, "chapter hero covers must resolve from the repository base path");
+assert.match(pages, /new URL\(`\.\.\/\.\.\/ecosystem\/assets\//, "chapter hero covers must resolve from the repository base path");
 assert.match(pages, /pointerup/);
 assert.match(pages, /ArrowLeft/);
 assert.match(pages, /workspace-authenticated/);
