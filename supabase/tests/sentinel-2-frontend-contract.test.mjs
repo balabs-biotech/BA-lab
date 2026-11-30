@@ -9,7 +9,7 @@ const [source, entry, workspaceEntry, i18n] = await Promise.all([
 ]);
 const checks = [
 
-  ["loads the satellite panel immediately after the Green Tech hero", /hero\.parentNode\.insertBefore\(panel,hero\.nextSibling\)/],
+  ["places the satellite workspace inside the Observations page", /const observationsContent=document\.querySelector\("#page-observations \.workspace-page-content"\)[\s\S]*?observationsContent\.append\(panel\)/],
   ["restores the last used location automatically", /localStorage\.getItem\("ba-labs-active-environment-location"\)/],
   ["automatically selects a configured location when no previous site exists", /const preferred=saved\|\|data\.find/],
   ["waits for the map to initialize before requesting imagery", /async function selectLocation\(\)[\s\S]*?await updateSatelliteMap\(\);/],
@@ -34,9 +34,10 @@ const checks = [
   ["calculates agronomic coverage against calendar days, including missing days", /windowStart=Math\.max\(firstDay,lastDay-6\*86400000\)[\s\S]*?windowObservations/],
  ];
 assert.doesNotMatch(entry, /smart-entry\.js/, "Green Tech must not load the biological smart-entry adapter");
+assert.doesNotMatch(source, /envNav/, "Environmental navigation must use the single five-tab workspace navigation");
 assert.match(entry, /workspace-entry\.js\?v=20261130-editorial-pass-2/, "Green Tech must use the shared workspace entry");
 assert.match(workspaceEntry, /await load\("\.\.\/tracker\.js\?v=20261130-cultureops-domain-scope-3"\)/, "loads the shared tracker before domain modules");
-assert.match(workspaceEntry, /if \(domain === "agronomy"\)[\s\S]*?load\("\.\.\/environmental-data\.js\?v=20261027-sentinel-fallback-fix-1"\)/, "loads environmental data only in the Green Tech domain after tracker initialization");
+assert.match(workspaceEntry, /if \(domain === "agronomy"\)[\s\S]*?load\("\.\.\/environmental-data\.js\?v=20261130-observations-page-layout-1"\)/, "loads environmental data only in the Green Tech domain after tracker initialization");
 assert.match(workspaceEntry, /i18n\.js\?v=[^"]+/, "uses a cache-busted localization module path");
 assert.match(i18n, /Lecture agronomique/, "contains localized agronomic synthesis labels");
 assert.match(i18n, /Vegetation trend \(NDVI\)/, "contains localized satellite chart labels");
