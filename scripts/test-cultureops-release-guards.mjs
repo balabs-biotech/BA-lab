@@ -17,11 +17,11 @@ for (const [path, domain] of [
 ]) {
   const html = read(path);
   assert.match(html, new RegExp('data-domain="' + domain + '"'));
-  assert.match(html, /workspace-entry\.js\?v=20261130-horizontal-pages-1/);
+  assert.match(html, /workspace-entry\.js\?v=20261130-editorial-pass-2/);
 }
 
 assert.match(entry, /workspace\.html\?v=20261130-cultureops-release-1/);
-assert.match(entry, /workspace-pages\.js\?v=20261130-horizontal-pages-1/);
+assert.match(entry, /workspace-pages\.js\?v=20261130-editorial-pass-2/);
 assert.match(pages, /pageDefinitions/);
 assert.match(pages, /pointerup/);
 assert.match(pages, /ArrowLeft/);
