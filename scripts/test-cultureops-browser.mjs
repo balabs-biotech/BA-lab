@@ -91,6 +91,18 @@ try {
         failures.push(`${workspace.slug}/${viewport.name}: workspace shell or authentication panel did not render`);
       }
 
+      const signedOutGate = await page.evaluate(() => {
+        const display = selector => getComputedStyle(document.querySelector(selector)).display;
+        return {
+          navigation: display("#sectionNavigation"),
+          workspace: display("#workspacePages"),
+          result: display("#resultCard"),
+        };
+      });
+      if (signedOutGate.navigation !== "none" || signedOutGate.workspace !== "none" || signedOutGate.result !== "none") {
+        failures.push(`${workspace.slug}/${viewport.name}: signed-out workspace gate failed ${JSON.stringify(signedOutGate)}`);
+      }
+
       const balJsonUi = await page.evaluate(() => ({
         panel: !!document.querySelector("#balJsonImportPanel"),
         promptCopy: !!document.querySelector("#balJsonCopyPromptButton"),
@@ -107,6 +119,13 @@ try {
       }
 
       if (viewport.name === "desktop") {
+        await page.evaluate(() => {
+          document.body.classList.add("workspace-authenticated");
+          const auth = document.querySelector("#authCard");
+          if (auth) auth.classList.add("hidden");
+          const nav = document.querySelector("#sectionNavigation");
+          if (nav) nav.hidden = false;
+        });
         await page.evaluate(domain => {
           const organizationId = "a0a0a0a0-0000-4000-8000-000000000001";
           const cultureId = "b0b0b0b0-0000-4000-8000-000000000001";
@@ -168,6 +187,16 @@ try {
         if (!importPreview.includes("measurement") || !importPreview.includes("temperature") || !importPreview.includes("24.5")) {
           failures.push(`${workspace.slug}: pasted BAL-JSON payload did not produce the expected preview (${importPreview})`);
         }
+      }
+
+      if (viewport.name === "desktop") {
+        await page.evaluate(() => {
+          document.body.classList.remove("workspace-authenticated");
+          const auth = document.querySelector("#authCard");
+          if (auth) auth.classList.remove("hidden");
+          const nav = document.querySelector("#sectionNavigation");
+          if (nav) nav.hidden = true;
+        });
       }
 
       await page.evaluate(() => {
@@ -365,6 +394,7 @@ try {
       const keyboardNavigation = await page.evaluate(() => {
         const nav = document.querySelector(".section-nav");
         if (!nav) return { ltr: false, rtl: false };
+        document.body.classList.add("workspace-authenticated");
         nav.hidden = false;
         const links = [...nav.querySelectorAll("a")].filter(link => !link.hidden);
         if (links.length < 2) return { ltr: false, rtl: false };
@@ -377,6 +407,7 @@ try {
         const rtl = document.activeElement === links[0];
         document.documentElement.dir = "ltr";
         nav.hidden = true;
+        document.body.classList.remove("workspace-authenticated");
         return { ltr, rtl };
       });
       if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(`${workspace.slug}/${viewport.name}: keyboard module navigation did not respect LTR/RTL direction (${JSON.stringify(keyboardNavigation)})`);
@@ -506,6 +537,10 @@ try {
             }
           }
         });
+        const authenticatedAuthDisplay = await page.locator("#authCard").evaluate(element => getComputedStyle(element).display);
+        if (authenticatedAuthDisplay !== "none") {
+          failures.push(`${workspace.slug}/${viewport.name}: login panel remains visible in authenticated workspace (${authenticatedAuthDisplay})`);
+        }
         await page.waitForSelector("#workspacePages", { timeout: 7000 });
         await page.locator('#sectionNavigation [data-page-target="overview"]').click();
         await page.waitForFunction(() => document.querySelector("#page-overview")?.hidden === false, null, { timeout: 5000 });

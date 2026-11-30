@@ -24,7 +24,7 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes(domain), name + " must preserve its workspace identity");
   assert.ok(page.includes("workspace-entry-state") && page.includes("workspace-entry-indicator"), name + " must use the shared loading state");
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
-  assert.ok(page.includes("workspace-unified.css?v=20261130-editorial-pass-2"), name + " must load the current shared visual system");
+  assert.ok(page.includes("workspace-unified.css?v=20261130-auth-gate-2"), name + " must load the current shared visual system");
 }
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
 assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
