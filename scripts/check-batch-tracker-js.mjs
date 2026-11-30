@@ -15,7 +15,7 @@ const routes=[
 for(const r of routes){
  const html=fs.readFileSync(r.file,"utf8");
  if(!html.includes(`data-domain="${r.domain}"`))throw new Error("Wrong domain: "+r.file);
- if(!/workspace-entry\.js\?v=20261130-editorial-pass-2/.test(html))throw new Error("Shared workspace bootstrap missing or stale: "+r.file);
+ if(!/workspace-entry\.js\?v=20261130-editorial-pass-3/.test(html))throw new Error("Shared workspace bootstrap missing or stale: "+r.file);
  if(!root.includes(`href="${r.url}"`))throw new Error("Root link missing: "+r.url);
 }
 if(!entry.includes('fetch("../workspace.html?v=20261130-cultureops-release-1")')||!entry.includes('await load("../tracker.js?v=20261130-cultureops-domain-scope-3")'))throw new Error("Shared workspace entry does not load the current shell and domain-scoped tracker");
