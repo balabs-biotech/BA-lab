@@ -242,7 +242,10 @@ assert.ok(!statistics.includes('.eq("organization_id", organizationId)'),
   "statistics queries must use the captured organization ID");
 assert.ok((statistics.match(/isCurrentStatisticsRequest\(requestId, loadRevision, loadOrganizationId, domain\)/g) || []).length >= 7,
   "statistics must reject stale workspace results at request, error and UI-restoration boundaries");
-const statisticsGuard = getFunctionBlock("isCurrentStatisticsRequest");
+const statisticsGuardStart = tracker.indexOf("function isCurrentStatisticsRequest(");
+const statisticsGuardEnd = tracker.indexOf("\n}\n\nasync function loadStatistics", statisticsGuardStart) + 2;
+assert.ok(statisticsGuardStart >= 0 && statisticsGuardEnd > statisticsGuardStart, "statistics request guard must exist");
+const statisticsGuard = tracker.slice(statisticsGuardStart, statisticsGuardEnd);
 assert.match(statisticsGuard, /isCurrentWorkspaceRevision\(revision, expectedOrganizationId\)/);
 assert.match(statisticsGuard, /domain === \(document\.body\.dataset\.domain \|\| "mycology"\)/,
   "statistics must discard results after a tenant or domain switch");
