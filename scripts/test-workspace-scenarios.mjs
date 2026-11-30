@@ -161,14 +161,16 @@ assert.ok(mycologyVariables.includes("cfu") && mycologyVariables.includes("od600
 assert.ok(!mycologyVariables.includes("root_length"));
 assert.equal(labVariables.length, variableCatalogue.length);
 
-assert.ok(engine.includes('query = query.eq("plant_culture_id", plantCultureId)'));
+assert.ok(engine.includes('const cultureId = domain === "agronomy" ? "" : selectedTargetId'));
+assert.ok(engine.includes('const plantCultureId = domain === "agronomy" ? selectedTargetId : ""'));
+assert.ok(engine.includes('measurementQueries.push(createMeasurementsQuery().eq("plant_culture_id", plantCultureId))'));
 assert.ok(engine.includes('targetLabel.textContent = domain === "agronomy" ? "Unité végétale"'));
 assert.ok(engine.includes('batchField.hidden = domain !== "laboratory"'));
-assert.ok(engine.includes('if (!plantCultureId && !cultureId && !batchId)'));
-assert.ok(engine.includes('query = query.in("plant_culture_id", plantIds)'));
-assert.ok(engine.includes('query = query.or(scopeClauses.join(","))'));
+assert.ok(engine.includes('const validTarget = !selectedTargetId || visibleTargets.some(target => String(target.id) === String(selectedTargetId))'));
+assert.ok(engine.includes('appendChunkedMeasurementQueries("plant_culture_id", plantIds)'));
+assert.ok(engine.includes('.eq("organization_id", loadOrganizationId).in(column, idChunk)'));
 assert.ok(engine.includes("else noWorkspaceTargets = true"));
-assert.ok(engine.includes("noWorkspaceTargets || (batchId && !batchEventIds.length)"));
+assert.ok(engine.includes("!(batchId && !batchEventIds.length)") && engine.includes("!(cultureId && !cultureEventIds.length && batchId)"));
 console.log("✓ Scenario choices: culture formats and measurement variables are domain-specific");
 console.log("✓ Scenario AgriTech statistics: plant filters query plant_culture_id and hide laboratory batches");
 
