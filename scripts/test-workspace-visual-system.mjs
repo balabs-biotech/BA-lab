@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 const html = fs.readFileSync("batch-tracker/workspace.html", "utf8");
 const visuals = fs.readFileSync("batch-tracker/workspace-visuals.js", "utf8");
+const workspaceEntry = fs.readFileSync("batch-tracker/workspace-entry.js", "utf8");
 const motion = fs.readFileSync("batch-tracker/styles/motion.css", "utf8");
 const shared = fs.readFileSync("batch-tracker/styles/workspace-components.css", "utf8");
 const visualizationFoundation = fs.readFileSync("batch-tracker/styles/visualization-foundation.css", "utf8");
@@ -22,11 +23,13 @@ const entryPages = [
 for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes(domain), name + " must preserve its workspace identity");
   assert.ok(page.includes("workspace-entry-state") && page.includes("workspace-entry-indicator"), name + " must use the shared loading state");
-  assert.ok(page.includes("workspace-entry-error") && page.includes("role='alert'"), name + " must use the shared recoverable-error surface");
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
-  assert.ok((page.match(/workspace-entry-error/g) || []).length >= 3, name + " must harmonize service, language and application-load failures");
   assert.ok(page.includes("workspace-unified.css?v=20261129-motion-rule-dedup-1"), name + " must load the current shared visual system");
 }
+assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
+assert.ok(["service", "language", "interface"].every(kind => workspaceEntry.includes(kind + ":")), "The shared bootstrap must distinguish service, language and interface failures");
+assert.ok((workspaceEntry.match(/workspace-entry-error/g) || []).length >= 3, "The shared bootstrap must harmonize all recoverable entry failures");
+
 assert.ok(interiorHarmonization.includes(".workspace-entry-state") && interiorHarmonization.includes(".workspace-entry-indicator"), "Workspace entry and loading states must share the BA Labs visual system");
 assert.ok(interiorHarmonization.includes(".workspace-entry-error") && interiorHarmonization.includes("ba-entry-spin"), "Workspace failures must use a legible branded recovery surface");
 assert.ok(interiorHarmonization.includes("prefers-reduced-motion:reduce") && interiorHarmonization.includes(".workspace-entry-indicator { animation:none"), "Entry loading motion must respect reduced-motion preferences");
