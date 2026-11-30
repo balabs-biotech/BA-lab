@@ -138,6 +138,10 @@ html body[data-domain] #measurementCard > #measurementTitle {
 html body[data-domain] #measurementCard > .section-kicker {
   color:var(--workspace-accent) !important;
 }
+html body[data-domain="mycology"] #measurementCard > .section-kicker {
+  color:#D69A78 !important;
+  -webkit-text-fill-color:#D69A78 !important;
+}
 
 
 /* Mycology editorial labels — one copper contrast rule for legacy and current hooks. */
