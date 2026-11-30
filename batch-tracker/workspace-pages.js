@@ -98,7 +98,7 @@
       const navBox = nav.getBoundingClientRect();
       const linkBox = activeLink.getBoundingClientRect();
       if (linkBox.left < navBox.left || linkBox.right > navBox.right) {
-        nav.scrollTo({ left: activeLink.offsetLeft - nav.clientWidth / 2 + activeLink.clientWidth / 2, behavior: reduceMotion ? "auto" : "smooth" });
+        nav.scrollTo({ left: activeLink.offsetLeft - nav.offsetLeft - (nav.clientWidth - activeLink.clientWidth) / 2, behavior: reduceMotion ? "auto" : "smooth" });
       }
     }
     pageRoot.querySelectorAll(".workspace-page-count").forEach(node => {
