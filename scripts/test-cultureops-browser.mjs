@@ -537,6 +537,10 @@ try {
             }
           }
         });
+        const authenticatedAuthDisplay = await page.locator("#authCard").evaluate(element => getComputedStyle(element).display);
+        if (authenticatedAuthDisplay !== "none") {
+          failures.push(`${workspace.slug}/${viewport.name}: login panel remains visible in authenticated workspace (${authenticatedAuthDisplay})`);
+        }
         await page.waitForSelector("#workspacePages", { timeout: 7000 });
         await page.locator('#sectionNavigation [data-page-target="overview"]').click();
         await page.waitForFunction(() => document.querySelector("#page-overview")?.hidden === false, null, { timeout: 5000 });
