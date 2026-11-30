@@ -504,8 +504,11 @@ assert.match(loadBatchSource,
   /\n  \} catch \(error\) \{\s*if \(requestId !== batchDetailRequestId \|\| !isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)\) return;[\s\S]*?showMessage\(/,
   "rejected required batch detail requests must produce controlled feedback only for the current workspace");
 assert.match(loadBatchSource,
-  /let batchEventsData = \[\];[\s\S]*?catch \(error\) \{[\s\S]*?batchEventsError = error;/,
+  /fetchAllComparisonPages\([\s\S]*?\.then\(result => result, error => \(\{ data: null, error \}\)\)/,
   "an unavailable event journal must not abort the required batch detail view");
+assert.match(loadBatchSource,
+  /const batchEventsData = batchEventsResult\.data \|\| \[\];[\s\S]*?const batchEventsError = batchEventsResult\.error;/,
+  "batch detail must preserve journal failure as an optional timeline warning");
 console.log("✓ Batch detail: rejected requests are caught and stale feedback is discarded");
 
 
