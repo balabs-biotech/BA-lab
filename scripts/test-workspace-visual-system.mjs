@@ -172,7 +172,7 @@ assert.ok(mycologyActivity.includes('time?.textContent?.trim()') && mycologyActi
 assert.ok(mycologyActivity.includes("observation: 0xd9a36e") && mycologyActivity.includes("measurement: 0x9b6d54") && !mycologyActivity.includes("observation: 0xb5d98c") && !mycologyActivity.includes("measurement: 0x8dbce0"), "Mycology activity timeline must stay within copper/amber/brown tones");
 assert.ok(mycologyActivity.includes("next.stop()"), "Mycology timeline must render on demand without a permanent GPU ticker");
 assert.ok(mycologyActivity.includes("let pendingApp = null") && mycologyActivity.includes("if (pendingApp) { pendingApp.destroy(true, true); pendingApp = null; }"), "Mycology timeline must dispose a renderer whose initialization fails");
-assert.ok(mycologyActivity.includes("resizeObserver?.disconnect()"), "Mycology timeline must clean up resize observers");
+assert.ok(mycologyActivity.includes("observer.disconnect()") && mycologyActivity.includes("observer.observe(target"), "Mycology timeline must clean up its mutation observer on page exit");
 assert.ok(mycologyActivity.includes("if (!shell.isConnected) target.prepend(shell)"), "Mycology timeline must survive culture selection replacing the history container contents");
 assert.ok(mycologyActivity.includes("L’historique détaillé reste accessible"), "Mycology timeline must preserve its text fallback");
 assert.ok(mycologyActivityStyles.includes(".mycology-activity-stage"), "Mycology timeline must provide a bounded scrollable visualization");
