@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { Pool } from "pg";
+import { createClient } from "@supabase/supabase-js";
+
+const apiUrl = process.env.SUPABASE_API_URL;
+const anonKey = process.env.SUPABASE_ANON_KEY;
+const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const databaseUrl = process.env.SUPABASE_DB_URL;
+
+for (const [name, value] of Object.entries({
+  SUPABASE_API_URL: apiUrl,
+  SUPABASE_ANON_KEY: anonKey,
+  SUPABASE_SERVICE_ROLE_KEY: serviceRoleKey,
+  SUPABASE_DB_URL: databaseUrl,
+})) {
+  assert.ok(value, `Missing ${name}; this test must use the disposable local Supabase stack.`);
+}
+assert.match(apiUrl, /^http:\/\/(127\.0\.0\.1|localhost):54321$/,
+  "Refusing to run against a hosted Supabase project.");
+
+const admin = createClient(apiUrl, serviceRoleKey, {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+const pool = new Pool({ connectionString: databaseUrl });
+const organizationId = randomUUID();
+const materialId = randomUUID();
+const cultureId = randomUUID();
+const recordId = randomUUID();
+const email = `cultureops-e2e-${randomUUID()}@example.invalid`;
+const password = `E2E-${randomUUID()}-Aa9!`;
+let userId = null;
+
+async function postRecord(record, accessToken) {
+  const headers = {
+    apikey: anonKey,
+    "content-type": "application/json",
+  };
+  if (accessToken) headers.authorization = `Bearer ${accessToken}`;
+  const response = await fetch(`${apiUrl}/functions/v1/bal-json-ingest`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(record),
+  });
+  const text = await response.text();
+  let body;
+  try { body = JSON.parse(text); } catch { body = { raw: text }; }
+  return { response, body };
+}
+
+try {
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+  });
+  if (createError) throw createError;
+  assert.ok(created.user?.id, "Local Auth did not create the disposable test user.");
+  userId = created.user.id;
+
+  await pool.query(
+    "insert into public.organizations(id, code, name) values ($1, $2, $3)",
+    [organizationId, `BALJSON-E2E-${organizationId.slice(0, 8)}`, "CultureOps authenticated E2E"],
+  );
+  await pool.query(
+    "insert into public.organization_members(organization_id, user_id, role) values ($1, $2, 'owner')",
+    [organizationId, userId],
+  );
+  await pool.query(
+    "insert into public.materials(organization_id, id, material_code, material_type, state, metadata) values ($1, $2, $3, 'strain', 'active', '{}'::jsonb)",
+    [organizationId, materialId, `BALJSON-E2E-ROOT-${materialId.slice(0, 8)}`],
+  );
+
+  const userClient = createClient(apiUrl, anonKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+  const { data: signedIn, error: signInError } = await userClient.auth.signInWithPassword({ email, password });
+  if (signInError) throw signInError;
+  assert.ok(signedIn.session?.access_token, "Local Auth did not issue a user access token.");
+
+  const { data: classification, error: classificationError } = await userClient.rpc(
+    "classify_legacy_biological_domain",
+    {
+      p_organization_id: organizationId,
+      p_target_type: "material",
+      p_target_id: materialId,
+      p_domain: "mycology",
+      p_reason: "Verified isolated E2E fungal material fixture",
+    },
+  );
+  if (classificationError) throw classificationError;
+  assert.equal(classification?.status, "classified", "Owner classification did not persist.");
+
+  const { rows: cultureTypes } = await pool.query(
+    "select code from public.culture_types order by code limit 1",
+  );
+  assert.ok(cultureTypes[0]?.code, "Local migration replay did not seed culture_types.");
+  await pool.query(
+    "insert into public.cultures(organization_id, id, code, culture_type, material_id, metadata) values ($1, $2, $3, $4, $5, $6::jsonb)",
+    [
+      organizationId,
+      cultureId,
+      `BALJSON-E2E-CULTURE-${cultureId.slice(0, 8)}`,
+      cultureTypes[0].code,
+      materialId,
+      JSON.stringify({ domain: "mycology" }),
+    ],
+  );
+
+  const record = {
+    contract: "BA-LABS/JSON",
+    contract_version: "1.0.0",
+    record_type: "observation",
+    record_id: recordId,
+    organization_id: organizationId,
+    created_at: new Date().toISOString(),
+    data: {
+      variable_code: "cfu",
+      value_text: "Authenticated BAL-JSON E2E observation",
+      observed_at: new Date().toISOString(),
+      context: { culture_id: cultureId },
+    },
+    provenance: {
+      source: "ai_assisted",
+      model: "CultureOps CI E2E",
+      review_status: "unreviewed",
+    },
+  };
+
+  const unauthenticated = await postRecord(record, null);
+  assert.equal(unauthenticated.response.status, 401,
+    `Unauthenticated request should be rejected (received ${unauthenticated.response.status}).`);
+
+  const first = await postRecord(record, signedIn.session.access_token);
+  assert.equal(first.response.status, 200, `Authenticated ingestion failed: ${JSON.stringify(first.body)}`);
+  assert.equal(first.body.status, "inserted", "First import did not create a new receipt.");
+
+  const duplicate = await postRecord(record, signedIn.session.access_token);
+  assert.equal(duplicate.response.status, 200, `Idempotent retry failed: ${JSON.stringify(duplicate.body)}`);
+  assert.equal(duplicate.body.status, "duplicate", "Retry was not recognized as an idempotent duplicate.");
+  assert.equal(duplicate.body.event_id, first.body.event_id, "Duplicate retry returned a different event.");
+
+  const tampered = structuredClone(record);
+  tampered.data.value_text = "Changed payload with the same record ID";
+  const mismatch = await postRecord(tampered, signedIn.session.access_token);
+  assert.equal(mismatch.response.status, 409,
+    `Reused record ID with a different payload should return 409 (received ${mismatch.response.status}).`);
+  assert.equal(mismatch.body.error, "record_id_reused_with_different_payload");
+
+  const { rows: events } = await pool.query(
+    "select id, event_type from public.events where organization_id = $1 and payload->>'bal_json_record_id' = $2",
+    [organizationId, recordId],
+  );
+  assert.equal(events.length, 1, "Import and retry must create exactly one traceability event.");
+  assert.equal(events[0].id, first.body.event_id);
+  assert.equal(events[0].event_type, "observation_recorded");
+
+  const { rows: observations } = await pool.query(
+    "select id, value_text from public.observations where organization_id = $1 and event_id = $2",
+    [organizationId, first.body.event_id],
+  );
+  assert.equal(observations.length, 1, "Import must create exactly one observation row.");
+  assert.equal(observations[0].value_text, record.data.value_text);
+
+  const { rows: receipts } = await pool.query(
+    "select event_id from private.bal_json_ingestion_receipts where organization_id = $1 and record_id = $2",
+    [organizationId, recordId],
+  );
+  assert.equal(receipts.length, 1, "Exactly one private idempotency receipt must exist.");
+  assert.equal(receipts[0].event_id, first.body.event_id);
+
+  console.log("PASS: real local Supabase Auth session -> BAL-JSON Edge Function -> atomic database write.");
+  console.log("PASS: unauthenticated rejection, first insert, idempotent retry, payload-mismatch rejection, and traceability persistence.");
+} finally {
+  try { await pool.query("delete from public.organizations where id = $1", [organizationId]); } catch {}
+  if (userId) {
+    try { await admin.auth.admin.deleteUser(userId); } catch {}
+  }
+  await pool.end();
+}
