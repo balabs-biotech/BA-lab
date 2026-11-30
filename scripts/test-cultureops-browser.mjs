@@ -127,7 +127,7 @@ try {
             value: { writeText: async value => { window.__balPromptCopied = value; } }
           });
         }, workspace.domain);
-        await page.locator("#sectionNavigation [data-page-target="observations"]").click();
+        await page.locator('#sectionNavigation [data-page-target="observations"]').click();
         await page.locator("#balJsonCopyPromptButton").click();
         const copiedPrompt = await page.evaluate(() => window.__balPromptCopied);
         if (!copiedPrompt.includes("BA Labs CultureOps") || !copiedPrompt.includes(workspace.domain === "agronomy" ? "GREEN TECH" : workspace.domain.toUpperCase())) {
