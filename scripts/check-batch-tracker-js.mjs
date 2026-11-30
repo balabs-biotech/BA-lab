@@ -282,11 +282,11 @@ if(!statisticsCode.includes("latestBatches\n        .filter(batch => batch.cultu
 const quantityUnitsStart=engine.indexOf("async function loadQuantityUnitOptions()");
 const quantityUnitsEnd=engine.indexOf("function renderMovementEnvironmentOptions()",quantityUnitsStart);
 const quantityUnitsCode=engine.slice(quantityUnitsStart,quantityUnitsEnd);
-const measurementReferencesStart=engine.indexOf("async function loadMeasurementReferences()");
-const measurementReferencesEnd=engine.indexOf("function renderMeasurementTargets()",measurementReferencesStart);
-const measurementReferencesCode=engine.slice(measurementReferencesStart,measurementReferencesEnd);
-if(!engine.includes("let quantityUnitOptionsLoaded = false;")||!quantityUnitsCode.includes("quantityUnitOptionsLoaded = true;")||!quantityUnitsCode.includes("quantityUnitOptionsLoaded = false;")||!measurementReferencesCode.includes("quantityUnitOptionsLoaded\n    ? Promise.resolve({ data: quantityUnitOptions, error: null })")||!measurementReferencesCode.includes('supabaseClient.from("units")'))throw new Error("Unit catalog reuse must retain loaded-state tracking and retry the units query when the initial load failed");
-if(!engine.includes("let measurementVariablesLoaded = false;")||!measurementReferencesCode.includes("measurementVariablesLoaded\n    ? Promise.resolve({ data: measurementVariables, error: null })")||!measurementReferencesCode.includes('supabaseClient.from("variables")')||!measurementReferencesCode.includes("measurementVariablesLoaded = true;"))throw new Error("Measurement variable catalog must be reused across domain switches after a successful load");
+const measurementReferencesStart2=engine.indexOf("async function loadMeasurementReferences()");
+const measurementReferencesEnd2=engine.indexOf("function renderMeasurementTargets()",measurementReferencesStart2);
+const measurementReferencesCode2=engine.slice(measurementReferencesStart2,measurementReferencesEnd2);
+if(!engine.includes("let quantityUnitOptionsLoaded = false;")||!quantityUnitsCode.includes("quantityUnitOptionsLoaded = true;")||!quantityUnitsCode.includes("quantityUnitOptionsLoaded = false;")||!measurementReferencesCode2.includes("quantityUnitOptionsLoaded\n    ? Promise.resolve({ data: quantityUnitOptions, error: null })")||!measurementReferencesCode2.includes('supabaseClient.from("units")'))throw new Error("Unit catalog reuse must retain loaded-state tracking and retry the units query when the initial load failed");
+if(!engine.includes("let measurementVariablesLoaded = false;")||!measurementReferencesCode2.includes("measurementVariablesLoaded\n    ? Promise.resolve({ data: measurementVariables, error: null })")||!measurementReferencesCode2.includes('supabaseClient.from("variables")')||!measurementReferencesCode2.includes("measurementVariablesLoaded = true;"))throw new Error("Measurement variable catalog must be reused across domain switches after a successful load");
 const batchDetailStart=engine.indexOf("async function loadBatch(");
 const batchDetailEnd=engine.indexOf("function updateHarvestEntryState(",batchDetailStart);
 const batchDetailCode=engine.slice(batchDetailStart,batchDetailEnd);
