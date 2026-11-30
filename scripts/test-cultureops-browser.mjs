@@ -119,6 +119,13 @@ try {
       }
 
       if (viewport.name === "desktop") {
+        await page.evaluate(() => {
+          document.body.classList.add("workspace-authenticated");
+          const auth = document.querySelector("#authCard");
+          if (auth) auth.classList.add("hidden");
+          const nav = document.querySelector("#sectionNavigation");
+          if (nav) nav.hidden = false;
+        });
         await page.evaluate(domain => {
           const organizationId = "a0a0a0a0-0000-4000-8000-000000000001";
           const cultureId = "b0b0b0b0-0000-4000-8000-000000000001";
@@ -180,6 +187,16 @@ try {
         if (!importPreview.includes("measurement") || !importPreview.includes("temperature") || !importPreview.includes("24.5")) {
           failures.push(`${workspace.slug}: pasted BAL-JSON payload did not produce the expected preview (${importPreview})`);
         }
+      }
+
+      if (viewport.name === "desktop") {
+        await page.evaluate(() => {
+          document.body.classList.remove("workspace-authenticated");
+          const auth = document.querySelector("#authCard");
+          if (auth) auth.classList.remove("hidden");
+          const nav = document.querySelector("#sectionNavigation");
+          if (nav) nav.hidden = true;
+        });
       }
 
       await page.evaluate(() => {
@@ -377,6 +394,7 @@ try {
       const keyboardNavigation = await page.evaluate(() => {
         const nav = document.querySelector(".section-nav");
         if (!nav) return { ltr: false, rtl: false };
+        document.body.classList.add("workspace-authenticated");
         nav.hidden = false;
         const links = [...nav.querySelectorAll("a")].filter(link => !link.hidden);
         if (links.length < 2) return { ltr: false, rtl: false };
@@ -389,6 +407,7 @@ try {
         const rtl = document.activeElement === links[0];
         document.documentElement.dir = "ltr";
         nav.hidden = true;
+        document.body.classList.remove("workspace-authenticated");
         return { ltr, rtl };
       });
       if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(`${workspace.slug}/${viewport.name}: keyboard module navigation did not respect LTR/RTL direction (${JSON.stringify(keyboardNavigation)})`);
