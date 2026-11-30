@@ -197,6 +197,44 @@ try {
           const nav = document.querySelector("#sectionNavigation");
           if (nav) nav.hidden = true;
         });
+      } else {
+        await page.evaluate(() => {
+          document.body.classList.add("workspace-authenticated");
+          const auth = document.querySelector("#authCard");
+          if (auth) auth.classList.add("hidden");
+          const nav = document.querySelector("#sectionNavigation");
+          if (nav) nav.hidden = false;
+        });
+        await page.waitForTimeout(100);
+        const mobileNav = await page.evaluate(() => {
+          const nav = document.querySelector(".section-nav");
+          const tabs = [...(nav?.querySelectorAll("a") || [])];
+          return {
+            count: tabs.length,
+            overflowX: nav ? getComputedStyle(nav).overflowX : "missing",
+            scrollWidth: nav?.scrollWidth || 0,
+            clientWidth: nav?.clientWidth || 0,
+            tabWidths: tabs.map(tab => Math.round(tab.getBoundingClientRect().width)),
+            labels: tabs.map(tab => tab.querySelector(".nav-label")?.textContent?.trim() || "")
+          };
+        });
+        if (mobileNav.count !== 5 || !["auto", "scroll"].includes(mobileNav.overflowX) ||
+            mobileNav.scrollWidth <= mobileNav.clientWidth || mobileNav.tabWidths.some(width => width < 76)) {
+          failures.push(`${workspace.slug}/${viewport.name}: authenticated chapter navigation is not horizontally discoverable ${JSON.stringify(mobileNav)}`);
+        }
+        await page.locator('.section-nav a[data-page-target="analytics"]').click();
+        const selected = await page.locator('.section-nav a[aria-current="page"]').getAttribute("data-page-target");
+        const navScroll = await page.locator(".section-nav").evaluate(element => element.scrollLeft);
+        if (selected !== "analytics" || navScroll <= 0) {
+          failures.push(`${workspace.slug}/${viewport.name}: selecting a chapter did not keep the active tab in view (selected=${selected}, scrollLeft=${navScroll})`);
+        }
+        await page.evaluate(() => {
+          document.body.classList.remove("workspace-authenticated");
+          const auth = document.querySelector("#authCard");
+          if (auth) auth.classList.remove("hidden");
+          const nav = document.querySelector("#sectionNavigation");
+          if (nav) nav.hidden = true;
+        });
       }
 
       await page.evaluate(() => {
