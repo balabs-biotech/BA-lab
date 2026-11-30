@@ -995,7 +995,6 @@ async function initializeAuthenticatedTracker(
     // still current; an obsolete claim must never overwrite the active tenant.
     organization = claim.organization;
     organizationId = claim.organization.id;
-    window.dispatchEvent(new CustomEvent("ba-labs-organization-ready"));
 
     if (!organizationId) {
 
@@ -1004,6 +1003,8 @@ async function initializeAuthenticatedTracker(
       );
 
     }
+
+    window.dispatchEvent(new CustomEvent("ba-labs-organization-ready"));
 
 
     authStatus.textContent =
