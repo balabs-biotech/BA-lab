@@ -397,3 +397,64 @@ jobs:
         run: node scripts/test-storefront-browser.mjs
         env:
           BALABS_STORE_URL: http://127.0.0.1:8767/store/index.html
+
+  cultureops-authenticated-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: supabase/setup-cli@v3
+        with:
+          version: "3.4.0"
+      - name: Start isolated local Supabase stack
+        run: supabase start -x studio,mailpit,storage-api,realtime,postgres-meta,logflare,vector,supavisor,imgproxy
+      - name: Replay the complete migration chain locally
+        run: supabase db reset
+      - name: Export disposable local Supabase connection details
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase status -o env > /tmp/cultureops-supabase.env
+          set -a
+          source /tmp/cultureops-supabase.env
+          set +a
+          test -n "${API_URL:-}"
+          test -n "${DB_URL:-}"
+          test -n "${ANON_KEY:-}"
+          test -n "${SERVICE_ROLE_KEY:-}"
+          {
+            printf 'SUPABASE_URL=%s\n' "$API_URL"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$ANON_KEY"
+            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
+          } > /tmp/cultureops-functions.env
+          {
+            printf 'SUPABASE_API_URL=%s\n' "$API_URL"
+            printf 'SUPABASE_ANON_KEY=%s\n' "$ANON_KEY"
+            printf 'SUPABASE_SERVICE_ROLE_KEY=%s\n' "$SERVICE_ROLE_KEY"
+            printf 'SUPABASE_DB_URL=%s\n' "$DB_URL"
+          } >> "$GITHUB_ENV"
+      - name: Serve the real BAL-JSON Edge Function
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase functions serve bal-json-ingest --env-file /tmp/cultureops-functions.env > /tmp/cultureops-edge-function.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            status="$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST 'http://127.0.0.1:54321/functions/v1/bal-json-ingest' --header "apikey: $SUPABASE_ANON_KEY" --header 'content-type: application/json' --data '{} ' || true)"
+            if [ "$status" = "401" ] || [ "$status" = "400" ] || [ "$status" = "422" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/cultureops-edge-function.log
+          echo "BAL-JSON Edge Function did not become ready" >&2
+          exit 1
+      - name: Install isolated E2E test dependencies
+        run: npm install --no-save --no-package-lock @supabase/supabase-js@2.118.0 pg@8.16.3
+      - name: Test authenticated import, authorization, and idempotency
+        run: node scripts/test-bal-json-authenticated-e2e.mjs
+      - name: Stop disposable local Supabase stack
+        if: always()
+        run: supabase stop --no-backup || true
