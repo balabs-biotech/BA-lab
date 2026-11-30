@@ -27,7 +27,7 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes("workspace-unified.css?v=20261129-motion-rule-dedup-1"), name + " must load the current shared visual system");
 }
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
-assert.ok(["service", "language", "interface"].every(kind => workspaceEntry.includes(kind + ":")), "The shared bootstrap must distinguish service, language and interface failures");
+assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
 assert.ok((workspaceEntry.match(/workspace-entry-error/g) || []).length >= 3, "The shared bootstrap must harmonize all recoverable entry failures");
 
 assert.ok(interiorHarmonization.includes(".workspace-entry-state") && interiorHarmonization.includes(".workspace-entry-indicator"), "Workspace entry and loading states must share the BA Labs visual system");
