@@ -51,7 +51,7 @@
       } else if (domain === "agronomy") {
         let environmentalLoaded = false;
         await Promise.all([
-          load("../environmental-data.js?v=20261027-sentinel-fallback-fix-1")
+          load("../environmental-data.js?v=20261130-observations-page-layout-1")
             .then(() => { environmentalLoaded = true; })
             .catch(() => console.error("Le module de contexte environnemental n’a pas pu être chargé.")),
           bridge()
