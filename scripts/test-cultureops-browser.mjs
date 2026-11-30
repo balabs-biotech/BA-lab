@@ -127,6 +127,7 @@ try {
             value: { writeText: async value => { window.__balPromptCopied = value; } }
           });
         }, workspace.domain);
+        await page.locator('#sectionNavigation [data-page-target="observations"]').click();
         await page.locator("#balJsonCopyPromptButton").click();
         const copiedPrompt = await page.evaluate(() => window.__balPromptCopied);
         if (!copiedPrompt.includes("BA Labs CultureOps") || !copiedPrompt.includes(workspace.domain === "agronomy" ? "GREEN TECH" : workspace.domain.toUpperCase())) {
@@ -482,6 +483,8 @@ try {
           if (card) {
             card.classList.remove("hidden");
             document.body.classList.add("workspace-authenticated");
+            const nav = document.querySelector("#sectionNavigation");
+            if (nav) nav.hidden = false;
             const live = card.querySelector(".overview-live");
             if (live) live.textContent = "Aperçu visuel — données de test";
             const values = {
@@ -503,6 +506,9 @@ try {
             }
           }
         });
+        await page.waitForSelector("#workspacePages", { timeout: 7000 });
+        await page.locator('#sectionNavigation [data-page-target="overview"]').click();
+        await page.waitForFunction(() => document.querySelector("#page-overview")?.hidden === false, null, { timeout: 5000 });
         await page.evaluate(() => {
           document.documentElement.scrollTop = 0;
           document.body.scrollTop = 0;
@@ -511,7 +517,22 @@ try {
         await page.waitForFunction(() => window.scrollY === 0);
         const overviewPath = path.join(artifactDir, `${workspace.slug}-${viewport.name}-overview-preview.png`);
         await page.screenshot({ path: overviewPath, fullPage: true, animations: "disabled" });
+        const overviewState = await page.evaluate(() => {
+          const card = document.querySelector("#overviewCard");
+          return {
+            visible: !!card && card.getBoundingClientRect().height > 0,
+            width: document.documentElement.scrollWidth,
+            viewport: innerWidth,
+            metricCount: card?.querySelectorAll(".overview-metric").length ?? 0,
+          };
+        });
+        if (!overviewState.visible || overviewState.metricCount !== 3 || overviewState.width > overviewState.viewport + 1) {
+          failures.push(`${workspace.slug}/${viewport.name}: dashboard overview preview failed ${JSON.stringify(overviewState)}`);
+        }
         if (workspace.domain === "mycology") {
+          await page.locator('#sectionNavigation [data-page-target="observations"]').click();
+          await page.waitForFunction(() => document.querySelector("#page-observations")?.hidden === false, null, { timeout: 5000 });
+
           const visibleContrast = await page.evaluate(() => {
             const root = document.querySelector("#measurementCard");
             const headings = [...(root?.querySelectorAll("h1,h2,h3,h4,h5,h6") || [])]
@@ -532,18 +553,6 @@ try {
               visibleContrast.kickers.some(item => !readableKickerColors.has(item.color))) {
             failures.push(`${workspace.slug}/${viewport.name}: visible Mycology module kickers are not light copper (${JSON.stringify(visibleContrast.kickers)})`);
           }
-        }
-        const overviewState = await page.evaluate(() => {
-          const card = document.querySelector("#overviewCard");
-          return {
-            visible: !!card && card.getBoundingClientRect().height > 0,
-            width: document.documentElement.scrollWidth,
-            viewport: innerWidth,
-            metricCount: card?.querySelectorAll(".overview-metric").length ?? 0,
-          };
-        });
-        if (!overviewState.visible || overviewState.metricCount !== 3 || overviewState.width > overviewState.viewport + 1) {
-          failures.push(`${workspace.slug}/${viewport.name}: dashboard overview preview failed ${JSON.stringify(overviewState)}`);
         }
       }
       const interiorState = await page.evaluate(() => {

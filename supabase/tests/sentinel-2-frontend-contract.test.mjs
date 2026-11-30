@@ -34,7 +34,7 @@ const checks = [
   ["calculates agronomic coverage against calendar days, including missing days", /windowStart=Math\.max\(firstDay,lastDay-6\*86400000\)[\s\S]*?windowObservations/],
  ];
 assert.doesNotMatch(entry, /smart-entry\.js/, "Green Tech must not load the biological smart-entry adapter");
-assert.match(entry, /workspace-entry\.js\?v=20261130-cultureops-release-2/, "Green Tech must use the shared workspace entry");
+assert.match(entry, /workspace-entry\.js\?v=20261130-horizontal-pages-1/, "Green Tech must use the shared workspace entry");
 assert.match(workspaceEntry, /await load\("\.\.\/tracker\.js\?v=20261130-cultureops-domain-scope-3"\)/, "loads the shared tracker before domain modules");
 assert.match(workspaceEntry, /if \(domain === "agronomy"\)[\s\S]*?load\("\.\.\/environmental-data\.js\?v=20261027-sentinel-fallback-fix-1"\)/, "loads environmental data only in the Green Tech domain after tracker initialization");
 assert.match(workspaceEntry, /i18n\.js\?v=[^"]+/, "uses a cache-busted localization module path");
