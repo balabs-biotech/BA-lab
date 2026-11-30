@@ -223,7 +223,7 @@ assert.match(workspaceSetup, /cultureOptions = \[\];[\s\S]*?latestBatches = \[\]
   "agronomy must clear biological caches and load plant records");
 assert.match(workspaceSetup, /await loadCultureOptions\(\);[\s\S]*?await loadLatestBatches\(\);/,
   "mycology and laboratory must reload their own cultures and batches");
-assert.match(workspaceSetup, /await loadMeasurementReferences\(\);[\s\S]*?loadRecentMeasurements\(\)[\s\S]*?loadRecentObservations\(\)/,
+assert.match(workspaceSetup, /await loadMeasurementReferences\(\);[\s\S]*?await loadWorkspaceHistories\(\)/,
   "measurement references and histories must follow the active workspace");
 assert.ok((workspaceSetup.match(/switchRevision !== workspaceSwitchRevision/g) || []).length >= 5,
   "every asynchronous boundary must reject an obsolete workspace switch");
