@@ -19,11 +19,11 @@
 
   const domain = document.body.dataset.domain || "laboratory";
   const pageDefinitions = [
-    { id:"overview", title:"Vue générale", eyebrow:"01 / PILOTAGE", description:"L’essentiel de votre activité biologique, au même endroit.", cover:"chapter-research.jpg", nodes:["overview"] },
-    { id:"cultures", title:"Cultures", eyebrow:"02 / CULTURES", description:"Souches, cultures végétales, générations et filiation.", cover:domain === "mycology" ? "universe-myco.jpg" : domain === "agronomy" ? "universe-soil.jpg" : "chapter-catalogue.jpg", nodes:["cultures","plants"] },
-    { id:"production", title:"Production & lots", eyebrow:"03 / PRODUCTION", description:"Suivez les étapes, les mouvements, les quantités et la qualité.", cover:"chapter-catalogue.jpg", nodes:["production"] },
-    { id:"observations", title:"Observations", eyebrow:"04 / MESURES", description:"Consignez les mesures, les observations et leur historique.", cover:"chapter-research.jpg", nodes:["observations"] },
-    { id:"analytics", title:"Analyses & statistiques", eyebrow:"05 / ANALYSE", description:"Prenez du recul sur vos données et vos indicateurs.", cover:"chapter-about.jpg", nodes:["analytics"] }
+    { id:"overview", title:"Vue générale", eyebrow:"01 / PILOTAGE", description:"L’essentiel de votre activité biologique, au même endroit.", cover:"chapter-network.jpg", nodes:["overview"] },
+    { id:"cultures", title:"Cultures", eyebrow:"02 / CULTURES", description:"Souches, cultures végétales, générations et filiation.", cover:domain === "mycology" ? "universe-myco.jpg" : domain === "agronomy" ? "universe-bio.jpg" : "universe-lab.svg", nodes:["cultures","plants"] },
+    { id:"production", title:"Production & lots", eyebrow:"03 / PRODUCTION", description:"Suivez les étapes, les mouvements, les quantités et la qualité.", cover:"catalogue-liquid-batch.jpg", nodes:["production"] },
+    { id:"observations", title:"Observations", eyebrow:"04 / MESURES", description:"Consignez les mesures, les observations et leur historique.", cover:domain === "mycology" ? "home-colony.jpg" : domain === "agronomy" ? "editorial-soil.jpg" : "editorial-penicillium.png", nodes:["observations"] },
+    { id:"analytics", title:"Analyses & statistiques", eyebrow:"05 / ANALYSE", description:"Prenez du recul sur vos données et vos indicateurs.", cover:"chapter-about-method.jpg", nodes:["analytics"] }
   ];
   const pageRoot = document.createElement("div");
   pageRoot.className = "workspace-pages";
@@ -51,10 +51,7 @@
       pageNodes.set(key, page);
       content.appendChild(node);
     });
-    const controls = document.createElement("footer");
-    controls.className = "workspace-page-controls";
-    controls.innerHTML = `<button type="button" class="workspace-page-prev" data-page-step="-1">← Précédent</button><span class="workspace-page-count" aria-live="polite">${def.eyebrow}</span><button type="button" class="workspace-page-next" data-page-step="1">Suivant →</button>`;
-    page.append(hero, content, controls);
+    page.append(hero, content);
     pageRoot.appendChild(page);
   });
 
@@ -65,11 +62,15 @@
   if (resultCard && resultCard.parentElement === main) pageRoot.after(resultCard);
 
   nav.replaceChildren();
+  nav.setAttribute("role", "tablist");
+  nav.setAttribute("aria-label", "Pages de CultureOps");
   pageDefinitions.forEach((def, index) => {
     const link = document.createElement("a");
     link.href = `#page-${def.id}`;
     link.dataset.pageTarget = def.id;
-    link.innerHTML = `<span class="nav-number">${String(index+1).padStart(2,"0")}</span><span>${def.title}</span>`;
+    link.setAttribute("role", "tab");
+    link.setAttribute("aria-controls", `page-${def.id}`);
+    link.innerHTML = `<span class="nav-number">${String(index+1).padStart(2,"0")}</span><span class="nav-label">${def.id === "production" ? "Production" : def.id === "analytics" ? "Analyses" : def.title}</span>`;
     nav.appendChild(link);
   });
 
@@ -88,8 +89,8 @@
       page.setAttribute("aria-hidden", String(i !== next));
     });
     links.forEach((link, i) => {
-      if (i === next) link.setAttribute("aria-current","page");
-      else link.removeAttribute("aria-current");
+      if (i === next) { link.setAttribute("aria-current","page"); link.setAttribute("aria-selected","true"); link.setAttribute("tabindex","0"); }
+      else { link.removeAttribute("aria-current"); link.setAttribute("aria-selected","false"); link.setAttribute("tabindex","-1"); }
     });
     pageRoot.dataset.activePage = pageDefinitions[next].id;
     pageRoot.querySelectorAll(".workspace-page-count").forEach(node => {

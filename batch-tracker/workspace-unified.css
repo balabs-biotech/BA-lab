@@ -639,3 +639,152 @@ html body[data-domain="mycology"] .card :is(
   color:#e2b092 !important;
 }
 
+
+
+/* CULTUREOPS EDITORIAL PASS — one visual hierarchy, five distinct chapters. */
+html, body[data-domain] { max-width:100%; overflow-x:clip !important; }
+html body[data-domain] { box-sizing:border-box !important; padding:clamp(10px,1.7vw,22px) clamp(10px,1.5vw,22px) 40px !important; }
+html body[data-domain] *, html body[data-domain] *::before, html body[data-domain] *::after { box-sizing:border-box; }
+html body[data-domain] .container {
+  width:min(100%,1440px) !important;
+  max-width:1440px !important;
+  min-width:0 !important;
+  padding-inline:0 !important;
+  gap:clamp(12px,1.35vw,18px) !important;
+}
+html body[data-domain] .container > *,
+html body[data-domain] .workspace-pages,
+html body[data-domain] .workspace-page,
+html body[data-domain] .workspace-page-content { min-width:0 !important; max-width:100% !important; }
+html body[data-domain].workspace-authenticated .app-hero { display:none !important; }
+html body[data-domain].workspace-authenticated .universe-home-link { margin:0 0 2px !important; }
+html body[data-domain] .app-toolbar {
+  display:grid !important;
+  grid-template-columns:auto minmax(0,1fr) auto !important;
+  align-items:center !important;
+  gap:clamp(10px,1.4vw,20px) !important;
+  min-width:0 !important;
+  width:100% !important;
+  padding:10px clamp(12px,1.5vw,20px) !important;
+  border:1px solid rgba(174,196,181,.15) !important;
+  border-radius:15px !important;
+  background:linear-gradient(110deg,rgba(18,29,27,.97),rgba(23,34,32,.92)) !important;
+  box-shadow:0 12px 34px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.045) !important;
+}
+html body[data-domain] .toolbar-divider { display:none !important; }
+html body[data-domain] .section-nav {
+  display:flex !important;
+  align-items:stretch !important;
+  justify-content:center !important;
+  gap:5px !important;
+  min-width:0 !important;
+  width:100% !important;
+  overflow:visible !important;
+  padding:3px !important;
+  border:1px solid rgba(174,196,181,.11) !important;
+  border-radius:11px !important;
+  background:rgba(5,12,11,.24) !important;
+}
+html body[data-domain] .section-nav a {
+  flex:1 1 0 !important;
+  min-width:0 !important;
+  min-height:42px !important;
+  padding:7px clamp(5px,.7vw,11px) !important;
+  gap:7px !important;
+  justify-content:center !important;
+  border-radius:8px !important;
+  font-size:clamp(9px,.72vw,11px) !important;
+  white-space:normal !important;
+  text-align:center !important;
+}
+html body[data-domain] .section-nav a .nav-label { min-width:0 !important; overflow-wrap:anywhere !important; }
+html body[data-domain] .section-nav a[aria-current="page"] {
+  background:linear-gradient(145deg,color-mix(in srgb,var(--domain-accent) 17%,#172321),rgba(20,34,31,.95)) !important;
+  border-color:color-mix(in srgb,var(--domain-accent) 45%,transparent) !important;
+  box-shadow:inset 0 -2px 0 var(--domain-accent),0 4px 16px rgba(0,0,0,.14) !important;
+}
+html body[data-domain] .toolbar-status { white-space:nowrap !important; font-size:9px !important; letter-spacing:.1em !important; }
+html body[data-domain] .workspace-pages { gap:0 !important; }
+html body[data-domain] .workspace-page { gap:clamp(13px,1.5vw,20px) !important; }
+html body[data-domain] .workspace-page-hero {
+  min-height:clamp(190px,23vw,286px) !important;
+  padding:clamp(24px,4vw,48px) clamp(22px,4vw,54px) !important;
+  border-radius:18px !important;
+  border-color:color-mix(in srgb,var(--page-accent) 36%,rgba(174,196,181,.15)) !important;
+  box-shadow:0 24px 60px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.08) !important;
+}
+html body[data-domain] .workspace-page-hero::before {
+  background-image:
+    linear-gradient(90deg,rgba(9,16,16,.96) 0%,rgba(9,16,16,.78) 40%,rgba(9,16,16,.18) 100%),
+    linear-gradient(0deg,rgba(8,14,14,.52),transparent 64%),
+    var(--workspace-page-cover) !important;
+  background-position:center 46% !important;
+  filter:saturate(.92) contrast(1.08) !important;
+}
+html body[data-domain] .workspace-page-hero::after {
+  background:
+    radial-gradient(ellipse at 78% 30%,color-mix(in srgb,var(--page-accent) 24%,transparent),transparent 44%),
+    linear-gradient(120deg,transparent 48%,rgba(255,255,255,.035)) !important;
+}
+html body[data-domain] .workspace-page-hero[data-page="overview"] { --page-accent:#b9d99a; }
+html body[data-domain] .workspace-page-hero[data-page="cultures"] { --page-accent:#d5a17e; }
+html body[data-domain] .workspace-page-hero[data-page="production"] { --page-accent:#d6bd82; }
+html body[data-domain] .workspace-page-hero[data-page="observations"] { --page-accent:#8dc8c5; }
+html body[data-domain] .workspace-page-hero[data-page="analytics"] { --page-accent:#aeb8df; }
+html body[data-domain] .workspace-page-hero h2 { max-width:760px !important; font-size:clamp(30px,4.3vw,52px) !important; }
+html body[data-domain] .workspace-page-hero p { max-width:560px !important; font-size:clamp(12px,1.05vw,14px) !important; }
+html body[data-domain] .workspace-page-brand {
+  width:clamp(72px,8vw,108px) !important;
+  border-radius:26px !important;
+  background:rgba(5,12,12,.48) !important;
+  backdrop-filter:blur(12px) !important;
+}
+html body[data-domain] .workspace-page-controls { display:none !important; }
+html body[data-domain] .workspace-page-content { gap:clamp(12px,1.4vw,18px) !important; }
+html body[data-domain] .workspace-page-content > .card {
+  border-radius:15px !important;
+  min-width:0 !important;
+  max-width:100% !important;
+}
+@media(max-width:900px) {
+  html body[data-domain] .app-toolbar {
+    grid-template-columns:auto minmax(0,1fr) !important;
+    grid-template-areas:"brand status" "nav nav" !important;
+    row-gap:10px !important;
+  }
+  html body[data-domain] .toolbar-brand { grid-area:brand !important; }
+  html body[data-domain] .toolbar-status { grid-area:status !important; justify-self:end !important; }
+  html body[data-domain] .section-nav { grid-area:nav !important; }
+}
+@media(max-width:600px) {
+  html body[data-domain] { padding:8px 8px 28px !important; }
+  html body[data-domain] .app-toolbar { padding:9px !important; border-radius:12px !important; }
+  html body[data-domain] .toolbar-brand .brand-symbol { width:32px !important; height:32px !important; }
+  html body[data-domain] .toolbar-status { font-size:7px !important; letter-spacing:.06em !important; }
+  html body[data-domain] .section-nav { gap:3px !important; padding:3px !important; }
+  html body[data-domain] .section-nav a {
+    min-height:49px !important;
+    flex:1 1 0 !important;
+    flex-direction:column !important;
+    gap:3px !important;
+    padding:5px 2px !important;
+    font-size:clamp(7px,2.1vw,9px) !important;
+    line-height:1.15 !important;
+    overflow-wrap:anywhere !important;
+  }
+  html body[data-domain] .section-nav a .nav-number { display:grid !important; width:17px !important; min-width:17px !important; height:15px !important; font-size:7px !important; }
+  html body[data-domain] .workspace-page-hero { min-height:170px !important; padding:22px 16px 34px !important; border-radius:13px !important; }
+  html body[data-domain] .workspace-page-hero h2 { font-size:clamp(27px,8vw,36px) !important; max-width:calc(100% - 52px) !important; }
+  html body[data-domain] .workspace-page-hero p { max-width:calc(100% - 28px) !important; font-size:11px !important; line-height:1.5 !important; }
+  html body[data-domain] .workspace-page-brand { width:46px !important; border-radius:13px !important; }
+  html body[data-domain] .workspace-page-content > .card { padding:clamp(13px,3.5vw,19px) !important; }
+}
+@media(max-width:360px) {
+  html body[data-domain] .toolbar-status { max-width:108px !important; white-space:normal !important; text-align:right !important; }
+  html body[data-domain] .section-nav a .nav-number { display:none !important; }
+  html body[data-domain] .section-nav a { font-size:7px !important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain] .workspace-page,
+  html body[data-domain] .workspace-page-hero::before { animation:none !important; transition:none !important; }
+}
