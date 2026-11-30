@@ -164,3 +164,175 @@ html body[data-domain="mycology"] .card:not(.app-hero) *::before,
 html body[data-domain="mycology"] .card:not(.app-hero) *::after {
   -webkit-text-fill-color: currentColor !important;
 }
+
+
+/* PASS 221 — stable CultureOps toolbar and readable mobile chapter navigation.
+   Keep the five-page model; make the active chapter legible and discoverable. */
+html body[data-domain] .app-toolbar {
+  display:grid !important;
+  grid-template-columns:auto minmax(0,1fr) auto auto !important;
+  grid-template-areas:"brand nav language status" !important;
+  align-items:center !important;
+  column-gap:clamp(8px,1vw,16px) !important;
+  row-gap:0 !important;
+  min-height:72px !important;
+}
+html body[data-domain] .toolbar-brand { grid-area:brand !important; }
+html body[data-domain] .section-nav { grid-area:nav !important; }
+html body[data-domain] .language-control {
+  grid-area:language !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-self:end !important;
+  gap:6px !important;
+  min-width:0 !important;
+  margin:0 !important;
+  white-space:nowrap !important;
+  font-size:9px !important;
+}
+html body[data-domain] .language-control select {
+  width:auto !important;
+  min-width:82px !important;
+  max-width:104px !important;
+  min-height:34px !important;
+  padding:5px 7px !important;
+  font-size:10px !important;
+}
+html body[data-domain] .toolbar-status {
+  grid-area:status !important;
+  justify-self:end !important;
+  margin:0 !important;
+  white-space:nowrap !important;
+  font-size:8px !important;
+}
+html body[data-domain] .universe-home-link {
+  display:inline-flex !important;
+  align-items:center !important;
+  justify-self:end !important;
+  width:max-content !important;
+  max-width:100% !important;
+  min-height:30px !important;
+  margin:0 0 -3px auto !important;
+  padding:5px 10px !important;
+  border:1px solid rgba(174,196,181,.13) !important;
+  border-radius:7px !important;
+  background:rgba(20,32,29,.48) !important;
+  color:#aabbb0 !important;
+  font-size:10px !important;
+  line-height:1.2 !important;
+  text-decoration:none !important;
+}
+html body[data-domain] .universe-home-link:hover {
+  border-color:color-mix(in srgb,var(--domain-accent) 42%,transparent) !important;
+  color:#edf2ed !important;
+}
+@media(max-width:900px) {
+  html body[data-domain] .app-toolbar {
+    grid-template-columns:auto auto minmax(0,1fr) !important;
+    grid-template-areas:"brand language status" "nav nav nav" !important;
+    column-gap:10px !important;
+    row-gap:9px !important;
+    padding:10px 12px !important;
+  }
+  html body[data-domain] .toolbar-status { justify-self:end !important; }
+  html body[data-domain] .section-nav { width:100% !important; }
+}
+@media(max-width:600px) {
+  html body[data-domain] .app-toolbar {
+    grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) !important;
+    grid-template-areas:"brand language status" "nav nav nav" !important;
+    column-gap:7px !important;
+    row-gap:8px !important;
+    padding:9px !important;
+  }
+  html body[data-domain] .toolbar-brand { min-width:0 !important; }
+  html body[data-domain] .toolbar-brand .brand-wordmark strong { font-size:11px !important; }
+  html body[data-domain] .toolbar-brand .brand-wordmark small { font-size:7px !important; }
+  html body[data-domain] .language-control { gap:3px !important; font-size:8px !important; }
+  html body[data-domain] .language-control select {
+    min-width:76px !important;
+    max-width:86px !important;
+    min-height:32px !important;
+    font-size:10px !important;
+  }
+  html body[data-domain] .toolbar-status {
+    max-width:100% !important;
+    justify-self:end !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+    font-size:7px !important;
+    letter-spacing:.035em !important;
+  }
+  html body[data-domain] .section-nav {
+    display:flex !important;
+    flex-wrap:nowrap !important;
+    justify-content:flex-start !important;
+    align-items:stretch !important;
+    gap:5px !important;
+    width:100% !important;
+    min-width:0 !important;
+    padding:3px 3px 7px !important;
+    overflow-x:auto !important;
+    overflow-y:hidden !important;
+    overscroll-behavior-inline:contain !important;
+    -webkit-overflow-scrolling:touch !important;
+    scrollbar-width:thin !important;
+    scrollbar-color:var(--domain-accent) rgba(174,196,181,.12) !important;
+    scroll-snap-type:x mandatory !important;
+  }
+  html body[data-domain] .section-nav::-webkit-scrollbar { display:block !important; height:3px !important; }
+  html body[data-domain] .section-nav::-webkit-scrollbar-track { background:rgba(174,196,181,.12) !important; border-radius:9px !important; }
+  html body[data-domain] .section-nav::-webkit-scrollbar-thumb { background:var(--domain-accent) !important; border-radius:9px !important; }
+  html body[data-domain] .section-nav a {
+    flex:0 0 82px !important;
+    min-width:82px !important;
+    min-height:52px !important;
+    padding:6px 5px !important;
+    gap:4px !important;
+    font-size:10px !important;
+    line-height:1.2 !important;
+    white-space:normal !important;
+    overflow-wrap:normal !important;
+    scroll-snap-align:start !important;
+  }
+  html body[data-domain] .section-nav a .nav-number {
+    display:grid !important;
+    width:18px !important;
+    min-width:18px !important;
+    height:16px !important;
+    font-size:8px !important;
+  }
+  html body[data-domain] .section-nav::after {
+    content:"→" !important;
+    position:sticky !important;
+    right:0 !important;
+    z-index:3 !important;
+    display:grid !important;
+    place-items:center !important;
+    flex:0 0 22px !important;
+    min-width:22px !important;
+    margin-inline-start:-27px !important;
+    align-self:stretch !important;
+    border-radius:0 7px 7px 0 !important;
+    background:linear-gradient(90deg,rgba(17,29,27,.12),rgba(17,29,27,.98) 48%) !important;
+    color:var(--domain-accent) !important;
+    font-size:17px !important;
+    pointer-events:none !important;
+  }
+  html body[data-domain] .universe-home-link {
+    min-height:28px !important;
+    padding:4px 8px !important;
+    font-size:9px !important;
+  }
+}
+@media(max-width:360px) {
+  html body[data-domain] .section-nav a {
+    flex-basis:76px !important;
+    min-width:76px !important;
+    font-size:9px !important;
+  }
+  html body[data-domain] .section-nav a .nav-number { display:grid !important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain] .section-nav { scroll-behavior:auto !important; }
+}
