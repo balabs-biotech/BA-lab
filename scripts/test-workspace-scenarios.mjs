@@ -441,8 +441,8 @@ console.log("✓ Batch creation: protocol lookup failures produce controlled fee
 const comparisonSource = `async ${extractFunction(engine, "compareSelectedBatches")}`;
 const comparisonAwaitAnchors = [
   "const experimentResult = experimentIds.length",
-  "const observationCultureResult = cultureIds.length",
-  "const observationUnitResult = unitIds.length"
+  'operationOrganizationId, "culture_id", cultureIds, "observed_at")',
+  'operationOrganizationId, "experimental_unit_id", unitIds, "observed_at")'
 ];
 let previousComparisonGuard = comparisonSource.indexOf(
   "if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;"
