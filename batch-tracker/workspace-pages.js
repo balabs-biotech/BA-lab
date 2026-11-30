@@ -51,11 +51,6 @@
       pageNodes.set(key, page);
       content.appendChild(node);
     });
-    const pageMeta = document.createElement("span");
-    pageMeta.className = "workspace-page-count";
-    pageMeta.setAttribute("aria-live", "polite");
-    pageMeta.textContent = def.eyebrow;
-    hero.appendChild(pageMeta);
     page.append(hero, content);
     pageRoot.appendChild(page);
   });
