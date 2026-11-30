@@ -542,6 +542,32 @@ try {
           failures.push(`${workspace.slug}/${viewport.name}: login panel remains visible in authenticated workspace (${authenticatedAuthDisplay})`);
         }
         await page.waitForSelector("#workspacePages", { timeout: 7000 });
+        if (workspace.domain === "mycology") {
+          const overviewText = await page.evaluate(() => {
+            const selectors = [
+              ".overview-metric-label",
+              ".overview-metric strong",
+              ".overview-metric-note",
+              ".overview-activity h3",
+              ".overview-shortcut strong",
+            ];
+            const rootBackground = getComputedStyle(document.querySelector("#overviewCard")).backgroundColor;
+            return selectors.flatMap(selector => [...document.querySelectorAll(selector)]
+              .filter(element => element.getClientRects().length)
+              .map(element => ({
+                selector,
+                text: element.textContent.trim().slice(0, 48),
+                color: getComputedStyle(element).color,
+                textFill: getComputedStyle(element).webkitTextFillColor,
+                background: rootBackground,
+              })));
+          });
+          for (const item of overviewText) {
+            if (contrastRatio(item.textFill, item.background) < 4.5) {
+              failures.push(`mycology/${viewport.name}: overview text contrast below 4.5:1 for ${item.selector} "${item.text}" (${item.textFill} on ${item.background})`);
+            }
+          }
+        }
         await page.locator('#sectionNavigation [data-page-target="overview"]').click();
         await page.waitForFunction(() => document.querySelector("#page-overview")?.hidden === false, null, { timeout: 5000 });
         await page.evaluate(() => {
