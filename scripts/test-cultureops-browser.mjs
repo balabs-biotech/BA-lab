@@ -91,6 +91,18 @@ try {
         failures.push(`${workspace.slug}/${viewport.name}: workspace shell or authentication panel did not render`);
       }
 
+      const signedOutGate = await page.evaluate(() => {
+        const display = selector => getComputedStyle(document.querySelector(selector)).display;
+        return {
+          navigation: display("#sectionNavigation"),
+          workspace: display("#workspacePages"),
+          result: display("#resultCard"),
+        };
+      });
+      if (signedOutGate.navigation !== "none" || signedOutGate.workspace !== "none" || signedOutGate.result !== "none") {
+        failures.push(`${workspace.slug}/${viewport.name}: signed-out workspace gate failed ${JSON.stringify(signedOutGate)}`);
+      }
+
       const balJsonUi = await page.evaluate(() => ({
         panel: !!document.querySelector("#balJsonImportPanel"),
         promptCopy: !!document.querySelector("#balJsonCopyPromptButton"),
