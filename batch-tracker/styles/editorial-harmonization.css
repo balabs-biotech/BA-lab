@@ -155,3 +155,12 @@ html body[data-domain="mycology"] :is(#balJsonImportTitle,#resultCard h2,#bioOpe
   -webkit-text-fill-color:#E8EEE8 !important;
   text-shadow:none !important;
 }
+
+/* PASS 220 — neutralize the legacy Mycology light-theme text-fill override.
+   Keep each element's authored color, but stop WebKit fill from forcing the
+   old dark-brown value onto the graphite workspace. */
+html body[data-domain="mycology"] .card:not(.app-hero) *,
+html body[data-domain="mycology"] .card:not(.app-hero) *::before,
+html body[data-domain="mycology"] .card:not(.app-hero) *::after {
+  -webkit-text-fill-color: currentColor !important;
+}
