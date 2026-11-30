@@ -249,7 +249,7 @@ const statisticsGuard = tracker.slice(statisticsGuardStart, statisticsGuardEnd);
 assert.match(statisticsGuard, /isCurrentWorkspaceRevision\(revision, expectedOrganizationId\)/);
 assert.match(statisticsGuard, /domain === \(document\.body\.dataset\.domain \|\| "mycology"\)/,
   "statistics must discard results after a tenant or domain switch");
-assert.match(statistics, /isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\).*button\.disabled=false/s,
+assert.match(statistics, /isCurrentStatisticsRequest\(requestId, loadRevision, loadOrganizationId, domain\).*button\.disabled=false/s,
   "statistics must not restore a stale workspace button");
 
 console.log("Auth initialization, tenant-write and finally revision guards passed.");
