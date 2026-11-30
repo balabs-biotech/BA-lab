@@ -114,10 +114,7 @@ window.BA_LABS_CLASSIFY_LEGACY_DOMAIN = async (targetType, targetId, domain, rea
   });
 };
 window.BA_LABS_REFRESH_EXPERIMENTAL_DATA = async () => {
-  const results = await Promise.allSettled([
-    loadRecentMeasurements(),
-    loadRecentObservations()
-  ]);
+  const results = await loadWorkspaceHistories();
   return { refreshed: results.every(result => result.status === "fulfilled") };
 };
 
@@ -129,6 +126,27 @@ let referenceData = [];
 
 let cultureOptions = [];
 let plantCultureOptions = [];
+// Catalog caches are scoped to each freshly filtered registry array.
+// loadCultureOptions replaces this array on every successful reload;
+// do not mutate its culture records in place (replace the registry instead).
+const cultureCatalogTypeCache = new WeakMap();
+const cultureCatalogSearchCache = new WeakMap();
+const cultureCatalogDateCache = new WeakMap();
+const cultureCatalogIdCache = new WeakMap();
+function getCultureCatalogIndex() {
+  let culturesById = cultureCatalogIdCache.get(cultureOptions);
+  if (!culturesById) {
+    culturesById = new Map();
+    for (const item of cultureOptions) culturesById.set(String(item.id), item);
+    cultureCatalogIdCache.set(cultureOptions, culturesById);
+  }
+  return culturesById;
+}
+
+function getCultureCatalogItemById(cultureId) {
+  return getCultureCatalogIndex().get(String(cultureId)) || null;
+}
+
 
 let latestBatches = [];
 
@@ -144,8 +162,10 @@ let measurementHistoryRequestId = 0;
 let observationHistoryRequestId = 0;
 let initializationWarnings = [];
 let measurementVariables = [];
+let measurementVariablesLoaded = false;
 let measurementUnits = [];
 let quantityUnitOptions = [];
+let quantityUnitOptionsLoaded = false;
 let batchLocationOptions = [];
 let batchEnvironmentOptions = [];
 let recentObservations = [];
@@ -166,6 +186,7 @@ function clearAuthenticatedWorkspaceState() {
   if (sectionNavigation) sectionNavigation.hidden = true;
   // Remove the previous tenant context before an auth transition can yield.
   organizationId = null;
+  window.dispatchEvent(new CustomEvent("ba-labs-organization-cleared"));
   organization = null;
   strainOptions = [];
   referenceData = [];
@@ -175,8 +196,10 @@ function clearAuthenticatedWorkspaceState() {
   selectedBatchId = null;
   selectedBatch = null;
   measurementVariables = [];
+  measurementVariablesLoaded = false;
   measurementUnits = [];
   quantityUnitOptions = [];
+  quantityUnitOptionsLoaded = false;
   batchLocationOptions = [];
   batchEnvironmentOptions = [];
   recentObservations = [];
@@ -191,9 +214,6 @@ function clearAuthenticatedWorkspaceState() {
   if (recordHarvestButton) recordHarvestButton.disabled = true;
   if (saveMeasurementButton) saveMeasurementButton.disabled = true;
   if (saveObservationButton) saveObservationButton.disabled = true;
-  if (typeof window !== "undefined" && typeof CustomEvent !== "undefined") {
-    window.dispatchEvent(new CustomEvent("ba-labs-organization-cleared"));
-  }
 }
 
 
@@ -499,6 +519,20 @@ function hideElement(element) {
 }
 
 
+function hideAuthenticatedWorkspace() {
+  [
+    trackerCard,
+    batchCard,
+    document.getElementById("plantCard"),
+    measurementCard,
+    document.getElementById("statisticsCard"),
+    document.getElementById("overviewCard"),
+    resultCard,
+    signOutButton
+  ].forEach(hideElement);
+}
+
+
 /* ============================================================
    SECURITE AFFICHAGE
    ============================================================ */
@@ -639,6 +673,17 @@ async function claimBALabs(session) {
 }
 
 
+function readAuthCredentials(emailMessage, passwordMessage, minimumPasswordLength = 0) {
+  const email = authEmail.value.trim();
+  const password = authPassword.value;
+  if (!email) throw new Error(emailMessage);
+  if (!password) throw new Error(passwordMessage);
+  if (minimumPasswordLength && password.length < minimumPasswordLength) {
+    throw new Error("Le mot de passe doit comporter au moins 6 caractères.");
+  }
+  return { email, password };
+}
+
 /* ============================================================
    CONNEXION
    ============================================================ */
@@ -653,30 +698,7 @@ async function signIn() {
 
   try {
 
-    const email =
-      authEmail.value.trim();
-
-    const password =
-      authPassword.value;
-
-
-    if (!email) {
-
-      throw new Error(
-        "Entrez une adresse email."
-      );
-
-    }
-
-
-    if (!password) {
-
-      throw new Error(
-        "Entrez le mot de passe."
-      );
-
-    }
-
+    const { email, password } = readAuthCredentials("Entrez une adresse email.", "Entrez le mot de passe.");
 
     const {
       error
@@ -739,39 +761,7 @@ async function signUp() {
 
   try {
 
-    const email =
-      authEmail.value.trim();
-
-    const password =
-      authPassword.value;
-
-
-    if (!email) {
-
-      throw new Error(
-        "Entrez une adresse email."
-      );
-
-    }
-
-
-    if (!password) {
-
-      throw new Error(
-        "Entrez un mot de passe."
-      );
-
-    }
-
-
-    if (password.length < 6) {
-
-      throw new Error(
-        "Le mot de passe doit comporter au moins 6 caractères."
-      );
-
-    }
-
+    const { email, password } = readAuthCredentials("Entrez une adresse email.", "Entrez un mot de passe.", 6);
 
     const {
       data,
@@ -876,7 +866,6 @@ async function signOut() {
 
   authStateRevision += 1;
   organizationId = null;
-  organizationRole = null;
   organization = null;
   strainOptions = [];
   referenceData = [];
@@ -884,6 +873,10 @@ async function signOut() {
   latestBatches = [];
   selectedBatchId = null;
   selectedBatch = null;
+  quantityUnitOptions = [];
+  quantityUnitOptionsLoaded = false;
+  measurementVariables = [];
+  measurementVariablesLoaded = false;
   if (harvestQuantityInput) harvestQuantityInput.value = "";
   if (harvestUnitInput) harvestUnitInput.value = "";
   if (harvestNoteInput) harvestNoteInput.value = "";
@@ -891,13 +884,7 @@ async function signOut() {
   if (harvestStatus) harvestStatus.textContent = "Connectez-vous et sélectionnez un lot à l’étape Récolte.";
 
 
-  hideElement(trackerCard);
-  hideElement(batchCard);
-  hideElement(measurementCard);
-  hideElement(document.getElementById("statisticsCard"));
-  hideElement(document.getElementById("overviewCard"));
-  hideElement(resultCard);
-  hideElement(signOutButton);
+  hideAuthenticatedWorkspace();
 
 
   authStatus.textContent =
@@ -921,14 +908,7 @@ async function refreshAuthUI(revision = authStateRevision) {
 
     // Do not leave previous tenant data visible or usable when session verification fails.
     clearAuthenticatedWorkspaceState();
-    hideElement(trackerCard);
-    hideElement(batchCard);
-    hideElement(document.getElementById("plantCard"));
-    hideElement(measurementCard);
-    hideElement(document.getElementById("statisticsCard"));
-    hideElement(document.getElementById("overviewCard"));
-    hideElement(resultCard);
-    hideElement(signOutButton);
+    hideAuthenticatedWorkspace();
     authStatus.textContent = "Session non vérifiable.";
     showMessage(
       "Impossible de vérifier votre session. Vérifiez la connexion Internet puis rechargez la page. Vos données ne sont pas supprimées.",
@@ -943,14 +923,7 @@ async function refreshAuthUI(revision = authStateRevision) {
   if (!session) {
 
     clearAuthenticatedWorkspaceState();
-    hideElement(trackerCard);
-    hideElement(batchCard);
-    hideElement(document.getElementById("plantCard"));
-    hideElement(measurementCard);
-    hideElement(document.getElementById("statisticsCard"));
-    hideElement(document.getElementById("overviewCard"));
-    hideElement(resultCard);
-    hideElement(signOutButton);
+    hideAuthenticatedWorkspace();
 
     authStatus.textContent =
       "Non connecté.";
@@ -1022,7 +995,6 @@ async function initializeAuthenticatedTracker(
     // still current; an obsolete claim must never overwrite the active tenant.
     organization = claim.organization;
     organizationId = claim.organization.id;
-    window.dispatchEvent(new CustomEvent("ba-labs-organization-ready"));
 
     if (!organizationId) {
 
@@ -1031,6 +1003,8 @@ async function initializeAuthenticatedTracker(
       );
 
     }
+
+    window.dispatchEvent(new CustomEvent("ba-labs-organization-ready"));
 
 
     authStatus.textContent =
@@ -1090,22 +1064,16 @@ async function initializeAuthenticatedTracker(
       if (initRevision !== authStateRevision) return;
       saveMeasurementButton.disabled = false;
       saveObservationButton.disabled = false;
-      try {
-        await loadRecentMeasurements();
-        if (initRevision !== authStateRevision) return;
-      }
-      catch (historyError) {
-        if (initRevision !== authStateRevision) return;
+      const [measurementHistoryResult, observationHistoryResult] = await loadWorkspaceHistories();
+      if (initRevision !== authStateRevision) return;
+      if (measurementHistoryResult.status === "rejected") {
+        const historyError = measurementHistoryResult.reason;
         console.error("Historique des mesures indisponible :", historyError);
         initializationWarnings.push("historique des mesures");
         measurementHistory.textContent = "Impossible de charger l’historique des mesures. L’enregistrement reste disponible.";
       }
-      try {
-        await loadRecentObservations();
-        if (initRevision !== authStateRevision) return;
-      }
-      catch (observationHistoryError) {
-        if (initRevision !== authStateRevision) return;
+      if (observationHistoryResult.status === "rejected") {
+        const observationHistoryError = observationHistoryResult.reason;
         console.error("Historique des observations indisponible :", observationHistoryError);
         initializationWarnings.push("historique des observations");
         observationHistory.textContent = "Impossible de charger l’historique des observations. L’enregistrement reste disponible.";
@@ -2175,16 +2143,11 @@ async function createCulture() {
 
 
     if (error) {
-      const message = String(error.message || "");
-      if (message.includes("parent_material_domain_unclassified")) {
-        throw new Error(
-          "Le matériel parent n’a pas encore de domaine biologique vérifié. Un propriétaire ou administrateur doit d’abord le classer dans le panneau « Classification des archives »."
-        );
-      }
-      if (message.includes("organization_write_access_denied")) {
-        throw new Error("Votre rôle ne permet pas de créer une culture dans cette organisation.");
-      }
-      throw new Error(message || "La création de la culture a échoué.");
+
+      throw new Error(
+        error.message
+      );
+
     }
 
 
@@ -2380,9 +2343,9 @@ async function createCulture() {
    CULTURES DISPONIBLES POUR LES BATCHS
    ============================================================ */
 
-async function loadOrganizationRowsInPages(tableName, columns, errorLabel, pageSize = 250) {
+async function loadOrganizationRowsInPages(tableName, columns, errorLabel, isCurrent = () => true, pageSize = 250) {
   const requestedOrganizationId = organizationId;
-  if (!requestedOrganizationId) return [];
+  if (!requestedOrganizationId || !isCurrent()) return [];
   const rows = [];
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabaseClient
@@ -2393,7 +2356,7 @@ async function loadOrganizationRowsInPages(tableName, columns, errorLabel, pageS
       .order("id", { ascending: false })
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error(`${errorLabel} : ${error.message}`);
-    if (requestedOrganizationId !== organizationId) return [];
+    if (requestedOrganizationId !== organizationId || !isCurrent()) return [];
     const page = data || [];
     rows.push(...page);
     if (page.length < pageSize) break;
@@ -2413,17 +2376,17 @@ async function loadCultureOptions() {
   }
 
   const requestedDomain = document.body.dataset.domain;
-  const requestedOrganizationId = organizationId;
   const data = await loadOrganizationRowsInPages(
     "cultures",
     "id, code, culture_type, material_id, started_at, metadata",
-    "Chargement des cultures impossible"
+    "Chargement des cultures impossible",
+    () => isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) &&
+      requestedDomain === document.body.dataset.domain
   );
 
   // A slower response from a workspace we already left must not replace
   // the current workspace's culture registry.
   if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-      requestedOrganizationId !== organizationId ||
       requestedDomain !== document.body.dataset.domain) return;
 
   const activeDomain = requestedDomain;
@@ -2439,57 +2402,13 @@ async function loadCultureOptions() {
   renderStatisticsFilters();
   updateOverview();
 
-  batchCultureSelect.innerHTML =
-    "";
-
-
-  const defaultOption =
-    document.createElement(
-      "option"
-    );
-
-
-  defaultOption.value =
-    "";
-
-
-  defaultOption.textContent =
-    cultureOptions.length
-      ? "Sélectionner une culture..."
-      : "Aucune culture disponible";
-
-
-  batchCultureSelect.appendChild(
-    defaultOption
+  replaceSelectOptions(
+    batchCultureSelect,
+    cultureOptions,
+    cultureOptions.length ? "Sélectionner une culture..." : "Aucune culture disponible",
+    culture => culture.id,
+    culture => `${culture.code} — ${culture.culture_type || "culture"}`
   );
-
-
-  for (
-    const culture of cultureOptions
-  ) {
-
-    const option =
-      document.createElement(
-        "option"
-      );
-
-
-    option.value =
-      culture.id;
-
-
-    option.textContent =
-      `${culture.code} — ${
-        culture.culture_type ||
-        "culture"
-      }`;
-
-
-    batchCultureSelect.appendChild(
-      option
-    );
-
-  }
 
 }
 
@@ -2497,6 +2416,13 @@ async function loadCultureOptions() {
 /* ============================================================
    BATCHS EXISTANTS
    ============================================================ */
+
+async function refreshBatchViews(batchId, revision = authStateRevision, expectedOrganizationId = organizationId) {
+  if (!batchId || !isCurrentWorkspaceRevision(revision, expectedOrganizationId)) return;
+  await Promise.all([loadLatestBatches(), loadBatch(batchId)]);
+  return isCurrentWorkspaceRevision(revision, expectedOrganizationId);
+}
+
 
 async function loadLatestBatches() {
 
@@ -2509,17 +2435,17 @@ async function loadLatestBatches() {
   }
 
   const requestedDomain = document.body.dataset.domain;
-  const requestedOrganizationId = organizationId;
   const requestedCultures = cultureOptions.slice();
   const data = await loadOrganizationRowsInPages(
     "batches",
     "id, batch_code, name, batch_type, status, current_stage, culture_id, environment_id, material_id, planned_at, quantity_planned, quantity_actual, quantity_unit_code, created_at",
-    "Chargement des batchs impossible"
+    "Chargement des batchs impossible",
+    () => isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) &&
+      requestedDomain === document.body.dataset.domain
   );
 
   // Discard late responses after a workspace or organization change.
   if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-      requestedOrganizationId !== organizationId ||
       requestedDomain !== document.body.dataset.domain) return;
 
   // A batch belongs to the workspace of its source culture. The schema
@@ -2567,6 +2493,15 @@ async function fetchAllComparisonPages(queryBuilder, pageSize = 1000) {
   }
 }
 
+function fetchComparisonRows(table, columns, organizationId, relation, ids, timestamp) {
+  if (!ids.length) return Promise.resolve({ data: [], error: null });
+  return fetchAllComparisonPages(
+    supabaseClient.from(table).select(columns)
+      .eq("organization_id", organizationId).in(relation, ids)
+      .order(timestamp, { ascending: false }).order("id", { ascending: true })
+  );
+}
+
 async function compareSelectedBatches() {
   const operationRevision = authStateRevision;
   const operationOrganizationId = organizationId;
@@ -2577,13 +2512,13 @@ async function compareSelectedBatches() {
   if (!select || !status || !results || !button) return;
   const language = window.BALabsI18n?.language || "fr";
   const ui = ({
-    fr: { selection:"Sélectionnez entre 2 et 4 lots.", stale:"Un ou plusieurs lots ne sont plus dans la liste chargée. Actualisez la page.", loading:"Chargement des étapes et des mesures…", loaded:"Comparaison chargée.", capped:"Comparaison chargée avec une limite de 1 000 mesures récentes par lien culture/environnement ; les comptes peuvent être incomplets.", count:"n_mesures désigne le nombre de mesures, pas le nombre de répétitions biologiques indépendantes.", shared:"Les mesures d'un environnement partagé peuvent apparaître pour plusieurs lots.", repeated:n=>`Attention : ${n} lien(s) d'unité expérimentale sont partagés entre les lots sélectionnés ; ces lots ne constituent pas autant de répétitions indépendantes.`, unitMismatch:n=>`Comparabilité : ${n} variable(s) utilisent plusieurs unités dans les lots sélectionnés ; leurs valeurs restent séparées et ne doivent pas être comparées directement.`, missing:"Les données manquantes ne sont pas interprétées comme zéro.", impossible:"Impossible de comparer les lots.", culture:"Culture", environment:"Environnement", observations:n=>`${n} observation(s)`, noObservations:"Aucune observation", treatment:"traitement", replicate:"répétition", excluded:"exclue" },
-    en: { selection:"Select between 2 and 4 batches.", stale:"One or more batches are no longer in the loaded list. Refresh the page.", loading:"Loading stages and measurements…", loaded:"Comparison loaded.", capped:"Comparison loaded with a limit of 1,000 recent measurements per culture/environment link; counts may be incomplete.", count:"n_measurements is the number of measurements, not the number of independent biological replicates.", shared:"Measurements from a shared environment may appear for multiple batches.", repeated:n=>`Warning: ${n} experimental-unit link(s) are shared by the selected batches; these batches do not represent that many independent replicates.`, unitMismatch:n=>`Comparability: ${n} variable(s) use multiple units across the selected batches; values remain separated and must not be compared directly.`, missing:"Missing data is not treated as zero.", impossible:"Unable to compare batches.", culture:"Culture", environment:"Environment", observations:n=>`${n} observation(s)`, noObservations:"No observations", treatment:"treatment", replicate:"replicate", excluded:"excluded" },
-    pt: { selection:"Selecione entre 2 e 4 lotes.", stale:"Um ou mais lotes já não estão na lista carregada. Atualize a página.", loading:"A carregar etapas e medições…", loaded:"Comparação carregada.", capped:"Comparação carregada com um limite de 1.000 medições recentes por ligação cultura/ambiente; as contagens podem estar incompletas.", count:"n_medições indica o número de medições, não o número de repetições biológicas independentes.", shared:"As medições de um ambiente partilhado podem aparecer em vários lotes.", repeated:n=>`Atenção: ${n} ligação(ões) de unidade experimental são partilhadas pelos lotes selecionados; estes lotes não representam esse número de repetições independentes.`, unitMismatch:n=>`Comparabilidade: ${n} variável(is) usam várias unidades nos lotes selecionados; os valores permanecem separados e não devem ser comparados diretamente.`, missing:"Os dados em falta não são tratados como zero.", impossible:"Não foi possível comparar os lotes.", culture:"Cultura", environment:"Ambiente", observations:n=>`${n} observação(ões)`, noObservations:"Sem observações", treatment:"tratamento", replicate:"repetição", excluded:"excluída" },
-    ar: { selection:"اختر من دفعتين إلى أربع دفعات.", stale:"لم تعد دفعة واحدة أو أكثر موجودة في القائمة المحمّلة. حدّث الصفحة.", loading:"جارٍ تحميل المراحل والقياسات…", loaded:"اكتملت المقارنة.", capped:"اكتملت المقارنة مع حد أقصى قدره ١٬٠٠٠ قياس حديث لكل ارتباط بين المزرعة والبيئة؛ وقد تكون الأعداد غير مكتملة.", count:"n_measurements هو عدد القياسات وليس عدد المكررات البيولوجية المستقلة.", shared:"قد تظهر قياسات البيئة المشتركة في عدة دفعات.", repeated:n=>`تحذير: توجد ${n} روابط لوحدات تجريبية مشتركة بين الدفعات المحددة؛ ولا تمثل هذه الدفعات هذا العدد من المكررات المستقلة.`, unitMismatch:n=>`قابلية المقارنة: تستخدم ${n} متغيرات وحدات متعددة بين الدفعات المحددة؛ ستبقى القيم منفصلة ولا ينبغي مقارنتها مباشرة.`, missing:"لا تُعامل البيانات المفقودة على أنها صفر.", impossible:"تعذرت مقارنة الدفعات.", culture:"المزرعة", environment:"البيئة", observations:n=>`${n} ملاحظة`, noObservations:"لا توجد ملاحظات", treatment:"المعاملة", replicate:"مكرر", excluded:"مستبعدة" }
+    fr: { selection:"Sélectionnez entre 2 et 4 lots.", stale:"Un ou plusieurs lots ne sont plus dans la liste chargée. Actualisez la page.", loading:"Chargement des étapes et des mesures…", loaded:"Comparaison chargée.", capped:"Comparaison chargée avec une limite de 1 000 mesures récentes par lien culture/environnement ; les comptes peuvent être incomplets.", count:"n_mesures désigne le nombre de mesures, pas le nombre de répétitions biologiques indépendantes.", shared:"Les mesures d'un environnement partagé peuvent apparaître pour plusieurs lots.", sharedCulture:n=>`Attention : ${n} culture(s) sont liées à plusieurs lots ; leurs mesures de culture sont répétées dans chaque ligne concernée.`, repeated:n=>`Attention : ${n} lien(s) d'unité expérimentale sont partagés entre les lots sélectionnés ; ces lots ne constituent pas autant de répétitions indépendantes.`, unitMismatch:n=>`Comparabilité : ${n} variable(s) utilisent plusieurs unités dans les lots sélectionnés ; leurs valeurs restent séparées et ne doivent pas être comparées directement.`, missing:"Les données manquantes ne sont pas interprétées comme zéro.", impossible:"Impossible de comparer les lots.", culture:"Culture", environment:"Environnement", observations:n=>`${n} observation(s)`, noObservations:"Aucune observation", treatment:"traitement", replicate:"répétition", excluded:"exclue" },
+    en: { selection:"Select between 2 and 4 batches.", stale:"One or more batches are no longer in the loaded list. Refresh the page.", loading:"Loading stages and measurements…", loaded:"Comparison loaded.", capped:"Comparison loaded with a limit of 1,000 recent measurements per culture/environment link; counts may be incomplete.", count:"n_measurements is the number of measurements, not the number of independent biological replicates.", shared:"Measurements from a shared environment may appear for multiple batches.", sharedCulture:n=>`Warning: ${n} culture(s) are linked to multiple batches; their culture measurements are repeated in each affected row.`, repeated:n=>`Warning: ${n} experimental-unit link(s) are shared by the selected batches; these batches do not represent that many independent replicates.`, unitMismatch:n=>`Comparability: ${n} variable(s) use multiple units across the selected batches; values remain separated and must not be compared directly.`, missing:"Missing data is not treated as zero.", impossible:"Unable to compare batches.", culture:"Culture", environment:"Environment", observations:n=>`${n} observation(s)`, noObservations:"No observations", treatment:"treatment", replicate:"replicate", excluded:"excluded" },
+    pt: { selection:"Selecione entre 2 e 4 lotes.", stale:"Um ou mais lotes já não estão na lista carregada. Atualize a página.", loading:"A carregar etapas e medições…", loaded:"Comparação carregada.", capped:"Comparação carregada com um limite de 1.000 medições recentes por ligação cultura/ambiente; as contagens podem estar incompletas.", count:"n_medições indica o número de medições, não o número de repetições biológicas independentes.", shared:"As medições de um ambiente partilhado podem aparecer em vários lotes.", sharedCulture:n=>`Atenção: ${n} cultura(s) estão ligadas a vários lotes; as suas medições são repetidas em cada linha afetada.`, repeated:n=>`Atenção: ${n} ligação(ões) de unidade experimental são partilhadas pelos lotes selecionados; estes lotes não representam esse número de repetições independentes.`, unitMismatch:n=>`Comparabilidade: ${n} variável(is) usam várias unidades nos lotes selecionados; os valores permanecem separados e não devem ser comparados diretamente.`, missing:"Os dados em falta não são tratados como zero.", impossible:"Não foi possível comparar os lotes.", culture:"Cultura", environment:"Ambiente", observations:n=>`${n} observação(ões)`, noObservations:"Sem observações", treatment:"tratamento", replicate:"repetição", excluded:"excluída" },
+    ar: { selection:"اختر من دفعتين إلى أربع دفعات.", stale:"لم تعد دفعة واحدة أو أكثر موجودة في القائمة المحمّلة. حدّث الصفحة.", loading:"جارٍ تحميل المراحل والقياسات…", loaded:"اكتملت المقارنة.", capped:"اكتملت المقارنة مع حد أقصى قدره ١٬٠٠٠ قياس حديث لكل ارتباط بين المزرعة والبيئة؛ وقد تكون الأعداد غير مكتملة.", count:"n_measurements هو عدد القياسات وليس عدد المكررات البيولوجية المستقلة.", shared:"قد تظهر قياسات البيئة المشتركة في عدة دفعات.", sharedCulture:n=>`تحذير: ترتبط ${n} مزرعة بعدة دفعات؛ وتتكرر قياساتها في كل صف معني.`, repeated:n=>`تحذير: توجد ${n} روابط لوحدات تجريبية مشتركة بين الدفعات المحددة؛ ولا تمثل هذه الدفعات هذا العدد من المكررات المستقلة.`, unitMismatch:n=>`قابلية المقارنة: تستخدم ${n} متغيرات وحدات متعددة بين الدفعات المحددة؛ ستبقى القيم منفصلة ولا ينبغي مقارنتها مباشرة.`, missing:"لا تُعامل البيانات المفقودة على أنها صفر.", impossible:"تعذرت مقارنة الدفعات.", culture:"المزرعة", environment:"البيئة", observations:n=>`${n} ملاحظة`, noObservations:"لا توجد ملاحظات", treatment:"المعاملة", replicate:"مكرر", excluded:"مستبعدة" }
   })[language] || null;
   const labels = ui || ({
-    selection:"Sélectionnez entre 2 et 4 lots.", stale:"Un ou plusieurs lots ne sont plus dans la liste chargée. Actualisez la page.", loading:"Chargement des étapes et des mesures…", loaded:"Comparaison chargée.", capped:"Comparaison chargée avec une limite de 1 000 mesures récentes par lien culture/environnement ; les comptes peuvent être incomplets.", count:"n_mesures désigne le nombre de mesures, pas le nombre de répétitions biologiques indépendantes.", shared:"Les mesures d'un environnement partagé peuvent apparaître pour plusieurs lots.", repeated:n=>`Attention : ${n} lien(s) d'unité expérimentale sont partagés entre les lots sélectionnés ; ces lots ne constituent pas autant de répétitions indépendantes.`, missing:"Les données manquantes ne sont pas interprétées comme zéro.", impossible:"Impossible de comparer les lots.", culture:"Culture", environment:"Environnement", observations:n=>`${n} observation(s)`, noObservations:"Aucune observation", treatment:"traitement", replicate:"répétition", excluded:"exclue"
+    selection:"Sélectionnez entre 2 et 4 lots.", stale:"Un ou plusieurs lots ne sont plus dans la liste chargée. Actualisez la page.", loading:"Chargement des étapes et des mesures…", loaded:"Comparaison chargée.", capped:"Comparaison chargée avec une limite de 1 000 mesures récentes par lien culture/environnement ; les comptes peuvent être incomplets.", count:"n_mesures désigne le nombre de mesures, pas le nombre de répétitions biologiques indépendantes.", shared:"Les mesures d'un environnement partagé peuvent apparaître pour plusieurs lots.", sharedCulture:n=>`Attention : ${n} culture(s) sont liées à plusieurs lots ; leurs mesures de culture sont répétées dans chaque ligne concernée.`, repeated:n=>`Attention : ${n} lien(s) d'unité expérimentale sont partagés entre les lots sélectionnés ; ces lots ne constituent pas autant de répétitions indépendantes.`, missing:"Les données manquantes ne sont pas interprétées comme zéro.", impossible:"Impossible de comparer les lots.", culture:"Culture", environment:"Environnement", observations:n=>`${n} observation(s)`, noObservations:"Aucune observation", treatment:"traitement", replicate:"répétition", excluded:"exclue"
   });
   const ids = [...select.selectedOptions].map(option => option.value);
   if (ids.length < 2 || ids.length > 4) {
@@ -2603,21 +2538,19 @@ async function compareSelectedBatches() {
     const cultureIds = [...new Set(batches.map(batch => batch.culture_id).filter(Boolean))];
     const environmentIds = [...new Set(batches.map(batch => batch.environment_id).filter(Boolean))];
     const [stageResult, cultureMeasurementResult, environmentMeasurementResult, cultureContextResult] = await Promise.all([
-      supabaseClient.from("batch_stages")
-        .select("batch_id,stage_code,status,sequence_no,started_at,completed_at")
-        .eq("organization_id", operationOrganizationId).in("batch_id", ids),
-      cultureIds.length
-        ? fetchAllComparisonPages(supabaseClient.from("measurements")
-            .select("id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason")
-            .eq("organization_id", operationOrganizationId).in("culture_id", cultureIds)
-            .order("measured_at", { ascending: false }).order("id", { ascending: true }))
-        : Promise.resolve({data:[],error:null}),
-      environmentIds.length
-        ? fetchAllComparisonPages(supabaseClient.from("measurements")
-            .select("id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason")
-            .eq("organization_id", operationOrganizationId).in("environment_id", environmentIds)
-            .order("measured_at", { ascending: false }).order("id", { ascending: true }))
-        : Promise.resolve({data:[],error:null}),
+      fetchAllComparisonPages(
+        supabaseClient.from("batch_stages")
+          .select("batch_id,stage_code,status,sequence_no,started_at,completed_at")
+          .eq("organization_id", operationOrganizationId).in("batch_id", ids)
+          .order("batch_id", { ascending: true })
+          .order("sequence_no", { ascending: true })
+      ),
+      fetchComparisonRows("measurements",
+        "id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason",
+        operationOrganizationId, "culture_id", cultureIds, "measured_at"),
+      fetchComparisonRows("measurements",
+        "id,culture_id,environment_id,variable_code,raw_value,raw_unit_code,normalized_value,normalized_unit_code,measured_at,quality_state,exclusion_reason",
+        operationOrganizationId, "environment_id", environmentIds, "measured_at"),
       cultureIds.length
         ? supabaseClient.from("cultures")
             .select("id,experiment_id,experimental_unit_id")
@@ -2631,13 +2564,11 @@ async function compareSelectedBatches() {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     const cultureContexts = cultureContextResult.data || [];
     const unitIds = [...new Set(cultureContexts.map(row => row.experimental_unit_id).filter(Boolean))];
-    const [unitResult] = await Promise.all([
-      unitIds.length
-        ? supabaseClient.from("experimental_units")
-            .select("id,experiment_id,unit_code,replicate_no,treatment_code")
-            .eq("organization_id", operationOrganizationId).in("id", unitIds)
-        : Promise.resolve({data:[],error:null})
-    ]);
+    const unitResult = unitIds.length
+      ? await supabaseClient.from("experimental_units")
+          .select("id,experiment_id,unit_code,replicate_no,treatment_code")
+          .eq("organization_id", operationOrganizationId).in("id", unitIds)
+      : { data: [], error: null };
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     if (unitResult.error) throw new Error("Chargement des unités expérimentales impossible : " + unitResult.error.message);
     const units = unitResult.data || [];
@@ -2662,20 +2593,14 @@ async function compareSelectedBatches() {
         unit: unit ? [unit.unit_code, unit.treatment_code ? `${labels.treatment} ${unit.treatment_code}` : null, unit.replicate_no != null ? `${labels.replicate} ${unit.replicate_no}` : null].filter(Boolean).join(" · ") : (language === "en" ? "Not specified" : language === "pt" ? "Não indicado" : language === "ar" ? "غير محدد" : "Non renseignée"), experimentalUnitId: unit?.id || null
       }];
     }));
-    const observationCultureResult = cultureIds.length
-      ? await fetchAllComparisonPages(supabaseClient.from("observations")
-          .select("id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state")
-          .eq("organization_id", operationOrganizationId).in("culture_id", cultureIds)
-          .order("observed_at", { ascending: false }).order("id", { ascending: true }))
-      : {data:[],error:null};
+    const observationCultureResult = await fetchComparisonRows("observations",
+      "id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state",
+      operationOrganizationId, "culture_id", cultureIds, "observed_at");
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     if (observationCultureResult.error) throw new Error("Chargement des observations de culture impossible : " + observationCultureResult.error.message);
-    const observationUnitResult = unitIds.length
-      ? await fetchAllComparisonPages(supabaseClient.from("observations")
-          .select("id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state")
-          .eq("organization_id", operationOrganizationId).in("experimental_unit_id", unitIds)
-          .order("observed_at", { ascending: false }).order("id", { ascending: true }))
-      : {data:[],error:null};
+    const observationUnitResult = await fetchComparisonRows("observations",
+      "id,culture_id,experimental_unit_id,variable_code,value_text,observed_at,quality_state",
+      operationOrganizationId, "experimental_unit_id", unitIds, "observed_at");
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     if (observationUnitResult.error) throw new Error("Chargement des observations expérimentales impossible : " + observationUnitResult.error.message);
     const observationMap = new Map();
@@ -2683,6 +2608,20 @@ async function compareSelectedBatches() {
       if (row.id) observationMap.set(row.id, row);
     });
     const observations = [...observationMap.values()];
+    // Sort once after deduplication: valid timestamps first, newest first.
+    // Invalid/missing dates stay available but cannot disrupt chronological order.
+    const observationTimestamps = new WeakMap();
+    for (const row of observations) {
+      const timestamp = row.observed_at ? Date.parse(row.observed_at) : NaN;
+      observationTimestamps.set(row, timestamp);
+    }
+    observations.sort((a, b) => {
+      const aTimestamp = observationTimestamps.get(a);
+      const bTimestamp = observationTimestamps.get(b);
+      if (!Number.isFinite(aTimestamp)) return Number.isFinite(bTimestamp) ? 1 : 0;
+      if (!Number.isFinite(bTimestamp)) return -1;
+      return bTimestamp - aTimestamp;
+    });
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     const stages = stageResult.data || [];
     const measurementMap = new Map();
@@ -2691,15 +2630,36 @@ async function compareSelectedBatches() {
     });
     const measurements = [...measurementMap.values()];
     // Unit-aware comparison: never treat values in different units as directly comparable.
+    const measurementVariableByCode = new Map(measurementVariables.map(variable => [variable.code, variable]));
+    const measurementUnitByCode = new Map(measurementUnits.map(unit => [unit.code, unit]));
+    const getComparableMeasurement = row => {
+      if (!row || row.quality_state === "excluded") return null;
+      const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";
+      const rawValue = hasNormalizedValue ? row.normalized_value : row.raw_value;
+      if (rawValue === null || rawValue === undefined || rawValue === "" || typeof rawValue === "boolean" ||
+          (typeof rawValue === "string" && !rawValue.trim())) return null;
+      const value = Number(rawValue);
+      if (!Number.isFinite(value)) return null;
+      const unitCodeValue = hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code;
+      const unitCode = typeof unitCodeValue === "string" ? unitCodeValue.trim() : "";
+      if (!unitCode) return null;
+      const variable = measurementVariableByCode.get(row.variable_code);
+      const unit = measurementUnitByCode.get(unitCode);
+      if (!variable || typeof variable.dimension !== "string" || !variable.dimension.trim() ||
+          !unit || unit.dimension !== variable.dimension) return null;
+      return {
+        variable: row.variable_code,
+        unit: unitCode,
+        quality: row.quality_state || "raw",
+        value
+      };
+    };
     const measurementUnitsByVariable = new Map();
     measurements.forEach(row => {
-      if (row.quality_state === "excluded") return;
-      const value = row.normalized_value ?? row.raw_value;
-      if (value == null || !Number.isFinite(Number(value))) return;
-      const variable = row.variable_code || "variable inconnue";
-      const unit = row.normalized_value != null ? (row.normalized_unit_code || "") : (row.raw_unit_code || "");
-      if (!measurementUnitsByVariable.has(variable)) measurementUnitsByVariable.set(variable, new Set());
-      measurementUnitsByVariable.get(variable).add(unit || "(unité non renseignée)");
+      const comparable = getComparableMeasurement(row);
+      if (!comparable) return;
+      if (!measurementUnitsByVariable.has(comparable.variable)) measurementUnitsByVariable.set(comparable.variable, new Set());
+      measurementUnitsByVariable.get(comparable.variable).add(comparable.unit);
     });
     const unitMismatchCount = [...measurementUnitsByVariable.values()].filter(units => units.size > 1).length;
     const table = document.createElement("table");
@@ -2709,13 +2669,11 @@ async function compareSelectedBatches() {
     const summarize = rows => {
       const groups = new Map();
       rows.forEach(row => {
-        if (row.quality_state === "excluded") return;
-        const value = row.normalized_value ?? row.raw_value;
-        if (value == null || !Number.isFinite(Number(value))) return;
-        const unit = row.normalized_value != null ? (row.normalized_unit_code || "") : (row.raw_unit_code || "");
-        const key = `${row.variable_code || "variable inconnue"}||${unit}||${row.quality_state || "raw"}`;
+        const comparable = getComparableMeasurement(row);
+        if (!comparable) return;
+        const key = JSON.stringify([comparable.variable, comparable.unit, comparable.quality]);
         if (!groups.has(key)) groups.set(key, []);
-        groups.get(key).push(Number(value));
+        groups.get(key).push(comparable.value);
       });
       const language = window.BALabsI18n?.language || "fr";
       const labels = {
@@ -2725,7 +2683,7 @@ async function compareSelectedBatches() {
         ar: {mean:"المتوسط",median:"الوسيط",quartiles:"الربيع الأول–الثالث",outliers:"قيم شاذة محتملة (قاعدة المدى الربيعي)",outlierCaution:"تحتاج إلى مراجعة ولا تعني أنها خاطئة تلقائيًا",range:"الحد الأدنى–الأقصى",excluded:"مستبعدة",nonNumeric:"قيم غير رقمية",empty:"لا توجد قياسات رقمية قابلة للاستخدام"}
       }[language] || {mean:"moyenne",median:"médiane",quartiles:"Q1–Q3",outliers:"valeurs atypiques (règle IQR)",outlierCaution:"à examiner, pas automatiquement erronées",range:"min–max",excluded:"exclues",nonNumeric:"valeurs non numériques",empty:"Aucune mesure numérique exploitable"};
       const summaries = [...groups.entries()].map(([key, values]) => {
-        const [variable, unit, quality] = key.split("||");
+        const [variable, unit, quality] = JSON.parse(key);
         const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
         let min = Infinity;
         let max = -Infinity;
@@ -2752,13 +2710,11 @@ async function compareSelectedBatches() {
         return `${variable}${unit ? " (" + unit + ")" : ""}: ${labels.mean} ${fmt(mean)}, ${labels.median} ${fmt(median)}, ${labels.quartiles} ${fmt(q1)}–${fmt(q3)}, ${labels.range} ${fmt(min)}–${fmt(max)}${outlierSummary}, n_mesures=${values.length} [${quality}]`;
       });
       const excluded = rows.filter(row => row.quality_state === "excluded").length;
-      const nonNumeric = rows.filter(row => {
-        if (row.quality_state === "excluded") return false;
-        const value = row.normalized_value ?? row.raw_value;
-        return value == null || !Number.isFinite(Number(value));
-      }).length;
+      const nonComparable = rows.filter(row =>
+        row.quality_state !== "excluded" && !getComparableMeasurement(row)
+      ).length;
       if (excluded) summaries.push(`${labels.excluded}: ${excluded}`);
-      if (nonNumeric) summaries.push(`${labels.nonNumeric}: ${nonNumeric}`);
+      if (nonComparable) summaries.push(`${labels.nonNumeric}: ${nonComparable}`);
       return summaries.length ? summaries.join("; ") : labels.empty;
     };
     batches.forEach(batch => {
@@ -2769,19 +2725,21 @@ async function compareSelectedBatches() {
       const linked = new Map([...cultureLinked, ...environmentLinked].map(row => [row.id, row]));
       const linkedRows = [...linked.values()];
       const context = batch.culture_id ? contextsByCultureId.get(batch.culture_id) : null;
+      // observations is already globally ordered; filtering preserves that order.
       const batchObservations = observations.filter(row =>
         (batch.culture_id && row.culture_id === batch.culture_id) ||
         (context?.experimentalUnitId && row.experimental_unit_id === context.experimentalUnitId)
-      ).sort((a, b) => new Date(b.observed_at) - new Date(a.observed_at));
+      );
       const observationSummary = batchObservations.length
         ? labels.observations(batchObservations.length) + " : " + batchObservations.slice(0, 3).map(row =>
             row.variable_code + " — " + row.value_text + (row.quality_state === "excluded" ? " [" + labels.excluded + "]" : "")
           ).join(" ; ") + (batchObservations.length > 3 ? " ; …" : "")
         : labels.noObservations;
-      const lastDate = linkedRows.reduce((latest, row) => {
-        const date = row.measured_at ? new Date(row.measured_at) : null;
-        return date && (!latest || date > latest) ? date : latest;
-      }, null);
+      const latestMeasurementTimestamp = linkedRows.reduce((latest, row) => {
+        const timestamp = row.measured_at ? Date.parse(row.measured_at) : NaN;
+        return Number.isFinite(timestamp) && (!Number.isFinite(latest) || timestamp > latest) ? timestamp : latest;
+      }, NaN);
+      const lastDate = Number.isFinite(latestMeasurementTimestamp) ? new Date(latestMeasurementTimestamp) : null;
       const values = [
         `${batch.batch_code || "—"} — ${batch.name || "Sans nom"}`,
         batch.batch_type || "—",
@@ -2803,6 +2761,8 @@ async function compareSelectedBatches() {
     });
     table.appendChild(tbody);
     results.appendChild(table);
+    const selectedCultureIds = batches.map(batch => batch.culture_id).filter(Boolean);
+    const sharedCultureCount = selectedCultureIds.length - new Set(selectedCultureIds).size;
     const selectedUnitIds = batches
       .map(batch => batch.culture_id ? contextsByCultureId.get(batch.culture_id)?.experimentalUnitId : null)
       .filter(Boolean);
@@ -2811,6 +2771,7 @@ async function compareSelectedBatches() {
       labels.loaded,
       labels.count,
       labels.shared,
+      sharedCultureCount > 0 ? labels.sharedCulture(sharedCultureCount) : "",
       repeatedUnitCount > 0 ? labels.repeated(repeatedUnitCount) : "",
       unitMismatchCount > 0 ? labels.unitMismatch(unitMismatchCount) : "",
       labels.missing
@@ -3006,11 +2967,10 @@ async function loadBatch(
 
 
 
-  const {
-    data: stages,
-    error: stagesError
-  } =
-    await supabaseClient
+  // Les trois lectures sont indépendantes après validation du lot.
+  // Le journal reste facultatif : son échec ne bloque ni les étapes ni le QC.
+  const [stagesResult, qcResult, batchEventsResult] = await Promise.all([
+    supabaseClient
       .from("batch_stages")
       .select(`
         id,
@@ -3024,37 +2984,10 @@ async function loadBatch(
         notes,
         metadata
       `)
-      .eq(
-        "organization_id",
-        loadOrganizationId
-      )
-      .eq(
-        "batch_id",
-        batchId
-      )
-      .order(
-        "sequence_no"
-      );
-
-  if (requestId !== batchDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-
-  if (stagesError) {
-
-    showMessage(
-      `Chargement des étapes impossible : ${stagesError.message}`,
-      "error"
-    );
-
-    return;
-
-  }
-
-
-  const {
-    data: qcChecks,
-    error: qcError
-  } =
-    await supabaseClient
+      .eq("organization_id", loadOrganizationId)
+      .eq("batch_id", batchId)
+      .order("sequence_no"),
+    supabaseClient
       .from("batch_qc_checks")
       .select(`
         id,
@@ -3069,50 +3002,36 @@ async function loadBatch(
         checked_at,
         checked_by
       `)
-      .eq(
-        "organization_id",
-        loadOrganizationId
-      )
-      .eq(
-        "batch_id",
-        batchId
-      )
-      .order(
-        "check_code"
-      );
-
-  if (requestId !== batchDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-
-  if (qcError) {
-
-    showMessage(
-      `Chargement du QC impossible : ${qcError.message}`,
-      "error"
-    );
-
-    return;
-
-  }
-
-  // Le journal est en lecture seule : il réutilise les événements déjà reliés au lot.
-  // Une indisponibilité du journal ne doit pas empêcher l'accès aux étapes ou au QC.
-  let batchEventsData = [];
-  let batchEventsError = null;
-  try {
-    const batchEventsResult = await supabaseClient
-      .from("events")
-      .select("id,event_type,occurred_at,payload,location_id,environment_id")
       .eq("organization_id", loadOrganizationId)
       .eq("batch_id", batchId)
-      .order("occurred_at", { ascending: false })
-      .limit(50);
-    batchEventsData = batchEventsResult.data || [];
-    batchEventsError = batchEventsResult.error;
-  } catch (error) {
-    batchEventsError = error;
-  }
+      .order("check_code"),
+    fetchAllComparisonPages(
+      supabaseClient
+        .from("events")
+        .select("id,event_type,occurred_at,payload,location_id,environment_id")
+        .eq("organization_id", loadOrganizationId)
+        .eq("batch_id", batchId)
+        .order("occurred_at", { ascending: false })
+        .order("id", { ascending: true })
+    ).then(result => result, error => ({ data: null, error }))
+  ]);
 
   if (requestId !== batchDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
+
+  const { data: stages, error: stagesError } = stagesResult;
+  if (stagesError) {
+    showMessage(`Chargement des étapes impossible : ${stagesError.message}`, "error");
+    return;
+  }
+
+  const { data: qcChecks, error: qcError } = qcResult;
+  if (qcError) {
+    showMessage(`Chargement du QC impossible : ${qcError.message}`, "error");
+    return;
+  }
+
+  const batchEventsData = batchEventsResult.data || [];
+  const batchEventsError = batchEventsResult.error;
 
   selectedBatch = batch;
 
@@ -3193,6 +3112,8 @@ async function recordBatchHarvest() {
     showMessage("La récolte ne peut être enregistrée que pendant l’étape Récolte d’un lot ouvert.", "error");
     return;
   }
+  const batch = selectedBatch;
+  const batchId = batch.id;
   const quantityText = harvestQuantityInput.value.trim();
   const quantity = Number(quantityText);
   const unitCode = harvestUnitInput.value.trim();
@@ -3211,17 +3132,17 @@ async function recordBatchHarvest() {
     if (unitError) throw new Error("Vérification de l’unité impossible : " + unitError.message);
     if (!unit) throw new Error("Code d’unité inconnu. Utilisez un code déjà présent dans le référentiel des unités.");
     // events requires exactly one biological/material/sample/unit anchor in addition to batch_id.
-    const eventAnchor = selectedBatch.culture_id
-      ? { culture_id: selectedBatch.culture_id }
-      : selectedBatch.material_id
-        ? { material_id: selectedBatch.material_id }
+    const eventAnchor = batch.culture_id
+      ? { culture_id: batch.culture_id }
+      : batch.material_id
+        ? { material_id: batch.material_id }
         : null;
     if (!eventAnchor) {
       throw new Error("Ce lot doit être lié à une culture ou à un matériau pour enregistrer une récolte dans le journal biologique.");
     }
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
     const { data: eventId, error } = await supabaseClient.rpc("record_batch_harvest", {
-      p_batch_id: selectedBatch.id,
+      p_batch_id: batchId,
       p_quantity: quantity,
       p_unit_code: unit.code,
       p_note: note || null
@@ -3232,8 +3153,7 @@ async function recordBatchHarvest() {
     harvestQuantityInput.value = "";
     harvestNoteInput.value = "";
     showMessage("Récolte enregistrée dans la chronologie du lot.", "success");
-    await loadBatch(selectedBatch.id);
-    await loadLatestBatches();
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     console.error("Enregistrement récolte :", error);
@@ -4369,18 +4289,10 @@ async function createBatch() {
     );
 
 
-    await loadLatestBatches();
-
-
-    if (
-      createdBatch &&
-      createdBatch.id
-    ) {
-
-      await loadBatch(
-        createdBatch.id
-      );
-
+    if (createdBatch?.id) {
+      await refreshBatchViews(createdBatch.id, operationRevision, operationOrganizationId);
+    } else {
+      await loadLatestBatches();
     }
 
   }
@@ -4479,6 +4391,7 @@ async function advanceBatch() {
   }
 
 
+  const batchId = selectedBatchId;
   const expectedStage =
     selectedBatch.current_stage;
 
@@ -4518,7 +4431,7 @@ async function advanceBatch() {
         {
 
           p_batch_id:
-            selectedBatchId,
+            batchId,
 
           p_expected_stage:
             expectedStage
@@ -4554,11 +4467,7 @@ async function advanceBatch() {
     );
 
 
-    await loadLatestBatches();
-
-    await loadBatch(
-      selectedBatchId
-    );
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
 
   }
 
@@ -4616,6 +4525,8 @@ async function releaseBatch() {
     "Vérification QC...";
 
 
+  const batchId = selectedBatchId;
+
   try {
 
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
@@ -4628,7 +4539,7 @@ async function releaseBatch() {
         {
 
           p_batch_id:
-            selectedBatchId
+            batchId
 
         }
       );
@@ -4655,11 +4566,7 @@ async function releaseBatch() {
     );
 
 
-    await loadLatestBatches();
-
-    await loadBatch(
-      selectedBatchId
-    );
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
 
   }
 
@@ -4730,16 +4637,10 @@ reloadBatchButton.addEventListener(
 
     try {
 
-      await loadLatestBatches();
-
-      if (
-        selectedBatchId
-      ) {
-
-        await loadBatch(
-          selectedBatchId
-        );
-
+      if (selectedBatchId) {
+        await refreshBatchViews(selectedBatchId);
+      } else {
+        await loadLatestBatches();
       }
 
     }
@@ -4795,14 +4696,7 @@ supabaseClient.auth.onAuthStateChange(
     // Hide and invalidate the old tenant immediately on login/logout transitions.
     if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
       clearAuthenticatedWorkspaceState();
-      hideElement(trackerCard);
-      hideElement(batchCard);
-      hideElement(document.getElementById("plantCard"));
-      hideElement(measurementCard);
-      hideElement(document.getElementById("statisticsCard"));
-      hideElement(document.getElementById("overviewCard"));
-      hideElement(resultCard);
-      hideElement(signOutButton);
+      hideAuthenticatedWorkspace();
       authStatus.textContent = "Vérification de la session…";
     }
 
@@ -4872,6 +4766,7 @@ async function loadQuantityUnitOptions() {
     if (error) throw error;
 
     quantityUnitOptions = data || [];
+    quantityUnitOptionsLoaded = true;
     for (const select of selects) {
       for (const unit of quantityUnitOptions) {
         const option = document.createElement("option");
@@ -4896,6 +4791,7 @@ async function loadQuantityUnitOptions() {
     console.error("Référentiel des unités indisponible :", error);
     initializationWarnings.push("unités");
     quantityUnitOptions = [];
+    quantityUnitOptionsLoaded = false;
     for (const select of selects) {
       select.disabled = true;
       if (select.options[0]) select.options[0].textContent = "Unités indisponibles";
@@ -4917,34 +4813,26 @@ function renderMovementEnvironmentOptions() {
       ? !environment.location_id || environment.location_id === locationId
       : !environment.location_id
   );
-  moveBatchEnvironmentInput.replaceChildren();
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "Aucun environnement";
-  moveBatchEnvironmentInput.appendChild(placeholder);
-  for (const environment of available) {
-    const option = document.createElement("option");
-    option.value = environment.id;
-    option.textContent = environment.name;
-    moveBatchEnvironmentInput.appendChild(option);
-  }
+  replaceSelectOptions(
+    moveBatchEnvironmentInput,
+    available,
+    "Aucun environnement",
+    environment => environment.id,
+    environment => environment.name
+  );
   moveBatchEnvironmentInput.value = available.some(environment => environment.id === current) ? current : "";
   moveBatchEnvironmentInput.disabled = available.length === 0 || !selectedBatch;
 }
 
 function prepareMovementControls(batch) {
   if (!moveBatchLocationInput || !moveBatchEnvironmentInput || !moveBatchButton || !moveBatchStatus) return;
-  moveBatchLocationInput.replaceChildren();
-  const noLocation = document.createElement("option");
-  noLocation.value = "";
-  noLocation.textContent = "Aucun emplacement";
-  moveBatchLocationInput.appendChild(noLocation);
-  for (const location of batchLocationOptions) {
-    const option = document.createElement("option");
-    option.value = location.id;
-    option.textContent = location.name || location.code || location.id;
-    moveBatchLocationInput.appendChild(option);
-  }
+  replaceSelectOptions(
+    moveBatchLocationInput,
+    batchLocationOptions,
+    "Aucun emplacement",
+    location => location.id,
+    location => location.name || location.code || location.id
+  );
   moveBatchLocationInput.value = batch?.location_id || "";
   renderMovementEnvironmentOptions();
   moveBatchEnvironmentInput.value = batch?.environment_id || "";
@@ -4974,6 +4862,7 @@ async function moveSelectedBatch() {
     showMessage("Un lot clôturé ne peut pas être déplacé depuis ce formulaire.", "error");
     return;
   }
+  const batchId = selectedBatchId;
   const locationId = moveBatchLocationInput?.value || null;
   const environmentId = moveBatchEnvironmentInput?.value || null;
   const note = moveBatchNoteInput?.value.trim() || null;
@@ -4989,7 +4878,7 @@ async function moveSelectedBatch() {
   try {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
     const { data, error } = await supabaseClient.rpc("move_batch_to_location", {
-      p_batch_id: selectedBatchId,
+      p_batch_id: batchId,
       p_location_id: locationId,
       p_environment_id: environmentId,
       p_note: note
@@ -4998,8 +4887,7 @@ async function moveSelectedBatch() {
     if (error) throw error;
     if (!data?.event_id) throw new Error("La RPC n’a pas confirmé la création de l’événement de déplacement.");
     if (moveBatchNoteInput) moveBatchNoteInput.value = "";
-    await loadLatestBatches();
-    await loadBatch(selectedBatchId);
+    await refreshBatchViews(batchId, operationRevision, operationOrganizationId);
     showMessage("Déplacement enregistré dans la chronologie du lot.", "success");
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
@@ -5021,17 +4909,13 @@ function renderBatchEnvironmentOptions() {
       ? !environment.location_id || environment.location_id === selectedLocationId
       : !environment.location_id
   );
-  batchEnvironmentInput.replaceChildren();
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = "Aucun environnement";
-  batchEnvironmentInput.appendChild(placeholder);
-  for (const environment of available) {
-    const option = document.createElement("option");
-    option.value = environment.id;
-    option.textContent = environment.name;
-    batchEnvironmentInput.appendChild(option);
-  }
+  replaceSelectOptions(
+    batchEnvironmentInput,
+    available,
+    "Aucun environnement",
+    environment => environment.id,
+    environment => environment.name
+  );
   batchEnvironmentInput.disabled = available.length === 0;
 }
 
@@ -5052,17 +4936,13 @@ async function loadBatchPlaceOptions() {
     if (environmentsError) throw environmentsError;
     batchLocationOptions = locations || [];
     batchEnvironmentOptions = environments || [];
-    batchLocationInput.replaceChildren();
-    const placeholder = document.createElement("option");
-    placeholder.value = "";
-    placeholder.textContent = "Aucun emplacement";
-    batchLocationInput.appendChild(placeholder);
-    for (const location of batchLocationOptions) {
-      const option = document.createElement("option");
-      option.value = location.id;
-      option.textContent = location.code ? location.name + " (" + location.code + ")" : location.name;
-      batchLocationInput.appendChild(option);
-    }
+    replaceSelectOptions(
+      batchLocationInput,
+      batchLocationOptions,
+      "Aucun emplacement",
+      location => location.id,
+      location => location.code ? location.name + " (" + location.code + ")" : location.name
+    );
     batchLocationInput.disabled = batchLocationOptions.length === 0;
     renderBatchEnvironmentOptions();
   } catch (error) {
@@ -5087,18 +4967,38 @@ moveBatchButton?.addEventListener("click", moveSelectedBatch);
    MESURES EXPERIMENTALES — MODELE GENERIQUE
    ============================================================ */
 
+function replaceSelectOptions(select, items, placeholderText, getValue, getLabel) {
+  select.replaceChildren(
+    new Option(placeholderText, ""),
+    ...items.map(item => new Option(getLabel(item), getValue(item)))
+  );
+}
+
 async function loadMeasurementReferences() {
   const loadRevision = authStateRevision;
+  const loadDomain = document.body.dataset.domain || "mycology";
+  const isCurrent = () => loadRevision === authStateRevision &&
+    loadDomain === (document.body.dataset.domain || "mycology");
+  const variableResultPromise = measurementVariablesLoaded
+    ? Promise.resolve({ data: measurementVariables, error: null })
+    : fetchAllComparisonPages(
+        supabaseClient.from("variables")
+          .select("code, label, dimension, canonical_unit_code, description")
+          .order("label", { ascending: true }).order("code", { ascending: true })
+      );
+  const unitResultPromise = quantityUnitOptionsLoaded
+    ? Promise.resolve({ data: quantityUnitOptions, error: null })
+    : fetchAllComparisonPages(
+        supabaseClient.from("units")
+          .select("code, label, dimension")
+          .order("code", { ascending: true })
+      );
   const [variableResult, unitResult] = await Promise.all([
-    supabaseClient.from("variables")
-      .select("code, label, dimension, canonical_unit_code, description")
-      .order("label"),
-    supabaseClient.from("units")
-      .select("code, label, dimension")
-      .order("code")
+    variableResultPromise,
+    unitResultPromise
   ]);
 
-  if (loadRevision !== authStateRevision) return;
+  if (!isCurrent()) return;
   if (variableResult.error) {
     throw new Error(`Chargement des paramètres de mesure impossible : ${variableResult.error.message}`);
   }
@@ -5107,41 +5007,30 @@ async function loadMeasurementReferences() {
   }
 
   measurementVariables = variableResult.data || [];
+  measurementVariablesLoaded = true;
   measurementUnits = unitResult.data || [];
 
-  const visibleVariables = workspaceMeasurementVariables(measurementVariables, document.body.dataset.domain || "mycology");
-  measurementVariableSelect.innerHTML = "";
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = visibleVariables.length
-    ? "Sélectionner un paramètre…"
-    : "Aucun paramètre adapté à cet univers";
-  measurementVariableSelect.appendChild(placeholder);
+  const visibleVariables = workspaceMeasurementVariables(measurementVariables, loadDomain);
+  replaceSelectOptions(
+    measurementVariableSelect,
+    visibleVariables,
+    visibleVariables.length ? "Sélectionner un paramètre…" : "Aucun paramètre adapté à cet univers",
+    variable => variable.code,
+    variable => `${variable.label} · ${variable.code}`
+  );
 
-  for (const variable of visibleVariables) {
-    const option = document.createElement("option");
-    option.value = variable.code;
-    option.textContent = `${variable.label} · ${variable.code}`;
-    measurementVariableSelect.appendChild(option);
-  }
-
-  observationVariableSelect.innerHTML = "";
-  const observationPlaceholder = document.createElement("option");
-  observationPlaceholder.value = "";
-  observationPlaceholder.textContent = visibleVariables.length ? "Sélectionner une catégorie…" : "Aucune catégorie adaptée à cet univers";
-  observationVariableSelect.appendChild(observationPlaceholder);
-  for (const variable of visibleVariables) {
-    const option = document.createElement("option");
-    option.value = variable.code;
-    option.textContent = `${variable.label} · ${variable.code}`;
-    observationVariableSelect.appendChild(option);
-  }
+  replaceSelectOptions(
+    observationVariableSelect,
+    visibleVariables,
+    visibleVariables.length ? "Sélectionner une catégorie…" : "Aucune catégorie adaptée à cet univers",
+    variable => variable.code,
+    variable => `${variable.label} · ${variable.code}`
+  );
 
   renderMeasurementTargets();
   updateMeasurementUnits();
   renderStatisticsFilters();
 }
-
 function renderMeasurementTargets() {
   if (!measurementTargetSelect) return;
   const previous = measurementTargetSelect.value;
@@ -5219,20 +5108,13 @@ function updateMeasurementUnits() {
     ? measurementUnits.filter(unit => unit.dimension === variable.dimension)
     : measurementUnits;
 
-  measurementUnitSelect.innerHTML = "";
-  const placeholder = document.createElement("option");
-  placeholder.value = "";
-  placeholder.textContent = candidates.length
-    ? "Sélectionner une unité…"
-    : "Aucune unité compatible";
-  measurementUnitSelect.appendChild(placeholder);
-
-  for (const unit of candidates) {
-    const option = document.createElement("option");
-    option.value = unit.code;
-    option.textContent = `${unit.label} · ${unit.code}`;
-    measurementUnitSelect.appendChild(option);
-  }
+  replaceSelectOptions(
+    measurementUnitSelect,
+    candidates,
+    candidates.length ? "Sélectionner une unité…" : "Aucune unité compatible",
+    unit => unit.code,
+    unit => `${unit.label} · ${unit.code}`
+  );
 
   if (candidates.some(unit => unit.code === previous)) {
     measurementUnitSelect.value = previous;
@@ -5244,10 +5126,10 @@ function updateMeasurementUnits() {
 function cultureWorkflowText(key) {
   const lang = window.BALabsI18n?.language || "fr";
   const messages = {
-    fr: { organization:"Organisation absente. Reconnectez-vous.", target:"Choisissez une culture ou un lot, un paramètre, une valeur numérique et une unité.", incompatible:"L’unité choisie n’est pas compatible avec la dimension du paramètre.", expired:"Votre session a expiré. Reconnectez-vous.", saving:"Enregistrement…", cultureMissing:"La culture sélectionnée n’est plus disponible.", batchMissing:"Le lot sélectionné n’est plus disponible.", eventError:"Création de l’événement de traçabilité impossible : ", invalidTarget:"Cible de mesure invalide.", measureError:"Enregistrement de la mesure impossible : ", measureSaved:"Mesure enregistrée dans Supabase avec sa provenance.", measureRefresh:"La mesure a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez « Actualiser » pour recharger les données.", measureFailed:"L’enregistrement de la mesure a échoué.", saveMeasure:"Enregistrer la mesure", observationTarget:"Choisissez une cible, une catégorie et décrivez l’observation.", observationInvalid:"Cible d’observation invalide.", observationError:"Enregistrement de l’observation impossible : ", observationSaved:"Observation enregistrée dans Supabase avec sa provenance.", observationRefresh:"L’observation a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez Actualiser pour recharger les données.", observationFailed:"L’enregistrement de l’observation a échoué.", saveObservation:"Enregistrer l’observation" },
-    en: { organization:"Organization missing. Please sign in again.", target:"Choose a culture or batch, a parameter, a numeric value, and a unit.", incompatible:"The selected unit is incompatible with the parameter dimension.", expired:"Your session has expired. Sign in again.", saving:"Saving…", cultureMissing:"The selected culture is no longer available.", batchMissing:"The selected batch is no longer available.", eventError:"Could not create the traceability event: ", invalidTarget:"Invalid measurement target.", measureError:"Could not save the measurement: ", measureSaved:"Measurement saved to Supabase with its provenance.", measureRefresh:"The measurement was saved, but its history could not be refreshed. Use Refresh to reload the data.", measureFailed:"The measurement could not be saved.", saveMeasure:"Save measurement", observationTarget:"Choose a target and category, then describe the observation.", observationInvalid:"Invalid observation target.", observationError:"Could not save the observation: ", observationSaved:"Observation saved to Supabase with its provenance.", observationRefresh:"The observation was saved, but its history could not be refreshed. Use Refresh to reload the data.", observationFailed:"The observation could not be saved.", saveObservation:"Save observation" },
-    pt: { organization:"Organização ausente. Inicie sessão novamente.", target:"Escolha uma cultura ou lote, um parâmetro, um valor numérico e uma unidade.", incompatible:"A unidade escolhida não é compatível com a dimensão do parâmetro.", expired:"A sua sessão expirou. Inicie sessão novamente.", saving:"A guardar…", cultureMissing:"A cultura selecionada já não está disponível.", batchMissing:"O lote selecionado já não está disponível.", eventError:"Não foi possível criar o evento de rastreabilidade: ", invalidTarget:"Alvo de medição inválido.", measureError:"Não foi possível guardar a medição: ", measureSaved:"Medição guardada no Supabase com a respetiva proveniência.", measureRefresh:"A medição foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", measureFailed:"Não foi possível guardar a medição.", saveMeasure:"Guardar medição", observationTarget:"Escolha um alvo e uma categoria e descreva a observação.", observationInvalid:"Alvo de observação inválido.", observationError:"Não foi possível guardar a observação: ", observationSaved:"Observação guardada no Supabase com a respetiva proveniência.", observationRefresh:"A observação foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", observationFailed:"Não foi possível guardar a observação.", saveObservation:"Guardar observação" },
-    ar: { organization:"المنظمة غير محددة. سجّل الدخول مجددًا.", target:"اختر مزرعة أو دفعة، ومعيارًا، وقيمة رقمية، ووحدة قياس.", incompatible:"وحدة القياس المختارة غير متوافقة مع بُعد المعيار.", expired:"انتهت جلستك. سجّل الدخول مجددًا.", saving:"جارٍ الحفظ…", cultureMissing:"لم تعد المزرعة المحددة متاحة.", batchMissing:"لم تعد الدفعة المحددة متاحة.", eventError:"تعذّر إنشاء حدث التتبّع: ", invalidTarget:"هدف القياس غير صالح.", measureError:"تعذّر حفظ القياس: ", measureSaved:"تم حفظ القياس في Supabase مع مصدره.", measureRefresh:"تم حفظ القياس، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", measureFailed:"تعذّر حفظ القياس.", saveMeasure:"حفظ القياس", observationTarget:"اختر هدفًا وفئة، ثم صِف الملاحظة.", observationInvalid:"هدف الملاحظة غير صالح.", observationError:"تعذّر حفظ الملاحظة: ", observationSaved:"تم حفظ الملاحظة في Supabase مع مصدرها.", observationRefresh:"تم حفظ الملاحظة، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", observationFailed:"تعذّر حفظ الملاحظة.", saveObservation:"حفظ الملاحظة" }
+    fr: { organization:"Organisation absente. Reconnectez-vous.", target:"Choisissez une culture ou un lot, un paramètre, une valeur numérique et une unité.", incompatible:"L’unité choisie n’est pas compatible avec la dimension du paramètre.", expired:"Votre session a expiré. Reconnectez-vous.", saving:"Enregistrement…", cultureMissing:"La culture sélectionnée n’est plus disponible.", batchMissing:"Le lot sélectionné n’est plus disponible.", eventError:"Création de l’événement de traçabilité impossible : ", invalidTarget:"Cible de mesure invalide.", measureError:"Enregistrement de la mesure impossible : ", measureSaved:"Mesure enregistrée dans Supabase avec sa provenance.", measureRefresh:"La mesure a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez « Actualiser » pour recharger les données.", measureFailed:"L’enregistrement de la mesure a échoué.", saveMeasure:"Enregistrer la mesure", observationTarget:"Choisissez une cible, une catégorie et décrivez l’observation.", observationInvalid:"Cible d’observation invalide.", observationError:"Enregistrement de l’observation impossible : ", observationSaved:"Observation enregistrée dans Supabase avec sa provenance.", observationRefresh:"L’observation a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez Actualiser pour recharger les données.", observationFailed:"L’enregistrement de l’observation a échoué.", saveObservation:"Enregistrer l’observation", measurementHistoryCapped:"Historique limité aux 1 000 mesures les plus récentes de l’organisation ; des mesures plus anciennes peuvent ne pas apparaître." },
+    en: { organization:"Organization missing. Please sign in again.", target:"Choose a culture or batch, a parameter, a numeric value, and a unit.", incompatible:"The selected unit is incompatible with the parameter dimension.", expired:"Your session has expired. Sign in again.", saving:"Saving…", cultureMissing:"The selected culture is no longer available.", batchMissing:"The selected batch is no longer available.", eventError:"Could not create the traceability event: ", invalidTarget:"Invalid measurement target.", measureError:"Could not save the measurement: ", measureSaved:"Measurement saved to Supabase with its provenance.", measureRefresh:"The measurement was saved, but its history could not be refreshed. Use Refresh to reload the data.", measureFailed:"The measurement could not be saved.", saveMeasure:"Save measurement", observationTarget:"Choose a target and category, then describe the observation.", observationInvalid:"Invalid observation target.", observationError:"Could not save the observation: ", observationSaved:"Observation saved to Supabase with its provenance.", observationRefresh:"The observation was saved, but its history could not be refreshed. Use Refresh to reload the data.", observationFailed:"The observation could not be saved.", saveObservation:"Save observation", measurementHistoryCapped:"History is limited to the 1,000 most recent measurements in the organization; older measurements may not be shown." },
+    pt: { organization:"Organização ausente. Inicie sessão novamente.", target:"Escolha uma cultura ou lote, um parâmetro, um valor numérico e uma unidade.", incompatible:"A unidade escolhida não é compatível com a dimensão do parâmetro.", expired:"A sua sessão expirou. Inicie sessão novamente.", saving:"A guardar…", cultureMissing:"A cultura selecionada já não está disponível.", batchMissing:"O lote selecionado já não está disponível.", eventError:"Não foi possível criar o evento de rastreabilidade: ", invalidTarget:"Alvo de medição inválido.", measureError:"Não foi possível guardar a medição: ", measureSaved:"Medição guardada no Supabase com a respetiva proveniência.", measureRefresh:"A medição foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", measureFailed:"Não foi possível guardar a medição.", saveMeasure:"Guardar medição", observationTarget:"Escolha um alvo e uma categoria e descreva a observação.", observationInvalid:"Alvo de observação inválido.", observationError:"Não foi possível guardar a observação: ", observationSaved:"Observação guardada no Supabase com a respetiva proveniência.", observationRefresh:"A observação foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", observationFailed:"Não foi possível guardar a observação.", saveObservation:"Guardar observação", measurementHistoryCapped:"O histórico está limitado às 1.000 medições mais recentes da organização; medições mais antigas podem não aparecer." },
+    ar: { organization:"المنظمة غير محددة. سجّل الدخول مجددًا.", target:"اختر مزرعة أو دفعة، ومعيارًا، وقيمة رقمية، ووحدة قياس.", incompatible:"وحدة القياس المختارة غير متوافقة مع بُعد المعيار.", expired:"انتهت جلستك. سجّل الدخول مجددًا.", saving:"جارٍ الحفظ…", cultureMissing:"لم تعد المزرعة المحددة متاحة.", batchMissing:"لم تعد الدفعة المحددة متاحة.", eventError:"تعذّر إنشاء حدث التتبّع: ", invalidTarget:"هدف القياس غير صالح.", measureError:"تعذّر حفظ القياس: ", measureSaved:"تم حفظ القياس في Supabase مع مصدره.", measureRefresh:"تم حفظ القياس، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", measureFailed:"تعذّر حفظ القياس.", saveMeasure:"حفظ القياس", observationTarget:"اختر هدفًا وفئة، ثم صِف الملاحظة.", observationInvalid:"هدف الملاحظة غير صالح.", observationError:"تعذّر حفظ الملاحظة: ", observationSaved:"تم حفظ الملاحظة في Supabase مع مصدرها.", observationRefresh:"تم حفظ الملاحظة، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", observationFailed:"تعذّر حفظ الملاحظة.", saveObservation:"حفظ الملاحظة", measurementHistoryCapped:"يقتصر السجل على أحدث ١٬٠٠٠ قياس في المؤسسة؛ وقد لا تظهر القياسات الأقدم." }
   };
   return (messages[lang] || messages.fr)[key] || messages.fr[key] || key;
 }
@@ -5298,32 +5180,8 @@ async function saveMeasurement() {
   let measurementSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const [targetType, targetId] = targetValue.split(":");
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("invalidTarget"));
-    }
+    const { cultureId, batchId, plantCultureId, environmentId, locationId, targetType } =
+      resolveManualRecordTarget(targetValue, cultureWorkflowText("invalidTarget"));
 
     const sameAsCanonical = variable.canonical_unit_code === unit.code;
     const eventPayload = {
@@ -5399,75 +5257,165 @@ async function saveMeasurement() {
   }
 }
 
-function belongsToActiveWorkspace(record, eventsById = {}) {
-  const domain = document.body.dataset.domain || "mycology";
-  const event = record.event_id ? eventsById[record.event_id] : null;
-  const cultureId = record.culture_id || event?.culture_id;
-  const plantId = record.plant_culture_id || event?.plant_culture_id;
-  const batchId = event?.batch_id;
-  if (domain === "agronomy") {
-    return Boolean(plantId && plantCultureOptions.some(plant => plant.id === plantId));
+function resolveManualRecordTarget(targetValue, invalidTargetMessage) {
+  const [targetType, targetId] = String(targetValue || "").split(":");
+  const target = {
+    cultureId: null,
+    batchId: null,
+    plantCultureId: null,
+    environmentId: null,
+    locationId: null,
+    targetType
+  };
+
+  if (targetType === "culture") {
+    const culture = cultureOptions.find(item => item.id === targetId);
+    if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
+    target.cultureId = culture.id;
+  } else if (targetType === "plant") {
+    const plant = plantCultureOptions.find(item => item.id === targetId);
+    if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
+    target.plantCultureId = plant.id;
+    target.environmentId = plant.environment_id || null;
+    target.locationId = plant.location_id || null;
+  } else if (targetType === "batch") {
+    const batch = latestBatches.find(item => item.id === targetId);
+    if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
+    target.batchId = batch.id;
+    target.cultureId = batch.culture_id || null;
+  } else {
+    throw new Error(invalidTargetMessage);
   }
-  if (domain === "mycology") {
-    return Boolean(cultureId && cultureOptions.some(culture => culture.id === cultureId));
-  }
-  return Boolean(
-    (cultureId && cultureOptions.some(culture => culture.id === cultureId)) ||
-    (batchId && latestBatches.some(batch => batch.id === batchId))
-  );
+
+  return target;
 }
 
-async function loadRecentMeasurements() {
+function createWorkspaceHistoryIndexes() {
+  const indexes = {
+    cultureIds: new Set(),
+    plantIds: new Set(),
+    batchesById: new Map(),
+    culturesById: new Map(),
+    plantsById: new Map(),
+    variablesByCode: new Map()
+  };
+  for (const item of cultureOptions) {
+    indexes.cultureIds.add(item.id);
+    indexes.culturesById.set(item.id, item);
+  }
+  for (const item of plantCultureOptions) {
+    indexes.plantIds.add(item.id);
+    indexes.plantsById.set(item.id, item);
+  }
+  for (const item of latestBatches) indexes.batchesById.set(item.id, item);
+  for (const item of measurementVariables) indexes.variablesByCode.set(item.code, item);
+  return indexes;
+}
+
+function belongsToActiveWorkspace(record, eventsById = {}, indexes = null) {
+  const domain = document.body.dataset.domain || "mycology";
+  const event = record.event_id ? eventsById[record.event_id] : null;
+  const batchId = event?.batch_id || record.batch_id || null;
+  const batch = batchId
+    ? (indexes ? indexes.batchesById.get(batchId) : latestBatches.find(item => item.id === batchId))
+    : null;
+  // Resolve indirect culture links through the batch, but never infer a
+  // workspace from batch_type or from an identifier outside the active registry.
+  const cultureId = record.culture_id || event?.culture_id || batch?.culture_id;
+  const plantId = record.plant_culture_id || event?.plant_culture_id;
+  const cultureExists = id => indexes ? indexes.cultureIds.has(id) : cultureOptions.some(culture => culture.id === id);
+  const plantExists = id => indexes ? indexes.plantIds.has(id) : plantCultureOptions.some(plant => plant.id === id);
+  const batchExists = id => indexes ? indexes.batchesById.has(id) : latestBatches.some(item => item.id === id);
+  if (domain === "agronomy") return Boolean(plantId && plantExists(plantId));
+  if (domain === "mycology") return Boolean(cultureId && cultureExists(cultureId));
+  return Boolean((cultureId && cultureExists(cultureId)) || (batchId && batchExists(batchId)));
+}
+
+async function loadWorkspaceEventLookup(eventIds, organizationId) {
+  const eventsById = {};
+  for (let offset = 0; offset < eventIds.length; offset += 500) {
+    const eventIdChunk = eventIds.slice(offset, offset + 500);
+    const { data, error } = await supabaseClient
+      .from("events")
+      .select("id, batch_id, culture_id, plant_culture_id")
+      .eq("organization_id", organizationId)
+      .in("id", eventIdChunk);
+    if (error) return { eventsById, error };
+    for (const event of data || []) eventsById[event.id] = event;
+  }
+  return { eventsById, error: null };
+}
+
+function formatHistoryTarget(row, eventsById, indexes = null) {
+  const plant = indexes ? indexes.plantsById.get(row.plant_culture_id) : plantCultureOptions.find(item => item.id === row.plant_culture_id);
+  if (plant) return `AgriTech · ${escapeHtml(plant.code)} · ${escapeHtml(plant.cultivar_name || plant.crop_type)}`;
+  const batchId = row.event_id ? eventsById[row.event_id]?.batch_id : null;
+  const batch = batchId ? (indexes ? indexes.batchesById.get(batchId) : latestBatches.find(item => item.id === batchId)) : null;
+  if (batch) return `Lot · ${escapeHtml(batch.batch_code)}`;
+  const culture = indexes ? indexes.culturesById.get(row.culture_id) : cultureOptions.find(item => item.id === row.culture_id);
+  return culture ? `Culture · ${escapeHtml(culture.code)}` : "Cible liée par identifiant";
+}
+
+async function loadWorkspaceHistoryRows(table, columns, timestamp, organizationId, isCurrent, loadError, eventWarning) {
+  const { data, error } = await supabaseClient.from(table).select(columns)
+    .eq("organization_id", organizationId)
+    .order(timestamp, { ascending: false }).order("id", { ascending: true }).limit(1000);
+  if (!isCurrent()) return null;
+  if (error) throw new Error(loadError + error.message);
+  const rows = data || [];
+  const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
+  const { eventsById, error: eventsError } = await loadWorkspaceEventLookup(eventIds, organizationId);
+  if (!isCurrent()) return null;
+  if (eventsError) console.warn(eventWarning, eventsError.message);
+  return { rows, eventsById, capped: rows.length === 1000 };
+}
+
+async function loadWorkspaceHistories() {
+  const indexes = createWorkspaceHistoryIndexes();
+  return Promise.allSettled([
+    loadRecentMeasurements(indexes),
+    loadRecentObservations(indexes)
+  ]);
+}
+
+async function loadRecentMeasurements(indexes = null) {
   const requestId = ++measurementHistoryRequestId;
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
   if (!loadOrganizationId || !measurementHistory) return;
 
-  const { data, error } = await supabaseClient
-    .from("measurements")
-    .select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, culture_id, plant_culture_id, event_id, metadata")
-    .eq("organization_id", loadOrganizationId)
-    .order("measured_at", { ascending: false })
-    .limit(1000);
-
-  if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  if (error) throw new Error(`Chargement de l’historique des mesures impossible : ${error.message}`);
-
-  const rows = data || [];
-  const eventIds = [...new Set(rows.map(row => row.event_id).filter(Boolean))];
-  let eventsById = {};
-  if (eventIds.length) {
-    const { data: events, error: eventsError } = await supabaseClient
-      .from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsError) console.warn("Détails des événements de mesure indisponibles :", eventsError.message);
-    for (const event of events || []) eventsById[event.id] = event;
+  const history = await loadWorkspaceHistoryRows(
+    "measurements",
+    "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, culture_id, plant_culture_id, event_id, metadata",
+    "measured_at", loadOrganizationId,
+    () => requestId === measurementHistoryRequestId && isCurrentWorkspaceRevision(loadRevision, loadOrganizationId),
+    "Chargement de l’historique des mesures impossible : ",
+    "Détails des événements de mesure indisponibles :"
+  );
+  if (!history) return;
+  const { rows, eventsById, capped } = history;
+  const historyIndexes = indexes || createWorkspaceHistoryIndexes();
+  const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById, historyIndexes)).slice(0, 10);
+  measurementHistory.replaceChildren();
+  if (capped) {
+    const notice = document.createElement("p");
+    notice.className = "muted";
+    notice.textContent = cultureWorkflowText("measurementHistoryCapped");
+    measurementHistory.appendChild(notice);
   }
-
-  if (requestId !== measurementHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  const visibleRows = rows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 10);
   if (!visibleRows.length) {
-    measurementHistory.innerHTML = '<p class="muted">Aucune mesure enregistrée dans cet univers pour le moment.</p>';
+    const empty = document.createElement("p");
+    empty.className = "muted";
+    empty.textContent = "Aucune mesure enregistrée dans cet univers pour le moment.";
+    measurementHistory.appendChild(empty);
     return;
   }
 
-  measurementHistory.innerHTML = visibleRows.map(row => {
-    const variable = measurementVariables.find(item => item.code === row.variable_code);
-    const culture = cultureOptions.find(item => item.id === row.culture_id);
-    const batchId = row.event_id ? eventsById[row.event_id]?.batch_id : null;
-    const batch = batchId ? latestBatches.find(item => item.id === batchId) : null;
-    const plant = plantCultureOptions.find(item => item.id === row.plant_culture_id);
-    const target = plant
-      ? `AgriTech · ${escapeHtml(plant.code)} · ${escapeHtml(plant.cultivar_name || plant.crop_type)}`
-      : batch
-        ? `Lot · ${escapeHtml(batch.batch_code)}`
-        : culture
-          ? `Culture · ${escapeHtml(culture.code)}`
-          : "Cible liée par identifiant";
-    const stamp = row.measured_at ? new Date(row.measured_at).toLocaleString() : "Date inconnue";
+  const entries = visibleRows.map(row => {
+    const variable = historyIndexes.variablesByCode.get(row.variable_code);
+    const target = formatHistoryTarget(row, eventsById, historyIndexes);
+    const timestamp = row.measured_at ? Date.parse(row.measured_at) : NaN;
+    const stamp = Number.isFinite(timestamp) ? new Date(timestamp).toLocaleString() : "Date inconnue";
     const note = row.metadata?.note ? `<div class="measurement-meta">${escapeHtml(row.metadata.note)}</div>` : "";
     const method = row.method ? ` · ${escapeHtml(row.method)}` : "";
     const instrument = row.instrument ? ` · ${escapeHtml(row.instrument)}` : "";
@@ -5482,7 +5430,8 @@ async function loadRecentMeasurements() {
         <div class="measurement-stamp">${escapeHtml(stamp)} · Réf. ${escapeHtml(row.variable_code)}</div>
       </article>
     `;
-  }).join("");
+  });
+  measurementHistory.append(...entries);
 }
 
 
@@ -5525,34 +5474,8 @@ async function saveObservation() {
   let observationSaved = false;
 
   try {
-    let cultureId = null;
-    let batchId = null;
-    let plantCultureId = null;
-    let environmentId = null;
-    let locationId = null;
-    const parts = targetValue.split(":");
-    const targetType = parts[0];
-    const targetId = parts[1];
-
-    if (targetType === "culture") {
-      const culture = cultureOptions.find(item => item.id === targetId);
-      if (!culture) throw new Error(cultureWorkflowText("cultureMissing"));
-      cultureId = culture.id;
-    } else if (targetType === "plant") {
-      const plant = plantCultureOptions.find(item => item.id === targetId);
-      if (!plant) throw new Error("L’unité végétale sélectionnée n’est plus disponible.");
-      plantCultureId = plant.id;
-      environmentId = plant.environment_id || null;
-      locationId = plant.location_id || null;
-    } else if (targetType === "batch") {
-      const batch = latestBatches.find(item => item.id === targetId);
-      if (!batch) throw new Error(cultureWorkflowText("batchMissing"));
-      batchId = batch.id;
-      cultureId = batch.culture_id || null;
-
-    } else {
-      throw new Error(cultureWorkflowText("observationInvalid"));
-    }
+    const { cultureId, batchId, plantCultureId, environmentId, locationId, targetType } =
+      resolveManualRecordTarget(targetValue, cultureWorkflowText("observationInvalid"));
 
     const eventPayload = {
       organization_id: operationOrganizationId,
@@ -5620,36 +5543,24 @@ async function saveObservation() {
   }
 }
 
-async function loadRecentObservations() {
+async function loadRecentObservations(indexes = null) {
   const requestId = ++observationHistoryRequestId;
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
   if (!loadOrganizationId || !observationHistory) return;
 
-  const query = await supabaseClient.from("observations")
-    .select("id, variable_code, value_text, observed_at, culture_id, plant_culture_id, event_id, metadata")
-    .eq("organization_id", loadOrganizationId)
-    .order("observed_at", { ascending: false })
-    .limit(1000);
-
-  if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  if (query.error) throw new Error("Chargement de l’historique des observations impossible : " + query.error.message);
-  const observationRows = query.data || [];
-  const eventIds = [...new Set(observationRows.map(row => row.event_id).filter(Boolean))];
-  const eventsById = {};
-
-  if (eventIds.length) {
-    const eventsResult = await supabaseClient.from("events")
-      .select("id, batch_id, culture_id, plant_culture_id")
-      .eq("organization_id", loadOrganizationId)
-      .in("id", eventIds);
-    if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    if (eventsResult.error) console.warn("Détails des événements d’observation indisponibles :", eventsResult.error.message);
-    for (const event of eventsResult.data || []) eventsById[event.id] = event;
-  }
-
-  if (requestId !== observationHistoryRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-  recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById)).slice(0, 8);
+  const history = await loadWorkspaceHistoryRows(
+    "observations",
+    "id, variable_code, value_text, observed_at, culture_id, plant_culture_id, event_id, metadata",
+    "observed_at", loadOrganizationId,
+    () => requestId === observationHistoryRequestId && isCurrentWorkspaceRevision(loadRevision, loadOrganizationId),
+    "Chargement de l’historique des observations impossible : ",
+    "Détails des événements d’observation indisponibles :"
+  );
+  if (!history) return;
+  const { rows: observationRows, eventsById } = history;
+  const historyIndexes = indexes || createWorkspaceHistoryIndexes();
+  recentObservations = observationRows.filter(row => belongsToActiveWorkspace(row, eventsById, historyIndexes)).slice(0, 8);
   updateOverview();
   if (!recentObservations.length) {
     observationHistory.innerHTML = '<p class="muted">Aucune observation enregistrée dans cet univers pour le moment.</p>';
@@ -5657,14 +5568,8 @@ async function loadRecentObservations() {
   }
 
   observationHistory.innerHTML = recentObservations.map(row => {
-    const variable = measurementVariables.find(item => item.code === row.variable_code);
-    const culture = cultureOptions.find(item => item.id === row.culture_id);
-    const batchId = row.event_id ? (eventsById[row.event_id] || {}).batch_id : null;
-    const batch = batchId ? latestBatches.find(item => item.id === batchId) : null;
-    const plant = plantCultureOptions.find(item => item.id === row.plant_culture_id);
-    const target = plant ? "AgriTech · " + escapeHtml(plant.code) + " · " + escapeHtml(plant.cultivar_name || plant.crop_type) :
-      batch ? "Lot · " + escapeHtml(batch.batch_code) :
-      culture ? "Culture · " + escapeHtml(culture.code) : "Cible liée par identifiant";
+    const variable = historyIndexes.variablesByCode.get(row.variable_code);
+    const target = formatHistoryTarget(row, eventsById, historyIndexes);
     const stamp = row.observed_at ? new Date(row.observed_at).toLocaleString() : "Date inconnue";
     const note = row.metadata && row.metadata.note
       ? '<div class="measurement-meta">' + escapeHtml(row.metadata.note) + '</div>' : "";
@@ -5745,25 +5650,98 @@ function renderCultureCatalog() {
   const typeFilter = document.getElementById("cultureTypeFilter");
   if (!list || !count || !search || !typeFilter) return;
 
+  if (list.dataset.cultureActionsBound !== "true") {
+    list.addEventListener("click", event => {
+      const action = event.target?.closest?.("button[data-culture-action]");
+      if (!action || !list.contains(action)) return;
+      const cultureId = action.dataset.cultureId;
+      const culture = getCultureCatalogItemById(cultureId);
+      if (!culture) return;
+
+      const actionType = action.dataset.cultureAction;
+      if (actionType === "history") {
+        loadCultureDetail(culture.id);
+        return;
+      }
+      if (actionType !== "observe" && actionType !== "measure") return;
+
+      measurementTargetSelect.value = "culture:" + culture.id;
+      if (actionType === "observe") {
+        const details = document.querySelector(".observation-details");
+        if (details) details.open = true;
+        if (!observationAtInput.value) {
+          const now = new Date();
+          now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+          observationAtInput.value = now.toISOString().slice(0, 16);
+        }
+      } else if (!measurementAtInput.value) {
+        const now = new Date();
+        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
+        measurementAtInput.value = now.toISOString().slice(0, 16);
+      }
+
+      activateWorkspaceModule("measurementCard");
+      document.getElementById("measurementCard")?.scrollIntoView({
+        block: "start",
+        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
+      });
+      (actionType === "observe" ? observationValueInput : measurementVariableSelect)
+        .focus({ preventScroll: true });
+    });
+    list.dataset.cultureActionsBound = "true";
+  }
+
   const previousType = typeFilter.value;
-  const types = [...new Set(cultureOptions.map(c => c.culture_type).filter(Boolean))].sort((a,b) => a.localeCompare(b, "fr"));
-  typeFilter.innerHTML = '<option value="">Tous les types</option>';
-  types.forEach(type => {
-    const option = document.createElement("option");
-    option.value = type;
-    option.textContent = type;
-    typeFilter.appendChild(option);
-  });
+  let types = cultureCatalogTypeCache.get(cultureOptions);
+  if (!types) {
+    types = [...new Set(cultureOptions.map(c => c.culture_type).filter(Boolean))]
+      .sort((a,b) => a.localeCompare(b, "fr"));
+    cultureCatalogTypeCache.set(cultureOptions, types);
+  }
+  const optionsMatch = typeFilter.options.length === types.length + 1 &&
+    typeFilter.options[0]?.value === "" &&
+    types.every((type, index) => typeFilter.options[index + 1]?.value === type);
+  if (!optionsMatch) {
+    typeFilter.replaceChildren();
+    const allOption = document.createElement("option");
+    allOption.value = "";
+    allOption.textContent = "Tous les types";
+    typeFilter.appendChild(allOption);
+    types.forEach(type => {
+      const option = document.createElement("option");
+      option.value = type;
+      option.textContent = type;
+      typeFilter.appendChild(option);
+    });
+  }
   if (types.includes(previousType)) typeFilter.value = previousType;
 
   const query = search.value.trim().toLocaleLowerCase("fr");
   const selectedType = typeFilter.value;
-  const filtered = cultureOptions.filter(culture => {
-    const matchesQuery = [culture.code, culture.culture_type].some(value =>
-      String(value || "").toLocaleLowerCase("fr").includes(query)
-    );
-    return matchesQuery && (!selectedType || culture.culture_type === selectedType);
-  });
+  let searchIndex = query ? cultureCatalogSearchCache.get(cultureOptions) : null;
+  if (query && !searchIndex) {
+    searchIndex = new Map();
+    for (const culture of cultureOptions) {
+      searchIndex.set(culture, [
+        String(culture.code || "").toLocaleLowerCase("fr"),
+        String(culture.culture_type || "").toLocaleLowerCase("fr")
+      ]);
+    }
+    cultureCatalogSearchCache.set(cultureOptions, searchIndex);
+  }
+  const filtered = [];
+  for (const culture of cultureOptions) {
+    if (selectedType && culture.culture_type !== selectedType) continue;
+    if (!query) {
+      filtered.push(culture);
+      continue;
+    }
+    const searchableFields = searchIndex.get(culture);
+    if (searchableFields &&
+        (searchableFields[0].includes(query) || searchableFields[1].includes(query))) {
+      filtered.push(culture);
+    }
+  }
 
   count.textContent = String(filtered.length);
   list.innerHTML = "";
@@ -5779,6 +5757,12 @@ function renderCultureCatalog() {
     return;
   }
 
+  const fragment = document.createDocumentFragment();
+  let dateLabels = cultureCatalogDateCache.get(cultureOptions);
+  if (!dateLabels) {
+    dateLabels = new Map();
+    cultureCatalogDateCache.set(cultureOptions, dateLabels);
+  }
   filtered.forEach(culture => {
     const row = document.createElement("article");
     row.className = "culture-catalog-row";
@@ -5795,70 +5779,57 @@ function renderCultureCatalog() {
     meta.appendChild(type);
     const date = document.createElement("span");
     date.className = "culture-catalog-started";
-    date.textContent = culture.started_at
-      ? "Démarrage : " + new Date(culture.started_at).toLocaleDateString("fr-FR")
-      : "Date de démarrage non renseignée";
+    const startedAt = culture.started_at || "";
+    let dateLabel = dateLabels.get(culture);
+    if (!dateLabel || dateLabel.startedAt !== startedAt) {
+      dateLabel = {
+        startedAt,
+        text: startedAt
+          ? "Démarrage : " + new Date(startedAt).toLocaleDateString("fr-FR")
+          : "Date de démarrage non renseignée"
+      };
+      dateLabels.set(culture, dateLabel);
+    }
+    date.textContent = dateLabel.text;
     meta.appendChild(date);
     main.append(code, meta);
 
     const actions = document.createElement("div");
     actions.className = "culture-catalog-actions";
+    const cultureId = String(culture.id);
+    const actionCultureLabel = culture.code || "cette culture";
 
     const observeAction = document.createElement("button");
     observeAction.type = "button";
     observeAction.className = "culture-catalog-action";
     observeAction.dataset.cultureAction = "observe";
+    observeAction.dataset.cultureId = cultureId;
     observeAction.textContent = "＋ Observer";
-    observeAction.setAttribute("aria-label", "Ajouter une observation à " + (culture.code || "cette culture"));
-    observeAction.addEventListener("click", () => {
-      measurementTargetSelect.value = "culture:" + culture.id;
-      const details = document.querySelector(".observation-details");
-      if (details) details.open = true;
-      if (!observationAtInput.value) {
-        const now = new Date();
-        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-        observationAtInput.value = now.toISOString().slice(0, 16);
-      }
-      activateWorkspaceModule("measurementCard");
-      document.getElementById("measurementCard")?.scrollIntoView({
-        block: "start",
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-      });
-      observationValueInput.focus({ preventScroll: true });
-    });
+    observeAction.setAttribute("aria-label", "Ajouter une observation à " + actionCultureLabel);
+
 
     const measureAction = document.createElement("button");
     measureAction.type = "button";
     measureAction.className = "culture-catalog-action";
     measureAction.dataset.cultureAction = "measure";
+    measureAction.dataset.cultureId = cultureId;
     measureAction.textContent = "＋ Mesurer";
-    measureAction.setAttribute("aria-label", "Ajouter une mesure à " + (culture.code || "cette culture"));
-    measureAction.addEventListener("click", () => {
-      measurementTargetSelect.value = "culture:" + culture.id;
-      if (!measurementAtInput.value) {
-        const now = new Date();
-        now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
-        measurementAtInput.value = now.toISOString().slice(0, 16);
-      }
-      activateWorkspaceModule("measurementCard");
-      document.getElementById("measurementCard")?.scrollIntoView({
-        block: "start",
-        behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"
-      });
-      measurementVariableSelect.focus({ preventScroll: true });
-    });
+    measureAction.setAttribute("aria-label", "Ajouter une mesure à " + actionCultureLabel);
+
 
     const detailAction = document.createElement("button");
     detailAction.type = "button";
     detailAction.className = "culture-catalog-action";
     detailAction.dataset.cultureAction = "history";
+    detailAction.dataset.cultureId = cultureId;
     detailAction.textContent = "Voir la fiche et l’historique";
-    detailAction.addEventListener("click", () => loadCultureDetail(culture.id));
+
 
     actions.append(observeAction, measureAction, detailAction);
     row.append(main, actions);
-    list.appendChild(row);
+    fragment.appendChild(row);
   });
+  list.appendChild(fragment);
 }
 
 function getStatisticsTranslations(language) {
@@ -5873,6 +5844,12 @@ function getStatisticsTranslations(language) {
 
 let statisticsRequestId = 0;
 
+function isCurrentStatisticsRequest(requestId, revision, expectedOrganizationId, domain) {
+  return requestId === statisticsRequestId &&
+    isCurrentWorkspaceRevision(revision, expectedOrganizationId) &&
+    domain === (document.body.dataset.domain || "mycology");
+}
+
 async function loadStatistics() {
   const requestId = ++statisticsRequestId;
   const loadRevision = authStateRevision;
@@ -5884,6 +5861,7 @@ async function loadStatistics() {
   const plantCultureId = domain === "agronomy" ? selectedTargetId : "";
   const batchId = domain === "laboratory" ? document.getElementById("statisticsBatch").value : "";
   const period = document.getElementById("statisticsPeriod").value;
+  const periodDays = period === "all" ? null : Number(period);
   const status = document.getElementById("statisticsStatus");
   const chart = document.getElementById("statisticsChart");
   const summary = document.getElementById("statisticsSummary");
@@ -5892,6 +5870,19 @@ async function loadStatistics() {
   const L = getStatisticsTranslations(lang);
   if (!loadOrganizationId) { status.textContent = L.login; return; }
   if (!variableCode) { status.textContent = L.variable; return; }
+  const visibleVariables = workspaceMeasurementVariables(measurementVariables, domain);
+  const visibleTargets = domain === "agronomy" ? plantCultureOptions : cultureOptions;
+  const validVariable = visibleVariables.some(variable => variable.code === variableCode);
+  const validTarget = !selectedTargetId || visibleTargets.some(target => String(target.id) === String(selectedTargetId));
+  const validBatch = !batchId || (domain === "laboratory" && latestBatches.some(batch => String(batch.id) === String(batchId)));
+  if (!validVariable || !validTarget || !validBatch) {
+    status.textContent = "Filtre invalide ou périmé. Actualisez les filtres.";
+    return;
+  }
+  if (periodDays !== null && (!Number.isSafeInteger(periodDays) || periodDays <= 0 || periodDays > 3650)) {
+    status.textContent = "Période invalide. Sélectionnez une période proposée.";
+    return;
+  }
   const button = document.getElementById("loadStatisticsButton");
   button.disabled = true; setButtonBusy(button, true); button.textContent = L.buttonLoading;
   status.textContent = L.loading; chart.innerHTML = '<p class="muted">' + L.loadingData + '</p>'; summary.innerHTML = ""; tbody.innerHTML = "";
@@ -5901,79 +5892,171 @@ async function loadStatistics() {
     let noMatchingCultureBatchEvents = false;
     let noWorkspaceTargets = false;
     if (batchId) {
-      const {data: batchEvents, error: batchEventsError} = await supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).eq("batch_id", batchId);
-      if (batchEventsError) throw new Error("Chargement des événements du lot impossible : " + batchEventsError.message);
-      if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
-      batchEventIds = (batchEvents || []).map(event => event.id);
+      const batchEventsResult = await fetchAllComparisonPages(
+        supabaseClient.from("events").select("id")
+          .eq("organization_id", loadOrganizationId).eq("batch_id", batchId)
+          .order("id", { ascending: true })
+      );
+      if (batchEventsResult.error) throw new Error("Chargement des événements du lot impossible : " + batchEventsResult.error.message);
+      if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
+      batchEventIds = [...new Set((batchEventsResult.data || []).map(event => event.id))];
     }
     if (cultureId) {
-      const {data: cultureBatches, error: cultureBatchesError} = await supabaseClient.from("batches").select("id").eq("organization_id", loadOrganizationId).eq("culture_id", cultureId).order("created_at", {ascending:false}).limit(1000);
-      if (cultureBatchesError) throw new Error("Chargement des lots liés à la culture impossible : " + cultureBatchesError.message);
-      if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
-      const cultureBatchIds = (cultureBatches || []).map(batch => batch.id);
-      const cultureEventQueries = [
-        supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).eq("culture_id", cultureId)
-      ];
-      if (cultureBatchIds.length) {
-        cultureEventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("batch_id", cultureBatchIds));
+      // latestBatches is already tenant-scoped and workspace-filtered.
+      // Fetch event IDs page-by-page and split batch IDs to avoid both the
+      // PostgREST row cap and oversized IN filters.
+      const cultureBatchIds = latestBatches
+        .filter(batch => String(batch.culture_id) === String(cultureId))
+        .map(batch => batch.id);
+      const cultureEventIdSet = new Set();
+      const directCultureEvents = await fetchAllComparisonPages(
+        supabaseClient.from("events").select("id")
+          .eq("organization_id", loadOrganizationId).eq("culture_id", cultureId)
+          .order("id", { ascending: true })
+      );
+      if (directCultureEvents.error) throw new Error("Chargement des événements liés à la culture impossible : " + directCultureEvents.error.message);
+      for (const event of directCultureEvents.data || []) cultureEventIdSet.add(event.id);
+      for (let offset = 0; offset < cultureBatchIds.length; offset += 500) {
+        const batchIdChunk = cultureBatchIds.slice(offset, offset + 500);
+        const batchEventsResult = await fetchAllComparisonPages(
+          supabaseClient.from("events").select("id")
+            .eq("organization_id", loadOrganizationId).in("batch_id", batchIdChunk)
+            .order("id", { ascending: true })
+        );
+        if (batchEventsResult.error) throw new Error("Chargement des événements liés aux lots de la culture impossible : " + batchEventsResult.error.message);
+        for (const event of batchEventsResult.data || []) cultureEventIdSet.add(event.id);
+        if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       }
-      const cultureEventResults = await Promise.all(cultureEventQueries);
-      if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
-      for (const result of cultureEventResults) {
-        if (result.error) throw new Error("Chargement des événements liés à la culture impossible : " + result.error.message);
-      }
-      cultureEventIds = [...new Set(cultureEventResults.flatMap(result => (result.data || []).map(event => event.id)))];
+      if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
+      cultureEventIds = [...cultureEventIdSet];
     }
-    let query = supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata").eq("organization_id", loadOrganizationId).eq("variable_code", variableCode).order("measured_at", {ascending:false}).limit(1000);
+    const createMeasurementsQuery = () => {
+      let measurementQuery = supabaseClient.from("measurements")
+        .select("id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, culture_id, plant_culture_id, event_id, metadata")
+        .eq("organization_id", loadOrganizationId)
+        .eq("variable_code", variableCode)
+        .order("measured_at", {ascending:false})
+        .order("id", {ascending:true});
+      if (periodDays !== null) {
+        const periodEnd = new Date();
+        const periodStart = new Date(periodEnd);
+        periodStart.setDate(periodStart.getDate() - periodDays);
+        measurementQuery = measurementQuery.gte("measured_at", periodStart.toISOString()).lte("measured_at", periodEnd.toISOString());
+      }
+      return measurementQuery;
+    };
+    const measurementQueries = [];
+    const appendChunkedMeasurementQueries = (column, ids) => {
+      for (let offset = 0; offset < ids.length; offset += 500) {
+        const idChunk = ids.slice(offset, offset + 500);
+        measurementQueries.push(createMeasurementsQuery().in(column, idChunk));
+      }
+    };
     if (plantCultureId) {
-      query = query.eq("plant_culture_id", plantCultureId);
+      measurementQueries.push(createMeasurementsQuery().eq("plant_culture_id", plantCultureId));
     } else if (cultureId && batchId) {
-      const matchingEventIds = cultureEventIds.filter(id => batchEventIds.includes(id));
-      if (matchingEventIds.length) query = query.in("event_id", matchingEventIds);
+      const batchEventIdSet = new Set(batchEventIds);
+      const matchingEventIds = cultureEventIds.filter(id => batchEventIdSet.has(id));
+      if (matchingEventIds.length) appendChunkedMeasurementQueries("event_id", matchingEventIds);
       else noMatchingCultureBatchEvents = true;
     } else if (cultureId) {
-      query = cultureEventIds.length
-        ? query.or("culture_id.eq." + cultureId + ",event_id.in.(" + cultureEventIds.join(",") + ")")
-        : query.eq("culture_id", cultureId);
-    } else if (batchId && batchEventIds.length) {
-      query = query.in("event_id", batchEventIds);
-    }
-    if (!plantCultureId && !cultureId && !batchId) {
-      if (domain === "agronomy") {
-        const plantIds = plantCultureOptions.map(plant => plant.id);
-        if (plantIds.length) query = query.in("plant_culture_id", plantIds);
-        else noWorkspaceTargets = true;
-      } else {
-        const cultureIds = cultureOptions.map(culture => culture.id);
-        const batchIds = domain === "laboratory" ? latestBatches.map(batch => batch.id) : [];
-        const eventQueries = [];
-        if (cultureIds.length) eventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("culture_id", cultureIds));
-        if (batchIds.length) eventQueries.push(supabaseClient.from("events").select("id").eq("organization_id", loadOrganizationId).in("batch_id", batchIds));
-        const eventResults = await Promise.all(eventQueries);
-        if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
-        for (const result of eventResults) {
-          if (result.error) throw new Error("Chargement du périmètre des statistiques impossible : " + result.error.message);
+      measurementQueries.push(createMeasurementsQuery().eq("culture_id", cultureId));
+      appendChunkedMeasurementQueries("event_id", cultureEventIds);
+    } else if (batchId) {
+      appendChunkedMeasurementQueries("event_id", batchEventIds);
+    } else if (domain === "agronomy") {
+      const plantIds = plantCultureOptions.map(plant => plant.id);
+      if (plantIds.length) appendChunkedMeasurementQueries("plant_culture_id", plantIds);
+      else noWorkspaceTargets = true;
+    } else {
+      const cultureIds = cultureOptions.map(culture => culture.id);
+      const batchIds = domain === "laboratory" ? latestBatches.map(batch => batch.id) : [];
+      const workspaceEventIdSet = new Set();
+      for (const [column, ids] of [["culture_id", cultureIds], ["batch_id", batchIds]]) {
+        for (let offset = 0; offset < ids.length; offset += 500) {
+          const idChunk = ids.slice(offset, offset + 500);
+          const eventResult = await fetchAllComparisonPages(
+            supabaseClient.from("events").select("id")
+              .eq("organization_id", loadOrganizationId).in(column, idChunk)
+              .order("id", {ascending:true})
+          );
+          if (eventResult.error) throw new Error("Chargement du périmètre des statistiques impossible : " + eventResult.error.message);
+          for (const event of eventResult.data || []) workspaceEventIdSet.add(event.id);
+          if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
         }
-        const workspaceEventIds = [...new Set(eventResults.flatMap(result => (result.data || []).map(event => event.id)))];
-        const scopeClauses = [];
-        if (cultureIds.length) scopeClauses.push("culture_id.in.(" + cultureIds.join(",") + ")");
-        if (workspaceEventIds.length) scopeClauses.push("event_id.in.(" + workspaceEventIds.join(",") + ")");
-        if (scopeClauses.length) query = query.or(scopeClauses.join(","));
-        else noWorkspaceTargets = true;
+      }
+      if (cultureIds.length) appendChunkedMeasurementQueries("culture_id", cultureIds);
+      appendChunkedMeasurementQueries("event_id", [...workspaceEventIdSet]);
+      if (!measurementQueries.length) noWorkspaceTargets = true;
+    }
+    const measurementRowsById = new Map();
+    if (!noWorkspaceTargets && !noMatchingCultureBatchEvents && !(batchId && !batchEventIds.length) &&
+        !(cultureId && !cultureEventIds.length && batchId)) {
+      for (const measurementQuery of measurementQueries) {
+        const queryResult = await fetchAllComparisonPages(measurementQuery, 1000);
+        if (queryResult.error) throw new Error(queryResult.error.message);
+        for (const row of queryResult.data || []) measurementRowsById.set(row.id, row);
+        if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return;
       }
     }
-    if (period !== "all") { const since = new Date(); since.setDate(since.getDate() - Number(period)); query = query.gte("measured_at", since.toISOString()); }
-    const queryResult = noWorkspaceTargets || (batchId && !batchEventIds.length) || (cultureId && !cultureEventIds.length && batchId) || noMatchingCultureBatchEvents ? {data:[],error:null} : await query;
-    if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return;
-    const {data,error} = queryResult; if (error) throw new Error(error.message);
-    const rows = (data || []).slice().sort((a,b) => new Date(a.measured_at || 0).getTime() - new Date(b.measured_at || 0).getTime()), variable = measurementVariables.find(item => item.code === variableCode), cultureById = new Map(cultureOptions.map(culture => [culture.id,culture]));
-    const prepared = rows.map(row => { const normalized = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "" && row.normalized_unit_code; const raw = normalized ? row.normalized_value : row.raw_value; const hasValue = raw !== null && raw !== undefined && raw !== "" && typeof raw !== "boolean"; return {...row, plotValue:hasValue ? Number(raw) : NaN, plotUnit:normalized ? row.normalized_unit_code : row.raw_unit_code, normalized:Boolean(normalized)}; }).filter(row => Number.isFinite(row.plotValue));
+    const rows = [...measurementRowsById.values()];
+    // Merge results from chunked scope queries, then sort the request-local array in place.
+    const measurementTimestamps = new WeakMap();
+    for (const row of rows) measurementTimestamps.set(row, row.measured_at ? Date.parse(row.measured_at) : NaN);
+    rows.sort((a,b) => {
+      const aTimestamp = measurementTimestamps.get(a), bTimestamp = measurementTimestamps.get(b);
+      if (!Number.isFinite(aTimestamp)) return Number.isFinite(bTimestamp) ? -1 : 0;
+      if (!Number.isFinite(bTimestamp)) return 1;
+      return aTimestamp - bTimestamp;
+    });
+    const measurementDateTimeLabels = new WeakMap();
+    const formatMeasurementDateTime = (row, fallback) => {
+      const timestamp = measurementTimestamps.get(row);
+      if (!Number.isFinite(timestamp)) return fallback;
+      if (!measurementDateTimeLabels.has(row)) measurementDateTimeLabels.set(row, new Date(timestamp).toLocaleString("fr-FR"));
+      return measurementDateTimeLabels.get(row);
+    };
+    const variable = measurementVariables.find(item => item.code === variableCode), cultureById = getCultureCatalogIndex();
+    const unitByCode = new Map(measurementUnits.map(unit => [unit.code, unit]));
     const canonical = variable?.canonical_unit_code;
-    const plotted = canonical ? prepared.filter(row => row.plotUnit === canonical) : (prepared[0]?.plotUnit ? prepared.filter(row => row.plotUnit === prepared[0].plotUnit) : []);
-    const excluded = prepared.length - plotted.length;
+    const canonicalUnit = canonical ? unitByCode.get(canonical) : null;
+    const hasVariableDimension = typeof variable?.dimension === "string" && Boolean(variable.dimension.trim());
+    let numericValueCount = 0;
+    const plotted = [];
+    let comparisonUnit = canonicalUnit && hasVariableDimension && canonicalUnit.dimension === variable.dimension ? canonical : "";
+    let comparisonUnitResolved = Boolean(comparisonUnit);
+    for (const row of rows) {
+      const hasNormalizedValue = row.normalized_value !== null && row.normalized_value !== undefined && row.normalized_value !== "";
+      const raw = hasNormalizedValue ? row.normalized_value : row.raw_value;
+      const hasValue = raw !== null && raw !== undefined && raw !== "" && typeof raw !== "boolean";
+      const plotValue = hasValue ? Number(raw) : NaN;
+      if (!Number.isFinite(plotValue)) continue;
+      numericValueCount++;
+      const preparedRow = {
+        ...row,
+        plotValue,
+        plotUnit: typeof (hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code) === "string"
+          ? (hasNormalizedValue ? row.normalized_unit_code : row.raw_unit_code).trim()
+          : "",
+        normalized: hasNormalizedValue,
+        plotTimestamp: measurementTimestamps.get(row)
+      };
+      const plotUnitDefinition = preparedRow.plotUnit ? unitByCode.get(preparedRow.plotUnit) : null;
+      const unitMatchesVariableDimension = hasVariableDimension &&
+        plotUnitDefinition?.dimension === variable.dimension;
+      if (!comparisonUnitResolved && unitMatchesVariableDimension) {
+        comparisonUnit = preparedRow.plotUnit;
+        comparisonUnitResolved = true;
+      }
+      if (comparisonUnit && unitMatchesVariableDimension && preparedRow.plotUnit === comparisonUnit && Number.isFinite(preparedRow.plotTimestamp)) {
+        preparedRow.plotDateTimeLabel = formatMeasurementDateTime(row, L.unknownDate);
+        plotted.push(preparedRow);
+      }
+    }
+    const excluded = numericValueCount - plotted.length;
     const addSummary = (label,value) => { const item=document.createElement("div"); item.className="statistics-summary-item"; const name=document.createElement("span"); name.textContent=label; const number=document.createElement("strong"); number.textContent=value; item.append(name,number); summary.appendChild(item); };
-    addSummary(L.loadedMeasurements,String(rows.length)); addSummary(L.numericValues,String(prepared.length)); addSummary(L.comparableValues,String(plotted.length));
-    status.textContent = rows.length >= 1000 ? L.capped : rows.length ? (excluded ? L.excluded(excluded) : "") + L.loaded : L.empty;
+    addSummary(L.loadedMeasurements,String(rows.length)); addSummary(L.numericValues,String(numericValueCount)); addSummary(L.comparableValues,String(plotted.length));
+    status.textContent = rows.length ? (excluded ? L.excluded(excluded) : "") + L.loaded : L.empty;
     chart.innerHTML = "";
     if (plotted.length < 2) {
       const demoSets = {
@@ -5987,27 +6070,52 @@ async function loadStatistics() {
       svg.setAttribute("viewBox","0 0 "+width+" "+height); svg.setAttribute("role","img"); svg.setAttribute("aria-label",demo.title+" — "+demo.metric); svg.classList.add("statistics-demo-svg");
       const title=document.createElementNS(ns,"text"); title.setAttribute("x",left); title.setAttribute("y",20); title.setAttribute("font-size","14"); title.setAttribute("font-weight","700"); title.setAttribute("fill","currentColor"); title.textContent=demo.title; svg.appendChild(title);
       for(let tick=0;tick<5;tick++){const value=min+span*tick/4,yy=y(value),line=document.createElementNS(ns,"line");line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",yy);line.setAttribute("y2",yy);line.setAttribute("stroke","currentColor");line.setAttribute("stroke-opacity",".16");svg.appendChild(line);const label=document.createElementNS(ns,"text");label.setAttribute("x",left-9);label.setAttribute("y",yy+4);label.setAttribute("text-anchor","end");label.setAttribute("font-size","11");label.setAttribute("fill","currentColor");label.textContent=Number(value.toPrecision(3)).toString();svg.appendChild(label);}
-      const polyline=document.createElementNS(ns,"polyline");polyline.setAttribute("points",values.map((value,i)=>x(i)+","+y(value)).join(" "));polyline.setAttribute("fill","none");polyline.setAttribute("stroke",demo.stroke);polyline.setAttribute("stroke-width","3");polyline.setAttribute("stroke-linecap","round");polyline.setAttribute("stroke-linejoin","round");svg.appendChild(polyline);
+      let demoPointCoordinates=""; for(let i=0;i<values.length;i++){demoPointCoordinates+=(i?" ":"")+x(i)+","+y(values[i]);} const polyline=document.createElementNS(ns,"polyline");polyline.setAttribute("points",demoPointCoordinates);polyline.setAttribute("fill","none");polyline.setAttribute("stroke",demo.stroke);polyline.setAttribute("stroke-width","3");polyline.setAttribute("stroke-linecap","round");polyline.setAttribute("stroke-linejoin","round");svg.appendChild(polyline);
       values.forEach((value,i)=>{const circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x(i));circle.setAttribute("cy",y(value));circle.setAttribute("r","4");circle.setAttribute("fill",demo.stroke);const pointTitle=document.createElementNS(ns,"title");pointTitle.textContent="Point illustratif "+(i+1)+": "+value+" "+demo.unit;circle.appendChild(pointTitle);svg.appendChild(circle);});
       const axis=document.createElementNS(ns,"text");axis.setAttribute("x",(left+width-right)/2);axis.setAttribute("y",height-10);axis.setAttribute("text-anchor","middle");axis.setAttribute("font-size","11");axis.setAttribute("fill","currentColor");axis.textContent="Séquence illustrative";svg.appendChild(axis);
       chart.appendChild(svg);
       const note=document.createElement("p");note.className="statistics-demo-note";note.textContent="DONNÉES DE DÉMONSTRATION — exemple synthétique uniquement. Non mesuré, non enregistré et jamais mélangé aux données de l’organisation.";chart.appendChild(note);
       const explanation=document.createElement("p");explanation.className="muted";explanation.textContent=L.needTwo;chart.appendChild(explanation);
     } else {
-      const width=760,height=270,left=64,right=20,top=22,bottom=50,values=plotted.map(row=>row.plotValue),min=Math.min(...values),max=Math.max(...values),span=max-min||Math.max(Math.abs(max)*.1,1);
+      let min=Infinity,max=-Infinity;
+      for (const row of plotted) { if (row.plotValue < min) min=row.plotValue; if (row.plotValue > max) max=row.plotValue; }
+      const width=760,height=270,left=64,right=20,top=22,bottom=50,span=max-min||Math.max(Math.abs(max)*.1,1);
       const x=i=>left+i*(width-left-right)/(plotted.length-1), y=value=>top+(max-value)*(height-top-bottom)/span, ns="http://www.w3.org/2000/svg", svg=document.createElementNS(ns,"svg");
       svg.setAttribute("viewBox","0 0 "+width+" "+height); svg.setAttribute("role","img"); svg.setAttribute("aria-label","Évolution de "+(variable?.label||variableCode)+", unité "+(canonical||plotted[0].plotUnit||"non renseignée")); svg.classList.add("statistics-data-svg");
       for(let tick=0;tick<5;tick++){const value=min+(max-min)*tick/4,yy=y(value),line=document.createElementNS(ns,"line");line.setAttribute("x1",left);line.setAttribute("x2",width-right);line.setAttribute("y1",yy);line.setAttribute("y2",yy);line.setAttribute("stroke","#e5ebe1");svg.appendChild(line);const label=document.createElementNS(ns,"text");label.setAttribute("x",left-9);label.setAttribute("y",yy+4);label.setAttribute("text-anchor","end");label.setAttribute("font-size","11");label.setAttribute("fill","#657267");label.textContent=Number(value.toPrecision(4)).toString();svg.appendChild(label);}
-      const polyline=document.createElementNS(ns,"polyline");polyline.setAttribute("points",plotted.map((row,i)=>x(i)+","+y(row.plotValue)).join(" "));polyline.setAttribute("fill","none");polyline.setAttribute("stroke","#47764d");polyline.setAttribute("stroke-width","2.5");polyline.setAttribute("stroke-linejoin","round");svg.appendChild(polyline);
-      plotted.forEach((row,i)=>{const circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",x(i));circle.setAttribute("cy",y(row.plotValue));circle.setAttribute("r","3.5");circle.setAttribute("fill","#47764d");const title=document.createElementNS(ns,"title");title.textContent=(row.measured_at?new Date(row.measured_at).toLocaleString("fr-FR"):L.unknownDate)+": "+row.plotValue+" "+(row.plotUnit||"");circle.appendChild(title);svg.appendChild(circle);});
+      let pointCoordinates="";
+      const pointNodes=document.createDocumentFragment();
+      for(let i=0;i<plotted.length;i++){
+        const row=plotted[i],pointX=x(i),pointY=y(row.plotValue);
+        pointCoordinates+=(i?" ":"")+pointX+","+pointY;
+        const circle=document.createElementNS(ns,"circle");circle.setAttribute("cx",pointX);circle.setAttribute("cy",pointY);circle.setAttribute("r","3.5");circle.setAttribute("fill","#47764d");
+        const title=document.createElementNS(ns,"title");title.textContent=row.plotDateTimeLabel+": "+row.plotValue+" "+(row.plotUnit||"");circle.appendChild(title);pointNodes.appendChild(circle);
+      }
+      const polyline=document.createElementNS(ns,"polyline");polyline.setAttribute("points",pointCoordinates);polyline.setAttribute("fill","none");polyline.setAttribute("stroke","#47764d");polyline.setAttribute("stroke-width","2.5");polyline.setAttribute("stroke-linejoin","round");svg.appendChild(polyline);
+      svg.appendChild(pointNodes);
       const xl=document.createElementNS(ns,"text");xl.setAttribute("x",(left+width-right)/2);xl.setAttribute("y",height-10);xl.setAttribute("text-anchor","middle");xl.setAttribute("font-size","11");xl.setAttribute("fill","#4f6252");xl.textContent=L.measurementDate;svg.appendChild(xl);
       const yl=document.createElementNS(ns,"text");yl.setAttribute("transform","translate(15 "+((top+height-bottom)/2)+") rotate(-90)");yl.setAttribute("text-anchor","middle");yl.setAttribute("font-size","11");yl.setAttribute("fill","#4f6252");yl.textContent=(variable?.label||variableCode)+" ("+(canonical||plotted[0].plotUnit||"unité inconnue")+")";svg.appendChild(yl);chart.appendChild(svg);
-      const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(plotted[0].measured_at?new Date(plotted[0].measured_at).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(plotted[plotted.length-1].measured_at?new Date(plotted[plotted.length-1].measured_at).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
+      const periodLabel=document.createElement("p");periodLabel.className="muted";periodLabel.textContent=L.period+(Number.isFinite(plotted[0].plotTimestamp)?new Date(plotted[0].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue")+" — "+(Number.isFinite(plotted[plotted.length-1].plotTimestamp)?new Date(plotted[plotted.length-1].plotTimestamp).toLocaleDateString("fr-FR"):"date inconnue");chart.appendChild(periodLabel);
     }
     if(!rows.length) tbody.innerHTML='<tr><td colspan="5">' + L.noRows + '</td></tr>';
-    else { rows.slice().reverse().slice(0,200).forEach(row=>{const tr=document.createElement("tr"),culture=cultureById.get(row.culture_id),cells=[row.measured_at?new Date(row.measured_at).toLocaleString("fr-FR"):"Date inconnue",culture?.code||(row.culture_id?L.cultureLinked:L.noCulture),String(row.raw_value??"—"),row.raw_unit_code||"Unité non renseignée",row.method||"—"];cells.forEach(value=>{const td=document.createElement("td");td.textContent=value;tr.appendChild(td);});tbody.appendChild(tr);});if(rows.length>200){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.textContent=L.limited(rows.length);tr.appendChild(td);tbody.appendChild(tr);}}
-  } catch(error) { if (requestId !== statisticsRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) || domain !== (document.body.dataset.domain || "mycology")) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.innerHTML=""; tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
-  finally { if (requestId === statisticsRequestId && isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) && domain === (document.body.dataset.domain || "mycology")) { button.disabled=false; setButtonBusy(button, false); button.textContent=L.buttonAnalyze; } }
+    else {
+      const firstVisibleIndex = Math.max(0, rows.length - 200);
+      const tableRows = document.createDocumentFragment();
+      const appendCell = (tr, value) => { const td = document.createElement("td"); td.textContent = value; tr.appendChild(td); };
+      for (let index = rows.length - 1; index >= firstVisibleIndex; index--) {
+        const row = rows[index], culture = row.culture_id ? cultureById.get(String(row.culture_id)) : null, tr = document.createElement("tr");
+        appendCell(tr, formatMeasurementDateTime(row, "Date inconnue"));
+        appendCell(tr, culture?.code || (row.culture_id ? L.cultureLinked : L.noCulture));
+        appendCell(tr, String(row.raw_value ?? "—"));
+        appendCell(tr, row.raw_unit_code || "Unité non renseignée");
+        appendCell(tr, row.method || "—");
+        tableRows.appendChild(tr);
+      }
+      tbody.appendChild(tableRows);
+      if (rows.length > 200) { const tr = document.createElement("tr"), td = document.createElement("td"); td.colSpan = 5; td.textContent = L.limited(rows.length); tr.appendChild(td); tbody.appendChild(tr); }
+    }
+  } catch(error) { if (!isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) return; console.error("Analyse des mesures impossible :",error); status.textContent=L.loadError+error.message; chart.innerHTML='<p class="muted">' + L.graphError + '</p>'; summary.innerHTML=""; tbody.innerHTML='<tr><td colspan="5">' + L.unavailable + '</td></tr>'; }
+  finally { if (isCurrentStatisticsRequest(requestId, loadRevision, loadOrganizationId, domain)) { button.disabled=false; setButtonBusy(button, false); button.textContent=L.buttonAnalyze; } }
 }
 
 function biologicalWorkflowText(key, count = 0) {
@@ -6029,27 +6137,59 @@ async function loadBiologicalLineage(cultureId) {
   if (!target || !loadOrganizationId) return;
   target.textContent = biologicalWorkflowText("loading");
   try {
-    const { data, error } = await supabaseClient.from('cultures')
-      .select('id,code,culture_type,material_id,parent_culture_id,started_at,metadata')
-      .eq('organization_id', loadOrganizationId).order('created_at', { ascending: true }).limit(1000);
-    if (error) throw error;
+    const culturesResult = await fetchAllComparisonPages(
+      supabaseClient.from('cultures')
+        .select('id,code,culture_type,material_id,parent_culture_id,started_at,metadata')
+        .eq('organization_id', loadOrganizationId)
+        .order('created_at', { ascending: true }).order('id', { ascending: true })
+    );
+    if (culturesResult.error) throw culturesResult.error;
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    const rows = data || [];
+    const rows = culturesResult.data || [];
     const byId = new Map(rows.map(row => [row.id, row]));
     const current = byId.get(cultureId);
     if (!current) { target.textContent = biologicalWorkflowText("missing"); return; }
-    const { data: materials, error: materialError } = await supabaseClient.from('materials')
-      .select('id,material_code,material_type,parent_material_id,generation,state,strain_id')
-      .eq('organization_id', loadOrganizationId).limit(2000);
-    if (materialError) throw materialError;
+    const materialsResult = await fetchAllComparisonPages(
+      supabaseClient.from('materials')
+        .select('id,material_code,material_type,parent_material_id,generation,state,strain_id')
+        .eq('organization_id', loadOrganizationId).order('id', { ascending: true })
+    );
+    if (materialsResult.error) throw materialsResult.error;
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    const materialById = new Map((materials || []).map(item => [item.id, item]));
+    const materialById = new Map((materialsResult.data || []).map(item => [item.id, item]));
     const materialChain = []; let materialId = current.material_id; let materialGuard = 0;
     while (materialId && materialGuard++ < 50) { const material = materialById.get(materialId); if (!material) break; materialChain.unshift(material); materialId = material.parent_material_id; }
     const ancestors = []; let parentId = current.parent_culture_id; let guard = 0;
     while (parentId && guard++ < 50) { const parent = byId.get(parentId); if (!parent) break; ancestors.unshift(parent); parentId = parent.parent_culture_id; }
-    const descendants = []; const queue = [{ id: current.id, depth: 0 }]; const visited = new Set([current.id]);
-    while (queue.length && descendants.length < 200) { const node = queue.shift(); for (const child of rows.filter(row => row.parent_culture_id === node.id)) { if (visited.has(child.id)) continue; visited.add(child.id); descendants.push({ ...child, depth: node.depth + 1 }); queue.push({ id: child.id, depth: node.depth + 1 }); } }
+    const childrenByParent = new Map();
+    rows.forEach(row => {
+      if (!row.parent_culture_id) return;
+      if (!childrenByParent.has(row.parent_culture_id)) childrenByParent.set(row.parent_culture_id, []);
+      childrenByParent.get(row.parent_culture_id).push(row);
+    });
+    const descendantsByDepth = new Map();
+    let descendantCount = 0;
+    let descendantsTruncated = false;
+    const queue = [{ id: current.id, depth: 0 }];
+    const visited = new Set([current.id]);
+    for (let queueIndex = 0; queueIndex < queue.length && !descendantsTruncated; queueIndex += 1) {
+      const node = queue[queueIndex];
+      const children = childrenByParent.get(node.id) || [];
+      for (const child of children) {
+        if (visited.has(child.id)) continue;
+        if (descendantCount >= 200) { descendantsTruncated = true; break; }
+        visited.add(child.id);
+        const depth = node.depth + 1;
+        let generation = descendantsByDepth.get(depth);
+        if (!generation) {
+          generation = { label: biologicalWorkflowText("generation") + depth, items: [] };
+          descendantsByDepth.set(depth, generation);
+        }
+        generation.items.push({ row: child, label: generation.label, depth });
+        descendantCount += 1;
+        queue.push({ id: child.id, depth });
+      }
+    }
     const renderNode = (row, label, role = 'related', depth = 0) => {
       const node = document.createElement('button');
       node.type = 'button';
@@ -6098,16 +6238,16 @@ async function loadBiologicalLineage(cultureId) {
     }
     if (ancestors.length) makeGroup(biologicalWorkflowText("parents"), ancestors.map(row => ({ row, label: biologicalWorkflowText("parentCulture") })), 'ancestor');
     makeGroup(biologicalWorkflowText("selected"), [{ row: current, label: biologicalWorkflowText("openSheet") }], 'current');
-    if (descendants.length) {
-      const generations = [...new Set(descendants.map(row => row.depth))].sort((a, b) => a - b);
+    if (descendantCount) {
+      const generations = [...descendantsByDepth.keys()].sort((a, b) => a - b);
       generations.forEach(depth => {
-        const generationRows = descendants.filter(row => row.depth === depth);
-        makeGroup(biologicalWorkflowText("descendants") + ' · ' + biologicalWorkflowText("generation") + depth + ' (' + generationRows.length + ')',
-          generationRows.map(row => ({ row, label: biologicalWorkflowText("generation") + depth, depth })), 'descendant');
+        const generation = descendantsByDepth.get(depth);
+        makeGroup(biologicalWorkflowText("descendants") + ' · ' + generation.label + ' (' + generation.items.length + ')',
+          generation.items, 'descendant');
       });
     }
-    if (!ancestors.length && !descendants.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = biologicalWorkflowText("noLineage"); target.appendChild(p); }
-    if (rows.length >= 1000) { const note = document.createElement('p'); note.className = 'muted'; note.textContent = biologicalWorkflowText("partial"); target.appendChild(note); }
+    if (!ancestors.length && !descendantCount) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = biologicalWorkflowText("noLineage"); target.appendChild(p); }
+    if (descendantsTruncated) { const note = document.createElement('p'); note.className = 'muted'; note.textContent = biologicalWorkflowText("partial"); target.appendChild(note); }
   } catch (error) { if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return; target.textContent = biologicalWorkflowText("loadError") + (error.message || error); }
 }
 
@@ -6151,7 +6291,6 @@ async function saveBiologicalOperation(event) {
     message.textContent = biologicalWorkflowText("saved") + (result?.children?.length ? ' · ' + result.children.length + biologicalWorkflowText("childCreated") : '.') + notionSyncWarning;
     await loadCultureOptions();
     await loadCultureDetail(cultureId);
-    await loadBiologicalLineage(cultureId);
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return; message.textContent = biologicalWorkflowText("failed") + (error.message || biologicalWorkflowText("notSaved")); }
   finally {
@@ -6165,11 +6304,27 @@ async function saveBiologicalOperation(event) {
 
 let cultureDetailRequestId = 0;
 
+async function fetchCultureDetailRows(table, columns, timestamp, organizationId, cultureId, relatedField, relatedIds, errorLabel) {
+  let query = supabaseClient.from(table).select(columns)
+    .eq("organization_id", organizationId);
+  if (relatedIds.length) {
+    const relatedFilter = relatedIds.join(",");
+    query = query.or(`culture_id.eq.${cultureId},${relatedField}.in.(${relatedFilter})`);
+  } else {
+    query = query.eq("culture_id", cultureId);
+  }
+  const result = await fetchAllComparisonPages(
+    query.order(timestamp, { ascending: false }).order("id", { ascending: true })
+  );
+  if (result.error) throw new Error(errorLabel + ": " + result.error.message);
+  return [...new Map((result.data || []).map(row => [row.id, row])).values()];
+}
+
 async function loadCultureDetail(cultureId) {
   const requestId = ++cultureDetailRequestId;
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
-  const culture = cultureOptions.find(item => item.id === cultureId);
+  const culture = getCultureCatalogItemById(cultureId);
   const panel = document.getElementById("cultureDetailPanel");
   const title = document.getElementById("cultureDetailTitle");
   const meta = document.getElementById("cultureDetailMeta");
@@ -6203,74 +6358,33 @@ async function loadCultureDetail(cultureId) {
   timeline.innerHTML = '<p class="muted">Chargement de l’historique lié à cette culture…</p>';
 
   try {
-    const { data: cultureBatches, error: batchesError } = await supabaseClient
-      .from("batches")
-      .select("id, batch_code, name, batch_type, status, current_stage, started_at, completed_at")
-      .eq("organization_id", loadOrganizationId)
-      .eq("culture_id", culture.id)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (batchesError) throw new Error("Lots liés à la culture : " + batchesError.message);
+    const batchesResult = await fetchAllComparisonPages(
+      supabaseClient.from("batches")
+        .select("id, batch_code, name, batch_type, status, current_stage, started_at, completed_at")
+        .eq("organization_id", loadOrganizationId)
+        .eq("culture_id", culture.id)
+        .order("created_at", { ascending: false }).order("id", { ascending: true })
+    );
+    if (batchesResult.error) throw new Error("Lots liés à la culture : " + batchesResult.error.message);
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
 
-    const batches = cultureBatches || [];
+    const batches = batchesResult.data || [];
     const batchIds = batches.map(batch => batch.id);
-    const eventQueries = [
-      supabaseClient.from("events").select("id, event_type, occurred_at, batch_id, payload")
-        .eq("organization_id", loadOrganizationId).eq("culture_id", culture.id)
-        .order("occurred_at", { ascending: false }).limit(100)
-    ];
-    if (batchIds.length) {
-      eventQueries.push(
-        supabaseClient.from("events").select("id, event_type, occurred_at, batch_id, payload")
-          .eq("organization_id", loadOrganizationId).in("batch_id", batchIds)
-          .order("occurred_at", { ascending: false }).limit(100)
-      );
-    }
-    const eventResults = await Promise.all(eventQueries);
+    const events = await fetchCultureDetailRows("events",
+      "id, event_type, occurred_at, batch_id, payload", "occurred_at",
+      loadOrganizationId, culture.id, "batch_id", batchIds, "Événements");
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    for (const result of eventResults) {
-      if (result.error) throw new Error("Événements : " + result.error.message);
-    }
-    const eventsById = new Map();
-    eventResults.forEach(result => (result.data || []).forEach(event => eventsById.set(event.id, event)));
-    const events = [...eventsById.values()].sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0));
+    events.sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0));
     const linkedEventIds = events.map(event => event.id);
-    const measurementQueries = [
-      supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, measured_at, event_id, metadata")
-        .eq("organization_id", loadOrganizationId).eq("culture_id", culture.id)
-        .order("measured_at", { ascending: false }).limit(100)
-    ];
-    const observationQueries = [
-      supabaseClient.from("observations").select("id, variable_code, value_text, observed_at, event_id, metadata")
-        .eq("organization_id", loadOrganizationId).eq("culture_id", culture.id)
-        .order("observed_at", { ascending: false }).limit(100)
-    ];
-    if (linkedEventIds.length) {
-      measurementQueries.push(
-        supabaseClient.from("measurements").select("id, variable_code, raw_value, raw_unit_code, measured_at, event_id, metadata")
-          .eq("organization_id", loadOrganizationId).in("event_id", linkedEventIds)
-          .order("measured_at", { ascending: false }).limit(100)
-      );
-      observationQueries.push(
-        supabaseClient.from("observations").select("id, variable_code, value_text, observed_at, event_id, metadata")
-          .eq("organization_id", loadOrganizationId).in("event_id", linkedEventIds)
-          .order("observed_at", { ascending: false }).limit(100)
-      );
-    }
-    const [measurementResults, observationResults] = await Promise.all([
-      Promise.all(measurementQueries), Promise.all(observationQueries)
+    const [measurements, observations] = await Promise.all([
+      fetchCultureDetailRows("measurements",
+        "id, variable_code, raw_value, raw_unit_code, measured_at, event_id, metadata",
+        "measured_at", loadOrganizationId, culture.id, "event_id", linkedEventIds, "Mesures"),
+      fetchCultureDetailRows("observations",
+        "id, variable_code, value_text, observed_at, event_id, metadata",
+        "observed_at", loadOrganizationId, culture.id, "event_id", linkedEventIds, "Observations")
     ]);
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
-    for (const result of measurementResults) {
-      if (result.error) throw new Error("Mesures : " + result.error.message);
-    }
-    for (const result of observationResults) {
-      if (result.error) throw new Error("Observations : " + result.error.message);
-    }
-    const uniqueRows = results => [...new Map(results.flatMap(result => result.data || []).map(row => [row.id, row])).values()];
-    const measurements = uniqueRows(measurementResults);
-    const observations = uniqueRows(observationResults);
     const measurementsByEvent = new Map();
     const observationsByEvent = new Map();
     for (const row of measurements) {
@@ -6283,9 +6397,11 @@ async function loadCultureDetail(cultureId) {
       if (!observationsByEvent.has(row.event_id)) observationsByEvent.set(row.event_id, []);
       observationsByEvent.get(row.event_id).push(row);
     }
-    const variableLabel = code => measurementVariables.find(item => item.code === code)?.label || code || "Donnée";
+    const variableLabelsByCode = new Map();
+    for (const item of measurementVariables) variableLabelsByCode.set(item.code, item.label);
+    const variableLabel = code => variableLabelsByCode.get(code) || code || "Donnée";
     const entries = [];
-    const eventIdSet = new Set(events.map(event => event.id));
+    const eventIdSet = new Set(linkedEventIds);
     for (const event of events) {
       const linkedMeasurements = measurementsByEvent.get(event.id) || [];
       const linkedObservations = observationsByEvent.get(event.id) || [];
@@ -6396,7 +6512,6 @@ async function loadCultureDetail(cultureId) {
     }
     panel.scrollIntoView({block:"start",behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
   } catch (error) {
-    if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
     if (requestId !== cultureDetailRequestId || !isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)) return;
     console.error("Chargement de la fiche culture :", error);
     timeline.innerHTML = "";
@@ -6902,18 +7017,18 @@ async function loadPlantCultures() {
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
   if (!loadOrganizationId) return;
-  const requestedOrganizationId = organizationId;
   const requestedDomain = document.body.dataset.domain;
   const status = document.getElementById("plantCultureStatus");
   try {
     const data = await loadOrganizationRowsInPages(
       "plant_cultures",
       "id,code,crop_type,species_name,cultivar_name,quantity,unit_code,location_id,environment_id,substrate,started_at,status,notes",
-      "Chargement du registre végétal impossible"
+      "Chargement du registre végétal impossible",
+      () => isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) &&
+        requestedDomain === document.body.dataset.domain && requestedDomain === "agronomy"
     );
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-        requestedOrganizationId !== organizationId ||
-        requestedDomain !== document.body.dataset.domain ||
+          requestedDomain !== document.body.dataset.domain ||
         requestedDomain !== "agronomy") return;
     renderPlantCultureList(data || []);
     plantCultureOptions = data || [];
@@ -6922,8 +7037,7 @@ async function loadPlantCultures() {
     if (status) status.textContent = "Registre végétal chargé depuis Supabase.";
   } catch (error) {
     if (!isCurrentWorkspaceRevision(loadRevision, loadOrganizationId) ||
-        requestedOrganizationId !== organizationId ||
-        requestedDomain !== document.body.dataset.domain ||
+          requestedDomain !== document.body.dataset.domain ||
         requestedDomain !== "agronomy") return;
     console.error("Chargement du registre végétal impossible :", error);
     initializationWarnings.push("registre végétal");
@@ -7053,6 +7167,7 @@ function setupDomainWorkspaces() {
     const switchRevision = ++workspaceSwitchRevision;
     const activeDomain = Object.hasOwn(modes, domain) ? domain : "agronomy";
     const config = modes[activeDomain];
+    const isCurrentSwitch = () => switchRevision === workspaceSwitchRevision && activeDomain === document.body.dataset.domain;
     document.body.dataset.domain = activeDomain;
     buttons.forEach(button => button.setAttribute("aria-pressed", String(button.dataset.domainChoice === activeDomain)));
     if (heading) heading.textContent = config.heading;
@@ -7118,29 +7233,39 @@ function setupDomainWorkspaces() {
 
       void (async () => {
         try {
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+          if (!isCurrentSwitch()) return;
           if (activeDomain === "agronomy") {
             cultureOptions = [];
             latestBatches = [];
             renderMeasurementTargets();
             renderStatisticsFilters();
             await loadPlantCultures();
-            if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+            if (!isCurrentSwitch()) return;
           } else {
             await loadCultureOptions();
-            if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+            if (!isCurrentSwitch()) return;
             await loadLatestBatches();
-            if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+            if (!isCurrentSwitch()) return;
           }
           renderMeasurementTargets();
           renderStatisticsFilters();
           await loadMeasurementReferences();
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
-          await Promise.all([loadRecentMeasurements(), loadRecentObservations()]);
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+          if (!isCurrentSwitch()) return;
+          const historyResults = await loadWorkspaceHistories();
+          if (historyResults.some(result => result.status === "rejected")) {
+            console.warn("Un ou plusieurs historiques n’ont pas pu être actualisés.");
+            if (historyResults[0].status === "rejected" && measurementHistory) {
+              measurementHistory.textContent = "Impossible d’actualiser l’historique des mesures dans cet univers.";
+            }
+            if (historyResults[1].status === "rejected") {
+              recentObservations = [];
+              if (observationHistory) observationHistory.textContent = "Impossible d’actualiser l’historique des observations dans cet univers.";
+            }
+          }
+          if (!isCurrentSwitch()) return;
           updateOverview();
         } catch (error) {
-          if (switchRevision !== workspaceSwitchRevision || activeDomain !== document.body.dataset.domain) return;
+          if (!isCurrentSwitch()) return;
           console.error("Actualisation de l’espace de travail impossible :", error);
           showMessage("L’espace a changé, mais certaines données n’ont pas pu être actualisées. Utilisez Actualiser ou rechargez la page.", "warning");
         }

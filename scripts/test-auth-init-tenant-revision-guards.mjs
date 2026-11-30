@@ -22,8 +22,7 @@ assert.match(init, /organization = claim\.organization;\s*organizationId = claim
 for (const loader of [
   "loadStrainOptions", "loadReferenceData", "loadCultureOptions",
   "loadQuantityUnitOptions", "loadBatchPlaceOptions", "syncPendingCultures",
-  "loadLatestBatches", "loadMeasurementReferences", "loadRecentMeasurements",
-  "loadRecentObservations"
+  "loadLatestBatches", "loadMeasurementReferences", "loadWorkspaceHistories"
 ]) {
   assert.match(init, new RegExp(`await ${loader}\\(\\);\\s*if \\(initRevision !== authStateRevision\\) return;`),
     `${loader} must be followed by an auth-revision check`);
@@ -51,12 +50,21 @@ for (const loader of [
   assert.match(source, /isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)/,
     `${loader} must discard results from a superseded tenant`);
 }
+const historyCoordinator = getFunctionBlock("loadWorkspaceHistories");
+assert.match(historyCoordinator, /Promise\.allSettled\(\[[\s\S]*?loadRecentMeasurements\(indexes\)[\s\S]*?loadRecentObservations\(indexes\)/,
+  "workspace history coordinator must settle measurement and observation histories independently");
+
 for (const loader of ["loadReferenceData", "loadQuantityUnitOptions", "loadMeasurementReferences"]) {
   const source = getFunctionBlock(loader);
   assert.match(source, /const loadRevision = authStateRevision;/,
     `${loader} must capture the auth revision before starting its request`);
-  assert.match(source, /loadRevision !== authStateRevision/,
-    `${loader} must discard results from a superseded auth session`);
+  assert.ok(
+    source.includes("loadRevision !== authStateRevision") ||
+    source.includes("isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)") ||
+    (source.includes("const isCurrent = () => loadRevision === authStateRevision") &&
+      source.includes("if (!isCurrent()) return;")),
+    `${loader} must discard results from a superseded auth session and tenant`
+  );
 }
 
 
@@ -173,8 +181,8 @@ assert.match(batchDetail, /const loadRevision = authStateRevision;/,
   "batch detail loader must capture the auth revision");
 assert.match(batchDetail, /const loadOrganizationId = organizationId;/,
   "batch detail loader must capture the organization ID");
-assert.equal((batchDetail.match(/if \(requestId !== batchDetailRequestId \|\| !isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)\) return;/g) || []).length, 5,
-  "four request boundaries and the loader error handler must reject stale workspace results");
+assert.equal((batchDetail.match(/if \(requestId !== batchDetailRequestId \|\| !isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)\) return;/g) || []).length, 3,
+  "batch lookup, detail reads and the loader error handler must reject stale workspace results");
 assert.match(batchDetail,
   /catch \(error\) \{\s*if \(requestId !== batchDetailRequestId \|\| !isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)\) return;/,
   "batch detail loader must suppress errors from rejected requests after a workspace transition");
@@ -211,8 +219,8 @@ assert.equal((lineage.match(/isCurrentWorkspaceRevision\(loadRevision, loadOrgan
 const cultureDetail = getFunctionBlock("loadCultureDetail");
 assert.match(cultureDetail, /const loadRevision = authStateRevision;/);
 assert.match(cultureDetail, /const loadOrganizationId = organizationId;/);
-assert.equal((cultureDetail.match(/requestId !== cultureDetailRequestId \|\| !isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)/g) || []).length, 5,
-  "culture detail must reject stale responses and errors");
+assert.equal((cultureDetail.match(/requestId !== cultureDetailRequestId \|\| !isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)/g) || []).length, 4,
+  "culture detail must reject stale batch, event, measurement and observation responses");
 
 const comparison = getFunctionBlock("compareSelectedBatches");
 assert.match(comparison, /const operationRevision = authStateRevision;/);
@@ -232,11 +240,16 @@ assert.match(statistics, /if \(!loadOrganizationId\)/,
   "statistics must reject a missing captured organization");
 assert.ok(!statistics.includes('.eq("organization_id", organizationId)'),
   "statistics queries must use the captured organization ID");
-assert.ok((statistics.match(/isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)/g) || []).length >= 6,
+assert.ok((statistics.match(/isCurrentStatisticsRequest\(requestId, loadRevision, loadOrganizationId, domain\)/g) || []).length >= 7,
   "statistics must reject stale workspace results at request, error and UI-restoration boundaries");
-assert.match(statistics, /domain !== \(document\.body\.dataset\.domain \|\| "mycology"\)/,
-  "statistics must discard results after a domain switch");
-assert.match(statistics, /isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\).*button\.disabled=false/s,
+const statisticsGuardStart = tracker.indexOf("function isCurrentStatisticsRequest(");
+const statisticsGuardEnd = tracker.indexOf("\n}\n\nasync function loadStatistics", statisticsGuardStart) + 2;
+assert.ok(statisticsGuardStart >= 0 && statisticsGuardEnd > statisticsGuardStart, "statistics request guard must exist");
+const statisticsGuard = tracker.slice(statisticsGuardStart, statisticsGuardEnd);
+assert.match(statisticsGuard, /isCurrentWorkspaceRevision\(revision, expectedOrganizationId\)/);
+assert.match(statisticsGuard, /domain === \(document\.body\.dataset\.domain \|\| "mycology"\)/,
+  "statistics must discard results after a tenant or domain switch");
+assert.match(statistics, /isCurrentStatisticsRequest\(requestId, loadRevision, loadOrganizationId, domain\).*button\.disabled=false/s,
   "statistics must not restore a stale workspace button");
 
 console.log("Auth initialization, tenant-write and finally revision guards passed.");

@@ -3,6 +3,7 @@ import vm from "node:vm";
 const root=fs.readFileSync("index.html","utf8");
 const engine=fs.readFileSync("batch-tracker/tracker.js","utf8");
 const template=fs.readFileSync("batch-tracker/workspace.html","utf8");
+const entry=fs.readFileSync("batch-tracker/workspace-entry.js","utf8");
 new vm.Script(engine,{filename:"batch-tracker/tracker.js"});
 if (engine.includes("window.BALabsDomainEngine.filterMeasurementVariables")) throw new Error("Tracker calls the domain engine without loading that dependency");
 if(!engine.includes('/invalid refresh token|refresh token not found/i')||!engine.includes('auth.signOut({ scope: "local" })')||!engine.includes("La session enregistrée sur cet appareil n’est plus valide"))throw new Error("Invalid local refresh-token recovery is missing");
@@ -13,10 +14,11 @@ const routes=[
 ];
 for(const r of routes){
  const html=fs.readFileSync(r.file,"utf8");
- if(!html.includes(`window.BA_LABS_DOMAIN = "${r.domain}"`))throw new Error("Wrong domain: "+r.file);
- if(!/fetch\("\.\.\/workspace\.html(?:\?v=[^"]*)?"\)/.test(html)||!/script\.src = "\.\.\/tracker\.js(?:\?v=[^"]*)?"/.test(html))throw new Error("Shared engine missing: "+r.file);
+ if(!html.includes(`data-domain="${r.domain}"`))throw new Error("Wrong domain: "+r.file);
+ if(!/workspace-entry\.js\?v=20261130-cultureops-release-2/.test(html))throw new Error("Shared workspace bootstrap missing or stale: "+r.file);
  if(!root.includes(`href="${r.url}"`))throw new Error("Root link missing: "+r.url);
 }
+if(!entry.includes('fetch("../workspace.html?v=20261130-cultureops-release-1")')||!entry.includes('await load("../tracker.js?v=20261130-cultureops-domain-scope-3")'))throw new Error("Shared workspace entry does not load the current shell and domain-scoped tracker");
 if(template.includes('class="domain-switcher"'))throw new Error("Switcher remains inside workspace");
 if(!engine.includes("const modulesByDomain")||!engine.includes('domain !== "laboratory"'))throw new Error("Domain module scope missing");
 if(!/if \(document\.body\.dataset\.domain === "agronomy"\) \{[\s\S]*?await loadPlantCultures\(\);[\s\S]*?\}/.test(engine))throw new Error("Non-agronomy workspaces must not depend on plant registry loading during authentication");
@@ -39,9 +41,12 @@ if(!engine.includes("async function fetchAllComparisonPages")||!engine.includes(
 const comparisonStart=engine.indexOf("async function compareSelectedBatches()");
 const comparisonEnd=engine.indexOf('document.getElementById("compareBatchesButton")?.addEventListener',comparisonStart);
 const comparisonCode=engine.slice(comparisonStart,comparisonEnd);
-if((comparisonCode.match(/fetchAllComparisonPages\(supabaseClient\.from\("(?:measurements|observations)"\)/g)||[]).length!==4)throw new Error("Measurements and observations are not fully paginated");
+const comparisonRowsStart=engine.indexOf("function fetchComparisonRows(");
+const comparisonRowsEnd=engine.indexOf("async function compareSelectedBatches()",comparisonRowsStart);
+const comparisonRowsCode=engine.slice(comparisonRowsStart,comparisonRowsEnd);
+if(!comparisonCode.includes('fetchComparisonRows("measurements"')||!comparisonCode.includes('fetchComparisonRows("observations"')||!comparisonRowsCode.includes("fetchAllComparisonPages("))throw new Error("Measurements and observations must use the shared paginated query helper");
 if((comparisonCode.match(/\.limit\(1000\)/g)||[]).length!==0)throw new Error("Batch comparison still has a hard 1,000-row cap");
-if(!comparisonCode.includes('.order("measured_at", { ascending: false }).order("id", { ascending: true })')||!comparisonCode.includes('.order("observed_at", { ascending: false }).order("id", { ascending: true })'))throw new Error("Paginated comparison queries lack deterministic ordering");
+if(!comparisonRowsCode.includes('.order(timestamp, { ascending: false }).order("id", { ascending: true })'))throw new Error("Paginated comparison queries lack deterministic timestamp/id ordering");
 if(!engine.includes("normalized_value,normalized_unit_code")||!engine.includes("raw_value,raw_unit_code"))throw new Error("Numeric measurement fields missing from comparison");
 if(!engine.includes('row.quality_state === "excluded"'))throw new Error("Excluded measurements are not handled explicitly");
 if(!engine.includes("min–max")||!engine.includes("values.length"))throw new Error("Descriptive numeric summary missing");
@@ -56,8 +61,8 @@ console.log("✓ Three fixed-domain entry pages and chooser links verified");
 console.log("✓ Shared workspace excludes universe switcher");
 console.log("✓ Batch production scoped to Laboratory");
 console.log("✓ Mycology terracotta palette verified in workspace and chooser");
-if(!engine.includes('from("observations")')||!engine.includes('value_text,observed_at,quality_state'))throw new Error("Qualitative observations are not loaded");
-if(!engine.includes('in("experimental_unit_id", unitIds)'))throw new Error("Unit-linked observations are not loaded");
+if(!comparisonCode.includes('fetchComparisonRows("observations"')||!engine.includes('value_text,observed_at,quality_state'))throw new Error("Qualitative observations are not loaded through the shared paginated helper");
+if(!comparisonCode.includes('"experimental_unit_id", unitIds')||!engine.includes(".in(relation, ids)"))throw new Error("Unit-linked observations are not loaded through the tenant-scoped query helper");
 if(!engine.includes("<th>Observations qualitatives</th>"))throw new Error("Qualitative observation column is missing");
 if(!engine.includes("batchObservations.slice(0, 3)"))throw new Error("Observation summary is not bounded");
 
@@ -75,7 +80,7 @@ if(!engine.includes('function recordBatchHarvest')||!engine.includes('current_st
 if(!engine.includes('from("units")')||!engine.includes('p_unit_code: unit.code'))throw new Error("Harvest unit validation or RPC payload missing");
 if(engine.slice(engine.indexOf("async function recordBatchHarvest()"), engine.indexOf("\nrecordHarvestButton?.addEventListener")).includes('from("events").insert({'))throw new Error("Harvest handler still inserts events directly");
 
-if(!engine.includes("const eventAnchor = selectedBatch.culture_id")||!engine.includes("Ce lot doit être lié à une culture ou à un matériau"))throw new Error("Harvest event biological anchor validation missing");
+if(!/(const eventAnchor = (?:selectedBatch|batch)\.culture_id)/.test(engine)||!engine.includes("Ce lot doit être lié à une culture ou à un matériau"))throw new Error("Harvest event biological anchor validation missing");
 for(const label of ["Chronologie du lot","Enregistrer une récolte","Récolte enregistrée","Batch timeline","Record a harvest","Harvest recorded","Cronologia do lote","Registar uma colheita","Colheita registada","الخط الزمني للدفعة","تسجيل حصاد","تم تسجيل الحصاد"]){
  if(!i18n.includes(label))throw new Error("Harvest timeline translation missing: "+label);
 }
@@ -126,7 +131,7 @@ console.log("✓ Batch creation supports organization-scoped location and enviro
 if(!template.includes('id="moveBatchLocation"')||!template.includes('id="moveBatchEnvironment"')||!template.includes('id="moveBatchButton"'))throw new Error("Batch movement controls are missing");
 for(const snippet of [
  'rpc("move_batch_to_location"',
- 'p_batch_id: selectedBatchId',
+ 'p_batch_id: batchId',
  'p_location_id: locationId',
  'p_environment_id: environmentId',
  'p_note: note',
@@ -147,8 +152,8 @@ const comparisonSummary = engine.slice(comparisonSummaryStart, comparisonSummary
 if (!comparisonSummary.includes("let min = Infinity") || !comparisonSummary.includes("let max = -Infinity") || comparisonSummary.includes("Math.min(...values)") || comparisonSummary.includes("Math.max(...values)")) {
   throw new Error("Comparison summary must handle large arrays without spread-argument limits");
 }
-if (!comparisonSummary.includes("!Number.isFinite(Number(value))")) {
-  throw new Error("Non-numeric comparison values must be counted explicitly");
+if (!comparisonSummary.includes("const nonComparable = rows.filter") || !comparisonSummary.includes("!getComparableMeasurement(row)") || !comparisonSummary.includes("labels.nonNumeric")) {
+  throw new Error("Non-comparable and non-numeric comparison values must be counted explicitly");
 }
 console.log("✓ Batch comparison summaries handle large datasets and classify non-numeric values");
 
@@ -243,7 +248,10 @@ if(!refreshBlock.includes("revision = authStateRevision")||!refreshBlock.include
 if(!engine.includes("let initializationWarnings = [];")||!engine.includes('initializationWarnings.push("unités")')||!engine.includes('initializationWarnings.push("registre végétal")')||!engine.includes("Chargement partiel"))throw new Error("Partial data-load failures must be reported to the user");
 console.log("✓ Auth refreshes are revision-checked and optional data-load failures are surfaced as partial-load warnings");
 
-if(!refreshBlock.includes("catch (error)")||!refreshBlock.includes("Session non vérifiable.")||!refreshBlock.includes("Impossible de vérifier votre session.")||!refreshBlock.includes("Vos données ne sont pas supprimées.")||!refreshBlock.includes("hideElement(trackerCard)"))throw new Error("Auth session verification failures must fail closed and explain the recovery action");
+const hideWorkspaceStart=engine.indexOf("function hideAuthenticatedWorkspace()");
+const hideWorkspaceEnd=engine.indexOf("/* ============================================================",hideWorkspaceStart);
+const hideWorkspaceBlock=engine.slice(hideWorkspaceStart,hideWorkspaceEnd);
+if(!refreshBlock.includes("catch (error)")||!refreshBlock.includes("Session non vérifiable.")||!refreshBlock.includes("Impossible de vérifier votre session.")||!refreshBlock.includes("Vos données ne sont pas supprimées.")||!refreshBlock.includes("hideAuthenticatedWorkspace()")||!hideWorkspaceBlock.includes("trackerCard")||!hideWorkspaceBlock.includes(".forEach(hideElement)"))throw new Error("Auth session verification failures must fail closed and explain the recovery action");
 console.log("✓ Unverifiable sessions hide protected workspace content and show a recovery message without claiming data loss");
 
 for (const [fn, button, label] of [

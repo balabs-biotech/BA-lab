@@ -631,7 +631,7 @@
     .batch-item:hover { border-color: #b8cdb2; background: #f5f9f1; }
     #message .card { padding: 15px 18px; border-radius: 13px; }
     .sync-line { margin-top: 15px; padding-top: 15px; border-top: 1px solid #e8ede4; }
-    .skip-link { border-radius: 10px; }
+    
 
     @media (max-width: 850px) {
       body { padding: 14px 13px 42px; }
@@ -952,8 +952,8 @@ input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-vis
   .app-toolbar{box-shadow:0 3px 14px rgba(24,52,31,.08)}
   .section-nav{min-width:max-content}
   .section-nav a{font-size:12px}
-  .overview-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .statistics-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  
+  
 }
 @media(max-width:520px){
   .overview-metrics,.statistics-filters,.statistics-summary{grid-template-columns:minmax(0,1fr)}
@@ -1072,9 +1072,9 @@ body[data-domain="laboratory"] .culture-catalog-action[data-culture-action="hist
 body[data-domain="laboratory"] .overview-metric,body[data-domain="laboratory"] .overview-activity,body[data-domain="laboratory"] .overview-shortcuts{background:#f7fafd;border-color:#c7d6e4;color:#183a59}
 body[data-domain="laboratory"] .overview-metric strong,body[data-domain="laboratory"] .overview-metric-label,body[data-domain="laboratory"] .overview-shortcuts h3{color:#183a59}
 body[data-domain="laboratory"] .section-nav a[aria-current="page"]{background:#e4eef7;border-color:#b6ccdf;color:#183a59}
-@media(max-width:900px){}
-@media(max-width:600px){}
-@media(prefers-reduced-motion:reduce){}
+
+
+
 
 
 /* Mycology palette repair: override every legacy fluorescent accent with terracotta. */
@@ -1097,7 +1097,7 @@ body[data-domain="mycology"] .hero-tags span,
 body[data-domain="mycology"] .hero-note {
   background:#f0dfd0; color:#56331f; border-color:#d7bba6;
 }
-body[data-domain="mycology"] .hero-art{color:#a94f1d}
+
 body[data-domain="mycology"] .culture-catalog-meta span:first-child,
 body[data-domain="mycology"] .culture-catalog-action[data-culture-action="observe"],
 body[data-domain="mycology"] .section-nav a[aria-current="page"]{
@@ -1997,9 +1997,7 @@ textarea:focus-visible {
   .universe-home-link { margin-bottom: 10px; }
   .card { box-shadow: 0 8px 22px rgba(0, 0, 0, .10); }
   .statistics-table { display: block; overflow-x: auto; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .universe-home-link, .section-nav a, .batch-item, .overview-shortcut,
+}@media (prefers-reduced-motion: reduce) {  .universe-home-link, .section-nav a, .batch-item, .overview-shortcut,
   .culture-catalog-action{ transition: none !important; }
 }
 
@@ -2239,7 +2237,7 @@ body[data-domain="mycology"] .overview-observation {
 body[data-domain="mycology"] .culture-timeline-entry { border-left: 3px solid #a94f1d; }
 body[data-domain="mycology"] .statistics-summary-item strong { color: #853d16; }
 body[data-domain="mycology"] .statistics-table th { background: #eee1d4; }
-body[data-domain="mycology"] .stage.active { background: #f4e4d7; border-color: #a94f1d; }
+
 body[data-domain="mycology"] .progress-bar { background: #a94f1d; }
 body[data-domain="mycology"] .overview-observation strong { color: #35251d; }
 
@@ -3997,10 +3995,8 @@ body[data-domain] .statistics-table-wrap tr:last-child td {
 }
 body[data-domain="mycology"] .culture-catalog-row,
 body[data-domain="mycology"] .culture-detail,
-body[data-domain="mycology"] .culture-timeline-entry,
-body[data-domain="mycology"] .measurement-entry,
-body[data-domain="mycology"] .batch-list .batch-item {
-  border-inline-start-color: #b96b3e;
+body[data-domain="mycology"] .culture-timeline-entry,body[data-domain="mycology"] .measurement-entry,
+body[data-domain="mycology"] .batch-list .batch-item {  border-inline-start-color: #b96b3e;
 }
 body[data-domain="laboratory"] .culture-catalog-row,
 body[data-domain="laboratory"] .culture-detail,
@@ -4581,9 +4577,7 @@ body[data-domain] .statistics-footnote {
 body[data-domain] #batchCompareResults .statistics-table {
   min-width: 980px;
 }
-body[data-domain] #batchCompareResults:empty {
-  display: none;
-}
+
 html[dir="rtl"] body[data-domain] .statistics-chart {
   direction: ltr;
   text-align: left;
@@ -4864,10 +4858,7 @@ body[data-domain] .app-toolbar {
   gap: clamp(10px, 1.5vw, 18px);
   min-width: 0;
 }
-body[data-domain] .toolbar-brand {
-  flex: 0 0 auto;
-  min-width: max-content;
-}
+
 body[data-domain] .brand-wordmark {
   line-height: 1.05;
 }
@@ -5581,9 +5572,7 @@ body[data-domain] .guided-entry-step {
   border-radius: 12px;
   background: var(--surface);
 }
-body[data-domain] .guided-entry-step.is-locked {
-  opacity: .72;
-}
+
 body[data-domain] .guided-entry-step[hidden] {
   display: none !important;
 }
@@ -5815,15 +5804,7 @@ body[data-domain] .qc-code {
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
-body[data-domain] .batch-event-item {
-  min-width: 0;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-inline-start: 3px solid var(--workspace-accent, var(--brand));
-  border-radius: 10px;
-  background: var(--surface);
-  overflow-wrap: anywhere;
-}
+
 body[data-domain] .batch-event-item :is(p, strong, span, time) {
   overflow-wrap: anywhere;
   line-height: 1.5;
@@ -5835,13 +5816,7 @@ body[data-domain] .measurement-entry {
   border-radius: 10px;
   background: var(--surface);
 }
-body[data-domain] .measurement-meta,
-body[data-domain] .measurement-stamp {
-  color: var(--muted);
-  font-size: 11px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
+
 body[data-domain] .measurement-value {
   color: var(--text);
   font-size: 15px;
@@ -5997,11 +5972,9 @@ body[data-domain] #batchList {
 }
 body[data-domain] #overviewRecentObservations:empty::before {
   content: "Aucune observation chargée pour le moment.";
-  display: block;
-  padding: 14px 15px;
+  display: block;  padding: 14px 15px;
   border: 1px dashed var(--border-strong, var(--border));
-  border-radius: 10px;
-  color: var(--muted);
+  border-radius: 10px;  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
 }
@@ -6525,10 +6498,7 @@ body[data-domain] .statistics-table {
   min-width: 620px;
   font-variant-numeric: tabular-nums;
 }
-body[data-domain] .statistics-table :is(th, td) {
-  overflow-wrap: anywhere;
-  vertical-align: top;
-}
+
 body[data-domain] .statistics-table caption {
   padding: 10px 0;
   color: var(--muted);
@@ -6713,9 +6683,7 @@ body[data-domain] #message {
   min-width: 0;
   scroll-margin-top: 90px;
 }
-body[data-domain] #message:empty {
-  display: none;
-}
+
 body[data-domain] #message > :is(.card, .success, .error, .warning, .info) {
   min-width: 0;
   margin-block: 12px;
@@ -6858,9 +6826,7 @@ html[dir="rtl"] body[data-domain] .universe-home-link {
     flex: 1 1 100%;
     width: 100%;
   }
-  body[data-domain] .toolbar-status {
-    margin-inline-start: auto;
-  }
+  
 }
 @media (max-width: 600px) {
   body[data-domain] .app-toolbar {
@@ -7997,14 +7963,12 @@ body[data-domain] .panel,
 body[data-domain] .info:not(.success):not(.warning):not(.error),
 body[data-domain] .consent-panel,
 body[data-domain] .batch-create-panel,
-body[data-domain] .batch-stat,
-body[data-domain] .stage,
+body[data-domain] .batch-stat,body[data-domain] .stage,
 body[data-domain] .qc-row,
 body[data-domain] .culture-catalog-row,
 body[data-domain] .statistics-summary-item,
 body[data-domain] .measurement-card,
-body[data-domain] .observation-card,
-body[data-domain] .environment-card {
+body[data-domain] .observation-card,body[data-domain] .environment-card {
   background: var(--ui-panel) !important;
   color: var(--ui-text) !important;
   border-color: var(--ui-line) !important;
@@ -8118,8 +8082,8 @@ body[data-domain] button.secondary-button {
   border: 1px solid var(--ui-line) !important;
 }
 body[data-domain] .success { background: #1d3327 !important; color: #c5e2c9 !important; border-color: #42664d !important; }
-body[data-domain] .warning { background: #392f1d !important; color: #f0d39a !important; border-color: #76613a !important; }
-body[data-domain] .error { background: #3b2422 !important; color: #f4c4bd !important; border-color: #87504a !important; }
+
+
 body[data-domain] hr,
 body[data-domain] .divider { border-color: var(--ui-line) !important; }
 body[data-domain] :focus-visible {
@@ -8991,7 +8955,7 @@ body[data-domain] #message {
   z-index: 5;
   margin: 0 0 14px;
 }
-body[data-domain] #message:empty { display: none; }
+
 body[data-domain] #message .info {
   display: flex;
   align-items: flex-start;
@@ -9147,7 +9111,7 @@ body[data-domain] .guided-entry-step {
   border-radius: 12px;
   background: color-mix(in srgb, var(--workspace-panel-raised) 65%, transparent);
 }
-body[data-domain] .guided-entry-step[hidden] { display: none !important; }
+
 body[data-domain] .guided-entry-step.is-locked {
   border-style: dashed;
   opacity: .72;
@@ -9239,7 +9203,7 @@ body[data-domain] .culture-lineage-node {
   text-align: left;
   overflow-wrap: anywhere;
 }
-body[data-domain] button.culture-lineage-node { cursor: pointer; }
+
 body[data-domain] button.culture-lineage-node:hover {
   border-color: var(--workspace-accent);
   background: color-mix(in srgb, var(--workspace-accent) 8%, var(--workspace-panel));
@@ -9386,7 +9350,7 @@ body[data-domain] .culture-catalog-row {
   border-inline-start: 3px solid color-mix(in srgb, var(--workspace-accent) 72%, var(--workspace-border)) !important;
   box-shadow: 0 7px 20px rgba(0,0,0,.14);
 }
-body[data-domain] .culture-catalog-main { flex: 1 1 auto; min-width: 0; }
+
 body[data-domain] .culture-catalog-code {
   display: block;
   overflow-wrap: anywhere;
@@ -9514,7 +9478,7 @@ body[data-domain] .measurement-entry {
   border-radius: 11px;
   background: var(--workspace-panel-raised) !important;
 }
-body[data-domain] .measurement-entry > div:first-child { min-width: 0; }
+
 body[data-domain] .measurement-entry strong {
   color: var(--workspace-text) !important;
   font-size: 12px;
@@ -9892,8 +9856,8 @@ body[data-domain] .bio-operation-form {
   gap: 12px;
   margin-top: 14px;
 }
-body[data-domain] .bio-operation-form > div { min-width: 0; }
-body[data-domain] .bio-operation-form .bio-operation-wide { grid-column: 1 / -1; }
+
+
 body[data-domain] .bio-operation-form label,
 body[data-domain] .statistics-filters label {
   display: block;
@@ -9916,7 +9880,7 @@ body[data-domain] .statistics-filters {
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 12px;
 }
-body[data-domain] .statistics-filters > div { min-width: 0; }
+
 body[data-domain] .statistics-filters .statistics-filter-action { display: flex; align-items: end; }
 body[data-domain] .statistics-filters .statistics-filter-action button { width: 100%; }
 @media (max-width: 760px) {
@@ -9997,15 +9961,13 @@ body[data-domain] #trackerCard .assisted-entry-panel > p {
   line-height: 1.65;
 }
 body[data-domain] #trackerCard .assisted-entry-panel > label {
-  display: block;
-  margin: 12px 0 6px;
+  display: block;  margin: 12px 0 6px;
   font-size: 10px;
   font-weight: 750;
 }
 body[data-domain] #trackerCard .assisted-entry-panel textarea {
   min-height: 108px;
-  border-color: var(--workspace-border);
-  border-radius: 10px;
+  border-color: var(--workspace-border);  border-radius: 10px;
   background: var(--workspace-control);
   color: var(--workspace-text);
   font-size: 11px;
@@ -10579,7 +10541,7 @@ body[data-domain] .measurement-entry {
   border-radius: 10px;
   background: var(--workspace-panel-raised);
 }
-body[data-domain] .measurement-entry > div:first-child { min-width: 0; }
+
 body[data-domain] .measurement-entry strong {
   color: var(--workspace-text);
   font-size: 12px;
@@ -10598,11 +10560,7 @@ body[data-domain] .measurement-value {
   font-variant-numeric: tabular-nums;
   text-align: end;
 }
-body[data-domain] .measurement-stamp {
-  grid-column: 1 / -1;
-  padding-top: 7px;
-  border-top: 1px solid var(--workspace-border);
-}
+
 body[data-domain] .statistics-table-wrap {
   min-width: 0;
   overflow-x: auto;
@@ -10668,9 +10626,7 @@ body[data-domain] .statistics-table tbody tr:last-child td { border-bottom: 0; }
   body[data-domain] .culture-detail-timeline .culture-timeline-date {
     justify-self: start;
   }
-  body[data-domain] .measurement-entry {
-    grid-template-columns: minmax(0,1fr);
-  }
+  
   body[data-domain] .measurement-value { text-align: start; }
 }
 
@@ -10845,9 +10801,7 @@ body[data-domain] :is(button, a, input, select, textarea, summary):focus-visible
   }
 }
 @media (max-width: 460px) {
-  body[data-domain] #overviewCard .overview-metrics {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  
   body[data-domain] #overviewCard .overview-metric {
     min-height: 142px;
   }
@@ -10947,9 +10901,7 @@ body[data-domain] #batchCompareStatus {
   background: color-mix(in srgb, var(--workspace-accent) 6%, var(--workspace-panel));
   line-height: 1.6;
 }
-body[data-domain] #batchCompareResults:empty {
-  display: none;
-}
+
 body[data-domain] #batchCompareResults:not(:empty) {
   margin-top: 3px;
 }
@@ -11997,16 +11949,14 @@ body[data-domain] #measurementCard .measurement-stamp {
   color:var(--text); background:var(--surface); font-size:.88rem; font-weight:750; white-space:nowrap;
 }
 #measurementCard .measurement-entry .measurement-stamp {
-  grid-column:1/-1; padding-top:.55rem; border-top:1px solid var(--border);
-  color:var(--muted); font-size:.65rem;
+  grid-column:1/-1; padding-top:.55rem; border-top:1px solid var(--border);  color:var(--muted); font-size:.65rem;
 }
 #measurementCard .observation-details {
   margin-top:1.25rem; padding:1rem clamp(.9rem,2vw,1.25rem);
   border:1px solid var(--border); border-radius:14px; background:var(--surface-2);
 }
 #measurementCard .observation-details > summary {
-  display:flex; align-items:center; justify-content:space-between; gap:1rem;
-  cursor:pointer; color:var(--text); font-size:.84rem; font-weight:700; list-style:none;
+  display:flex; align-items:center; justify-content:space-between; gap:1rem;  cursor:pointer; color:var(--text); font-size:.84rem; font-weight:700; list-style:none;
 }
 #measurementCard .observation-details > summary::-webkit-details-marker { display:none; }
 #measurementCard .observation-details > summary::after { content:"＋"; color:var(--brand,var(--muted)); font-size:1rem; }
@@ -13752,7 +13702,7 @@ body[data-domain] #cultureDetailPanel :is(button,input,select,textarea):focus-vi
   outline:2px solid var(--workspace-accent); outline-offset:3px;
 }
 @media(max-width:720px) {
-  body[data-domain] #cultureDetailPanel .culture-detail-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  
   body[data-domain] #cultureDetailPanel .bio-operation-form {grid-template-columns:minmax(0,1fr)}
   body[data-domain] #cultureDetailPanel .bio-operation-wide {grid-column:auto}
 }
@@ -13904,7 +13854,8 @@ body[data-domain] #authCard #authStatus[aria-busy="true"] {
 }
 body[data-domain] .workspace-inactive {display:none!important}
 body[data-domain] :is(#overviewCard,#trackerCard,#plantCard,#batchCard,#measurementCard,#statisticsCard) {
-  scroll-margin-top:18px;
+  scroll-margin-top:112px !important;
+  scroll-margin-block-start:112px !important;
 }
 @media(max-width:1120px) {
   body[data-domain] .app-toolbar {flex-wrap:wrap; align-items:center}
@@ -13996,8 +13947,7 @@ body[data-domain] :is(.table-wrapper,.statistics-table-wrap) {
   max-width:100%; overflow:auto; overscroll-behavior-inline:contain;
   border:1px solid var(--workspace-border); border-radius:12px;
   background:var(--workspace-panel); scrollbar-width:thin;
-  scrollbar-color:var(--workspace-border) transparent;
-}
+  scrollbar-color:var(--workspace-border) transparent;}
 body[data-domain] :is(.table-wrapper,.statistics-table-wrap) table {
   width:100%; min-width:560px; margin:0; border-collapse:separate;
   border-spacing:0; color:var(--workspace-text); font-size:.67rem;
@@ -14005,8 +13955,7 @@ body[data-domain] :is(.table-wrapper,.statistics-table-wrap) table {
 body[data-domain] :is(.table-wrapper,.statistics-table-wrap) thead th {
   position:sticky; top:0; z-index:1; padding:11px 13px;
   border-bottom:1px solid var(--workspace-border);
-  background:var(--workspace-panel-raised); color:var(--workspace-muted);
-  font-size:.59rem; font-weight:820; letter-spacing:.055em;
+  background:var(--workspace-panel-raised); color:var(--workspace-muted);  font-size:.59rem; font-weight:820; letter-spacing:.055em;
   text-align:left; white-space:nowrap;
 }
 body[data-domain] :is(.table-wrapper,.statistics-table-wrap) tbody td {
@@ -14304,9 +14253,7 @@ body[data-domain] .universe-home-link:focus-visible {
   body[data-domain] .app-hero { border-radius: 16px; }
   body[data-domain] .card { border-radius: 13px; }
 }
-@media (prefers-reduced-motion: reduce) {
-  body[data-domain] .section-nav a { transition: none; }
-}
+
 
 
 /* ============================================================
@@ -14640,7 +14587,7 @@ body[data-domain] .section-nav a[aria-current="page"] {
   border-color: var(--balabs-line);
   background: var(--balabs-forest);
 }
-body[data-domain] .nav-number { color: var(--ui-accent); }
+
 body[data-domain] .universe-home-link { color: var(--balabs-copper); }
 body[data-domain] .app-hero {
   border-color: var(--balabs-line);
@@ -14918,9 +14865,7 @@ body[data-domain] #cultureDetailPanel .bio-operation-form {
 body[data-domain] #cultureDetailPanel .bio-operation-form > div {
   min-width:0;
 }
-body[data-domain] #cultureDetailPanel .bio-operation-form .bio-operation-wide {
-  grid-column:1/-1;
-}
+
 body[data-domain] #cultureDetailPanel .bio-operation-form small {
   display:block;
   margin-top:5px;
@@ -15163,9 +15108,7 @@ body[data-domain] #statisticsCard .statistics-table-wrap {
   body[data-domain] #cultureDetailPanel .bio-operation-form {
     grid-template-columns:minmax(0,1fr);
   }
-  body[data-domain] #cultureDetailPanel .bio-operation-form .bio-operation-wide {
-    grid-column:auto;
-  }
+  
   body[data-domain] #cultureDetailPanel .bio-operation-form button {
     width:100%;
   }
@@ -15996,18 +15939,12 @@ body[data-domain] #message > .card {
   }
   body[data-domain] #measurementCard .measurement-entry,
   body[data-domain] #measurementCard #observationHistory .measurement-entry {
-    grid-template-columns:minmax(0,1fr);
-  }
-  body[data-domain] #measurementCard .measurement-value {
-    text-align:left;
-  }
-  body[data-domain] #measurementCard .measurement-stamp {
-    grid-column:auto;
-  }
+    grid-template-columns:minmax(0,1fr);  }
+  
+  
 }
 @media(prefers-reduced-motion:reduce) {
-  body[data-domain] #measurementCard *,
-  body[data-domain] #message > .card {
+  body[data-domain] #measurementCard *,  body[data-domain] #message > .card {
     animation:none!important;
     transition:none!important;
   }
@@ -17996,8 +17933,7 @@ body[data-domain="mycology"] #cultureDetailPanel .culture-lineage-list {
   display:flex !important;
   gap:7px !important;
   min-width:0;
-  padding:9px !important;
-  overflow-x:auto;
+  padding:9px !important;  overflow-x:auto;
   border:1px solid #405148 !important;
   border-radius:9px !important;
   background:#19231d !important;
@@ -18007,8 +17943,7 @@ body[data-domain="mycology"] #cultureDetailPanel .culture-lineage-node {
   align-content:center;
   flex:0 0 145px;
   gap:4px;
-  min-width:0;
-  min-height:60px;
+  min-width:0;  min-height:60px;
   margin:0 !important;
   padding:9px !important;
   border:1px solid #526258 !important;
@@ -19996,8 +19931,7 @@ body[data-domain="laboratory"] :is(a,button,input,select,textarea):focus-visible
   }
   body[data-domain="agronomy"].workspace-authenticated .section-nav .nav-number,
   body[data-domain="laboratory"].workspace-authenticated .section-nav .nav-number {
-    display:none !important;
-  }
+    display:none !important;  }
 }
 
 
@@ -20008,8 +19942,7 @@ body[data-domain="laboratory"] :is(a,button,input,select,textarea):focus-visible
    data registers and responsive form layouts.
    ============================================================ */
 body[data-domain="mycology"] {
-  --myco-bg:#111917;
-  --myco-surface:#19231f;
+  --myco-bg:#111917;  --myco-surface:#19231f;
   --myco-panel:#202d27;
   --myco-panel-raised:#293831;
   --myco-line:#46594f;
@@ -21242,12 +21175,7 @@ body[data-domain="mycology"] .culture-catalog-meta {
   color:#aab8ad !important;
   font-size:.61rem;
 }
-body[data-domain="mycology"] .culture-catalog-actions {
-  display:flex;
-  flex-wrap:wrap;
-  justify-content:flex-end;
-  gap:6px;
-}
+
 body[data-domain="mycology"] .culture-catalog-action {
   min-height:32px;
   padding:6px 9px !important;
@@ -21276,12 +21204,7 @@ body[data-domain="mycology"] .culture-detail-heading {
   justify-content:space-between;
   gap:12px;
 }
-body[data-domain="mycology"] .culture-detail-summary {
-  display:grid;
-  grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:9px;
-  margin:14px 0;
-}
+
 body[data-domain="mycology"] .culture-detail-field {
   display:grid;
   gap:6px;
@@ -21841,7 +21764,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
 @media(max-width:480px) {
   body[data-domain] .container { width:calc(100% - 18px) !important; }
   body[data-domain] .app-hero { padding:22px !important; border-radius:13px !important; }
-  body[data-domain] .card { padding:15px !important; border-radius:11px !important; }
+  
 }
 
 
@@ -21996,8 +21919,7 @@ body[data-domain] :is(.culture-catalog-row,.culture-detail-field,.culture-timeli
   color:var(--text) !important;
   background:var(--surface-raised) !important;
   border:1px solid var(--border) !important;
-  border-radius:9px !important;
-  box-shadow:none !important;
+  border-radius:9px !important;  box-shadow:none !important;
 }
 body[data-domain] .card :is(.culture-detail-field strong,.culture-timeline-entry strong,.statistics-summary-item strong,.overview-metric strong,.overview-shortcuts h3,.quick-capture-tile strong,.culture-catalog-row strong,.qc-label) {
   color:var(--paper) !important;
@@ -22009,8 +21931,7 @@ body[data-domain] :is(.culture-catalog-meta span:first-child,.assisted-entry-tag
   border-radius:6px !important;
 }
 body[data-domain] :is(input,select,textarea,.language-control select) {
-  color:var(--paper) !important;
-  background:var(--control-bg) !important;
+  color:var(--paper) !important;  background:var(--control-bg) !important;
   border:1px solid var(--border-strong) !important;
   border-radius:8px !important;
   box-shadow:none !important;
@@ -22074,9 +21995,7 @@ body[data-domain] :is(input,select,textarea,button,a):focus-visible { outline-co
   body[data-domain] #authCard .auth-actions { grid-template-columns:1fr 1fr !important; gap:6px !important; }
   body[data-domain] #authCard .auth-actions button { font-size:12px !important; }
 }
-@media(max-width:720px) {
-  body[data-domain] .app-toolbar { position:relative; top:auto; flex-wrap:wrap; }
-}
+
 
 /* Mobile entry: keep the sign-in action in the first viewport. */
 @media(max-width:700px) {
@@ -23388,4 +23307,13 @@ html body[data-domain] .culture-catalog-row :is(.culture-catalog-meta,small,.mut
     min-height:0 !important;
   }
   html body[data-domain] .hero-art { display:none !important; }
+}
+
+
+/* CultureOps visual pass — final scroll target contract.
+   This must follow legacy workspace-authenticated offsets above. */
+html body[data-domain] :is(#overviewCard,#trackerCard,#plantCard,#batchCard,#measurementCard,#statisticsCard,#resultCard),
+html body[data-domain].workspace-authenticated :is(#overviewCard,#trackerCard,#plantCard,#batchCard,#measurementCard,#statisticsCard,#resultCard) {
+  scroll-margin-top:112px !important;
+  scroll-margin-block-start:112px !important;
 }

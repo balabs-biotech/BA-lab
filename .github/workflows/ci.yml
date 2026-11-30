@@ -84,6 +84,7 @@ jobs:
       - name: Check batch-tracker structure
         run: |
           node scripts/check-batch-tracker-js.mjs
+          node scripts/test-cultureops-release-guards.mjs
           node supabase/tests/copernicus-sentinel-catalogue.test.mjs
           node --check batch-tracker/environmental-data.js
           node scripts/check-i18n.mjs
@@ -398,7 +399,6 @@ jobs:
         run: node scripts/test-storefront-browser.mjs
         env:
           BALABS_STORE_URL: http://127.0.0.1:8767/store/index.html
-
 
   cultureops-authenticated-e2e:
     runs-on: ubuntu-latest

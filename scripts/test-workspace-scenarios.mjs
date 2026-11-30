@@ -161,14 +161,16 @@ assert.ok(mycologyVariables.includes("cfu") && mycologyVariables.includes("od600
 assert.ok(!mycologyVariables.includes("root_length"));
 assert.equal(labVariables.length, variableCatalogue.length);
 
-assert.ok(engine.includes('query = query.eq("plant_culture_id", plantCultureId)'));
+assert.ok(engine.includes('const cultureId = domain === "agronomy" ? "" : selectedTargetId'));
+assert.ok(engine.includes('const plantCultureId = domain === "agronomy" ? selectedTargetId : ""'));
+assert.ok(engine.includes('measurementQueries.push(createMeasurementsQuery().eq("plant_culture_id", plantCultureId))'));
 assert.ok(engine.includes('targetLabel.textContent = domain === "agronomy" ? "Unité végétale"'));
 assert.ok(engine.includes('batchField.hidden = domain !== "laboratory"'));
-assert.ok(engine.includes('if (!plantCultureId && !cultureId && !batchId)'));
-assert.ok(engine.includes('query = query.in("plant_culture_id", plantIds)'));
-assert.ok(engine.includes('query = query.or(scopeClauses.join(","))'));
+assert.ok(engine.includes('const validTarget = !selectedTargetId || visibleTargets.some(target => String(target.id) === String(selectedTargetId))'));
+assert.ok(engine.includes('appendChunkedMeasurementQueries("plant_culture_id", plantIds)'));
+assert.ok(engine.includes('.eq("organization_id", loadOrganizationId).in(column, idChunk)'));
 assert.ok(engine.includes("else noWorkspaceTargets = true"));
-assert.ok(engine.includes("noWorkspaceTargets || (batchId && !batchEventIds.length)"));
+assert.ok(engine.includes("!(batchId && !batchEventIds.length)") && engine.includes("!(cultureId && !cultureEventIds.length && batchId)"));
 console.log("✓ Scenario choices: culture formats and measurement variables are domain-specific");
 console.log("✓ Scenario AgriTech statistics: plant filters query plant_culture_id and hide laboratory batches");
 
@@ -188,6 +190,11 @@ console.log("✓ Scenario histories: plant, mycology and lab records stay within
 assert.match(engine, /async function loadOrganizationRowsInPages\(/);
 assert.match(engine, /\.range\(offset, offset \+ pageSize - 1\)/);
 assert.match(engine, /requestedOrganizationId !== organizationId/);
+const revisionGuardStart = engine.indexOf("function isCurrentWorkspaceRevision(");
+const revisionGuardEnd = engine.indexOf("\nfunction clearAuthenticatedWorkspaceState", revisionGuardStart);
+assert.ok(revisionGuardStart >= 0 && revisionGuardEnd > revisionGuardStart, "workspace revision guard must exist");
+assert.match(engine.slice(revisionGuardStart, revisionGuardEnd), /organizationId === expectedOrganizationId/,
+  "workspace revision guard must validate tenant identity as well as auth revision");
 assert.match(engine, /const visibleCultureIds = new Set\(requestedCultures\.map\(culture => culture\.id\)\)/);
 assert.match(engine, /requestedDomain !== document\.body\.dataset\.domain/);
 console.log("✓ Culture, batch and plant registries paginate and discard stale workspace responses");
@@ -216,9 +223,9 @@ assert.match(workspaceSetup, /cultureOptions = \[\];[\s\S]*?latestBatches = \[\]
   "agronomy must clear biological caches and load plant records");
 assert.match(workspaceSetup, /await loadCultureOptions\(\);[\s\S]*?await loadLatestBatches\(\);/,
   "mycology and laboratory must reload their own cultures and batches");
-assert.match(workspaceSetup, /await loadMeasurementReferences\(\);[\s\S]*?loadRecentMeasurements\(\)[\s\S]*?loadRecentObservations\(\)/,
+assert.match(workspaceSetup, /await loadMeasurementReferences\(\);[\s\S]*?await loadWorkspaceHistories\(\)/,
   "measurement references and histories must follow the active workspace");
-assert.ok((workspaceSetup.match(/switchRevision !== workspaceSwitchRevision/g) || []).length >= 5,
+assert.ok((workspaceSetup.match(/if \(!isCurrentSwitch\(\)\) return;/g) || []).length >= 5,
   "every asynchronous boundary must reject an obsolete workspace switch");
 assert.match(workspaceSetup, /data-workspace-target="trackerCard"[\s\S]*?hidden = activeDomain === "agronomy"|querySelectorAll\('\.section-nav a\[href="#trackerCard"\]/,
   "the biological culture navigation must follow the active domain");
@@ -434,8 +441,8 @@ console.log("✓ Batch creation: protocol lookup failures produce controlled fee
 const comparisonSource = `async ${extractFunction(engine, "compareSelectedBatches")}`;
 const comparisonAwaitAnchors = [
   "const experimentResult = experimentIds.length",
-  "const observationCultureResult = cultureIds.length",
-  "const observationUnitResult = unitIds.length"
+  'operationOrganizationId, "culture_id", cultureIds, "observed_at")',
+  'operationOrganizationId, "experimental_unit_id", unitIds, "observed_at")'
 ];
 let previousComparisonGuard = comparisonSource.indexOf(
   "if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;"
@@ -497,8 +504,11 @@ assert.match(loadBatchSource,
   /\n  \} catch \(error\) \{\s*if \(requestId !== batchDetailRequestId \|\| !isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)\) return;[\s\S]*?showMessage\(/,
   "rejected required batch detail requests must produce controlled feedback only for the current workspace");
 assert.match(loadBatchSource,
-  /let batchEventsData = \[\];[\s\S]*?catch \(error\) \{[\s\S]*?batchEventsError = error;/,
+  /fetchAllComparisonPages\([\s\S]*?\.then\(result => result, error => \(\{ data: null, error \}\)\)/,
   "an unavailable event journal must not abort the required batch detail view");
+assert.match(loadBatchSource,
+  /const batchEventsData = batchEventsResult\.data \|\| \[\];[\s\S]*?const batchEventsError = batchEventsResult\.error;/,
+  "batch detail must preserve journal failure as an optional timeline warning");
 console.log("✓ Batch detail: rejected requests are caught and stale feedback is discarded");
 
 
@@ -515,20 +525,18 @@ assert.match(reloadListener,
 console.log("✓ Measurement history reload: stale errors are discarded");
 
 const cultureCreationRpc = engine.slice(
-  engine.indexOf('create_culture_with_generation'),
-  engine.indexOf('create_culture_with_generation') + 2600
+  engine.indexOf("create_culture_with_generation"),
+  engine.indexOf("create_culture_with_generation") + 2600
 );
-assert.ok(cultureCreationRpc.includes('p_metadata: {') && cultureCreationRpc.includes('interface_version: "2.0"'));
-assert.ok(!cultureCreationRpc.includes('domain: document.body.dataset.domain'),
+assert.ok(cultureCreationRpc.includes("p_metadata: {") && cultureCreationRpc.includes("interface_version: \"2.0\""));
+assert.ok(!cultureCreationRpc.includes("domain: document.body.dataset.domain"),
   "client workspace metadata must not be authoritative for biological domain assignment");
-assert.ok(engine.includes("Un propriétaire ou administrateur doit d’abord le classer"),
-  "unclassified parent materials need an actionable admin explanation");
-console.log("✓ Culture creation: biological domain is server-derived and unclassified parents have actionable guidance");
+console.log("✓ Culture creation leaves biological domain assignment to the trusted server-side resolver");
 
 const strainLoaderStart = engine.indexOf("async function loadStrainOptions()");
 const strainLoaderEnd = engine.indexOf("/* ============================================================", strainLoaderStart);
 const strainLoader = engine.slice(strainLoaderStart, strainLoaderEnd);
-assert.ok(strainLoader.includes('["mycology", "laboratory"].includes(activeDomain)'));
-assert.ok(strainLoader.includes('"biological_domain"') && strainLoader.includes('activeDomain'),
+assert.ok(strainLoader.includes("[\"mycology\", \"laboratory\"].includes(activeDomain)"));
+assert.ok(strainLoader.includes("\"biological_domain\"") && strainLoader.includes("activeDomain"),
   "culture parent material options must be filtered by the active biological workspace");
 console.log("✓ Culture creation parent choices are isolated by audited biological workspace domain");

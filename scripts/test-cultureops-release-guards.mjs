@@ -1,0 +1,57 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = path => fs.readFileSync(path, "utf8");
+const tracker = read("batch-tracker/tracker.js");
+const entry = read("batch-tracker/workspace-entry.js");
+const workspace = read("batch-tracker/workspace.html");
+const importer = read("batch-tracker/bal-json-import.js");
+const editorial = read("batch-tracker/styles/editorial-harmonization.css");
+
+for (const [path, domain] of [
+  ["batch-tracker/green-tech/index.html", "agronomy"],
+  ["batch-tracker/mycology/index.html", "mycology"],
+  ["batch-tracker/laboratory/index.html", "laboratory"]
+]) {
+  const html = read(path);
+  assert.match(html, new RegExp('data-domain="' + domain + '"'));
+  assert.match(html, /workspace-entry\.js\?v=20261130-cultureops-release-2/);
+}
+
+assert.match(entry, /workspace\.html\?v=20261130-cultureops-release-1/);
+assert.match(entry, /tracker\.js\?v=20261130-cultureops-domain-scope-3/);
+assert.match(entry, /bal-json-import\.js\?v=20261130-domain-admin-panel-2/);
+assert.match(entry, /void optional\("\.\.\/workspace-visuals\.js/);
+assert.match(entry, /void optional\("\.\.\/workspace-interactions\.js/);
+
+const strainStart = tracker.indexOf("async function loadStrainOptions()");
+const strainEnd = tracker.indexOf("/* ============================================================", strainStart);
+assert.ok(strainStart >= 0 && strainEnd > strainStart, "strain loader must remain identifiable");
+const strainLoader = tracker.slice(strainStart, strainEnd);
+assert.match(strainLoader, /!\["mycology", "laboratory"\]\.includes\(activeDomain\)/);
+assert.match(strainLoader, /biological_domain/);
+assert.match(strainLoader, /activeDomain/);
+
+const createStart = tracker.indexOf('supabaseClient.rpc(\n        "create_culture_with_generation"');
+const createEnd = tracker.indexOf("if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;", createStart);
+assert.ok(createStart >= 0 && createEnd > createStart, "culture creation RPC must remain guarded");
+const createPayload = tracker.slice(createStart, createEnd);
+assert.match(createPayload, /p_metadata:/);
+assert.doesNotMatch(createPayload, /domain:\s*document\.body\.dataset\.domain/,
+  "biological domain must not be client-selected");
+
+assert.match(tracker, /getAuthenticatedDomainAdminRole\(expectedOrganizationId\)/);
+assert.match(tracker, /organization_members/);
+assert.match(tracker, /BA_LABS_GET_DOMAIN_ADMIN_CONTEXT/);
+assert.match(tracker, /BA_LABS_CLASSIFY_LEGACY_DOMAIN/);
+assert.match(tracker, /ba-labs-organization-ready/);
+assert.match(tracker, /ba-labs-organization-cleared/);
+
+assert.match(importer, /assertAllowedKeys/);
+assert.match(importer, /targetExists/);
+assert.match(importer, /setupLegacyDomainAdmin/);
+assert.match(workspace, /legacyDomainAdminPanel/);
+assert.match(workspace, /Copier le schéma JSON Schema/);
+assert.match(editorial, /html body\[data-domain="mycology"\] #measurementCard > \.section-kicker[\s\S]*?#D69A78/);
+
+console.log("✓ CultureOps release guards: shared bootstrap, server-derived domain, tenant-filtered catalogue, BAL-JSON and Mycology contrast");
