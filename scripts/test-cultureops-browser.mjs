@@ -512,7 +512,23 @@ try {
         await page.waitForFunction(() => window.scrollY === 0);
         const overviewPath = path.join(artifactDir, `${workspace.slug}-${viewport.name}-overview-preview.png`);
         await page.screenshot({ path: overviewPath, fullPage: true, animations: "disabled" });
+        await page.waitForFunction(() => document.querySelector("#page-overview")?.hidden === false, null, { timeout: 5000 });
+        const overviewState = await page.evaluate(() => {
+          const card = document.querySelector("#overviewCard");
+          return {
+            visible: !!card && card.getBoundingClientRect().height > 0,
+            width: document.documentElement.scrollWidth,
+            viewport: innerWidth,
+            metricCount: card?.querySelectorAll(".overview-metric").length ?? 0,
+          };
+        });
+        if (!overviewState.visible || overviewState.metricCount !== 3 || overviewState.width > overviewState.viewport + 1) {
+          failures.push(`${workspace.slug}/${viewport.name}: dashboard overview preview failed ${JSON.stringify(overviewState)}`);
+        }
         if (workspace.domain === "mycology") {
+          await page.locator('#sectionNavigation [data-page-target="observations"]').click();
+          await page.waitForFunction(() => document.querySelector("#page-observations")?.hidden === false, null, { timeout: 5000 });
+
           const visibleContrast = await page.evaluate(() => {
             const root = document.querySelector("#measurementCard");
             const headings = [...(root?.querySelectorAll("h1,h2,h3,h4,h5,h6") || [])]
@@ -533,18 +549,6 @@ try {
               visibleContrast.kickers.some(item => !readableKickerColors.has(item.color))) {
             failures.push(`${workspace.slug}/${viewport.name}: visible Mycology module kickers are not light copper (${JSON.stringify(visibleContrast.kickers)})`);
           }
-        }
-        const overviewState = await page.evaluate(() => {
-          const card = document.querySelector("#overviewCard");
-          return {
-            visible: !!card && card.getBoundingClientRect().height > 0,
-            width: document.documentElement.scrollWidth,
-            viewport: innerWidth,
-            metricCount: card?.querySelectorAll(".overview-metric").length ?? 0,
-          };
-        });
-        if (!overviewState.visible || overviewState.metricCount !== 3 || overviewState.width > overviewState.viewport + 1) {
-          failures.push(`${workspace.slug}/${viewport.name}: dashboard overview preview failed ${JSON.stringify(overviewState)}`);
         }
       }
       const interiorState = await page.evaluate(() => {
