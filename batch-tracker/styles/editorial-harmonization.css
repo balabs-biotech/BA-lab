@@ -336,3 +336,37 @@ html body[data-domain].workspace-authenticated .universe-home-link:hover {
 @media(prefers-reduced-motion:reduce) {
   html body[data-domain].workspace-authenticated .section-nav { scroll-behavior:auto !important; }
 }
+
+
+/* PASS 223 — compact bottom navigation and reserved content clearance on phones. */
+@media(max-width:600px) {
+  html body[data-domain].workspace-authenticated {
+    padding-bottom:calc(120px + env(safe-area-inset-bottom)) !important;
+  }
+  html body[data-domain].workspace-authenticated .app-toolbar {
+    min-height:0 !important;
+    padding:6px !important;
+    row-gap:5px !important;
+  }
+  html body[data-domain].workspace-authenticated .language-control select {
+    min-height:28px !important;
+    padding:3px 6px !important;
+    font-size:9px !important;
+  }
+  html body[data-domain].workspace-authenticated .section-nav {
+    padding:2px 2px 4px !important;
+    gap:4px !important;
+  }
+  html body[data-domain].workspace-authenticated .section-nav a {
+    min-height:44px !important;
+    padding:4px 5px !important;
+    gap:3px !important;
+    font-size:9.5px !important;
+  }
+  html body[data-domain].workspace-authenticated .section-nav a .nav-number {
+    width:16px !important;
+    min-width:16px !important;
+    height:14px !important;
+    font-size:7px !important;
+  }
+}
