@@ -22,8 +22,7 @@ assert.match(init, /organization = claim\.organization;\s*organizationId = claim
 for (const loader of [
   "loadStrainOptions", "loadReferenceData", "loadCultureOptions",
   "loadQuantityUnitOptions", "loadBatchPlaceOptions", "syncPendingCultures",
-  "loadLatestBatches", "loadMeasurementReferences", "loadRecentMeasurements",
-  "loadRecentObservations"
+  "loadLatestBatches", "loadMeasurementReferences", "loadWorkspaceHistories"
 ]) {
   assert.match(init, new RegExp(`await ${loader}\\(\\);\\s*if \\(initRevision !== authStateRevision\\) return;`),
     `${loader} must be followed by an auth-revision check`);
@@ -51,6 +50,10 @@ for (const loader of [
   assert.match(source, /isCurrentWorkspaceRevision\(loadRevision, loadOrganizationId\)/,
     `${loader} must discard results from a superseded tenant`);
 }
+const historyCoordinator = getFunctionBlock("loadWorkspaceHistories");
+assert.match(historyCoordinator, /Promise\.allSettled\(\[[\s\S]*?loadRecentMeasurements\(indexes\)[\s\S]*?loadRecentObservations\(indexes\)/,
+  "workspace history coordinator must settle measurement and observation histories independently");
+
 for (const loader of ["loadReferenceData", "loadQuantityUnitOptions", "loadMeasurementReferences"]) {
   const source = getFunctionBlock(loader);
   assert.match(source, /const loadRevision = authStateRevision;/,
