@@ -152,8 +152,8 @@ const comparisonSummary = engine.slice(comparisonSummaryStart, comparisonSummary
 if (!comparisonSummary.includes("let min = Infinity") || !comparisonSummary.includes("let max = -Infinity") || comparisonSummary.includes("Math.min(...values)") || comparisonSummary.includes("Math.max(...values)")) {
   throw new Error("Comparison summary must handle large arrays without spread-argument limits");
 }
-if (!comparisonSummary.includes("!Number.isFinite(Number(value))")) {
-  throw new Error("Non-numeric comparison values must be counted explicitly");
+if (!comparisonSummary.includes("const nonComparable = rows.filter") || !comparisonSummary.includes("!getComparableMeasurement(row)") || !comparisonSummary.includes("labels.nonNumeric")) {
+  throw new Error("Non-comparable and non-numeric comparison values must be counted explicitly");
 }
 console.log("✓ Batch comparison summaries handle large datasets and classify non-numeric values");
 
