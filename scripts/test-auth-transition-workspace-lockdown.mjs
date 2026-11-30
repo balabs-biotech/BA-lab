@@ -65,6 +65,8 @@ const context = {
   refreshAuthUI() { refreshes += 1; return Promise.resolve(); },
   supabaseClient: { auth: { onAuthStateChange(callback) { authCallback = callback; } } },
   authStateRevision: 0,
+  window: { dispatchEvent() {} },
+  CustomEvent: class CustomEvent { constructor(type) { this.type = type; } },
   console
 };
 
