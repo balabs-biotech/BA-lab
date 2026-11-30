@@ -225,7 +225,7 @@ assert.match(workspaceSetup, /await loadCultureOptions\(\);[\s\S]*?await loadLat
   "mycology and laboratory must reload their own cultures and batches");
 assert.match(workspaceSetup, /await loadMeasurementReferences\(\);[\s\S]*?await loadWorkspaceHistories\(\)/,
   "measurement references and histories must follow the active workspace");
-assert.ok((workspaceSetup.match(/switchRevision !== workspaceSwitchRevision/g) || []).length >= 5,
+assert.ok((workspaceSetup.match(/if \(!isCurrentSwitch\(\)\) return;/g) || []).length >= 5,
   "every asynchronous boundary must reject an obsolete workspace switch");
 assert.match(workspaceSetup, /data-workspace-target="trackerCard"[\s\S]*?hidden = activeDomain === "agronomy"|querySelectorAll\('\.section-nav a\[href="#trackerCard"\]/,
   "the biological culture navigation must follow the active domain");
