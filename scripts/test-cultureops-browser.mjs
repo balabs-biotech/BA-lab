@@ -483,6 +483,8 @@ try {
           if (card) {
             card.classList.remove("hidden");
             document.body.classList.add("workspace-authenticated");
+            const nav = document.querySelector("#sectionNavigation");
+            if (nav) nav.hidden = false;
             const live = card.querySelector(".overview-live");
             if (live) live.textContent = "Aperçu visuel — données de test";
             const values = {
