@@ -7,6 +7,8 @@ const entry = read("batch-tracker/workspace-entry.js");
 const workspace = read("batch-tracker/workspace.html");
 const importer = read("batch-tracker/bal-json-import.js");
 const editorial = read("batch-tracker/styles/editorial-harmonization.css");
+const pages = read("batch-tracker/workspace-pages.js");
+const pageStyles = read("batch-tracker/styles/horizontal-pages.css");
 
 for (const [path, domain] of [
   ["batch-tracker/green-tech/index.html", "agronomy"],
@@ -15,10 +17,17 @@ for (const [path, domain] of [
 ]) {
   const html = read(path);
   assert.match(html, new RegExp('data-domain="' + domain + '"'));
-  assert.match(html, /workspace-entry\.js\?v=20261130-cultureops-release-2/);
+  assert.match(html, /workspace-entry\.js\?v=20261130-horizontal-pages-1/);
 }
 
 assert.match(entry, /workspace\.html\?v=20261130-cultureops-release-1/);
+assert.match(entry, /workspace-pages\.js\?v=20261130-horizontal-pages-1/);
+assert.match(pages, /pageDefinitions/);
+assert.match(pages, /pointerup/);
+assert.match(pages, /ArrowLeft/);
+assert.match(pages, /workspace-authenticated/);
+assert.match(pageStyles, /workspace-page-hero/);
+assert.match(pageStyles, /prefers-reduced-motion:reduce/);
 assert.match(entry, /tracker\.js\?v=20261130-cultureops-domain-scope-3/);
 assert.match(entry, /bal-json-import\.js\?v=20261130-domain-admin-panel-2/);
 assert.match(entry, /void optional\("\.\.\/workspace-visuals\.js/);
