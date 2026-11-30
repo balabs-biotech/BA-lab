@@ -132,7 +132,7 @@ try {
           const cover = await page.evaluate(async () => {
             const hero = document.querySelector(".workspace-page:not([hidden]) .workspace-page-hero");
             const background = getComputedStyle(hero, "::before").backgroundImage;
-            const match = background.match(/url\\(["']?([^"')]+)["']?\\)/);
+            const match = background.match(/url\(["']?([^"')]+)["']?\)/);
             const url = match?.[1] || "";
             if (!url) return { url, loaded:false };
             const image = new Image();
