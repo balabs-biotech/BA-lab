@@ -27,6 +27,7 @@ assert.match(pages, /pointerup/);
 assert.match(pages, /ArrowLeft/);
 assert.match(pages, /workspace-authenticated/);
 assert.match(pageStyles, /workspace-page-hero/);
+assert.match(pageStyles, /body\[data-domain\]\.workspace-authenticated #authCard/);
 assert.match(pageStyles, /body\[data-domain\]:not\(\.workspace-authenticated\) \.workspace-pages/);
 assert.match(pageStyles, /body\[data-domain\]:not\(\.workspace-authenticated\) \.section-nav/);
 assert.match(pageStyles, /body\[data-domain\]:not\(\.workspace-authenticated\) #resultCard/);
@@ -66,7 +67,7 @@ assert.match(workspace, /legacyDomainAdminPanel/);
 assert.match(workspace, /Copier le schéma JSON Schema/);
 assert.match(editorial, /html body\[data-domain="mycology"\] #measurementCard > \.section-kicker[\s\S]*?#D69A78/);
 
-assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261130-auth-gate-1/);
-for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261130-auth-gate-1/);
+assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261130-auth-gate-2/);
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261130-auth-gate-2/);
 
 console.log("✓ CultureOps release guards: shared bootstrap, server-derived domain, tenant-filtered catalogue, BAL-JSON and Mycology contrast");
