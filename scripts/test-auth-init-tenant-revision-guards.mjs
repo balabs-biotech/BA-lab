@@ -58,8 +58,11 @@ for (const loader of ["loadReferenceData", "loadQuantityUnitOptions", "loadMeasu
   const source = getFunctionBlock(loader);
   assert.match(source, /const loadRevision = authStateRevision;/,
     `${loader} must capture the auth revision before starting its request`);
-  assert.match(source, /loadRevision !== authStateRevision/,
-    `${loader} must discard results from a superseded auth session`);
+  assert.ok(
+    source.includes("loadRevision !== authStateRevision") ||
+    source.includes("isCurrentWorkspaceRevision(loadRevision, loadOrganizationId)"),
+    `${loader} must discard results from a superseded auth session and tenant`
+  );
 }
 
 
