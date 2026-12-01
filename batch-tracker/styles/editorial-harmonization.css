@@ -2232,3 +2232,236 @@ html body[data-domain].workspace-authenticated .workspace-page-content .observat
     grid-column:auto !important;
   }
 }
+
+
+/* PASS 233 — Analytics console: data provenance, filters and result surfaces.
+   CSS only. Synthetic chart labels and real-data rendering logic remain unchanged. */
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard {
+  gap:16px !important;
+  padding:clamp(15px,2vw,24px) !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 7%,transparent),transparent 42%),
+    linear-gradient(150deg,rgba(25,40,33,.72),rgba(7,15,13,.82)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard > h2 {
+  margin:0 !important;
+  color:#edf2ec !important;
+  font-size:clamp(20px,2.3vw,27px) !important;
+  letter-spacing:-.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard > .muted {
+  max-width:900px !important;
+  margin:0 !important;
+  color:#96a99d !important;
+  font-size:10px !important;
+  line-height:1.65 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:10px !important;
+  align-items:end !important;
+  margin:4px 0 0 !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:9px !important;
+  background:rgba(4,12,10,.52) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters > div {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters label {
+  display:block !important;
+  margin:0 0 6px !important;
+  color:#a9b9ad !important;
+  font:700 9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.045em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters :is(select,input) {
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:39px !important;
+  padding:8px 10px !important;
+  border:1px solid rgba(164,187,171,.18) !important;
+  border-radius:6px !important;
+  background:#0a1713 !important;
+  color:#e5ede6 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+  grid-column:1/-1 !important;
+  display:flex !important;
+  justify-content:flex-end !important;
+  padding-top:3px !important;
+  border-top:1px solid rgba(164,187,171,.1) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #loadStatisticsButton {
+  min-height:39px !important;
+  padding:8px 16px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 42%,transparent) !important;
+  border-radius:6px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 13%,#101c17) !important;
+  color:#e5eee6 !important;
+  font-size:10px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #statisticsStatus {
+  margin:0 !important;
+  padding:9px 12px !important;
+  border-inline-start:2px solid color-mix(in srgb,var(--workspace-accent) 70%,transparent) !important;
+  border-radius:0 6px 6px 0 !important;
+  background:rgba(164,187,171,.045) !important;
+  color:#a5b6aa !important;
+  font:9px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:9px !important;
+  margin:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item {
+  display:grid !important;
+  gap:7px !important;
+  min-width:0 !important;
+  padding:13px 14px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:8px !important;
+  background:linear-gradient(145deg,rgba(29,45,40,.7),rgba(7,15,13,.68)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item span {
+  color:#9eb0a4 !important;
+  font:700 8px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.045em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item strong {
+  color:#edf2ec !important;
+  font:750 clamp(21px,2.5vw,29px)/1.1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart {
+  min-width:0 !important;
+  margin:0 !important;
+  padding:clamp(12px,1.8vw,20px) !important;
+  overflow:hidden !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:10px !important;
+  background:linear-gradient(155deg,rgba(12,25,20,.9),rgba(5,12,10,.86)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart:has(svg) {
+  box-shadow:inset 0 1px rgba(255,255,255,.025) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart svg {
+  display:block !important;
+  width:100% !important;
+  height:auto !important;
+  max-height:380px !important;
+  overflow:visible !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart svg text {
+  fill:#a9b9ad !important;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart svg line {
+  stroke:#71877a !important;
+  stroke-opacity:.24 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-demo-note {
+  display:flex !important;
+  align-items:flex-start !important;
+  gap:8px !important;
+  margin:10px 0 0 !important;
+  padding:9px 11px !important;
+  border:1px solid rgba(214,169,111,.24) !important;
+  border-radius:6px !important;
+  background:rgba(142,103,48,.09) !important;
+  color:#d4b88e !important;
+  font:700 8px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart > .muted {
+  margin:9px 0 0 !important;
+  color:#92a59a !important;
+  font-size:9px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table-wrap {
+  min-width:0 !important;
+  margin:0 !important;
+  overflow:auto !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:9px !important;
+  background:rgba(5,12,10,.52) !important;
+  scrollbar-color:rgba(132,165,142,.4) transparent !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table {
+  width:100% !important;
+  min-width:590px !important;
+  border-collapse:separate !important;
+  border-spacing:0 !important;
+  color:#dce7de !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table caption {
+  padding:12px 14px !important;
+  color:#dfe9e1 !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+  text-align:left !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table thead th {
+  position:sticky !important;
+  top:0 !important;
+  z-index:1 !important;
+  padding:9px 12px !important;
+  border-block:1px solid rgba(164,187,171,.14) !important;
+  background:#14221b !important;
+  color:#aebfb3 !important;
+  font:700 8px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.05em !important;
+  text-align:left !important;
+  text-transform:uppercase !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td {
+  padding:10px 12px !important;
+  border-bottom:1px solid rgba(164,187,171,.075) !important;
+  color:#b8c8bd !important;
+  vertical-align:top !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody tr:last-child td {
+  border-bottom:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(1),
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(3),
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(4) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(3) {
+  color:#e4eee6 !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody tr:hover td {
+  background:rgba(164,187,171,.035) !important;
+}
+@media(max-width:900px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media(max-width:560px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters,
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+    justify-content:stretch !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #loadStatisticsButton {
+    width:100% !important;
+  }
+}
