@@ -265,6 +265,7 @@
             <circle class="ba-reactor-signal" cx="130" cy="127" r="5" fill="#b9e1f5"/>
             <g fill="#a8d4eb" font-size="7" letter-spacing="1.2"><text x="35" y="69">AIR IN</text><text x="187" y="69">pH / DO</text><text x="130" y="190" text-anchor="middle" letter-spacing="2.2">BIOPROCESS / CONTROL</text></g>
           </svg>
+          <div class="ba-sector-particles" id="ba-sector-particles" aria-hidden="true"></div>
           <span class="ba-visual-caption">PROCESS MONITORING <i></i></span>
         </div>`
     }
