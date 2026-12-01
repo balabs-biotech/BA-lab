@@ -231,3 +231,17 @@ assert.ok(spatialNavigation.includes("viewCompositionRules") && spatialNavigatio
 assert.ok(spatialNavigation.includes("workspace-view-main") && spatialNavigation.includes("workspace-view-inspector"), "Composed views must retain a distinct main surface and accessible inspector rail");
 assert.ok(pixiScenes.includes("app.destroy(true, { children:true })") && pixiScenes.includes("inViewport") && pixiScenes.includes("mounting"), "PixiJS teardown must destroy display objects and its render loop must pause outside the viewport");
 assert.ok(visuals.includes("links: { enable:true, distance:72, opacity:0.13, width:0.55 }") && visuals.includes("links: scene.particles.links || { enable: false }"), "Mycology spore particles must use a restrained proximity-link layer");
+
+const browserSmoke = fs.readFileSync("scripts/test-cultureops-browser.mjs", "utf8");
+assert.ok(editorial.includes("PASS 241 — keep the sector scene present in the authenticated application shell") &&
+  editorial.includes("display:grid !important") && editorial.includes("min-height:64px"),
+  "The authenticated shell must retain a compact, visible sector scene");
+assert.ok(pixiScenes.includes("mycology: { main: 0xbe7658, soft: 0xd69a78") &&
+  pixiScenes.includes("agronomy: { main: 0xb5d38b, soft: 0xc6df9c") &&
+  pixiScenes.includes("laboratory: { main: 0x78b8e8"),
+  "PixiJS scenes must use the established BA Labs sector accents");
+assert.ok(browserSmoke.includes('{ name: "tablet", width: 834, height: 1112 }'),
+  "CultureOps browser QA must include a tablet viewport");
+assert.ok(browserSmoke.includes('{ name:"mobile", width:390, height:844 }') &&
+  browserSmoke.includes("authenticatedHeroVisible"),
+  "PixiJS must be verified on mobile while the authenticated sector scene remains visible");
