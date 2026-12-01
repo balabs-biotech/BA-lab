@@ -3058,3 +3058,66 @@ html body[data-domain].workspace-authenticated .workspace-page-content #plantCul
 html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) > .measurement-entry {
   background-color:rgba(12,22,20,.92) !important;
 }
+
+
+/* PASS 241 — keep the sector scene present in the authenticated application shell.
+   The previous editorial pass hid the entire app hero, which also hid the optional
+   PixiJS scene. Retain only a compact identity/scene strip; no marketing copy. */
+html body[data-domain].workspace-authenticated .app-hero {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) minmax(88px,132px) !important;
+  align-items:center !important;
+  gap:8px !important;
+  min-height:76px !important;
+  height:auto !important;
+  margin:0 0 8px !important;
+  padding:8px 13px !important;
+  overflow:hidden !important;
+  border-radius:10px !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .hero-copy {
+  min-width:0 !important;
+  max-width:none !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .eyebrow {
+  margin:0 0 4px !important;
+  font-size:7px !important;
+  line-height:1.2 !important;
+}
+html body[data-domain].workspace-authenticated .app-hero h1 {
+  margin:0 !important;
+  max-width:100% !important;
+  font-size:clamp(13px,1.45vw,17px) !important;
+  line-height:1.08 !important;
+  letter-spacing:-.025em !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .hero-description,
+html body[data-domain].workspace-authenticated .app-hero .hero-tags {
+  display:none !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .hero-art {
+  display:block !important;
+  width:100% !important;
+  min-height:54px !important;
+  max-height:60px !important;
+  opacity:.72 !important;
+  overflow:hidden !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .app-hero {
+    grid-template-columns:minmax(0,1fr) 76px !important;
+    min-height:64px !important;
+    padding:7px 10px !important;
+    gap:6px !important;
+  }
+  html body[data-domain].workspace-authenticated .app-hero h1 {
+    font-size:13px !important;
+  }
+  html body[data-domain].workspace-authenticated .app-hero .eyebrow {
+    font-size:6px !important;
+  }
+  html body[data-domain].workspace-authenticated .app-hero .hero-art {
+    min-height:46px !important;
+    max-height:48px !important;
+  }
+}
