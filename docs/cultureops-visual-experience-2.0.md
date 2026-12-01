@@ -61,6 +61,20 @@ The module is loaded by the shared bootstrap after the existing sector SVG visua
 - Any later copied source must be checked for license, peer dependencies, keyboard/touch behavior, reduced-motion support and performance before it is added.
 - No API keys, secrets or private registry credentials belong in this repository.
 
+## Spatial navigation and compact shell
+
+The five existing views now form a documented spatial cross, with Production as the central operational hub:
+
+- Up from Production: Overview.
+- Down from Production: Analytics.
+- Left from Production: Cultures.
+- Right from Production: Observations.
+- Each outer view returns toward Production on its reciprocal direction.
+
+All five tabs remain directly accessible in the persistent navigation. Each page also exposes only its valid neighbouring directional commands. Arrow keys operate the spatial map from the workspace surface; the tab strip retains its standard left/right ARIA tab behavior. Keyboard-triggered navigation is immediate, while pointer/touch commands may use the short directional View Transition. Touch swipes are limited to the non-interactive page header/footer so form fields, charts and vertical document scrolling are not hijacked.
+
+The authenticated shell now exposes the active universe label and reduces the duplicated landing-page hero into a compact context strip. The page title header is also reduced in height. Existing sector accent colors remain unchanged.
+
 ## Validation status
 
 - Static assertions added to scripts/test-workspace-visual-system.mjs for three distinct PixiJS branches, pinned runtime, fallback policy, reduced motion, offscreen pause and cleanup.
