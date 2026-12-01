@@ -3191,3 +3191,13 @@ html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
    font-size:16px !important;
  }
 }
+
+
+/* PASS 249 — sector-independent tablet targets for the observation editor.
+   The editor is mounted in different parent containers across the three workspaces. */
+@media (min-width:641px) and (max-width:900px) {
+ html body.workspace-authenticated :is(#observationVariable,#observationAt,#observationValue,#observationMethod,#observationInstrument,#observationNote) {
+   min-height:44px !important;
+   font-size:16px !important;
+ }
+}
