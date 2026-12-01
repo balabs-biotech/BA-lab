@@ -61,6 +61,14 @@ The module is loaded by the shared bootstrap after the existing sector SVG visua
 - Any later copied source must be checked for license, peer dependencies, keyboard/touch behavior, reduced-motion support and performance before it is added.
 - No API keys, secrets or private registry credentials belong in this repository.
 
+## Engine documentation reviewed
+
+- PixiJS 8 Application guide: https://pixijs.com/8.x/guides/components/application — async Application.init, stage graph, TickerPlugin start/stop, renderer resize and destroy lifecycle. The scene module uses the same v8 lifecycle: async init, a private ticker, manual ResizeObserver sizing, visibility-driven start/stop and child destruction on teardown.
+- tsParticles v4 options: https://particles.js.org/docs/documents/tsParticles_Engine.Options.html — fpsLimit, detectRetina, pauseOnBlur and pauseOnOutsideViewport. The shared runtime uses a 24–30 FPS cap, disables retina scaling, and pauses when the canvas is outside the viewport or the tab loses focus.
+- tsParticles performance guide: https://particles.js.org/options/performance — low particle counts, few active interaction modes, reduced retina cost and explicit lifecycle control. CultureOps uses 4–10 particles per sector and only the interactions needed by that sector.
+
+No filters, emitters, 3D renderer, or full-screen canvas are introduced.
+
 ## Spatial navigation and compact shell
 
 The five existing views now form a documented spatial cross, with Production as the central operational hub:
