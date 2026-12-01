@@ -84,7 +84,7 @@ The authenticated shell now exposes the active universe label and reduces the du
 
 ## tsParticles lifecycle refinement
 
-The existing shared sector particle layer is retained rather than replaced. Its sector-specific low-density configurations remain local to the existing illustration container, with links disabled so particles do not masquerade as scientific relationships. GreenTech retains repulse/push interaction; Laboratory retains a restrained bubble response; Mycology remains non-interactive. The runtime now also skips loading under data-saver mode and disconnects its pending visibility observer on page exit. PixiJS and tsParticles remain independent optional layers with the original SVG/CSS fallback.
+The existing shared sector particle layer is retained rather than replaced. Its sector-specific low-density configurations remain local to the existing illustration container. Mycology uses a very restrained proximity-link layer (72px distance, 0.13 opacity, 0.55px width) to evoke spore proximity; these links are ambient effects, never lineage data. GreenTech retains repulse/push interaction; Laboratory retains a restrained bubble response. The runtime skips loading under data-saver mode and disconnects its pending visibility observer on page exit. PixiJS and tsParticles remain independent optional layers with the original SVG/CSS fallback.
 
 ## Non-regression boundary
 
