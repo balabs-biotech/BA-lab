@@ -34,6 +34,8 @@
   let resizeObserver = null;
   let intersectionObserver = null;
   let stopped = false;
+  let mounting = false;
+  let inViewport = false;
   let width = 1, height = 1;
   let pulseNodes = [];
   let signalLayer = null;
@@ -132,7 +134,8 @@
   }
 
   async function mount() {
-    if (stopped || reduced || saveData || !root.isConnected) return;
+    if (stopped || reduced || saveData || mounting || app || !root.isConnected) return;
+    mounting = true;
     try {
       const PIXI = await loadPixi();
       if (stopped || !root.isConnected) return;
@@ -173,20 +176,20 @@
         buildScene(PIXI);
       });
       resizeObserver.observe(root);
-      if (!document.hidden) app.ticker.start();
+      if (!document.hidden && inViewport) app.ticker.start();
       else app.ticker.stop();
     } catch (error) {
       // Keep the original SVG/CSS illustration and tsParticles layer intact.
       console.info("CultureOps: scène PixiJS indisponible; rendu de secours conservé.", error);
-      if (app) { try { app.destroy(true, { children:true }); } catch (_) {} app = null; }
-      signalLayer = null;
-      root.remove();
+      cleanup();
+    } finally {
+      mounting = false;
     }
   }
 
   const onVisibility = () => {
     if (!app) return;
-    if (document.hidden || !root.getBoundingClientRect().width) app.ticker.stop();
+    if (document.hidden || !inViewport) app.ticker.stop();
     else app.ticker.start();
   };
   document.addEventListener("visibilitychange", onVisibility);
@@ -203,18 +206,22 @@
   window.addEventListener("pagehide", cleanup, { once: true });
 
   if (reduced || saveData) {
-    root.remove();
+    cleanup();
     return;
   }
   if ("IntersectionObserver" in window) {
     intersectionObserver = new IntersectionObserver(entries => {
-      if (entries.some(entry => entry.isIntersecting)) {
-        intersectionObserver.disconnect();
-        void mount();
+      inViewport = entries.some(entry => entry.isIntersecting);
+      if (inViewport) {
+        if (!app) void mount();
+        else if (!document.hidden) app.ticker.start();
+      } else if (app) {
+        app.ticker.stop();
       }
     }, { rootMargin: "100px" });
     intersectionObserver.observe(host);
   } else {
+    inViewport = true;
     void mount();
   }
 })();
