@@ -168,7 +168,7 @@
       }
     }
     pageRoot.querySelectorAll(".workspace-page-count").forEach(node => {
-      node.textContent = `PAGE ${String(next+1).padStart(2,"0")} / 05`;
+      node.textContent = `ESPACE ${String(next+1).padStart(2,"0")} / 05`;
     });
     const prev = pages[next].querySelector(".workspace-page-prev");
     const forward = pages[next].querySelector(".workspace-page-next");
