@@ -128,13 +128,26 @@
   const isAuthenticated = () => document.body.classList.contains("workspace-authenticated");
 
   function showPage(index, options = {}) {
-    // Animate only the visual page swap; preserve the existing navigation and data behavior.
-    if (!options.skipViewTransition && typeof document.startViewTransition === "function" && !reduceMotion) {
-      const transitionOptions = { ...options, skipViewTransition: true };
-      document.startViewTransition(() => showPage(index, transitionOptions));
+    const next = Math.max(0, Math.min(pages.length - 1, index));
+    const direction = options.direction || (next >= activeIndex ? "right" : "left");
+    const vectors = {
+      left: { exitX:"12px", exitY:"0px", enterX:"-14px", enterY:"0px" },
+      right: { exitX:"-12px", exitY:"0px", enterX:"14px", enterY:"0px" },
+      up: { exitX:"0px", exitY:"12px", enterX:"0px", enterY:"-14px" },
+      down: { exitX:"0px", exitY:"-12px", enterX:"0px", enterY:"14px" }
+    };
+    const vector = vectors[direction] || vectors.right;
+    document.documentElement.dataset.cultureopsDirection = direction;
+    document.documentElement.style.setProperty("--cultureops-exit-x", vector.exitX);
+    document.documentElement.style.setProperty("--cultureops-exit-y", vector.exitY);
+    document.documentElement.style.setProperty("--cultureops-enter-x", vector.enterX);
+    document.documentElement.style.setProperty("--cultureops-enter-y", vector.enterY);
+    // Keyboard navigation is immediate; spatial motion is reserved for pointer/touch commands.
+    if (!options.skipViewTransition && !options.keyboard && typeof document.startViewTransition === "function" && !reduceMotion) {
+      const transitionOptions = { ...options, direction, skipViewTransition: true };
+      document.startViewTransition(() => showPage(next, transitionOptions));
       return;
     }
-    const next = Math.max(0, Math.min(pages.length - 1, index));
     activeIndex = next;
     pages.forEach((page, i) => {
       page.hidden = i !== next;
