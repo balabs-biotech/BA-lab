@@ -532,7 +532,7 @@ try {
         document.body.classList.remove("workspace-authenticated");
         return { ltr, rtl };
       });
-      if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(workspace.slug + "/" + viewport.name + ": keyboard module navigation did not activate the adjacent page in LTR/RTL direction (" + JSON.stringify(keyboardNavigation) + ");
+      if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(workspace.slug + "/" + viewport.name + ": keyboard module navigation did not activate the adjacent page in LTR/RTL direction " + JSON.stringify(keyboardNavigation));
       if (metrics.authEmailPrefilled) failures.push(`${workspace.slug}/${viewport.name}: login email is hard-coded in the interface`);
       const compactHero = await page.evaluate(() => {
         const hero = document.querySelector(".app-hero");
