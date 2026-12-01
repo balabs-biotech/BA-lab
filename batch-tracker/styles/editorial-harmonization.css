@@ -407,3 +407,42 @@ html body[data-domain].workspace-authenticated .universe-home-link:hover {
     backdrop-filter:none !important;
   }
 }
+
+
+/* PASS 225 — one continuous work surface after authentication.
+   The chapter hero now owns the page identity; remove the duplicate landing hero
+   and frame the existing functional cards as modules inside a shared workspace. */
+html body[data-domain].workspace-authenticated .app-hero {
+  display:none !important;
+}
+html body[data-domain].workspace-authenticated .workspace-pages {
+  margin-top:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content {
+  gap:14px !important;
+  padding:clamp(12px,1.6vw,20px) !important;
+  border:1px solid rgba(142,166,151,.16) !important;
+  border-radius:14px !important;
+  background:
+    linear-gradient(145deg,rgba(28,43,40,.48),rgba(12,21,22,.62)),
+    radial-gradient(ellipse at 12% 0%,rgba(125,164,132,.07),transparent 42%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 18px 42px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  margin:0 !important;
+  border-radius:10px !important;
+  box-shadow:0 7px 22px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card + .card {
+  margin-top:0 !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    gap:10px !important;
+    padding:8px !important;
+    border-radius:10px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    border-radius:9px !important;
+  }
+}
