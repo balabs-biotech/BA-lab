@@ -38,3 +38,30 @@ Pour les œuvres Wikimedia Commons, la page de chaque fichier est la référence
 - `assets/catalogue-liquid-culture.jpg` — « Fungal growth in erlenmeyer », Luis Fernando Flores LAB, photographie originale publiée sous CC BY 4.0. Source : https://commons.wikimedia.org/wiki/File:Fungal_growth_in_erlenmeyer.jpg
 - `assets/catalogue-liquid-batch.jpg` — « Flask batch fermentation », Luis Fernando Flores LAB, photographie originale de cultures fongiques en flacons, CC BY 4.0. Source : https://commons.wikimedia.org/wiki/File:Flask_batch_fermentation.jpg
 - `assets/catalogue-water-agar.jpg` — « White mycelium growing on agar », Zenyrgarden, photographie originale publiée sous CC BY-SA 4.0. Source : https://commons.wikimedia.org/wiki/File:White_mycelium_growing_on_agar.jpg
+
+
+## CultureOps — couvertures documentaires uniques par page et univers
+
+Chaque couverture ci-dessous est affectée à une seule page CultureOps. Les fichiers sont empaquetés localement par le pipeline GitHub Pages à partir de `images-manifest.json`.
+
+| Fichier | Sujet | Auteur | Source / licence |
+|---|---|---|---|
+| `cultureops-myco-overview.jpg` | Culture de champignons | Rahumath nisha | [Mushroom cultivation](https://commons.wikimedia.org/wiki/File:Mushroom_cultivation.jpg) · CC BY-SA 4.0 |
+| `cultureops-myco-cultures.jpg` | Champignon cultivé sur gélose | Esv | [Fungus petri dish](https://commons.wikimedia.org/wiki/File:Fungus_petri_dish.jpg) · CC BY-SA 3.0 |
+| `cultureops-myco-production.jpg` | Sacs de substrat pour Pleurotus | Livehealthy | [Coffee substrate bags](https://commons.wikimedia.org/wiki/File:Coffee_substrate_bags.jpg) · CC BY-SA 4.0 |
+| `cultureops-myco-observations.jpg` | Mycélium fongique en préparation microscopique | Ajay Kumar Chaurasiya | [Fungal mycelium](https://commons.wikimedia.org/wiki/File:Fungal_mycelium.jpg) · CC BY 4.0 |
+| `cultureops-myco-analytics.jpg` | Mycélium fluorescent observé au microscope | Zodarion73 | [Mycelium.JPG](https://commons.wikimedia.org/wiki/File:Mycelium.JPG) · CC BY-SA 4.0 |
+| `cultureops-greentech-overview.jpg` | Semis en serre | ProFlowers.com | [Seedlings in Green House](https://commons.wikimedia.org/wiki/File:Seedlings_in_Green_House.jpg) · CC BY 2.0 |
+| `cultureops-greentech-cultures.jpg` | Serre hydroponique | Narek75 | [Hydroponic Greenhouse in Armenia](https://commons.wikimedia.org/wiki/File:Hydroponic_Greenhouse_in_Armenia.jpg) · CC BY-SA 4.0 |
+| `cultureops-greentech-production.jpg` | Installation hydroponique en flux et reflux | Beeblebrox | [Hydro system](https://commons.wikimedia.org/wiki/File:Hydro_system.jpg) · CC BY-SA 4.0 |
+| `cultureops-greentech-observations.jpg` | Laboratoire de phytopathologie | Archives, CSIRO | [CSIRO ScienceImage 2062](https://commons.wikimedia.org/wiki/File:CSIRO_ScienceImage_2062_The_Plant_Pathology_Laboratory.jpg) · CC BY 3.0 |
+| `cultureops-greentech-analytics.jpg` | Recherche sur la croissance hydroponique | NASA | [Hydroponic onions, NASA](https://commons.wikimedia.org/wiki/File:Hydroponic_onions,_NASA_--_17_June_2004.jpg) · Domaine public (NASA) |
+| `cultureops-lab-overview.jpg` | Pipettes sur paillasse de laboratoire | J.N. Eskra | [Laboratory pipettes](https://commons.wikimedia.org/wiki/File:Laboratory_pipettes.jpg) · CC BY-SA 4.0 |
+| `cultureops-lab-cultures.jpg` | Culture fongique en boîte de verre | Yakuzakorat | [Fungus in glass dish2](https://commons.wikimedia.org/wiki/File:Fungus_in_glass_dish2.jpg) · CC BY 4.0 |
+| `cultureops-lab-production.jpg` | Fermentation en flacons | Luis Fernando Flores LAB | [Flask batch fermentation](https://commons.wikimedia.org/wiki/File:Flask_batch_fermentation.jpg) · CC BY 4.0 |
+| `cultureops-lab-observations.jpg` | Hyphes fongiques en préparation LPCB | Ajay Kumar Chaurasiya | [Fungal hyphae in LPCB preparation](https://commons.wikimedia.org/wiki/File:Fungal_hyphae_in_LPCB_preparation_of_culture_microscopic_examination.jpg) · CC BY 4.0 |
+| `cultureops-lab-analytics.jpg` | Montage expérimental en laboratoire | Jahra Tasfia Reza | [Laboratory experiments](https://commons.wikimedia.org/wiki/File:Laboratory_experiments.jpg) · CC0 1.0 |
+| `site-lab-universe-card.jpg` | Boîte de culture tenue en laboratoire | Tanzi Afruza | [Petridish](https://commons.wikimedia.org/wiki/File:Petridish.jpg) · CC BY-SA 4.0 |
+| `site-lab-universe-chapter.jpg` | Boîtes et tubes en laboratoire de microbiologie | Ipseidem | [Plates and tubes in a microbiology's lab](https://commons.wikimedia.org/wiki/File:Plates_and_tubes_in_a_microbiology%27s_lab.jpg) · CC BY-SA 4.0 |
+
+Les cadrages peuvent être adaptés à la mise en page ; les images ne sont pas présentées comme des photographies prises chez BA Labs et leurs auteurs ne cautionnent pas BA Labs.
