@@ -964,6 +964,7 @@ try {
   await fallbackContext.close();
 } finally {
   await browser.close();
+}
 
 if (failures.length) {
   console.error("\nCultureOps browser smoke failed:");
