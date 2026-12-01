@@ -563,3 +563,19 @@ html body[data-domain] #statisticsCard .workspace-view-main .statistics-chart {
 @media(prefers-reduced-motion:reduce) {
   html body[data-domain] .section-nav a::before { transition:none !important; }
 }
+
+html body[data-domain] #plantCard .workspace-view-inspector > .overview-section-heading {
+  margin:0 !important;
+  padding-bottom:8px !important;
+  border-bottom:1px solid var(--border) !important;
+}
+html body[data-domain] #plantCard .workspace-view-inspector #plantCultureList {
+  max-height:420px !important;
+  overflow:auto !important;
+  overscroll-behavior:contain !important;
+}
+@media(max-width:760px) {
+  html body[data-domain] #plantCard .workspace-view-inspector #plantCultureList {
+    max-height:320px !important;
+  }
+}
