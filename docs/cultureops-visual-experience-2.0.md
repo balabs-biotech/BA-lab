@@ -110,3 +110,14 @@ This visual tranche must not change:
 3. Inspect and adapt a small number of suitable motion/interactions from the reference libraries without adding a framework runtime.
 4. Run existing CI and browser smoke at desktop and mobile sizes; inspect screenshots and console output.
 5. Verify the GitHub Pages deployment workflow and public URL before declaring completion.
+
+
+## QA correction tranche — 2026-12-01
+
+- Restored the authenticated sector illustration as a compact shell strip. The prior editorial rule hid the complete app hero, which also hid the PixiJS scene; the revised treatment removes the long description and tags while retaining the sector scene.
+- Aligned the PixiJS palette with the existing BA Labs accents: Mycology copper, GreenTech botanical green and Laboratory scientific blue.
+- Expanded the browser matrix to desktop (1440), tablet (834), mobile (390) and compact mobile (360).
+- Added no-preference PixiJS mount checks on desktop and mobile for each of the three universes, with the authenticated shell visible. The explicit PixiJS failure-path test remains.
+- Static regression guards now assert the compact authenticated scene, sector palette values and tablet/mobile PixiJS coverage.
+
+These changes are committed to the existing cultureops/visual-experience-2 branch. CI and browser execution are pending; no visual QA, merge or publication is claimed until their results and the public deployment are verified.
