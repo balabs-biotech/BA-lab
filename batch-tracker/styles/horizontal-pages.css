@@ -436,6 +436,10 @@ html body[data-domain] .workspace-view-inspector {
   min-width:0 !important;
   grid-column:2 !important;
   padding:14px !important;
+  max-height:min(72vh,720px) !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain !important;
+  scrollbar-gutter:stable !important;
   border:1px solid rgba(169,192,179,.16) !important;
   border-radius:11px !important;
   background:linear-gradient(155deg,rgba(255,255,255,.035),rgba(8,16,15,.2)) !important;
