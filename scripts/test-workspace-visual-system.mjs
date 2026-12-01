@@ -219,7 +219,7 @@ assert.match(pixiScenes, /Instrumentation topology/, "PixiJS must define the Lab
 assert.ok(pixiScenes.includes('import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs")'), "Sector scenes must use the pinned PixiJS 8 runtime");
 assert.ok(pixiScenes.includes('preference: "webgl"') && pixiScenes.includes("new PIXI.Application()"), "Sector scenes must render through a real PixiJS application");
 assert.ok(pixiScenes.includes("prefers-reduced-motion") && pixiScenes.includes("navigator.connection?.saveData"), "PixiJS scenes must respect reduced motion and data-saver mode");
-assert.ok(pixiScenes.includes("intersectionObserver.disconnect()") && pixiScenes.includes("resizeObserver?.disconnect()") && pixiScenes.includes("app.ticker.stop()"), "PixiJS scenes must pause offscreen and release observers/ticker");
+assert.ok(pixiScenes.includes("intersectionObserver?.disconnect()") && pixiScenes.includes("resizeObserver?.disconnect()") && pixiScenes.includes("app.ticker.stop()"), "PixiJS scenes must pause offscreen and release observers/ticker");
 assert.ok(pixiScenes.includes("procedural visual metaphors, never scientific measurements"), "Procedural scenes must be explicitly separated from scientific data");
 
 const spatialNavigation = fs.readFileSync("batch-tracker/workspace-pages.js", "utf8");
