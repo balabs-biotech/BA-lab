@@ -90,6 +90,12 @@
   const isAuthenticated = () => document.body.classList.contains("workspace-authenticated");
 
   function showPage(index, options = {}) {
+    // Animate only the visual page swap; preserve the existing navigation and data behavior.
+    if (!options.skipViewTransition && typeof document.startViewTransition === "function" && !reduceMotion) {
+      const transitionOptions = { ...options, skipViewTransition: true };
+      document.startViewTransition(() => showPage(index, transitionOptions));
+      return;
+    }
     const next = Math.max(0, Math.min(pages.length - 1, index));
     activeIndex = next;
     pages.forEach((page, i) => {
@@ -122,7 +128,10 @@
       if (location.hash !== hash) history.replaceState(null, "", hash);
     }
     if (options.focus) pages[next].querySelector(".workspace-page-hero h2")?.focus?.();
-    if (options.scroll !== false) {
+    // Keep the workspace viewport stable between page changes. Scrolling the
+    // document back to the tab bar on every click made the interface feel like
+    // navigating between website sections rather than switching app views.
+    if (options.scroll === true) {
       const top = nav.getBoundingClientRect().top + window.scrollY;
       window.scrollTo({ top: Math.max(0, top - 12), behavior: reduceMotion ? "auto" : "smooth" });
     }

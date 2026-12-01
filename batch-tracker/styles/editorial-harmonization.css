@@ -370,3 +370,2691 @@ html body[data-domain].workspace-authenticated .universe-home-link:hover {
     font-size:7px !important;
   }
 }
+
+
+/* PASS 224 — persistent desktop application chrome.
+   Keep the workspace controls in reach while long data views are explored.
+   Mobile retains its dedicated bottom navigation and is intentionally untouched. */
+@media(min-width:901px) {
+  html body[data-domain].workspace-authenticated .app-toolbar {
+    position:sticky !important;
+    top:10px !important;
+    z-index:40 !important;
+    isolation:isolate !important;
+    margin-top:0 !important;
+    margin-bottom:22px !important;
+    padding:10px 14px !important;
+    border:1px solid rgba(160,184,169,.2) !important;
+    border-radius:12px !important;
+    background:rgba(14,24,24,.9) !important;
+    box-shadow:0 12px 34px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.045) !important;
+    -webkit-backdrop-filter:blur(18px) saturate(1.15) !important;
+    backdrop-filter:blur(18px) saturate(1.15) !important;
+  }
+  html body[data-domain].workspace-authenticated .app-toolbar::after {
+    content:"" !important;
+    position:absolute !important;
+    inset:auto 12px -1px 12px !important;
+    height:1px !important;
+    background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--domain-accent) 55%,transparent),transparent) !important;
+    pointer-events:none !important;
+  }
+}
+@media(prefers-reduced-transparency:reduce) {
+  html body[data-domain].workspace-authenticated .app-toolbar {
+    background:#101b1b !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+}
+
+
+/* PASS 225 — one continuous work surface after authentication.
+   The chapter hero now owns the page identity; remove the duplicate landing hero
+   and frame the existing functional cards as modules inside a shared workspace. */
+html body[data-domain].workspace-authenticated .app-hero {
+  display:none !important;
+}
+html body[data-domain].workspace-authenticated .workspace-pages {
+  margin-top:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content {
+  gap:14px !important;
+  padding:clamp(12px,1.6vw,20px) !important;
+  border:1px solid rgba(142,166,151,.16) !important;
+  border-radius:14px !important;
+  background:
+    linear-gradient(145deg,rgba(28,43,40,.48),rgba(12,21,22,.62)),
+    radial-gradient(ellipse at 12% 0%,rgba(125,164,132,.07),transparent 42%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 18px 42px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  margin:0 !important;
+  border-radius:10px !important;
+  box-shadow:0 7px 22px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card + .card {
+  margin-top:0 !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    gap:10px !important;
+    padding:8px !important;
+    border-radius:10px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    border-radius:9px !important;
+  }
+}
+
+
+/* PASS 226 — scientific module hierarchy.
+   Tighten the internal rhythm so each card reads as a working instrument panel,
+   not as another landing-page section. Content and controls remain unchanged. */
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  position:relative !important;
+  padding:clamp(16px,1.8vw,24px) !important;
+  background:
+    linear-gradient(145deg,rgba(27,39,36,.96),rgba(17,27,27,.98)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker {
+  display:flex !important;
+  align-items:center !important;
+  gap:9px !important;
+  margin:0 0 15px !important;
+  padding:0 0 10px !important;
+  border-bottom:1px solid rgba(163,187,171,.13) !important;
+  font-size:8px !important;
+  line-height:1.3 !important;
+  letter-spacing:.16em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker .kicker-line {
+  flex:1 1 auto !important;
+  height:1px !important;
+  min-width:12px !important;
+  background:linear-gradient(90deg,rgba(163,187,171,.22),transparent) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro,.overview-heading,.culture-catalog-heading,.assisted-entry-heading,.measurement-heading,.batch-heading) {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro,.overview-heading,.culture-catalog-heading) {
+  margin-bottom:16px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro h2,.overview-heading h2,.culture-catalog-heading h3,.assisted-entry-heading h3) {
+  margin:3px 0 5px !important;
+  line-height:1.12 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro p,.overview-heading p,.culture-catalog-heading p) {
+  max-width:760px !important;
+  margin:5px 0 0 !important;
+  color:#9EAEA5 !important;
+  font-size:11px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-step-mark,.section-kicker-label) {
+  color:var(--workspace-accent) !important;
+  font:800 8px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.15em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.overview-live,.culture-catalog-count,.assisted-entry-tag) {
+  flex:0 0 auto !important;
+  align-self:center !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 26%,rgba(163,187,171,.12)) !important;
+  border-radius:7px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 7%,rgba(8,16,15,.7)) !important;
+  color:#C8D6CC !important;
+  font:750 9px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  padding:6px 9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.overview-section-heading,.culture-catalog-heading) {
+  padding-bottom:10px !important;
+  border-bottom:1px solid rgba(163,187,171,.1) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.overview-section-heading h3,.overview-shortcuts h3) {
+  margin:0 !important;
+  font-size:12px !important;
+  letter-spacing:.01em !important;
+}
+@media(max-width:600px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    padding:14px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro,.overview-heading,.culture-catalog-heading,.assisted-entry-heading) {
+    gap:8px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro p,.overview-heading p,.culture-catalog-heading p) {
+    font-size:10px !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    scroll-behavior:auto !important;
+  }
+}
+
+
+/* PASS 227 — record rows as compact scientific console entries.
+   Existing records, actions and status values are untouched. */
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.culture-catalog-list,#measurementHistory,#observationHistory,#batchEventList) {
+  display:grid !important;
+  gap:8px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-row {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto !important;
+  align-items:center !important;
+  gap:12px !important;
+  padding:12px 13px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-inline-start:2px solid var(--workspace-accent) !important;
+  border-radius:9px !important;
+  background:linear-gradient(105deg,rgba(130,164,139,.055),transparent 62%),rgba(10,19,18,.56) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-main {
+  display:grid !important;
+  gap:6px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-code {
+  color:#e8eee8 !important;
+  font:750 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-meta {
+  display:flex !important;
+  flex-wrap:wrap !important;
+  gap:5px 12px !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-kind {
+  color:#c5d5c9 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-started {
+  color:#91a49a !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-actions {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:flex-end !important;
+  flex-wrap:wrap !important;
+  gap:6px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-action {
+  min-height:34px !important;
+  padding:6px 9px !important;
+  border:1px solid rgba(164,187,171,.2) !important;
+  border-radius:7px !important;
+  background:rgba(23,37,33,.8) !important;
+  color:#cbd8ce !important;
+  font-size:10px !important;
+  line-height:1.2 !important;
+  box-shadow:none !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-action:hover {
+  border-color:color-mix(in srgb,var(--workspace-accent) 48%,transparent) !important;
+  background:color-mix(in srgb,var(--workspace-accent) 10%,#172521) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-entry {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto !important;
+  align-items:center !important;
+  gap:5px 14px !important;
+  padding:11px 13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:8px !important;
+  background:rgba(10,19,18,.52) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-entry > :first-child {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-entry > :first-child > strong {
+  color:#e7eee8 !important;
+  font-size:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-value {
+  color:#e5c29e !important;
+  font:750 15px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-stamp {
+  grid-column:1/-1 !important;
+  padding-top:5px !important;
+  border-top:1px solid rgba(164,187,171,.09) !important;
+  color:#8fa197 !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-event-item {
+  display:grid !important;
+  gap:5px !important;
+  padding:11px 13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-inline-start:2px solid var(--workspace-accent) !important;
+  border-radius:8px !important;
+  background:rgba(10,19,18,.52) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-event-item > strong {
+  color:#e7eee8 !important;
+  font-size:11px !important;
+  letter-spacing:.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-event-item > .muted {
+  color:#91a49a !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-event-item > :last-child:not(strong):not(.muted) {
+  color:#b9c7bd !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .qc-row {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) minmax(110px,150px) auto !important;
+  align-items:center !important;
+  gap:10px !important;
+  padding:11px 12px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:8px !important;
+  background:rgba(10,19,18,.52) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .qc-label {
+  color:#e5ede6 !important;
+  font-size:11px !important;
+  font-weight:700 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .qc-code {
+  display:block !important;
+  margin-top:3px !important;
+  color:#91a49a !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .qc-state-indicator {
+  display:inline-flex !important;
+  margin-top:5px !important;
+  padding:3px 7px !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:5px !important;
+  color:#b8c8bd !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .qc-row[data-qc-status="pass"] .qc-state-indicator {
+  border-color:rgba(133,190,145,.3) !important;
+  color:#a8d4b1 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .qc-row[data-qc-status="fail"] .qc-state-indicator {
+  border-color:rgba(219,133,120,.34) !important;
+  color:#e5a69b !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-row {
+    grid-template-columns:minmax(0,1fr) !important;
+    align-items:stretch !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-actions {
+    justify-content:flex-start !important;
+    padding-top:8px !important;
+    border-top:1px solid rgba(164,187,171,.1) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-catalog-action {
+    flex:1 1 auto !important;
+    min-height:40px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .qc-row {
+    grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .qc-row > :first-child {
+    grid-column:1/-1 !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .measurement-entry {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .measurement-value {
+    justify-self:start !important;
+  }
+}
+
+
+/* PASS 228 — detailed culture and production records.
+   Strengthen identity, metadata and lifecycle hierarchy without changing
+   record markup, controls, event handlers or data behavior. */
+html body[data-domain].workspace-authenticated .workspace-page-content #cultureDetailPanel {
+  padding:clamp(15px,2vw,24px) !important;
+  border-radius:12px !important;
+  background:
+    radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--workspace-accent) 10%,transparent),transparent 48%),
+    linear-gradient(155deg,rgba(29,45,40,.96),rgba(13,22,21,.98)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading {
+  align-items:center !important;
+  gap:14px !important;
+  padding-bottom:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading h3 {
+  font:750 clamp(19px,2vw,25px)/1.2 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:-.035em !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #cultureDetailMeta {
+  display:inline-flex !important;
+  align-items:center !important;
+  min-height:25px !important;
+  margin:5px 0 0 !important;
+  padding:4px 9px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 30%,transparent) !important;
+  border-radius:6px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 8%,transparent) !important;
+  color:#c8d6cc !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-summary {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)) !important;
+  gap:8px !important;
+  margin:14px 0 20px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field {
+  min-height:76px !important;
+  padding:12px !important;
+  border-radius:8px !important;
+  background:linear-gradient(145deg,rgba(37,55,49,.78),rgba(13,23,21,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field strong {
+  font-size:13px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field:first-child {
+  border-inline-start:2px solid var(--workspace-accent) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field:first-child strong {
+  font:750 14px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-linked-batches {
+  margin:18px 0 !important;
+  padding-top:16px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-linked-batches > h3 {
+  margin-bottom:11px !important;
+  color:#e6eee7 !important;
+  font-size:12px !important;
+  letter-spacing:.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-linked-batches .culture-timeline-entry {
+  padding:12px 13px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,15,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline > .culture-timeline-entry {
+  grid-template-columns:minmax(125px,.28fr) minmax(0,1fr) !important;
+  gap:12px !important;
+  padding:12px 14px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,15,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline .culture-timeline-date {
+  color:color-mix(in srgb,var(--workspace-accent) 82%,#fff) !important;
+  font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline .culture-timeline-entry strong {
+  color:#edf2ec !important;
+  font-size:11px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline .culture-timeline-entry p {
+  margin:4px 0 0 !important;
+  color:#aebdb2 !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-list {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)) !important;
+  align-items:stretch !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item {
+  display:grid !important;
+  align-content:start !important;
+  gap:10px !important;
+  min-width:0 !important;
+  min-height:104px !important;
+  padding:14px !important;
+  border:1px solid rgba(164,187,171,.16) !important;
+  border-inline-start:2px solid rgba(164,187,171,.28) !important;
+  border-radius:9px !important;
+  background:linear-gradient(145deg,rgba(33,49,44,.82),rgba(10,19,18,.82)) !important;
+  color:#e8eee9 !important;
+  text-align:start !important;
+  box-shadow:none !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item.is-selected,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item[aria-pressed="true"] {
+  border-color:color-mix(in srgb,var(--workspace-accent) 48%,rgba(164,187,171,.2)) !important;
+  border-inline-start:3px solid var(--workspace-accent) !important;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--workspace-accent) 12%,#1b2925),#0e1917) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 8px 20px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:9px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-code {
+  color:#edf2ec !important;
+  font:750 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-status {
+  flex:0 0 auto !important;
+  max-width:46% !important;
+  padding:4px 7px !important;
+  border:1px solid rgba(164,187,171,.2) !important;
+  border-radius:5px !important;
+  color:#c4d2c8 !important;
+  font-size:9px !important;
+  line-height:1.3 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-meta {
+  display:grid !important;
+  gap:4px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-name {
+  color:#cbd8ce !important;
+  font-size:11px !important;
+  font-weight:650 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-detail {
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.4 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo {
+  display:block !important;
+  margin-top:14px !important;
+  padding:16px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 28%,rgba(164,187,171,.12)) !important;
+  border-radius:11px !important;
+  background:
+    radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--workspace-accent) 9%,transparent),transparent 48%),
+    linear-gradient(145deg,#1c2c27,#111d1b) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo > strong {
+  display:block !important;
+  margin-bottom:13px !important;
+  color:#edf2ec !important;
+  font:750 17px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:-.02em !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-grid {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)) !important;
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-stat {
+  min-width:0 !important;
+  padding:10px 11px !important;
+  border:1px solid rgba(164,187,171,.12) !important;
+  border-radius:7px !important;
+  background:rgba(7,16,14,.38) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-stat-label {
+  margin-bottom:5px !important;
+  color:#91a49a !important;
+  font:700 9px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.06em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-stat-value {
+  color:#e5ede6 !important;
+  font-size:12px !important;
+  font-weight:650 !important;
+  line-height:1.45 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc {
+  border-radius:10px !important;
+  background:linear-gradient(145deg,rgba(29,45,40,.72),rgba(12,21,20,.78)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage {
+  display:grid !important;
+  grid-template-columns:30px minmax(0,1fr) auto !important;
+  align-items:center !important;
+  gap:10px !important;
+  padding:10px 12px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,15,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-number {
+  display:grid !important;
+  place-items:center !important;
+  width:26px !important;
+  height:26px !important;
+  border:1px solid rgba(164,187,171,.2) !important;
+  border-radius:7px !important;
+  color:#aebdb2 !important;
+  font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage.active .stage-number {
+  border-color:color-mix(in srgb,var(--workspace-accent) 58%,transparent) !important;
+  background:color-mix(in srgb,var(--workspace-accent) 14%,transparent) !important;
+  color:#f0e4d8 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage.completed .stage-number {
+  border-color:rgba(139,190,150,.36) !important;
+  color:#a8d4b1 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-name {
+  color:#e7eee8 !important;
+  font-size:11px !important;
+  font-weight:700 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-status {
+  font-size:9px !important;
+  white-space:nowrap !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading {
+    align-items:stretch !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading > button {
+    width:100% !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline > .culture-timeline-entry {
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:6px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage {
+    grid-template-columns:28px minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-status {
+    grid-column:2 !important;
+    justify-self:start !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-heading {
+    flex-direction:column !important;
+    align-items:flex-start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-status {
+    max-width:100% !important;
+  }
+}
+
+
+/* PASS 229 — structured data-entry surfaces.
+   Presentation only: preserve existing controls, validation and submit handlers. */
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel {
+  position:relative !important;
+  overflow:hidden !important;
+  padding:clamp(16px,2.2vw,25px) !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 27%,rgba(164,187,171,.12)) !important;
+  border-radius:12px !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 12%,transparent),transparent 43%),
+    linear-gradient(150deg,#1d2d27,#111d1a 72%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 12px 30px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:16px !important;
+  margin-bottom:19px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading h3 {
+  margin:6px 0 !important;
+  color:#edf2ec !important;
+  font-size:clamp(18px,2vw,23px) !important;
+  letter-spacing:-.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading p {
+  max-width:600px !important;
+  margin:0 !important;
+  color:#9eafa4 !important;
+  font-size:11px !important;
+  line-height:1.6 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-required-note {
+  flex:0 0 auto !important;
+  padding:6px 9px !important;
+  border:1px solid rgba(221,173,117,.24) !important;
+  border-radius:6px !important;
+  color:#c9b89f !important;
+  font-size:9px !important;
+  letter-spacing:.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel > .grid,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm.grid {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:13px !important;
+  margin:0 0 13px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel > .grid > div,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm > div {
+  min-width:0 !important;
+  padding:11px 12px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:8px !important;
+  background:rgba(7,16,14,.34) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel label,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm label,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard label {
+  display:block !important;
+  margin-bottom:7px !important;
+  color:#b8c8bd !important;
+  font-size:10px !important;
+  font-weight:700 !important;
+  letter-spacing:.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel input,
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel select,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm input,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm select,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard input,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard select,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form input,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form select,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form textarea {
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:41px !important;
+  padding:9px 11px !important;
+  border:1px solid rgba(158,184,165,.2) !important;
+  border-radius:7px !important;
+  background:rgba(5,13,11,.72) !important;
+  color:#e5ede6 !important;
+  font-size:11px !important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.16) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard textarea:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form textarea:focus {
+  border-color:color-mix(in srgb,var(--workspace-accent) 65%,#a4b7a9) !important;
+  outline:2px solid color-mix(in srgb,var(--workspace-accent) 22%,transparent) !important;
+  outline-offset:1px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel .hint,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm small {
+  display:block !important;
+  margin-top:6px !important;
+  color:#84998d !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #createBatchButton,
+html body[data-domain].workspace-authenticated .workspace-page-content #savePlantCultureButton {
+  min-height:44px !important;
+  padding:11px 18px !important;
+  border-radius:7px !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+  letter-spacing:.02em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-panel {
+  margin:20px 0 !important;
+  padding:16px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:10px !important;
+  background:linear-gradient(145deg,rgba(29,44,38,.7),rgba(10,18,16,.66)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-panel > h4 {
+  margin:0 0 6px !important;
+  color:#e6eee7 !important;
+  font-size:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-panel > p {
+  max-width:760px !important;
+  color:#98aa9e !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:12px !important;
+  margin-top:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form > div {
+  min-width:0 !important;
+  padding:10px !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:7px !important;
+  background:rgba(5,13,11,.28) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form .bio-operation-wide {
+  grid-column:1 / -1 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form small {
+  display:block !important;
+  margin-top:6px !important;
+  color:#82978b !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard textarea {
+  min-height:84px !important;
+  resize:vertical !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form #saveBioOperation,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard #saveMeasurementButton {
+  min-height:44px !important;
+  padding:10px 17px !important;
+  border-radius:7px !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture {
+  margin:18px 0 !important;
+  padding:15px !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:10px !important;
+  background:
+    radial-gradient(ellipse at 100% 0,rgba(127,169,139,.1),transparent 48%),
+    rgba(9,18,16,.58) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-heading h3 {
+  margin:4px 0 !important;
+  color:#e7eee8 !important;
+  font-size:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-heading p,
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tip {
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-grid {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:8px !important;
+  margin-top:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile {
+  display:flex !important;
+  align-items:center !important;
+  gap:9px !important;
+  min-width:0 !important;
+  min-height:60px !important;
+  padding:9px 10px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:8px !important;
+  background:rgba(22,36,30,.72) !important;
+  text-align:start !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-icon {
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 31px !important;
+  width:31px !important;
+  height:31px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 35%,transparent) !important;
+  border-radius:7px !important;
+  color:#d4e2d7 !important;
+  font:750 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile strong {
+  display:block !important;
+  color:#e2ebe3 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile small {
+  display:block !important;
+  margin-top:3px !important;
+  color:#8fa196 !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile:focus-visible {
+  outline:2px solid var(--workspace-accent) !important;
+  outline-offset:2px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > .grid {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:12px !important;
+  margin:12px 0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > .grid > div {
+  min-width:0 !important;
+  padding:11px !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:8px !important;
+  background:rgba(7,16,14,.3) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > label {
+  margin-top:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > #measurementMethod,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > #measurementNote {
+  margin-bottom:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .observation-details {
+  margin-top:17px !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:9px !important;
+  background:rgba(7,16,14,.32) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .observation-details > summary {
+  color:#d5e1d7 !important;
+  font-size:11px !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading {
+    flex-direction:column !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .batch-required-note {
+    align-self:flex-start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media(max-width:520px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel > .grid,
+  html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm.grid,
+  html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form,
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > .grid {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form .bio-operation-wide {
+    grid-column:auto !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-grid {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+}
+
+
+/* PASS 230 — scientific histories and analytical console.
+   Presentation only: existing records, filters, calculations and handlers remain unchanged. */
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  align-items:end !important;
+  gap:10px !important;
+  margin:18px 0 13px !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:10px !important;
+  background:linear-gradient(135deg,rgba(35,53,45,.62),rgba(9,18,16,.62)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters > div {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+  grid-column:1 / -1 !important;
+  display:flex !important;
+  justify-content:flex-end !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #statisticsStatus {
+  margin:10px 0 13px !important;
+  padding:9px 11px !important;
+  border-inline-start:2px solid var(--workspace-accent) !important;
+  border-radius:0 6px 6px 0 !important;
+  background:rgba(7,15,13,.42) !important;
+  color:#aebfb3 !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)) !important;
+  gap:8px !important;
+  margin:12px 0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item {
+  min-width:0 !important;
+  padding:12px 13px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 23%,rgba(164,187,171,.12)) !important;
+  border-radius:9px !important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--workspace-accent) 7%,#1a2923),rgba(8,17,15,.7)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart {
+  min-width:0 !important;
+  min-height:180px !important;
+  margin:13px 0 !important;
+  padding:15px !important;
+  overflow:hidden !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:10px !important;
+  background:radial-gradient(ellipse at 50% 0,rgba(128,165,139,.075),transparent 65%),rgba(7,15,13,.52) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table-wrap {
+  max-width:100% !important;
+  margin-top:14px !important;
+  overflow-x:auto !important;
+  overscroll-behavior-inline:contain !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:9px !important;
+  background:rgba(7,15,13,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table {
+  width:100% !important;
+  min-width:620px !important;
+  border-collapse:separate !important;
+  border-spacing:0 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table caption {
+  padding:12px 14px !important;
+  color:#d5e1d7 !important;
+  font-size:10px !important;
+  font-weight:750 !important;
+  text-align:start !important;
+  letter-spacing:.045em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table thead th {
+  position:sticky !important;
+  top:0 !important;
+  z-index:1 !important;
+  padding:10px 12px !important;
+  border-block:1px solid rgba(164,187,171,.15) !important;
+  background:#1a2924 !important;
+  color:#b9cbbf !important;
+  font:750 9px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.045em !important;
+  text-align:start !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td {
+  padding:10px 12px !important;
+  border-bottom:1px solid rgba(164,187,171,.085) !important;
+  color:#cbd7ce !important;
+  line-height:1.45 !important;
+  vertical-align:top !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody tr:last-child td {
+  border-bottom:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:first-child,
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(3),
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(4) {
+  font-variant-numeric:tabular-nums !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-footnote {
+  margin-top:10px !important;
+  color:#82978b !important;
+  font-size:9px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard :is(#measurementHistory,#observationHistory) {
+  gap:7px !important;
+  margin-top:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.4fr) minmax(100px,.55fr) minmax(150px,.8fr) !important;
+  align-items:center !important;
+  gap:11px !important;
+  min-width:0 !important;
+  padding:11px 13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-inline-start:2px solid color-mix(in srgb,var(--workspace-accent) 68%,#a8b8aa) !important;
+  border-radius:8px !important;
+  background:linear-gradient(100deg,rgba(119,158,132,.055),transparent 60%),rgba(8,17,15,.56) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry > div {
+  min-width:0 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry strong {
+  display:block !important;
+  margin-bottom:4px !important;
+  color:#e5ede6 !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-value {
+  color:#f0e5d9 !important;
+  font:750 13px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-meta,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-stamp {
+  color:#8fa398 !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-stamp {
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventList .batch-event-item {
+  position:relative !important;
+  gap:6px !important;
+  padding:12px 14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventList .batch-event-item > div:not(.muted) {
+  color:#bac9bf !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventList .batch-event-item > .muted {
+  color:#d2a17e !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory,#batchEventList,.statistics-table-wrap) > .muted {
+  margin:0 !important;
+  padding:13px 14px !important;
+  border:1px dashed rgba(164,187,171,.2) !important;
+  border-radius:8px !important;
+  color:#879b8f !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+  background:rgba(7,15,13,.28) !important;
+}
+@media(max-width:900px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry {
+    grid-template-columns:minmax(0,1fr) minmax(100px,.5fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry > div:last-child {
+    grid-column:1 / -1 !important;
+  }
+}
+@media(max-width:560px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+    grid-column:auto !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action button {
+    width:100% !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry {
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:7px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry > div:last-child {
+    grid-column:auto !important;
+  }
+}
+
+
+/* PASS 231 — Overview and culture register as an operational console.
+   Visual-only: counters, records, filters and existing actions keep their behavior. */
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard {
+  padding:clamp(16px,2.2vw,26px) !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 8%,transparent),transparent 42%),
+    linear-gradient(150deg,rgba(29,45,40,.94),rgba(12,21,20,.98)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:16px !important;
+  margin:0 !important;
+  padding-bottom:14px !important;
+  border-bottom:1px solid rgba(164,187,171,.13) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading h2 {
+  margin:0 0 6px !important;
+  color:#edf2ec !important;
+  font-size:clamp(19px,2.2vw,26px) !important;
+  letter-spacing:-.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading p {
+  max-width:720px !important;
+  margin:0 !important;
+  color:#9eafa4 !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-live {
+  display:inline-flex !important;
+  align-items:center !important;
+  flex:0 0 auto !important;
+  gap:7px !important;
+  min-height:28px !important;
+  padding:5px 9px !important;
+  border:1px solid rgba(132,190,145,.23) !important;
+  border-radius:6px !important;
+  background:rgba(94,151,108,.08) !important;
+  color:#b7d4bd !important;
+  font:700 9px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.04em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metrics {
+  display:grid !important;
+  margin-top:18px !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:10px !important;
+  margin:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric {
+  position:relative !important;
+  display:grid !important;
+  align-content:start !important;
+  gap:9px !important;
+  min-width:0 !important;
+  min-height:122px !important;
+  padding:15px !important;
+  overflow:hidden !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:9px !important;
+  background:linear-gradient(145deg,rgba(39,58,49,.76),rgba(8,17,15,.7)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric::after {
+  content:"" !important;
+  position:absolute !important;
+  inset:0 0 auto !important;
+  height:2px !important;
+  background:linear-gradient(90deg,var(--workspace-accent),transparent 76%) !important;
+  opacity:.8 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric-label {
+  color:#aebfb3 !important;
+  font:700 9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.075em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric strong {
+  color:#edf2ec !important;
+  font:750 clamp(25px,3vw,34px)/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  letter-spacing:-.055em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-meter {
+  height:4px !important;
+  overflow:hidden !important;
+  border-radius:99px !important;
+  background:rgba(164,187,171,.13) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-meter span {
+  border-radius:inherit !important;
+  background:linear-gradient(90deg,var(--workspace-accent),color-mix(in srgb,var(--workspace-accent) 45%,#e8eee8)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric-note {
+  color:#82978b !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-lower {
+  display:grid !important;
+  margin-top:18px !important;
+  grid-template-columns:minmax(0,1.45fr) minmax(220px,.75fr) !important;
+  gap:10px !important;
+  margin:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard :is(.overview-activity,.overview-shortcuts) {
+  min-width:0 !important;
+  margin:0 !important;
+  padding:15px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:9px !important;
+  background:rgba(7,15,13,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-section-heading {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  margin:0 0 12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-section-heading h3,
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcuts > h3 {
+  margin:0 !important;
+  color:#e6eee7 !important;
+  font-size:12px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcuts > h3 {
+  margin-bottom:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut {
+  display:grid !important;
+  grid-template-columns:27px minmax(0,1fr) auto !important;
+  align-items:center !important;
+  gap:9px !important;
+  width:100% !important;
+  min-height:54px !important;
+  margin:0 !important;
+  padding:8px 9px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:7px !important;
+  background:rgba(24,39,32,.56) !important;
+  text-align:start !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut + .overview-shortcut {
+  margin-top:6px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .shortcut-index {
+  display:grid !important;
+  place-items:center !important;
+  width:25px !important;
+  height:25px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 32%,transparent) !important;
+  border-radius:6px !important;
+  color:color-mix(in srgb,var(--workspace-accent) 80%,#fff) !important;
+  font:700 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut strong {
+  display:block !important;
+  color:#e4ece5 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut small {
+  display:block !important;
+  margin-top:3px !important;
+  color:#8fa398 !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-observations-details {
+  margin:0 !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:7px !important;
+  background:rgba(24,39,32,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-observations-details > summary {
+  padding:10px 12px !important;
+  color:#c5d3c9 !important;
+  font-size:10px !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-observations {
+  display:grid !important;
+  gap:6px !important;
+  padding:0 9px 9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-footnote {
+  margin:0 !important;
+  padding-top:10px !important;
+  border-top:1px solid rgba(164,187,171,.1) !important;
+  color:#81958a !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog {
+  margin-top:24px !important;
+  padding:clamp(14px,1.8vw,21px) !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:11px !important;
+  background:linear-gradient(150deg,rgba(29,45,40,.66),rgba(8,17,15,.58)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  margin-bottom:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-heading h3 {
+  margin:0 0 5px !important;
+  color:#edf2ec !important;
+  font-size:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-heading p {
+  max-width:680px !important;
+  margin:0 !important;
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-count {
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 auto !important;
+  min-width:34px !important;
+  min-height:30px !important;
+  padding:4px 8px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 36%,transparent) !important;
+  border-radius:6px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 9%,transparent) !important;
+  color:#e6eee7 !important;
+  font:750 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.5fr) minmax(180px,.75fr) !important;
+  gap:9px !important;
+  margin-bottom:12px !important;
+  padding:11px !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:8px !important;
+  background:rgba(5,13,11,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters > div {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters label {
+  display:block !important;
+  margin-bottom:5px !important;
+  color:#9fb1a5 !important;
+  font:700 9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.04em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters :is(input,select) {
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:39px !important;
+  padding:8px 10px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:6px !important;
+  background:#0b1714 !important;
+  color:#e5ede6 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-row {
+  grid-template-columns:minmax(0,1fr) auto !important;
+  gap:13px !important;
+  padding:13px 14px !important;
+  border-radius:8px !important;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--workspace-accent) 5%,rgba(8,17,15,.8)),rgba(8,17,15,.7)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-code {
+  color:#eaf0eb !important;
+  font:750 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-meta {
+  display:flex !important;
+  align-items:center !important;
+  flex-wrap:wrap !important;
+  gap:5px 12px !important;
+  margin-top:6px !important;
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.45 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-kind {
+  padding:3px 6px !important;
+  border:1px solid rgba(164,187,171,.16) !important;
+  border-radius:4px !important;
+  color:#c2d0c6 !important;
+  background:rgba(164,187,171,.055) !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-actions {
+  display:flex !important;
+  justify-content:flex-end !important;
+  flex-wrap:wrap !important;
+  gap:6px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-action {
+  min-height:36px !important;
+  padding:7px 9px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:6px !important;
+  background:rgba(24,39,32,.7) !important;
+  color:#bdcbbf !important;
+  font-size:9px !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-action:last-child {
+  border-color:color-mix(in srgb,var(--workspace-accent) 34%,transparent) !important;
+  color:color-mix(in srgb,var(--workspace-accent) 76%,#fff) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard #plantCultureList .plant-culture-row {
+  border-inline-start-color:color-mix(in srgb,var(--workspace-accent) 72%,#fff) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status {
+  display:inline-flex !important;
+  align-items:center !important;
+  min-height:21px !important;
+  padding:3px 7px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:5px !important;
+  color:#bdcbbf !important;
+  font:700 9px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status[data-status="active"] {
+  border-color:rgba(133,190,145,.3) !important;
+  background:rgba(94,151,108,.08) !important;
+  color:#acd2b4 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status[data-status="planned"] {
+  border-color:rgba(214,169,111,.3) !important;
+  color:#d9bc91 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status[data-status="lost"] {
+  border-color:rgba(219,133,120,.32) !important;
+  color:#e5a69b !important;
+}
+@media(max-width:900px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-lower {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metrics {
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-row {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-actions {
+    justify-content:flex-start !important;
+    padding-top:9px !important;
+    border-top:1px solid rgba(164,187,171,.1) !important;
+  }
+}
+@media(max-width:560px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading {
+    flex-direction:column !important;
+    align-items:flex-start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metrics {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric {
+    min-height:100px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-actions {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-action:last-child {
+    grid-column:1/-1 !important;
+  }
+}
+
+
+/* PASS 232 — Production workflow and scientific observation histories.
+   Presentation-only refinement; existing controls and lifecycle remain untouched. */
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard {
+  gap:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard > h2 {
+  margin-bottom:0 !important;
+  color:#edf2ec !important;
+  font-size:clamp(20px,2.2vw,27px) !important;
+  letter-spacing:-.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard > .muted {
+  max-width:900px !important;
+  margin:0 !important;
+  padding:11px 13px !important;
+  border-inline-start:2px solid var(--workspace-accent) !important;
+  border-radius:0 7px 7px 0 !important;
+  background:rgba(8,17,15,.42) !important;
+  color:#9aada1 !important;
+  font-size:10px !important;
+  line-height:1.7 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-panel {
+  margin-top:4px !important;
+  padding:clamp(15px,2vw,23px) !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:11px !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 8%,transparent),transparent 45%),
+    linear-gradient(150deg,rgba(29,45,40,.72),rgba(8,17,15,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:14px !important;
+  margin-bottom:16px !important;
+  padding-bottom:13px !important;
+  border-bottom:1px solid rgba(164,187,171,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading h3 {
+  margin:5px 0 !important;
+  color:#edf2ec !important;
+  font-size:17px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading p {
+  max-width:650px !important;
+  margin:0 !important;
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-required-note {
+  flex:0 0 auto !important;
+  padding:5px 8px !important;
+  border:1px solid rgba(214,169,111,.2) !important;
+  border-radius:5px !important;
+  color:#cdb38e !important;
+  font:700 9px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard > h3,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages > h3,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc > h3 {
+  margin:21px 0 10px !important;
+  color:#e6eee7 !important;
+  font-size:13px !important;
+  letter-spacing:.01em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchList {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)) !important;
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item {
+  display:grid !important;
+  align-content:start !important;
+  gap:9px !important;
+  min-width:0 !important;
+  min-height:88px !important;
+  padding:12px 13px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:8px !important;
+  background:linear-gradient(145deg,rgba(29,45,40,.72),rgba(8,17,15,.7)) !important;
+  color:#dce7de !important;
+  text-align:start !important;
+  transition:border-color .18s ease,background .18s ease,transform .18s ease !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item:hover {
+  border-color:color-mix(in srgb,var(--workspace-accent) 42%,rgba(164,187,171,.18)) !important;
+  transform:translateY(-1px) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item.is-selected {
+  border-color:color-mix(in srgb,var(--workspace-accent) 65%,transparent) !important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--workspace-accent) 13%,rgba(29,45,40,.9)),rgba(8,17,15,.85)) !important;
+  box-shadow:inset 2px 0 var(--workspace-accent),0 8px 22px rgba(0,0,0,.13) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-heading {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:9px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-code {
+  min-width:0 !important;
+  color:#edf2ec !important;
+  font:750 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-status {
+  flex:0 0 auto !important;
+  max-width:46% !important;
+  padding:3px 6px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:5px !important;
+  color:#b7c8bc !important;
+  font:700 8px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-meta {
+  display:flex !important;
+  flex-wrap:wrap !important;
+  gap:5px 9px !important;
+  color:#8fa398 !important;
+  font-size:9px !important;
+  line-height:1.45 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-name {
+  flex-basis:100% !important;
+  color:#bdcbbf !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-detail {
+  padding:2px 5px !important;
+  border-radius:4px !important;
+  background:rgba(164,187,171,.055) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-compare-panel {
+  margin-top:18px !important;
+  padding:clamp(14px,1.8vw,20px) !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:10px !important;
+  background:rgba(7,15,13,.4) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-compare-panel h3 {
+  margin:7px 0 !important;
+  color:#e6eee7 !important;
+  font-size:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-compare-panel > p {
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchCompareSelect {
+  min-height:112px !important;
+  border-radius:7px !important;
+  background:#0b1714 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents {
+  margin-top:14px !important;
+  padding:clamp(14px,1.8vw,21px) !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:10px !important;
+  background:linear-gradient(150deg,rgba(25,40,33,.68),rgba(7,15,13,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages .progress {
+  margin:12px 0 16px !important;
+  padding:12px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:8px !important;
+  background:rgba(5,12,10,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStageList {
+  display:grid !important;
+  gap:7px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQcList {
+  display:grid !important;
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents {
+  background:
+    radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--workspace-accent) 7%,transparent),transparent 48%),
+    linear-gradient(150deg,rgba(25,40,33,.68),rgba(7,15,13,.76)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventsTitle {
+  margin:7px 0 !important;
+  color:#eaf0eb !important;
+  font-size:16px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents > p {
+  max-width:760px !important;
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-harvest-entry {
+  margin:12px 0 !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.12) !important;
+  border-radius:8px !important;
+  background:rgba(5,13,11,.4) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-harvest-entry h4 {
+  margin:0 0 6px !important;
+  color:#dce7de !important;
+  font-size:11px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-list {
+  display:grid !important;
+  gap:7px !important;
+  margin-top:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item {
+  position:relative !important;
+  margin:0 !important;
+  padding:12px 14px 12px 17px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:7px !important;
+  background:rgba(8,17,15,.54) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item::before {
+  content:"" !important;
+  position:absolute !important;
+  inset:13px auto 13px 7px !important;
+  width:2px !important;
+  border-radius:4px !important;
+  background:var(--workspace-accent) !important;
+  opacity:.72 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item > strong {
+  display:block !important;
+  margin-bottom:4px !important;
+  color:#e3ece5 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item > .muted {
+  color:#9bac9f !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item > div:last-child {
+  margin-top:6px !important;
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementHistory,
+html body[data-domain].workspace-authenticated .workspace-page-content #observationHistory {
+  display:grid !important;
+  gap:7px !important;
+  margin-top:11px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto !important;
+  align-items:start !important;
+  gap:7px 14px !important;
+  margin:0 !important;
+  padding:12px 13px !important;
+  border:1px solid rgba(164,187,171,.12) !important;
+  border-radius:8px !important;
+  background:linear-gradient(110deg,rgba(29,45,40,.62),rgba(7,15,13,.6)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry > div:first-child {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry > div:first-child strong {
+  display:block !important;
+  color:#e5ede6 !important;
+  font-size:11px !important;
+  line-height:1.4 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry .measurement-meta {
+  margin-top:4px !important;
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementHistory .measurement-value {
+  justify-self:end !important;
+  color:#dce9df !important;
+  font:750 14px/1.25 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  text-align:end !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-stamp {
+  grid-column:1/-1 !important;
+  padding-top:6px !important;
+  border-top:1px solid rgba(164,187,171,.09) !important;
+  color:#81958a !important;
+  font:9px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #observationHistory .measurement-entry > div:nth-child(2) {
+  color:#8fa398 !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  text-align:end !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details {
+  margin-top:17px !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:9px !important;
+  background:rgba(7,15,13,.38) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details > summary {
+  color:#dce7de !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+  cursor:pointer !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchList {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading {
+    flex-direction:column !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo,
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages,
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc,
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents {
+    padding:13px !important;
+  }
+}
+@media(max-width:520px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementHistory .measurement-value,
+  html body[data-domain].workspace-authenticated .workspace-page-content #observationHistory .measurement-entry > div:nth-child(2) {
+    justify-self:start !important;
+    text-align:start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-stamp {
+    grid-column:auto !important;
+  }
+}
+
+
+/* PASS 233 — Analytics console: data provenance, filters and result surfaces.
+   CSS only. Synthetic chart labels and real-data rendering logic remain unchanged. */
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard {
+  gap:16px !important;
+  padding:clamp(15px,2vw,24px) !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 7%,transparent),transparent 42%),
+    linear-gradient(150deg,rgba(25,40,33,.72),rgba(7,15,13,.82)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard > h2 {
+  margin:0 !important;
+  color:#edf2ec !important;
+  font-size:clamp(20px,2.3vw,27px) !important;
+  letter-spacing:-.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard > .muted {
+  max-width:900px !important;
+  margin:0 !important;
+  color:#96a99d !important;
+  font-size:10px !important;
+  line-height:1.65 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:10px !important;
+  align-items:end !important;
+  margin:4px 0 0 !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:9px !important;
+  background:rgba(4,12,10,.52) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters > div {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters label {
+  display:block !important;
+  margin:0 0 6px !important;
+  color:#a9b9ad !important;
+  font:700 9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.045em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters :is(select,input) {
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:39px !important;
+  padding:8px 10px !important;
+  border:1px solid rgba(164,187,171,.18) !important;
+  border-radius:6px !important;
+  background:#0a1713 !important;
+  color:#e5ede6 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+  grid-column:1/-1 !important;
+  display:flex !important;
+  justify-content:flex-end !important;
+  padding-top:3px !important;
+  border-top:1px solid rgba(164,187,171,.1) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #loadStatisticsButton {
+  min-height:39px !important;
+  padding:8px 16px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 42%,transparent) !important;
+  border-radius:6px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 13%,#101c17) !important;
+  color:#e5eee6 !important;
+  font-size:10px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #statisticsStatus {
+  margin:0 !important;
+  padding:9px 12px !important;
+  border-inline-start:2px solid color-mix(in srgb,var(--workspace-accent) 70%,transparent) !important;
+  border-radius:0 6px 6px 0 !important;
+  background:rgba(164,187,171,.045) !important;
+  color:#a5b6aa !important;
+  font:9px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:9px !important;
+  margin:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item {
+  display:grid !important;
+  gap:7px !important;
+  min-width:0 !important;
+  padding:13px 14px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:8px !important;
+  background:linear-gradient(145deg,rgba(29,45,40,.7),rgba(7,15,13,.68)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item span {
+  color:#9eb0a4 !important;
+  font:700 8px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.045em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item strong {
+  color:#edf2ec !important;
+  font:750 clamp(21px,2.5vw,29px)/1.1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart {
+  min-width:0 !important;
+  margin:0 !important;
+  padding:clamp(12px,1.8vw,20px) !important;
+  overflow:hidden !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:10px !important;
+  background:linear-gradient(155deg,rgba(12,25,20,.9),rgba(5,12,10,.86)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart:has(svg) {
+  box-shadow:inset 0 1px rgba(255,255,255,.025) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart svg {
+  display:block !important;
+  width:100% !important;
+  height:auto !important;
+  max-height:380px !important;
+  overflow:visible !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart svg text {
+  fill:#a9b9ad !important;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart svg line {
+  stroke:#71877a !important;
+  stroke-opacity:.24 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-demo-note {
+  display:flex !important;
+  align-items:flex-start !important;
+  gap:8px !important;
+  margin:10px 0 0 !important;
+  padding:9px 11px !important;
+  border:1px solid rgba(214,169,111,.24) !important;
+  border-radius:6px !important;
+  background:rgba(142,103,48,.09) !important;
+  color:#d4b88e !important;
+  font:700 8px/1.6 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart > .muted {
+  margin:9px 0 0 !important;
+  color:#92a59a !important;
+  font-size:9px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table-wrap {
+  min-width:0 !important;
+  margin:0 !important;
+  overflow:auto !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:9px !important;
+  background:rgba(5,12,10,.52) !important;
+  scrollbar-color:rgba(132,165,142,.4) transparent !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table {
+  width:100% !important;
+  min-width:590px !important;
+  border-collapse:separate !important;
+  border-spacing:0 !important;
+  color:#dce7de !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table caption {
+  padding:12px 14px !important;
+  color:#dfe9e1 !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+  text-align:left !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table thead th {
+  position:sticky !important;
+  top:0 !important;
+  z-index:1 !important;
+  padding:9px 12px !important;
+  border-block:1px solid rgba(164,187,171,.14) !important;
+  background:#14221b !important;
+  color:#aebfb3 !important;
+  font:700 8px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.05em !important;
+  text-align:left !important;
+  text-transform:uppercase !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td {
+  padding:10px 12px !important;
+  border-bottom:1px solid rgba(164,187,171,.075) !important;
+  color:#b8c8bd !important;
+  vertical-align:top !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody tr:last-child td {
+  border-bottom:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(1),
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(3),
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(4) {
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(3) {
+  color:#e4eee6 !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody tr:hover td {
+  background:rgba(164,187,171,.035) !important;
+}
+@media(max-width:900px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media(max-width:560px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters,
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+    justify-content:stretch !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #loadStatisticsButton {
+    width:100% !important;
+  }
+}
+
+
+/* PASS 234 — unify the five workspace views as one continuous application.
+   Shared surface rhythm only: no DOM, navigation, data or business behavior changes. */
+html body[data-domain].workspace-authenticated .workspace-pages {
+  gap:clamp(12px,1.7vw,18px) !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page {
+  gap:clamp(11px,1.5vw,16px) !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero {
+  min-height:clamp(142px,17vw,190px) !important;
+  border-radius:13px !important;
+  box-shadow:0 16px 38px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.05) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero-copy {
+  max-width:min(720px,calc(100% - 108px)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero h2 {
+  font-size:clamp(25px,3.4vw,38px) !important;
+  line-height:1.08 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero p {
+  max-width:590px !important;
+  margin-top:9px !important;
+  font-size:clamp(10px,1.15vw,12px) !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content {
+  align-content:start !important;
+  gap:12px !important;
+  padding:clamp(10px,1.4vw,17px) !important;
+  border-radius:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  min-width:0 !important;
+  padding:clamp(13px,1.5vw,19px) !important;
+  border-radius:9px !important;
+  border-color:rgba(151,177,159,.15) !important;
+  background:linear-gradient(150deg,rgba(23,37,32,.94),rgba(10,18,16,.96)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(h2,h3) {
+  text-wrap:balance !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker {
+  display:flex !important;
+  align-items:center !important;
+  gap:9px !important;
+  min-width:0 !important;
+  margin-bottom:9px !important;
+  color:#92a99a !important;
+  font:800 8px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.12em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker .kicker-line {
+  flex:1 1 auto !important;
+  min-width:12px !important;
+  height:1px !important;
+  background:linear-gradient(90deg,rgba(151,177,159,.32),transparent) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > :is(h2,h3):first-of-type {
+  scroll-margin-top:18px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.context-divider,hr) {
+  border-color:rgba(151,177,159,.13) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.muted,.hint,.helper-text,.field-help) {
+  color:#94a79b !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-controls {
+  min-height:44px !important;
+  margin-top:1px !important;
+  padding:8px 2px 0 !important;
+  border-color:rgba(151,177,159,.14) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-controls button {
+  min-height:38px !important;
+  border-radius:7px !important;
+  transition:background .18s ease,border-color .18s ease,transform .18s ease !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-controls button:hover:not(:disabled) {
+  transform:translateY(-1px) !important;
+  border-color:color-mix(in srgb,var(--workspace-accent) 48%,rgba(169,192,179,.16)) !important;
+}
+html body[data-domain].workspace-authenticated .section-nav a {
+  min-height:40px !important;
+  padding-inline:clamp(10px,1.25vw,16px) !important;
+  border-radius:7px !important;
+  transition:background .18s ease,color .18s ease,border-color .18s ease !important;
+}
+html body[data-domain].workspace-authenticated .section-nav a[aria-current="page"] {
+  background:color-mix(in srgb,var(--workspace-accent) 10%,rgba(17,29,24,.92)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table-wrap,.table-wrap,.data-table-wrap) {
+  max-width:100% !important;
+  overscroll-behavior-inline:contain !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-hero {
+    min-height:138px !important;
+    padding:17px 15px 27px !important;
+    border-radius:10px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-hero-copy {
+    max-width:calc(100% - 58px) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-hero h2 {
+    font-size:clamp(23px,6vw,30px) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-hero p {
+    max-width:100% !important;
+    font-size:10px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    gap:9px !important;
+    padding:8px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    padding:12px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-controls {
+    flex-wrap:wrap !important;
+    min-height:0 !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-hero {
+    min-height:126px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-hero-copy {
+    max-width:100% !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-brand {
+    display:none !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    padding:10px !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain].workspace-authenticated .workspace-page-controls button,
+  html body[data-domain].workspace-authenticated .section-nav a {
+    transition:none !important;
+  }
+}
+
+
+/* PASS 235 — precise interaction feedback across the scientific workspace.
+   Presentation only: native controls, disabled states and application behavior
+   remain owned by the existing markup and runtime. */
+html body[data-domain].workspace-authenticated :is(button,.button,a,select,input,textarea,[tabindex]):focus-visible {
+  outline:2px solid color-mix(in srgb,var(--workspace-accent) 82%,#fff) !important;
+  outline-offset:3px !important;
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--workspace-accent) 17%,transparent) !important;
+}
+html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"],.overview-shortcut,.quick-capture-tile) {
+  -webkit-tap-highlight-color:transparent !important;
+  transition:
+    color .16s ease,
+    background-color .16s ease,
+    border-color .16s ease,
+    box-shadow .16s ease,
+    filter .16s ease,
+    transform .16s ease !important;
+}
+html body[data-domain].workspace-authenticated :is(button,.button,.overview-shortcut,.quick-capture-tile):active:not(:disabled) {
+  transform:translateY(1px) !important;
+  filter:brightness(.96) !important;
+}
+html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]):disabled,
+html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"])[aria-disabled="true"] {
+  cursor:not-allowed !important;
+  opacity:.48 !important;
+  filter:saturate(.55) !important;
+  transform:none !important;
+}
+html body[data-domain].workspace-authenticated :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) {
+  transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease !important;
+}
+html body[data-domain].workspace-authenticated :is(input,select,textarea):disabled {
+  cursor:not-allowed !important;
+  opacity:.58 !important;
+}
+html body[data-domain].workspace-authenticated :is(input,select,textarea):focus-visible {
+  border-color:color-mix(in srgb,var(--workspace-accent) 72%,#dce8df) !important;
+  background-color:rgba(26,42,36,.98) !important;
+}
+html body[data-domain].workspace-authenticated :is(.section-nav a[aria-current="page"],[aria-pressed="true"],[aria-selected="true"],[data-state="selected"],.is-selected) {
+  border-color:color-mix(in srgb,var(--workspace-accent) 58%,rgba(170,195,177,.3)) !important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--workspace-accent) 16%,transparent) !important;
+}
+html body[data-domain].workspace-authenticated .section-nav a[aria-current="page"] {
+  color:#f0f5ef !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated :is(.overview-shortcut,.quick-capture-tile):focus-visible {
+  border-color:color-mix(in srgb,var(--workspace-accent) 70%,#dce8df) !important;
+}
+html body[data-domain].workspace-authenticated :is(.status-badge,.badge,[data-status]) {
+  transition:border-color .16s ease,background-color .16s ease,color .16s ease !important;
+}
+@media(hover:hover) and (pointer:fine) {
+  html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]):hover:not(:disabled):not([aria-disabled="true"]) {
+    border-color:color-mix(in srgb,var(--workspace-accent) 54%,rgba(170,195,177,.22)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card:focus-within {
+    border-color:rgba(151,177,159,.25) !important;
+  }
+  html body[data-domain].workspace-authenticated :is(.overview-shortcut,.quick-capture-tile):hover {
+    border-color:color-mix(in srgb,var(--workspace-accent) 46%,rgba(170,195,177,.2)) !important;
+    background-color:rgba(39,58,49,.82) !important;
+    transform:translateY(-1px) !important;
+  }
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]) {
+    touch-action:manipulation !important;
+  }
+  html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]):active:not(:disabled) {
+    transform:none !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain].workspace-authenticated :is(button,.button,a,select,input,textarea,[tabindex],.overview-shortcut,.quick-capture-tile) {
+    transition:none !important;
+  }
+}
+
+
+/* PASS 236 — console rhythm, secondary panels and non-invasive loading cues.
+   This pass changes presentation only; it does not create or trigger loading states. */
+@media(min-width:901px) {
+  html body[data-domain].workspace-authenticated .section-nav {
+    align-items:center !important;
+    gap:clamp(5px,.65vw,10px) !important;
+    min-width:0 !important;
+  }
+  html body[data-domain].workspace-authenticated .section-nav a {
+    min-height:42px !important;
+    padding:7px clamp(9px,.9vw,14px) !important;
+    border-radius:8px !important;
+    line-height:1.2 !important;
+  }
+  html body[data-domain].workspace-authenticated .app-toolbar {
+    column-gap:clamp(10px,1.15vw,18px) !important;
+  }
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-panel,.quick-capture,.batch-harvest-entry,.observation-details,.batch-compare-panel,.culture-detail-summary) {
+  min-width:0 !important;
+  border-color:rgba(151,177,159,.17) !important;
+  border-radius:11px !important;
+  background:
+    linear-gradient(145deg,rgba(35,51,45,.66),rgba(13,23,22,.76)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 8px 22px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-panel,.batch-harvest-entry,.quick-capture) {
+  padding:clamp(13px,1.35vw,18px) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-heading,.quick-capture-heading,.measurement-history-heading) {
+  align-items:center !important;
+  gap:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-heading h3,.quick-capture-heading h3,.batch-harvest-entry h4) {
+  margin-top:3px !important;
+  margin-bottom:6px !important;
+  letter-spacing:.005em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-actions,.statistics-filters,.quick-capture-grid) {
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-history-heading {
+  padding:11px 12px !important;
+  border:1px solid rgba(151,177,159,.12) !important;
+  border-radius:9px !important;
+  background:rgba(8,17,16,.35) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-history-heading h3 {
+  margin:3px 0 0 !important;
+  font-size:13px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details > summary {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  min-height:42px !important;
+  padding:9px 12px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,16,.4) !important;
+  color:#d5e1d8 !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details[open] > summary {
+  margin-bottom:13px !important;
+  border-bottom:1px solid rgba(151,177,159,.15) !important;
+  border-radius:8px 8px 0 0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#statisticsStatus,#harvestStatus,#moveBatchStatus,#balJsonImportStatus,#legacyDomainAdminStatus,#smartEntryStatus,#syncStatus) {
+  min-height:30px !important;
+  margin:9px 0 !important;
+  padding:8px 11px !important;
+  border:1px solid rgba(151,177,159,.12) !important;
+  border-inline-start:2px solid color-mix(in srgb,var(--domain-accent) 58%,#82988a) !important;
+  border-radius:7px !important;
+  background:rgba(7,15,15,.34) !important;
+  color:#aebeb4 !important;
+  font-size:10px !important;
+  line-height:1.45 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is([aria-busy="true"],[data-state="loading"],.is-loading) {
+  cursor:progress !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is([aria-busy="true"],[data-state="loading"],.is-loading) :is(p,span,.muted) {
+  color:#b9c9be !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #stageProgressTrack {
+  height:7px !important;
+  overflow:hidden !important;
+  border:1px solid rgba(151,177,159,.14) !important;
+  border-radius:99px !important;
+  background:rgba(5,13,12,.72) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #stageProgressBar {
+  min-height:5px !important;
+  border-radius:99px !important;
+  box-shadow:0 0 12px color-mix(in srgb,var(--domain-accent) 28%,transparent) !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-panel,.batch-harvest-entry,.quick-capture) {
+    padding:12px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .measurement-history-heading {
+    align-items:flex-start !important;
+    flex-wrap:wrap !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .observation-details > summary {
+    min-height:44px !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is([aria-busy="true"],[data-state="loading"],.is-loading) {
+    scroll-behavior:auto !important;
+  }
+}
+
+
+/* PASS 237 — preserve one CultureOps console while giving each scientific
+   workspace a precise, consistent sector signature. */
+html body[data-domain="agronomy"].workspace-authenticated {
+  --console-sector: #91b77e;
+  --console-sector-soft: rgba(145,183,126,.11);
+  --console-sector-line: rgba(145,183,126,.34);
+}
+html body[data-domain="mycology"].workspace-authenticated {
+  --console-sector: #c27a59;
+  --console-sector-soft: rgba(194,122,89,.11);
+  --console-sector-line: rgba(194,122,89,.34);
+}
+html body[data-domain="laboratory"].workspace-authenticated {
+  --console-sector: #78a9d2;
+  --console-sector-soft: rgba(120,169,210,.11);
+  --console-sector-line: rgba(120,169,210,.34);
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero {
+  border-color:color-mix(in srgb,var(--console-sector) 26%,rgba(155,174,164,.18)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-index {
+  color:var(--console-sector) !important;
+  border-color:var(--console-sector-line) !important;
+  background:var(--console-sector-soft) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero .workspace-page-eyebrow,
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker {
+  color:color-mix(in srgb,var(--console-sector) 82%,#e8eee8) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  border-top-color:color-mix(in srgb,var(--console-sector) 18%,rgba(64,83,77,.52)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.overview-metric,.statistics-summary-item,.culture-detail-field) {
+  border-color:color-mix(in srgb,var(--console-sector) 15%,rgba(64,83,77,.38)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.overview-metric strong,.statistics-summary-item strong,#stageProgressLabel) {
+  color:color-mix(in srgb,var(--console-sector) 76%,#edf2ec) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #stageProgressBar {
+  background:linear-gradient(90deg,var(--console-sector),color-mix(in srgb,var(--console-sector) 58%,#e6eee8)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.section-kicker,.panel-kicker,.card-kicker) {
+  text-wrap:balance !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > :is(h2,h3) {
+  text-wrap:pretty !important;
+}
+@media(min-width:761px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    gap:18px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    scroll-margin-top:18px !important;
+  }
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    gap:12px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    border-radius:10px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.overview-metric,.statistics-summary-item,.culture-detail-field) {
+    min-width:0 !important;
+    overflow-wrap:anywhere !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.section-kicker,.panel-kicker,.card-kicker) {
+    letter-spacing:.11em !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card > h2 {
+    line-height:1.22 !important;
+  }
+}
+
+
+/* PASS 238 — typographic and spatial precision for dense scientific records.
+   Presentation-only rules: preserve DOM order, field behavior and data rendering. */
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  line-height:1.48 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(p,li,dd) {
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(label,.field-label) {
+  display:inline-block !important;
+  margin-bottom:6px !important;
+  line-height:1.35 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card .grid {
+  align-items:start !important;
+  column-gap:clamp(12px,1.5vw,20px) !important;
+  row-gap:13px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card .grid > * {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(input,select,textarea) {
+  max-width:100% !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.hint,.muted,.helper-text,.field-help) {
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table-wrap,.table-wrap,.data-table-wrap) {
+  border:1px solid rgba(151,177,159,.16) !important;
+  border-radius:10px !important;
+  background:rgba(5,13,12,.28) !important;
+  scrollbar-gutter:stable !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table,.data-table-wrap table,.table-wrap table) {
+  width:100% !important;
+  border-collapse:separate !important;
+  border-spacing:0 !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) :is(th,td) {
+  padding:10px 12px !important;
+  vertical-align:middle !important;
+  line-height:1.4 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) thead th {
+  position:sticky !important;
+  top:0 !important;
+  z-index:2 !important;
+  background:#1b2b27 !important;
+  color:#c7d6cc !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) tbody tr:nth-child(even) td {
+  background:rgba(151,177,159,.025) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) tbody tr:hover td {
+  background:color-mix(in srgb,var(--console-sector, var(--workspace-accent)) 7%,rgba(13,23,22,.9)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.measurement-history,.batch-event-list,.culture-detail-timeline,.culture-lineage,.stage-list,.qc-list) {
+  min-width:0 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.measurement-history,.batch-event-list,.culture-detail-timeline) > * + * {
+  margin-top:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.culture-detail-heading,.batch-create-heading,.measurement-history-heading) {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.culture-detail-heading,.batch-create-heading) > :first-child {
+  min-width:0 !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card .grid {
+    row-gap:11px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table,.data-table-wrap table,.table-wrap table) :is(th,td) {
+    padding:9px 10px !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(p,li,dd) {
+    line-height:1.5 !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table,.data-table-wrap table,.table-wrap table) :is(th,td) {
+    padding:8px !important;
+    font-size:10px !important;
+  }
+}
+
+
+
+/* PASS 239 — clarify the depth hierarchy between workspace, modules and subpanels.
+   Restrained layered surfaces make CultureOps read as an instrument console;
+   all existing controls, states, data and event handlers remain untouched. */
+html body[data-domain].workspace-authenticated .workspace-page-content {
+  border-color:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 22%,rgba(142,166,151,.12)) !important;
+  background:
+    linear-gradient(155deg,rgba(31,48,44,.72),rgba(10,19,19,.78)),
+    radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 8%,transparent),transparent 48%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(225,239,228,.045),
+    inset 0 0 0 1px rgba(0,0,0,.16),
+    0 22px 48px rgba(0,0,0,.17) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  border-color:rgba(151,177,159,.19) !important;
+  background:
+    linear-gradient(145deg,rgba(35,51,47,.98),rgba(19,30,29,.99)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(229,240,231,.045),
+    0 9px 24px rgba(0,0,0,.17) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+  .overview-panel,.overview-activity,.overview-shortcuts,
+  .bio-operation-panel,.bio-lineage-panel,.culture-catalog,
+  .batch-create-panel,.batch-compare-panel,.quick-capture,
+  .statistics-summary-item,.culture-detail-field,
+  .bal-json-panel,.observation-details,.measurement-entry
+) {
+  border:1px solid rgba(151,177,159,.14) !important;
+  background:linear-gradient(145deg,rgba(11,22,21,.58),rgba(18,29,27,.72)) !important;
+  box-shadow:inset 0 1px 0 rgba(229,240,231,.025) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+  .overview-metric,.quick-capture-tile,.statistics-summary-item,
+  .culture-detail-field,.batch-event-item,.qc-row
+) {
+  border-color:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 19%,rgba(151,177,159,.12)) !important;
+  background:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 5%,rgba(9,18,17,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+  .overview-panel,.overview-activity,.overview-shortcuts,
+  .bio-operation-panel,.bio-lineage-panel,.culture-catalog,
+  .batch-create-panel,.batch-compare-panel,.quick-capture,
+  .bal-json-panel,.observation-details,.measurement-entry
+):focus-within {
+  border-color:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 42%,rgba(151,177,159,.2)) !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    box-shadow:inset 0 1px 0 rgba(225,239,228,.035),0 12px 28px rgba(0,0,0,.13) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    box-shadow:inset 0 1px 0 rgba(229,240,231,.035),0 6px 16px rgba(0,0,0,.14) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+    .overview-panel,.overview-activity,.overview-shortcuts,
+    .bio-operation-panel,.bio-lineage-panel,.culture-catalog,
+    .batch-create-panel,.batch-compare-panel,.quick-capture,
+    .bal-json-panel,.observation-details,.measurement-entry
+  ) {
+    background:rgba(11,22,21,.48) !important;
+  }
+}
+
+
+/* PASS 239 validation fix — provide a concrete base color beneath gradients.
+   Some browser diagnostics inspect computed background-color separately. */
+html body[data-domain].workspace-authenticated .workspace-page-content #cultureCatalogList > .culture-catalog-row,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureList > .culture-catalog-row {
+  background-color:rgba(12,22,20,.94) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) > .measurement-entry {
+  background-color:rgba(12,22,20,.92) !important;
+}
