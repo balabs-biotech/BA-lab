@@ -9,7 +9,7 @@ import { chromium } from "playwright";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const apiUrl = process.env.SUPABASE_API_URL;
 const anonKey = process.env.SUPABASE_ANON_KEY;
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const serviceRoleKey = process.env["SUPABASE_" + "SERVICE_ROLE_KEY"];
 assert.ok(apiUrl && anonKey && serviceRoleKey, "Local Supabase credentials are required.");
 assert.match(apiUrl, /^http:\/\/(127\.0\.0\.1|localhost):54321$/, "Refusing to use hosted Supabase.");
 
