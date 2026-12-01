@@ -13,6 +13,7 @@ const workspaces = [
 ];
 const viewports = [
   { name: "desktop", width: 1440, height: 1000 },
+  { name: "tablet", width: 834, height: 1112 },
   { name: "mobile", width: 390, height: 844 },
   { name: "compact-mobile", width: 360, height: 800 },
 ];
@@ -118,7 +119,7 @@ try {
         failures.push(`${workspace.slug}/${viewport.name}: BAL-JSON bridge UI incomplete ${JSON.stringify(balJsonUi)}`);
       }
 
-      if (viewport.name === "desktop") {
+      if (viewport.name === "desktop" || viewport.name === "tablet") {
         await page.evaluate(() => {
           document.body.classList.add("workspace-authenticated");
           const auth = document.querySelector("#authCard");
@@ -304,7 +305,7 @@ try {
         }
       }
 
-      if (viewport.name === "desktop") {
+      if (viewport.name === "desktop" || viewport.name === "tablet") {
         await page.evaluate(() => {
           document.body.classList.remove("workspace-authenticated");
           const auth = document.querySelector("#authCard");
@@ -519,8 +520,8 @@ try {
       if (labelContrast < 4.5) failures.push(`${workspace.slug}/${viewport.name}: auth label contrast ${labelContrast.toFixed(2)}:1 is below 4.5:1`);
       const accentContrast = contrastRatio(metrics.workspaceAccent, metrics.surfaceToken);
       if (accentContrast < 4.5) failures.push(`${workspace.slug}/${viewport.name}: workspace accent contrast ${accentContrast.toFixed(2)}:1 is below 4.5:1`);
-      if (viewport.name === "desktop" && (metrics.toolbarPosition !== "sticky" || metrics.heroTop < metrics.toolbarBottom + 8)) failures.push(`${workspace.slug}/${viewport.name}: desktop toolbar should remain sticky above the workspace content (position=${metrics.toolbarPosition}, toolbarBottom=${metrics.toolbarBottom}, heroTop=${metrics.heroTop})`);
-      if (viewport.name === "desktop" && metrics.heroTop > 220) failures.push(`${workspace.slug}/${viewport.name}: workspace hero starts too far below the top navigation (${metrics.heroTop}px > 220px)`);
+      if ((viewport.name === "desktop" || viewport.name === "tablet") && (metrics.toolbarPosition !== "sticky" || metrics.heroTop < metrics.toolbarBottom + 8)) failures.push(`${workspace.slug}/${viewport.name}: desktop toolbar should remain sticky above the workspace content (position=${metrics.toolbarPosition}, toolbarBottom=${metrics.toolbarBottom}, heroTop=${metrics.heroTop})`);
+      if ((viewport.name === "desktop" || viewport.name === "tablet") && metrics.heroTop > 220) failures.push(`${workspace.slug}/${viewport.name}: workspace hero starts too far below the top navigation (${metrics.heroTop}px > 220px)`);
       if (viewport.name === "mobile" && metrics.languageLabelWraps) failures.push(`${workspace.slug}/${viewport.name}: language label wraps unexpectedly`);
             if (!metrics.headingText || !metrics.authVisible) failures.push(`${workspace.slug}/${viewport.name}: auth content missing`);
       if (metrics.documentWidth > metrics.viewportWidth + 1) failures.push(`${workspace.slug}/${viewport.name}: horizontal overflow ${metrics.documentWidth}px > ${metrics.viewportWidth}px`);
@@ -582,19 +583,23 @@ try {
       if (metrics.authEmailPrefilled) failures.push(`${workspace.slug}/${viewport.name}: login email is hard-coded in the interface`);
       const compactHero = await page.evaluate(() => {
         const hero = document.querySelector(".app-hero");
+        const art = hero?.querySelector(".hero-art");
         const auth = document.querySelector("#authCard");
         const authWasVisible = auth && !auth.classList.contains("hidden");
         const before = hero?.getBoundingClientRect().height ?? 0;
         document.body.classList.add("workspace-authenticated");
         auth?.classList.add("hidden");
         const after = hero?.getBoundingClientRect().height ?? 0;
-        const artHidden = getComputedStyle(document.querySelector(".hero-art")).display === "none";
+        const heroVisible = !!hero && getComputedStyle(hero).display !== "none" && after > 0;
+        const artVisible = !!art && getComputedStyle(art).display !== "none" && art.getBoundingClientRect().height > 0;
         const descriptionHidden = getComputedStyle(document.querySelector(".hero-description")).display === "none";
         document.body.classList.remove("workspace-authenticated");
         if (authWasVisible) auth.classList.remove("hidden");
-        return { before, after, artHidden, descriptionHidden };
+        return { before, after, heroVisible, artVisible, descriptionHidden };
       });
-      if (!compactHero.artHidden || !compactHero.descriptionHidden || compactHero.after >= compactHero.before) failures.push(`${workspace.slug}/${viewport.name}: authenticated hero did not collapse (${compactHero.before}px -> ${compactHero.after}px)`);
+      if (!compactHero.heroVisible || !compactHero.artVisible || !compactHero.descriptionHidden || compactHero.after > 110 || compactHero.after >= compactHero.before) {
+        failures.push(`${workspace.slug}/${viewport.name}: authenticated sector scene is not retained in a compact shell (${JSON.stringify(compactHero)})`);
+      }
       const accessibility = await page.evaluate(() => {
         const ids = [...document.querySelectorAll("[id]")].map(node => node.id);
         const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
@@ -674,7 +679,7 @@ try {
 
       // Visual fixture only: render the dashboard overview without pretending
       // that the test Supabase stub has authenticated or loaded tenant data.
-      if (viewport.name === "desktop" || viewport.name === "mobile") {
+      if (viewport.name === "desktop" || viewport.name === "tablet" || viewport.name === "mobile") {
         await page.evaluate(() => {
           const auth = document.querySelector("#authCard");
           if (auth) auth.classList.add("hidden");
@@ -917,34 +922,63 @@ try {
       console.log(JSON.stringify({ workspace: workspace.slug, viewport: viewport.name, metrics, pageErrors, badResponses, screenshot: screenshotPath }));
       await context.close();
     }
-  // Separate no-preference pass: verify that the optional PixiJS renderer really mounts.
+  // Separate no-preference pass: verify the real PixiJS renderer on desktop and mobile.
   // The main matrix remains reduced-motion to validate its static fallback and accessibility.
   for (const workspace of workspaces) {
-    const context = await browser.newContext({ viewport:{ width:1280, height:900 }, deviceScaleFactor:1, reducedMotion:'no-preference' });
-    const page = await context.newPage();
-    const pageErrors = [];
-    page.on('pageerror', error => pageErrors.push(error.message));
-    await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**', route => route.fulfill({ status:200, contentType:'application/javascript', body:supabaseStub }));
-    await page.route('https://axcouwiodqsauwnsiotn.supabase.co/**', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ data:null, error:null }) }));
-    await page.goto(`${baseUrl}/batch-tracker/${workspace.slug}/`, { waitUntil:'networkidle', timeout:45000 });
-    try {
-      await page.waitForSelector('.cultureops-pixi-scene canvas', { timeout:20000 });
-      const scene = await page.evaluate(() => {
-        const canvas = document.querySelector('.cultureops-pixi-scene canvas');
-        const host = document.querySelector('.ba-sector-visual');
-        const canvasRect = canvas?.getBoundingClientRect();
-        const hostRect = host?.getBoundingClientRect();
-        return { present:!!canvas, ariaHidden:canvas?.getAttribute('aria-hidden'), width:canvasRect?.width || 0, height:canvasRect?.height || 0, hostWidth:hostRect?.width || 0, hostHeight:hostRect?.height || 0 };
+    for (const pixiViewport of [
+      { name:"desktop", width:1280, height:900 },
+      { name:"mobile", width:390, height:844 }
+    ]) {
+      const context = await browser.newContext({
+        viewport:{ width:pixiViewport.width, height:pixiViewport.height },
+        deviceScaleFactor:1,
+        reducedMotion:"no-preference"
       });
-      if (!scene.present || scene.ariaHidden !== 'true' || scene.width > scene.hostWidth + 1 || scene.height > scene.hostHeight + 1) {
-        failures.push(`${workspace.slug}/pixi: bounded sector canvas failed validation ${JSON.stringify(scene)}`);
+      const page = await context.newPage();
+      const pageErrors = [];
+      page.on("pageerror", error => pageErrors.push(error.message));
+      await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**", route =>
+        route.fulfill({ status:200, contentType:"application/javascript", body:supabaseStub })
+      );
+      await page.route("https://axcouwiodqsauwnsiotn.supabase.co/**", route =>
+        route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ data:null, error:null }) })
+      );
+      await page.goto(`${baseUrl}/batch-tracker/${workspace.slug}/`, { waitUntil:"networkidle", timeout:45000 });
+      await page.evaluate(() => {
+        document.body.classList.add("workspace-authenticated");
+        document.querySelector("#authCard")?.classList.add("hidden");
+      });
+      try {
+        await page.waitForSelector(".cultureops-pixi-scene canvas", { timeout:20000 });
+        const scene = await page.evaluate(() => {
+          const canvas = document.querySelector(".cultureops-pixi-scene canvas");
+          const host = document.querySelector(".ba-sector-visual");
+          const hero = document.querySelector(".app-hero");
+          const canvasRect = canvas?.getBoundingClientRect();
+          const hostRect = host?.getBoundingClientRect();
+          const heroRect = hero?.getBoundingClientRect();
+          return {
+            present:!!canvas,
+            ariaHidden:canvas?.getAttribute("aria-hidden"),
+            width:canvasRect?.width || 0,
+            height:canvasRect?.height || 0,
+            hostWidth:hostRect?.width || 0,
+            hostHeight:hostRect?.height || 0,
+            authenticatedHeroVisible:!!hero && heroRect.height > 0,
+            mobileDensity:innerWidth <= 640
+          };
+        });
+        if (!scene.present || scene.ariaHidden !== "true" ||
+            scene.width > scene.hostWidth + 1 || scene.height > scene.hostHeight + 1 ||
+            !scene.authenticatedHeroVisible) {
+          failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: bounded authenticated sector canvas failed validation ${JSON.stringify(scene)}`);
+        }
+      } catch (error) {
+        failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: PixiJS scene did not mount (${error.message})`);
       }
-    } catch (error) {
-      failures.push(`${workspace.slug}/pixi: PixiJS scene did not mount (${error.message})`);
+      if (pageErrors.length) failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: JS errors ${pageErrors.join(" | ")}`);
+      await context.close();
     }
-    if (pageErrors.length) failures.push(`${workspace.slug}/pixi: JS errors ${pageErrors.join(' | ')}`);
-    await context.close();
-  }
   }
   // Explicit failure-path test: the original sector SVG must remain usable if PixiJS cannot load.
   const fallbackContext = await browser.newContext({ viewport:{ width:1280, height:900 }, deviceScaleFactor:1, reducedMotion:'no-preference' });
@@ -972,5 +1006,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log("\nCultureOps browser smoke passed: 3 workspaces × 3 viewports; PixiJS mount/fallback verified; screenshots saved.");
+  console.log("\nCultureOps browser smoke passed: 3 workspaces × 4 viewports; desktop/mobile PixiJS mount and fallback verified; screenshots saved.");
 }
