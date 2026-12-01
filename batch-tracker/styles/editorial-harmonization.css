@@ -446,3 +446,91 @@ html body[data-domain].workspace-authenticated .workspace-page-content > .card +
     border-radius:9px !important;
   }
 }
+
+
+/* PASS 226 — scientific module hierarchy.
+   Tighten the internal rhythm so each card reads as a working instrument panel,
+   not as another landing-page section. Content and controls remain unchanged. */
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  position:relative !important;
+  padding:clamp(16px,1.8vw,24px) !important;
+  background:
+    linear-gradient(145deg,rgba(27,39,36,.96),rgba(17,27,27,.98)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker {
+  display:flex !important;
+  align-items:center !important;
+  gap:9px !important;
+  margin:0 0 15px !important;
+  padding:0 0 10px !important;
+  border-bottom:1px solid rgba(163,187,171,.13) !important;
+  font-size:8px !important;
+  line-height:1.3 !important;
+  letter-spacing:.16em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker .kicker-line {
+  flex:1 1 auto !important;
+  height:1px !important;
+  min-width:12px !important;
+  background:linear-gradient(90deg,rgba(163,187,171,.22),transparent) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro,.overview-heading,.culture-catalog-heading,.assisted-entry-heading,.measurement-heading,.batch-heading) {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro,.overview-heading,.culture-catalog-heading) {
+  margin-bottom:16px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro h2,.overview-heading h2,.culture-catalog-heading h3,.assisted-entry-heading h3) {
+  margin:3px 0 5px !important;
+  line-height:1.12 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro p,.overview-heading p,.culture-catalog-heading p) {
+  max-width:760px !important;
+  margin:5px 0 0 !important;
+  color:#9EAEA5 !important;
+  font-size:11px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-step-mark,.section-kicker-label) {
+  color:var(--workspace-accent) !important;
+  font:800 8px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.15em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.overview-live,.culture-catalog-count,.assisted-entry-tag) {
+  flex:0 0 auto !important;
+  align-self:center !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 26%,rgba(163,187,171,.12)) !important;
+  border-radius:7px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 7%,rgba(8,16,15,.7)) !important;
+  color:#C8D6CC !important;
+  font:750 9px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  padding:6px 9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.overview-section-heading,.culture-catalog-heading) {
+  padding-bottom:10px !important;
+  border-bottom:1px solid rgba(163,187,171,.1) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.overview-section-heading h3,.overview-shortcuts h3) {
+  margin:0 !important;
+  font-size:12px !important;
+  letter-spacing:.01em !important;
+}
+@media(max-width:600px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    padding:14px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro,.overview-heading,.culture-catalog-heading,.assisted-entry-heading) {
+    gap:8px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.entry-intro p,.overview-heading p,.culture-catalog-heading p) {
+    font-size:10px !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    scroll-behavior:auto !important;
+  }
+}
