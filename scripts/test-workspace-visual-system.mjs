@@ -190,8 +190,10 @@ assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology mu
 
 const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 for (const [name, page] of entryPages) {
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-entry-surfaces-229"), name + " must load the current shared BA Labs editorial finishing layer");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-analytics-console-230"), name + " must load the current shared BA Labs editorial finishing layer");
 }
+assert.ok(editorial.includes("#statisticsCard .statistics-filters") && editorial.includes("#statisticsCard .statistics-table") && editorial.includes("min-width:620px"), "Analytics filters and raw-data table must form a responsive scientific console");
+assert.ok(editorial.includes("#measurementCard .measurement-entry") && editorial.includes("#batchCard #batchEventList .batch-event-item"), "Measurement, observation and batch histories must use compact scientific record rows");
 assert.ok(editorial.includes("background-attachment:scroll") && editorial.includes("background:#111B1D") && editorial.includes("html {"), "CultureOps must share a stable BA Labs graphite canvas in full-page and viewport rendering");
 assert.ok(editorial.includes("ui-monospace,SFMono-Regular,Menlo,monospace"), "Editorial metadata must use the BA Labs technical label typography");
 assert.ok(editorial.includes("border-radius:12px") && editorial.includes("box-shadow:0 10px 28px"), "Workspace panels must use restrained BA Labs geometry and depth");
