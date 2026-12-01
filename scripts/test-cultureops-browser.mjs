@@ -13,6 +13,7 @@ const workspaces = [
 ];
 const viewports = [
   { name: "desktop", width: 1440, height: 1000 },
+  { name: "tablet", width: 834, height: 1112 },
   { name: "mobile", width: 390, height: 844 },
   { name: "compact-mobile", width: 360, height: 800 },
 ];
@@ -54,7 +55,7 @@ window.supabase = {
 };
 `;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args:["--enable-webgl","--use-gl=swiftshader","--enable-unsafe-swiftshader"] });
 const failures = [];
 try {
   for (const workspace of workspaces) {
@@ -118,7 +119,7 @@ try {
         failures.push(`${workspace.slug}/${viewport.name}: BAL-JSON bridge UI incomplete ${JSON.stringify(balJsonUi)}`);
       }
 
-      if (viewport.name === "desktop") {
+      if (viewport.name === "desktop" || viewport.name === "tablet") {
         await page.evaluate(() => {
           document.body.classList.add("workspace-authenticated");
           const auth = document.querySelector("#authCard");
@@ -178,6 +179,23 @@ try {
         if (tabSemantics.tabCount !== 5 || tabSemantics.panelCount !== 5 || !tabSemantics.linked) {
           failures.push(workspace.slug + ": page tabs are missing accessible tab/panel relationships " + JSON.stringify(tabSemantics));
         }
+        const viewCompositions = await page.evaluate(() => [...document.querySelectorAll("#workspacePages .workspace-page")].map(panel => ({
+          id:panel.dataset.page, main:!!panel.querySelector(".workspace-view-main"), inspector:!!panel.querySelector(".workspace-view-inspector")
+        })));
+        const composedViews = viewCompositions.filter(view => view.id !== "overview");
+        if (composedViews.length !== 4 || composedViews.some(view => !view.main || !view.inspector)) {
+          failures.push(workspace.slug + ": view-specific main/inspector composition is incomplete " + JSON.stringify(viewCompositions));
+        }
+        if (workspace.domain === "agronomy") {
+          const plantRegister = await page.evaluate(() => ({
+            main:!!document.querySelector("#plantCard .workspace-view-main"),
+            inspector:!!document.querySelector("#plantCard .workspace-view-inspector"),
+            list:!!document.querySelector("#plantCard .workspace-view-inspector #plantCultureList")
+          }));
+          if (!plantRegister.main || !plantRegister.inspector || !plantRegister.list) {
+            failures.push(workspace.slug + ": GreenTech plant register was not separated into main/inspector surfaces " + JSON.stringify(plantRegister));
+          }
+        }
         await page.locator('#sectionNavigation [data-page-target="overview"]').click();
         await page.locator('#sectionNavigation [data-page-target="overview"]').focus();
         await page.keyboard.press("ArrowRight");
@@ -204,6 +222,25 @@ try {
         if (keyboardPage.active !== "overview" || keyboardPage.focused !== "overview") {
           failures.push(workspace.slug + ": Home did not return to the first page tab " + JSON.stringify(keyboardPage));
         }
+        await page.locator('#sectionNavigation [data-page-target="production"]').click();
+        const spatialMap = await page.evaluate(() => [...document.querySelectorAll('#page-production .workspace-direction-button')].map(button => [button.dataset.spatialDirection, button.dataset.spatialTarget]));
+        const expectedSpatial = [["up","overview"],["left","cultures"],["right","observations"],["down","analytics"]];
+        if (!expectedSpatial.every(([direction,target]) => spatialMap.some(([actualDirection,actualTarget]) => actualDirection === direction && actualTarget === target))) {
+          failures.push(workspace.slug + ': Production spatial command map is incomplete ' + JSON.stringify(spatialMap));
+        }
+        await page.locator('#page-production [data-spatial-direction="down"]').click();
+        await page.waitForFunction(() => document.querySelector('#workspacePages')?.dataset.activePage === 'analytics');
+        await page.locator('#sectionNavigation [data-page-target="production"]').click();
+        await page.locator('#page-production').focus();
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.querySelector('#workspacePages')?.dataset.activePage === 'overview');
+        await page.locator('#sectionNavigation [data-page-target="production"]').click();
+        await page.evaluate(() => {
+          const hero = document.querySelector('#page-production .workspace-page-hero');
+          hero.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'touch', pointerId:77, clientX:100, clientY:100 }));
+          hero.dispatchEvent(new PointerEvent('pointerup', { bubbles:true, pointerType:'touch', pointerId:77, clientX:100, clientY:180 }));
+        });
+        await page.waitForFunction(() => document.querySelector('#workspacePages')?.dataset.activePage === 'overview');
         await page.locator('#sectionNavigation [data-page-target="observations"]').click();
         await page.evaluate(domain => {
           const organizationId = "a0a0a0a0-0000-4000-8000-000000000001";
@@ -268,7 +305,7 @@ try {
         }
       }
 
-      if (viewport.name === "desktop") {
+      if (viewport.name === "desktop" || viewport.name === "tablet") {
         await page.evaluate(() => {
           document.body.classList.remove("workspace-authenticated");
           const auth = document.querySelector("#authCard");
@@ -302,6 +339,18 @@ try {
         if (mobileNav.count !== 5 || !["auto", "scroll"].includes(mobileNav.overflowX) ||
             mobileNav.scrollWidth <= mobileNav.clientWidth || mobileNav.tabWidths.some(width => width < 76) || mobileNav.toolbarHeight > 110 || mobileNav.bodyPaddingBottom < mobileNav.toolbarHeight + 8) {
           failures.push(`${workspace.slug}/${viewport.name}: authenticated chapter navigation is not horizontally discoverable ${JSON.stringify(mobileNav)}`);
+        }
+        await page.locator('.section-nav a[data-page-target="observations"]').click();
+        const mobileComposition = await page.evaluate(() => {
+          const card = document.querySelector('#measurementCard');
+          const main = card?.querySelector('.workspace-view-main')?.getBoundingClientRect();
+          const inspector = card?.querySelector('.workspace-view-inspector')?.getBoundingClientRect();
+          const cardStyle = card ? getComputedStyle(card) : null;
+          const contentWidth = card ? card.clientWidth - parseFloat(cardStyle.paddingLeft) - parseFloat(cardStyle.paddingRight) : 0;
+          return { columns:getComputedStyle(card).gridTemplateColumns.split(' ').length, mainBottom:main?.bottom || 0, inspectorTop:inspector?.top || 0, inspectorWidth:Math.round(inspector?.width || 0), contentWidth:Math.round(contentWidth), cardWidth:Math.round(card?.getBoundingClientRect().width || 0) };
+        });
+        if (mobileComposition.columns !== 1 || mobileComposition.inspectorTop < mobileComposition.mainBottom - 1 || mobileComposition.inspectorWidth < mobileComposition.contentWidth * .9) {
+          failures.push(`${workspace.slug}/${viewport.name}: inspector rail did not stack cleanly on mobile ${JSON.stringify(mobileComposition)}`);
         }
         await page.locator('.section-nav a[data-page-target="analytics"]').click();
         const selected = await page.locator('.section-nav a[aria-current="page"]').getAttribute("data-page-target");
@@ -473,8 +522,8 @@ try {
       if (labelContrast < 4.5) failures.push(`${workspace.slug}/${viewport.name}: auth label contrast ${labelContrast.toFixed(2)}:1 is below 4.5:1`);
       const accentContrast = contrastRatio(metrics.workspaceAccent, metrics.surfaceToken);
       if (accentContrast < 4.5) failures.push(`${workspace.slug}/${viewport.name}: workspace accent contrast ${accentContrast.toFixed(2)}:1 is below 4.5:1`);
-      if (viewport.name === "desktop" && (metrics.toolbarPosition !== "sticky" || metrics.heroTop < metrics.toolbarBottom + 8)) failures.push(`${workspace.slug}/${viewport.name}: desktop toolbar should remain sticky above the workspace content (position=${metrics.toolbarPosition}, toolbarBottom=${metrics.toolbarBottom}, heroTop=${metrics.heroTop})`);
-      if (viewport.name === "desktop" && metrics.heroTop > 220) failures.push(`${workspace.slug}/${viewport.name}: workspace hero starts too far below the top navigation (${metrics.heroTop}px > 220px)`);
+      if ((viewport.name === "desktop" || viewport.name === "tablet") && (metrics.toolbarPosition !== "sticky" || metrics.heroTop < metrics.toolbarBottom + 8)) failures.push(`${workspace.slug}/${viewport.name}: desktop toolbar should remain sticky above the workspace content (position=${metrics.toolbarPosition}, toolbarBottom=${metrics.toolbarBottom}, heroTop=${metrics.heroTop})`);
+      if ((viewport.name === "desktop" || viewport.name === "tablet") && metrics.heroTop > 220) failures.push(`${workspace.slug}/${viewport.name}: workspace hero starts too far below the top navigation (${metrics.heroTop}px > 220px)`);
       if (viewport.name === "mobile" && metrics.languageLabelWraps) failures.push(`${workspace.slug}/${viewport.name}: language label wraps unexpectedly`);
             if (!metrics.headingText || !metrics.authVisible) failures.push(`${workspace.slug}/${viewport.name}: auth content missing`);
       if (metrics.documentWidth > metrics.viewportWidth + 1) failures.push(`${workspace.slug}/${viewport.name}: horizontal overflow ${metrics.documentWidth}px > ${metrics.viewportWidth}px`);
@@ -536,19 +585,23 @@ try {
       if (metrics.authEmailPrefilled) failures.push(`${workspace.slug}/${viewport.name}: login email is hard-coded in the interface`);
       const compactHero = await page.evaluate(() => {
         const hero = document.querySelector(".app-hero");
+        const art = hero?.querySelector(".hero-art");
         const auth = document.querySelector("#authCard");
         const authWasVisible = auth && !auth.classList.contains("hidden");
         const before = hero?.getBoundingClientRect().height ?? 0;
         document.body.classList.add("workspace-authenticated");
         auth?.classList.add("hidden");
         const after = hero?.getBoundingClientRect().height ?? 0;
-        const artHidden = getComputedStyle(document.querySelector(".hero-art")).display === "none";
+        const heroVisible = !!hero && getComputedStyle(hero).display !== "none" && after > 0;
+        const artVisible = !!art && getComputedStyle(art).display !== "none" && art.getBoundingClientRect().height > 0;
         const descriptionHidden = getComputedStyle(document.querySelector(".hero-description")).display === "none";
         document.body.classList.remove("workspace-authenticated");
         if (authWasVisible) auth.classList.remove("hidden");
-        return { before, after, artHidden, descriptionHidden };
+        return { before, after, heroVisible, artVisible, descriptionHidden };
       });
-      if (!compactHero.artHidden || !compactHero.descriptionHidden || compactHero.after >= compactHero.before) failures.push(`${workspace.slug}/${viewport.name}: authenticated hero did not collapse (${compactHero.before}px -> ${compactHero.after}px)`);
+      if (!compactHero.heroVisible || !compactHero.artVisible || !compactHero.descriptionHidden || compactHero.after > 110 || compactHero.after >= compactHero.before) {
+        failures.push(`${workspace.slug}/${viewport.name}: authenticated sector scene is not retained in a compact shell (${JSON.stringify(compactHero)})`);
+      }
       const accessibility = await page.evaluate(() => {
         const ids = [...document.querySelectorAll("[id]")].map(node => node.id);
         const duplicateIds = [...new Set(ids.filter((id, index) => ids.indexOf(id) !== index))];
@@ -628,7 +681,7 @@ try {
 
       // Visual fixture only: render the dashboard overview without pretending
       // that the test Supabase stub has authenticated or loaded tenant data.
-      if (viewport.name === "desktop" || viewport.name === "mobile") {
+      if (viewport.name === "desktop" || viewport.name === "tablet" || viewport.name === "mobile") {
         await page.evaluate(() => {
           const auth = document.querySelector("#authCard");
           if (auth) auth.classList.add("hidden");
@@ -872,6 +925,117 @@ try {
       await context.close();
     }
   }
+  // Separate no-preference pass: verify the real PixiJS renderer on desktop and mobile.
+  // The main matrix remains reduced-motion to validate its static fallback and accessibility.
+  for (const workspace of workspaces) {
+    for (const pixiViewport of [
+      { name:"desktop", width:1280, height:900 },
+      { name:"mobile", width:390, height:844 }
+    ]) {
+      const context = await browser.newContext({
+        viewport:{ width:pixiViewport.width, height:pixiViewport.height },
+        deviceScaleFactor:1,
+        reducedMotion:"no-preference"
+      });
+      const page = await context.newPage();
+      const pageErrors = [];
+      page.on("pageerror", error => pageErrors.push(error.message));
+      page.on("console", message => {
+        if (message.text().includes("CultureOps: scène PixiJS indisponible")) pageErrors.push(message.text());
+      });
+      await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**", route =>
+        route.fulfill({ status:200, contentType:"application/javascript", body:supabaseStub })
+      );
+      await page.route("https://axcouwiodqsauwnsiotn.supabase.co/**", route =>
+        route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ data:null, error:null }) })
+      );
+      await page.goto(`${baseUrl}/batch-tracker/${workspace.slug}/`, { waitUntil:"networkidle", timeout:45000 });
+      await page.evaluate(() => {
+        document.body.classList.add("workspace-authenticated");
+        document.querySelector("#authCard")?.classList.add("hidden");
+      });
+      try {
+        await page.waitForSelector(".cultureops-pixi-scene canvas", { timeout:20000 });
+        await page.waitForSelector("#ba-sector-particles canvas", { timeout:20000 });
+        const scene = await page.evaluate(() => {
+          const canvas = document.querySelector(".cultureops-pixi-scene canvas");
+          const host = document.querySelector(".ba-sector-visual");
+          const hero = document.querySelector(".app-hero");
+          const canvasRect = canvas?.getBoundingClientRect();
+          const hostRect = host?.getBoundingClientRect();
+          const heroRect = hero?.getBoundingClientRect();
+          return {
+            present:!!canvas,
+            ariaHidden:canvas?.getAttribute("aria-hidden"),
+            width:canvasRect?.width || 0,
+            height:canvasRect?.height || 0,
+            hostWidth:hostRect?.width || 0,
+            hostHeight:hostRect?.height || 0,
+            authenticatedHeroVisible:!!hero && heroRect.height > 0,
+            particlesPresent:!!document.querySelector("#ba-sector-particles canvas"),
+            maxHostWidth:innerWidth <= 640 ? 64 : 80,
+            maxHostHeight:innerWidth <= 640 ? 50 : 62,
+            mobileDensity:innerWidth <= 640
+          };
+        });
+        if (!scene.present || scene.ariaHidden !== "true" ||
+            scene.width > scene.hostWidth + 1 || scene.height > scene.hostHeight + 1 ||
+            !scene.authenticatedHeroVisible || !scene.particlesPresent ||
+            scene.hostWidth > scene.maxHostWidth + 1 || scene.hostHeight > scene.maxHostHeight + 1) {
+          failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: bounded authenticated sector canvas failed validation ${JSON.stringify(scene)}`);
+        }
+      } catch (error) {
+        failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: PixiJS scene did not mount (${error.message})`);
+      }
+      if (pageErrors.length) failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: JS errors ${pageErrors.join(" | ")}`);
+      await context.close();
+    }
+  }
+  // Explicit failure-path test: the original sector SVG must remain usable if PixiJS cannot load.
+  const fallbackContext = await browser.newContext({ viewport:{ width:1280, height:900 }, deviceScaleFactor:1, reducedMotion:'no-preference' });
+  const fallbackPage = await fallbackContext.newPage();
+  const fallbackErrors = [];
+  fallbackPage.on('pageerror', error => fallbackErrors.push(error.message));
+  await fallbackPage.route('https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs', route => route.fulfill({ status:503, contentType:'text/plain', body:'PixiJS intentionally unavailable for fallback test' }));
+  await fallbackPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**', route => route.fulfill({ status:200, contentType:'application/javascript', body:supabaseStub }));
+  await fallbackPage.route('https://axcouwiodqsauwnsiotn.supabase.co/**', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ data:null, error:null }) }));
+  await fallbackPage.goto(`${baseUrl}/batch-tracker/mycology/`, { waitUntil:'networkidle', timeout:45000 });
+  await fallbackPage.waitForSelector('.ba-sector-svg', { timeout:15000 });
+  await fallbackPage.waitForFunction(() => document.querySelector(".ba-sector-visual")?.dataset.pixiSceneReady === "true", { timeout:10000 });
+  await fallbackPage.waitForFunction(() => !document.querySelector(".cultureops-pixi-scene"), { timeout:10000 });
+  await fallbackPage.waitForSelector("#ba-sector-particles canvas", { timeout:15000 });
+  const fallbackState = await fallbackPage.evaluate(() => ({ svg:!!document.querySelector('.ba-sector-visual .ba-sector-svg'), pixi:!!document.querySelector('.cultureops-pixi-scene canvas'), particles:!!document.querySelector('#ba-sector-particles canvas') }));
+  if (!fallbackState.svg || fallbackState.pixi || !fallbackState.particles || fallbackErrors.length) {
+    failures.push('mycology/pixi-fallback: original SVG/particle fallback failed ' + JSON.stringify({ fallbackState, fallbackErrors }));
+  }
+  await fallbackContext.close();
+
+  // Explicit tsParticles failure-path test: the PixiJS scene and SVG must remain usable.
+  const particlesFallbackContext = await browser.newContext({ viewport:{ width:1280, height:900 }, deviceScaleFactor:1, reducedMotion:"no-preference" });
+  const particlesFallbackPage = await particlesFallbackContext.newPage();
+  const particlesFallbackErrors = [];
+  particlesFallbackPage.on("pageerror", error => particlesFallbackErrors.push(error.message));
+  await particlesFallbackPage.route("https://cdn.jsdelivr.net/npm/@tsparticles/**", route =>
+    route.fulfill({ status:503, contentType:"text/plain", body:"tsParticles intentionally unavailable for fallback test" })
+  );
+  await particlesFallbackPage.route("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs", route => route.continue());
+  await particlesFallbackPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**", route =>
+    route.fulfill({ status:200, contentType:"application/javascript", body:supabaseStub })
+  );
+  await particlesFallbackPage.route("https://axcouwiodqsauwnsiotn.supabase.co/**", route =>
+    route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ data:null, error:null }) })
+  );
+  await particlesFallbackPage.goto(`${baseUrl}/batch-tracker/mycology/`, { waitUntil:"networkidle", timeout:45000 });
+  await particlesFallbackPage.waitForSelector(".cultureops-pixi-scene canvas", { timeout:20000 });
+  const particlesFallbackState = await particlesFallbackPage.evaluate(() => ({
+    svg:!!document.querySelector(".ba-sector-visual .ba-sector-svg"),
+    pixi:!!document.querySelector(".cultureops-pixi-scene canvas"),
+    particles:!!document.querySelector("#ba-sector-particles canvas")
+  }));
+  if (!particlesFallbackState.svg || !particlesFallbackState.pixi || particlesFallbackState.particles || particlesFallbackErrors.length) {
+    failures.push("mycology/tsparticles-fallback: PixiJS/SVG fallback failed " + JSON.stringify({ particlesFallbackState, particlesFallbackErrors }));
+  }
+  await particlesFallbackContext.close();
 } finally {
   await browser.close();
 }
@@ -881,5 +1045,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log("\nCultureOps browser smoke passed: 3 workspaces × 3 viewports; screenshots saved.");
+  console.log("\nCultureOps browser smoke passed: 3 workspaces × 4 viewports; desktop/mobile PixiJS and tsParticles mount plus both failure paths verified; screenshots saved.");
 }

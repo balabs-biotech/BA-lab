@@ -24,7 +24,9 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes(domain), name + " must preserve its workspace identity");
   assert.ok(page.includes("workspace-entry-state") && page.includes("workspace-entry-indicator"), name + " must use the shared loading state");
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
-  assert.ok(page.includes("workspace-unified.css?v=20261201-app-transitions-1"), name + " must load the current shared visual system");
+  assert.ok(page.includes("workspace-unified.css?v=20261201-visual-experience-shell-1"), name + " must load the current shared visual system");
+  assert.ok(page.includes("tracker.css?v=20261201-tablet-targets-252"), name + " must load the authoritative shared tablet control styles");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-250"), name + " must load the current compact scene strip styles");
 }
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
 assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
@@ -76,7 +78,7 @@ assert.ok(mycology.includes(".lineage-graph-toolbar button:focus-visible"), "Myc
 assert.ok(mycology.includes("min-width:40px !important") && mycology.includes("min-height:40px !important"), "Mycology lineage controls must meet the 40px touch target");
 assert.ok(workspaceEntry.includes("../mycology-lineage-visuals.js?v=20261129-pixi-lifecycle-37"), "The shared bootstrap must load the Mycology lineage enhancement");
 assert.ok(lineage.includes('import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs")'), "Mycology lineage must load the pinned PixiJS runtime on demand");
-assert.ok(workspaceEntry.includes("../workspace-visuals.js?v=20261126-organic-mycelium-cover-1"), "All workspaces must load the shared BA Labs organic visual runtime through the common bootstrap");
+assert.ok(workspaceEntry.includes("../workspace-visuals.js?v=20261201-laboratory-particles-3"), "All workspaces must load the shared BA Labs organic visual runtime through the common bootstrap");
 
 const laboratoryProcess = fs.readFileSync("batch-tracker/laboratory-process-visuals.js", "utf8");
 const laboratoryStyles = fs.readFileSync("batch-tracker/styles/laboratory-process-map.css", "utf8");
@@ -190,7 +192,7 @@ assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology mu
 
 const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 for (const [name, page] of entryPages) {
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-surface-depth-239"), name + " must load the current shared BA Labs editorial finishing layer");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-250"), name + " must load the current shared BA Labs editorial finishing layer");
 }
 assert.ok(editorial.includes("#statisticsCard .statistics-filters") && editorial.includes("#statisticsCard .statistics-table") && editorial.includes("min-width:620px"), "Analytics filters and raw-data table must form a responsive scientific console");
 assert.ok(editorial.includes("#measurementCard .measurement-entry") && editorial.includes("#batchCard #batchEventList .batch-event-item"), "Measurement, observation and batch histories must use compact scientific record rows");
@@ -208,3 +210,49 @@ assert.ok(editorial.includes("#measurementCard > #measurementTitle") && editoria
 assert.ok(editorial.includes('#measurementCard .section-label') && editorial.includes('html body[data-domain="mycology"] :is(.section-kicker,.panel-kicker,.card-kicker,.context-eyebrow,.section-kicker-label)') && editorial.includes("color:#D69A78 !important"), "Mycology labels must use light copper while legacy section-label stays scoped to the measurement panel");
 
 assert.ok(editorial.includes(".context-eyebrow,.section-kicker-label") && editorial.includes('#resultCard h2'), "Mycology secondary headings and operation journal must retain readable contrast");
+
+
+const pixiScenes = fs.readFileSync("batch-tracker/cultureops-pixi-scenes.js", "utf8");
+assert.ok(workspaceEntry.includes("../cultureops-pixi-scenes.js?v=20261201-pixi-scenes-2"), "All three workspaces must load the isolated PixiJS sector scenes");
+assert.match(pixiScenes, /if \(domain === "mycology"\)/, "PixiJS must define the Mycology network scene");
+assert.match(pixiScenes, /else if \(domain === "agronomy"\)/, "PixiJS must define the GreenTech environmental scene");
+assert.match(pixiScenes, /Instrumentation topology/, "PixiJS must define the Laboratory instrumentation scene");
+assert.ok(pixiScenes.includes('import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs")'), "Sector scenes must use the pinned PixiJS 8 runtime");
+assert.ok(pixiScenes.includes('preference: "webgl"') && pixiScenes.includes("new PIXI.Application()"), "Sector scenes must render through a real PixiJS application");
+assert.ok(pixiScenes.includes("prefers-reduced-motion") && pixiScenes.includes("navigator.connection?.saveData"), "PixiJS scenes must respect reduced motion and data-saver mode");
+assert.ok(pixiScenes.includes("intersectionObserver?.disconnect()") && pixiScenes.includes("resizeObserver?.disconnect()") && pixiScenes.includes("app.ticker.stop()"), "PixiJS scenes must pause offscreen and release observers/ticker");
+assert.ok(pixiScenes.includes("procedural visual metaphors, never scientific measurements"), "Procedural scenes must be explicitly separated from scientific data");
+
+const spatialNavigation = fs.readFileSync("batch-tracker/workspace-pages.js", "utf8");
+assert.ok(spatialNavigation.includes("spatialNeighbors") && spatialNavigation.includes("data-spatial-target"), "The five existing views must expose a mapped spatial navigation model");
+assert.ok(spatialNavigation.includes("ArrowUp") && spatialNavigation.includes("ArrowDown") && spatialNavigation.includes("ArrowLeft") && spatialNavigation.includes("ArrowRight"), "Spatial keyboard navigation must support all four directions");
+assert.ok(spatialNavigation.includes("workspace-direction-button") && spatialNavigation.includes("pointerup"), "Spatial navigation must provide visible commands and touch gestures");
+assert.ok(visuals.includes("const saveData = navigator.connection?.saveData === true") && visuals.includes("reducedMotion || saveData || !scene.particles"), "The shared visual runtime must disable particle loading for data-saver users");
+assert.ok(visuals.includes("let particleObserver = null") && visuals.includes("particleObserver?.disconnect()"), "The tsParticles visibility observer must be released on page exit");
+assert.ok(spatialNavigation.includes("viewCompositionRules") && spatialNavigation.includes("composeWorkspaceView"), "The existing workspace cards must be composed into view-specific main and inspector surfaces");
+assert.ok(spatialNavigation.includes("workspace-view-main") && spatialNavigation.includes("workspace-view-inspector"), "Composed views must retain a distinct main surface and accessible inspector rail");
+assert.ok(pixiScenes.includes("app.destroy(true, { children:true })") && pixiScenes.includes("inViewport") && pixiScenes.includes("mounting"), "PixiJS teardown must destroy display objects and its render loop must pause outside the viewport");
+assert.ok(visuals.includes("links: { enable:true, distance:72, opacity:0.13, width:0.55 }") && visuals.includes("links: scene.particles.links || { enable: false }"), "Mycology spore particles must use a restrained proximity-link layer");
+
+const browserSmoke = fs.readFileSync("scripts/test-cultureops-browser.mjs", "utf8");
+assert.ok(editorial.includes("PASS 241 — keep the sector scene present in the authenticated application shell") &&
+  editorial.includes("display:grid !important") && editorial.includes("min-height:64px"),
+  "The authenticated shell must retain a compact, visible sector scene");
+assert.ok(pixiScenes.includes("mycology: { main: 0xbe7658, soft: 0xd69a78") &&
+  pixiScenes.includes("agronomy: { main: 0xb5d38b, soft: 0xc6df9c") &&
+  pixiScenes.includes("laboratory: { main: 0x78b8e8"),
+  "PixiJS scenes must use the established BA Labs sector accents");
+assert.ok(browserSmoke.includes('{ name: "tablet", width: 834, height: 1112 }'),
+  "CultureOps browser QA must include a tablet viewport");
+assert.ok(browserSmoke.includes('{ name:"mobile", width:390, height:844 }') &&
+  browserSmoke.includes("authenticatedHeroVisible"),
+  "PixiJS must be verified on mobile while the authenticated sector scene remains visible");
+
+assert.ok(visuals.includes("https://cdn.jsdelivr.net/npm/@tsparticles/engine@4/tsparticles.engine.min.js") &&
+  visuals.includes("https://cdn.jsdelivr.net/npm/@tsparticles/slim@4/tsparticles.slim.bundle.min.js"),
+  "tsParticles must load the engine and slim bundle in the documented order");
+assert.ok(browserSmoke.includes("#ba-sector-particles canvas") &&
+  browserSmoke.includes("tsparticles-fallback: PixiJS/SVG fallback failed"),
+  "Browser QA must verify the tsParticles runtime and its independent failure fallback");
+
+assert.ok(editorial.includes("width:min(100%,78px)") && editorial.includes("width:min(100%,62px)") && editorial.includes("max-height:48px"), "The sector scene must fit the compact authenticated shell on desktop and mobile");

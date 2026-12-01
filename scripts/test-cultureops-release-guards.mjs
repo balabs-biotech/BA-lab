@@ -17,12 +17,19 @@ for (const [path, domain] of [
 ]) {
   const html = read(path);
   assert.match(html, new RegExp('data-domain="' + domain + '"'));
-  assert.match(html, /workspace-entry\.js\?v=20261130-editorial-pass-4/);
+  assert.match(html, /workspace-entry\.js\?v=20261201-visual-experience-2-1/);
 }
 
 assert.match(entry, /workspace\.html\?v=20261130-cultureops-release-1/);
-assert.match(entry, /workspace-pages\.js\?v=20261201-app-transitions-2/);
+assert.match(entry, /workspace-pages\.js\?v=20261201-visual-experience-2-1/);
 assert.match(pages, /pageDefinitions/);
+assert.match(pages, /spatialNeighbors/);
+assert.match(pages, /data-spatial-target/);
+assert.match(pages, /ArrowUp/);
+assert.match(pages, /ArrowDown/);
+assert.match(pages, /workspace-page-controls/);
+assert.match(pageStyles, /workspace-direction-pad/);
+assert.match(pageStyles, /cultureops-enter-x/);
 assert.ok(pages.includes('new URL(`../../ecosystem/assets/'), "chapter hero covers must resolve from the repository base path");
 assert.match(pages, /pointerup/);
 assert.match(pages, /ArrowLeft/);
@@ -36,6 +43,7 @@ assert.match(pageStyles, /prefers-reduced-motion:reduce/);
 assert.match(entry, /tracker\.js\?v=20261130-cultureops-domain-scope-3/);
 assert.match(entry, /bal-json-import\.js\?v=20261130-domain-admin-panel-2/);
 assert.match(entry, /void optional\("\.\.\/workspace-visuals\.js/);
+assert.match(entry, /void optional\("\.\.\/workspace-visuals\.js[\s\S]*?\.then\(\(\) => optional\("\.\.\/cultureops-pixi-scenes\.js\?v=20261201-pixi-scenes-2/);
 assert.match(entry, /void optional\("\.\.\/workspace-interactions\.js/);
 
 const strainStart = tracker.indexOf("async function loadStrainOptions()");
@@ -68,9 +76,9 @@ assert.match(workspace, /legacyDomainAdminPanel/);
 assert.match(workspace, /Copier le schéma JSON Schema/);
 assert.match(editorial, /html body\[data-domain="mycology"\] #measurementCard > \.section-kicker[\s\S]*?#D69A78/);
 
-assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261201-app-transitions-1/);
-for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261201-app-transitions-1/);
+assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261201-spatial-navigation-1/);
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261201-visual-experience-shell-1/);
 
-for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /editorial-harmonization\.css\?v=20261201-surface-depth-239/);
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /editorial-harmonization\.css\?v=20261201-tablet-targets-250/);
 
 console.log("✓ CultureOps release guards: shared bootstrap, server-derived domain, tenant-filtered catalogue, BAL-JSON and Mycology contrast");

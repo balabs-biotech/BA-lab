@@ -180,11 +180,16 @@
   mountOrganicField(hero, domain);
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const compact = window.matchMedia?.("(max-width: 640px)")?.matches;
+  const saveData = navigator.connection?.saveData === true;
 
   const scenes = {
     mycology: {
       label: "Croissance concentrique d'une colonie en boîte de Petri",
-      particles: { count: compact ? 5 : 9, color: "#d69a75", direction: "none", speed: 0.12 },
+      // Proximity links are an ambient spore-field effect, not biological lineage data.
+      particles: {
+        count: compact ? 5 : 9, color: "#d69a75", direction: "none", speed: 0.12,
+        links: { enable:true, distance:72, opacity:0.13, width:0.55 }
+      },
       markup: `
         <div class="ba-sector-visual ba-sector-visual--mycology" data-sector="mycology">
           <svg class="ba-sector-svg" viewBox="0 0 260 200" role="img" aria-label="Boîte de Petri avec anneaux de croissance concentriques">
@@ -260,6 +265,7 @@
             <circle class="ba-reactor-signal" cx="130" cy="127" r="5" fill="#b9e1f5"/>
             <g fill="#a8d4eb" font-size="7" letter-spacing="1.2"><text x="35" y="69">AIR IN</text><text x="187" y="69">pH / DO</text><text x="130" y="190" text-anchor="middle" letter-spacing="2.2">BIOPROCESS / CONTROL</text></g>
           </svg>
+          <div class="ba-sector-particles" id="ba-sector-particles" aria-hidden="true"></div>
           <span class="ba-visual-caption">PROCESS MONITORING <i></i></span>
         </div>`
     }
@@ -271,7 +277,7 @@
   art.classList.add("ba-sector-art");
   document.getElementById("ba-particle-field")?.remove();
 
-  if (reducedMotion || !scene.particles) return;
+  if (reducedMotion || saveData || !scene.particles) return;
   const particleHost = art.querySelector("#ba-sector-particles");
   if (!particleHost) return;
 
@@ -286,7 +292,10 @@
 
   const startParticles = async () => {
     try {
-      if (!window.tsParticles?.load || typeof window.loadSlim !== "function") {
+      if (!window.tsParticles?.load) {
+        await loadScript("https://cdn.jsdelivr.net/npm/@tsparticles/engine@4/tsparticles.engine.min.js");
+      }
+      if (typeof window.loadSlim !== "function") {
         await loadScript("https://cdn.jsdelivr.net/npm/@tsparticles/slim@4/tsparticles.slim.bundle.min.js");
       }
       if (!window.tsParticles?.load || typeof window.loadSlim !== "function") return;
@@ -302,7 +311,7 @@
           particles: {
             number: { value: scene.particles.count, density: { enable: true, width: 320, height: 220 } },
             color: { value: scene.particles.color },
-            links: { enable: false },
+            links: scene.particles.links || { enable: false },
             move: {
               enable: true,
               direction: scene.particles.direction,
@@ -335,19 +344,23 @@
     }
   };
 
+  let particleObserver = null;
   if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver((entries) => {
+    particleObserver = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
-        observer.disconnect();
+        particleObserver?.disconnect();
+        particleObserver = null;
         void startParticles();
       }
     }, { rootMargin: "80px" });
-    observer.observe(art);
+    particleObserver.observe(art);
   } else {
     void startParticles();
   }
 
   window.addEventListener("pagehide", () => {
+    particleObserver?.disconnect();
+    particleObserver = null;
     try {
       window.tsParticles?.dom?.().forEach((container) => container.destroy());
     } catch (error) {

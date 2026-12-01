@@ -23317,3 +23317,13 @@ html body[data-domain].workspace-authenticated :is(#overviewCard,#trackerCard,#p
   scroll-margin-top:112px !important;
   scroll-margin-block-start:112px !important;
 }
+
+/* PASS 252 — enforce tablet touch sizing for every measurement control.
+   The browser QA measures the full measurement panel, not only observation details. */
+@media (min-width:641px) and (max-width:900px) {
+  html body[data-domain] #measurementCard :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) {
+    min-height:44px !important;
+    height:auto !important;
+    font-size:16px !important;
+  }
+}

@@ -4,7 +4,7 @@
 @import url("./styles/laboratory-workspace.css?v=20261117-analytics-1");
 @import url("./styles/greentech-workspace.css?v=20261117-ndvi-chart-1");
 @import url("./styles/motion.css?v=20261126-organic-cover-1");
-@import url("./styles/horizontal-pages.css?v=20261201-app-transitions-1");
+@import url("./styles/horizontal-pages.css?v=20261201-spatial-navigation-1");
 @import url("./styles/responsive.css?v=20261116-interior-pass-1");
 @import url("./styles/interior-harmonization.css?v=20261127-interior-contrast-216");
 @import url("./styles/visualization-foundation.css?v=20261127-visualization-foundation-1");
@@ -787,4 +787,50 @@ html body[data-domain] .workspace-page-content > .card {
 @media(prefers-reduced-motion:reduce) {
   html body[data-domain] .workspace-page,
   html body[data-domain] .workspace-page-hero::before { animation:none !important; transition:none !important; }
+}
+
+
+/* CultureOps Visual Experience 2.0 — final overrides after legacy responsive passes. */
+html body[data-domain] .workspace-page-controls {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  min-height:74px !important;
+  padding:10px 2px 0 !important;
+}
+html body[data-domain] .workspace-page-hero {
+  min-height:112px !important;
+  padding:18px 22px !important;
+  border-radius:11px !important;
+  touch-action:none !important;
+}
+html body[data-domain] .workspace-page-hero h2 {
+  font-size:clamp(22px,2.8vw,32px) !important;
+  line-height:1.08 !important;
+}
+html body[data-domain] .workspace-page-hero p {
+  max-width:620px !important;
+  margin-top:6px !important;
+  font-size:11px !important;
+  line-height:1.4 !important;
+}
+html body[data-domain] .workspace-page-brand {
+  width:52px !important;
+  border-radius:13px !important;
+}
+@media(max-width:760px) {
+  html body[data-domain] .workspace-page-controls {
+    min-height:82px !important;
+    gap:8px !important;
+  }
+  html body[data-domain] .workspace-page-hero {
+    min-height:94px !important;
+    padding:14px 15px 22px !important;
+  }
+  html body[data-domain] .workspace-page-hero p { display:none !important; }
+  html body[data-domain] .workspace-page-brand { width:42px !important; }
+}
+@media(max-width:420px) {
+  html body[data-domain] .workspace-spatial-label { display:none !important; }
 }
