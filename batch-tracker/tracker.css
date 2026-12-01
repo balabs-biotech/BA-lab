@@ -23317,3 +23317,15 @@ html body[data-domain].workspace-authenticated :is(#overviewCard,#trackerCard,#p
   scroll-margin-top:112px !important;
   scroll-margin-block-start:112px !important;
 }
+
+/* PASS 251 — authoritative tablet sizing in the base stylesheet.
+   Observation controls are shared workspace markup, not part of sector-specific components. */
+@media (min-width:641px) and (max-width:900px) {
+  html body[data-domain] #measurementCard .observation-details :is(input,select,textarea),
+  html body[data-domain] .observation-details :is(input,select,textarea),
+  html body[data-domain] :is(#observationVariable,#observationAt,#observationValue,#observationMethod,#observationInstrument,#observationNote) {
+    min-height:44px !important;
+    height:auto !important;
+    font-size:16px !important;
+  }
+}
