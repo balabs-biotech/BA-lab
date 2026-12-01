@@ -36,6 +36,7 @@
   let stopped = false;
   let width = 1, height = 1;
   let pulseNodes = [];
+  let signalLayer = null;
   let tickTime = 0;
   let pixiPromise = null;
 
@@ -57,12 +58,13 @@
   }
 
   function buildScene(PIXI) {
-    app.stage.removeChildren();
+    app.stage.removeChildren().forEach(child => child.destroy({ children: true }));
     const scene = new PIXI.Container();
     const structure = new PIXI.Graphics();
     const signals = new PIXI.Graphics();
     scene.addChild(structure, signals);
     app.stage.addChild(scene);
+    signalLayer = signals;
     pulseNodes = [];
 
     width = Math.max(1, root.clientWidth);
@@ -151,15 +153,16 @@
       app.canvas.setAttribute("aria-hidden", "true");
       Object.assign(app.canvas.style, { display: "block", width: "100%", height: "100%" });
       root.appendChild(app.canvas);
-      const signals = buildScene(PIXI);
+      buildScene(PIXI);
       app.ticker.maxFPS = compact ? 20 : 30;
       app.ticker.add(ticker => {
         tickTime += ticker.deltaTime * .018;
-        signals.clear();
+        if (!signalLayer) return;
+        signalLayer.clear();
         pulseNodes.forEach((node, index) => {
           const pulse = .55 + (Math.sin(tickTime + node.phase) + 1) * .19;
           const radius = (compact ? 1.4 : 1.8) + pulse * .9;
-          signals.circle(node.x,node.y,radius).fill({ color: index % 3 === 0 ? palette.soft : palette.main, alpha: pulse });
+          signalLayer.circle(node.x,node.y,radius).fill({ color: index % 3 === 0 ? palette.soft : palette.main, alpha: pulse });
         });
       });
       resizeObserver = new ResizeObserver(() => {
@@ -176,6 +179,7 @@
       // Keep the original SVG/CSS illustration and tsParticles layer intact.
       console.info("CultureOps: scène PixiJS indisponible; rendu de secours conservé.", error);
       if (app) { try { app.destroy(true); } catch (_) {} app = null; }
+      signalLayer = null;
       root.remove();
     }
   }
@@ -193,6 +197,7 @@
     intersectionObserver?.disconnect();
     resizeObserver?.disconnect();
     if (app) { try { app.destroy(true); } catch (_) {} app = null; }
+    signalLayer = null;
     root.remove();
   };
   window.addEventListener("pagehide", cleanup, { once: true });
