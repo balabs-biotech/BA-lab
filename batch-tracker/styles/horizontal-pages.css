@@ -172,20 +172,97 @@ html body[data-domain] .workspace-pages {
 }
 @supports (view-transition-name: cultureops-workspace-pages) {
   ::view-transition-old(cultureops-workspace-pages) {
-    animation: cultureops-page-exit .18s cubic-bezier(.4,0,1,1) both;
+    animation: cultureops-page-exit .16s cubic-bezier(.4,0,1,1) both;
   }
   ::view-transition-new(cultureops-workspace-pages) {
-    animation: cultureops-page-enter .28s cubic-bezier(.2,.75,.25,1) both;
+    animation: cultureops-page-enter .22s cubic-bezier(.2,.75,.25,1) both;
   }
 }
 @keyframes cultureops-page-exit {
-  from { opacity:1; transform:translateX(0) scale(1); filter:blur(0); }
-  to { opacity:0; transform:translateX(-12px) scale(.995); filter:blur(2px); }
+  from { opacity:1; transform:translate3d(0,0,0) scale(1); }
+  to { opacity:0; transform:translate3d(var(--cultureops-exit-x,-12px),var(--cultureops-exit-y,0px),0) scale(.995); }
 }
 @keyframes cultureops-page-enter {
-  from { opacity:0; transform:translateX(14px) scale(.995); filter:blur(2px); }
-  to { opacity:1; transform:translateX(0) scale(1); filter:blur(0); }
+  from { opacity:0; transform:translate3d(var(--cultureops-enter-x,14px),var(--cultureops-enter-y,0px),0) scale(.995); }
+  to { opacity:1; transform:translate3d(0,0,0) scale(1); }
 }
 @media (prefers-reduced-motion:reduce) {
   html body[data-domain] .workspace-pages { view-transition-name:none; }
+}
+
+
+/* CultureOps spatial command pad — directional neighbours, not a linear carousel. */
+html body[data-domain] .workspace-spatial-controls {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  min-height:74px !important;
+  padding:10px 2px 0 !important;
+}
+html body[data-domain] .workspace-spatial-label {
+  margin-inline-start:auto !important;
+  color:var(--muted) !important;
+  font:700 8px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.16em !important;
+}
+html body[data-domain] .workspace-direction-pad {
+  display:grid !important;
+  grid-template-columns:repeat(3,40px) !important;
+  grid-template-rows:repeat(2,36px) !important;
+  grid-template-areas:". up ." "left down right" !important;
+  gap:3px !important;
+  flex:0 0 auto !important;
+}
+html body[data-domain] .workspace-direction-button {
+  display:grid !important;
+  place-items:center !important;
+  min-width:40px !important;
+  min-height:36px !important;
+  padding:0 !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 40%,var(--border)) !important;
+  border-radius:7px !important;
+  background:var(--surface-2) !important;
+  color:var(--workspace-accent) !important;
+  font:700 16px/1 system-ui,sans-serif !important;
+  cursor:pointer !important;
+  touch-action:manipulation !important;
+  transition:transform 120ms cubic-bezier(.23,1,.32,1),background-color 160ms ease,border-color 160ms ease !important;
+}
+html body[data-domain] .workspace-direction-button[data-spatial-direction="up"] { grid-area:up !important; }
+html body[data-domain] .workspace-direction-button[data-spatial-direction="left"] { grid-area:left !important; }
+html body[data-domain] .workspace-direction-button[data-spatial-direction="right"] { grid-area:right !important; }
+html body[data-domain] .workspace-direction-button[data-spatial-direction="down"] { grid-area:down !important; }
+html body[data-domain] .workspace-direction-button:focus-visible {
+  outline:2px solid var(--workspace-accent) !important;
+  outline-offset:3px !important;
+}
+html body[data-domain] .workspace-direction-button:active {
+  transform:scale(.96) !important;
+}
+@media (hover:hover) and (pointer:fine) {
+  html body[data-domain] .workspace-direction-button:hover {
+    border-color:var(--workspace-accent) !important;
+    background:var(--workspace-accent-soft) !important;
+  }
+}
+@media(max-width:760px) {
+  html body[data-domain] .workspace-spatial-controls {
+    min-height:82px !important;
+    gap:8px !important;
+  }
+  html body[data-domain] .workspace-direction-pad {
+    grid-template-columns:repeat(3,42px) !important;
+    grid-template-rows:repeat(2,38px) !important;
+  }
+  html body[data-domain] .workspace-direction-button {
+    min-width:42px !important;
+    min-height:38px !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain] .workspace-spatial-label { display:none !important; }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain] .workspace-direction-button { transition:none !important; }
 }
