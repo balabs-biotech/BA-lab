@@ -32,8 +32,9 @@
     .then(async markup => {
       root.innerHTML = markup;
       await optional("../workspace-pages.js?v=20261201-visual-experience-2-1", "BA Labs: navigation horizontale indisponible; modules conservés en affichage classique.");
-      void optional("../workspace-visuals.js?v=20261201-laboratory-particles-3", "BA Labs: effets visuels optionnels indisponibles.");
-      void optional("../cultureops-pixi-scenes.js?v=20261201-pixi-scenes-2", "BA Labs: scènes PixiJS optionnelles indisponibles; illustrations de secours conservées.");
+      void optional("../workspace-visuals.js?v=20261201-laboratory-particles-3", "BA Labs: effets visuels optionnels indisponibles.")
+        .then(() => optional("../cultureops-pixi-scenes.js?v=20261201-pixi-scenes-2", "BA Labs: scènes PixiJS optionnelles indisponibles; illustrations de secours conservées."));
+
       void optional("../workspace-interactions.js?v=20261126-module-keyboard-1", "BA Labs: interactions réactives désactivées.");
       try {
         await load("../i18n.js?v=20261126-bal-json-i18n-1");
