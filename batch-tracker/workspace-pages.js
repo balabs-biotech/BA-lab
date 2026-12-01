@@ -54,6 +54,33 @@
   pageRoot.setAttribute("aria-label", "Pages de l’espace de travail");
 
   const makeBrandMark = () => `<span class="workspace-page-brand" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path d="M24 42V27M24 27C18 25 12 20 7 9M24 27C30 25 36 20 41 9M24 27C17 25 10 27 5 35M24 27C31 25 38 27 43 35" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 27 24 7" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></span>`;
+  const viewCompositionRules = {
+    cultures: { label:"Registre et inspecteur des cultures", selectors:[".culture-catalog"] },
+    production: { label:"Registre et comparaison des lots", selectors:["h3","#batchList",".batch-compare-panel"] },
+    observations: { label:"Passerelle et historique des observations", selectors:["#balJsonImportPanel",".measurement-history-heading","#measurementHistory",".observation-details"] },
+    analytics: { label:"Filtres et synthèse analytique", selectors:[".statistics-filters","#statisticsStatus","#statisticsSummary"] }
+  };
+  function composeWorkspaceView(card, pageId) {
+    const rule = viewCompositionRules[pageId];
+    if (!rule || card.dataset.viewComposition === "ready") return;
+    const mainPane = document.createElement("div");
+    mainPane.className = "workspace-view-main";
+    const inspector = document.createElement("aside");
+    inspector.className = "workspace-view-inspector";
+    inspector.setAttribute("aria-label", rule.label);
+    const headerDescription = [...card.children].find(node => node.classList.contains("muted"));
+    const headerNodes = new Set([...card.children].filter(node =>
+      node.classList.contains("section-kicker") || node.classList.contains("entry-intro") ||
+      node.tagName === "H2" || node === headerDescription
+    ));
+    [...card.children].filter(node => !headerNodes.has(node)).forEach(node => {
+      const isInspector = rule.selectors.some(selector => node.matches(selector) || node.querySelector(selector));
+      (isInspector ? inspector : mainPane).appendChild(node);
+    });
+    card.append(mainPane, inspector);
+    card.classList.add("workspace-view-composed");
+    card.dataset.viewComposition = "ready";
+  }
   const pageNodes = new Map();
   pageDefinitions.forEach(def => {
     const page = document.createElement("section");
@@ -75,6 +102,7 @@
     def.nodes.forEach(key => {
       const node = cards[key];
       pageNodes.set(key, page);
+      if (key !== "overview") composeWorkspaceView(node, def.id);
       content.appendChild(node);
     });
     const controls = document.createElement("footer");
