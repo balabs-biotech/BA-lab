@@ -126,6 +126,20 @@ try {
           const nav = document.querySelector("#sectionNavigation");
           if (nav) nav.hidden = false;
         });
+        const plantScope = await page.evaluate(() => {
+          const plantCard = document.querySelector("#plantCard");
+          return {
+            hiddenAttribute: plantCard?.hasAttribute("hidden") ?? true,
+            parentPage: plantCard?.closest(".workspace-page")?.dataset.page || null
+          };
+        });
+        if (workspace.domain === "agronomy") {
+          if (plantScope.hiddenAttribute || plantScope.parentPage !== "cultures") {
+            failures.push(workspace.slug + ": GreenTech plant register is not inside the Cultures page " + JSON.stringify(plantScope));
+          }
+        } else if (!plantScope.hiddenAttribute || plantScope.parentPage !== null) {
+          failures.push(workspace.slug + ": plant register leaked into a non-GreenTech workspace " + JSON.stringify(plantScope));
+        }
         const heroCovers = [];
         for (const pageId of ["overview", "cultures", "production", "observations", "analytics"]) {
           await page.locator(`#sectionNavigation [data-page-target="${pageId}"]`).click();
