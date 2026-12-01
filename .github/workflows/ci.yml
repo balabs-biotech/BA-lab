@@ -92,6 +92,7 @@ jobs:
           node scripts/test-greentech-ndvi-chart.mjs
           node scripts/test-laboratory-measurement-history-ui.mjs
           node scripts/test-workspace-visual-system.mjs
+          node --check batch-tracker/cultureops-pixi-scenes.js
           node scripts/test-workspace-scenarios.mjs
           node scripts/test-qc-check-session-errors.mjs
           node scripts/test-storefront.mjs
