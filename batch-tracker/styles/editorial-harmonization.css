@@ -1291,3 +1291,216 @@ html body[data-domain].workspace-authenticated .workspace-page-content #measurem
     grid-template-columns:minmax(0,1fr) !important;
   }
 }
+
+
+/* PASS 230 — scientific histories and analytical console.
+   Presentation only: existing records, filters, calculations and handlers remain unchanged. */
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  align-items:end !important;
+  gap:10px !important;
+  margin:18px 0 13px !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:10px !important;
+  background:linear-gradient(135deg,rgba(35,53,45,.62),rgba(9,18,16,.62)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters > div {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+  grid-column:1 / -1 !important;
+  display:flex !important;
+  justify-content:flex-end !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard #statisticsStatus {
+  margin:10px 0 13px !important;
+  padding:9px 11px !important;
+  border-inline-start:2px solid var(--workspace-accent) !important;
+  border-radius:0 6px 6px 0 !important;
+  background:rgba(7,15,13,.42) !important;
+  color:#aebfb3 !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)) !important;
+  gap:8px !important;
+  margin:12px 0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-summary-item {
+  min-width:0 !important;
+  padding:12px 13px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 23%,rgba(164,187,171,.12)) !important;
+  border-radius:9px !important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--workspace-accent) 7%,#1a2923),rgba(8,17,15,.7)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-chart {
+  min-width:0 !important;
+  min-height:180px !important;
+  margin:13px 0 !important;
+  padding:15px !important;
+  overflow:hidden !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:10px !important;
+  background:radial-gradient(ellipse at 50% 0,rgba(128,165,139,.075),transparent 65%),rgba(7,15,13,.52) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table-wrap {
+  max-width:100% !important;
+  margin-top:14px !important;
+  overflow-x:auto !important;
+  overscroll-behavior-inline:contain !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:9px !important;
+  background:rgba(7,15,13,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table {
+  width:100% !important;
+  min-width:620px !important;
+  border-collapse:separate !important;
+  border-spacing:0 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table caption {
+  padding:12px 14px !important;
+  color:#d5e1d7 !important;
+  font-size:10px !important;
+  font-weight:750 !important;
+  text-align:start !important;
+  letter-spacing:.045em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table thead th {
+  position:sticky !important;
+  top:0 !important;
+  z-index:1 !important;
+  padding:10px 12px !important;
+  border-block:1px solid rgba(164,187,171,.15) !important;
+  background:#1a2924 !important;
+  color:#b9cbbf !important;
+  font:750 9px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.045em !important;
+  text-align:start !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td {
+  padding:10px 12px !important;
+  border-bottom:1px solid rgba(164,187,171,.085) !important;
+  color:#cbd7ce !important;
+  line-height:1.45 !important;
+  vertical-align:top !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody tr:last-child td {
+  border-bottom:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:first-child,
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(3),
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-table tbody td:nth-child(4) {
+  font-variant-numeric:tabular-nums !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-footnote {
+  margin-top:10px !important;
+  color:#82978b !important;
+  font-size:9px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard :is(#measurementHistory,#observationHistory) {
+  gap:7px !important;
+  margin-top:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.4fr) minmax(100px,.55fr) minmax(150px,.8fr) !important;
+  align-items:center !important;
+  gap:11px !important;
+  min-width:0 !important;
+  padding:11px 13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-inline-start:2px solid color-mix(in srgb,var(--workspace-accent) 68%,#a8b8aa) !important;
+  border-radius:8px !important;
+  background:linear-gradient(100deg,rgba(119,158,132,.055),transparent 60%),rgba(8,17,15,.56) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry > div {
+  min-width:0 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry strong {
+  display:block !important;
+  margin-bottom:4px !important;
+  color:#e5ede6 !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-value {
+  color:#f0e5d9 !important;
+  font:750 13px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-meta,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-stamp {
+  color:#8fa398 !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-stamp {
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventList .batch-event-item {
+  position:relative !important;
+  gap:6px !important;
+  padding:12px 14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventList .batch-event-item > div:not(.muted) {
+  color:#bac9bf !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventList .batch-event-item > .muted {
+  color:#d2a17e !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory,#batchEventList,.statistics-table-wrap) > .muted {
+  margin:0 !important;
+  padding:13px 14px !important;
+  border:1px dashed rgba(164,187,171,.2) !important;
+  border-radius:8px !important;
+  color:#879b8f !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+  background:rgba(7,15,13,.28) !important;
+}
+@media(max-width:900px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry {
+    grid-template-columns:minmax(0,1fr) minmax(100px,.5fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry > div:last-child {
+    grid-column:1 / -1 !important;
+  }
+}
+@media(max-width:560px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filters {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action {
+    grid-column:auto !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #statisticsCard .statistics-filter-action button {
+    width:100% !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry {
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:7px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .measurement-entry > div:last-child {
+    grid-column:auto !important;
+  }
+}
