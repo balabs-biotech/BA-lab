@@ -2,6 +2,8 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 const html = fs.readFileSync("batch-tracker/workspace.html", "utf8");
+const tracker = fs.readFileSync("batch-tracker/tracker.js", "utf8");
+const domainIsolation = fs.readFileSync("batch-tracker/styles/domain-isolation.css", "utf8");
 const visuals = fs.readFileSync("batch-tracker/workspace-visuals.js", "utf8");
 const workspaceEntry = fs.readFileSync("batch-tracker/workspace-entry.js", "utf8");
 const motion = fs.readFileSync("batch-tracker/styles/motion.css", "utf8");
@@ -27,7 +29,24 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes("workspace-unified.css?v=20261201-visual-experience-shell-1"), name + " must load the current shared visual system");
   assert.ok(page.includes("tracker.css?v=20261201-tablet-targets-252"), name + " must load the authoritative shared tablet control styles");
   assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-250"), name + " must load the current compact scene strip styles");
+  assert.ok(page.includes("domain-isolation.css?v=20261202-domain-isolation-1"), name + " must load the sector isolation boundary after legacy styles");
 }
+assert.ok(domainIsolation.includes('body[data-domain="mycology"] #plantCard') &&
+  domainIsolation.includes('body[data-domain="laboratory"] #plantCard') &&
+  domainIsolation.includes('body[data-domain="agronomy"] #trackerCard') &&
+  domainIsolation.includes('body[data-domain="mycology"] #batchCard') &&
+  domainIsolation.includes('body[data-domain="agronomy"] #batchCard') &&
+  domainIsolation.includes("display:none !important"),
+  "Sector-only modules must be hidden outside their owning workspace before scripts initialize");
+const domainVisibility = tracker.match(/function applyWorkspaceDomainVisibility\([\s\S]*?\n}\n/)?.[0] || "";
+assert.ok(domainVisibility.includes('domain === "agronomy"') &&
+  domainVisibility.includes("hideElement(tracker)") &&
+  domainVisibility.includes("showElement(plants)") &&
+  domainVisibility.includes("hideElement(plants)") &&
+  domainVisibility.includes('domain === "laboratory"') &&
+  tracker.includes("applyWorkspaceDomainVisibility();") &&
+  tracker.includes("applyWorkspaceDomainVisibility(activeDomain);"),
+  "Authentication and authenticated sector switches must reveal only the owning domain modules");
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
 assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
 assert.ok((workspaceEntry.match(/workspace-entry-error/g) || []).length >= 3, "The shared bootstrap must harmonize all recoverable entry failures");
