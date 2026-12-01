@@ -208,3 +208,15 @@ assert.ok(editorial.includes("#measurementCard > #measurementTitle") && editoria
 assert.ok(editorial.includes('#measurementCard .section-label') && editorial.includes('html body[data-domain="mycology"] :is(.section-kicker,.panel-kicker,.card-kicker,.context-eyebrow,.section-kicker-label)') && editorial.includes("color:#D69A78 !important"), "Mycology labels must use light copper while legacy section-label stays scoped to the measurement panel");
 
 assert.ok(editorial.includes(".context-eyebrow,.section-kicker-label") && editorial.includes('#resultCard h2'), "Mycology secondary headings and operation journal must retain readable contrast");
+
+
+const pixiScenes = fs.readFileSync("batch-tracker/cultureops-pixi-scenes.js", "utf8");
+assert.ok(workspaceEntry.includes("../cultureops-pixi-scenes.js?v=20261201-pixi-scenes-1"), "All three workspaces must load the isolated PixiJS sector scenes");
+assert.match(pixiScenes, /if \(domain === "mycology"\)/, "PixiJS must define the Mycology network scene");
+assert.match(pixiScenes, /else if \(domain === "agronomy"\)/, "PixiJS must define the GreenTech environmental scene");
+assert.match(pixiScenes, /Instrumentation topology/, "PixiJS must define the Laboratory instrumentation scene");
+assert.ok(pixiScenes.includes('import("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs")'), "Sector scenes must use the pinned PixiJS 8 runtime");
+assert.ok(pixiScenes.includes('preference: "webgl"') && pixiScenes.includes("new PIXI.Application()"), "Sector scenes must render through a real PixiJS application");
+assert.ok(pixiScenes.includes("prefers-reduced-motion") && pixiScenes.includes("navigator.connection?.saveData"), "PixiJS scenes must respect reduced motion and data-saver mode");
+assert.ok(pixiScenes.includes("intersectionObserver.disconnect()") && pixiScenes.includes("resizeObserver?.disconnect()") && pixiScenes.includes("app.ticker.stop()"), "PixiJS scenes must pause offscreen and release observers/ticker");
+assert.ok(pixiScenes.includes("procedural visual metaphors, never scientific measurements"), "Procedural scenes must be explicitly separated from scientific data");
