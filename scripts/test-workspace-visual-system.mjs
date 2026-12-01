@@ -222,9 +222,8 @@ assert.ok(greenClimate.includes("if (!charts) {\n      destroy();\n      panel.h
 assert.ok(laboratoryProcess.includes("querySelectorAll(\":scope > .stage\")"), "Laboratory map must only project the currently selected batch stages");
 assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology must load the activity timeline runtime");
 
-const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 for (const [name, page] of entryPages) {
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-250"), name + " must load the current shared BA Labs editorial finishing layer");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261202-opaque-surfaces-1"), name + " must load the current shared BA Labs editorial finishing layer");
 }
 assert.ok(editorial.includes("#statisticsCard .statistics-filters") && editorial.includes("#statisticsCard .statistics-table") && editorial.includes("min-width:620px"), "Analytics filters and raw-data table must form a responsive scientific console");
 assert.ok(editorial.includes("#measurementCard .measurement-entry") && editorial.includes("#batchCard #batchEventList .batch-event-item"), "Measurement, observation and batch histories must use compact scientific record rows");
