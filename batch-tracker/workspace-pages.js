@@ -212,6 +212,12 @@
     links[activeIndex]?.focus();
   });
   pageRoot.addEventListener("click", event => {
+    const spatialButton = event.target.closest("[data-spatial-target]");
+    if (spatialButton) {
+      const next = pageDefinitions.findIndex(def => def.id === spatialButton.dataset.spatialTarget);
+      if (next >= 0) showPage(next, { direction:spatialButton.dataset.spatialDirection, scroll:false });
+      return;
+    }
     const button = event.target.closest("[data-page-step]");
     if (!button || button.disabled) return;
     showPage(activeIndex + Number(button.dataset.pageStep));
