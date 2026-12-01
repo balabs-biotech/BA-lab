@@ -946,9 +946,24 @@ try {
     await context.close();
   }
   }
+  // Explicit failure-path test: the original sector SVG must remain usable if PixiJS cannot load.
+  const fallbackContext = await browser.newContext({ viewport:{ width:1280, height:900 }, deviceScaleFactor:1, reducedMotion:'no-preference' });
+  const fallbackPage = await fallbackContext.newPage();
+  const fallbackErrors = [];
+  fallbackPage.on('pageerror', error => fallbackErrors.push(error.message));
+  await fallbackPage.route('https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs', route => route.fulfill({ status:503, contentType:'text/plain', body:'PixiJS intentionally unavailable for fallback test' }));
+  await fallbackPage.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**', route => route.fulfill({ status:200, contentType:'application/javascript', body:supabaseStub }));
+  await fallbackPage.route('https://axcouwiodqsauwnsiotn.supabase.co/**', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ data:null, error:null }) }));
+  await fallbackPage.goto(`${baseUrl}/batch-tracker/mycology/`, { waitUntil:'networkidle', timeout:45000 });
+  await fallbackPage.waitForSelector('.ba-sector-svg', { timeout:15000 });
+  await fallbackPage.waitForTimeout(600);
+  const fallbackState = await fallbackPage.evaluate(() => ({ svg:!!document.querySelector('.ba-sector-visual .ba-sector-svg'), pixi:!!document.querySelector('.cultureops-pixi-scene canvas'), particles:!!document.querySelector('.ba-sector-particles') }));
+  if (!fallbackState.svg || fallbackState.pixi || !fallbackState.particles || fallbackErrors.length) {
+    failures.push('mycology/pixi-fallback: original SVG/particle fallback failed ' + JSON.stringify({ fallbackState, fallbackErrors }));
+  }
+  await fallbackContext.close();
 } finally {
   await browser.close();
-}
 
 if (failures.length) {
   console.error("\nCultureOps browser smoke failed:");
