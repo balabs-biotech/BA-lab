@@ -128,7 +128,10 @@
       if (location.hash !== hash) history.replaceState(null, "", hash);
     }
     if (options.focus) pages[next].querySelector(".workspace-page-hero h2")?.focus?.();
-    if (options.scroll !== false) {
+    // Keep the workspace viewport stable between page changes. Scrolling the
+    // document back to the tab bar on every click made the interface feel like
+    // navigating between website sections rather than switching app views.
+    if (options.scroll === true) {
       const top = nav.getBoundingClientRect().top + window.scrollY;
       window.scrollTo({ top: Math.max(0, top - 12), behavior: reduceMotion ? "auto" : "smooth" });
     }
