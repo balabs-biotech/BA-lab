@@ -107,9 +107,9 @@ This visual tranche must not change:
 
 1. Complete visual QA of the shared shell, directional map and view-specific register/inspector compositions.
 2. Complete the three PixiJS scene visual QA and tsParticles lifecycle review.
-3. Inspect and adapt a small number of suitable motion/interactions from the reference libraries without adding a framework runtime.
-4. Run existing CI and browser smoke at desktop and mobile sizes; inspect screenshots and console output.
-5. Verify the GitHub Pages deployment workflow and public URL before declaring completion.
+3. Obtain a fresh passing CI and browser-smoke run on the latest pull-request head; inspect desktop, tablet and mobile screenshots and console output.
+4. Confirm no business or backend regressions.
+5. Merge under repository protections and verify the GitHub Pages deployment and public URL.
 
 
 ## QA correction tranche — 2026-12-01
@@ -121,3 +121,16 @@ This visual tranche must not change:
 - Static regression guards now assert the compact authenticated scene, sector palette values and tablet/mobile PixiJS coverage.
 
 These changes are committed to the existing cultureops/visual-experience-2 branch. CI and browser execution are pending; no visual QA, merge or publication is claimed until their results and the public deployment are verified.
+
+
+## Additional catalogue screening
+
+The wider reference catalogues were screened to avoid importing effects that would weaken scientific readability or introduce unnecessary framework dependencies.
+
+| Library | Candidates screened | Decision |
+|---|---|---|
+| React Bits | Split Text, Blur Text, Count Up, Glow Cursor, plus the Text, Animations and Background categories | No direct integration. Split/blur reveals are unsuitable for frequently read scientific labels and multilingual records; Count Up is not used to animate measured values; Glow Cursor adds persistent pointer ambience without an operational purpose. The retained AnimatedContent pattern is adapted through native View Transitions rather than its React/GSAP runtime. |
+| Vengeance UI | Spotlight Navbar, Animated Tooltip, Liquid Button, Wave Grid, Light Lines, Interactive Particles | Spotlight Navbar is adapted as a native pointer-local highlight on existing tabs. Animated Tooltip and the more theatrical button/background effects are rejected for this dense, touch-first scientific workspace; no React or Framer Motion dependency is added. |
+| OriginKit | Line Ripple Background and Reactive Lines | Visual behavior reviewed at the official component pages. Kept as design references only; no copied source or runtime dependency because the public page did not expose a readable source listing. The bounded PixiJS line systems and existing intersection-aware lifecycle are implemented independently. |
+
+Source inspection confirmed that React Bits AnimatedContent imports React hooks, GSAP and ScrollTrigger, while Vengeance Spotlight Navbar imports React hooks, Framer Motion and project utility classes. Those runtime dependencies are not appropriate for this vanilla JavaScript workspace. Their useful motion principles are implemented with existing DOM elements, native pointer events, CSS and the browser View Transitions API.
