@@ -1888,3 +1888,347 @@ html body[data-domain].workspace-authenticated .workspace-page-content #plantCar
     grid-column:1/-1 !important;
   }
 }
+
+
+/* PASS 232 — Production workflow and scientific observation histories.
+   Presentation-only refinement; existing controls and lifecycle remain untouched. */
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard {
+  gap:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard > h2 {
+  margin-bottom:0 !important;
+  color:#edf2ec !important;
+  font-size:clamp(20px,2.2vw,27px) !important;
+  letter-spacing:-.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard > .muted {
+  max-width:900px !important;
+  margin:0 !important;
+  padding:11px 13px !important;
+  border-inline-start:2px solid var(--workspace-accent) !important;
+  border-radius:0 7px 7px 0 !important;
+  background:rgba(8,17,15,.42) !important;
+  color:#9aada1 !important;
+  font-size:10px !important;
+  line-height:1.7 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-panel {
+  margin-top:4px !important;
+  padding:clamp(15px,2vw,23px) !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:11px !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 8%,transparent),transparent 45%),
+    linear-gradient(150deg,rgba(29,45,40,.72),rgba(8,17,15,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:14px !important;
+  margin-bottom:16px !important;
+  padding-bottom:13px !important;
+  border-bottom:1px solid rgba(164,187,171,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading h3 {
+  margin:5px 0 !important;
+  color:#edf2ec !important;
+  font-size:17px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading p {
+  max-width:650px !important;
+  margin:0 !important;
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-required-note {
+  flex:0 0 auto !important;
+  padding:5px 8px !important;
+  border:1px solid rgba(214,169,111,.2) !important;
+  border-radius:5px !important;
+  color:#cdb38e !important;
+  font:700 9px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard > h3,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages > h3,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc > h3 {
+  margin:21px 0 10px !important;
+  color:#e6eee7 !important;
+  font-size:13px !important;
+  letter-spacing:.01em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchList {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)) !important;
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item {
+  display:grid !important;
+  align-content:start !important;
+  gap:9px !important;
+  min-width:0 !important;
+  min-height:88px !important;
+  padding:12px 13px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:8px !important;
+  background:linear-gradient(145deg,rgba(29,45,40,.72),rgba(8,17,15,.7)) !important;
+  color:#dce7de !important;
+  text-align:start !important;
+  transition:border-color .18s ease,background .18s ease,transform .18s ease !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item:hover {
+  border-color:color-mix(in srgb,var(--workspace-accent) 42%,rgba(164,187,171,.18)) !important;
+  transform:translateY(-1px) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item.is-selected {
+  border-color:color-mix(in srgb,var(--workspace-accent) 65%,transparent) !important;
+  background:linear-gradient(145deg,color-mix(in srgb,var(--workspace-accent) 13%,rgba(29,45,40,.9)),rgba(8,17,15,.85)) !important;
+  box-shadow:inset 2px 0 var(--workspace-accent),0 8px 22px rgba(0,0,0,.13) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-heading {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:9px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-code {
+  min-width:0 !important;
+  color:#edf2ec !important;
+  font:750 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-status {
+  flex:0 0 auto !important;
+  max-width:46% !important;
+  padding:3px 6px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:5px !important;
+  color:#b7c8bc !important;
+  font:700 8px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-meta {
+  display:flex !important;
+  flex-wrap:wrap !important;
+  gap:5px 9px !important;
+  color:#8fa398 !important;
+  font-size:9px !important;
+  line-height:1.45 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-name {
+  flex-basis:100% !important;
+  color:#bdcbbf !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-detail {
+  padding:2px 5px !important;
+  border-radius:4px !important;
+  background:rgba(164,187,171,.055) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-compare-panel {
+  margin-top:18px !important;
+  padding:clamp(14px,1.8vw,20px) !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:10px !important;
+  background:rgba(7,15,13,.4) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-compare-panel h3 {
+  margin:7px 0 !important;
+  color:#e6eee7 !important;
+  font-size:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-compare-panel > p {
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchCompareSelect {
+  min-height:112px !important;
+  border-radius:7px !important;
+  background:#0b1714 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents {
+  margin-top:14px !important;
+  padding:clamp(14px,1.8vw,21px) !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:10px !important;
+  background:linear-gradient(150deg,rgba(25,40,33,.68),rgba(7,15,13,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages .progress {
+  margin:12px 0 16px !important;
+  padding:12px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:8px !important;
+  background:rgba(5,12,10,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStageList {
+  display:grid !important;
+  gap:7px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQcList {
+  display:grid !important;
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents {
+  background:
+    radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--workspace-accent) 7%,transparent),transparent 48%),
+    linear-gradient(150deg,rgba(25,40,33,.68),rgba(7,15,13,.76)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEventsTitle {
+  margin:7px 0 !important;
+  color:#eaf0eb !important;
+  font-size:16px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents > p {
+  max-width:760px !important;
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-harvest-entry {
+  margin:12px 0 !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.12) !important;
+  border-radius:8px !important;
+  background:rgba(5,13,11,.4) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-harvest-entry h4 {
+  margin:0 0 6px !important;
+  color:#dce7de !important;
+  font-size:11px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-list {
+  display:grid !important;
+  gap:7px !important;
+  margin-top:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item {
+  position:relative !important;
+  margin:0 !important;
+  padding:12px 14px 12px 17px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:7px !important;
+  background:rgba(8,17,15,.54) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item::before {
+  content:"" !important;
+  position:absolute !important;
+  inset:13px auto 13px 7px !important;
+  width:2px !important;
+  border-radius:4px !important;
+  background:var(--workspace-accent) !important;
+  opacity:.72 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item > strong {
+  display:block !important;
+  margin-bottom:4px !important;
+  color:#e3ece5 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item > .muted {
+  color:#9bac9f !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-event-item > div:last-child {
+  margin-top:6px !important;
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementHistory,
+html body[data-domain].workspace-authenticated .workspace-page-content #observationHistory {
+  display:grid !important;
+  gap:7px !important;
+  margin-top:11px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) auto !important;
+  align-items:start !important;
+  gap:7px 14px !important;
+  margin:0 !important;
+  padding:12px 13px !important;
+  border:1px solid rgba(164,187,171,.12) !important;
+  border-radius:8px !important;
+  background:linear-gradient(110deg,rgba(29,45,40,.62),rgba(7,15,13,.6)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry > div:first-child {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry > div:first-child strong {
+  display:block !important;
+  color:#e5ede6 !important;
+  font-size:11px !important;
+  line-height:1.4 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry .measurement-meta {
+  margin-top:4px !important;
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementHistory .measurement-value {
+  justify-self:end !important;
+  color:#dce9df !important;
+  font:750 14px/1.25 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  text-align:end !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-stamp {
+  grid-column:1/-1 !important;
+  padding-top:6px !important;
+  border-top:1px solid rgba(164,187,171,.09) !important;
+  color:#81958a !important;
+  font:9px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #observationHistory .measurement-entry > div:nth-child(2) {
+  color:#8fa398 !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  text-align:end !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details {
+  margin-top:17px !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:9px !important;
+  background:rgba(7,15,13,.38) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details > summary {
+  color:#dce7de !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+  cursor:pointer !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchList {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-create-heading {
+    flex-direction:column !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo,
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages,
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc,
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchEvents {
+    padding:13px !important;
+  }
+}
+@media(max-width:520px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-entry {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementHistory .measurement-value,
+  html body[data-domain].workspace-authenticated .workspace-page-content #observationHistory .measurement-entry > div:nth-child(2) {
+    justify-self:start !important;
+    text-align:start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) .measurement-stamp {
+    grid-column:auto !important;
+  }
+}
