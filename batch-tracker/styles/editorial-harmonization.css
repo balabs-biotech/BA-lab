@@ -1504,3 +1504,387 @@ html body[data-domain].workspace-authenticated .workspace-page-content :is(#meas
     grid-column:auto !important;
   }
 }
+
+
+/* PASS 231 — Overview and culture register as an operational console.
+   Visual-only: counters, records, filters and existing actions keep their behavior. */
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard {
+  display:grid !important;
+  gap:18px !important;
+  padding:clamp(16px,2.2vw,26px) !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 8%,transparent),transparent 42%),
+    linear-gradient(150deg,rgba(29,45,40,.94),rgba(12,21,20,.98)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:16px !important;
+  margin:0 !important;
+  padding-bottom:14px !important;
+  border-bottom:1px solid rgba(164,187,171,.13) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading h2 {
+  margin:0 0 6px !important;
+  color:#edf2ec !important;
+  font-size:clamp(19px,2.2vw,26px) !important;
+  letter-spacing:-.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading p {
+  max-width:720px !important;
+  margin:0 !important;
+  color:#9eafa4 !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-live {
+  display:inline-flex !important;
+  align-items:center !important;
+  flex:0 0 auto !important;
+  gap:7px !important;
+  min-height:28px !important;
+  padding:5px 9px !important;
+  border:1px solid rgba(132,190,145,.23) !important;
+  border-radius:6px !important;
+  background:rgba(94,151,108,.08) !important;
+  color:#b7d4bd !important;
+  font:700 9px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.04em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metrics {
+  display:grid !important;
+  grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  gap:10px !important;
+  margin:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric {
+  position:relative !important;
+  display:grid !important;
+  align-content:start !important;
+  gap:9px !important;
+  min-width:0 !important;
+  min-height:122px !important;
+  padding:15px !important;
+  overflow:hidden !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:9px !important;
+  background:linear-gradient(145deg,rgba(39,58,49,.76),rgba(8,17,15,.7)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric::after {
+  content:"" !important;
+  position:absolute !important;
+  inset:0 0 auto !important;
+  height:2px !important;
+  background:linear-gradient(90deg,var(--workspace-accent),transparent 76%) !important;
+  opacity:.8 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric-label {
+  color:#aebfb3 !important;
+  font:700 9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.075em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric strong {
+  color:#edf2ec !important;
+  font:750 clamp(25px,3vw,34px)/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  letter-spacing:-.055em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-meter {
+  height:4px !important;
+  overflow:hidden !important;
+  border-radius:99px !important;
+  background:rgba(164,187,171,.13) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-meter span {
+  border-radius:inherit !important;
+  background:linear-gradient(90deg,var(--workspace-accent),color-mix(in srgb,var(--workspace-accent) 45%,#e8eee8)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric-note {
+  color:#82978b !important;
+  font:9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-lower {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.45fr) minmax(220px,.75fr) !important;
+  gap:10px !important;
+  margin:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard :is(.overview-activity,.overview-shortcuts) {
+  min-width:0 !important;
+  margin:0 !important;
+  padding:15px !important;
+  border:1px solid rgba(164,187,171,.13) !important;
+  border-radius:9px !important;
+  background:rgba(7,15,13,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-section-heading {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:10px !important;
+  margin:0 0 12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-section-heading h3,
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcuts > h3 {
+  margin:0 !important;
+  color:#e6eee7 !important;
+  font-size:12px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcuts > h3 {
+  margin-bottom:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut {
+  display:grid !important;
+  grid-template-columns:27px minmax(0,1fr) auto !important;
+  align-items:center !important;
+  gap:9px !important;
+  width:100% !important;
+  min-height:54px !important;
+  margin:0 !important;
+  padding:8px 9px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:7px !important;
+  background:rgba(24,39,32,.56) !important;
+  text-align:start !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut + .overview-shortcut {
+  margin-top:6px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .shortcut-index {
+  display:grid !important;
+  place-items:center !important;
+  width:25px !important;
+  height:25px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 32%,transparent) !important;
+  border-radius:6px !important;
+  color:color-mix(in srgb,var(--workspace-accent) 80%,#fff) !important;
+  font:700 9px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut strong {
+  display:block !important;
+  color:#e4ece5 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-shortcut small {
+  display:block !important;
+  margin-top:3px !important;
+  color:#8fa398 !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-observations-details {
+  margin:0 !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:7px !important;
+  background:rgba(24,39,32,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-observations-details > summary {
+  padding:10px 12px !important;
+  color:#c5d3c9 !important;
+  font-size:10px !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-observations {
+  display:grid !important;
+  gap:6px !important;
+  padding:0 9px 9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-footnote {
+  margin:0 !important;
+  padding-top:10px !important;
+  border-top:1px solid rgba(164,187,171,.1) !important;
+  color:#81958a !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog {
+  margin-top:24px !important;
+  padding:clamp(14px,1.8vw,21px) !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:11px !important;
+  background:linear-gradient(150deg,rgba(29,45,40,.66),rgba(8,17,15,.58)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  margin-bottom:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-heading h3 {
+  margin:0 0 5px !important;
+  color:#edf2ec !important;
+  font-size:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-heading p {
+  max-width:680px !important;
+  margin:0 !important;
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-count {
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 auto !important;
+  min-width:34px !important;
+  min-height:30px !important;
+  padding:4px 8px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 36%,transparent) !important;
+  border-radius:6px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 9%,transparent) !important;
+  color:#e6eee7 !important;
+  font:750 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.5fr) minmax(180px,.75fr) !important;
+  gap:9px !important;
+  margin-bottom:12px !important;
+  padding:11px !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:8px !important;
+  background:rgba(5,13,11,.42) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters > div {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters label {
+  display:block !important;
+  margin-bottom:5px !important;
+  color:#9fb1a5 !important;
+  font:700 9px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.04em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters :is(input,select) {
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:39px !important;
+  padding:8px 10px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:6px !important;
+  background:#0b1714 !important;
+  color:#e5ede6 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-row {
+  grid-template-columns:minmax(0,1fr) auto !important;
+  gap:13px !important;
+  padding:13px 14px !important;
+  border-radius:8px !important;
+  background:linear-gradient(100deg,color-mix(in srgb,var(--workspace-accent) 5%,rgba(8,17,15,.8)),rgba(8,17,15,.7)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-code {
+  color:#eaf0eb !important;
+  font:750 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-meta {
+  display:flex !important;
+  align-items:center !important;
+  flex-wrap:wrap !important;
+  gap:5px 12px !important;
+  margin-top:6px !important;
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.45 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-kind {
+  padding:3px 6px !important;
+  border:1px solid rgba(164,187,171,.16) !important;
+  border-radius:4px !important;
+  color:#c2d0c6 !important;
+  background:rgba(164,187,171,.055) !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-actions {
+  display:flex !important;
+  justify-content:flex-end !important;
+  flex-wrap:wrap !important;
+  gap:6px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-action {
+  min-height:36px !important;
+  padding:7px 9px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:6px !important;
+  background:rgba(24,39,32,.7) !important;
+  color:#bdcbbf !important;
+  font-size:9px !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-action:last-child {
+  border-color:color-mix(in srgb,var(--workspace-accent) 34%,transparent) !important;
+  color:color-mix(in srgb,var(--workspace-accent) 76%,#fff) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard #plantCultureList .plant-culture-row {
+  border-inline-start-color:color-mix(in srgb,var(--workspace-accent) 72%,#fff) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status {
+  display:inline-flex !important;
+  align-items:center !important;
+  min-height:21px !important;
+  padding:3px 7px !important;
+  border:1px solid rgba(164,187,171,.17) !important;
+  border-radius:5px !important;
+  color:#bdcbbf !important;
+  font:700 9px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status[data-status="active"] {
+  border-color:rgba(133,190,145,.3) !important;
+  background:rgba(94,151,108,.08) !important;
+  color:#acd2b4 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status[data-status="planned"] {
+  border-color:rgba(214,169,111,.3) !important;
+  color:#d9bc91 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCard .plant-culture-status[data-status="lost"] {
+  border-color:rgba(219,133,120,.32) !important;
+  color:#e5a69b !important;
+}
+@media(max-width:900px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-lower {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metrics {
+    grid-template-columns:repeat(3,minmax(0,1fr)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-row {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-actions {
+    justify-content:flex-start !important;
+    padding-top:9px !important;
+    border-top:1px solid rgba(164,187,171,.1) !important;
+  }
+}
+@media(max-width:560px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-heading {
+    flex-direction:column !important;
+    align-items:flex-start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metrics {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metric {
+    min-height:100px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-filters {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-actions {
+    display:grid !important;
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #trackerCard .culture-catalog-action:last-child {
+    grid-column:1/-1 !important;
+  }
+}
