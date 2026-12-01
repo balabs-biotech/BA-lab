@@ -3201,3 +3201,19 @@ html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
    font-size:16px !important;
  }
 }
+
+
+/* PASS 250 — direct-ID tablet override; observation fields are mounted outside
+   the authenticated measurement card on Mycology and GreenTech. */
+@media (min-width:641px) and (max-width:900px) {
+ html body[data-domain] #observationVariable,
+ html body[data-domain] #observationAt,
+ html body[data-domain] #observationValue,
+ html body[data-domain] #observationMethod,
+ html body[data-domain] #observationInstrument,
+ html body[data-domain] #observationNote {
+   min-height:44px !important;
+   height:auto !important;
+   font-size:16px !important;
+ }
+}
