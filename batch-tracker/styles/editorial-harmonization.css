@@ -1509,8 +1509,6 @@ html body[data-domain].workspace-authenticated .workspace-page-content :is(#meas
 /* PASS 231 — Overview and culture register as an operational console.
    Visual-only: counters, records, filters and existing actions keep their behavior. */
 html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard {
-  display:grid !important;
-  gap:18px !important;
   padding:clamp(16px,2.2vw,26px) !important;
   background:
     radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 8%,transparent),transparent 42%),
@@ -1554,6 +1552,7 @@ html body[data-domain].workspace-authenticated .workspace-page-content #overview
 }
 html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-metrics {
   display:grid !important;
+  margin-top:18px !important;
   grid-template-columns:repeat(3,minmax(0,1fr)) !important;
   gap:10px !important;
   margin:0 !important;
@@ -1607,6 +1606,7 @@ html body[data-domain].workspace-authenticated .workspace-page-content #overview
 }
 html body[data-domain].workspace-authenticated .workspace-page-content #overviewCard .overview-lower {
   display:grid !important;
+  margin-top:18px !important;
   grid-template-columns:minmax(0,1.45fr) minmax(220px,.75fr) !important;
   gap:10px !important;
   margin:0 !important;
