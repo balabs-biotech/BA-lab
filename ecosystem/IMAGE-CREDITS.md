@@ -61,7 +61,7 @@ Chaque couverture ci-dessous est affectée à une seule page CultureOps. Les fic
 | `cultureops-lab-production.jpg` | Fermentation en flacons | Luis Fernando Flores LAB | [Flask batch fermentation](https://commons.wikimedia.org/wiki/File:Flask_batch_fermentation.jpg) · CC BY 4.0 |
 | `cultureops-lab-observations.jpg` | Hyphes fongiques en préparation LPCB | Ajay Kumar Chaurasiya | [Fungal hyphae in LPCB preparation](https://commons.wikimedia.org/wiki/File:Fungal_hyphae_in_LPCB_preparation_of_culture_microscopic_examination.jpg) · CC BY 4.0 |
 | `cultureops-lab-analytics.jpg` | Montage expérimental en laboratoire | Jahra Tasfia Reza | [Laboratory experiments](https://commons.wikimedia.org/wiki/File:Laboratory_experiments.jpg) · CC0 1.0 |
-| `site-lab-universe-card.jpg` | Boîte de culture tenue en laboratoire | Tanzi Afruza | [Petridish](https://commons.wikimedia.org/wiki/File:Petridish.jpg) · CC BY-SA 4.0 |
+| `site-lab-universe-card.jpg` | Boîte de culture tenue en laboratoire | National Cancer Institute (NCI) | [Petri dish](https://commons.wikimedia.org/wiki/File:Petri_dish.jpg) · Domaine public (NCI/NIH) |
 | `site-lab-universe-chapter.jpg` | Boîtes et tubes en laboratoire de microbiologie | Ipseidem | [Plates and tubes in a microbiology's lab](https://commons.wikimedia.org/wiki/File:Plates_and_tubes_in_a_microbiology%27s_lab.jpg) · CC BY-SA 4.0 |
 
 Les cadrages peuvent être adaptés à la mise en page ; les images ne sont pas présentées comme des photographies prises chez BA Labs et leurs auteurs ne cautionnent pas BA Labs.
