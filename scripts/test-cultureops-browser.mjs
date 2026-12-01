@@ -972,5 +972,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log("\nCultureOps browser smoke passed: 3 workspaces × 3 viewports; screenshots saved.");
+  console.log("\nCultureOps browser smoke passed: 3 workspaces × 3 viewports; PixiJS mount/fallback verified; screenshots saved.");
 }
