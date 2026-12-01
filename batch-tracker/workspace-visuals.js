@@ -180,6 +180,7 @@
   mountOrganicField(hero, domain);
   const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const compact = window.matchMedia?.("(max-width: 640px)")?.matches;
+  const saveData = navigator.connection?.saveData === true;
 
   const scenes = {
     mycology: {
@@ -271,7 +272,7 @@
   art.classList.add("ba-sector-art");
   document.getElementById("ba-particle-field")?.remove();
 
-  if (reducedMotion || !scene.particles) return;
+  if (reducedMotion || saveData || !scene.particles) return;
   const particleHost = art.querySelector("#ba-sector-particles");
   if (!particleHost) return;
 
@@ -335,19 +336,23 @@
     }
   };
 
+  let particleObserver = null;
   if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver((entries) => {
+    particleObserver = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
-        observer.disconnect();
+        particleObserver?.disconnect();
+        particleObserver = null;
         void startParticles();
       }
     }, { rootMargin: "80px" });
-    observer.observe(art);
+    particleObserver.observe(art);
   } else {
     void startParticles();
   }
 
   window.addEventListener("pagehide", () => {
+    particleObserver?.disconnect();
+    particleObserver = null;
     try {
       window.tsParticles?.dom?.().forEach((container) => container.destroy());
     } catch (error) {
