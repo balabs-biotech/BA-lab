@@ -1,0 +1,11 @@
+/* CultureOps — hard boundary between sector-only modules.
+   This rule runs before authentication and remains active during sector switches.
+   Runtime visibility is still controlled by tracker.js; this is the no-flash,
+   no-cross-domain safety boundary. */
+html body[data-domain="mycology"] #plantCard,
+html body[data-domain="laboratory"] #plantCard,
+html body[data-domain="agronomy"] #trackerCard,
+html body[data-domain="mycology"] #batchCard,
+html body[data-domain="agronomy"] #batchCard {
+  display:none !important;
+}
