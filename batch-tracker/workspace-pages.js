@@ -74,6 +74,7 @@
   const makeBrandMark = () => `<span class="workspace-page-brand" aria-hidden="true"><svg viewBox="0 0 48 48" focusable="false"><path d="M24 42V27M24 27C18 25 12 20 7 9M24 27C30 25 36 20 41 9M24 27C17 25 10 27 5 35M24 27C31 25 38 27 43 35" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 27 24 7" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/></svg></span>`;
   const viewCompositionRules = {
     cultures: { label:"Registre et inspecteur des cultures", selectors:[".culture-catalog"] },
+    plants: { label:"Registre des cultures végétales", selectors:[".overview-section-heading","#plantCultureList"] },
     production: { label:"Registre et comparaison des lots", selectors:["h3","#batchList",".batch-compare-panel"] },
     observations: { label:"Passerelle et historique des observations", selectors:["#balJsonImportPanel",".measurement-history-heading","#measurementHistory",".observation-details"] },
     analytics: { label:"Filtres et synthèse analytique", selectors:[".statistics-filters","#statisticsStatus","#statisticsSummary"] }
@@ -120,7 +121,7 @@
     def.nodes.forEach(key => {
       const node = cards[key];
       pageNodes.set(key, page);
-      if (key !== "overview") composeWorkspaceView(node, def.id);
+      if (key !== "overview") composeWorkspaceView(node, key === "plants" ? "plants" : def.id);
       content.appendChild(node);
     });
     const controls = document.createElement("footer");
