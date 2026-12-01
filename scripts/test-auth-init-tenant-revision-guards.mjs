@@ -27,8 +27,10 @@ for (const loader of [
   assert.match(init, new RegExp(`await ${loader}\\(\\);\\s*if \\(initRevision !== authStateRevision\\) return;`),
     `${loader} must be followed by an auth-revision check`);
 }
-assert.match(init, /if \(initRevision !== authStateRevision\) return;\s*showElement\(trackerCard\)/,
-  "an obsolete initialization must not reveal the authenticated workspace");
+assert.match(init, /if \(initRevision !== authStateRevision\) return;[\s\S]*?applyWorkspaceDomainVisibility\(\);/,
+  "an obsolete initialization must not reveal the authenticated workspace before its domain-specific modules are selected");
+assert.match(tracker, /function applyWorkspaceDomainVisibility\(domain = document\.body\.dataset\.domain\)/,
+  "authenticated initialization must select modules through the domain visibility guard");
 assert.match(tracker, /function isCurrentWorkspaceRevision\(revision, expectedOrganizationId\)/,
   "tenant-aware revision helper must be available for guarded loaders");
 
