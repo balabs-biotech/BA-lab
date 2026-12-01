@@ -3171,3 +3171,13 @@ html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
    font-size:16px !important;
  }
 }
+
+
+/* PASS 247 — raise specificity for observation inputs nested inside the measurement workspace.
+   The legacy observation-card field rules otherwise override tablet sizing. */
+@media (min-width:641px) and (max-width:900px) {
+ html body[data-domain] #measurementCard #observationCard :is(input,select,textarea) {
+   min-height:44px !important;
+   font-size:16px !important;
+ }
+}
