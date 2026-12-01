@@ -190,13 +190,14 @@ assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology mu
 
 const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 for (const [name, page] of entryPages) {
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-record-density-238"), name + " must load the current shared BA Labs editorial finishing layer");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-surface-depth-239"), name + " must load the current shared BA Labs editorial finishing layer");
 }
 assert.ok(editorial.includes("#statisticsCard .statistics-filters") && editorial.includes("#statisticsCard .statistics-table") && editorial.includes("min-width:620px"), "Analytics filters and raw-data table must form a responsive scientific console");
 assert.ok(editorial.includes("#measurementCard .measurement-entry") && editorial.includes("#batchCard #batchEventList .batch-event-item"), "Measurement, observation and batch histories must use compact scientific record rows");
 assert.ok(editorial.includes("background-attachment:scroll") && editorial.includes("background:#111B1D") && editorial.includes("html {"), "CultureOps must share a stable BA Labs graphite canvas in full-page and viewport rendering");
 assert.ok(editorial.includes("ui-monospace,SFMono-Regular,Menlo,monospace"), "Editorial metadata must use the BA Labs technical label typography");
 assert.ok(editorial.includes("border-radius:12px") && editorial.includes("box-shadow:0 10px 28px"), "Workspace panels must use restrained BA Labs geometry and depth");
+assert.ok(editorial.includes("PASS 239") && editorial.includes(".workspace-page-content > .card") && editorial.includes("var(--console-sector,var(--workspace-accent))"), "PASS 239 must preserve a restrained layered surface hierarchy with sector accents");
 assert.ok(editorial.includes("var(--workspace-accent)") && editorial.includes("prefers-reduced-motion:reduce"), "Editorial finishing must preserve sector accents and reduced-motion support");
 assert.ok(editorial.includes(".overview-section-heading h3") && editorial.includes("color:var(--ba-paper) !important"), "Legacy workspace section headings must use high-contrast mineral text");
 assert.ok(editorial.includes(".overview-observations-details > summary") && editorial.includes("color:#B8C6BD !important"), "Legacy observation labels and metric metadata must remain legible on dark surfaces");
