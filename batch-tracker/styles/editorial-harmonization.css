@@ -3163,3 +3163,11 @@ html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
    font-size:16px !important;
  }
 }
+
+/* PASS 246 — tablet touch targets for observation controls in all workspace states */
+@media (min-width:641px) and (max-width:900px) {
+ html body[data-domain] #observationCard :is(input,select,textarea) {
+   min-height:44px !important;
+   font-size:16px !important;
+ }
+}
