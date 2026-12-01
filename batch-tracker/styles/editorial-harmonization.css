@@ -3148,3 +3148,11 @@ html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
     max-height:48px !important;
   }
 }
+
+/* PASS 242 — tablet touch targets in composed workspace cards */
+@media (min-width:641px) and (max-width:900px) {
+ html body[data-domain].workspace-authenticated #measurementCard :is(input,select,textarea) {
+   min-height:44px !important;
+   font-size:16px !important;
+ }
+}
