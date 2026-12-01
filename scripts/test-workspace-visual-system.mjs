@@ -227,3 +227,5 @@ assert.ok(spatialNavigation.includes("ArrowUp") && spatialNavigation.includes("A
 assert.ok(spatialNavigation.includes("workspace-direction-button") && spatialNavigation.includes("pointerup"), "Spatial navigation must provide visible commands and touch gestures");
 assert.ok(visuals.includes("const saveData = navigator.connection?.saveData === true") && visuals.includes("reducedMotion || saveData || !scene.particles"), "The shared visual runtime must disable particle loading for data-saver users");
 assert.ok(visuals.includes("let particleObserver = null") && visuals.includes("particleObserver?.disconnect()"), "The tsParticles visibility observer must be released on page exit");
+assert.ok(spatialNavigation.includes("viewCompositionRules") && spatialNavigation.includes("composeWorkspaceView"), "The existing workspace cards must be composed into view-specific main and inspector surfaces");
+assert.ok(spatialNavigation.includes("workspace-view-main") && spatialNavigation.includes("workspace-view-inspector"), "Composed views must retain a distinct main surface and accessible inspector rail");
