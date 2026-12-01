@@ -178,6 +178,7 @@ try {
         if (tabSemantics.tabCount !== 5 || tabSemantics.panelCount !== 5 || !tabSemantics.linked) {
           failures.push(workspace.slug + ": page tabs are missing accessible tab/panel relationships " + JSON.stringify(tabSemantics));
         }
+        await page.locator('#sectionNavigation [data-page-target="overview"]').click();
         await page.locator('#sectionNavigation [data-page-target="overview"]').focus();
         await page.keyboard.press("ArrowRight");
         let keyboardPage = await page.evaluate(() => ({
