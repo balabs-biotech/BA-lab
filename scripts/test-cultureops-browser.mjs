@@ -54,7 +54,7 @@ window.supabase = {
 };
 `;
 
-const browser = await chromium.launch({ headless: true });
+const browser = await chromium.launch({ headless: true, args:["--enable-webgl","--use-gl=swiftshader","--enable-unsafe-swiftshader"] });
 const failures = [];
 try {
   for (const workspace of workspaces) {
@@ -907,6 +907,34 @@ try {
       console.log(JSON.stringify({ workspace: workspace.slug, viewport: viewport.name, metrics, pageErrors, badResponses, screenshot: screenshotPath }));
       await context.close();
     }
+  // Separate no-preference pass: verify that the optional PixiJS renderer really mounts.
+  // The main matrix remains reduced-motion to validate its static fallback and accessibility.
+  for (const workspace of workspaces) {
+    const context = await browser.newContext({ viewport:{ width:1280, height:900 }, deviceScaleFactor:1, reducedMotion:'no-preference' });
+    const page = await context.newPage();
+    const pageErrors = [];
+    page.on('pageerror', error => pageErrors.push(error.message));
+    await page.route('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**', route => route.fulfill({ status:200, contentType:'application/javascript', body:supabaseStub }));
+    await page.route('https://axcouwiodqsauwnsiotn.supabase.co/**', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ data:null, error:null }) }));
+    await page.goto(`${baseUrl}/batch-tracker/${workspace.slug}/`, { waitUntil:'networkidle', timeout:45000 });
+    try {
+      await page.waitForSelector('.cultureops-pixi-scene canvas', { timeout:20000 });
+      const scene = await page.evaluate(() => {
+        const canvas = document.querySelector('.cultureops-pixi-scene canvas');
+        const host = document.querySelector('.ba-sector-visual');
+        const canvasRect = canvas?.getBoundingClientRect();
+        const hostRect = host?.getBoundingClientRect();
+        return { present:!!canvas, ariaHidden:canvas?.getAttribute('aria-hidden'), width:canvasRect?.width || 0, height:canvasRect?.height || 0, hostWidth:hostRect?.width || 0, hostHeight:hostRect?.height || 0 };
+      });
+      if (!scene.present || scene.ariaHidden !== 'true' || scene.width > scene.hostWidth + 1 || scene.height > scene.hostHeight + 1) {
+        failures.push(`${workspace.slug}/pixi: bounded sector canvas failed validation ${JSON.stringify(scene)}`);
+      }
+    } catch (error) {
+      failures.push(`${workspace.slug}/pixi: PixiJS scene did not mount (${error.message})`);
+    }
+    if (pageErrors.length) failures.push(`${workspace.slug}/pixi: JS errors ${pageErrors.join(' | ')}`);
+    await context.close();
+  }
   }
 } finally {
   await browser.close();
