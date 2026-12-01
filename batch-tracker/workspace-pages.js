@@ -90,6 +90,12 @@
   const isAuthenticated = () => document.body.classList.contains("workspace-authenticated");
 
   function showPage(index, options = {}) {
+    // Animate only the visual page swap; preserve the existing navigation and data behavior.
+    if (!options.skipViewTransition && typeof document.startViewTransition === "function" && !reduceMotion) {
+      const transitionOptions = { ...options, skipViewTransition: true };
+      document.startViewTransition(() => showPage(index, transitionOptions));
+      return;
+    }
     const next = Math.max(0, Math.min(pages.length - 1, index));
     activeIndex = next;
     pages.forEach((page, i) => {
