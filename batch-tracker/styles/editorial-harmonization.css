@@ -9,10 +9,7 @@ html {
 }
 html body[data-domain] {
   min-height:100vh !important;
-  background:
-    radial-gradient(ellipse at 12% 0%, rgba(121,154,139,.10), transparent 34rem),
-    radial-gradient(ellipse at 88% 84%, rgba(185,107,77,.055), transparent 30rem),
-    linear-gradient(145deg,#111B1D 0%,#172321 58%,#172321 100%) !important;
+  background:var(--ba-canvas) !important;
   background-attachment:scroll !important;
   color:var(--ba-mineral) !important;
   font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif !important;
@@ -36,7 +33,7 @@ html body[data-domain] .card:not(.app-hero) {
   border:1px solid rgba(64,83,77,.52) !important;
   border-radius:12px !important;
   box-shadow:0 10px 28px rgba(0,0,0,.12) !important;
-  background:linear-gradient(150deg,rgba(38,59,56,.72),rgba(17,27,29,.96)) !important;
+  background:var(--ba-surface-opaque) !important;
 }
 html body[data-domain] .card:not(.app-hero) > :is(h2,h3) {
   color:var(--ba-paper) !important;
@@ -454,8 +451,7 @@ html body[data-domain].workspace-authenticated .workspace-page-content > .card +
 html body[data-domain].workspace-authenticated .workspace-page-content > .card {
   position:relative !important;
   padding:clamp(16px,1.8vw,24px) !important;
-  background:
-    linear-gradient(145deg,rgba(27,39,36,.96),rgba(17,27,27,.98)) !important;
+  background:var(--ba-surface-raised-opaque) !important;
 }
 html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker {
   display:flex !important;
