@@ -3181,3 +3181,13 @@ html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
    font-size:16px !important;
  }
 }
+
+
+/* PASS 248 — tablet sizing for fields inside the expandable observation editor.
+   This selector outranks the legacy 41px/11px measurement-control declaration. */
+@media (min-width:641px) and (max-width:900px) {
+ html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .observation-details :is(input,select,textarea) {
+   min-height:44px !important;
+   font-size:16px !important;
+ }
+}
