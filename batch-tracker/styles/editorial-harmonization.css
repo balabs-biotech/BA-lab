@@ -2812,3 +2812,80 @@ html body[data-domain].workspace-authenticated .workspace-page-content #stagePro
     scroll-behavior:auto !important;
   }
 }
+
+
+/* PASS 237 — preserve one CultureOps console while giving each scientific
+   workspace a precise, consistent sector signature. */
+html body[data-domain="agronomy"].workspace-authenticated {
+  --console-sector: #91b77e;
+  --console-sector-soft: rgba(145,183,126,.11);
+  --console-sector-line: rgba(145,183,126,.34);
+}
+html body[data-domain="mycology"].workspace-authenticated {
+  --console-sector: #c27a59;
+  --console-sector-soft: rgba(194,122,89,.11);
+  --console-sector-line: rgba(194,122,89,.34);
+}
+html body[data-domain="laboratory"].workspace-authenticated {
+  --console-sector: #78a9d2;
+  --console-sector-soft: rgba(120,169,210,.11);
+  --console-sector-line: rgba(120,169,210,.34);
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero {
+  border-color:color-mix(in srgb,var(--console-sector) 26%,rgba(155,174,164,.18)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-index {
+  color:var(--console-sector) !important;
+  border-color:var(--console-sector-line) !important;
+  background:var(--console-sector-soft) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-hero .workspace-page-eyebrow,
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > .section-kicker {
+  color:color-mix(in srgb,var(--console-sector) 82%,#e8eee8) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  border-top-color:color-mix(in srgb,var(--console-sector) 18%,rgba(64,83,77,.52)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.overview-metric,.statistics-summary-item,.culture-detail-field) {
+  border-color:color-mix(in srgb,var(--console-sector) 15%,rgba(64,83,77,.38)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.overview-metric strong,.statistics-summary-item strong,#stageProgressLabel) {
+  color:color-mix(in srgb,var(--console-sector) 76%,#edf2ec) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #stageProgressBar {
+  background:linear-gradient(90deg,var(--console-sector),color-mix(in srgb,var(--console-sector) 58%,#e6eee8)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.section-kicker,.panel-kicker,.card-kicker) {
+  text-wrap:balance !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card > :is(h2,h3) {
+  text-wrap:pretty !important;
+}
+@media(min-width:761px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    gap:18px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    scroll-margin-top:18px !important;
+  }
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    gap:12px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    border-radius:10px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.overview-metric,.statistics-summary-item,.culture-detail-field) {
+    min-width:0 !important;
+    overflow-wrap:anywhere !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.section-kicker,.panel-kicker,.card-kicker) {
+    letter-spacing:.11em !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card > h2 {
+    line-height:1.22 !important;
+  }
+}
