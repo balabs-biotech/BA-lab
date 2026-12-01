@@ -23,6 +23,13 @@ for (const [path, domain] of [
 assert.match(entry, /workspace\.html\?v=20261130-cultureops-release-1/);
 assert.match(entry, /workspace-pages\.js\?v=20261201-app-transitions-2/);
 assert.match(pages, /pageDefinitions/);
+assert.match(pages, /spatialNeighbors/);
+assert.match(pages, /data-spatial-target/);
+assert.match(pages, /ArrowUp/);
+assert.match(pages, /ArrowDown/);
+assert.match(pages, /workspace-page-controls/);
+assert.match(pageStyles, /workspace-direction-pad/);
+assert.match(pageStyles, /cultureops-enter-x/);
 assert.ok(pages.includes('new URL(`../../ecosystem/assets/'), "chapter hero covers must resolve from the repository base path");
 assert.match(pages, /pointerup/);
 assert.match(pages, /ArrowLeft/);
@@ -69,8 +76,8 @@ assert.match(workspace, /legacyDomainAdminPanel/);
 assert.match(workspace, /Copier le schéma JSON Schema/);
 assert.match(editorial, /html body\[data-domain="mycology"\] #measurementCard > \.section-kicker[\s\S]*?#D69A78/);
 
-assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261201-app-transitions-1/);
-for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261201-app-transitions-1/);
+assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261201-spatial-navigation-1/);
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261201-spatial-navigation-1/);
 
 for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /editorial-harmonization\.css\?v=20261201-surface-depth-239/);
 
