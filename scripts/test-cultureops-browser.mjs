@@ -956,7 +956,8 @@ try {
   await fallbackPage.route('https://axcouwiodqsauwnsiotn.supabase.co/**', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ data:null, error:null }) }));
   await fallbackPage.goto(`${baseUrl}/batch-tracker/mycology/`, { waitUntil:'networkidle', timeout:45000 });
   await fallbackPage.waitForSelector('.ba-sector-svg', { timeout:15000 });
-  await fallbackPage.waitForTimeout(600);
+  await fallbackPage.waitForFunction(() => document.querySelector(".ba-sector-visual")?.dataset.pixiSceneReady === "true", { timeout:10000 });
+  await fallbackPage.waitForFunction(() => !document.querySelector(".cultureops-pixi-scene"), { timeout:10000 });
   const fallbackState = await fallbackPage.evaluate(() => ({ svg:!!document.querySelector('.ba-sector-visual .ba-sector-svg'), pixi:!!document.querySelector('.cultureops-pixi-scene canvas'), particles:!!document.querySelector('.ba-sector-particles') }));
   if (!fallbackState.svg || fallbackState.pixi || !fallbackState.particles || fallbackErrors.length) {
     failures.push('mycology/pixi-fallback: original SVG/particle fallback failed ' + JSON.stringify({ fallbackState, fallbackErrors }));
