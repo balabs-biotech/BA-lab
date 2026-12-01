@@ -211,7 +211,7 @@ assert.ok(editorial.includes(".context-eyebrow,.section-kicker-label") && editor
 
 
 const pixiScenes = fs.readFileSync("batch-tracker/cultureops-pixi-scenes.js", "utf8");
-assert.ok(workspaceEntry.includes("../cultureops-pixi-scenes.js?v=20261201-pixi-scenes-1"), "All three workspaces must load the isolated PixiJS sector scenes");
+assert.ok(workspaceEntry.includes("../cultureops-pixi-scenes.js?v=20261201-pixi-scenes-2"), "All three workspaces must load the isolated PixiJS sector scenes");
 assert.match(pixiScenes, /if \(domain === "mycology"\)/, "PixiJS must define the Mycology network scene");
 assert.match(pixiScenes, /else if \(domain === "agronomy"\)/, "PixiJS must define the GreenTech environmental scene");
 assert.match(pixiScenes, /Instrumentation topology/, "PixiJS must define the Laboratory instrumentation scene");
