@@ -3121,3 +3121,23 @@ html body[data-domain].workspace-authenticated .app-hero .hero-art {
     max-height:48px !important;
   }
 }
+
+/* Keep the biological scene fully inside the compact authenticated shell strip. */
+html body[data-domain].workspace-authenticated .app-hero .ba-sector-visual {
+  width:min(100%,78px) !important;
+  max-height:60px !important;
+  aspect-ratio:1.3 / 1 !important;
+  border-radius:8px !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
+  max-height:60px !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .app-hero .ba-sector-visual {
+    width:min(100%,62px) !important;
+    max-height:48px !important;
+  }
+  html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
+    max-height:48px !important;
+  }
+}
