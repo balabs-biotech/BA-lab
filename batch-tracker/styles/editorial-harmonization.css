@@ -3047,3 +3047,14 @@ html body[data-domain].workspace-authenticated .workspace-page-content > .card :
     background:rgba(11,22,21,.48) !important;
   }
 }
+
+
+/* PASS 239 validation fix — provide a concrete base color beneath gradients.
+   Some browser diagnostics inspect computed background-color separately. */
+html body[data-domain].workspace-authenticated .workspace-page-content #cultureCatalogList > .culture-catalog-row,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureList > .culture-catalog-row {
+  background-color:rgba(12,22,20,.94) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#measurementHistory,#observationHistory) > .measurement-entry {
+  background-color:rgba(12,22,20,.92) !important;
+}
