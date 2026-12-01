@@ -32,6 +32,11 @@ async function startStaticServer() {
       const file = statError || stat.isDirectory() ? path.join(target, "index.html") : target;
       fs.readFile(file, (error, bytes) => {
         if (error) { response.writeHead(404).end("Not found"); return; }
+        if (path.basename(file) === "tracker.js") {
+          bytes = Buffer.from(bytes.toString("utf8")
+            .replace("https://axcouwiodqsauwnsiotn.supabase.co", apiUrl)
+            .replace("sb_publishable_8H4XRh8V07Hlo0WwdfOXwg_2RXRX992", anonKey));
+        }
         response.writeHead(200, { "content-type":mime[path.extname(file).toLowerCase()] || "application/octet-stream", "cache-control":"no-store" });
         response.end(bytes);
       });
@@ -61,14 +66,9 @@ try {
       return route.fulfill({ status:200, contentType:"application/javascript", body:fs.readFileSync(bundle,"utf8") });
     });
 
-    await page.route("https://axcouwiodqsauwnsiotn.supabase.co/**", async route => {
+    await page.route("http://127.0.0.1:54321/**", async route => {
       const target = new URL(route.request().url());
-      if (target.pathname.startsWith("/auth/v1/")) {
-        target.protocol = "http:";
-        target.hostname = "127.0.0.1";
-        target.port = "54321";
-        return route.continue({ url:target.toString(), headers:{ ...route.request().headers(), apikey:anonKey } });
-      }
+      if (target.pathname.startsWith("/auth/v1/")) return route.continue();
       if (target.pathname === "/functions/v1/claim-ba-labs") {
         return route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ ok:true, organization, role:"owner" }) });
       }
