@@ -190,7 +190,7 @@ assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology mu
 
 const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 for (const [name, page] of entryPages) {
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-analytics-console-233"), name + " must load the current shared BA Labs editorial finishing layer");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-workspace-rhythm-234"), name + " must load the current shared BA Labs editorial finishing layer");
 }
 assert.ok(editorial.includes("#statisticsCard .statistics-filters") && editorial.includes("#statisticsCard .statistics-table") && editorial.includes("min-width:620px"), "Analytics filters and raw-data table must form a responsive scientific console");
 assert.ok(editorial.includes("#measurementCard .measurement-entry") && editorial.includes("#batchCard #batchEventList .batch-event-item"), "Measurement, observation and batch histories must use compact scientific record rows");
