@@ -97,6 +97,25 @@ try {
     await page.waitForFunction(() => getComputedStyle(document.querySelector("#authCard")).display === "none");
     assert.equal(await page.locator("#sectionNavigation [role=tab]").count(), 5, `${slug}: expected five authenticated tabs.`);
     assert.equal(await page.locator("#page-overview").isVisible(), true, `${slug}: overview should be active after login.`);
+    const actualDomainModules = await page.evaluate(() => {
+      const isHidden = selector => {
+        const element = document.querySelector(selector);
+        return !element || element.hidden || element.classList.contains("hidden") ||
+          getComputedStyle(element).display === "none";
+      };
+      return {
+        tracker: isHidden("#trackerCard"),
+        plants: isHidden("#plantCard"),
+        batches: isHidden("#batchCard")
+      };
+    });
+    const expectedDomainModules = {
+      "green-tech": { tracker:true, plants:false, batches:true },
+      "mycology": { tracker:false, plants:true, batches:true },
+      "laboratory": { tracker:false, plants:true, batches:false }
+    }[slug];
+    assert.deepEqual(actualDomainModules, expectedDomainModules,
+      `${slug}: authenticated modules must be isolated to their owning sector.`);
 
     await page.locator("#signOutButton").click();
     await page.waitForFunction(() => !document.body.classList.contains("workspace-authenticated"), null, { timeout:15000 });
