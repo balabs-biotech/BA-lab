@@ -922,6 +922,7 @@ try {
       console.log(JSON.stringify({ workspace: workspace.slug, viewport: viewport.name, metrics, pageErrors, badResponses, screenshot: screenshotPath }));
       await context.close();
     }
+  }
   // Separate no-preference pass: verify the real PixiJS renderer on desktop and mobile.
   // The main matrix remains reduced-motion to validate its static fallback and accessibility.
   for (const workspace of workspaces) {
