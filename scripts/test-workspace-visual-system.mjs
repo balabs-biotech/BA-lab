@@ -245,3 +245,10 @@ assert.ok(browserSmoke.includes('{ name: "tablet", width: 834, height: 1112 }'),
 assert.ok(browserSmoke.includes('{ name:"mobile", width:390, height:844 }') &&
   browserSmoke.includes("authenticatedHeroVisible"),
   "PixiJS must be verified on mobile while the authenticated sector scene remains visible");
+
+assert.ok(visuals.includes("https://cdn.jsdelivr.net/npm/@tsparticles/engine@4/tsparticles.engine.min.js") &&
+  visuals.includes("https://cdn.jsdelivr.net/npm/@tsparticles/slim@4/tsparticles.slim.bundle.min.js"),
+  "tsParticles must load the engine and slim bundle in the documented order");
+assert.ok(browserSmoke.includes("#ba-sector-particles canvas") &&
+  browserSmoke.includes("tsparticles-fallback: PixiJS/SVG fallback failed"),
+  "Browser QA must verify the tsParticles runtime and its independent failure fallback");
