@@ -185,7 +185,11 @@
   const scenes = {
     mycology: {
       label: "Croissance concentrique d'une colonie en boîte de Petri",
-      particles: { count: compact ? 5 : 9, color: "#d69a75", direction: "none", speed: 0.12 },
+      // Proximity links are an ambient spore-field effect, not biological lineage data.
+      particles: {
+        count: compact ? 5 : 9, color: "#d69a75", direction: "none", speed: 0.12,
+        links: { enable:true, distance:72, opacity:0.13, width:0.55 }
+      },
       markup: `
         <div class="ba-sector-visual ba-sector-visual--mycology" data-sector="mycology">
           <svg class="ba-sector-svg" viewBox="0 0 260 200" role="img" aria-label="Boîte de Petri avec anneaux de croissance concentriques">
@@ -303,7 +307,7 @@
           particles: {
             number: { value: scene.particles.count, density: { enable: true, width: 320, height: 220 } },
             color: { value: scene.particles.color },
-            links: { enable: false },
+            links: scene.particles.links || { enable: false },
             move: {
               enable: true,
               direction: scene.particles.direction,
