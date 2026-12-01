@@ -292,7 +292,7 @@ assert.ok(editorial.includes("width:min(100%,78px)") && editorial.includes("widt
 const workspacePagesSource = fs.readFileSync("batch-tracker/workspace-pages.js", "utf8");
 const sectorHeroBlock = workspacePagesSource.match(/const heroCovers = \{([\s\S]*?)\n  \};/);
 assert.ok(sectorHeroBlock, "CultureOps must define a sector-specific documentary hero registry");
-const heroAssets = [...sectorHeroBlock[1].matchAll(/(cultureops-[a-z]+-[a-z]+\\.jpg)/g)].map(match => match[1]);
+const heroAssets = [...sectorHeroBlock[1].matchAll(/(cultureops-[a-z]+-[a-z]+\.jpg)/g)].map(match => match[1]);
 assert.equal(heroAssets.length, 15, "All five pages in all three sectors must have explicit photographic hero assets");
 assert.equal(new Set(heroAssets).size, 15, "No CultureOps page hero may reuse another page's photograph");
 assert.ok(workspacePagesSource.includes("cover:sectorCovers.overview") &&
