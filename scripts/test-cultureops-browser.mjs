@@ -968,12 +968,15 @@ try {
             hostHeight:hostRect?.height || 0,
             authenticatedHeroVisible:!!hero && heroRect.height > 0,
             particlesPresent:!!document.querySelector("#ba-sector-particles canvas"),
+            maxHostWidth:innerWidth <= 640 ? 64 : 80,
+            maxHostHeight:innerWidth <= 640 ? 50 : 62,
             mobileDensity:innerWidth <= 640
           };
         });
         if (!scene.present || scene.ariaHidden !== "true" ||
             scene.width > scene.hostWidth + 1 || scene.height > scene.hostHeight + 1 ||
-            !scene.authenticatedHeroVisible || !scene.particlesPresent) {
+            !scene.authenticatedHeroVisible || !scene.particlesPresent ||
+            scene.hostWidth > scene.maxHostWidth + 1 || scene.hostHeight > scene.maxHostHeight + 1) {
           failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: bounded authenticated sector canvas failed validation ${JSON.stringify(scene)}`);
         }
       } catch (error) {
