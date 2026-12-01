@@ -225,3 +225,5 @@ const spatialNavigation = fs.readFileSync("batch-tracker/workspace-pages.js", "u
 assert.ok(spatialNavigation.includes("spatialNeighbors") && spatialNavigation.includes("data-spatial-target"), "The five existing views must expose a mapped spatial navigation model");
 assert.ok(spatialNavigation.includes("ArrowUp") && spatialNavigation.includes("ArrowDown") && spatialNavigation.includes("ArrowLeft") && spatialNavigation.includes("ArrowRight"), "Spatial keyboard navigation must support all four directions");
 assert.ok(spatialNavigation.includes("workspace-direction-button") && spatialNavigation.includes("pointerup"), "Spatial navigation must provide visible commands and touch gestures");
+assert.ok(visuals.includes("const saveData = navigator.connection?.saveData === true") && visuals.includes("reducedMotion || saveData || !scene.particles"), "The shared visual runtime must disable particle loading for data-saver users");
+assert.ok(visuals.includes("let particleObserver = null") && visuals.includes("particleObserver?.disconnect()"), "The tsParticles visibility observer must be released on page exit");
