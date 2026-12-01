@@ -18,9 +18,14 @@
   main.dataset.pageNavigation = "ready";
 
   const domain = document.body.dataset.domain || "laboratory";
+  if (domain !== "agronomy") {
+    cards.plants.hidden = true;
+    cards.plants.setAttribute("aria-hidden", "true");
+  }
+
   const pageDefinitions = [
     { id:"overview", title:"Vue générale", eyebrow:"01 / PILOTAGE", description:"L’essentiel de votre activité biologique, au même endroit.", cover:"chapter-network.jpg", nodes:["overview"] },
-    { id:"cultures", title:"Cultures", eyebrow:"02 / CULTURES", description:"Souches, cultures végétales, générations et filiation.", cover:domain === "mycology" ? "universe-myco.jpg" : domain === "agronomy" ? "universe-bio.jpg" : "universe-lab.svg", nodes:["cultures","plants"] },
+    { id:"cultures", title:"Cultures", eyebrow:"02 / CULTURES", description:domain === "mycology" ? "Souches fongiques, générations et filiation biologique." : domain === "agronomy" ? "Cultures végétales, variétés, substrats et conditions de serre." : "Cultures de laboratoire, matières biologiques et protocoles expérimentaux.", cover:domain === "mycology" ? "universe-myco.jpg" : domain === "agronomy" ? "universe-bio.jpg" : "universe-lab.svg", nodes:domain === "agronomy" ? ["cultures","plants"] : ["cultures"] },
     { id:"production", title:"Production & lots", eyebrow:"03 / PRODUCTION", description:"Suivez les étapes, les mouvements, les quantités et la qualité.", cover:"catalogue-liquid-batch.jpg", nodes:["production"] },
     { id:"observations", title:"Observations", eyebrow:"04 / MESURES", description:"Consignez les mesures, les observations et leur historique.", cover:domain === "mycology" ? "home-colony.jpg" : domain === "agronomy" ? "editorial-soil.jpg" : "editorial-penicillium.png", nodes:["observations"] },
     { id:"analytics", title:"Analyses & statistiques", eyebrow:"05 / ANALYSE", description:"Prenez du recul sur vos données et vos indicateurs.", cover:"chapter-about-method.jpg", nodes:["analytics"] }
