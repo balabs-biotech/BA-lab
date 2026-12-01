@@ -329,6 +329,16 @@ try {
             mobileNav.scrollWidth <= mobileNav.clientWidth || mobileNav.tabWidths.some(width => width < 76) || mobileNav.toolbarHeight > 110 || mobileNav.bodyPaddingBottom < mobileNav.toolbarHeight + 8) {
           failures.push(`${workspace.slug}/${viewport.name}: authenticated chapter navigation is not horizontally discoverable ${JSON.stringify(mobileNav)}`);
         }
+        await page.locator('.section-nav a[data-page-target="observations"]').click();
+        const mobileComposition = await page.evaluate(() => {
+          const card = document.querySelector('#measurementCard');
+          const main = card?.querySelector('.workspace-view-main')?.getBoundingClientRect();
+          const inspector = card?.querySelector('.workspace-view-inspector')?.getBoundingClientRect();
+          return { columns:getComputedStyle(card).gridTemplateColumns.split(' ').length, mainBottom:main?.bottom || 0, inspectorTop:inspector?.top || 0, inspectorWidth:Math.round(inspector?.width || 0), cardWidth:Math.round(card?.getBoundingClientRect().width || 0) };
+        });
+        if (mobileComposition.columns !== 1 || mobileComposition.inspectorTop < mobileComposition.mainBottom - 1 || mobileComposition.inspectorWidth < mobileComposition.cardWidth * .9) {
+          failures.push(`${workspace.slug}/${viewport.name}: inspector rail did not stack cleanly on mobile ${JSON.stringify(mobileComposition)}`);
+        }
         await page.locator('.section-nav a[data-page-target="analytics"]').click();
         const selected = await page.locator('.section-nav a[aria-current="page"]').getAttribute("data-page-target");
         const navScroll = await page.locator(".section-nav").evaluate(element => element.scrollLeft);
