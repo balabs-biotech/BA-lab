@@ -267,3 +267,104 @@ html body[data-domain] .workspace-direction-button:active {
 @media(prefers-reduced-motion:reduce) {
   html body[data-domain] .workspace-direction-button { transition:none !important; }
 }
+
+
+/* Compact application shell: the workspace hero is a context strip, not a landing-page banner. */
+html body[data-domain].workspace-authenticated .app-hero {
+  min-height:104px !important;
+  grid-template-columns:minmax(0,1fr) minmax(120px,190px) !important;
+  gap:12px !important;
+  padding:14px 20px !important;
+  border-radius:11px !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .hero-copy {
+  max-width:none !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .eyebrow {
+  margin-bottom:6px !important;
+  font-size:8px !important;
+}
+html body[data-domain].workspace-authenticated .app-hero h1 {
+  margin:0 !important;
+  font-size:clamp(18px,2.1vw,25px) !important;
+  line-height:1.08 !important;
+  letter-spacing:-.035em !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .hero-description,
+html body[data-domain].workspace-authenticated .app-hero .hero-tags {
+  display:none !important;
+}
+html body[data-domain].workspace-authenticated .app-hero .hero-art {
+  min-height:72px !important;
+  max-height:78px !important;
+  opacity:.76 !important;
+}
+html body[data-domain].workspace-authenticated .toolbar-status {
+  display:flex !important;
+  align-items:center !important;
+  gap:8px !important;
+}
+html body[data-domain] .workspace-sector-badge {
+  display:inline-flex !important;
+  align-items:center !important;
+  min-height:25px !important;
+  padding:4px 8px !important;
+  border:1px solid var(--workspace-accent-border) !important;
+  border-radius:6px !important;
+  background:var(--workspace-accent-soft) !important;
+  color:var(--workspace-accent) !important;
+  font:800 8px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.1em !important;
+  white-space:nowrap !important;
+}
+html body[data-domain] .workspace-page-hero {
+  min-height:112px !important;
+  padding:18px 22px !important;
+  border-radius:11px !important;
+}
+html body[data-domain] .workspace-page-hero h2 {
+  font-size:clamp(22px,2.8vw,32px) !important;
+}
+html body[data-domain] .workspace-page-hero p {
+  max-width:620px !important;
+  margin-top:6px !important;
+  font-size:11px !important;
+  line-height:1.4 !important;
+}
+html body[data-domain] .workspace-page-brand {
+  width:52px !important;
+  border-radius:13px !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .app-hero {
+    min-height:76px !important;
+    grid-template-columns:minmax(0,1fr) 86px !important;
+    padding:10px 13px !important;
+  }
+  html body[data-domain].workspace-authenticated .app-hero h1 {
+    font-size:18px !important;
+  }
+  html body[data-domain].workspace-authenticated .app-hero .hero-art {
+    min-height:54px !important;
+    max-height:60px !important;
+  }
+  html body[data-domain] .workspace-page-hero {
+    min-height:94px !important;
+    padding:14px 15px 22px !important;
+  }
+  html body[data-domain] .workspace-page-hero p {
+    display:none !important;
+  }
+  html body[data-domain] .workspace-page-brand {
+    width:42px !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .app-hero {
+    grid-template-columns:minmax(0,1fr) 62px !important;
+  }
+  html body[data-domain] .workspace-sector-badge {
+    padding-inline:5px !important;
+    font-size:7px !important;
+  }
+}
