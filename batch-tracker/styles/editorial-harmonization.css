@@ -2612,3 +2612,85 @@ html body[data-domain].workspace-authenticated .workspace-page-content :is(.stat
     transition:none !important;
   }
 }
+
+
+/* PASS 235 — precise interaction feedback across the scientific workspace.
+   Presentation only: native controls, disabled states and application behavior
+   remain owned by the existing markup and runtime. */
+html body[data-domain].workspace-authenticated :is(button,.button,a,select,input,textarea,[tabindex]):focus-visible {
+  outline:2px solid color-mix(in srgb,var(--workspace-accent) 82%,#fff) !important;
+  outline-offset:3px !important;
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--workspace-accent) 17%,transparent) !important;
+}
+html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"],.overview-shortcut,.quick-capture-tile) {
+  -webkit-tap-highlight-color:transparent !important;
+  transition:
+    color .16s ease,
+    background-color .16s ease,
+    border-color .16s ease,
+    box-shadow .16s ease,
+    filter .16s ease,
+    transform .16s ease !important;
+}
+html body[data-domain].workspace-authenticated :is(button,.button,.overview-shortcut,.quick-capture-tile):active:not(:disabled) {
+  transform:translateY(1px) !important;
+  filter:brightness(.96) !important;
+}
+html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]):disabled,
+html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"])[aria-disabled="true"] {
+  cursor:not-allowed !important;
+  opacity:.48 !important;
+  filter:saturate(.55) !important;
+  transform:none !important;
+}
+html body[data-domain].workspace-authenticated :is(input:not([type="checkbox"]):not([type="radio"]),select,textarea) {
+  transition:border-color .16s ease,background-color .16s ease,box-shadow .16s ease !important;
+}
+html body[data-domain].workspace-authenticated :is(input,select,textarea):disabled {
+  cursor:not-allowed !important;
+  opacity:.58 !important;
+}
+html body[data-domain].workspace-authenticated :is(input,select,textarea):focus-visible {
+  border-color:color-mix(in srgb,var(--workspace-accent) 72%,#dce8df) !important;
+  background-color:rgba(26,42,36,.98) !important;
+}
+html body[data-domain].workspace-authenticated :is(.section-nav a[aria-current="page"],[aria-pressed="true"],[aria-selected="true"],[data-state="selected"],.is-selected) {
+  border-color:color-mix(in srgb,var(--workspace-accent) 58%,rgba(170,195,177,.3)) !important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--workspace-accent) 16%,transparent) !important;
+}
+html body[data-domain].workspace-authenticated .section-nav a[aria-current="page"] {
+  color:#f0f5ef !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated :is(.overview-shortcut,.quick-capture-tile):focus-visible {
+  border-color:color-mix(in srgb,var(--workspace-accent) 70%,#dce8df) !important;
+}
+html body[data-domain].workspace-authenticated :is(.status-badge,.badge,[data-status]) {
+  transition:border-color .16s ease,background-color .16s ease,color .16s ease !important;
+}
+@media(hover:hover) and (pointer:fine) {
+  html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]):hover:not(:disabled):not([aria-disabled="true"]) {
+    border-color:color-mix(in srgb,var(--workspace-accent) 54%,rgba(170,195,177,.22)) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card:focus-within {
+    border-color:rgba(151,177,159,.25) !important;
+  }
+  html body[data-domain].workspace-authenticated :is(.overview-shortcut,.quick-capture-tile):hover {
+    border-color:color-mix(in srgb,var(--workspace-accent) 46%,rgba(170,195,177,.2)) !important;
+    background-color:rgba(39,58,49,.82) !important;
+    transform:translateY(-1px) !important;
+  }
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]) {
+    touch-action:manipulation !important;
+  }
+  html body[data-domain].workspace-authenticated :is(button,.button,a,[role="button"]):active:not(:disabled) {
+    transform:none !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain].workspace-authenticated :is(button,.button,a,select,input,textarea,[tabindex],.overview-shortcut,.quick-capture-tile) {
+    transition:none !important;
+  }
+}
