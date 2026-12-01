@@ -31,7 +31,7 @@
     })
     .then(async markup => {
       root.innerHTML = markup;
-      await optional("../workspace-pages.js?v=20261201-app-transitions-1", "BA Labs: navigation horizontale indisponible; modules conservés en affichage classique.");
+      await optional("../workspace-pages.js?v=20261201-app-transitions-2", "BA Labs: navigation horizontale indisponible; modules conservés en affichage classique.");
       void optional("../workspace-visuals.js?v=20261126-organic-mycelium-cover-1", "BA Labs: effets visuels optionnels indisponibles.");
       void optional("../workspace-interactions.js?v=20261126-module-keyboard-1", "BA Labs: interactions réactives désactivées.");
       try {
