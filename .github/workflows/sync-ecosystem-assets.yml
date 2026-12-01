@@ -1,11 +1,6 @@
 name: Sync BA Labs public image assets
 
 on:
-  pull_request:
-    paths:
-      - ecosystem/images-manifest.json
-      - ecosystem/download-images.py
-      - .github/workflows/sync-ecosystem-assets.yml
   push:
     branches: [main]
     paths:
@@ -41,7 +36,6 @@ jobs:
         run: python scripts/optimize-ecosystem-images.py --directory ecosystem/assets --max-edge 1800 --jpeg-quality 84
 
       - name: Commit the reproducible image source set
-        if: github.event_name == 'push'
         run: |
           git add -A ecosystem/assets/
           if git diff --cached --quiet; then
@@ -54,7 +48,6 @@ jobs:
           fi
 
       - name: Publish the complete site artifact
-        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh workflow run deploy-pages.yml --ref main
