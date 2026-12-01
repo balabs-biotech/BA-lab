@@ -2981,3 +2981,69 @@ html body[data-domain].workspace-authenticated .workspace-page-content :is(.cult
     font-size:10px !important;
   }
 }
+
+
+
+/* PASS 239 — clarify the depth hierarchy between workspace, modules and subpanels.
+   Restrained layered surfaces make CultureOps read as an instrument console;
+   all existing controls, states, data and event handlers remain untouched. */
+html body[data-domain].workspace-authenticated .workspace-page-content {
+  border-color:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 22%,rgba(142,166,151,.12)) !important;
+  background:
+    linear-gradient(155deg,rgba(31,48,44,.72),rgba(10,19,19,.78)),
+    radial-gradient(ellipse at 8% 0%,color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 8%,transparent),transparent 48%) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(225,239,228,.045),
+    inset 0 0 0 1px rgba(0,0,0,.16),
+    0 22px 48px rgba(0,0,0,.17) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  border-color:rgba(151,177,159,.19) !important;
+  background:
+    linear-gradient(145deg,rgba(35,51,47,.98),rgba(19,30,29,.99)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(229,240,231,.045),
+    0 9px 24px rgba(0,0,0,.17) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+  .overview-panel,.overview-activity,.overview-shortcuts,
+  .bio-operation-panel,.bio-lineage-panel,.culture-catalog,
+  .batch-create-panel,.batch-compare-panel,.quick-capture,
+  .statistics-summary-item,.culture-detail-field,
+  .bal-json-panel,.observation-details,.measurement-entry
+) {
+  border:1px solid rgba(151,177,159,.14) !important;
+  background:linear-gradient(145deg,rgba(11,22,21,.58),rgba(18,29,27,.72)) !important;
+  box-shadow:inset 0 1px 0 rgba(229,240,231,.025) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+  .overview-metric,.quick-capture-tile,.statistics-summary-item,
+  .culture-detail-field,.batch-event-item,.qc-row
+) {
+  border-color:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 19%,rgba(151,177,159,.12)) !important;
+  background:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 5%,rgba(9,18,17,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+  .overview-panel,.overview-activity,.overview-shortcuts,
+  .bio-operation-panel,.bio-lineage-panel,.culture-catalog,
+  .batch-create-panel,.batch-compare-panel,.quick-capture,
+  .bal-json-panel,.observation-details,.measurement-entry
+):focus-within {
+  border-color:color-mix(in srgb,var(--console-sector,var(--workspace-accent)) 42%,rgba(151,177,159,.2)) !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content {
+    box-shadow:inset 0 1px 0 rgba(225,239,228,.035),0 12px 28px rgba(0,0,0,.13) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+    box-shadow:inset 0 1px 0 rgba(229,240,231,.035),0 6px 16px rgba(0,0,0,.14) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(
+    .overview-panel,.overview-activity,.overview-shortcuts,
+    .bio-operation-panel,.bio-lineage-panel,.culture-catalog,
+    .batch-create-panel,.batch-compare-panel,.quick-capture,
+    .bal-json-panel,.observation-details,.measurement-entry
+  ) {
+    background:rgba(11,22,21,.48) !important;
+  }
+}
