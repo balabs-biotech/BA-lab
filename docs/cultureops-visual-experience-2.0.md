@@ -97,9 +97,8 @@ This visual tranche must not change:
 
 ## Work remaining
 
-1. Complete the shared shell and directional navigation map without changing navigation targets or page semantics.
-2. Replace the long vertical content feel with view-specific register/inspector compositions while preserving all original DOM nodes.
-3. Complete the three PixiJS scene visual QA and tsParticles lifecycle review.
-4. Inspect and adapt a small number of suitable motion/interactions from the reference libraries without adding a framework runtime.
-5. Run existing CI and browser smoke at desktop and mobile sizes; inspect screenshots and console output.
-6. Verify the GitHub Pages deployment workflow and public URL before declaring completion.
+1. Complete visual QA of the shared shell, directional map and view-specific register/inspector compositions.
+2. Complete the three PixiJS scene visual QA and tsParticles lifecycle review.
+3. Inspect and adapt a small number of suitable motion/interactions from the reference libraries without adding a framework runtime.
+4. Run existing CI and browser smoke at desktop and mobile sizes; inspect screenshots and console output.
+5. Verify the GitHub Pages deployment workflow and public URL before declaring completion.
