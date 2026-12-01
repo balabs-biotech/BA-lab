@@ -345,9 +345,11 @@ try {
           const card = document.querySelector('#measurementCard');
           const main = card?.querySelector('.workspace-view-main')?.getBoundingClientRect();
           const inspector = card?.querySelector('.workspace-view-inspector')?.getBoundingClientRect();
-          return { columns:getComputedStyle(card).gridTemplateColumns.split(' ').length, mainBottom:main?.bottom || 0, inspectorTop:inspector?.top || 0, inspectorWidth:Math.round(inspector?.width || 0), cardWidth:Math.round(card?.getBoundingClientRect().width || 0) };
+          const cardStyle = card ? getComputedStyle(card) : null;
+          const contentWidth = card ? card.clientWidth - parseFloat(cardStyle.paddingLeft) - parseFloat(cardStyle.paddingRight) : 0;
+          return { columns:getComputedStyle(card).gridTemplateColumns.split(' ').length, mainBottom:main?.bottom || 0, inspectorTop:inspector?.top || 0, inspectorWidth:Math.round(inspector?.width || 0), contentWidth:Math.round(contentWidth), cardWidth:Math.round(card?.getBoundingClientRect().width || 0) };
         });
-        if (mobileComposition.columns !== 1 || mobileComposition.inspectorTop < mobileComposition.mainBottom - 1 || mobileComposition.inspectorWidth < mobileComposition.cardWidth * .9) {
+        if (mobileComposition.columns !== 1 || mobileComposition.inspectorTop < mobileComposition.mainBottom - 1 || mobileComposition.inspectorWidth < mobileComposition.contentWidth * .9) {
           failures.push(`${workspace.slug}/${viewport.name}: inspector rail did not stack cleanly on mobile ${JSON.stringify(mobileComposition)}`);
         }
         await page.locator('.section-nav a[data-page-target="analytics"]').click();
@@ -938,6 +940,9 @@ try {
       const page = await context.newPage();
       const pageErrors = [];
       page.on("pageerror", error => pageErrors.push(error.message));
+      page.on("console", message => {
+        if (message.text().includes("CultureOps: scène PixiJS indisponible")) pageErrors.push(message.text());
+      });
       await page.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**", route =>
         route.fulfill({ status:200, contentType:"application/javascript", body:supabaseStub })
       );
