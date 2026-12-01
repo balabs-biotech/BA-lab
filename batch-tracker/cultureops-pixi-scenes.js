@@ -149,7 +149,7 @@
         autoStart: false,
         preference: "webgl"
       });
-      if (stopped || !root.isConnected) { app.destroy(true); app = null; return; }
+      if (stopped || !root.isConnected) { app.destroy(true, { children:true }); app = null; return; }
       app.canvas.setAttribute("aria-hidden", "true");
       Object.assign(app.canvas.style, { display: "block", width: "100%", height: "100%" });
       root.appendChild(app.canvas);
@@ -178,7 +178,7 @@
     } catch (error) {
       // Keep the original SVG/CSS illustration and tsParticles layer intact.
       console.info("CultureOps: scène PixiJS indisponible; rendu de secours conservé.", error);
-      if (app) { try { app.destroy(true); } catch (_) {} app = null; }
+      if (app) { try { app.destroy(true, { children:true }); } catch (_) {} app = null; }
       signalLayer = null;
       root.remove();
     }
@@ -196,7 +196,7 @@
     document.removeEventListener("visibilitychange", onVisibility);
     intersectionObserver?.disconnect();
     resizeObserver?.disconnect();
-    if (app) { try { app.destroy(true); } catch (_) {} app = null; }
+    if (app) { try { app.destroy(true, { children:true }); } catch (_) {} app = null; }
     signalLayer = null;
     root.remove();
   };
