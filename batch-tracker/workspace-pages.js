@@ -43,7 +43,9 @@
     page.id = `page-${def.id}`;
     page.dataset.page = def.id;
     page.hidden = true;
-    page.setAttribute("aria-label", def.title);
+    page.setAttribute("role", "tabpanel");
+    page.setAttribute("aria-labelledby", "tab-" + def.id);
+    page.setAttribute("tabindex", "-1");
     const hero = document.createElement("header");
     hero.className = "workspace-page-hero";
     hero.dataset.page = def.id;
@@ -74,6 +76,7 @@
     const link = document.createElement("a");
     link.href = `#page-${def.id}`;
     link.dataset.pageTarget = def.id;
+    link.id = "tab-" + def.id;
     link.setAttribute("role", "tab");
     link.setAttribute("aria-controls", `page-${def.id}`);
     link.innerHTML = `<span class="nav-number">${String(index+1).padStart(2,"0")}</span><span class="nav-label">${def.id === "production" ? "Production" : def.id === "analytics" ? "Analyses" : def.title}</span>`;
@@ -130,6 +133,23 @@
     if (!link) return;
     event.preventDefault();
     showPage(pageDefinitions.findIndex(def => def.id === link.dataset.pageTarget));
+  });
+  // Tabs follow the expected keyboard model: arrows move and activate, while
+  // Home/End jump to the first/last page. Stop the legacy focus-only handler.
+  nav.addEventListener("keydown", event => {
+    const current = event.target.closest("[data-page-target]");
+    if (!current) return;
+    const rtl = getComputedStyle(nav).direction === "rtl";
+    let next = null;
+    if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = links.length - 1;
+    else if (event.key === "ArrowRight") next = activeIndex + (rtl ? -1 : 1);
+    else if (event.key === "ArrowLeft") next = activeIndex + (rtl ? 1 : -1);
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    showPage(next, { scroll:false });
+    links[activeIndex]?.focus();
   });
   pageRoot.addEventListener("click", event => {
     const button = event.target.closest("[data-page-step]");
