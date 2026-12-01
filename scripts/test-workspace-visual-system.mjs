@@ -25,6 +25,7 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes("workspace-entry-state") && page.includes("workspace-entry-indicator"), name + " must use the shared loading state");
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
   assert.ok(page.includes("workspace-unified.css?v=20261201-visual-experience-shell-1"), name + " must load the current shared visual system");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-authenticated-scene-strip-242"), name + " must load the current compact scene strip styles");
 }
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
 assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
@@ -252,3 +253,5 @@ assert.ok(visuals.includes("https://cdn.jsdelivr.net/npm/@tsparticles/engine@4/t
 assert.ok(browserSmoke.includes("#ba-sector-particles canvas") &&
   browserSmoke.includes("tsparticles-fallback: PixiJS/SVG fallback failed"),
   "Browser QA must verify the tsParticles runtime and its independent failure fallback");
+
+assert.ok(editorial.includes("width:min(100%,78px)") && editorial.includes("width:min(100%,62px)") && editorial.includes("max-height:48px"), "The sector scene must fit the compact authenticated shell on desktop and mobile");
