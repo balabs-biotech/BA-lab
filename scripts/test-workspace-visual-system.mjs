@@ -287,3 +287,18 @@ assert.ok(browserSmoke.includes("#ba-sector-particles canvas") &&
   "Browser QA must verify the tsParticles runtime and its independent failure fallback");
 
 assert.ok(editorial.includes("width:min(100%,78px)") && editorial.includes("width:min(100%,62px)") && editorial.includes("max-height:48px"), "The sector scene must fit the compact authenticated shell on desktop and mobile");
+
+
+const workspacePagesSource = fs.readFileSync("batch-tracker/workspace-pages.js", "utf8");
+const sectorHeroBlock = workspacePagesSource.match(/const heroCovers = \{([\s\S]*?)\n  \};/);
+assert.ok(sectorHeroBlock, "CultureOps must define a sector-specific documentary hero registry");
+const heroAssets = [...sectorHeroBlock[1].matchAll(/\.\/(?:\.\.\/)+ecosystem\/assets\/(cultureops-[a-z-]+-[a-z]+\.jpg)/g)].map(match => match[1]);
+assert.equal(heroAssets.length, 15, "All five pages in all three sectors must have explicit photographic hero assets");
+assert.equal(new Set(heroAssets).size, 15, "No CultureOps page hero may reuse another page's photograph");
+assert.ok(workspacePagesSource.includes("cover:sectorCovers.overview") &&
+  workspacePagesSource.includes("cover:sectorCovers.cultures") &&
+  workspacePagesSource.includes("cover:sectorCovers.production") &&
+  workspacePagesSource.includes("cover:sectorCovers.observations") &&
+  workspacePagesSource.includes("cover:sectorCovers.analytics"),
+  "Every CultureOps page must resolve its own sector-specific cover");
+assert.ok(!sectorHeroBlock[1].includes("universe-lab.svg"), "The Laboratory cultures hero must no longer use the generic SVG illustration");
