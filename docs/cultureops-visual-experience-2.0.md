@@ -82,6 +82,10 @@ The authenticated shell now exposes the active universe label and reduces the du
 - Automated CI and browser smoke are pending on the pull request.
 - Desktop/tablet/mobile visual review and public GitHub Pages verification are not yet complete.
 
+## tsParticles lifecycle refinement
+
+The existing shared sector particle layer is retained rather than replaced. Its sector-specific low-density configurations remain local to the existing illustration container, with links disabled so particles do not masquerade as scientific relationships. GreenTech retains repulse/push interaction; Laboratory retains a restrained bubble response; Mycology remains non-interactive. The runtime now also skips loading under data-saver mode and disconnects its pending visibility observer on page exit. PixiJS and tsParticles remain independent optional layers with the original SVG/CSS fallback.
+
 ## Non-regression boundary
 
 This visual tranche must not change:
