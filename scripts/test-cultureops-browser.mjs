@@ -216,6 +216,7 @@ try {
         await page.locator('#page-production').focus();
         await page.keyboard.press('ArrowUp');
         await page.waitForFunction(() => document.querySelector('#workspacePages')?.dataset.activePage === 'overview');
+        await page.locator('#sectionNavigation [data-page-target="production"]').click();
         await page.evaluate(() => {
           const hero = document.querySelector('#page-production .workspace-page-hero');
           hero.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'touch', pointerId:77, clientX:100, clientY:100 }));
