@@ -123,6 +123,9 @@ This visual tranche must not change:
 These changes are committed to the existing cultureops/visual-experience-2 branch. CI and browser execution are pending; no visual QA, merge or publication is claimed until their results and the public deployment are verified.
 
 
+
+- Corrected the tsParticles CDN bootstrap to load the v4 engine before the v4 slim bundle, matching the official installation sequence. Browser smoke now checks the actual particle canvas and tests independent PixiJS and tsParticles failure paths.
+
 ## Additional catalogue screening
 
 The wider reference catalogues were screened to avoid importing effects that would weaken scientific readability or introduce unnecessary framework dependencies.
