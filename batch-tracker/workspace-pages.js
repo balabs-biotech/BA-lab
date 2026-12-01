@@ -16,6 +16,24 @@
   };
   if (Object.values(cards).some(card => !card)) return;
   main.dataset.pageNavigation = "ready";
+  // Adapted from the Vengeance UI Spotlight Navbar pattern using native pointer events and CSS.
+  if (!nav.dataset.spotlightBound) {
+    nav.dataset.spotlightBound = "true";
+    nav.addEventListener("pointermove", event => {
+      if (event.pointerType !== "mouse") return;
+      const link = event.target.closest("a");
+      if (!link || !nav.contains(link)) return;
+      const rect = link.getBoundingClientRect();
+      link.style.setProperty("--nav-spotlight-x", (event.clientX - rect.left) + "px");
+      link.style.setProperty("--nav-spotlight-y", (event.clientY - rect.top) + "px");
+    });
+    nav.addEventListener("pointerout", event => {
+      const link = event.target.closest("a");
+      if (!link || link.contains(event.relatedTarget)) return;
+      link.style.removeProperty("--nav-spotlight-x");
+      link.style.removeProperty("--nav-spotlight-y");
+    });
+  }
 
   const domain = document.body.dataset.domain || "laboratory";
   const sectorNames = { mycology:"MYCOLOGY", agronomy:"GREENTECH", laboratory:"LABORATORY" };
