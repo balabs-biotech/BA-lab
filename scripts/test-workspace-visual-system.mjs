@@ -24,7 +24,7 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes(domain), name + " must preserve its workspace identity");
   assert.ok(page.includes("workspace-entry-state") && page.includes("workspace-entry-indicator"), name + " must use the shared loading state");
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
-  assert.ok(page.includes("workspace-unified.css?v=20261201-app-transitions-1"), name + " must load the current shared visual system");
+  assert.ok(page.includes("workspace-unified.css?v=20261201-spatial-navigation-1"), name + " must load the current shared visual system");
 }
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
 assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
@@ -220,3 +220,8 @@ assert.ok(pixiScenes.includes('preference: "webgl"') && pixiScenes.includes("new
 assert.ok(pixiScenes.includes("prefers-reduced-motion") && pixiScenes.includes("navigator.connection?.saveData"), "PixiJS scenes must respect reduced motion and data-saver mode");
 assert.ok(pixiScenes.includes("intersectionObserver.disconnect()") && pixiScenes.includes("resizeObserver?.disconnect()") && pixiScenes.includes("app.ticker.stop()"), "PixiJS scenes must pause offscreen and release observers/ticker");
 assert.ok(pixiScenes.includes("procedural visual metaphors, never scientific measurements"), "Procedural scenes must be explicitly separated from scientific data");
+
+const spatialNavigation = fs.readFileSync("batch-tracker/workspace-pages.js", "utf8");
+assert.ok(spatialNavigation.includes("spatialNeighbors") && spatialNavigation.includes("data-spatial-target"), "The five existing views must expose a mapped spatial navigation model");
+assert.ok(spatialNavigation.includes("ArrowUp") && spatialNavigation.includes("ArrowDown") && spatialNavigation.includes("ArrowLeft") && spatialNavigation.includes("ArrowRight"), "Spatial keyboard navigation must support all four directions");
+assert.ok(spatialNavigation.includes("workspace-direction-button") && spatialNavigation.includes("pointerup"), "Spatial navigation must provide visible commands and touch gestures");
