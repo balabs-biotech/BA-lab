@@ -721,3 +721,273 @@ html body[data-domain].workspace-authenticated .workspace-page-content .qc-row[d
     justify-self:start !important;
   }
 }
+
+
+/* PASS 228 — detailed culture and production records.
+   Strengthen identity, metadata and lifecycle hierarchy without changing
+   record markup, controls, event handlers or data behavior. */
+html body[data-domain].workspace-authenticated .workspace-page-content #cultureDetailPanel {
+  padding:clamp(15px,2vw,24px) !important;
+  border-radius:12px !important;
+  background:
+    radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--workspace-accent) 10%,transparent),transparent 48%),
+    linear-gradient(155deg,rgba(29,45,40,.96),rgba(13,22,21,.98)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading {
+  align-items:center !important;
+  gap:14px !important;
+  padding-bottom:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading h3 {
+  font:750 clamp(19px,2vw,25px)/1.2 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:-.035em !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #cultureDetailMeta {
+  display:inline-flex !important;
+  align-items:center !important;
+  min-height:25px !important;
+  margin:5px 0 0 !important;
+  padding:4px 9px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 30%,transparent) !important;
+  border-radius:6px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 8%,transparent) !important;
+  color:#c8d6cc !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-summary {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr)) !important;
+  gap:8px !important;
+  margin:14px 0 20px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field {
+  min-height:76px !important;
+  padding:12px !important;
+  border-radius:8px !important;
+  background:linear-gradient(145deg,rgba(37,55,49,.78),rgba(13,23,21,.72)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field strong {
+  font-size:13px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field:first-child {
+  border-inline-start:2px solid var(--workspace-accent) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-field:first-child strong {
+  font:750 14px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-linked-batches {
+  margin:18px 0 !important;
+  padding-top:16px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-linked-batches > h3 {
+  margin-bottom:11px !important;
+  color:#e6eee7 !important;
+  font-size:12px !important;
+  letter-spacing:.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-linked-batches .culture-timeline-entry {
+  padding:12px 13px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,15,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline > .culture-timeline-entry {
+  grid-template-columns:minmax(125px,.28fr) minmax(0,1fr) !important;
+  gap:12px !important;
+  padding:12px 14px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,15,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline .culture-timeline-date {
+  color:color-mix(in srgb,var(--workspace-accent) 82%,#fff) !important;
+  font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline .culture-timeline-entry strong {
+  color:#edf2ec !important;
+  font-size:11px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline .culture-timeline-entry p {
+  margin:4px 0 0 !important;
+  color:#aebdb2 !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-list {
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr)) !important;
+  align-items:stretch !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item {
+  display:grid !important;
+  align-content:start !important;
+  gap:10px !important;
+  min-width:0 !important;
+  min-height:104px !important;
+  padding:14px !important;
+  border:1px solid rgba(164,187,171,.16) !important;
+  border-inline-start:2px solid rgba(164,187,171,.28) !important;
+  border-radius:9px !important;
+  background:linear-gradient(145deg,rgba(33,49,44,.82),rgba(10,19,18,.82)) !important;
+  color:#e8eee9 !important;
+  text-align:start !important;
+  box-shadow:none !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item.is-selected,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item[aria-pressed="true"] {
+  border-color:color-mix(in srgb,var(--workspace-accent) 48%,rgba(164,187,171,.2)) !important;
+  border-inline-start:3px solid var(--workspace-accent) !important;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--workspace-accent) 12%,#1b2925),#0e1917) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.04),0 8px 20px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:9px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-code {
+  color:#edf2ec !important;
+  font:750 12px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-status {
+  flex:0 0 auto !important;
+  max-width:46% !important;
+  padding:4px 7px !important;
+  border:1px solid rgba(164,187,171,.2) !important;
+  border-radius:5px !important;
+  color:#c4d2c8 !important;
+  font-size:9px !important;
+  line-height:1.3 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-meta {
+  display:grid !important;
+  gap:4px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-name {
+  color:#cbd8ce !important;
+  font-size:11px !important;
+  font-weight:650 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-detail {
+  color:#91a49a !important;
+  font-size:9px !important;
+  line-height:1.4 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo {
+  display:block !important;
+  margin-top:14px !important;
+  padding:16px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 28%,rgba(164,187,171,.12)) !important;
+  border-radius:11px !important;
+  background:
+    radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--workspace-accent) 9%,transparent),transparent 48%),
+    linear-gradient(145deg,#1c2c27,#111d1b) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchInfo > strong {
+  display:block !important;
+  margin-bottom:13px !important;
+  color:#edf2ec !important;
+  font:750 17px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:-.02em !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-grid {
+  display:grid !important;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr)) !important;
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-stat {
+  min-width:0 !important;
+  padding:10px 11px !important;
+  border:1px solid rgba(164,187,171,.12) !important;
+  border-radius:7px !important;
+  background:rgba(7,16,14,.38) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-stat-label {
+  margin-bottom:5px !important;
+  color:#91a49a !important;
+  font:700 9px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.06em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-stat-value {
+  color:#e5ede6 !important;
+  font-size:12px !important;
+  font-weight:650 !important;
+  line-height:1.45 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchStages,
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard #batchQc {
+  border-radius:10px !important;
+  background:linear-gradient(145deg,rgba(29,45,40,.72),rgba(12,21,20,.78)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage {
+  display:grid !important;
+  grid-template-columns:30px minmax(0,1fr) auto !important;
+  align-items:center !important;
+  gap:10px !important;
+  padding:10px 12px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,15,.48) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-number {
+  display:grid !important;
+  place-items:center !important;
+  width:26px !important;
+  height:26px !important;
+  border:1px solid rgba(164,187,171,.2) !important;
+  border-radius:7px !important;
+  color:#aebdb2 !important;
+  font:700 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage.active .stage-number {
+  border-color:color-mix(in srgb,var(--workspace-accent) 58%,transparent) !important;
+  background:color-mix(in srgb,var(--workspace-accent) 14%,transparent) !important;
+  color:#f0e4d8 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage.completed .stage-number {
+  border-color:rgba(139,190,150,.36) !important;
+  color:#a8d4b1 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-name {
+  color:#e7eee8 !important;
+  font-size:11px !important;
+  font-weight:700 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-status {
+  font-size:9px !important;
+  white-space:nowrap !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading {
+    align-items:stretch !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-heading > button {
+    width:100% !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .culture-detail-timeline > .culture-timeline-entry {
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:6px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage {
+    grid-template-columns:28px minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .stage-status {
+    grid-column:2 !important;
+    justify-self:start !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-heading {
+    flex-direction:column !important;
+    align-items:flex-start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content #batchCard .batch-item-status {
+    max-width:100% !important;
+  }
+}
