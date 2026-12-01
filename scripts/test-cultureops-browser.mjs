@@ -951,6 +951,7 @@ try {
       });
       try {
         await page.waitForSelector(".cultureops-pixi-scene canvas", { timeout:20000 });
+        await page.waitForSelector("#ba-sector-particles canvas", { timeout:20000 });
         const scene = await page.evaluate(() => {
           const canvas = document.querySelector(".cultureops-pixi-scene canvas");
           const host = document.querySelector(".ba-sector-visual");
@@ -966,12 +967,13 @@ try {
             hostWidth:hostRect?.width || 0,
             hostHeight:hostRect?.height || 0,
             authenticatedHeroVisible:!!hero && heroRect.height > 0,
+            particlesPresent:!!document.querySelector("#ba-sector-particles canvas"),
             mobileDensity:innerWidth <= 640
           };
         });
         if (!scene.present || scene.ariaHidden !== "true" ||
             scene.width > scene.hostWidth + 1 || scene.height > scene.hostHeight + 1 ||
-            !scene.authenticatedHeroVisible) {
+            !scene.authenticatedHeroVisible || !scene.particlesPresent) {
           failures.push(`${workspace.slug}/${pixiViewport.name}/pixi: bounded authenticated sector canvas failed validation ${JSON.stringify(scene)}`);
         }
       } catch (error) {
@@ -993,11 +995,39 @@ try {
   await fallbackPage.waitForSelector('.ba-sector-svg', { timeout:15000 });
   await fallbackPage.waitForFunction(() => document.querySelector(".ba-sector-visual")?.dataset.pixiSceneReady === "true", { timeout:10000 });
   await fallbackPage.waitForFunction(() => !document.querySelector(".cultureops-pixi-scene"), { timeout:10000 });
-  const fallbackState = await fallbackPage.evaluate(() => ({ svg:!!document.querySelector('.ba-sector-visual .ba-sector-svg'), pixi:!!document.querySelector('.cultureops-pixi-scene canvas'), particles:!!document.querySelector('.ba-sector-particles') }));
+  await fallbackPage.waitForSelector("#ba-sector-particles canvas", { timeout:15000 });
+  const fallbackState = await fallbackPage.evaluate(() => ({ svg:!!document.querySelector('.ba-sector-visual .ba-sector-svg'), pixi:!!document.querySelector('.cultureops-pixi-scene canvas'), particles:!!document.querySelector('#ba-sector-particles canvas') }));
   if (!fallbackState.svg || fallbackState.pixi || !fallbackState.particles || fallbackErrors.length) {
     failures.push('mycology/pixi-fallback: original SVG/particle fallback failed ' + JSON.stringify({ fallbackState, fallbackErrors }));
   }
   await fallbackContext.close();
+
+  // Explicit tsParticles failure-path test: the PixiJS scene and SVG must remain usable.
+  const particlesFallbackContext = await browser.newContext({ viewport:{ width:1280, height:900 }, deviceScaleFactor:1, reducedMotion:"no-preference" });
+  const particlesFallbackPage = await particlesFallbackContext.newPage();
+  const particlesFallbackErrors = [];
+  particlesFallbackPage.on("pageerror", error => particlesFallbackErrors.push(error.message));
+  await particlesFallbackPage.route("https://cdn.jsdelivr.net/npm/@tsparticles/**", route =>
+    route.fulfill({ status:503, contentType:"text/plain", body:"tsParticles intentionally unavailable for fallback test" })
+  );
+  await particlesFallbackPage.route("https://cdn.jsdelivr.net/npm/pixi.js@8.17.1/dist/pixi.min.mjs", route => route.continue());
+  await particlesFallbackPage.route("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@**", route =>
+    route.fulfill({ status:200, contentType:"application/javascript", body:supabaseStub })
+  );
+  await particlesFallbackPage.route("https://axcouwiodqsauwnsiotn.supabase.co/**", route =>
+    route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ data:null, error:null }) })
+  );
+  await particlesFallbackPage.goto(`${baseUrl}/batch-tracker/mycology/`, { waitUntil:"networkidle", timeout:45000 });
+  await particlesFallbackPage.waitForSelector(".cultureops-pixi-scene canvas", { timeout:20000 });
+  const particlesFallbackState = await particlesFallbackPage.evaluate(() => ({
+    svg:!!document.querySelector(".ba-sector-visual .ba-sector-svg"),
+    pixi:!!document.querySelector(".cultureops-pixi-scene canvas"),
+    particles:!!document.querySelector("#ba-sector-particles canvas")
+  }));
+  if (!particlesFallbackState.svg || !particlesFallbackState.pixi || particlesFallbackState.particles || particlesFallbackErrors.length) {
+    failures.push("mycology/tsparticles-fallback: PixiJS/SVG fallback failed " + JSON.stringify({ particlesFallbackState, particlesFallbackErrors }));
+  }
+  await particlesFallbackContext.close();
 } finally {
   await browser.close();
 }
@@ -1007,5 +1037,5 @@ if (failures.length) {
   for (const failure of failures) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log("\nCultureOps browser smoke passed: 3 workspaces × 4 viewports; desktop/mobile PixiJS mount and fallback verified; screenshots saved.");
+  console.log("\nCultureOps browser smoke passed: 3 workspaces × 4 viewports; desktop/mobile PixiJS and tsParticles mount plus both failure paths verified; screenshots saved.");
 }
