@@ -30,6 +30,15 @@
     { id:"observations", title:"Observations", eyebrow:"04 / MESURES", description:"Consignez les mesures, les observations et leur historique.", cover:domain === "mycology" ? "home-colony.jpg" : domain === "agronomy" ? "editorial-soil.jpg" : "editorial-penicillium.png", nodes:["observations"] },
     { id:"analytics", title:"Analyses & statistiques", eyebrow:"05 / ANALYSE", description:"Prenez du recul sur vos données et vos indicateurs.", cover:"chapter-about-method.jpg", nodes:["analytics"] }
   ];
+  // Spatial map: Production is the operational hub; the other four views are
+  // explicit neighbouring spaces. No page target or underlying data node changes.
+  const spatialNeighbors = {
+    overview: { down:"production" },
+    cultures: { right:"production" },
+    production: { up:"overview", left:"cultures", right:"observations", down:"analytics" },
+    observations: { left:"production" },
+    analytics: { up:"production" }
+  };
   const pageRoot = document.createElement("div");
   pageRoot.className = "workspace-pages";
   pageRoot.id = "workspacePages";
@@ -59,7 +68,36 @@
       pageNodes.set(key, page);
       content.appendChild(node);
     });
-    page.append(hero, content);
+    const controls = document.createElement("footer");
+    controls.className = "workspace-page-controls workspace-spatial-controls";
+    controls.setAttribute("aria-label", "Navigation spatiale");
+    const position = document.createElement("span");
+    position.className = "workspace-page-count";
+    position.textContent = "ESPACE " + String(pageDefinitions.indexOf(def)+1).padStart(2,"0") + " / 05";
+    const controlLabel = document.createElement("span");
+    controlLabel.className = "workspace-spatial-label";
+    controlLabel.textContent = "NAVIGATION";
+    const pad = document.createElement("div");
+    pad.className = "workspace-direction-pad";
+    pad.setAttribute("role", "group");
+    pad.setAttribute("aria-label", "Espaces voisins");
+    const directionGlyphs = { up:"↑", left:"←", right:"→", down:"↓" };
+    for (const direction of ["up","left","right","down"]) {
+      const targetId = spatialNeighbors[def.id]?.[direction];
+      if (!targetId) continue;
+      const targetDef = pageDefinitions.find(item => item.id === targetId);
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "workspace-direction-button";
+      button.dataset.spatialTarget = targetId;
+      button.dataset.spatialDirection = direction;
+      button.setAttribute("aria-label", "Aller à " + targetDef.title);
+      button.title = targetDef.title;
+      button.textContent = directionGlyphs[direction];
+      pad.appendChild(button);
+    }
+    controls.append(position, controlLabel, pad);
+    page.append(hero, content, controls);
     pageRoot.appendChild(page);
   });
 
