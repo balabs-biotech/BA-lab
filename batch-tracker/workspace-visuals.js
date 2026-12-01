@@ -291,7 +291,10 @@
 
   const startParticles = async () => {
     try {
-      if (!window.tsParticles?.load || typeof window.loadSlim !== "function") {
+      if (!window.tsParticles?.load) {
+        await loadScript("https://cdn.jsdelivr.net/npm/@tsparticles/engine@4/tsparticles.engine.min.js");
+      }
+      if (typeof window.loadSlim !== "function") {
         await loadScript("https://cdn.jsdelivr.net/npm/@tsparticles/slim@4/tsparticles.slim.bundle.min.js");
       }
       if (!window.tsParticles?.load || typeof window.loadSlim !== "function") return;
