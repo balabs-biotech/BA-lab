@@ -2694,3 +2694,121 @@ html body[data-domain].workspace-authenticated :is(.status-badge,.badge,[data-st
     transition:none !important;
   }
 }
+
+
+/* PASS 236 — console rhythm, secondary panels and non-invasive loading cues.
+   This pass changes presentation only; it does not create or trigger loading states. */
+@media(min-width:901px) {
+  html body[data-domain].workspace-authenticated .section-nav {
+    align-items:center !important;
+    gap:clamp(5px,.65vw,10px) !important;
+    min-width:0 !important;
+  }
+  html body[data-domain].workspace-authenticated .section-nav a {
+    min-height:42px !important;
+    padding:7px clamp(9px,.9vw,14px) !important;
+    border-radius:8px !important;
+    line-height:1.2 !important;
+  }
+  html body[data-domain].workspace-authenticated .app-toolbar {
+    column-gap:clamp(10px,1.15vw,18px) !important;
+  }
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-panel,.quick-capture,.batch-harvest-entry,.observation-details,.batch-compare-panel,.culture-detail-summary) {
+  min-width:0 !important;
+  border-color:rgba(151,177,159,.17) !important;
+  border-radius:11px !important;
+  background:
+    linear-gradient(145deg,rgba(35,51,45,.66),rgba(13,23,22,.76)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.025),0 8px 22px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-panel,.batch-harvest-entry,.quick-capture) {
+  padding:clamp(13px,1.35vw,18px) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-heading,.quick-capture-heading,.measurement-history-heading) {
+  align-items:center !important;
+  gap:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-heading h3,.quick-capture-heading h3,.batch-harvest-entry h4) {
+  margin-top:3px !important;
+  margin-bottom:6px !important;
+  letter-spacing:.005em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-actions,.statistics-filters,.quick-capture-grid) {
+  gap:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-history-heading {
+  padding:11px 12px !important;
+  border:1px solid rgba(151,177,159,.12) !important;
+  border-radius:9px !important;
+  background:rgba(8,17,16,.35) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .measurement-history-heading h3 {
+  margin:3px 0 0 !important;
+  font-size:13px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details > summary {
+  display:flex !important;
+  align-items:center !important;
+  justify-content:space-between !important;
+  gap:12px !important;
+  min-height:42px !important;
+  padding:9px 12px !important;
+  border-radius:8px !important;
+  background:rgba(8,17,16,.4) !important;
+  color:#d5e1d8 !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .observation-details[open] > summary {
+  margin-bottom:13px !important;
+  border-bottom:1px solid rgba(151,177,159,.15) !important;
+  border-radius:8px 8px 0 0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(#statisticsStatus,#harvestStatus,#moveBatchStatus,#balJsonImportStatus,#legacyDomainAdminStatus,#smartEntryStatus,#syncStatus) {
+  min-height:30px !important;
+  margin:9px 0 !important;
+  padding:8px 11px !important;
+  border:1px solid rgba(151,177,159,.12) !important;
+  border-inline-start:2px solid color-mix(in srgb,var(--domain-accent) 58%,#82988a) !important;
+  border-radius:7px !important;
+  background:rgba(7,15,15,.34) !important;
+  color:#aebeb4 !important;
+  font-size:10px !important;
+  line-height:1.45 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is([aria-busy="true"],[data-state="loading"],.is-loading) {
+  cursor:progress !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is([aria-busy="true"],[data-state="loading"],.is-loading) :is(p,span,.muted) {
+  color:#b9c9be !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #stageProgressTrack {
+  height:7px !important;
+  overflow:hidden !important;
+  border:1px solid rgba(151,177,159,.14) !important;
+  border-radius:99px !important;
+  background:rgba(5,13,12,.72) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #stageProgressBar {
+  min-height:5px !important;
+  border-radius:99px !important;
+  box-shadow:0 0 12px color-mix(in srgb,var(--domain-accent) 28%,transparent) !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.bal-json-panel,.batch-harvest-entry,.quick-capture) {
+    padding:12px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .measurement-history-heading {
+    align-items:flex-start !important;
+    flex-wrap:wrap !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .observation-details > summary {
+    min-height:44px !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain].workspace-authenticated .workspace-page-content :is([aria-busy="true"],[data-state="loading"],.is-loading) {
+    scroll-behavior:auto !important;
+  }
+}
