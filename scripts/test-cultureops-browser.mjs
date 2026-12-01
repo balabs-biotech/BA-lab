@@ -204,6 +204,24 @@ try {
         if (keyboardPage.active !== "overview" || keyboardPage.focused !== "overview") {
           failures.push(workspace.slug + ": Home did not return to the first page tab " + JSON.stringify(keyboardPage));
         }
+        await page.locator('#sectionNavigation [data-page-target="production"]').click();
+        const spatialMap = await page.evaluate(() => [...document.querySelectorAll('#page-production .workspace-direction-button')].map(button => [button.dataset.spatialDirection, button.dataset.spatialTarget]));
+        const expectedSpatial = [["up","overview"],["left","cultures"],["right","observations"],["down","analytics"]];
+        if (!expectedSpatial.every(([direction,target]) => spatialMap.some(([actualDirection,actualTarget]) => actualDirection === direction && actualTarget === target))) {
+          failures.push(workspace.slug + ': Production spatial command map is incomplete ' + JSON.stringify(spatialMap));
+        }
+        await page.locator('#page-production [data-spatial-direction="down"]').click();
+        await page.waitForFunction(() => document.querySelector('#workspacePages')?.dataset.activePage === 'analytics');
+        await page.locator('#sectionNavigation [data-page-target="production"]').click();
+        await page.locator('#page-production').focus();
+        await page.keyboard.press('ArrowUp');
+        await page.waitForFunction(() => document.querySelector('#workspacePages')?.dataset.activePage === 'overview');
+        await page.evaluate(() => {
+          const hero = document.querySelector('#page-production .workspace-page-hero');
+          hero.dispatchEvent(new PointerEvent('pointerdown', { bubbles:true, pointerType:'touch', pointerId:77, clientX:100, clientY:100 }));
+          hero.dispatchEvent(new PointerEvent('pointerup', { bubbles:true, pointerType:'touch', pointerId:77, clientX:100, clientY:180 }));
+        });
+        await page.waitForFunction(() => document.querySelector('#workspacePages')?.dataset.activePage === 'overview');
         await page.locator('#sectionNavigation [data-page-target="observations"]').click();
         await page.evaluate(domain => {
           const organizationId = "a0a0a0a0-0000-4000-8000-000000000001";
