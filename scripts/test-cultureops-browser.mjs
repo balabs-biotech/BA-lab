@@ -178,6 +178,13 @@ try {
         if (tabSemantics.tabCount !== 5 || tabSemantics.panelCount !== 5 || !tabSemantics.linked) {
           failures.push(workspace.slug + ": page tabs are missing accessible tab/panel relationships " + JSON.stringify(tabSemantics));
         }
+        const viewCompositions = await page.evaluate(() => [...document.querySelectorAll("#workspacePages .workspace-page")].map(panel => ({
+          id:panel.dataset.page, main:!!panel.querySelector(".workspace-view-main"), inspector:!!panel.querySelector(".workspace-view-inspector")
+        })));
+        const composedViews = viewCompositions.filter(view => view.id !== "overview");
+        if (composedViews.length !== 4 || composedViews.some(view => !view.main || !view.inspector)) {
+          failures.push(workspace.slug + ": view-specific main/inspector composition is incomplete " + JSON.stringify(viewCompositions));
+        }
         await page.locator('#sectionNavigation [data-page-target="overview"]').click();
         await page.locator('#sectionNavigation [data-page-target="overview"]').focus();
         await page.keyboard.press("ArrowRight");
