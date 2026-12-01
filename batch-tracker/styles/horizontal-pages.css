@@ -163,3 +163,29 @@ html body[data-domain]:not(.workspace-authenticated) .section-nav,
 html body[data-domain]:not(.workspace-authenticated) #resultCard {
   display:none !important;
 }
+
+
+/* PASS 227 — Native view transitions make horizontal workspace changes feel app-like.
+   The page content animates as one surface; data nodes and navigation semantics are untouched. */
+html body[data-domain] .workspace-pages {
+  view-transition-name: cultureops-workspace-pages;
+}
+@supports (view-transition-name: cultureops-workspace-pages) {
+  ::view-transition-old(cultureops-workspace-pages) {
+    animation: cultureops-page-exit .18s cubic-bezier(.4,0,1,1) both;
+  }
+  ::view-transition-new(cultureops-workspace-pages) {
+    animation: cultureops-page-enter .28s cubic-bezier(.2,.75,.25,1) both;
+  }
+}
+@keyframes cultureops-page-exit {
+  from { opacity:1; transform:translateX(0) scale(1); filter:blur(0); }
+  to { opacity:0; transform:translateX(-12px) scale(.995); filter:blur(2px); }
+}
+@keyframes cultureops-page-enter {
+  from { opacity:0; transform:translateX(14px) scale(.995); filter:blur(2px); }
+  to { opacity:1; transform:translateX(0) scale(1); filter:blur(0); }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body[data-domain] .workspace-pages { view-transition-name:none; }
+}
