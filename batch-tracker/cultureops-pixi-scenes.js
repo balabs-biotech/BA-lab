@@ -19,6 +19,7 @@
     laboratory: { main: 0x78b8e8, soft: 0xa8d4eb, faint: 0x7399ad }
   }[domain];
 
+  const originalHostPosition = host.style.position;
   const root = document.createElement("div");
   root.className = "cultureops-pixi-scene";
   root.setAttribute("aria-hidden", "true");
@@ -197,11 +198,14 @@
     if (stopped) return;
     stopped = true;
     document.removeEventListener("visibilitychange", onVisibility);
+    window.removeEventListener("pagehide", cleanup);
     intersectionObserver?.disconnect();
     resizeObserver?.disconnect();
     if (app) { try { app.destroy(true, { children:true }); } catch (_) {} app = null; }
     signalLayer = null;
     root.remove();
+    if (originalHostPosition) host.style.position = originalHostPosition;
+    else host.style.removeProperty("position");
   };
   window.addEventListener("pagehide", cleanup, { once: true });
 
