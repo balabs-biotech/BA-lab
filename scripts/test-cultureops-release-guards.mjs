@@ -43,7 +43,7 @@ assert.match(pageStyles, /prefers-reduced-motion:reduce/);
 assert.match(entry, /tracker\.js\?v=20261130-cultureops-domain-scope-3/);
 assert.match(entry, /bal-json-import\.js\?v=20261130-domain-admin-panel-2/);
 assert.match(entry, /await optional\("\.\.\/workspace-visuals\.js/);
-assert.match(entry, /void optional\("\.\.\/cultureops-pixi-scenes\.js\?v=20261201-pixi-scenes-1/);
+assert.match(entry, /void optional\("\.\.\/cultureops-pixi-scenes\.js\?v=20261201-pixi-scenes-2/);
 assert.match(entry, /void optional\("\.\.\/workspace-interactions\.js/);
 
 const strainStart = tracker.indexOf("async function loadStrainOptions()");
