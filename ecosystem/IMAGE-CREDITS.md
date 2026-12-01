@@ -58,7 +58,7 @@ Chaque couverture ci-dessous est affectée à une seule page CultureOps. Les fic
 | `cultureops-greentech-analytics.jpg` | Recherche sur la croissance hydroponique | NASA | [Hydroponic onions, NASA](https://commons.wikimedia.org/wiki/File:Hydroponic_onions,_NASA_--_17_June_2004.jpg) · Domaine public (NASA) |
 | `cultureops-lab-overview.jpg` | Pipettes sur paillasse de laboratoire | J.N. Eskra | [Laboratory pipettes](https://commons.wikimedia.org/wiki/File:Laboratory_pipettes.jpg) · CC BY-SA 4.0 |
 | `cultureops-lab-cultures.jpg` | Culture fongique en boîte de verre | Yakuzakorat | [Fungus in glass dish2](https://commons.wikimedia.org/wiki/File:Fungus_in_glass_dish2.jpg) · CC BY 4.0 |
-| `cultureops-lab-production.jpg` | Fermentation en flacons | Luis Fernando Flores LAB | [Flask batch fermentation](https://commons.wikimedia.org/wiki/File:Flask_batch_fermentation.jpg) · CC BY 4.0 |
+| `cultureops-lab-production.jpg` | Fermentation en flacons | Kjaergaard | [Shakeflask](https://commons.wikimedia.org/wiki/File:Shakeflask.JPG) · Domaine public |
 | `cultureops-lab-observations.jpg` | Hyphes fongiques en préparation LPCB | Ajay Kumar Chaurasiya | [Fungal hyphae in LPCB preparation](https://commons.wikimedia.org/wiki/File:Fungal_hyphae_in_LPCB_preparation_of_culture_microscopic_examination.jpg) · CC BY 4.0 |
 | `cultureops-lab-analytics.jpg` | Montage expérimental en laboratoire | Jahra Tasfia Reza | [Laboratory experiments](https://commons.wikimedia.org/wiki/File:Laboratory_experiments.jpg) · CC0 1.0 |
 | `site-lab-universe-card.jpg` | Boîte de culture tenue en laboratoire | National Cancer Institute (NCI) | [Petri dish](https://commons.wikimedia.org/wiki/File:Petri_dish.jpg) · Domaine public (NCI/NIH) |
