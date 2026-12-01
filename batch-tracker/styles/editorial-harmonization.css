@@ -370,3 +370,40 @@ html body[data-domain].workspace-authenticated .universe-home-link:hover {
     font-size:7px !important;
   }
 }
+
+
+/* PASS 224 — persistent desktop application chrome.
+   Keep the workspace controls in reach while long data views are explored.
+   Mobile retains its dedicated bottom navigation and is intentionally untouched. */
+@media(min-width:901px) {
+  html body[data-domain].workspace-authenticated .app-toolbar {
+    position:sticky !important;
+    top:10px !important;
+    z-index:40 !important;
+    isolation:isolate !important;
+    margin-top:0 !important;
+    margin-bottom:22px !important;
+    padding:10px 14px !important;
+    border:1px solid rgba(160,184,169,.2) !important;
+    border-radius:12px !important;
+    background:rgba(14,24,24,.9) !important;
+    box-shadow:0 12px 34px rgba(0,0,0,.26),inset 0 1px 0 rgba(255,255,255,.045) !important;
+    -webkit-backdrop-filter:blur(18px) saturate(1.15) !important;
+    backdrop-filter:blur(18px) saturate(1.15) !important;
+  }
+  html body[data-domain].workspace-authenticated .app-toolbar::after {
+    content:"" !important;
+    position:absolute !important;
+    inset:auto 12px -1px 12px !important;
+    height:1px !important;
+    background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--domain-accent) 55%,transparent),transparent) !important;
+    pointer-events:none !important;
+  }
+}
+@media(prefers-reduced-transparency:reduce) {
+  html body[data-domain].workspace-authenticated .app-toolbar {
+    background:#101b1b !important;
+    -webkit-backdrop-filter:none !important;
+    backdrop-filter:none !important;
+  }
+}
