@@ -25,7 +25,7 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(page.includes("workspace-entry-state") && page.includes("workspace-entry-indicator"), name + " must use the shared loading state");
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
   assert.ok(page.includes("workspace-unified.css?v=20261201-visual-experience-shell-1"), name + " must load the current shared visual system");
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-246"), name + " must load the current compact scene strip styles");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-247"), name + " must load the current compact scene strip styles");
 }
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
 assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
@@ -191,7 +191,7 @@ assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology mu
 
 const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 for (const [name, page] of entryPages) {
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-246"), name + " must load the current shared BA Labs editorial finishing layer");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-247"), name + " must load the current shared BA Labs editorial finishing layer");
 }
 assert.ok(editorial.includes("#statisticsCard .statistics-filters") && editorial.includes("#statisticsCard .statistics-table") && editorial.includes("min-width:620px"), "Analytics filters and raw-data table must form a responsive scientific console");
 assert.ok(editorial.includes("#measurementCard .measurement-entry") && editorial.includes("#batchCard #batchEventList .batch-event-item"), "Measurement, observation and batch histories must use compact scientific record rows");
