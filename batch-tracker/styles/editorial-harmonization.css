@@ -2889,3 +2889,95 @@ html body[data-domain].workspace-authenticated .workspace-page-content > .card >
     line-height:1.22 !important;
   }
 }
+
+
+/* PASS 238 — typographic and spatial precision for dense scientific records.
+   Presentation-only rules: preserve DOM order, field behavior and data rendering. */
+html body[data-domain].workspace-authenticated .workspace-page-content > .card {
+  line-height:1.48 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(p,li,dd) {
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(label,.field-label) {
+  display:inline-block !important;
+  margin-bottom:6px !important;
+  line-height:1.35 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card .grid {
+  align-items:start !important;
+  column-gap:clamp(12px,1.5vw,20px) !important;
+  row-gap:13px !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card .grid > * {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(input,select,textarea) {
+  max-width:100% !important;
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(.hint,.muted,.helper-text,.field-help) {
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table-wrap,.table-wrap,.data-table-wrap) {
+  border:1px solid rgba(151,177,159,.16) !important;
+  border-radius:10px !important;
+  background:rgba(5,13,12,.28) !important;
+  scrollbar-gutter:stable !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table,.data-table-wrap table,.table-wrap table) {
+  width:100% !important;
+  border-collapse:separate !important;
+  border-spacing:0 !important;
+  font-variant-numeric:tabular-nums !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) :is(th,td) {
+  padding:10px 12px !important;
+  vertical-align:middle !important;
+  line-height:1.4 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) thead th {
+  position:sticky !important;
+  top:0 !important;
+  z-index:2 !important;
+  background:#1b2b27 !important;
+  color:#c7d6cc !important;
+  white-space:nowrap !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) tbody tr:nth-child(even) td {
+  background:rgba(151,177,159,.025) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table, .data-table-wrap table, .table-wrap table) tbody tr:hover td {
+  background:color-mix(in srgb,var(--console-sector, var(--workspace-accent)) 7%,rgba(13,23,22,.9)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.measurement-history,.batch-event-list,.culture-detail-timeline,.culture-lineage,.stage-list,.qc-list) {
+  min-width:0 !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.measurement-history,.batch-event-list,.culture-detail-timeline) > * + * {
+  margin-top:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.culture-detail-heading,.batch-create-heading,.measurement-history-heading) {
+  min-width:0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content :is(.culture-detail-heading,.batch-create-heading) > :first-child {
+  min-width:0 !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card .grid {
+    row-gap:11px !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table,.data-table-wrap table,.table-wrap table) :is(th,td) {
+    padding:9px 10px !important;
+  }
+}
+@media(max-width:420px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content > .card :is(p,li,dd) {
+    line-height:1.5 !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content :is(.statistics-table,.data-table-wrap table,.table-wrap table) :is(th,td) {
+    padding:8px !important;
+    font-size:10px !important;
+  }
+}
