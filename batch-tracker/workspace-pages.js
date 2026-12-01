@@ -74,7 +74,7 @@
       node.tagName === "H2" || node === headerDescription
     ));
     [...card.children].filter(node => !headerNodes.has(node)).forEach(node => {
-      const isInspector = rule.selectors.some(selector => node.matches(selector) || node.querySelector(selector));
+      const isInspector = rule.selectors.some(selector => selector === "h3" ? node.matches("h3") : node.matches(selector) || node.querySelector(selector));
       (isInspector ? inspector : mainPane).appendChild(node);
     });
     card.append(mainPane, inspector);
