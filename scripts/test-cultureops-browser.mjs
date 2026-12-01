@@ -163,6 +163,47 @@ try {
             heroCovers.some(cover => !cover.loaded || !cover.url.includes("/ecosystem/assets/"))) {
           failures.push(`${workspace.slug}: chapter hero covers are not five distinct, loaded repository assets ${JSON.stringify(heroCovers)}`);
         }
+        const tabSemantics = await page.evaluate(() => {
+          const tabs = [...document.querySelectorAll("#sectionNavigation [role=tab]")];
+          const panels = [...document.querySelectorAll("#workspacePages [role=tabpanel]")];
+          return {
+            tabCount: tabs.length,
+            panelCount: panels.length,
+            linked: tabs.every(tab => {
+              const panel = document.getElementById(tab.getAttribute("aria-controls"));
+              return panel?.getAttribute("aria-labelledby") === tab.id;
+            })
+          };
+        });
+        if (tabSemantics.tabCount !== 5 || tabSemantics.panelCount !== 5 || !tabSemantics.linked) {
+          failures.push(workspace.slug + ": page tabs are missing accessible tab/panel relationships " + JSON.stringify(tabSemantics));
+        }
+        await page.locator('#sectionNavigation [data-page-target="overview"]').click();
+        await page.locator('#sectionNavigation [data-page-target="overview"]').focus();
+        await page.keyboard.press("ArrowRight");
+        let keyboardPage = await page.evaluate(() => ({
+          active: document.querySelector("#workspacePages")?.dataset.activePage,
+          focused: document.activeElement?.dataset.pageTarget
+        }));
+        if (keyboardPage.active !== "cultures" || keyboardPage.focused !== "cultures") {
+          failures.push(workspace.slug + ": ArrowRight did not activate the next page tab " + JSON.stringify(keyboardPage));
+        }
+        await page.keyboard.press("End");
+        keyboardPage = await page.evaluate(() => ({
+          active: document.querySelector("#workspacePages")?.dataset.activePage,
+          focused: document.activeElement?.dataset.pageTarget
+        }));
+        if (keyboardPage.active !== "analytics" || keyboardPage.focused !== "analytics") {
+          failures.push(workspace.slug + ": End did not activate the final page tab " + JSON.stringify(keyboardPage));
+        }
+        await page.keyboard.press("Home");
+        keyboardPage = await page.evaluate(() => ({
+          active: document.querySelector("#workspacePages")?.dataset.activePage,
+          focused: document.activeElement?.dataset.pageTarget
+        }));
+        if (keyboardPage.active !== "overview" || keyboardPage.focused !== "overview") {
+          failures.push(workspace.slug + ": Home did not return to the first page tab " + JSON.stringify(keyboardPage));
+        }
         await page.locator('#sectionNavigation [data-page-target="observations"]').click();
         await page.evaluate(domain => {
           const organizationId = "a0a0a0a0-0000-4000-8000-000000000001";
@@ -476,19 +517,22 @@ try {
         nav.hidden = false;
         const links = [...nav.querySelectorAll("a")].filter(link => !link.hidden);
         if (links.length < 2) return { ltr: false, rtl: false };
+        links[0].click();
         links[0].focus();
         links[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-        const ltr = document.activeElement === links[1];
+        const ltr = document.querySelector("#workspacePages")?.dataset.activePage === "cultures" &&
+          document.activeElement === links[1];
         document.documentElement.dir = "rtl";
         links[1].focus();
         links[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-        const rtl = document.activeElement === links[0];
+        const rtl = document.querySelector("#workspacePages")?.dataset.activePage === "overview" &&
+          document.activeElement === links[0];
         document.documentElement.dir = "ltr";
         nav.hidden = true;
         document.body.classList.remove("workspace-authenticated");
         return { ltr, rtl };
       });
-      if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(`${workspace.slug}/${viewport.name}: keyboard module navigation did not respect LTR/RTL direction (${JSON.stringify(keyboardNavigation)})`);
+      if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(workspace.slug + "/" + viewport.name + ": keyboard module navigation did not activate the adjacent page in LTR/RTL direction " + JSON.stringify(keyboardNavigation));
       if (metrics.authEmailPrefilled) failures.push(`${workspace.slug}/${viewport.name}: login email is hard-coded in the interface`);
       const compactHero = await page.evaluate(() => {
         const hero = document.querySelector(".app-hero");
