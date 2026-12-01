@@ -185,6 +185,16 @@ try {
         if (composedViews.length !== 4 || composedViews.some(view => !view.main || !view.inspector)) {
           failures.push(workspace.slug + ": view-specific main/inspector composition is incomplete " + JSON.stringify(viewCompositions));
         }
+        if (workspace.domain === "agronomy") {
+          const plantRegister = await page.evaluate(() => ({
+            main:!!document.querySelector("#plantCard .workspace-view-main"),
+            inspector:!!document.querySelector("#plantCard .workspace-view-inspector"),
+            list:!!document.querySelector("#plantCard .workspace-view-inspector #plantCultureList")
+          }));
+          if (!plantRegister.main || !plantRegister.inspector || !plantRegister.list) {
+            failures.push(workspace.slug + ": GreenTech plant register was not separated into main/inspector surfaces " + JSON.stringify(plantRegister));
+          }
+        }
         await page.locator('#sectionNavigation [data-page-target="overview"]').click();
         await page.locator('#sectionNavigation [data-page-target="overview"]').focus();
         await page.keyboard.press("ArrowRight");
