@@ -18,6 +18,15 @@
   main.dataset.pageNavigation = "ready";
 
   const domain = document.body.dataset.domain || "laboratory";
+  const sectorNames = { mycology:"MYCOLOGY", agronomy:"GREENTECH", laboratory:"LABORATORY" };
+  const toolbarStatus = main.querySelector(".toolbar-status");
+  if (toolbarStatus && !toolbarStatus.querySelector(".workspace-sector-badge")) {
+    const sectorBadge = document.createElement("span");
+    sectorBadge.className = "workspace-sector-badge";
+    sectorBadge.textContent = sectorNames[domain] || "LABORATORY";
+    sectorBadge.setAttribute("aria-label", "Univers actif : " + sectorBadge.textContent);
+    toolbarStatus.appendChild(sectorBadge);
+  }
   if (domain !== "agronomy") {
     cards.plants.hidden = true;
     cards.plants.setAttribute("aria-hidden", "true");
