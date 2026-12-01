@@ -71,7 +71,7 @@ No filters, emitters, 3D renderer, or full-screen canvas are introduced.
 
 ## Spatial navigation and compact shell
 
-The five existing views now form a documented spatial cross, with Production as the central operational hub:
+The five existing views now form a documented spatial cross, with Production as the central operational hub. The existing cards are also arranged into distinct main surfaces and inspector rails: Mycology culture catalogue, GreenTech plant register, production lot register/comparison, observation import/history, and analytics filters/summary. Overview retains its existing metrics/activity composition.
 
 - Up from Production: Overview.
 - Down from Production: Analytics.
