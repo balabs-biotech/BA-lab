@@ -229,3 +229,4 @@ assert.ok(visuals.includes("const saveData = navigator.connection?.saveData === 
 assert.ok(visuals.includes("let particleObserver = null") && visuals.includes("particleObserver?.disconnect()"), "The tsParticles visibility observer must be released on page exit");
 assert.ok(spatialNavigation.includes("viewCompositionRules") && spatialNavigation.includes("composeWorkspaceView"), "The existing workspace cards must be composed into view-specific main and inspector surfaces");
 assert.ok(spatialNavigation.includes("workspace-view-main") && spatialNavigation.includes("workspace-view-inspector"), "Composed views must retain a distinct main surface and accessible inspector rail");
+assert.ok(pixiScenes.includes("app.destroy(true, { children:true })") && pixiScenes.includes("inViewport") && pixiScenes.includes("mounting"), "PixiJS teardown must destroy display objects and its render loop must pause outside the viewport");
