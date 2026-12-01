@@ -163,6 +163,46 @@ try {
             heroCovers.some(cover => !cover.loaded || !cover.url.includes("/ecosystem/assets/"))) {
           failures.push(`${workspace.slug}: chapter hero covers are not five distinct, loaded repository assets ${JSON.stringify(heroCovers)}`);
         }
+        const tabSemantics = await page.evaluate(() => {
+          const tabs = [...document.querySelectorAll("#sectionNavigation [role=tab]")];
+          const panels = [...document.querySelectorAll("#workspacePages [role=tabpanel]")];
+          return {
+            tabCount: tabs.length,
+            panelCount: panels.length,
+            linked: tabs.every(tab => {
+              const panel = document.getElementById(tab.getAttribute("aria-controls"));
+              return panel?.getAttribute("aria-labelledby") === tab.id;
+            })
+          };
+        });
+        if (tabSemantics.tabCount !== 5 || tabSemantics.panelCount !== 5 || !tabSemantics.linked) {
+          failures.push(workspace.slug + ": page tabs are missing accessible tab/panel relationships " + JSON.stringify(tabSemantics));
+        }
+        await page.locator('#sectionNavigation [data-page-target="overview"]').focus();
+        await page.keyboard.press("ArrowRight");
+        let keyboardPage = await page.evaluate(() => ({
+          active: document.querySelector("#workspacePages")?.dataset.activePage,
+          focused: document.activeElement?.dataset.pageTarget
+        }));
+        if (keyboardPage.active !== "cultures" || keyboardPage.focused !== "cultures") {
+          failures.push(workspace.slug + ": ArrowRight did not activate the next page tab " + JSON.stringify(keyboardPage));
+        }
+        await page.keyboard.press("End");
+        keyboardPage = await page.evaluate(() => ({
+          active: document.querySelector("#workspacePages")?.dataset.activePage,
+          focused: document.activeElement?.dataset.pageTarget
+        }));
+        if (keyboardPage.active !== "analytics" || keyboardPage.focused !== "analytics") {
+          failures.push(workspace.slug + ": End did not activate the final page tab " + JSON.stringify(keyboardPage));
+        }
+        await page.keyboard.press("Home");
+        keyboardPage = await page.evaluate(() => ({
+          active: document.querySelector("#workspacePages")?.dataset.activePage,
+          focused: document.activeElement?.dataset.pageTarget
+        }));
+        if (keyboardPage.active !== "overview" || keyboardPage.focused !== "overview") {
+          failures.push(workspace.slug + ": Home did not return to the first page tab " + JSON.stringify(keyboardPage));
+        }
         await page.locator('#sectionNavigation [data-page-target="observations"]').click();
         await page.evaluate(domain => {
           const organizationId = "a0a0a0a0-0000-4000-8000-000000000001";
