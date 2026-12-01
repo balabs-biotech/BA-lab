@@ -16,6 +16,12 @@
   --ba-control:#101815;
   --ba-overlay:rgba(16,24,21,.72);
 
+  /* Opaque structural surfaces: prevent legacy layers showing through. */
+  --ba-canvas:#111B1D;
+  --ba-surface-opaque:#17221D;
+  --ba-surface-raised-opaque:#1D2B24;
+  --ba-surface-inset-opaque:#101815;
+
   /* Shared geometry and typography */
   --ba-radius-sm:8px;
   --ba-radius-md:12px;

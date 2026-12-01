@@ -519,6 +519,25 @@ function hideElement(element) {
 }
 
 
+function applyWorkspaceDomainVisibility(domain = document.body.dataset.domain) {
+  const tracker = document.getElementById("trackerCard");
+  const plants = document.getElementById("plantCard");
+  const batches = document.getElementById("batchCard");
+
+  if (domain === "agronomy") {
+    hideElement(tracker);
+    showElement(plants);
+    hideElement(batches);
+    return;
+  }
+
+  showElement(tracker);
+  hideElement(plants);
+  if (domain === "laboratory") showElement(batches);
+  else hideElement(batches);
+}
+
+
 function hideAuthenticatedWorkspace() {
   [
     trackerCard,
@@ -1093,11 +1112,11 @@ async function initializeAuthenticatedTracker(
     // Never reveal data loaded by an initialization superseded by an auth change.
     if (initRevision !== authStateRevision) return;
 
-    showElement(trackerCard);
+    // Reveal only modules belonging to the active universe. The shared HTML
+    // contains every module, but its domain-specific records must never bleed
+    // into another workspace after authentication.
+    applyWorkspaceDomainVisibility();
 
-    showElement(document.getElementById("plantCard"));
-
-    showElement(batchCard);
     showElement(measurementCard);
     showElement(document.getElementById("statisticsCard"));
     showElement(document.getElementById("overviewCard"));
@@ -7204,17 +7223,7 @@ function setupDomainWorkspaces() {
 
     // A signed-in workspace switch must refresh its domain-scoped data, not only its labels.
     if (persist && organizationId) {
-      const plantCard = document.getElementById("plantCard");
-      if (activeDomain === "agronomy") {
-        hideElement(trackerCard);
-        hideElement(batchCard);
-        showElement(plantCard);
-      } else {
-        showElement(trackerCard);
-        if (activeDomain === "laboratory") showElement(batchCard);
-        else hideElement(batchCard);
-        hideElement(plantCard);
-      }
+      applyWorkspaceDomainVisibility(activeDomain);
       document.querySelectorAll('.section-nav a[href="#trackerCard"], [data-workspace-target="trackerCard"]')
         .forEach(element => { element.hidden = activeDomain === "agronomy"; });
       document.querySelectorAll('.section-nav a[href="#plantCard"], [data-workspace-target="plantCard"]')

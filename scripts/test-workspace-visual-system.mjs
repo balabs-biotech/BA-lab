@@ -2,6 +2,10 @@ import fs from "node:fs";
 import assert from "node:assert/strict";
 
 const html = fs.readFileSync("batch-tracker/workspace.html", "utf8");
+const tracker = fs.readFileSync("batch-tracker/tracker.js", "utf8");
+const domainIsolation = fs.readFileSync("batch-tracker/styles/domain-isolation.css", "utf8");
+const designTokens = fs.readFileSync("batch-tracker/styles/design-tokens.css", "utf8");
+const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 const visuals = fs.readFileSync("batch-tracker/workspace-visuals.js", "utf8");
 const workspaceEntry = fs.readFileSync("batch-tracker/workspace-entry.js", "utf8");
 const motion = fs.readFileSync("batch-tracker/styles/motion.css", "utf8");
@@ -26,8 +30,36 @@ for (const [name, page, domain] of entryPages) {
   assert.ok(!page.includes("<main class='container'><p role='alert'>"), name + " must not retain unstyled legacy failure fallbacks");
   assert.ok(page.includes("workspace-unified.css?v=20261201-visual-experience-shell-1"), name + " must load the current shared visual system");
   assert.ok(page.includes("tracker.css?v=20261201-tablet-targets-252"), name + " must load the authoritative shared tablet control styles");
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-250"), name + " must load the current compact scene strip styles");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261202-opaque-surfaces-1"), name + " must load the current compact scene strip styles");
+  assert.ok(page.includes("domain-isolation.css?v=20261202-domain-isolation-1"), name + " must load the sector isolation boundary after legacy styles");
 }
+assert.ok(designTokens.includes("--ba-canvas:#111B1D") &&
+  designTokens.includes("--ba-surface-opaque:#17221D") &&
+  designTokens.includes("--ba-surface-raised-opaque:#1D2B24") &&
+  designTokens.includes("--ba-surface-inset-opaque:#101815"),
+  "The shared design system must define explicit opaque structural surfaces");
+assert.ok(editorial.includes("background:var(--ba-canvas) !important;") &&
+  editorial.includes("background:var(--ba-surface-opaque) !important;") &&
+  editorial.includes("background:var(--ba-surface-raised-opaque) !important;") &&
+  !editorial.includes("linear-gradient(150deg,rgba(38,59,56,.72),rgba(17,27,29,.96))") &&
+  !editorial.includes("linear-gradient(145deg,rgba(27,39,36,.96),rgba(17,27,27,.98))"),
+  "The page canvas and main workspace cards must not expose legacy layers through translucent backgrounds");
+assert.ok(domainIsolation.includes('body[data-domain="mycology"] #plantCard') &&
+  domainIsolation.includes('body[data-domain="laboratory"] #plantCard') &&
+  domainIsolation.includes('body[data-domain="agronomy"] #trackerCard') &&
+  domainIsolation.includes('body[data-domain="mycology"] #batchCard') &&
+  domainIsolation.includes('body[data-domain="agronomy"] #batchCard') &&
+  domainIsolation.includes("display:none !important"),
+  "Sector-only modules must be hidden outside their owning workspace before scripts initialize");
+const domainVisibility = tracker.match(/function applyWorkspaceDomainVisibility\([\s\S]*?\n}\n/)?.[0] || "";
+assert.ok(domainVisibility.includes('domain === "agronomy"') &&
+  domainVisibility.includes("hideElement(tracker)") &&
+  domainVisibility.includes("showElement(plants)") &&
+  domainVisibility.includes("hideElement(plants)") &&
+  domainVisibility.includes('domain === "laboratory"') &&
+  tracker.includes("applyWorkspaceDomainVisibility();") &&
+  tracker.includes("applyWorkspaceDomainVisibility(activeDomain);"),
+  "Authentication and authenticated sector switches must reveal only the owning domain modules");
 assert.ok(workspaceEntry.includes("workspace-entry-error") && workspaceEntry.includes("role='alert'"), "The shared bootstrap must render accessible recovery errors");
 assert.ok(["data:", "language:", "interface:", "engine:"].every(kind => workspaceEntry.includes(kind)), "The shared bootstrap must distinguish data-service, language, interface and engine failures");
 assert.ok((workspaceEntry.match(/workspace-entry-error/g) || []).length >= 3, "The shared bootstrap must harmonize all recoverable entry failures");
@@ -190,9 +222,8 @@ assert.ok(greenClimate.includes("if (!charts) {\n      destroy();\n      panel.h
 assert.ok(laboratoryProcess.includes("querySelectorAll(\":scope > .stage\")"), "Laboratory map must only project the currently selected batch stages");
 assert.ok(mycologyEntry.includes("20261117-mycology-activity-163"), "Mycology must load the activity timeline runtime");
 
-const editorial = fs.readFileSync("batch-tracker/styles/editorial-harmonization.css", "utf8");
 for (const [name, page] of entryPages) {
-  assert.ok(page.includes("editorial-harmonization.css?v=20261201-tablet-targets-250"), name + " must load the current shared BA Labs editorial finishing layer");
+  assert.ok(page.includes("editorial-harmonization.css?v=20261202-opaque-surfaces-1"), name + " must load the current shared BA Labs editorial finishing layer");
 }
 assert.ok(editorial.includes("#statisticsCard .statistics-filters") && editorial.includes("#statisticsCard .statistics-table") && editorial.includes("min-width:620px"), "Analytics filters and raw-data table must form a responsive scientific console");
 assert.ok(editorial.includes("#measurementCard .measurement-entry") && editorial.includes("#batchCard #batchEventList .batch-event-item"), "Measurement, observation and batch histories must use compact scientific record rows");
