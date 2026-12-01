@@ -406,3 +406,125 @@ html body[data-domain] .workspace-page-brand {
     padding:5px 8px !important;
   }
 }
+
+
+/* View-specific composition: records stay in the main surface; secondary controls
+   and inspection material occupy a distinct, scroll-contained rail. */
+html body[data-domain] .workspace-page-content > .workspace-view-composed {
+  display:grid !important;
+  grid-template-columns:minmax(0,1.18fr) minmax(270px,.82fr) !important;
+  align-items:start !important;
+  gap:16px !important;
+}
+html body[data-domain] .workspace-view-composed > .section-kicker,
+html body[data-domain] .workspace-view-composed > .entry-intro,
+html body[data-domain] .workspace-view-composed > h2,
+html body[data-domain] .workspace-view-composed > .muted {
+  grid-column:1 / -1 !important;
+}
+html body[data-domain] .workspace-view-main {
+  display:grid !important;
+  align-content:start !important;
+  gap:14px !important;
+  min-width:0 !important;
+  grid-column:1 !important;
+}
+html body[data-domain] .workspace-view-inspector {
+  display:grid !important;
+  align-content:start !important;
+  gap:12px !important;
+  min-width:0 !important;
+  grid-column:2 !important;
+  padding:14px !important;
+  border:1px solid rgba(169,192,179,.16) !important;
+  border-radius:11px !important;
+  background:linear-gradient(155deg,rgba(255,255,255,.035),rgba(8,16,15,.2)) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035) !important;
+}
+html body[data-domain] .workspace-view-inspector > .culture-catalog {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  gap:12px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+html body[data-domain] .workspace-view-inspector .culture-catalog-heading,
+html body[data-domain] .workspace-view-inspector .culture-catalog-filters,
+html body[data-domain] .workspace-view-inspector .culture-catalog-list,
+html body[data-domain] .workspace-view-inspector .culture-detail {
+  grid-column:1 !important;
+  min-width:0 !important;
+}
+html body[data-domain] #batchCard .workspace-view-inspector > h3 {
+  margin:0 !important;
+  color:var(--workspace-accent) !important;
+  font:800 10px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+  letter-spacing:.13em !important;
+  text-transform:uppercase !important;
+}
+html body[data-domain] #batchCard .workspace-view-inspector #batchList {
+  max-height:420px !important;
+  overflow:auto !important;
+  overscroll-behavior:contain !important;
+}
+html body[data-domain] #batchCard .workspace-view-inspector .batch-compare-panel {
+  margin:0 !important;
+  padding:12px !important;
+}
+html body[data-domain] #measurementCard .workspace-view-inspector #balJsonImportPanel {
+  margin:0 !important;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+}
+html body[data-domain] #measurementCard .workspace-view-inspector .measurement-history-heading {
+  margin-top:8px !important;
+}
+html body[data-domain] #statisticsCard .workspace-view-inspector .statistics-filters {
+  display:grid !important;
+  grid-template-columns:minmax(0,1fr) !important;
+  gap:10px !important;
+}
+html body[data-domain] #statisticsCard .workspace-view-inspector .statistics-summary {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:8px !important;
+}
+html body[data-domain] #statisticsCard .workspace-view-main .statistics-chart {
+  min-height:320px !important;
+}
+@media(max-width:980px) {
+  html body[data-domain] .workspace-page-content > .workspace-view-composed {
+    grid-template-columns:minmax(0,1fr) minmax(230px,.78fr) !important;
+    gap:12px !important;
+  }
+  html body[data-domain] .workspace-view-inspector {
+    padding:11px !important;
+  }
+}
+@media(max-width:760px) {
+  html body[data-domain] .workspace-page-content > .workspace-view-composed {
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:14px !important;
+  }
+  html body[data-domain] .workspace-view-main,
+  html body[data-domain] .workspace-view-inspector {
+    grid-column:1 !important;
+  }
+  html body[data-domain] .workspace-view-inspector {
+    padding:12px !important;
+    max-height:none !important;
+    overflow:visible !important;
+  }
+  html body[data-domain] #batchCard .workspace-view-inspector #batchList {
+    max-height:320px !important;
+  }
+  html body[data-domain] #statisticsCard .workspace-view-main .statistics-chart {
+    min-height:250px !important;
+  }
+}
