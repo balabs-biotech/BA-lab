@@ -532,3 +532,34 @@ html body[data-domain] #statisticsCard .workspace-view-main .statistics-chart {
     min-height:250px !important;
   }
 }
+
+
+/* Native adaptation of Vengeance UI's spotlight navigation interaction. */
+@media(hover:hover) and (pointer:fine) {
+  html body[data-domain] .section-nav a {
+    position:relative !important;
+    isolation:isolate !important;
+    overflow:hidden !important;
+  }
+  html body[data-domain] .section-nav a::before {
+    content:"" !important;
+    position:absolute !important;
+    inset:0 !important;
+    z-index:0 !important;
+    opacity:0 !important;
+    pointer-events:none !important;
+    background:radial-gradient(circle 90px at var(--nav-spotlight-x,50%) var(--nav-spotlight-y,50%),color-mix(in srgb,var(--workspace-accent) 17%,transparent),transparent 74%) !important;
+    transition:opacity 150ms ease !important;
+  }
+  html body[data-domain] .section-nav a:hover::before,
+  html body[data-domain] .section-nav a:focus-visible::before {
+    opacity:1 !important;
+  }
+  html body[data-domain] .section-nav a > span {
+    position:relative !important;
+    z-index:1 !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain] .section-nav a::before { transition:none !important; }
+}
