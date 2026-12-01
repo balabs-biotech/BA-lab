@@ -227,11 +227,13 @@
     if (index >= 0) showPage(index, { updateHash:false, scroll:false });
   });
 
-  // Swipe horizontally to change page; vertical gestures remain native scrolling.
+  // Touch swipes are accepted only on the page header/footer, so vertical
+  // document scrolling and all form/chart gestures remain native.
   let touchStart = null;
   pageRoot.addEventListener("pointerdown", event => {
     if (event.pointerType !== "touch" && event.pointerType !== "pen") return;
-    if (event.target.closest("input,textarea,select,button,a,[contenteditable=true],.statistics-chart,.culture-lineage")) return;
+    if (!event.target.closest(".workspace-page-hero,.workspace-page-controls")) return;
+    if (event.target.closest("button,a,input,textarea,select,[contenteditable=true]")) return;
     touchStart = { x:event.clientX, y:event.clientY, id:event.pointerId };
   }, { passive:true });
   pageRoot.addEventListener("pointerup", event => {
@@ -239,9 +241,17 @@
     const dx = event.clientX - touchStart.x;
     const dy = event.clientY - touchStart.y;
     touchStart = null;
-    if (Math.abs(dx) < 64 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-    const rtl = getComputedStyle(pageRoot).direction === "rtl";
-    showPage(activeIndex + ((dx < 0) !== rtl ? 1 : -1));
+    if (Math.max(Math.abs(dx),Math.abs(dy)) < 64) return;
+    let direction;
+    if (Math.abs(dx) > Math.abs(dy) * 1.25) {
+      const rtl = getComputedStyle(pageRoot).direction === "rtl";
+      direction = (dx < 0) !== rtl ? "right" : "left";
+    } else if (Math.abs(dy) > Math.abs(dx) * 1.25) {
+      direction = dy < 0 ? "down" : "up";
+    } else return;
+    const targetId = spatialNeighbors[pageDefinitions[activeIndex].id]?.[direction];
+    const next = pageDefinitions.findIndex(def => def.id === targetId);
+    if (next >= 0) showPage(next, { direction, scroll:false });
   }, { passive:true });
   pageRoot.addEventListener("pointercancel", () => { touchStart = null; }, { passive:true });
 
@@ -249,10 +259,13 @@
     if (!isAuthenticated() || !(event.target instanceof Element)) return;
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target.closest("input,textarea,select,[contenteditable=true],button,a")) return;
-    if (!["ArrowLeft","ArrowRight"].includes(event.key)) return;
-    const rtl = getComputedStyle(pageRoot).direction === "rtl";
+    const direction = { ArrowUp:"up", ArrowDown:"down", ArrowLeft:"left", ArrowRight:"right" }[event.key];
+    if (!direction) return;
+    const targetId = spatialNeighbors[pageDefinitions[activeIndex].id]?.[direction];
+    const next = pageDefinitions.findIndex(def => def.id === targetId);
+    if (next < 0) return;
     event.preventDefault();
-    showPage(activeIndex + ((event.key === "ArrowRight") !== rtl ? 1 : -1), { scroll:false });
+    showPage(next, { direction, keyboard:true, scroll:false });
   });
 
   const reveal = () => {
