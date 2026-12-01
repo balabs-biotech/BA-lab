@@ -192,6 +192,7 @@ html body[data-domain] .workspace-pages {
 
 
 /* CultureOps spatial command pad — directional neighbours, not a linear carousel. */
+html body[data-domain] .workspace-page-hero { touch-action:none !important; }
 html body[data-domain] .workspace-spatial-controls {
   display:flex !important;
   align-items:center !important;
