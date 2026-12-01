@@ -517,19 +517,22 @@ try {
         nav.hidden = false;
         const links = [...nav.querySelectorAll("a")].filter(link => !link.hidden);
         if (links.length < 2) return { ltr: false, rtl: false };
+        links[0].click();
         links[0].focus();
         links[0].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-        const ltr = document.activeElement === links[1];
+        const ltr = document.querySelector("#workspacePages")?.dataset.activePage === "cultures" &&
+          document.activeElement === links[1];
         document.documentElement.dir = "rtl";
         links[1].focus();
         links[1].dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-        const rtl = document.activeElement === links[0];
+        const rtl = document.querySelector("#workspacePages")?.dataset.activePage === "overview" &&
+          document.activeElement === links[0];
         document.documentElement.dir = "ltr";
         nav.hidden = true;
         document.body.classList.remove("workspace-authenticated");
         return { ltr, rtl };
       });
-      if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(`${workspace.slug}/${viewport.name}: keyboard module navigation did not respect LTR/RTL direction (${JSON.stringify(keyboardNavigation)})`);
+      if (!keyboardNavigation.ltr || !keyboardNavigation.rtl) failures.push(workspace.slug + "/" + viewport.name + ": keyboard module navigation did not activate the adjacent page in LTR/RTL direction (" + JSON.stringify(keyboardNavigation) + ");
       if (metrics.authEmailPrefilled) failures.push(`${workspace.slug}/${viewport.name}: login email is hard-coded in the interface`);
       const compactHero = await page.evaluate(() => {
         const hero = document.querySelector(".app-hero");
