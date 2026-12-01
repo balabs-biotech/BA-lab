@@ -3156,3 +3156,10 @@ html body[data-domain].workspace-authenticated .app-hero .ba-sector-svg {
    font-size:16px !important;
  }
 }
+/* PASS 243 — tablet touch targets across composed authenticated views */
+@media (min-width:641px) and (max-width:900px) {
+ html body[data-domain].workspace-authenticated .workspace-page-content :is(input,select,textarea) {
+   min-height:44px !important;
+   font-size:16px !important;
+ }
+}
