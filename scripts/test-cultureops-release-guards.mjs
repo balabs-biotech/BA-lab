@@ -17,44 +17,44 @@ for (const [path, domain] of [
 ]) {
   const html = read(path);
   assert.match(html, new RegExp('data-domain="' + domain + '"'));
-  assert.match(html, /workspace-entry\.js\?v=20261130-editorial-pass-4/);
+  assert.match(html, /workspace-entry\\.js\\?v=20261130-editorial-pass-4/);
 }
 
-assert.match(entry, /workspace\.html\?v=20261130-cultureops-release-1/);
-assert.match(entry, /workspace-pages\.js\?v=20261130-editorial-pass-4/);
+assert.match(entry, /workspace\\.html\\?v=20261130-cultureops-release-1/);
+assert.match(entry, /workspace-pages\\.js\\?v=20261201-app-transitions-1/);
 assert.match(pages, /pageDefinitions/);
-assert.match(pages, /new URL\(`\.\.\/\.\.\/ecosystem\/assets\//, "chapter hero covers must resolve from the repository base path");
+assert.match(pages, /new URL\\(`\\.\\.\\/\\.\\.\\/ecosystem\\/assets\\//, "chapter hero covers must resolve from the repository base path");
 assert.match(pages, /pointerup/);
 assert.match(pages, /ArrowLeft/);
 assert.match(pages, /workspace-authenticated/);
 assert.match(pageStyles, /workspace-page-hero/);
-assert.match(pageStyles, /body\[data-domain\]\.workspace-authenticated #authCard/);
-assert.match(pageStyles, /body\[data-domain\]:not\(\.workspace-authenticated\) \.workspace-pages/);
-assert.match(pageStyles, /body\[data-domain\]:not\(\.workspace-authenticated\) \.section-nav/);
-assert.match(pageStyles, /body\[data-domain\]:not\(\.workspace-authenticated\) #resultCard/);
+assert.match(pageStyles, /body\\[data-domain\\]\\.workspace-authenticated #authCard/);
+assert.match(pageStyles, /body\\[data-domain\\]:not\\(\\.workspace-authenticated\\) \\.workspace-pages/);
+assert.match(pageStyles, /body\\[data-domain\\]:not\\(\\.workspace-authenticated\\) \\.section-nav/);
+assert.match(pageStyles, /body\\[data-domain\\]:not\\(\\.workspace-authenticated\\) #resultCard/);
 assert.match(pageStyles, /prefers-reduced-motion:reduce/);
-assert.match(entry, /tracker\.js\?v=20261130-cultureops-domain-scope-3/);
-assert.match(entry, /bal-json-import\.js\?v=20261130-domain-admin-panel-2/);
-assert.match(entry, /void optional\("\.\.\/workspace-visuals\.js/);
-assert.match(entry, /void optional\("\.\.\/workspace-interactions\.js/);
+assert.match(entry, /tracker\\.js\\?v=20261130-cultureops-domain-scope-3/);
+assert.match(entry, /bal-json-import\\.js\\?v=20261130-domain-admin-panel-2/);
+assert.match(entry, /void optional\\("\\.\\.\\/workspace-visuals\\.js/);
+assert.match(entry, /void optional\\("\\.\\.\\/workspace-interactions\\.js/);
 
 const strainStart = tracker.indexOf("async function loadStrainOptions()");
 const strainEnd = tracker.indexOf("/* ============================================================", strainStart);
 assert.ok(strainStart >= 0 && strainEnd > strainStart, "strain loader must remain identifiable");
 const strainLoader = tracker.slice(strainStart, strainEnd);
-assert.match(strainLoader, /!\["mycology", "laboratory"\]\.includes\(activeDomain\)/);
+assert.match(strainLoader, /!\\["mycology", "laboratory"\\]\\.includes\\(activeDomain\\)/);
 assert.match(strainLoader, /biological_domain/);
 assert.match(strainLoader, /activeDomain/);
 
-const createStart = tracker.indexOf('supabaseClient.rpc(\n        "create_culture_with_generation"');
+const createStart = tracker.indexOf('supabaseClient.rpc(\\n        "create_culture_with_generation"');
 const createEnd = tracker.indexOf("if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;", createStart);
 assert.ok(createStart >= 0 && createEnd > createStart, "culture creation RPC must remain guarded");
 const createPayload = tracker.slice(createStart, createEnd);
 assert.match(createPayload, /p_metadata:/);
-assert.doesNotMatch(createPayload, /domain:\s*document\.body\.dataset\.domain/,
+assert.doesNotMatch(createPayload, /domain:\\s*document\\.body\\.dataset\\.domain/,
   "biological domain must not be client-selected");
 
-assert.match(tracker, /getAuthenticatedDomainAdminRole\(expectedOrganizationId\)/);
+assert.match(tracker, /getAuthenticatedDomainAdminRole\\(expectedOrganizationId\\)/);
 assert.match(tracker, /organization_members/);
 assert.match(tracker, /BA_LABS_GET_DOMAIN_ADMIN_CONTEXT/);
 assert.match(tracker, /BA_LABS_CLASSIFY_LEGACY_DOMAIN/);
@@ -66,11 +66,11 @@ assert.match(importer, /targetExists/);
 assert.match(importer, /setupLegacyDomainAdmin/);
 assert.match(workspace, /legacyDomainAdminPanel/);
 assert.match(workspace, /Copier le schéma JSON Schema/);
-assert.match(editorial, /html body\[data-domain="mycology"\] #measurementCard > \.section-kicker[\s\S]*?#D69A78/);
+assert.match(editorial, /html body\\[data-domain="mycology"\\] #measurementCard > \\.section-kicker[\\s\\S]*?#D69A78/);
 
-assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261130-auth-gate-2/);
-for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261130-auth-gate-2/);
+assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\\.css\\?v=20261130-auth-gate-2/);
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\\.css\\?v=20261130-auth-gate-2/);
 
-for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /editorial-harmonization\.css\?v=20261130-mobile-bottom-nav-223/);
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /editorial-harmonization\\.css\\?v=20261130-mobile-bottom-nav-223/);
 
 console.log("✓ CultureOps release guards: shared bootstrap, server-derived domain, tenant-filtered catalogue, BAL-JSON and Mycology contrast");
