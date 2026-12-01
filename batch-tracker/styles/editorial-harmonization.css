@@ -991,3 +991,303 @@ html body[data-domain].workspace-authenticated .workspace-page-content #batchCar
     max-width:100% !important;
   }
 }
+
+
+/* PASS 229 — structured data-entry surfaces.
+   Presentation only: preserve existing controls, validation and submit handlers. */
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel {
+  position:relative !important;
+  overflow:hidden !important;
+  padding:clamp(16px,2.2vw,25px) !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 27%,rgba(164,187,171,.12)) !important;
+  border-radius:12px !important;
+  background:
+    radial-gradient(ellipse at 100% 0,color-mix(in srgb,var(--workspace-accent) 12%,transparent),transparent 43%),
+    linear-gradient(150deg,#1d2d27,#111d1a 72%) !important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 12px 30px rgba(0,0,0,.12) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading {
+  display:flex !important;
+  align-items:flex-start !important;
+  justify-content:space-between !important;
+  gap:16px !important;
+  margin-bottom:19px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading h3 {
+  margin:6px 0 !important;
+  color:#edf2ec !important;
+  font-size:clamp(18px,2vw,23px) !important;
+  letter-spacing:-.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading p {
+  max-width:600px !important;
+  margin:0 !important;
+  color:#9eafa4 !important;
+  font-size:11px !important;
+  line-height:1.6 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-required-note {
+  flex:0 0 auto !important;
+  padding:6px 9px !important;
+  border:1px solid rgba(221,173,117,.24) !important;
+  border-radius:6px !important;
+  color:#c9b89f !important;
+  font-size:9px !important;
+  letter-spacing:.035em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel > .grid,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm.grid {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:13px !important;
+  margin:0 0 13px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel > .grid > div,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm > div {
+  min-width:0 !important;
+  padding:11px 12px !important;
+  border:1px solid rgba(164,187,171,.11) !important;
+  border-radius:8px !important;
+  background:rgba(7,16,14,.34) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel label,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm label,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard label {
+  display:block !important;
+  margin-bottom:7px !important;
+  color:#b8c8bd !important;
+  font-size:10px !important;
+  font-weight:700 !important;
+  letter-spacing:.025em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel input,
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel select,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm input,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm select,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard input,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard select,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form input,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form select,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form textarea {
+  box-sizing:border-box !important;
+  width:100% !important;
+  min-width:0 !important;
+  min-height:41px !important;
+  padding:9px 11px !important;
+  border:1px solid rgba(158,184,165,.2) !important;
+  border-radius:7px !important;
+  background:rgba(5,13,11,.72) !important;
+  color:#e5ede6 !important;
+  font-size:11px !important;
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.16) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard textarea:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form input:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form select:focus,
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form textarea:focus {
+  border-color:color-mix(in srgb,var(--workspace-accent) 65%,#a4b7a9) !important;
+  outline:2px solid color-mix(in srgb,var(--workspace-accent) 22%,transparent) !important;
+  outline-offset:1px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel .hint,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm small {
+  display:block !important;
+  margin-top:6px !important;
+  color:#84998d !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #createBatchButton,
+html body[data-domain].workspace-authenticated .workspace-page-content #savePlantCultureButton {
+  min-height:44px !important;
+  padding:11px 18px !important;
+  border-radius:7px !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+  letter-spacing:.02em !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-panel {
+  margin:20px 0 !important;
+  padding:16px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:10px !important;
+  background:linear-gradient(145deg,rgba(29,44,38,.7),rgba(10,18,16,.66)) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-panel > h4 {
+  margin:0 0 6px !important;
+  color:#e6eee7 !important;
+  font-size:14px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-panel > p {
+  max-width:760px !important;
+  color:#98aa9e !important;
+  font-size:10px !important;
+  line-height:1.55 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:12px !important;
+  margin-top:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form > div {
+  min-width:0 !important;
+  padding:10px !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:7px !important;
+  background:rgba(5,13,11,.28) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form .bio-operation-wide {
+  grid-column:1 / -1 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form small {
+  display:block !important;
+  margin-top:6px !important;
+  color:#82978b !important;
+  font-size:9px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm textarea,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard textarea {
+  min-height:84px !important;
+  resize:vertical !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form #saveBioOperation,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard #saveMeasurementButton {
+  min-height:44px !important;
+  padding:10px 17px !important;
+  border-radius:7px !important;
+  font-size:11px !important;
+  font-weight:750 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture {
+  margin:18px 0 !important;
+  padding:15px !important;
+  border:1px solid rgba(164,187,171,.15) !important;
+  border-radius:10px !important;
+  background:
+    radial-gradient(ellipse at 100% 0,rgba(127,169,139,.1),transparent 48%),
+    rgba(9,18,16,.58) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-heading h3 {
+  margin:4px 0 !important;
+  color:#e7eee8 !important;
+  font-size:15px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-heading p,
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tip {
+  color:#91a49a !important;
+  font-size:10px !important;
+  line-height:1.5 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-grid {
+  display:grid !important;
+  grid-template-columns:repeat(4,minmax(0,1fr)) !important;
+  gap:8px !important;
+  margin-top:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile {
+  display:flex !important;
+  align-items:center !important;
+  gap:9px !important;
+  min-width:0 !important;
+  min-height:60px !important;
+  padding:9px 10px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:8px !important;
+  background:rgba(22,36,30,.72) !important;
+  text-align:start !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-icon {
+  display:grid !important;
+  place-items:center !important;
+  flex:0 0 31px !important;
+  width:31px !important;
+  height:31px !important;
+  border:1px solid color-mix(in srgb,var(--workspace-accent) 35%,transparent) !important;
+  border-radius:7px !important;
+  color:#d4e2d7 !important;
+  font:750 10px/1 ui-monospace,SFMono-Regular,Menlo,monospace !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile strong {
+  display:block !important;
+  color:#e2ebe3 !important;
+  font-size:10px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile small {
+  display:block !important;
+  margin-top:3px !important;
+  color:#8fa196 !important;
+  font-size:9px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-tile:focus-visible {
+  outline:2px solid var(--workspace-accent) !important;
+  outline-offset:2px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > .grid {
+  display:grid !important;
+  grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  gap:12px !important;
+  margin:12px 0 !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > .grid > div {
+  min-width:0 !important;
+  padding:11px !important;
+  border:1px solid rgba(164,187,171,.1) !important;
+  border-radius:8px !important;
+  background:rgba(7,16,14,.3) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > label {
+  margin-top:12px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > #measurementMethod,
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > #measurementNote {
+  margin-bottom:8px !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .observation-details {
+  margin-top:17px !important;
+  padding:13px !important;
+  border:1px solid rgba(164,187,171,.14) !important;
+  border-radius:9px !important;
+  background:rgba(7,16,14,.32) !important;
+}
+html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard .observation-details > summary {
+  color:#d5e1d7 !important;
+  font-size:11px !important;
+  font-weight:700 !important;
+  cursor:pointer !important;
+}
+@media(max-width:760px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-heading {
+    flex-direction:column !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .batch-required-note {
+    align-self:flex-start !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-grid {
+    grid-template-columns:repeat(2,minmax(0,1fr)) !important;
+  }
+}
+@media(max-width:520px) {
+  html body[data-domain].workspace-authenticated .workspace-page-content .batch-create-panel > .grid,
+  html body[data-domain].workspace-authenticated .workspace-page-content #plantCultureForm.grid,
+  html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form,
+  html body[data-domain].workspace-authenticated .workspace-page-content #measurementCard > .grid {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .bio-operation-form .bio-operation-wide {
+    grid-column:auto !important;
+  }
+  html body[data-domain].workspace-authenticated .workspace-page-content .quick-capture-grid {
+    grid-template-columns:minmax(0,1fr) !important;
+  }
+}
