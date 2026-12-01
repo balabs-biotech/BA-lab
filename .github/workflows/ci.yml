@@ -454,7 +454,11 @@ jobs:
           echo "BAL-JSON Edge Function did not become ready" >&2
           exit 1
       - name: Install isolated E2E test dependencies
-        run: npm install --no-save --no-package-lock @supabase/supabase-js@2.118.0 pg@8.16.3
+        run: npm install --no-save --no-package-lock @supabase/supabase-js@2.118.0 pg@8.16.3 playwright
+      - name: Install Chromium for authenticated UI E2E
+        run: npx playwright install --with-deps chromium
+      - name: Test real local Supabase login and CultureOps UI lockdown
+        run: node scripts/test-cultureops-login-browser-e2e.mjs
       - name: Test authenticated import, authorization, and idempotency
         run: node scripts/test-bal-json-authenticated-e2e.mjs
       - name: Stop disposable local Supabase stack
