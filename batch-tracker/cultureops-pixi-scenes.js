@@ -14,8 +14,8 @@
   const compact = window.matchMedia?.("(max-width: 640px)")?.matches;
   const saveData = navigator.connection?.saveData === true;
   const palette = {
-    mycology: { main: 0xc98259, soft: 0xd9a17d, faint: 0x9b9a8f },
-    agronomy: { main: 0xb4f477, soft: 0x91c86d, faint: 0xb9d99b },
+    mycology: { main: 0xbe7658, soft: 0xd69a78, faint: 0x9b9a8f },
+    agronomy: { main: 0xb5d38b, soft: 0xc6df9c, faint: 0x91b77e },
     laboratory: { main: 0x78b8e8, soft: 0xa8d4eb, faint: 0x7399ad }
   }[domain];
 
