@@ -30,7 +30,7 @@ assert.match(pages, /ArrowDown/);
 assert.match(pages, /workspace-page-controls/);
 assert.match(pageStyles, /workspace-direction-pad/);
 assert.match(pageStyles, /cultureops-enter-x/);
-assert.ok(pages.includes('new URL(`../../ecosystem/assets/'), "chapter hero covers must resolve from the repository base path");
+assert.ok(pages.includes("new URL(def.cover, document.baseURI)") && pages.includes("../../ecosystem/assets/cultureops-lab-cultures.jpg"), "sector-specific chapter hero photographs must resolve from the repository base path");
 assert.match(pages, /pointerup/);
 assert.match(pages, /ArrowLeft/);
 assert.match(pages, /workspace-authenticated/);

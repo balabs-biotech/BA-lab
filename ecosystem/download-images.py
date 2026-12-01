@@ -24,7 +24,13 @@ def audit_references(site, entries):
         raise SystemExit("Image manifest contains duplicate IDs, filenames or source URLs.")
     pattern = re.compile(r"(?:[.]/assets/|/assets/)([A-Za-z0-9._-]+[.](?:jpg|jpeg|png|webp|svg))", re.I)
     referenced = set()
-    for source in site.rglob("*"):
+    sources = list(site.rglob("*"))
+    # CultureOps page heroes are stored in the shared public asset directory,
+    # but their explicit per-sector assignments live outside /ecosystem.
+    workspace_pages = site.parent / "batch-tracker" / "workspace-pages.js"
+    if workspace_pages.is_file():
+        sources.append(workspace_pages)
+    for source in sources:
         if source.is_file() and source.suffix.lower() in {".html", ".css", ".js"}:
             try:
                 referenced.update(pattern.findall(source.read_text(encoding="utf-8")))

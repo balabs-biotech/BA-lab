@@ -50,12 +50,37 @@
     cards.plants.setAttribute("aria-hidden", "true");
   }
 
+  // Every page/sector gets its own documentary photograph; no hero asset is shared.
+  const heroCovers = {
+    mycology: {
+      overview:"../../ecosystem/assets/cultureops-myco-overview.jpg",
+      cultures:"../../ecosystem/assets/cultureops-myco-cultures.jpg",
+      production:"../../ecosystem/assets/cultureops-myco-production.jpg",
+      observations:"../../ecosystem/assets/cultureops-myco-observations.jpg",
+      analytics:"../../ecosystem/assets/cultureops-myco-analytics.jpg"
+    },
+    agronomy: {
+      overview:"../../ecosystem/assets/cultureops-greentech-overview.jpg",
+      cultures:"../../ecosystem/assets/cultureops-greentech-cultures.jpg",
+      production:"../../ecosystem/assets/cultureops-greentech-production.jpg",
+      observations:"../../ecosystem/assets/cultureops-greentech-observations.jpg",
+      analytics:"../../ecosystem/assets/cultureops-greentech-analytics.jpg"
+    },
+    laboratory: {
+      overview:"../../ecosystem/assets/cultureops-lab-overview.jpg",
+      cultures:"../../ecosystem/assets/cultureops-lab-cultures.jpg",
+      production:"../../ecosystem/assets/cultureops-lab-production.jpg",
+      observations:"../../ecosystem/assets/cultureops-lab-observations.jpg",
+      analytics:"../../ecosystem/assets/cultureops-lab-analytics.jpg"
+    }
+  };
+  const sectorCovers = heroCovers[domain] || heroCovers.laboratory;
   const pageDefinitions = [
-    { id:"overview", title:"Vue générale", eyebrow:"01 / PILOTAGE", description:"L’essentiel de votre activité biologique, au même endroit.", cover:"chapter-network.jpg", nodes:["overview"] },
-    { id:"cultures", title:"Cultures", eyebrow:"02 / CULTURES", description:domain === "mycology" ? "Souches fongiques, générations et filiation biologique." : domain === "agronomy" ? "Cultures végétales, variétés, substrats et conditions de serre." : "Cultures de laboratoire, matières biologiques et protocoles expérimentaux.", cover:domain === "mycology" ? "universe-myco.jpg" : domain === "agronomy" ? "universe-bio.jpg" : "universe-lab.svg", nodes:domain === "agronomy" ? ["cultures","plants"] : ["cultures"] },
-    { id:"production", title:"Production & lots", eyebrow:"03 / PRODUCTION", description:"Suivez les étapes, les mouvements, les quantités et la qualité.", cover:"catalogue-liquid-batch.jpg", nodes:["production"] },
-    { id:"observations", title:"Observations", eyebrow:"04 / MESURES", description:"Consignez les mesures, les observations et leur historique.", cover:domain === "mycology" ? "home-colony.jpg" : domain === "agronomy" ? "editorial-soil.jpg" : "editorial-penicillium.png", nodes:["observations"] },
-    { id:"analytics", title:"Analyses & statistiques", eyebrow:"05 / ANALYSE", description:"Prenez du recul sur vos données et vos indicateurs.", cover:"chapter-about-method.jpg", nodes:["analytics"] }
+    { id:"overview", title:"Vue générale", eyebrow:"01 / PILOTAGE", description:"L’essentiel de votre activité biologique, au même endroit.", cover:sectorCovers.overview, nodes:["overview"] },
+    { id:"cultures", title:"Cultures", eyebrow:"02 / CULTURES", description:domain === "mycology" ? "Souches fongiques, générations et filiation biologique." : domain === "agronomy" ? "Cultures végétales, variétés, substrats et conditions de serre." : "Cultures de laboratoire, matières biologiques et protocoles expérimentaux.", cover:sectorCovers.cultures, nodes:domain === "agronomy" ? ["cultures","plants"] : ["cultures"] },
+    { id:"production", title:"Production & lots", eyebrow:"03 / PRODUCTION", description:"Suivez les étapes, les mouvements, les quantités et la qualité.", cover:sectorCovers.production, nodes:["production"] },
+    { id:"observations", title:"Observations", eyebrow:"04 / MESURES", description:"Consignez les mesures, les observations et leur historique.", cover:sectorCovers.observations, nodes:["observations"] },
+    { id:"analytics", title:"Analyses & statistiques", eyebrow:"05 / ANALYSE", description:"Prenez du recul sur vos données et vos indicateurs.", cover:sectorCovers.analytics, nodes:["analytics"] }
   ];
   // Spatial map: Production is the operational hub; the other four views are
   // explicit neighbouring spaces. No page target or underlying data node changes.
@@ -113,7 +138,7 @@
     const hero = document.createElement("header");
     hero.className = "workspace-page-hero";
     hero.dataset.page = def.id;
-    const coverUrl = new URL(`../../ecosystem/assets/${def.cover}`, document.baseURI).href;
+    const coverUrl = new URL(def.cover, document.baseURI).href;
     hero.style.setProperty("--workspace-page-cover", `url("${coverUrl}")`);
     hero.innerHTML = `<div class="workspace-page-hero-copy"><span class="workspace-page-eyebrow">${def.eyebrow}</span><h2>${def.title}</h2><p>${def.description}</p></div>${makeBrandMark()}<span class="workspace-page-index">${String(pageDefinitions.indexOf(def)+1).padStart(2,"0")} <i>/ 05</i></span>`;
     const content = document.createElement("div");

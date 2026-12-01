@@ -108,5 +108,90 @@
     "id": "catalogue-water-agar",
     "file": "catalogue-water-agar.jpg",
     "url": "https://commons.wikimedia.org/wiki/Special:FilePath/White_mycelium_growing_on_agar.jpg"
+  },
+  {
+    "id": "cultureops-myco-overview",
+    "file": "cultureops-myco-overview.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Mushroom_cultivation.jpg"
+  },
+  {
+    "id": "cultureops-myco-cultures",
+    "file": "cultureops-myco-cultures.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Fungus_petri_dish.jpg"
+  },
+  {
+    "id": "cultureops-myco-production",
+    "file": "cultureops-myco-production.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Coffee_substrate_bags.jpg"
+  },
+  {
+    "id": "cultureops-myco-observations",
+    "file": "cultureops-myco-observations.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Fungal_mycelium.jpg"
+  },
+  {
+    "id": "cultureops-myco-analytics",
+    "file": "cultureops-myco-analytics.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Mycelium.JPG"
+  },
+  {
+    "id": "cultureops-greentech-overview",
+    "file": "cultureops-greentech-overview.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Seedlings_in_Green_House.jpg"
+  },
+  {
+    "id": "cultureops-greentech-cultures",
+    "file": "cultureops-greentech-cultures.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Hydroponic_Greenhouse_in_Armenia.jpg"
+  },
+  {
+    "id": "cultureops-greentech-production",
+    "file": "cultureops-greentech-production.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Hydro_system.jpg"
+  },
+  {
+    "id": "cultureops-greentech-observations",
+    "file": "cultureops-greentech-observations.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/CSIRO_ScienceImage_2062_The_Plant_Pathology_Laboratory.jpg"
+  },
+  {
+    "id": "cultureops-greentech-analytics",
+    "file": "cultureops-greentech-analytics.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Hydroponic_onions,_NASA_--_17_June_2004.jpg"
+  },
+  {
+    "id": "cultureops-lab-overview",
+    "file": "cultureops-lab-overview.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Laboratory_pipettes.jpg"
+  },
+  {
+    "id": "cultureops-lab-cultures",
+    "file": "cultureops-lab-cultures.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Fungus_in_glass_dish2.jpg"
+  },
+  {
+    "id": "cultureops-lab-production",
+    "file": "cultureops-lab-production.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Shakeflask.JPG"
+  },
+  {
+    "id": "cultureops-lab-observations",
+    "file": "cultureops-lab-observations.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Fungal_hyphae_in_LPCB_preparation_of_culture_microscopic_examination.jpg"
+  },
+  {
+    "id": "cultureops-lab-analytics",
+    "file": "cultureops-lab-analytics.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Laboratory_experiments.jpg"
+  },
+  {
+    "id": "site-lab-universe-card",
+    "file": "site-lab-universe-card.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Petri%20dish.jpg"
+  },
+  {
+    "id": "site-lab-universe-chapter",
+    "file": "site-lab-universe-chapter.jpg",
+    "url": "https://commons.wikimedia.org/wiki/Special:FilePath/Plates_and_tubes_in_a_microbiology%27s_lab.jpg"
   }
 ]
