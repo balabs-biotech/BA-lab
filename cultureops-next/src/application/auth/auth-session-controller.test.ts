@@ -212,3 +212,24 @@ test("repeated start calls do not add duplicate Supabase listeners", () => {
 
   assert.equal(h.unsubscribeCount, 1);
 });
+
+
+test("does not call organization bootstrap when sign-out occurs during identity verification", async () => {
+  const verification = deferred<AuthUser | null>();
+  let claimCalls = 0;
+  const h = harness({
+    verify: () => verification.promise,
+    claim: async () => {
+      claimCalls += 1;
+      return { ok: true, value: membership };
+    },
+  });
+  h.controller.start();
+  h.emit(signedIn());
+  h.emit(signedOut());
+  verification.resolve(user);
+  await flush();
+
+  assert.equal(claimCalls, 0);
+  assert.deepEqual(h.controller.getState(), { status: "signed_out" });
+});
