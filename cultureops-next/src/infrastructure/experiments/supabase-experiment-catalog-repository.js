@@ -36,8 +36,8 @@ export function createSupabaseExperimentCatalogRepository(supabase) {
       const unitIds = unique(units.map(unit => unit.id));
       const projectIds = unique(experiments.map(experiment => experiment.project_id));
       const [batches, cultures, projects] = await Promise.all([
-        readByIds(supabase, "batches", "id, batch_code", organizationId, "id", batchIds, isCurrent),
-        readByIds(supabase, "cultures", "id, code, experimental_unit_id", organizationId, "experimental_unit_id", unitIds, isCurrent),
+        readByIds(supabase, "batches", "id, batch_code, protocol_version_id", organizationId, "id", batchIds, isCurrent),
+        readByIds(supabase, "cultures", "id, code, experimental_unit_id, protocol_version_id", organizationId, "experimental_unit_id", unitIds, isCurrent),
         readByIds(supabase, "projects", "id, code, name", organizationId, "id", projectIds, isCurrent)
       ]);
       if (!isCurrent()) return [];
