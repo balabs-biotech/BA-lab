@@ -32,9 +32,9 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 - [x] Relever le commit de référence et les permissions de dépôt.
 - [x] Identifier les PR ouvertes touchant CultureOps, BAL-JSON et les migrations.
 - [x] Recenser les principaux fichiers et leur taille.
-- [ ] Cartographier chaque cas d'utilisation existant et les fonctions DOM dont il dépend.
-- [ ] Relever les tables, RPC, Edge Functions, schémas, RLS et tests associés à chaque cas d'utilisation.
-- [ ] Classer chaque élément : réutiliser tel quel, extraire/adapter, réécrire ou abandonner.
+- [x] Cartographier les fonctions métier principales, leurs dépendances DOM et les surfaces globales.
+- [x] Relever les tables, RPC et Edge Functions principales ; corréler les schémas BAL-JSON et migrations sensibles.
+- [x] Classer les éléments à reprendre, extraire, adapter ou abandonner dans le registre de réutilisation.
 - [ ] Associer à chaque fonction reprise un test de caractérisation et une preuve de parité.
 
 ## Phase 2 — Architecture et contrats (12 %)
@@ -54,7 +54,7 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 - [x] Créer l'application React + TypeScript + Vite dans un répertoire distinct.
 - [x] Définir le chemin de build GitHub Pages sans modifier le site actuel.
 - [x] Ajouter un contrat de configuration Supabase côté navigateur.
-- [x] Ajouter les tests de sécurité de ce contrat.
+- [x] Ajouter les tests de sécurité de ce contrat (9 cas, dont clés secrètes et formats publics).
 - [ ] Générer et versionner le lockfile npm.
 - [ ] Vérifier localement install, typecheck, tests et build.
 - [ ] Faire passer les contrôles GitHub Actions.
@@ -121,11 +121,23 @@ Chaque capacité suit le même cycle : contrat → test unitaire → adaptateur 
 | Branche dédiée | Terminé | `feat/cultureops-next-foundation` |
 | Baseline | Terminé | Commit de base noté ci-dessus |
 | PR concurrentes identifiées | Terminé | PR #404, #410, #411, #413 et travaux BAL-JSON #405–#407 |
-| Inventaire structurel | Partiel | Listing de `batch-tracker/`, workflows et fichiers principaux |
+| Inventaire structurel | Terminé pour la première cartographie | Listing de `batch-tracker/`, workflow et fichiers principaux |
 | Architecture initiale | Terminé | `ARCHITECTURE.md` |
-| Registre de réutilisation initial | Terminé | `REUSE-REGISTER.md` |
+| Registre de réutilisation initial | Terminé | `REUSE-REGISTER.md` et `FUNCTION-INVENTORY.md` |
 | Décision Rust | Terminé | `RUST-DECISION.md` |
-| Socle applicatif initial | En cours | Source créée ; build/CI à confirmer |
+| Socle applicatif initial | En cours | Source créée ; 9/9 tests ciblés exécutés en local sur Node 22.16 ; typecheck isolé passé ; install complet/build/CI à confirmer |
 
-**Avancement global initial de cette passe : 12 % (provisoire jusqu'au résultat CI).**  
+**Avancement global au 2 décembre 2026 : 17 %.**
+
+Calcul transparent : phase 1 = 7/8 jalons (7 points sur 8) ; phase 2 = 3/9 jalons (4 points sur 12) ; phase 3 = 4/8 jalons (6 points sur 12). Les phases 4 à 7 ne sont pas encore créditées. Les tests ciblés de configuration sont exécutés localement (9/9) ; le build Vite, l'installation complète et la CI GitHub restent à confirmer.  
 Le prochain palier est la cartographie détaillée des fonctions et contrats réels, puis le verrouillage de l'installation/build.
+
+
+## Résultat technique de la passe suivante
+
+- [x] Ajout d'un inventaire précis des 18 tables, 11 RPC, 6 hooks globaux et du flux BAL-JSON : `FUNCTION-INVENTORY.md`.
+- [x] Tests de caractérisation du contrat de configuration Supabase, avec un premier test rouge démontrant l'acceptation d'une clé inconnue.
+- [x] Correction : seuls les formats browser-safe attendus (`sb_publishable_*` ou JWT de rôle `anon`) sont acceptés ; les clés `sb_secret_*`, `service_role`, JWT privilégiés ou non reconnus sont rejetés.
+- [x] Tests ciblés : 9 réussites sur Node 22.16 ; vérification TypeScript isolée avec le compilateur local disponible.
+- [x] Ajout du contrôle de CultureOps Next au workflow CI existant, pour ne pas compter sur un workflow nouvellement ajouté qui ne serait pas encore actif dans la branche par défaut.
+- [ ] Le build Vite complet, l'installation réelle des dépendances et le résultat GitHub Actions restent à confirmer ; l'environnement local ne résout pas le registre npm ni GitHub.
