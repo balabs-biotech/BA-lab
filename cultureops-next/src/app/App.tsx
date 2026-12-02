@@ -159,6 +159,9 @@ function CultureCatalogPanel({
   );
   const [pageNumber, setPageNumber] = useState(1);
   const pageSize = 20;
+  const stateMatchesOrganization =
+    catalogState.status === "idle" ||
+    catalogState.organizationId === membership.organization.id;
 
   useEffect(() => {
     const unsubscribe = controller.subscribe(setCatalogState);
@@ -180,16 +183,16 @@ function CultureCatalogPanel({
           <div className="culture-catalog__eyebrow">DONNÉES DE L’ORGANISATION</div>
           <h2 id="culture-catalog-title">Cultures</h2>
         </div>
-        {catalogState.status === "ready" ? (
+        {stateMatchesOrganization && catalogState.status === "ready" ? (
           <span className="culture-catalog__count">
             {catalogState.page.items.length}{catalogState.page.hasNextPage ? "+" : ""} dossiers
           </span>
         ) : null}
       </div>
 
-      {catalogState.status === "loading" ? (
+      {!stateMatchesOrganization || catalogState.status === "loading" ? (
         <p className="culture-catalog__message" role="status">Chargement du catalogue…</p>
-      ) : catalogState.status === "error" ? (
+      ) : stateMatchesOrganization && catalogState.status === "error" ? (
         <div className="culture-catalog__message" role="alert">
           <p>
             {catalogState.error === "invalid_organization_context"
@@ -202,7 +205,7 @@ function CultureCatalogPanel({
             Réessayer
           </button>
         </div>
-      ) : catalogState.status === "ready" ? (
+      ) : stateMatchesOrganization && catalogState.status === "ready" ? (
         <>
           {catalogState.page.items.length === 0 ? (
             <p className="culture-catalog__message">Aucune culture enregistrée dans cet espace.</p>
