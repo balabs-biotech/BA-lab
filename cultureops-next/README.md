@@ -49,7 +49,9 @@ The protocol slice introduces immutable, explicitly versioned protocol definitio
 
 The experiment slice adds experiment records pinned to an exact protocol revision, biological experimental units targeting cultures or samples, positive replicate indexes, unique replicate-per-target combinations, unique experiment/unit identifiers, and start/end date validation. The registry rejects missing protocol revisions and unknown biological targets.
 
-The current unit suite contains 74 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation and experiment invariants. Test execution is delegated to the branch's GitHub Actions workflow; authored tests are not considered passing until the workflow reports success.
+Protocol execution is recorded per experimental unit and protocol step with a final status (completed, skipped or blocked), timestamp, optional actor and note. The execution register validates that the experiment exists, the unit belongs to it, and the step exists in the exact protocol revision pinned by that experiment. Outcomes are immutable domain records; later corrections should be represented by explicit audit records rather than silently overwriting history.
+
+The current unit suite contains 81 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation and experiment invariants. Test execution is delegated to the branch's GitHub Actions workflow; authored tests are not considered passing until the workflow reports success.
 
 ## Initial domain slice
 
