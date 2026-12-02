@@ -29,6 +29,16 @@ Champs du snapshot consommés :
 - Les réponses du passeport sont demandées avec `Cache-Control: no-store`.
 - La page est servie avec CSP, `X-Content-Type-Options`, `Referrer-Policy` et protection contre l'intégration en iframe.
 
+## Mode de fonctionnement
+
+La vérification publique par QR est volontairement **online-first** :
+- chaque scan interroge la fonction Edge `public-passport` pour vérifier l'état publié actuel ;
+- aucune copie locale, file IndexedDB, synchronisation hors ligne ou service worker n'est utilisé ;
+- si la connexion est indisponible, la page indique que la vérification ne peut pas être effectuée et demande de réessayer ;
+- l'administration reste un outil interne authentifié, distinct de la page publique.
+
+La résilience hors ligne appartient à CultureOps, qui sert à saisir et suivre le travail scientifique. Le Passeport Produit sert à vérifier une version publiée et doit éviter de présenter une information locale potentiellement périmée comme une vérification actuelle.
+
 ## Vérification
 
 Tests locaux et CI :
