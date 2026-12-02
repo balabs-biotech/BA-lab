@@ -106,12 +106,14 @@ export class AuthSessionController {
     const operationRevision = ++this.revision;
     this.publish({ status: "establishing_context" });
 
+    const isCurrent = () => this.started && operationRevision === this.revision;
     const result = await establishOrganizationContext(
       this.authentication,
       this.organizationBootstrap,
+      isCurrent,
     );
 
-    if (!this.started || operationRevision !== this.revision) return;
+    if (!isCurrent() || result.reason === "operation_superseded") return;
 
     if (result.ok) {
       this.publish({
