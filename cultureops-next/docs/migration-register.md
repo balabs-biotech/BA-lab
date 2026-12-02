@@ -250,3 +250,12 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - La sélection d'une fiche est une projection pure par identifiant ; aucun nouveau chargement direct ou requête supplémentaire n'est ajouté à l'interface.
 - Aucun schéma modifié et aucune écriture métier.
 - Test de domaine ajouté pour la sélection d'une expérience et le cas d'identifiant absent.
+
+
+## Passe 18 — correction de la projection des usages de protocoles
+
+- Correction d'un défaut de contrat : la projection calculait les usages inverses des versions de protocole, mais ne les exposait pas dans l'objet protocole retourné.
+- La fiche protocole reçoit désormais systématiquement `usages`, y compris une liste vide lorsqu'aucune unité expérimentale liée n'est trouvée ; l'interface peut afficher son état vide sans erreur.
+- Ajout d'un test de non-régression pour le cas sans usage. Le test existant vérifie déjà les usages liés aux lots et cultures.
+- Aucun changement de schéma, aucune écriture Supabase et aucune modification de l'application historique.
+- Exécution locale non disponible dans cet environnement ; CI du nouveau commit à vérifier avant de qualifier les tests de réussis.
