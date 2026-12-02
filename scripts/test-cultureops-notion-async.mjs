@@ -28,8 +28,9 @@ if (!init.includes("void syncPendingCultures()")) {
 }
 if (!engine.includes("let syncRequested = false;") ||
     !engine.includes("syncRequested = true;") ||
+    !engine.includes("const shouldRunAgain = syncRequested && Boolean(organizationId);") ||
     !engine.includes("if (shouldRunAgain) void syncPendingCultures();")) {
-  throw new Error("A sync request arriving during an active pass could be lost");
+  throw new Error("A sync request arriving during an active pass or tenant switch could be lost");
 }
 if (!engine.includes('.in("notion_sync_status", ["pending", "error"])') ||
     !engine.includes(".limit(20)")) {

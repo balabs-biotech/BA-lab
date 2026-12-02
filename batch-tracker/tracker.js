@@ -1926,8 +1926,9 @@ async function syncPendingCultures() {
 
   } finally {
 
-    const shouldRunAgain = syncRequested &&
-      isCurrentWorkspaceRevision(loadRevision, loadOrganizationId);
+    // If a new workspace requested reconciliation while this pass was active,
+    // rerun against the current tenant, not the stale tenant captured above.
+    const shouldRunAgain = syncRequested && Boolean(organizationId);
     syncRequested = false;
     syncInProgress = false;
     if (shouldRunAgain) void syncPendingCultures();
