@@ -7,9 +7,9 @@ Ce registre distingue les fonctionnalités confirmées dans l'application actuel
 | Authentification / organisation | `getSession`, `claimBALabs`, `onAuthStateChange` dans `batch-tracker/tracker.js` | Gateway isolé, session, claim via Edge Function existante | Gateway implémenté ; parité et parcours navigateur à valider |
 | Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue Mycology en lecture seule | Contrat vérifié ; catalogue et fiche détaillée en lecture seule ; filiation et journal scientifique raccordés ; validation CI et navigateur en attente |
 | Matériaux | Table `materials` et règles d'accès RLS | Jointure de lecture du matériel lié au catalogue cultures | Lecture liée intégrée au catalogue ; autres usages à extraire |
-| Lots / étapes | Tables `batches`, `batch_stages`, contrôles QC | Cas d'utilisation et historique d'étapes testés | À extraire |
+| Lots / étapes | Tables `batches`, `batch_stages`, `batch_inputs`, contrôles QC | Catalogue des lots puis fiche et étapes, lecture seule d'abord | Colonnes et politiques SELECT/RLS inspectées ; adaptateur à construire |
 | Expériences | Tables `experiments`, `experimental_units` | Modèles et relations à cartographier | À examiner |
-| Observations / mesures | Tables `events`, `measurements`, `variables`, `units` | Validation pure puis persistance via adaptateur | À extraire |
+| Observations / mesures | Tables `events`, `observations`, `measurements`, `variables`, `units` | Journal de culture en lecture seule, puis module transversal | Historique de culture raccordé ; module transversal à extraire |
 | Protocoles | Tables `protocols`, `protocol_versions` | Versionnement et exécution à documenter | À examiner |
 | Environnements | Tables `environments`, `locations` et données associées | Historique environnemental et séries temporelles | À examiner |
 | Lignées biologiques | `mycology-lineage-visuals.js`, données issues du DOM | Transformer en visualisation data-driven | À refactoriser |
@@ -75,3 +75,13 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Tests ajoutés pour projection, relations manquantes, activité chronologique, cas sans filiation, isolement organisationnel et domaine.
 - Aucun changement de schéma, aucune écriture métier et aucune modification de l'ancien tracker.
 - La validation CI du dernier commit et le test navigateur restent à obtenir.
+
+
+## Préparation de la passe 4 — production et lots
+
+- Schéma inspecté en lecture seule pour `batches`, `batch_stages`, `batch_inputs`, `batch_qc_checks`, `batch_qc_templates`, `batch_substrate_profiles` et `batch_substrate_components`.
+- Modèle identifié : un lot possède un code, un nom, un type, un statut, une étape courante, des dates, des quantités et des liens éventuels vers culture, matériel, protocole, lieu et environnement.
+- Les étapes sont ordonnées par `sequence_no` et possèdent leur propre statut, dates de planification/démarrage/fin et notes.
+- Les tables de lots et d'étapes disposent de politiques SELECT conditionnées par `private.is_org_member(organization_id)`. Les écritures exigent les règles writer existantes ; elles ne seront pas ouvertes dans ce premier module.
+- Les données QC, composants de substrat et entrées de lots ont aussi été identifiées ; elles seront ajoutées à la fiche lot après validation du catalogue principal.
+- Aucune donnée métier n'a été lue ni modifiée ; audit limité au schéma et aux politiques.
