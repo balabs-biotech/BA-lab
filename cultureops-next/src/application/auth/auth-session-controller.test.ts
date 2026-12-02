@@ -226,6 +226,8 @@ test("does not call organization bootstrap when sign-out occurs during identity 
   });
   h.controller.start();
   h.emit(signedIn());
+  await flush();
+  assert.equal(h.controller.getState().status, "establishing_context");
   h.emit(signedOut());
   verification.resolve(user);
   await flush();
@@ -269,4 +271,50 @@ test("a sign-out received before a deferred sign-in invalidates that sign-in", a
 
   assert.equal(verificationCalls, 0);
   assert.deepEqual(h.controller.getState(), { status: "signed_out" });
+});
+
+
+test("does not repeat organization bootstrap for a duplicate signed-in event from the same user", async () => {
+  let claimCalls = 0;
+  const h = harness({
+    claim: async () => {
+      claimCalls += 1;
+      return { ok: true, value: membership };
+    },
+  });
+  h.controller.start();
+  h.emit(signedIn());
+  await flush();
+  h.emit(signedIn());
+  await flush();
+
+  assert.equal(claimCalls, 1);
+  assert.equal(h.controller.getState().status, "ready");
+});
+
+test("does not ignore a sign-in event for a different user", async () => {
+  const otherUser: AuthUser = {
+    id: "c7a2f192-4d58-4b10-ae9c-25f2d0a98914",
+    email: "another@example.test",
+  };
+  let verificationCalls = 0;
+  const h = harness({
+    verify: async () => {
+      verificationCalls += 1;
+      return verificationCalls === 1 ? user : otherUser;
+    },
+  });
+  h.controller.start();
+  h.emit(signedIn());
+  await flush();
+  h.emit({
+    event: "SIGNED_IN",
+    status: "signed_in",
+    session: { user: otherUser, expiresAt: 1_800_000_000 },
+  });
+  await flush();
+
+  assert.equal(verificationCalls, 2);
+  assert.equal(h.controller.getState().status, "ready");
+  assert.equal(h.controller.getState().status === "ready" ? h.controller.getState().user.id : "", otherUser.id);
 });
