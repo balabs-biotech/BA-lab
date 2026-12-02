@@ -77,7 +77,7 @@ const fakeIndexedDB = {
   }
 };
 
-const window = { crypto: { randomUUID }, BALabsManualWriteOutbox: null };
+const window = { crypto: { randomUUID }, indexedDB: fakeIndexedDB, BALabsManualWriteOutbox: null };
 const navigator = { onLine: false };
 vm.runInNewContext(source, { window, indexedDB: fakeIndexedDB, navigator, Date, Promise, Map, String, Number, Error, Object });
 const outbox = window.BALabsManualWriteOutbox;
