@@ -1345,6 +1345,16 @@ mod tests {
     }
 
 
+    #[test]
+    fn sample_register_reports_unknown_sample_lookups() {
+        let register = culture_register_for_events();
+        let samples = SampleRegister::new(vec![], &register).unwrap();
+        assert_eq!(
+            samples.sample(&SampleId::parse("S-X").unwrap()),
+            Err(DomainError::SampleNotFound(SampleId::parse("S-X").unwrap()))
+        );
+    }
+
 }
 
 
