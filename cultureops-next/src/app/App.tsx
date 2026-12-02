@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { AuthSessionControllerState } from "../application/auth/auth-session-controller.ts";
 import type { CultureOpsRuntime } from "./bootstrap/create-runtime.ts";
 import type { PublicSupabaseConfig } from "../core/supabase-config.ts";
+import type { CultureCatalogController, CultureCatalogControllerState } from "../application/cultures/culture-catalog-controller.ts";
 import "./app.css";
 
 interface AppProps {
@@ -146,12 +147,120 @@ function AuthForm({
   );
 }
 
+function CultureCatalogPanel({
+  controller,
+  membership,
+}: {
+  controller: CultureCatalogController;
+  membership: Extract<AuthSessionControllerState, { status: "ready" }>["membership"];
+}) {
+  const [catalogState, setCatalogState] = useState<CultureCatalogControllerState>(
+    controller.getState(),
+  );
+  const [pageNumber, setPageNumber] = useState(1);
+  const pageSize = 20;
+
+  useEffect(() => {
+    const unsubscribe = controller.subscribe(setCatalogState);
+    void controller.load(membership, pageNumber, pageSize);
+    return () => {
+      unsubscribe();
+      controller.clear();
+    };
+  }, [controller, membership, pageNumber]);
+
+  function retry() {
+    void controller.load(membership, pageNumber, pageSize);
+  }
+
+  return (
+    <section className="culture-catalog" aria-labelledby="culture-catalog-title">
+      <div className="culture-catalog__heading">
+        <div>
+          <div className="culture-catalog__eyebrow">DONNÉES DE L’ORGANISATION</div>
+          <h2 id="culture-catalog-title">Cultures</h2>
+        </div>
+        {catalogState.status === "ready" ? (
+          <span className="culture-catalog__count">
+            {catalogState.page.items.length}{catalogState.page.hasNextPage ? "+" : ""} dossiers
+          </span>
+        ) : null}
+      </div>
+
+      {catalogState.status === "loading" ? (
+        <p className="culture-catalog__message" role="status">Chargement du catalogue…</p>
+      ) : catalogState.status === "error" ? (
+        <div className="culture-catalog__message" role="alert">
+          <p>
+            {catalogState.error === "invalid_organization_context"
+              ? "Le contexte de l’organisation n’est pas valide. Aucun dossier n’a été chargé."
+              : catalogState.error === "invalid_pagination"
+                ? "La demande de pagination est invalide."
+                : "Le catalogue est momentanément indisponible. Aucune donnée partielle n’est affichée."}
+          </p>
+          <button className="secondary-action" type="button" onClick={retry}>
+            Réessayer
+          </button>
+        </div>
+      ) : catalogState.status === "ready" ? (
+        <>
+          {catalogState.page.items.length === 0 ? (
+            <p className="culture-catalog__message">Aucune culture enregistrée dans cet espace.</p>
+          ) : (
+            <ul className="culture-catalog__list">
+              {catalogState.page.items.map((culture) => (
+                <li className="culture-catalog__item" key={culture.id}>
+                  <div className="culture-catalog__item-main">
+                    <strong>{culture.code}</strong>
+                    <span>{culture.cultureType.replaceAll("_", " ")}</span>
+                  </div>
+                  <div className="culture-catalog__item-meta">
+                    <span>
+                      {culture.startedAt
+                        ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(culture.startedAt))
+                        : "Date de démarrage non renseignée"}
+                    </span>
+                    <span>Créée le {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(culture.createdAt))}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="culture-catalog__pagination">
+            <button
+              className="secondary-action"
+              type="button"
+              onClick={() => setPageNumber((current) => Math.max(1, current - 1))}
+              disabled={pageNumber <= 1}
+            >
+              Précédent
+            </button>
+            <span>Page {catalogState.page.page}</span>
+            <button
+              className="secondary-action"
+              type="button"
+              onClick={() => setPageNumber((current) => current + 1)}
+              disabled={!catalogState.page.hasNextPage}
+            >
+              Suivant
+            </button>
+          </div>
+        </>
+      ) : (
+        <p className="culture-catalog__message">Initialisation du catalogue…</p>
+      )}
+    </section>
+  );
+}
+
 function ReadyWorkspace({
   state,
   onSignOut,
+  cultureCatalog,
 }: {
   state: Extract<AuthSessionControllerState, { status: "ready" }>;
   onSignOut: () => Promise<void>;
+  cultureCatalog: CultureCatalogController;
 }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -175,16 +284,17 @@ function ReadyWorkspace({
       <h1 id="workspace-title">Contexte établi.</h1>
       <p className="workspace-gate__description">
         L'identité et l'appartenance à l'organisation ont été confirmées.
-        Le chargement des cultures et des opérations sera activé après les tests RLS et
-        les contrats de lecture.
+        Le catalogue des cultures est maintenant lu depuis Supabase, dans le périmètre
+        autorisé par les politiques RLS de cette organisation.
       </p>
       <dl className="workspace-facts">
         <div><dt>Organisation</dt><dd>{state.membership.organization.name}</dd></div>
         <div><dt>Rôle</dt><dd>{state.membership.role}</dd></div>
         <div><dt>Compte</dt><dd>{state.user.email ?? state.user.id}</dd></div>
       </dl>
+      <CultureCatalogPanel controller={cultureCatalog} membership={state.membership} />
       <div className="workspace-gate__actions">
-        <span className="workspace-gate__notice">Aucune donnée métier n'a encore été chargée.</span>
+        <span className="workspace-gate__notice">Lecture seule · accès contrôlé par RLS</span>
         <button type="button" className="secondary-action" onClick={handleSignOut} disabled={busy}>
           {busy ? "Déconnexion…" : "Se déconnecter"}
         </button>
@@ -236,7 +346,11 @@ function ConnectedApplication({
       </header>
       <div className="shell-content">
         {state.status === "ready" ? (
-          <ReadyWorkspace state={state} onSignOut={() => runtime.authentication.signOut()} />
+          <ReadyWorkspace
+            state={state}
+            onSignOut={() => runtime.authentication.signOut()}
+            cultureCatalog={runtime.cultureCatalog}
+          />
         ) : state.status === "signed_out" ? (
           <AuthForm authentication={runtime.authentication} />
         ) : (
