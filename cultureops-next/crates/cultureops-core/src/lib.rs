@@ -415,6 +415,7 @@ pub enum DomainError {
     SampleParentNotFound { sample: SampleId, parent: SampleId },
     SampleParentCultureMismatch { sample: SampleId, parent: SampleId },
     SampleLineageCycle,
+    SampleNotFound(SampleId),
 }
 
 impl fmt::Display for DomainError {
@@ -454,6 +455,7 @@ impl fmt::Display for DomainError {
             Self::SampleParentNotFound { sample, parent } => write!(formatter, "parent sample {parent} of sample {sample} does not exist"),
             Self::SampleParentCultureMismatch { sample, parent } => write!(formatter, "sample {sample} and parent sample {parent} must belong to the same culture"),
             Self::SampleLineageCycle => write!(formatter, "sample lineage cannot contain a cycle"),
+            Self::SampleNotFound(sample) => write!(formatter, "sample {sample} was not found in this register"),
         }
     }
 }
@@ -1218,9 +1220,18 @@ impl SampleRegister {
     pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, DomainError> {
         self.positions.get(id)
             .map(|position| &self.samples[*position])
-            .ok_or(DomainError::SampleParentNotFound {
-                sample: id.clone(),
-                parent: id.clone(),
-            })
+            .ok_or_else(|| DomainError::SampleNotFound(id.clone()))
     }
 }
+
+    #[test]
+    fn sample_register_reports_unknown_sample_lookups() {
+        let register = culture_register_for_events();
+        let samples = SampleRegister::new(vec![], &register).unwrap();
+        assert_eq!(
+            samples.sample(&SampleId::parse("S-X").unwrap()),
+            Err(DomainError::SampleNotFound(SampleId::parse("S-X").unwrap()))
+        );
+    }
+
+
