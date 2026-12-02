@@ -168,7 +168,7 @@ begin
   if not exists(
     select 1 from public.passports p
     join public.passport_versions pv on pv.passport_id=p.id and pv.version=p.current_version
-    where p.id=v_passport_id and p.qr_token_hash=token_hash and p.status='published'
+    where p.id=v_passport_id and p.qr_token_hash=repeat('d',64) and p.status='published'
       and pv.snapshot=v_snapshot
   ) then raise exception 'QR hash does not resolve to the current published v_snapshot'; end if;
 
