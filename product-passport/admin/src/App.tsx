@@ -1729,7 +1729,7 @@ export default function App() {
                         setLot({ ...lot, publish_source_traceability: e.target.checked })
                       }
                     />
-                    Afficher l’organisme, la souche et la génération sur le QR
+                    Afficher l’organisme, la souche et la génération si renseignée sur le QR
                   </label>
                   <p className="document-note">
                     Désactivé par défaut. Les recettes, protocoles, identifiants internes et notes restent privés.

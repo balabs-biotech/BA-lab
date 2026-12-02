@@ -53,3 +53,8 @@ Les sources des fonctions Edge utilisées par le passeport sont également conse
 - `supabase/config.toml` — paramètres JWT explicites : vérification activée pour l'administration et désactivée pour l'endpoint QR public, qui réalise sa propre validation par jeton.
 
 Ces fichiers ont été récupérés depuis les versions actives du projet Supabase BA Labs. Les tests de contrat correspondants sont dans `supabase/tests/product-passport-functions.test.mjs`. Toute modification future doit être testée puis déployée sur le projet Supabase actif ; le simple déploiement Cloudflare ne met pas à jour les fonctions Edge.
+
+
+## CultureOps biological traceability
+
+A product lot can be linked to a released CultureOps production batch. The link is tenant-validated against the current operator's organization membership. Public biological traceability is opt-in per lot and defaults to off. When explicitly enabled, the immutable passport snapshot may expose only the approved organism, strain designation, generation (when recorded), culture format, production type and production date. Recipes, protocols, internal notes, organization identifiers and source record IDs remain private.

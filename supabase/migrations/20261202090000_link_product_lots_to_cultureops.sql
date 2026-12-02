@@ -24,6 +24,15 @@ alter table public.passport_versions
       'schema_version','passport_code','product','lot','quality','status',
       'published_at','alerts','documents','traceability'
     ]) = '{}'::jsonb
+    and (
+      snapshot->'traceability' = 'null'::jsonb
+      or (
+        jsonb_typeof(snapshot->'traceability') = 'object'
+        and (snapshot->'traceability' - array[
+          'production_type','culture_type','organism','strain','generation','produced_on'
+        ]) = '{}'::jsonb
+      )
+    )
   );
 
 create or replace function public.create_lot_with_audit(
