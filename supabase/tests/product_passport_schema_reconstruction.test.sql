@@ -137,6 +137,12 @@ begin
   check_id := public.record_quality_check_with_audit(
     lot_id,'Inspection visuelle','pass','Contrôle fixture',actor_operator
   );
+  begin
+    perform public.review_quality_check_with_audit(check_id,actor_operator);
+    raise exception 'Self-review unexpectedly accepted';
+  exception when no_data_found then
+    null;
+  end;
   perform public.review_quality_check_with_audit(check_id,actor_reviewer);
   perform public.release_lot_with_audit(lot_id,actor_reviewer);
 
@@ -165,6 +171,7 @@ end $$;
 do $$
 declare
   actor_id uuid := '00000000-0000-4000-8000-000000000011';
+  reviewer_id uuid := '00000000-0000-4000-8000-000000000012';
   organization_id uuid := '00000000-0000-4000-8000-000000000021';
   other_organization_id uuid := '00000000-0000-4000-8000-000000000022';
   organism_id uuid := '00000000-0000-4000-8000-000000000031';
@@ -182,7 +189,7 @@ declare
   version_no integer;
   v_snapshot jsonb;
 begin
-  insert into auth.users(id) values(actor_id) on conflict do nothing;
+  insert into auth.users(id) values(actor_id),(reviewer_id) on conflict do nothing;
   insert into public.organizations(id) values(organization_id),(other_organization_id);
   insert into public.organization_members(organization_id,user_id) values(organization_id,actor_id);
   insert into public.organisms(id,scientific_name) values(organism_id,'Pleurotus ostreatus');
@@ -207,8 +214,8 @@ begin
   perform public.transition_lot_with_audit(lot_id,'in_production',null,actor_id);
   perform public.transition_lot_with_audit(lot_id,'awaiting_checks',null,actor_id);
   check_id := public.record_quality_check_with_audit(lot_id,'Identité','pass',null,actor_id);
-  perform public.review_quality_check_with_audit(check_id,actor_id);
-  perform public.release_lot_with_audit(lot_id,actor_id);
+  perform public.review_quality_check_with_audit(check_id,reviewer_id);
+  perform public.release_lot_with_audit(lot_id,reviewer_id);
   v_passport_id := public.create_passport_draft_with_audit(lot_id,repeat('b',64),actor_id);
   version_no := public.publish_passport_with_audit(v_passport_id,actor_id);
   select pv.snapshot into v_snapshot
@@ -241,8 +248,8 @@ begin
   perform public.transition_lot_with_audit(private_lot_id,'in_production',null,actor_id);
   perform public.transition_lot_with_audit(private_lot_id,'awaiting_checks',null,actor_id);
   check_id := public.record_quality_check_with_audit(private_lot_id,'Identité','pass',null,actor_id);
-  perform public.review_quality_check_with_audit(check_id,actor_id);
-  perform public.release_lot_with_audit(private_lot_id,actor_id);
+  perform public.review_quality_check_with_audit(check_id,reviewer_id);
+  perform public.release_lot_with_audit(private_lot_id,reviewer_id);
   private_passport_id := public.create_passport_draft_with_audit(private_lot_id,repeat('c',64),actor_id);
   version_no := public.publish_passport_with_audit(private_passport_id,actor_id);
   select pv.snapshot into v_snapshot
