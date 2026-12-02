@@ -32,6 +32,122 @@ impl fmt::Display for CultureId {
     }
 }
 
+macro_rules! string_id {
+    ($name:ident) => {
+        #[derive(Clone, Debug, Eq, Hash, PartialEq)]
+        pub struct $name(String);
+
+        impl $name {
+            pub fn parse(value: impl Into<String>) -> Result<Self, DomainError> {
+                let value = value.into();
+                if value.trim().is_empty() {
+                    return Err(DomainError::InvalidIdentifier);
+                }
+                Ok(Self(value))
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str(&self.0)
+            }
+        }
+    };
+}
+
+string_id!(SpeciesId);
+string_id!(StrainId);
+
+/// Taxonomic identity used by the biological material catalogue.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Species {
+    pub id: SpeciesId,
+    pub scientific_name: String,
+}
+
+/// A strain is always attached to one known species.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Strain {
+    pub id: StrainId,
+    pub species_id: SpeciesId,
+    pub designation: String,
+}
+
+/// Validated in-memory catalogue; insertion order is preserved for stable UI/API output.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BiologicalCatalog {
+    species: Vec<Species>,
+    strains: Vec<Strain>,
+    species_positions: HashMap<SpeciesId, usize>,
+    strain_positions: HashMap<StrainId, usize>,
+}
+
+impl BiologicalCatalog {
+    pub fn new(
+        species: Vec<Species>,
+        strains: Vec<Strain>,
+    ) -> Result<Self, DomainError> {
+        let mut species_positions = HashMap::with_capacity(species.len());
+        for (position, item) in species.iter().enumerate() {
+            if item.scientific_name.trim().is_empty() {
+                return Err(DomainError::InvalidScientificName);
+            }
+            if species_positions.insert(item.id.clone(), position).is_some() {
+                return Err(DomainError::DuplicateSpeciesId);
+            }
+        }
+
+        let mut strain_positions = HashMap::with_capacity(strains.len());
+        for (position, item) in strains.iter().enumerate() {
+            if item.designation.trim().is_empty() {
+                return Err(DomainError::InvalidStrainDesignation);
+            }
+            if !species_positions.contains_key(&item.species_id) {
+                return Err(DomainError::SpeciesNotFound {
+                    strain: item.id.clone(),
+                    species: item.species_id.clone(),
+                });
+            }
+            if strain_positions.insert(item.id.clone(), position).is_some() {
+                return Err(DomainError::DuplicateStrainId);
+            }
+        }
+
+        Ok(Self {
+            species,
+            strains,
+            species_positions,
+            strain_positions,
+        })
+    }
+
+    pub fn species(&self) -> &[Species] {
+        &self.species
+    }
+
+    pub fn strains(&self) -> &[Strain] {
+        &self.strains
+    }
+
+    pub fn species_by_id(&self, id: &SpeciesId) -> Result<&Species, DomainError> {
+        self.species_positions
+            .get(id)
+            .map(|position| &self.species[*position])
+            .ok_or(DomainError::SpeciesNotFoundForLookup)
+    }
+
+    pub fn strain(&self, id: &StrainId) -> Result<&Strain, DomainError> {
+        self.strain_positions
+            .get(id)
+            .map(|position| &self.strains[*position])
+            .ok_or(DomainError::StrainNotFound)
+    }
+}
+
 /// Minimum biological identity required to validate a lineage.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Culture {
@@ -49,6 +165,13 @@ pub enum DomainError {
     SelfParent,
     LineageCycle,
     CultureNotFound,
+    DuplicateSpeciesId,
+    DuplicateStrainId,
+    InvalidScientificName,
+    InvalidStrainDesignation,
+    SpeciesNotFound { strain: StrainId, species: SpeciesId },
+    SpeciesNotFoundForLookup,
+    StrainNotFound,
 }
 
 impl fmt::Display for DomainError {
@@ -62,6 +185,15 @@ impl fmt::Display for DomainError {
             Self::SelfParent => write!(formatter, "a culture cannot be its own parent"),
             Self::LineageCycle => write!(formatter, "biological lineage cannot contain a cycle"),
             Self::CultureNotFound => write!(formatter, "culture was not found in this lineage"),
+            Self::DuplicateSpeciesId => write!(formatter, "species identifiers must be unique"),
+            Self::DuplicateStrainId => write!(formatter, "strain identifiers must be unique"),
+            Self::InvalidScientificName => write!(formatter, "scientific name must not be blank"),
+            Self::InvalidStrainDesignation => write!(formatter, "strain designation must not be blank"),
+            Self::SpeciesNotFound { strain, species } => {
+                write!(formatter, "species {species} referenced by strain {strain} does not exist")
+            }
+            Self::SpeciesNotFoundForLookup => write!(formatter, "species was not found in this catalog"),
+            Self::StrainNotFound => write!(formatter, "strain was not found in this catalog"),
         }
     }
 }
