@@ -89,7 +89,19 @@ export function createSupabaseBatchRepository(supabase) {
       const substrateComponents = profileIds.length
         ? await readRows("batch_substrate_components", organizationId, [["in", "substrate_profile_id", profileIds]], isCurrent)
         : [];
-      if (!isCurrent() || substrateComponents === null) return null;\n\n      const experimentalUnitIds = [...new Set(experimentalUnits.map(unit => unit.id).filter(Boolean))];\n      const eventIds = [...new Set(events.map(event => event.id).filter(Boolean))];\n      const [unitObservations, eventObservations, unitMeasurements, eventMeasurements] = await Promise.all([\n        experimentalUnitIds.length ? readRows("observations", organizationId, [["in", "experimental_unit_id", experimentalUnitIds]], isCurrent) : [],\n        eventIds.length ? readRows("observations", organizationId, [["in", "event_id", eventIds]], isCurrent) : [],\n        experimentalUnitIds.length ? readRows("measurements", organizationId, [["in", "experimental_unit_id", experimentalUnitIds]], isCurrent) : [],\n        eventIds.length ? readRows("measurements", organizationId, [["in", "event_id", eventIds]], isCurrent) : []\n      ]);\n      if (!isCurrent() || [unitObservations, eventObservations, unitMeasurements, eventMeasurements].some(value => value === null)) return null;\n      const observations = uniqueRows([...unitObservations, ...eventObservations]);\n      const measurements = uniqueRows([...unitMeasurements, ...eventMeasurements]);
+      if (!isCurrent() || substrateComponents === null) return null;
+
+      const experimentalUnitIds = [...new Set(experimentalUnits.map(unit => unit.id).filter(Boolean))];
+      const eventIds = [...new Set(events.map(event => event.id).filter(Boolean))];
+      const [unitObservations, eventObservations, unitMeasurements, eventMeasurements] = await Promise.all([
+        experimentalUnitIds.length ? readRows("observations", organizationId, [["in", "experimental_unit_id", experimentalUnitIds]], isCurrent) : [],
+        eventIds.length ? readRows("observations", organizationId, [["in", "event_id", eventIds]], isCurrent) : [],
+        experimentalUnitIds.length ? readRows("measurements", organizationId, [["in", "experimental_unit_id", experimentalUnitIds]], isCurrent) : [],
+        eventIds.length ? readRows("measurements", organizationId, [["in", "event_id", eventIds]], isCurrent) : []
+      ]);
+      if (!isCurrent() || [unitObservations, eventObservations, unitMeasurements, eventMeasurements].some(value => value === null)) return null;
+      const observations = uniqueRows([...unitObservations, ...eventObservations]);
+      const measurements = uniqueRows([...unitMeasurements, ...eventMeasurements]);
 
       const batch = batchRows[0];
       const cultureIds = [...new Set([batch.culture_id].filter(Boolean))];
@@ -118,4 +130,8 @@ export function createSupabaseBatchRepository(supabase) {
     }
   };
 }
-\n\nfunction uniqueRows(rows) {\n  return [...new Map(rows.filter(row => row?.id).map(row => [row.id, row])).values()];\n}\n
+
+
+function uniqueRows(rows) {
+  return [...new Map(rows.filter(row => row?.id).map(row => [row.id, row])).values()];
+}
