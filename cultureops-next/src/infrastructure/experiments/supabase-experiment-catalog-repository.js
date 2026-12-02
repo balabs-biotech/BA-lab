@@ -1,0 +1,81 @@
+import { mapExperimentCatalog } from "../../domain/experiments/experiment-catalog.js";
+
+const PAGE_SIZE = 250;
+const IN_CHUNK_SIZE = 100;
+
+export class ExperimentCatalogRepositoryError extends Error {
+  constructor(source, cause) {
+    super(`Chargement du registre impossible depuis « ${source} » : ${cause?.message ?? "erreur inconnue"}`);
+    this.name = "ExperimentCatalogRepositoryError";
+    this.code = "EXPERIMENT_CATALOG_QUERY_FAILED";
+    this.source = source;
+    this.cause = cause;
+  }
+}
+
+/** Read-only, organization-scoped Supabase adapter. */
+export function createSupabaseExperimentCatalogRepository(supabase) {
+  if (!supabase || typeof supabase.from !== "function") {
+    throw new TypeError("Un client Supabase authentifié est requis.");
+  }
+
+  return {
+    async list({ organizationId, isCurrent = () => true } = {}) {
+      if (!organizationId) throw new Error("Le contexte d'organisation est obligatoire.");
+      if (!isCurrent()) return [];
+
+      const [experiments, protocols, versions, units] = await Promise.all([
+        readRows(supabase, "experiments", "id, code, name, created_at", organizationId, isCurrent),
+        readRows(supabase, "protocols", "id, code, name, protocol_type, description, created_at", organizationId, isCurrent),
+        readRows(supabase, "protocol_versions", "id, protocol_id, version, content, created_at", organizationId, isCurrent),
+        readRows(supabase, "experimental_units", "id, experiment_id, unit_code, replicate_no, treatment_code, batch_id, created_at", organizationId, isCurrent)
+      ]);
+      if (!isCurrent()) return [];
+
+      const batchIds = unique(units.map(unit => unit.batch_id));
+      const unitIds = unique(units.map(unit => unit.id));
+      const [batches, cultures] = await Promise.all([
+        readByIds(supabase, "batches", "id, batch_code", organizationId, "id", batchIds, isCurrent),
+        readByIds(supabase, "cultures", "id, code, experimental_unit_id", organizationId, "experimental_unit_id", unitIds, isCurrent)
+      ]);
+      if (!isCurrent()) return [];
+
+      return mapExperimentCatalog({ experiments, protocols, protocolVersions: versions, units, batches, cultures });
+    }
+  };
+}
+
+async function readRows(supabase, table, columns, organizationId, isCurrent) {
+  const rows = [];
+  for (let offset = 0; ; offset += PAGE_SIZE) {
+    if (!isCurrent()) return [];
+    const { data, error } = await supabase.from(table).select(columns)
+      .eq("organization_id", organizationId)
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw new ExperimentCatalogRepositoryError(table, error);
+    if (!isCurrent()) return [];
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) return rows;
+  }
+}
+
+async function readByIds(supabase, table, columns, organizationId, key, ids, isCurrent) {
+  const rows = [];
+  for (let offset = 0; offset < ids.length; offset += IN_CHUNK_SIZE) {
+    if (!isCurrent()) return [];
+    const chunk = ids.slice(offset, offset + IN_CHUNK_SIZE);
+    const { data, error } = await supabase.from(table).select(columns)
+      .eq("organization_id", organizationId).in(key, chunk);
+    if (error) throw new ExperimentCatalogRepositoryError(table, error);
+    if (!isCurrent()) return [];
+    rows.push(...(data ?? []));
+  }
+  return rows;
+}
+
+function unique(values) {
+  return [...new Set(values.filter(Boolean))];
+}
