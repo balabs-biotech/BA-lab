@@ -45,7 +45,9 @@ The measurement slice stores finite numeric readings with explicit variable and 
 
 The event-to-sample provenance slice adds explicit links between a culture event and the sample it created or affected. Link validation rejects unknown events/samples, duplicate pairs, and cross-culture associations; reverse lookups are available from either event or sample. A further evidence-provenance slice links qualitative observations and numeric measurements to their originating events. Both direct culture targets and sample targets are checked against the event's culture, and duplicate or cross-culture links are rejected.
 
-The current unit suite contains 60 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, event/sample links and evidence/event links. CI execution is not yet confirmed.
+The protocol slice introduces immutable, explicitly versioned protocol definitions, ordered steps with nonblank instructions, unique (protocol, version) keys, and exact-version lookup. A revision is represented by a new version rather than editing an existing procedure.
+
+The current unit suite contains 67 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links and protocol validation. They have not yet been executed in a confirmed build environment. The workflow definition is present in this branch; GitHub Actions has not reported a run for the current PR head.
 
 ## Initial domain slice
 
