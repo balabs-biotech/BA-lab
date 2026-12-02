@@ -47,3 +47,20 @@ test("filters experiments and protocols by text query", () => {
   assert.deepEqual(filterExperimentCatalog(rows,{kind:"experiment",query:"fongique"}).map(x=>x.code),["EXP-01"]);
   assert.deepEqual(filterExperimentCatalog(rows,{kind:"protocol",query:"stérilisation"}).map(x=>x.code),["P-01"]);
 });
+
+test("compares structured parameters between consecutive protocol versions", async () => {
+  const { compareProtocolParameters } = await import("./experiment-catalog.js");
+  assert.deepEqual(compareProtocolParameters(
+    {temperature:24,humidity:80,medium:"PDA"},
+    {temperature:25,medium:"PDA",light:false}
+  ),[
+    {key:"temperature",previous:24,current:25},
+    {key:"humidity",previous:80,current:undefined},
+    {key:"light",previous:undefined,current:false}
+  ]);
+});
+
+test("returns no parameter changes when versions are identical", async () => {
+  const { compareProtocolParameters } = await import("./experiment-catalog.js");
+  assert.deepEqual(compareProtocolParameters({temperature:24},{temperature:24}),[]);
+});
