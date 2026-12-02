@@ -23,6 +23,12 @@ test("admin Edge Function verifies the Supabase user and resolves roles server-s
   assert.match(admin, /const canReadIncidentAnalysis = hasRole\("principal_admin", "administrator", "quality", "approver"\)/);
   assert.match(admin, /incidents\.map\(\(incident: Record<string, unknown>\)/);
   assert.match(admin, /root_cause: null,[\s\S]*?corrective_actions: null/);
+  assert.match(admin, /const canReadQualityData = hasRole\("principal_admin", "administrator", "quality", "approver"\)/);
+  assert.match(admin, /quality_checks\.map\(\(check: Record<string, unknown>\) => \(\{ \.\.\.check, internal_notes: null \}\)\)/);
+  assert.match(admin, /documents\.filter\(\(document: Record<string, unknown>\) => document\.classification !== "quality"\)/);
+  assert.match(admin, /internal_description: null,[\s\S]*?root_cause: null,[\s\S]*?corrective_actions: null/);
+  assert.match(admin, /classification === "quality" && !hasRole\("principal_admin", "administrator", "quality", "approver"\)/);
+  assert.match(admin, /select: "storage_path,original_filename,archived_at,classification"/);
 
   assert.match(frontend, /batch\.organization\?\.code/);
   assert.match(admin, /p_source_batch_id: sourceBatchId/);
