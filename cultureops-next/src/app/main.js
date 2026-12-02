@@ -280,7 +280,7 @@ function renderCultureDetail() {
           <a class="nav-item active" href="#cultures" id="back-to-catalog"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a>
           <a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
-          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
+          <a class="nav-item" href="#protocoles" id="protocols-nav"><span class="nav-symbol">≋</span> Expériences & protocoles</a>
         </nav>
         <div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code ?? "BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email ?? "")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div>
       </aside>
@@ -383,7 +383,7 @@ function renderProductionCatalog() {
           <a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a>
           <a class="nav-item active" href="#production" aria-current="page"><span class="nav-symbol">▤</span> Production <span class="nav-count">${state.batches.length}</span></a>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
-          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
+          <a class="nav-item" href="#protocoles" id="protocols-nav"><span class="nav-symbol">≋</span> Expériences & protocoles</a>
         </nav>
         <div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code ?? "BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email ?? "")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div>
       </aside>
@@ -454,7 +454,7 @@ function renderBatchDetail() {
           <a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures</a>
           <a class="nav-item active" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
-          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
+          <a class="nav-item" href="#protocoles" id="protocols-nav"><span class="nav-symbol">≋</span> Expériences & protocoles</a>
         </nav>
         <div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code ?? "BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email ?? "")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div>
       </aside>
