@@ -83,10 +83,12 @@ test("uses the validated organization and bounded pagination", async () => {
   });
   assert.deepEqual(result, {
     ok: true,
-    page: 3,
-    pageSize: 20,
-    hasNextPage: false,
-    items: [row],
+    page: {
+      page: 3,
+      pageSize: 20,
+      hasNextPage: false,
+      items: [row],
+    },
   });
 });
 
@@ -104,8 +106,8 @@ test("detects a next page without returning the lookahead row", async () => {
 
   assert.equal(result.ok, true);
   if (result.ok) {
-    assert.equal(result.hasNextPage, true);
-    assert.deepEqual(result.items, rows.slice(0, 2));
+    assert.equal(result.page.hasNextPage, true);
+    assert.deepEqual(result.page.items, rows.slice(0, 2));
   }
 });
 
