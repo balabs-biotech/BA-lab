@@ -83,10 +83,24 @@ Deno.serve(async (req: Request) => {
         if (!response.ok) throw new Error("read_failed");
         return await response.json();
       };
+      const memberships = await readTable("organization_members", {
+        select: "organization_id",
+        user_id: `eq.${user.id}`,
+      });
+      const source_batches = (await Promise.all((memberships || []).map((membership: { organization_id: string }) =>
+        readTable("batches", {
+          select: "organization_id,id,batch_code,batch_type,status,started_at,completed_at,culture_id,material_id",
+          organization_id: `eq.${membership.organization_id}`,
+          status: "eq.released",
+          order: "completed_at.desc",
+          limit: "100",
+        })
+      ))).flat();
+
       const [categories, products, lots, passports, quality_checks, documents, incidents, alerts, lot_events] = await Promise.all([
         readTable("product_categories", { select: "id,code,name_fr,is_active,sort_order", is_active: "eq.true", order: "sort_order.asc" }),
         readTable("products", { select: "id,category_id,code,name_fr,lifecycle_status,created_at", order: "created_at.desc", limit: "100" }),
-        readTable("lots", { select: "id,product_id,lot_code,status,manufactured_on,expires_on,quantity,quantity_unit,created_at", order: "created_at.desc", limit: "100" }),
+        readTable("lots", { select: "id,product_id,lot_code,status,manufactured_on,expires_on,quantity,quantity_unit,created_at,source_organization_id,source_batch_id,publish_source_traceability", order: "created_at.desc", limit: "100" }),
         readTable("passports", { select: "id,lot_id,status,current_version,published_at,created_at", order: "created_at.desc", limit: "100" }),
         readTable("quality_checks", { select: "id,lot_id,check_type,result,checked_by,checked_at,reviewed_by,reviewed_at,internal_notes", order: "checked_at.desc", limit: "200" }),
         readTable("documents", { select: "id,lot_id,product_id,title,description,original_filename,mime_type,byte_size,classification,uploaded_by,created_at,archived_at", order: "created_at.desc", limit: "200" }),
@@ -94,7 +108,7 @@ Deno.serve(async (req: Request) => {
         readTable("alerts", { select: "id,incident_id,scope_type,lot_id,product_id,category_id,status,public_title,public_summary,prepared_by,approved_by,approved_at,published_at,created_at", order: "created_at.desc", limit: "200" }),
         readTable("lot_events", { select: "id,lot_id,event_type,occurred_at,actor_id,details", order: "occurred_at.desc", limit: "1000" }),
       ]);
-      return json({ categories, products, lots, passports, quality_checks, documents, incidents, alerts, lot_events, roles: activeRoles });
+      return json({ categories, products, source_batches, lots, passports, quality_checks, documents, incidents, alerts, lot_events, roles: activeRoles });
     }
 
     if (action === "create_incident") {
@@ -360,6 +374,18 @@ Deno.serve(async (req: Request) => {
       if (typeof body?.product_id !== "string" || typeof body?.lot_code !== "string" || !body.lot_code.trim()) {
         return json({ error: "required_fields_missing" }, 400);
       }
+      const sourceBatchId = typeof body?.source_batch_id === "string" && body.source_batch_id.trim()
+        ? body.source_batch_id.trim()
+        : null;
+      const sourceOrganizationId = typeof body?.source_organization_id === "string" && body.source_organization_id.trim()
+        ? body.source_organization_id.trim()
+        : null;
+      const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+      if ((sourceBatchId === null) !== (sourceOrganizationId === null) ||
+          (sourceBatchId && (!uuidPattern.test(sourceBatchId) || !uuidPattern.test(sourceOrganizationId!))) ||
+          (body?.publish_source_traceability === true && !sourceBatchId)) {
+        return json({ error: "invalid_source_batch" }, 400);
+      }
       const rpcResponse = await fetch(new URL("/rest/v1/rpc/create_lot_with_audit", projectUrl), {
         method: "POST",
         headers: serviceHeaders,
@@ -371,6 +397,9 @@ Deno.serve(async (req: Request) => {
           p_quantity: body.quantity ?? null,
           p_quantity_unit: body.quantity_unit ?? null,
           p_internal_notes: body.internal_notes ?? null,
+          p_source_organization_id: sourceOrganizationId,
+          p_source_batch_id: sourceBatchId,
+          p_publish_source_traceability: body.publish_source_traceability === true,
           p_actor_id: user.id,
         }),
       });

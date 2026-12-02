@@ -33,6 +33,17 @@ type Product = {
   name_fr: string;
   lifecycle_status: string;
 };
+type SourceBatch = {
+  organization_id: string;
+  id: string;
+  batch_code: string;
+  batch_type: string;
+  status: string;
+  started_at: string | null;
+  completed_at: string | null;
+  culture_id: string | null;
+  material_id: string | null;
+};
 type Lot = {
   id: string;
   product_id: string;
@@ -40,6 +51,9 @@ type Lot = {
   status: string;
   manufactured_on: string | null;
   expires_on: string | null;
+  source_organization_id?: string | null;
+  source_batch_id?: string | null;
+  publish_source_traceability?: boolean;
 };
 type LotEvent = {
   id: string;
@@ -108,6 +122,7 @@ type AlertRecord = {
 type Data = {
   categories: Category[];
   products: Product[];
+  source_batches: SourceBatch[];
   lots: Lot[];
   passports: Passport[];
   quality_checks: QualityCheck[];
@@ -232,6 +247,8 @@ export default function App() {
   const [lot, setLot] = useState({
     product_id: '',
     lot_code: '',
+    source_batch_id: '',
+    publish_source_traceability: false,
     manufactured_on: '',
     expires_on: '',
     quantity: '',
@@ -824,6 +841,9 @@ export default function App() {
       await admin({
         action: 'create_lot',
         ...lot,
+        source_organization_id: data?.source_batches.find(batch => batch.id === lot.source_batch_id)?.organization_id ?? null,
+        source_batch_id: lot.source_batch_id || null,
+        publish_source_traceability: Boolean(lot.publish_source_traceability),
         quantity: lot.quantity ? Number(lot.quantity) : null,
         manufactured_on: lot.manufactured_on || null,
         expires_on: lot.expires_on || null,
@@ -1678,6 +1698,43 @@ export default function App() {
                     ))}
                   </select>
                 </label>
+                <label>
+                  Lot de production CultureOps (facultatif)
+                  <select
+                    value={lot.source_batch_id}
+                    onChange={e =>
+                      setLot({
+                        ...lot,
+                        source_batch_id: e.target.value,
+                        publish_source_traceability: e.target.value ? lot.publish_source_traceability : false,
+                      })
+                    }
+                  >
+                    <option value="">Aucun lot source lié</option>
+                    {data?.source_batches.map(batch => (
+                      <option key={batch.organization_id + ':' + batch.id} value={batch.id}>
+                        {batch.batch_code} · {batch.batch_type}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div className="public-box">
+                  <b><ShieldCheck size={15} /> Traçabilité biologique publique</b>
+                  <label className="passport-traceability-choice">
+                    <input
+                      type="checkbox"
+                      checked={lot.publish_source_traceability}
+                      disabled={!lot.source_batch_id}
+                      onChange={e =>
+                        setLot({ ...lot, publish_source_traceability: e.target.checked })
+                      }
+                    />
+                    Afficher l’organisme, la souche et la génération sur le QR
+                  </label>
+                  <p className="document-note">
+                    Désactivé par défaut. Les recettes, protocoles, identifiants internes et notes restent privés.
+                  </p>
+                </div>
                 <label>
                   Code du lot
                   <input

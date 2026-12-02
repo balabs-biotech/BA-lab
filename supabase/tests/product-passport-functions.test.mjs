@@ -15,6 +15,10 @@ test("admin Edge Function verifies the Supabase user and resolves roles server-s
   assert.match(admin, /user_roles/);
   assert.match(admin, /revoked_at/);
   assert.match(admin, /hasRole\(/);
+  assert.match(admin, /organization_members/);
+  assert.match(admin, /status: "eq\.released"/);
+  assert.match(admin, /p_source_batch_id: sourceBatchId/);
+  assert.match(admin, /p_publish_source_traceability: body\.publish_source_traceability === true/);
   assert.match(config, /\[functions\.passport-admin\]\s*\nverify_jwt\s*=\s*true/);
 });
 
@@ -25,6 +29,9 @@ test("public Edge Function accepts only opaque tokens and published passports", 
   assert.match(publicFn, /passport_versions/);
   assert.match(publicFn, /select: "snapshot"/);
   assert.match(publicFn, /return json\(\{ passport: snapshot \}\)/);
+  assert.match(frontend, /source_batch_id/);
+  assert.match(frontend, /publish_source_traceability/);
+  assert.match(publicPage, /traceability-facts/);
   assert.doesNotMatch(publicFn, /select: "[^"]*(internal_notes|storage_path|uploaded_by|actor_id)/);
   assert.match(config, /\[functions\.public-passport\]\s*\nverify_jwt\s*=\s*false/);
 });

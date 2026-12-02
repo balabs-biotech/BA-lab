@@ -221,3 +221,7 @@ a { color: inherit; }
   .manual-lookup-row { flex-direction: column; }
   .manual-lookup button { min-height: 44px; }
 }
+
+
+.passport-traceability-choice { display: flex !important; grid-template-columns: auto 1fr; align-items: flex-start; gap: 10px; }
+.passport-traceability-choice input { width: auto !important; margin-top: 2px; }

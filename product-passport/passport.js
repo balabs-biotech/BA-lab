@@ -15,7 +15,7 @@
       day: "2-digit", month: "long", year: "numeric"
     }).format(date);
   };
-  const addFact = (label, value) => {
+  const addFact = (label, value, targetId = "facts") => {
     if (value === null || value === undefined || value === "") return;
     const item = document.createElement("div");
     item.className = "fact";
@@ -24,7 +24,7 @@
     const content = document.createElement("strong");
     content.textContent = String(value);
     item.append(caption, content);
-    $("facts").append(item);
+    $(targetId).append(item);
   };
   const addAlert = (alert) => {
     const item = document.createElement("article");
@@ -80,6 +80,7 @@
     $("product-category").textContent = [product.category, product.family].filter(Boolean).join(" · ");
     $("lot-code").textContent = safeText(lot.code || data.passport_code);
     $("facts").replaceChildren();
+    $("traceability-facts").replaceChildren();
 
     const lotStatus = data.status || lot.status || quality.status;
     const statusLabels = { released: "Lot libéré", published: "Passeport publié" };
@@ -93,6 +94,19 @@
     }
     addFact("RÉFÉRENCE DU PASSEPORT", safeText(data.passport_code, ""));
     addFact("VERSION DU SCHÉMA", safeText(data.schema_version, ""));
+
+    const traceability = data.traceability && typeof data.traceability === "object"
+      ? data.traceability
+      : null;
+    if (traceability) {
+      addFact("ORGANISME", safeText(traceability.organism, ""), "traceability-facts");
+      addFact("SOUCHE", safeText(traceability.strain, ""), "traceability-facts");
+      addFact("GÉNÉRATION", traceability.generation, "traceability-facts");
+      addFact("FORMAT DE CULTURE", safeText(traceability.culture_type, ""), "traceability-facts");
+      addFact("TYPE DE PRODUCTION", safeText(traceability.production_type, ""), "traceability-facts");
+      addFact("DATE DE PRODUCTION", formatDate(traceability.produced_on), "traceability-facts");
+    }
+    $("traceability-section").hidden = $("traceability-facts").children.length === 0;
 
     const description = safeText(product.description, "");
     $("description-section").hidden = !description;

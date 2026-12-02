@@ -18,7 +18,7 @@ async function render({ search = "", hash = "", passport = null } = {}) {
   const ids = [
     "loading", "missing", "error", "passport", "error-title", "error-copy",
     "product-name", "product-code", "product-category", "lot-code", "facts",
-    "description-section", "product-description", "usage-section", "product-usage",
+    "traceability-section", "traceability-facts", "description-section", "product-description", "usage-section", "product-usage",
     "alerts-section", "alerts-list", "published-date", "manual-lookup", "passport-entry", "lookup-error"
   ];
   const elements = Object.fromEntries(ids.map(id => [id, new Element()]));
@@ -61,6 +61,14 @@ test("renders the actual published snapshot schema from the QR hash", async () =
       },
       lot: { code: "BA-LOT-2026-001", manufactured_on: "2026-11-01", expires_on: "2026-12-01" },
       quality: { status: "released", reviewed_passing_checks: 2 },
+      traceability: {
+        organism: "Pleurotus ostreatus",
+        strain: "P80",
+        generation: 2,
+        culture_type: "grain",
+        production_type: "mycology",
+        produced_on: "2026-11-15T10:00:00Z"
+      },
       status: "released",
       published_at: "2026-11-20T10:00:00Z",
       alerts: [{ title: "Information", summary: "Avis public", published_at: "2026-11-21T10:00:00Z" }]
@@ -80,6 +88,11 @@ test("renders the actual published snapshot schema from the QR hash", async () =
   assert.ok(facts.includes("STATUT DU LOT:Lot libéré"));
   assert.ok(facts.includes("CONTRÔLES QUALITÉ VALIDÉS:2"));
   assert.ok(facts.includes("RÉFÉRENCE DU PASSEPORT:BA-LOT-2026-001"));
+  assert.equal(elements["traceability-section"].hidden, false);
+  const traceFacts = elements["traceability-facts"].children.map(item => item.children[0].textContent + ":" + item.children[1].textContent);
+  assert.ok(traceFacts.includes("ORGANISME:Pleurotus ostreatus"));
+  assert.ok(traceFacts.includes("SOUCHE:P80"));
+  assert.ok(traceFacts.includes("GÉNÉRATION:2"));
 });
 
 test("rejects malformed QR tokens before making a network request", async () => {
@@ -125,6 +138,15 @@ test("renders untrusted public snapshot strings as text, never as HTML", async (
   assert.equal(elements["alerts-list"].children[0].children[0].textContent, payload);
   assert.equal(elements["alerts-list"].children[0].children[1].textContent, payload);
   assert.equal(elements["product-name"].innerHTML, undefined);
+});
+
+test("hides biological traceability when the published snapshot has no approved traceability", async () => {
+  const { elements } = await render({
+    hash: "#/p?token=" + "D".repeat(43),
+    passport: { product: { name: "Produit sans divulgation" }, lot: { code: "LOT-PRIVATE" }, traceability: null }
+  });
+  assert.equal(elements["traceability-section"].hidden, true);
+  assert.equal(elements["traceability-facts"].children.length, 0);
 });
 
 test("ships restrictive response headers for both public and admin surfaces", async () => {
