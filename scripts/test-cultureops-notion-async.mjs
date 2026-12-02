@@ -47,6 +47,16 @@ if (!engine.includes('notionSyncText("loading")') ||
     !engine.includes('childrenPending:')) {
   throw new Error("Localized Notion sync status messages are missing");
 }
+const notionInvokeCalls = engine.match(/functions\.invoke\(\s*["']sync-culture-to-notion["']/g) || [];
+if (notionInvokeCalls.length !== 1) {
+  throw new Error("Only the background queue worker may invoke sync-culture-to-notion");
+}
+const notionTextStart = engine.indexOf("function notionSyncText(");
+const notionTextEnd = engine.indexOf("\\nasync function syncPendingCultures", notionTextStart);
+const notionTextSource = engine.slice(notionTextStart, notionTextEnd);
+for (const language of ["fr:", "en:", "pt:", "ar:"]) {
+  if (!notionTextSource.includes(language)) throw new Error("Missing localized Notion sync messages for " + language);
+}
 if (!engine.includes('.in("notion_sync_status", ["pending", "error"])') ||
     !engine.includes(".limit(20)")) {
   throw new Error("The existing durable Supabase pending/error queue or bounded batch is missing");
