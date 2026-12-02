@@ -386,6 +386,12 @@ td {
 td b {
   color: #203d3b;
 }
+.table-subline {
+  display: block;
+  margin-top: 4px;
+  color: #82958b;
+  font: 9px 'DM Mono';
+}
 .good {
   color: #3c8b63;
 }
