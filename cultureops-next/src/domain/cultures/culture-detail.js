@@ -14,7 +14,8 @@ export class CultureDetailMappingError extends Error {
  */
 export function mapCultureDetail({
   culture, material, cultureType, parent = null, children = [],
-  events = [], observations = [], measurements = [], samples = [], variables = [], units = []
+  events = [], observations = [], measurements = [], samples = [], variables = [], units = [],
+  experiment = null, protocolVersion = null, protocol = null
 }) {
   if (!culture) {
     throw new CultureDetailMappingError("Culture introuvable ou inaccessible.", "CULTURE_DETAIL_NOT_FOUND");
@@ -47,6 +48,13 @@ export function mapCultureDetail({
       type: material.material_type ?? null,
       state: material.state, generation: material.generation ?? null
     },
+    experiment: experiment ? {
+      id: experiment.id, code: experiment.code, name: experiment.name
+    } : null,
+    protocol: protocolVersion && protocol ? {
+      id: protocol.id, code: protocol.code, name: protocol.name,
+      version: protocolVersion.version, versionId: protocolVersion.id
+    } : null,
     lineage: {
       parent: parent ? lineageNode(parent) : null,
       children: children.map(lineageNode)
