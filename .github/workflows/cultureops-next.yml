@@ -1,0 +1,36 @@
+name: CultureOps Next
+
+on:
+  pull_request:
+    paths:
+      - "cultureops-next/**"
+      - ".github/workflows/cultureops-next.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cultureops-next/**"
+      - ".github/workflows/cultureops-next.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cultureops-next-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run isolated domain tests
+        working-directory: cultureops-next
+        run: npm test
+      - name: Check JavaScript module syntax
+        run: |
+          node --check cultureops-next/src/app/main.js
+          node --check cultureops-next/src/domain/cultures/culture-catalog.js
+          node --check cultureops-next/src/infrastructure/cultures/demo-culture-repository.js
+      - name: Verify standalone app entry point
+        run: |
+          test -s cultureops-next/index.html
+          grep -q 'src/app/main.js' cultureops-next/index.html
