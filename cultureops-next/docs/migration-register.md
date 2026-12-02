@@ -5,7 +5,7 @@ Ce registre distingue les fonctionnalités confirmées dans l'application actuel
 | Domaine | Existant identifié | Action dans Next | État |
 |---|---|---|---|
 | Authentification / organisation | `getSession`, `claimBALabs`, `onAuthStateChange` dans `batch-tracker/tracker.js` | Gateway isolé, session, claim via Edge Function existante | Gateway implémenté ; parité et parcours navigateur à valider |
-| Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue Mycology en lecture seule | Contrat vérifié ; projection pure, use case et adaptateur Supabase implémentés ; tests CI en attente |
+| Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue Mycology en lecture seule | Contrat vérifié ; catalogue et fiche détaillée en lecture seule ; filiation et journal scientifique raccordés ; validation CI et navigateur en attente |
 | Matériaux | Table `materials` et règles d'accès RLS | Jointure de lecture du matériel lié au catalogue cultures | Lecture liée intégrée au catalogue ; autres usages à extraire |
 | Lots / étapes | Tables `batches`, `batch_stages`, contrôles QC | Cas d'utilisation et historique d'étapes testés | À extraire |
 | Expériences | Tables `experiments`, `experimental_units` | Modèles et relations à cartographier | À examiner |
@@ -62,3 +62,16 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - États connexion, chargement, erreur et catalogue réel ajoutés. Le prototype ne présente plus les fixtures de démonstration.
 - Aucune écriture Supabase, aucune migration SQL et aucun changement dans `batch-tracker/`.
 - Tests ajoutés pour projection, relations manquantes/ambiguës, filtrage tenant, erreurs Supabase, session et use case. Le résultat CI du dernier commit reste à vérifier.
+
+
+## Passe 3 — fiche culture et historique en lecture seule
+
+- Fiche culture ouverte depuis le catalogue, avec conservation du filtre et retour au registre.
+- Projection métier dédiée : identité de la culture, matériel lié, génération, date de démarrage et notes disponibles.
+- Filiation affichée à partir de `parent_culture_id` : parent et cultures dérivées navigables.
+- Historique consolidé à partir des tables existantes `events`, `observations` et `measurements`, trié par date décroissante.
+- Requêtes détaillées limitées à l'organisation active et au domaine Mycology ; les références de culture respectent également la règle des anciennes lignes sans `metadata.domain`.
+- Annulation logique des réponses devenues obsolètes lors d'un changement de navigation ou de session.
+- Tests ajoutés pour projection, relations manquantes, activité chronologique, cas sans filiation, isolement organisationnel et domaine.
+- Aucun changement de schéma, aucune écriture métier et aucune modification de l'ancien tracker.
+- La validation CI du dernier commit et le test navigateur restent à obtenir.
