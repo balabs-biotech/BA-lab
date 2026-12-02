@@ -913,7 +913,9 @@ export default function App() {
       const image = await QRCode.toDataURL(link, { width: 320, margin: 2 });
       setQr({ image, url: link, lot: lotName(item.lot_id) });
       await refresh();
-      setNotice('Nouveau QR généré. L’ancien jeton est invalidé ; republie le passeport pour activer le nouveau QR.');
+      setNotice(item.status === 'draft'
+        ? 'QR de brouillon régénéré. L’ancien jeton est invalidé ; le nouveau QR fonctionnera après publication.'
+        : 'Nouveau QR généré. L’ancien jeton est invalidé ; republie le passeport pour activer le nouveau QR.');
     });
   const uploadDocument = (event: FormEvent) => {
     event.preventDefault();
@@ -1539,9 +1541,9 @@ export default function App() {
                               </button>
                             </>
                           )}
-                          {p.status === 'revoked' && canCreate && (
+                          {(p.status === 'draft' || p.status === 'revoked') && canCreate && (
                             <button className="small" disabled={busy} onClick={() => void rotatePassportToken(p)}>
-                              <RefreshCw size={14} /> Renouveler le QR
+                              <RefreshCw size={14} /> {p.status === 'draft' ? 'Régénérer le QR' : 'Renouveler le QR'}
                             </button>
                           )}
                         </td>
