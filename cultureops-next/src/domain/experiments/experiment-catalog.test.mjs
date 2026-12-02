@@ -24,7 +24,8 @@ test("maps experiments with their units and related batches/cultures", () => {
     appliedProtocols:[
       {source:"lot",id:"pv-1",version:"1.0",code:"PROT-01",name:"Préparation"},
       {source:"culture",id:"pv-2",version:"2.0",code:"PROT-01",name:"Préparation"}
-    ]
+    ],
+    journal:[]
   });
   assert.deepEqual(rows[0].design,{factor:"temperature"});
   assert.deepEqual(rows[0].project,{id:"pr-1",code:"PROJ-01",name:"Pleurote"});
