@@ -20,6 +20,10 @@ test("admin Edge Function verifies the Supabase user and resolves roles server-s
   assert.match(admin, /organization_members/);
   assert.match(admin, /status: "eq\.released"/);
   assert.match(admin, /organization:organizations\(code,name\)/);
+  assert.match(admin, /const canReadIncidentAnalysis = hasRole\("principal_admin", "administrator", "quality", "approver"\)/);
+  assert.match(admin, /incidents\.map\(\(\{ root_cause: _rootCause, corrective_actions: _correctiveActions/);
+  assert.match(admin, /root_cause: null,[\s\S]*?corrective_actions: null/);
+
   assert.match(frontend, /batch\.organization\?\.code/);
   assert.match(admin, /p_source_batch_id: sourceBatchId/);
   assert.match(admin, /p_publish_source_traceability: body\.publish_source_traceability === true/);
