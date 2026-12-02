@@ -52,7 +52,7 @@ Le déploiement Cloudflare Pages actuel est un Direct Upload. Le dépôt GitHub 
 
 ## Administration
 
-The migrated React/Vite administration source is maintained in `product-passport/admin/`. Its open `#/demo` route is limited to fictitious read-only data. The production administration requires Supabase Auth and the server-side `passport-admin` role check. See `product-passport/admin/README.md` for build and deployment notes.
+L'interface d'administration React/Vite est maintenue dans `product-passport/admin/`. La route publique `#/demo` est limitée à des données fictives en lecture seule. L'administration réelle exige une session Supabase Auth et le contrôle des rôles côté serveur par `passport-admin`. Les instructions de compilation et de déploiement sont dans `product-passport/admin/README.md`.
 
 
 ## Backend versionné
@@ -65,6 +65,6 @@ Les sources des fonctions Edge utilisées par le passeport sont également conse
 Ces fichiers ont été récupérés depuis les versions actives du projet Supabase BA Labs. Les tests de contrat correspondants sont dans `supabase/tests/product-passport-functions.test.mjs`. Toute modification future doit être testée puis déployée sur le projet Supabase actif ; le simple déploiement Cloudflare ne met pas à jour les fonctions Edge.
 
 
-## CultureOps biological traceability
+## Liaison avec la traçabilité biologique CultureOps
 
-A product lot can be linked to a released CultureOps production batch. The link is tenant-validated against the current operator's organization membership. Public biological traceability is opt-in per lot and defaults to off. When explicitly enabled, the immutable passport snapshot may expose only the approved organism, strain designation, generation (when recorded), culture format, source batch type and production date. Recipes, protocols, internal notes, organization identifiers and source record IDs remain private.
+Un lot de produit peut être relié à un lot de production CultureOps déjà libéré. Le serveur vérifie l'appartenance de l'opérateur à l'organisation source. La divulgation de la traçabilité biologique sur le QR est facultative et désactivée par défaut. Lorsqu'elle est activée explicitement, l'instantané public ne peut exposer que l'organisme, la désignation de la souche, la génération lorsqu'elle est renseignée, le format de culture, le type du lot source et sa date de production. Les recettes, protocoles, notes internes, identifiants d'organisation et identifiants des enregistrements source restent privés.
