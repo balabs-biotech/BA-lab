@@ -204,3 +204,15 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Six tests ajoutés : projections et filtrage du domaine, validation du périmètre organisationnel et annulation des requêtes obsolètes du cas d'usage.
 - Aucun schéma modifié, aucune écriture Supabase, aucun changement dans l'application historique.
 - Exécution complète et CI du dernier état à confirmer ; validation navigateur authentifiée non réalisée.
+
+
+## Passe 14 — détails expérimentaux et paramètres de protocoles
+
+- Schéma Supabase vérifié sur `experiments`, `experimental_units`, `projects`, `protocols` et `protocol_versions` ; les champs `design`, `metadata` et `parameters` sont bien présents et conservés.
+- L'adaptateur charge désormais les projets liés, les plans expérimentaux, les métadonnées d'unités et les paramètres structurés des versions de protocoles, avec filtre `organization_id` sur toutes les tables métier.
+- Le modèle de domaine expose ces données sans propager les lignes Supabase brutes.
+- L'interface permet de déplier le plan expérimental, les métadonnées d'une unité et les paramètres d'une version de protocole ; les contenus JSON sont échappés avant affichage.
+- Trois tests d'adaptateur ajoutés : projection des champs confirmés, filtrage organisationnel, annulation d'une requête obsolète et validation du contexte d'organisation.
+- Les politiques SELECT des quatre tables principales utilisent `private.is_org_member(organization_id)` ; les opérations d'écriture restent réservées aux politiques writer existantes.
+- Aucun changement de schéma ni aucune écriture métier.
+- Exécution complète de la suite et CI du nouveau commit à confirmer ; test navigateur authentifié toujours en attente.
