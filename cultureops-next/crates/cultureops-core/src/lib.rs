@@ -1907,7 +1907,7 @@ mod evidence_event_link_tests {
 
     #[test]
     fn observation_event_link_rejects_cross_culture_event() {
-        let (_, _, events, observations, _) = setup();
+        let (_, samples, events, observations, _) = setup();
         let result = ObservationEventLinkRegister::new(vec![
             ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E2").unwrap())
         ], &observations, &events, &samples);
@@ -1940,7 +1940,7 @@ mod evidence_event_link_tests {
 
     #[test]
     fn evidence_event_links_reject_duplicate_pairs() {
-        let (_, _, events, observations, _) = setup();
+        let (_, samples, events, observations, _) = setup();
         let link = ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E1").unwrap());
         let result = ObservationEventLinkRegister::new(vec![link.clone(), link], &observations, &events, &samples);
         assert_eq!(result, Err(DomainError::DuplicateEvidenceEventLink));
