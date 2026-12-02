@@ -115,6 +115,7 @@ test("lot release and passport publication require current independently reviewe
   assert.match(qualityReleaseMigration, /latest\.result\s*<>\s*'pass'/);
   assert.match(qualityReleaseMigration, /latest\.reviewed_by IS NULL/);
   assert.match(qualityReleaseMigration, /latest\.reviewed_at IS NULL/);
+  assert.match(qualityReleaseMigration, /SELECT count\(\) INTO v_checks[\s\S]*?DISTINCT ON \(check_type\)/);
   assert.match(qualityReleaseMigration, /FOR SHARE/);
   assert.match(qualityReleaseMigration, /record_quality_check_with_audit/);
   assert.match(qualityReleaseMigration, /REVOKE ALL ON FUNCTION public\.release_lot_with_audit\(uuid,uuid\) FROM PUBLIC,anon,authenticated/);
