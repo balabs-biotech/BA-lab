@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type {
-  AuthUser,
   AuthenticationPort,
   OrganizationBootstrapPort,
 } from "../ports/authentication.ts";
+import type { AuthUser } from "../../domain/auth/user.ts";
 import { establishOrganizationContext } from "./establish-organization-context.ts";
 
 const user: AuthUser = {
