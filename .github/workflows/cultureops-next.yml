@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run isolated domain tests
+      - name: Run application and domain tests
         working-directory: cultureops-next
         run: |
           npm ci
@@ -33,7 +33,6 @@ jobs:
           node --check cultureops-next/src/application/cultures/list-cultures.js
           node --check cultureops-next/src/application/cultures/get-culture-detail.js
           node --check cultureops-next/src/domain/cultures/culture-detail.js
-          node --check cultureops-next/src/infrastructure/cultures/supabase-culture-catalog-repository.js
           node --check cultureops-next/src/domain/cultures/culture-catalog.js
           node --check cultureops-next/src/domain/cultures/culture-catalog-mapper.js
           node --check cultureops-next/src/infrastructure/cultures/supabase-culture-catalog-repository.js
