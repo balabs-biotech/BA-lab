@@ -1,7 +1,7 @@
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { App } from "./app/App";
-import { createCultureOpsRuntime } from "./app/bootstrap/create-runtime";
+import { App } from "./app/App.tsx";
+import { createCultureOpsRuntime } from "./app/bootstrap/create-runtime.ts";
 
 const rootElement = document.getElementById("root");
 
