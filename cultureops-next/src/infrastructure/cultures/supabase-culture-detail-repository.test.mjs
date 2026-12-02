@@ -46,7 +46,7 @@ test("loads detail, lineage and scientific activity using the same organization 
       calls.push(query);
       if (table === "cultures") {
         const id = query.filters.find(f => f[1] === "id")?.[2];
-        return { data: id === "c-0" ? { id:"c-0",code:"PLEU-000",culture_type:"agar" } : null, error:null };
+        return { data: id === "c-0" ? { id:"c-0",code:"PLEU-000",culture_type:"agar" } : id === "c-1" ? { id:"c-1",code:"PLEU-001",culture_type:"broth",material_id:"m-1",parent_culture_id:"c-0",started_at:"2026-11-01",created_at:"2026-10-30",metadata:{domain:"mycology"} } : null, error:null };
       }
       return originalMaybeSingle();
     };
