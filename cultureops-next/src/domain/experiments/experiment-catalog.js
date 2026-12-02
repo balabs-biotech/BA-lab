@@ -106,3 +106,16 @@ function groupBy(rows, keyOf) {
   }
   return result;
 }
+
+/**
+ * Compare two protocol parameter objects without mutating either version.
+ * Missing keys are retained so removed and newly introduced parameters stay visible.
+ */
+export function compareProtocolParameters(previous = {}, current = {}) {
+  const before = previous && typeof previous === "object" && !Array.isArray(previous) ? previous : {};
+  const after = current && typeof current === "object" && !Array.isArray(current) ? current : {};
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
+  return keys
+    .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+    .map(key => ({ key, previous: before[key], current: after[key] }));
+}
