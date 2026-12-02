@@ -948,6 +948,18 @@ mod tests {
     }
 
     #[test]
+    fn culture_event_constructor_rejects_blank_actor_identifiers() {
+        let result = CultureEvent::new(
+            EventId::parse("EV-001").unwrap(),
+            CultureId::parse("CUL-001").unwrap(),
+            CultureEventKind::Created,
+            100,
+            Some("  ".to_owned()),
+        );
+        assert_eq!(result, Err(DomainError::InvalidActorIdentifier));
+    }
+
+    #[test]
     fn event_log_rejects_blank_actor_identifiers() {
         let register = culture_register_for_events();
         let result = EventLog::new(vec![
