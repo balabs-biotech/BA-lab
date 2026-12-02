@@ -29,3 +29,11 @@ test("does not load a detail for a stale navigation request", async () => {
   }), null);
   assert.equal(called, false);
 });
+
+test("rejects unsupported biological domains", async () => {
+  const useCase = createGetCultureDetail({ getById: async () => ({}) });
+  await assert.rejects(
+    useCase.execute({ organizationId:"org-1", cultureId:"c-1", domain:"agronomy" }),
+    /non pris en charge/i
+  );
+});
