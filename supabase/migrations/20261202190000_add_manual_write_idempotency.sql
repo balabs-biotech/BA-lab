@@ -28,6 +28,7 @@ declare
   v_org_id uuid;
   v_actor_id uuid;
   v_payload_sha256 text;
+  v_crypto_schema text;
   v_existing private.manual_write_receipts%rowtype;
   v_event_id uuid;
 begin
@@ -46,16 +47,28 @@ begin
     raise exception 'Organization access denied' using errcode = '42501';
   end if;
 
-  v_payload_sha256 := encode(
-    public.digest(
-      convert_to(
-        jsonb_build_object('event', p_event, 'data', p_data)::text,
-        'UTF8'
-      ),
-      'sha256'
-    ),
-    'hex'
-  );
+  -- Supabase commonly installs pgcrypto in the dedicated extensions schema,
+  -- while vanilla PostgreSQL may install it in public. Resolve the actual
+  -- extension namespace instead of assuming one deployment layout.
+  select n.nspname
+    into v_crypto_schema
+    from pg_catalog.pg_extension e
+    join pg_catalog.pg_namespace n on n.oid = e.extnamespace
+   where e.extname = 'pgcrypto';
+
+  if v_crypto_schema is null then
+    raise exception 'pgcrypto extension is required for manual-write idempotency';
+  end if;
+
+  execute pg_catalog.format(
+    'select pg_catalog.encode(%I.digest($1, $2), ''hex'')',
+    v_crypto_schema
+  )
+  into v_payload_sha256
+  using pg_catalog.convert_to(
+    pg_catalog.jsonb_build_object('event', p_event, 'data', p_data)::text,
+    'UTF8'
+  ), 'sha256';
 
   insert into private.manual_write_receipts (
     organization_id, actor_user_id, operation_id, record_type, payload_sha256
