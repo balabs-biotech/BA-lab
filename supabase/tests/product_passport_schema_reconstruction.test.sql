@@ -265,7 +265,7 @@ end $$;
 
 
 -- A discontinued product cannot receive new production lots, even through the RPC.
-do $
+do $$
 declare
   actor_id uuid := '00000000-0000-4000-8000-000000000041';
   category_id uuid;
@@ -288,7 +288,7 @@ begin
   exception when check_violation then
     if sqlerrm <> 'product_not_active_or_not_found' then raise; end if;
   end;
-end $;
+end $$;
 
 
 rollback;
