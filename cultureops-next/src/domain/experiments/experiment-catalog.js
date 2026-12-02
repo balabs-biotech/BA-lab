@@ -94,6 +94,7 @@ export function mapExperimentCatalog({
       type: row.protocol_type ?? null,
       description: row.description ?? null,
       versions,
+      usages,
       versionCount: versions.length,
       searchText: [row.code, row.name, row.protocol_type, row.description]
         .filter(Boolean).join(" ").toLocaleLowerCase()
