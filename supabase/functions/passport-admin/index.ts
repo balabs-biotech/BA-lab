@@ -108,7 +108,17 @@ Deno.serve(async (req: Request) => {
         readTable("alerts", { select: "id,incident_id,scope_type,lot_id,product_id,category_id,status,public_title,public_summary,prepared_by,approved_by,approved_at,published_at,created_at", order: "created_at.desc", limit: "200" }),
         readTable("lot_events", { select: "id,lot_id,event_type,occurred_at,actor_id,details", order: "occurred_at.desc", limit: "1000" }),
       ]);
-      return json({ categories, products, source_batches, lots, passports, quality_checks, documents, incidents, alerts, lot_events, roles: activeRoles });
+      // Incident investigation details are restricted to the same review roles that can edit them.
+      // Operators may see incident status, but not root-cause analysis or corrective actions.
+      const canReadIncidentAnalysis = hasRole("principal_admin", "administrator", "quality", "approver");
+      const visibleIncidents = canReadIncidentAnalysis
+        ? incidents
+        : incidents.map(({ root_cause: _rootCause, corrective_actions: _correctiveActions, ...incident }: Record<string, unknown>) => ({
+            ...incident,
+            root_cause: null,
+            corrective_actions: null,
+          }));
+      return json({ categories, products, source_batches, lots, passports, quality_checks, documents, incidents: visibleIncidents, alerts, lot_events, roles: activeRoles });
     }
 
     if (action === "create_incident") {
