@@ -4,7 +4,7 @@ import { createGetCultureDetail } from "../application/cultures/get-culture-deta
 import { filterBatches } from "../domain/batches/batch-catalog.js";
 import { createListBatches } from "../application/batches/list-batches.js";
 import { createGetBatchDetail } from "../application/batches/get-batch-detail.js";
-import { filterExperimentCatalog } from "../domain/experiments/experiment-catalog.js";
+import { filterExperimentCatalog, compareProtocolParameters } from "../domain/experiments/experiment-catalog.js";
 import { createListExperimentCatalog } from "../application/experiments/list-experiment-catalog.js";
 import { createSupabaseExperimentCatalogRepository } from "../infrastructure/experiments/supabase-experiment-catalog-repository.js";
 import { createSupabaseBatchRepository } from "../infrastructure/batches/supabase-batch-repository.js";
@@ -24,7 +24,7 @@ const state = {
   batchQuery: "",
   batchStatus: "all",
   batchDetail: null,
-  experimentCatalog: [], experimentQuery: "", experimentKind: "all",
+  experimentCatalog: [], experimentQuery: "", experimentKind: "all", protocolDetailId: null,
   cultureDetail: null,
   query: "",
   materialState: "all",
@@ -362,6 +362,29 @@ function renderUnitLink(unit) {
   return "<span>Sans rattachement lot/culture</span>";
 }
 
+
+function renderProtocolDetail() {
+  const protocol = state.experimentCatalog.find(row => row.kind === "protocol" && row.id === state.protocolDetailId);
+  if (!protocol) { state.protocolDetailId = null; return renderExperimentCatalog(); }
+  const versions = protocol.versions;
+  const versionMarkup = versions.length ? versions.map((version,index) => {
+    const older = versions[index + 1];
+    const changes = older ? compareProtocolParameters(older.parameters,version.parameters) : [];
+    const changeMarkup = older
+      ? changes.length
+        ? '<ul class="protocol-change-list">'+changes.map(change=>'<li><strong>'+escapeHtml(change.key)+'</strong><span>'+escapeHtml(change.previous===undefined?"Absent":JSON.stringify(change.previous))+' → '+escapeHtml(change.current===undefined?"Retiré":JSON.stringify(change.current))+'</span></li>').join("")+'</ul>'
+        : '<p class="detail-empty">Aucun changement de paramètre détecté par rapport à la version précédente.</p>'
+      : '<p class="detail-empty">Première version disponible dans cet historique.</p>';
+    return '<article class="protocol-history-item"><div class="protocol-history-marker"></div><div class="protocol-history-content"><div class="protocol-history-heading"><h3>Version '+escapeHtml(version.version)+'</h3><time>'+escapeHtml(formatDate(version.createdAt))+'</time></div><div class="protocol-version-body">'+(version.content?'<p>'+escapeHtml(version.content)+'</p>':'<p class="detail-empty">Contenu opératoire non renseigné.</p>')+'</div>'+renderStructuredData("Paramètres de cette version",version.parameters)+'<details class="protocol-diff"><summary>Évolution des paramètres</summary>'+changeMarkup+'</details></div></article>';
+  }).join("") : '<p class="detail-empty">Aucune version enregistrée pour ce protocole.</p>';
+  root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a><div class="workspace-label">ESPACE DE TRAVAIL</div><nav class="primary-nav" aria-label="Navigation principale"><a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures</a><a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a><a class="nav-item active" href="#protocoles" id="protocols-nav"><span class="nav-symbol">≋</span> Expériences & protocoles</a></nav><div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code??"BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email??"")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div></aside><main class="main-panel"><header class="topbar"><div class="breadcrumb">BA LABS <span>/</span> MYCOLOGY <span>/</span> PROTOCOLES <span>/</span> ${escapeHtml(protocol.code)}</div><div class="topbar-right"><span class="sector-tag">MYCOLOGY</span><span class="avatar">BL</span></div></header><section class="page-content detail-content"><button class="back-link" id="protocol-back" type="button">← Retour au registre scientifique</button><div class="page-heading detail-heading"><div><p class="eyebrow">FICHE OPÉRATOIRE · ${escapeHtml(protocol.type??"PROTOCOLE")}</p><h1>${escapeHtml(protocol.name)}</h1><p class="intro">${escapeHtml(protocol.code)} · ${escapeHtml(protocol.description??"Aucune description renseignée")}</p></div><span class="live-stamp">HISTORIQUE EN LECTURE SEULE</span></div><section class="detail-card protocol-history-card"><div class="detail-card-heading"><p class="eyebrow">VERSIONNEMENT</p><h2>${versions.length} version(s) · chronologie des enregistrements</h2><p class="protocol-history-note">La version la plus récente ci-dessous est déterminée par sa date d'enregistrement. Aucun statut « courant » n'est supposé.</p></div><div class="protocol-history">${versionMarkup}</div></section></section></main></div>`;
+  root.querySelector("#protocol-back")?.addEventListener("click",()=>{state.protocolDetailId=null;renderExperimentCatalog();});
+  root.querySelector("#cultures-nav")?.addEventListener("click",e=>{e.preventDefault();state.protocolDetailId=null;state.view="catalog";renderCatalog();});
+  root.querySelector("#production-nav")?.addEventListener("click",e=>{e.preventDefault();state.protocolDetailId=null;void openProductionCatalog();});
+  root.querySelector("#protocols-nav")?.addEventListener("click",e=>{e.preventDefault();state.protocolDetailId=null;renderExperimentCatalog();});
+  root.querySelector("#sign-out")?.addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";e.currentTarget.disabled=false;}});
+}
+
 function renderExperimentCatalog() {
   const visible = filterExperimentCatalog(state.experimentCatalog, {kind:state.experimentKind,query:state.experimentQuery});
   const experiments = visible.filter(row=>row.kind==="experiment");
@@ -370,7 +393,7 @@ function renderExperimentCatalog() {
     <article class="registry-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.unitCount} unité(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">Créée le ${escapeHtml(formatDate(row.createdAt))}${row.project ? " · Projet " + escapeHtml(row.project.code + " — " + row.project.name) : ""}</p>
     ${renderStructuredData("Plan expérimental",row.design)}
     ${row.units.length ? `<div class="registry-units">${row.units.map(unit=>`<div class="registry-unit"><strong>${escapeHtml(unit.code)}</strong><span>${unit.replicate==null?"Répétition —":"Répétition "+escapeHtml(unit.replicate)}</span><span>${escapeHtml(unit.treatment??"Traitement —")}</span>${renderStructuredData("Métadonnées de l’unité",unit.metadata)}${unit.appliedProtocols.length?'<div class="registry-applied-protocols"><span>PROTOCOLES APPLIQUÉS</span>'+unit.appliedProtocols.map(protocol=>'<small>'+escapeHtml(protocol.code)+' · v'+escapeHtml(protocol.version)+' · '+escapeHtml(protocol.source==="lot"?"lot":"culture")+'</small>').join("")+'</div>':""}${renderUnitLink(unit)}</div>`).join("")}</div>` : '<p class="detail-empty">Aucune unité expérimentale.</p>'}</article>` : `
-    <article class="registry-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.versionCount} version(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">${escapeHtml(row.description??row.type??"Aucune description renseignée")}</p>
+    <article class="registry-card registry-protocol-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.versionCount} version(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">${escapeHtml(row.description??row.type??"Aucune description renseignée")}</p><button class="protocol-open" type="button" data-protocol-id="${escapeHtml(row.id)}">Ouvrir la fiche protocole ↗</button>
     <div class="registry-versions">${row.versions.length?row.versions.map(v=>`<details class="registry-version"><summary><strong>v${escapeHtml(v.version)}</strong><span>${escapeHtml(formatDate(v.createdAt))}</span></summary>${v.content?`<p>${escapeHtml(v.content)}</p>`:"<p>Contenu non renseigné.</p>"}${renderStructuredData("Paramètres structurés",v.parameters)}</details>`).join(""):'<p class="detail-empty">Aucune version enregistrée.</p>'}</div></article>`).join("") : '<p class="detail-empty">Aucune entrée ne correspond aux filtres.</p>';
   root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a><div class="workspace-label">ESPACE DE TRAVAIL</div><nav class="primary-nav" aria-label="Navigation principale"><a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a><a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production <span class="nav-count">${state.batches.length}</span></a><a class="nav-item active" href="#protocoles" aria-current="page"><span class="nav-symbol">≋</span> Expériences & protocoles</a></nav><div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code??"BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email??"")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div></aside>
   <main class="main-panel"><header class="topbar"><div class="breadcrumb">BA LABS <span>/</span> MYCOLOGY <span>/</span> REGISTRES SCIENTIFIQUES</div><div class="topbar-right"><span class="sector-tag">MYCOLOGY</span><span class="avatar">BL</span></div></header><section class="page-content"><div class="page-heading"><div><p class="eyebrow">DOCUMENTATION EXPÉRIMENTALE <span>·</span> 03</p><h1>Expériences & protocoles</h1><p class="intro">Référentiel des essais, unités expérimentales et versions opératoires de votre organisation.</p></div><span class="live-stamp">DONNÉES SUPABASE · LECTURE SEULE</span></div>
@@ -381,6 +404,7 @@ function renderExperimentCatalog() {
   root.querySelector("#production-nav")?.addEventListener("click",e=>{e.preventDefault();void openProductionCatalog();});
   root.querySelector("#experiment-search")?.addEventListener("input",e=>{state.experimentQuery=e.currentTarget.value;const p=e.currentTarget.selectionStart;renderExperimentCatalog();const input=root.querySelector("#experiment-search");input.focus();input.setSelectionRange(p,p);});
   root.querySelector("#experiment-kind")?.addEventListener("change",e=>{state.experimentKind=e.currentTarget.value;renderExperimentCatalog();});
+  root.querySelectorAll(".protocol-open").forEach(button=>button.addEventListener("click",()=>{state.protocolDetailId=button.dataset.protocolId;renderProtocolDetail();}));
   root.querySelectorAll(".registry-batch-open").forEach(button=>button.addEventListener("click",()=>void openBatchDetail(button.dataset.batchId)));
   root.querySelectorAll(".registry-culture-open").forEach(button=>button.addEventListener("click",()=>void openCultureDetail(button.dataset.cultureId)));
   root.querySelector("#sign-out")?.addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";e.currentTarget.disabled=false;}});
