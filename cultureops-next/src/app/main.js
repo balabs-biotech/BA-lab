@@ -1,6 +1,9 @@
 import { filterCultures } from "../domain/cultures/culture-catalog.js";
 import { createListCultures } from "../application/cultures/list-cultures.js";
 import { createGetCultureDetail } from "../application/cultures/get-culture-detail.js";
+import { filterBatches } from "../domain/batches/batch-catalog.js";
+import { createListBatches } from "../application/batches/list-batches.js";
+import { createSupabaseBatchRepository } from "../infrastructure/batches/supabase-batch-repository.js";
 import { createCultureOpsAuthGateway } from "../infrastructure/auth/supabase-auth-gateway.js";
 import { createSupabaseCultureCatalogRepository } from "../infrastructure/cultures/supabase-culture-catalog-repository.js";
 import { createSupabaseClient } from "../infrastructure/supabase/client.js";
@@ -13,6 +16,9 @@ const state = {
   session: null,
   organization: null,
   cultures: [],
+  batches: [],
+  batchQuery: "",
+  batchStatus: "all",
   cultureDetail: null,
   query: "",
   materialState: "all",
@@ -25,6 +31,7 @@ let authSubscription = null;
 let authGateway;
 let listCultures;
 let getCultureDetail;
+let listBatches;
 let detailRevision = 0;
 
 function escapeHtml(value) {
@@ -146,7 +153,7 @@ function renderCatalog() {
         <div class="workspace-label">ESPACE DE TRAVAIL</div>
         <nav class="primary-nav" aria-label="Navigation principale">
           <a class="nav-item active" href="#cultures"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a>
-          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">▤</span> Production</span>
+          <a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
         </nav>
@@ -203,6 +210,7 @@ function renderCatalog() {
       </main>
     </div>`;
 
+  root.querySelector("#production-nav")?.addEventListener("click", event => { event.preventDefault(); void openProductionCatalog(); });
   root.querySelectorAll(".culture-open").forEach(button => {
     button.addEventListener("click", () => void openCultureDetail(button.dataset.cultureId));
   });
@@ -257,7 +265,7 @@ function renderCultureDetail() {
         <div class="workspace-label">ESPACE DE TRAVAIL</div>
         <nav class="primary-nav" aria-label="Navigation principale">
           <a class="nav-item active" href="#cultures" id="back-to-catalog"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a>
-          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">▤</span> Production</span>
+          <a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
         </nav>
@@ -302,6 +310,7 @@ function renderCultureDetail() {
       </main>
     </div>`;
 
+  root.querySelector("#production-nav")?.addEventListener("click", event => { event.preventDefault(); void openProductionCatalog(); });
   for (const id of ["detail-back", "breadcrumb-back", "back-to-catalog"]) {
     root.querySelector(`#${id}`)?.addEventListener("click", event => {
       event.preventDefault();
@@ -322,6 +331,72 @@ function renderCultureDetail() {
       event.currentTarget.disabled = false;
     }
   });
+}
+
+
+function renderProductionCatalog() {
+  const visible = filterBatches(state.batches, { query: state.batchQuery, status: state.batchStatus });
+  const statusLabel = value => ({ active: "Actif", completed: "Terminé", planned: "Planifié", cancelled: "Annulé" }[value] ?? value ?? "—");
+  root.innerHTML = `
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="BA Labs CultureOps"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a>
+        <div class="workspace-label">ESPACE DE TRAVAIL</div>
+        <nav class="primary-nav" aria-label="Navigation principale">
+          <a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a>
+          <a class="nav-item active" href="#production" aria-current="page"><span class="nav-symbol">▤</span> Production <span class="nav-count">${state.batches.length}</span></a>
+          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
+          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
+        </nav>
+        <div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code ?? "BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email ?? "")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div>
+      </aside>
+      <main class="main-panel">
+        <header class="topbar"><div class="breadcrumb">BA LABS <span>/</span> PRODUCTION <span>/</span> LOTS</div><div class="topbar-right"><span class="sector-tag">PRODUCTION</span><span class="avatar">BL</span></div></header>
+        <section class="page-content">
+          <div class="page-heading"><div><p class="eyebrow">ATELIER BIOLOGIQUE <span>·</span> 02</p><h1>Suivi de production</h1><p class="intro">Registre des lots, de leurs étapes et de leurs quantités dans votre organisation.</p></div><span class="live-stamp">DONNÉES SUPABASE · LECTURE SEULE</span></div>
+          <div class="summary-grid">
+            <article class="summary-card"><span class="summary-label">LOTS RÉFÉRENCÉS</span><strong>${state.batches.length.toString().padStart(2,"0")}</strong><span class="summary-note">Tous statuts confondus</span></article>
+            <article class="summary-card"><span class="summary-label">LOTS EN COURS</span><strong>${state.batches.filter(b=>b.status==="active").length.toString().padStart(2,"0")}</strong><span class="summary-note">Statut actif dans Supabase</span></article>
+            <article class="summary-card"><span class="summary-label">LOTS TERMINÉS</span><strong>${state.batches.filter(b=>b.status==="completed").length.toString().padStart(2,"0")}</strong><span class="summary-note">Statut terminé dans Supabase</span></article>
+          </div>
+          <section class="catalog-panel" aria-labelledby="batch-catalog-title">
+            <div class="catalog-header"><div><p class="eyebrow">REGISTRE</p><h2 id="batch-catalog-title">Tous les lots</h2></div><span class="result-count">${visible.length} résultat(s)</span></div>
+            <div class="filters">
+              <label class="search-field"><span aria-hidden="true">⌕</span><input id="batch-search" type="search" placeholder="Rechercher un code, un nom, un type ou une étape…" value="${escapeHtml(state.batchQuery)}" autocomplete="off"></label>
+              <label class="filter-field"><span>STATUT DU LOT</span><select id="batch-status"><option value="all" ${state.batchStatus==="all"?"selected":""}>Tous</option><option value="active" ${state.batchStatus==="active"?"selected":""}>Actif</option><option value="planned" ${state.batchStatus==="planned"?"selected":""}>Planifié</option><option value="completed" ${state.batchStatus==="completed"?"selected":""}>Terminé</option><option value="cancelled" ${state.batchStatus==="cancelled"?"selected":""}>Annulé</option></select></label>
+            </div>
+            <div class="table-wrap"><table><thead><tr><th>CODE LOT</th><th>NOM</th><th>TYPE</th><th>STATUT</th><th>ÉTAPE ACTUELLE</th><th>ÉTAPES</th><th>QUANTITÉ PRÉVUE</th><th>DÉMARRAGE</th></tr></thead>
+              <tbody>${visible.length ? visible.map(b=>`<tr><td class="code-cell">${escapeHtml(b.code)}</td><td class="name-cell">${escapeHtml(b.name)}</td><td>${escapeHtml(b.type)}</td><td><span class="status-pill">${escapeHtml(statusLabel(b.status))}</span></td><td>${escapeHtml(b.currentStage ?? "—")}</td><td>${b.completedStageCount}/${b.stageCount}</td><td>${b.quantityPlanned == null ? "—" : escapeHtml(b.quantityPlanned)} ${escapeHtml(b.quantityUnitCode ?? "")}</td><td class="date-cell">${escapeHtml(formatDate(b.startedAt ?? b.plannedAt))}</td></tr>`).join("") : '<tr><td colspan="8" class="empty-state">Aucun lot ne correspond à ces filtres.</td></tr>'}</tbody>
+            </table></div>
+            <footer class="catalog-footer"><span>Lecture seule · aucune donnée modifiée.</span><span>Lots et étapes filtrés par les politiques RLS Supabase.</span></footer>
+          </section>
+        </section>
+      </main>
+    </div>`;
+  root.querySelector("#cultures-nav")?.addEventListener("click", event=>{event.preventDefault();state.view="catalog";renderCatalog();});
+  root.querySelector("#batch-search")?.addEventListener("input",event=>{state.batchQuery=event.currentTarget.value;const pos=event.currentTarget.selectionStart;renderProductionCatalog();const input=root.querySelector("#batch-search");input.focus();input.setSelectionRange(pos,pos);});
+  root.querySelector("#batch-status")?.addEventListener("change",event=>{state.batchStatus=event.currentTarget.value;renderProductionCatalog();});
+  root.querySelector("#sign-out")?.addEventListener("click",async event=>{event.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";event.currentTarget.disabled=false;}});
+}
+
+async function openProductionCatalog() {
+  if (!state.organization?.id) return;
+  const revision = authRevision;
+  state.view = "loading";
+  renderLoading("Chargement sécurisé des lots…");
+  try {
+    const batches = await listBatches.execute({ organizationId: state.organization.id, isCurrent: () => revision === authRevision });
+    if (revision !== authRevision) return;
+    state.batches = batches;
+    state.view = "production";
+    renderProductionCatalog();
+  } catch (error) {
+    if (revision !== authRevision) return;
+    state.view = "catalog";
+    state.message = error.message || "Impossible de charger les lots.";
+    state.messageType = "error";
+    renderCatalog();
+  }
 }
 
 async function openCultureDetail(cultureId) {
@@ -402,6 +477,7 @@ async function start() {
     const cultureRepository = createSupabaseCultureCatalogRepository(supabase);
     listCultures = createListCultures(cultureRepository);
     getCultureDetail = createGetCultureDetail(cultureRepository);
+    listBatches = createListBatches(createSupabaseBatchRepository(supabase));
 
     authSubscription = authGateway.onAuthStateChange((event, session) => {
       // INITIAL_SESSION is handled by the explicit getSession() below.
