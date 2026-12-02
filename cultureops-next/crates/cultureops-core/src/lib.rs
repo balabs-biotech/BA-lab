@@ -64,6 +64,7 @@ string_id!(StrainId);
 
 string_id!(MaterialId);
 string_id!(EventId);
+string_id!(ObservationId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -416,6 +417,11 @@ pub enum DomainError {
     SampleParentCultureMismatch { sample: SampleId, parent: SampleId },
     SampleLineageCycle,
     SampleNotFound(SampleId),
+    DuplicateObservationId,
+    InvalidObservationValue,
+    ObservationCultureNotFound { observation: ObservationId, culture: CultureId },
+    ObservationSampleNotFound { observation: ObservationId, sample: SampleId },
+    ObservationNotFound,
 }
 
 impl fmt::Display for DomainError {
@@ -456,7 +462,126 @@ impl fmt::Display for DomainError {
             Self::SampleParentCultureMismatch { sample, parent } => write!(formatter, "sample {sample} and parent sample {parent} must belong to the same culture"),
             Self::SampleLineageCycle => write!(formatter, "sample lineage cannot contain a cycle"),
             Self::SampleNotFound(sample) => write!(formatter, "sample {sample} was not found in this register"),
+            Self::DuplicateObservationId => write!(formatter, "observation identifiers must be unique"),
+            Self::InvalidObservationValue => write!(formatter, "observation value must not be blank"),
+            Self::ObservationCultureNotFound { observation, culture } => write!(formatter, "culture {culture} referenced by observation {observation} does not exist"),
+            Self::ObservationSampleNotFound { observation, sample } => write!(formatter, "sample {sample} referenced by observation {observation} does not exist"),
+            Self::ObservationNotFound => write!(formatter, "observation was not found in this register"),
         }
+    }
+}
+
+
+/// The biological object to which a qualitative observation is attached.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ObservationTarget {
+    Culture(CultureId),
+    Sample(SampleId),
+}
+
+/// Controlled categories for qualitative records; free text remains the value.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ObservationKind {
+    Morphology,
+    Color,
+    Odor,
+    ContaminationSuspected,
+    Note,
+    Other,
+}
+
+/// Immutable qualitative observation. Numeric readings belong to Measurement.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ObservationRecord {
+    id: ObservationId,
+    target: ObservationTarget,
+    kind: ObservationKind,
+    value: String,
+    observed_at: i64,
+    observer_id: Option<String>,
+}
+
+impl ObservationRecord {
+    pub fn new(
+        id: ObservationId,
+        target: ObservationTarget,
+        kind: ObservationKind,
+        value: impl Into<String>,
+        observed_at: i64,
+        observer_id: Option<String>,
+    ) -> Result<Self, DomainError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(DomainError::InvalidObservationValue);
+        }
+        if observer_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(DomainError::InvalidActorIdentifier);
+        }
+        Ok(Self { id, target, kind, value, observed_at, observer_id })
+    }
+
+    pub fn id(&self) -> &ObservationId { &self.id }
+    pub fn target(&self) -> &ObservationTarget { &self.target }
+    pub fn kind(&self) -> ObservationKind { self.kind }
+    pub fn value(&self) -> &str { &self.value }
+    pub fn observed_at(&self) -> i64 { self.observed_at }
+    pub fn observer_id(&self) -> Option<&str> { self.observer_id.as_deref() }
+}
+
+/// Validated qualitative record collection with deterministic target timelines.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ObservationRegister {
+    observations: Vec<ObservationRecord>,
+}
+
+impl ObservationRegister {
+    pub fn new(
+        observations: Vec<ObservationRecord>,
+        cultures: &CultureRegister,
+        samples: &SampleRegister,
+    ) -> Result<Self, DomainError> {
+        let mut ids = HashSet::with_capacity(observations.len());
+        for observation in &observations {
+            if !ids.insert(observation.id.clone()) {
+                return Err(DomainError::DuplicateObservationId);
+            }
+            match &observation.target {
+                ObservationTarget::Culture(culture_id) => {
+                    if cultures.culture(culture_id).is_err() {
+                        return Err(DomainError::ObservationCultureNotFound {
+                            observation: observation.id.clone(),
+                            culture: culture_id.clone(),
+                        });
+                    }
+                }
+                ObservationTarget::Sample(sample_id) => {
+                    if samples.sample(sample_id).is_err() {
+                        return Err(DomainError::ObservationSampleNotFound {
+                            observation: observation.id.clone(),
+                            sample: sample_id.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        Ok(Self { observations })
+    }
+
+    pub fn observations(&self) -> &[ObservationRecord] { &self.observations }
+
+    /// Returns observations chronologically; equal timestamps retain input order.
+    pub fn for_target(&self, target: &ObservationTarget) -> Vec<&ObservationRecord> {
+        let mut result = self.observations.iter()
+            .filter(|observation| &observation.target == target)
+            .collect::<Vec<_>>();
+        result.sort_by_key(|observation| observation.observed_at);
+        result
+    }
+
+    pub fn observation(&self, id: &ObservationId) -> Result<&ObservationRecord, DomainError> {
+        self.observations.iter()
+            .find(|observation| &observation.id == id)
+            .ok_or(DomainError::ObservationNotFound)
     }
 }
 
