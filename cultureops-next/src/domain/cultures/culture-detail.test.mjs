@@ -11,7 +11,11 @@ test("maps the culture, lineage and scientific record into one stable detail mod
     children: [{ id:"c-2", code:"PLEU-002", culture_type:"grain" }],
     events: [{ id:"e-1", event_type:"transfer", occurred_at:"2026-11-04", payload:{note:"Transfer"} }],
     observations: [{ id:"o-1", variable_code:"growth", value_text:"Dense mycelium", observed_at:"2026-11-05", quality_state:"valid" }],
-    measurements: [{ id:"m-2", variable_code:"temperature", raw_value:24, raw_unit_code:"degC", normalized_value:24, normalized_unit_code:"degC", measured_at:"2026-11-06", quality_state:"valid" }]
+    measurements: [{ id:"m-2", variable_code:"temperature", raw_value:24, raw_unit_code:"degC", normalized_value:24, normalized_unit_code:"degC", measured_at:"2026-11-06", quality_state:"valid", sample_id:"s-1" }],
+    observations: [{ id:"o-2", variable_code:"growth", value_text:"Dense mycelium", observed_at:"2026-11-05", quality_state:"valid", sample_id:"s-1" }],
+    variables: [{ code:"temperature", label:"Température" }, { code:"growth", label:"Croissance" }],
+    units: [{ code:"degC", label:"°C" }],
+    samples: [{ id:"s-1", code:"ECH-001" }]
   });
 
   assert.equal(detail.culture.code, "PLEU-001");
@@ -19,7 +23,11 @@ test("maps the culture, lineage and scientific record into one stable detail mod
   assert.equal(detail.lineage.parent.code, "PLEU-000");
   assert.equal(detail.lineage.children[0].code, "PLEU-002");
   assert.deepEqual(detail.activity.map(item => item.kind), ["measurement", "observation", "event"]);
-  assert.equal(detail.activity[0].value, "24 degC");
+  assert.equal(detail.activity[0].value, "24 °C");
+  assert.equal(detail.activity[0].label, "Température");
+  assert.equal(detail.activity[0].code, "temperature");
+  assert.equal(detail.activity[0].details.sampleCode, "ECH-001");
+  assert.equal(detail.activity[1].label, "Croissance");
 });
 
 test("rejects incomplete culture references instead of inventing missing relations", () => {
