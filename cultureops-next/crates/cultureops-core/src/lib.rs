@@ -4,6 +4,182 @@
 //! Supabase. Domain rules live here; adapters translate external data into
 //! these types.
 
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+
+/// Stable identifier for a biological culture inside the domain model.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct CultureId(String);
+
+impl CultureId {
+    /// Creates an identifier, rejecting empty or whitespace-only values.
+    pub fn parse(value: impl Into<String>) -> Result<Self, DomainError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(DomainError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for CultureId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// Minimum biological identity required to validate a lineage.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Culture {
+    pub id: CultureId,
+    pub parent_id: Option<CultureId>,
+    pub generation: Option<u32>,
+}
+
+/// Domain failures are explicit and independent of any transport format.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum DomainError {
+    InvalidIdentifier,
+    DuplicateCultureId,
+    MissingParent { child: CultureId, parent: CultureId },
+    SelfParent,
+    LineageCycle,
+    CultureNotFound,
+}
+
+impl fmt::Display for DomainError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidIdentifier => write!(formatter, "identifier must not be blank"),
+            Self::DuplicateCultureId => write!(formatter, "culture identifiers must be unique"),
+            Self::MissingParent { child, parent } => {
+                write!(formatter, "parent {parent} of culture {child} does not exist")
+            }
+            Self::SelfParent => write!(formatter, "a culture cannot be its own parent"),
+            Self::LineageCycle => write!(formatter, "biological lineage cannot contain a cycle"),
+            Self::CultureNotFound => write!(formatter, "culture was not found in this lineage"),
+        }
+    }
+}
+
+impl std::error::Error for DomainError {}
+
+/// A validated, deterministic view of a biological parent/child graph.
+///
+/// Input order is preserved and is used to make descendant traversal stable.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Lineage {
+    cultures: Vec<Culture>,
+    positions: HashMap<CultureId, usize>,
+}
+
+impl Lineage {
+    pub fn cultures(&self) -> &[Culture] {
+        &self.cultures
+    }
+
+    /// Returns ancestors nearest-first, ending at the root.
+    pub fn ancestors_of(&self, id: &CultureId) -> Result<Vec<CultureId>, DomainError> {
+        let mut current = self
+            .positions
+            .get(id)
+            .map(|position| &self.cultures[*position])
+            .ok_or(DomainError::CultureNotFound)?;
+        let mut ancestors = Vec::new();
+
+        while let Some(parent_id) = current.parent_id.as_ref() {
+            ancestors.push(parent_id.clone());
+            let position = self.positions[parent_id];
+            current = &self.cultures[position];
+        }
+
+        Ok(ancestors)
+    }
+
+    /// Returns descendants in stable depth-first, input-relative order.
+    pub fn descendants_of(&self, id: &CultureId) -> Result<Vec<CultureId>, DomainError> {
+        if !self.positions.contains_key(id) {
+            return Err(DomainError::CultureNotFound);
+        }
+
+        let mut descendants = Vec::new();
+        let mut pending = vec![id.clone()];
+
+        while let Some(parent_id) = pending.pop() {
+            for culture in self.cultures.iter().rev() {
+                if culture.parent_id.as_ref() == Some(&parent_id) {
+                    pending.push(culture.id.clone());
+                }
+            }
+
+            // The stack is populated in reverse input order, so reversing the
+            // newly discovered segment restores stable input-relative DFS.
+            let discovered = pending.len();
+            if discovered > 0 {
+                let start = pending.len();
+                let _ = start;
+            }
+            if parent_id != *id {
+                descendants.push(parent_id);
+            }
+        }
+
+        Ok(descendants)
+    }
+}
+
+impl<const N: usize> TryFrom<[Culture; N]> for Lineage {
+    type Error = DomainError;
+
+    fn try_from(cultures: [Culture; N]) -> Result<Self, Self::Error> {
+        Self::from_iter(cultures)
+    }
+}
+
+impl Lineage {
+    fn from_iter(cultures: impl IntoIterator<Item = Culture>) -> Result<Self, DomainError> {
+        let cultures: Vec<Culture> = cultures.into_iter().collect();
+        let mut positions = HashMap::with_capacity(cultures.len());
+
+        for (position, culture) in cultures.iter().enumerate() {
+            if positions.insert(culture.id.clone(), position).is_some() {
+                return Err(DomainError::DuplicateCultureId);
+            }
+        }
+
+        for culture in &cultures {
+            if let Some(parent_id) = culture.parent_id.as_ref() {
+                if parent_id == &culture.id {
+                    return Err(DomainError::SelfParent);
+                }
+                if !positions.contains_key(parent_id) {
+                    return Err(DomainError::MissingParent {
+                        child: culture.id.clone(),
+                        parent: parent_id.clone(),
+                    });
+                }
+            }
+        }
+
+        for culture in &cultures {
+            let mut visited = HashSet::new();
+            let mut current = culture;
+            while let Some(parent_id) = current.parent_id.as_ref() {
+                if !visited.insert(current.id.clone()) || visited.contains(parent_id) {
+                    return Err(DomainError::LineageCycle);
+                }
+                current = &cultures[positions[parent_id]];
+            }
+        }
+
+        Ok(Self { cultures, positions })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -23,10 +199,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_culture_identifiers() {
-        let result = Lineage::try_from([
-            culture("C-001", None),
-            culture("C-001", None),
-        ]);
+        let result = Lineage::try_from([culture("C-001", None), culture("C-001", None)]);
         assert_eq!(result, Err(DomainError::DuplicateCultureId));
     }
 
@@ -64,10 +237,13 @@ mod tests {
             culture("C-001", None),
             culture("C-002", Some("C-001")),
             culture("C-003", Some("C-002")),
-        ]).unwrap();
+        ])
+        .unwrap();
 
         assert_eq!(
-            lineage.ancestors_of(&CultureId::parse("C-003").unwrap()).unwrap(),
+            lineage
+                .ancestors_of(&CultureId::parse("C-003").unwrap())
+                .unwrap(),
             vec![
                 CultureId::parse("C-002").unwrap(),
                 CultureId::parse("C-001").unwrap(),
@@ -82,10 +258,13 @@ mod tests {
             culture("SIBLING-B", Some("ROOT")),
             culture("CHILD", Some("SIBLING-B")),
             culture("SIBLING-A", Some("ROOT")),
-        ]).unwrap();
+        ])
+        .unwrap();
 
         assert_eq!(
-            lineage.descendants_of(&CultureId::parse("ROOT").unwrap()).unwrap(),
+            lineage
+                .descendants_of(&CultureId::parse("ROOT").unwrap())
+                .unwrap(),
             vec![
                 CultureId::parse("SIBLING-B").unwrap(),
                 CultureId::parse("CHILD").unwrap(),
