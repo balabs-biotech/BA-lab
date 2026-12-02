@@ -7,7 +7,7 @@ export function mapExperimentCatalog({
   protocols = [], protocolVersions = []
 } = {}) {
   const batchById = new Map(batches.map(row => [row.id, row]));
-  const cultureById = new Map(cultures.map(row => [row.id, row]));
+  const cultureByUnitId = new Map(cultures.filter(row => row.experimental_unit_id).map(row => [row.experimental_unit_id, row]));
   const unitsByExperiment = groupBy(units, row => row.experiment_id);
   const versionsByProtocol = groupBy(protocolVersions, row => row.protocol_id);
 
