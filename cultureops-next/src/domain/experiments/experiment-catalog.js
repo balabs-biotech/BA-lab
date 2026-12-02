@@ -3,9 +3,10 @@
  * Raw Supabase rows never escape this domain boundary.
  */
 export function mapExperimentCatalog({
-  experiments = [], units = [], batches = [], cultures = [],
+  experiments = [], projects = [], units = [], batches = [], cultures = [],
   protocols = [], protocolVersions = []
 } = {}) {
+  const projectById = new Map(projects.map(row => [row.id, row]));
   const batchById = new Map(batches.map(row => [row.id, row]));
   const cultureByUnitId = new Map(cultures.filter(row => row.experimental_unit_id).map(row => [row.experimental_unit_id, row]));
   const unitsByExperiment = groupBy(units, row => row.experiment_id);
@@ -17,6 +18,7 @@ export function mapExperimentCatalog({
       code: unit.unit_code,
       replicate: unit.replicate_no ?? null,
       treatment: unit.treatment_code ?? null,
+      metadata: unit.metadata ?? {},
       batch: batchById.has(unit.batch_id) ? {
         id: unit.batch_id, code: batchById.get(unit.batch_id).batch_code
       } : null,
@@ -30,9 +32,14 @@ export function mapExperimentCatalog({
       code: row.code,
       name: row.name,
       createdAt: row.created_at ?? null,
+      design: row.design ?? {},
+      project: projectById.has(row.project_id) ? {
+        id: row.project_id, code: projectById.get(row.project_id).code,
+        name: projectById.get(row.project_id).name
+      } : null,
       unitCount: relatedUnits.length,
       units: relatedUnits,
-      searchText: [row.code, row.name].filter(Boolean).join(" ").toLocaleLowerCase()
+      searchText: [row.code, row.name, projectById.get(row.project_id)?.name].filter(Boolean).join(" ").toLocaleLowerCase()
     };
   });
 
@@ -44,6 +51,7 @@ export function mapExperimentCatalog({
         id: version.id,
         version: version.version,
         content: version.content ?? null,
+        parameters: version.parameters ?? {},
         createdAt: version.created_at ?? null
       }));
     return {
