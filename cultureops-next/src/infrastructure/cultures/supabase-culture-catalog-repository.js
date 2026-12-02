@@ -65,12 +65,12 @@ export function createSupabaseCultureCatalogRepository(supabase) {
 
       const culture = await loadOne(
         supabase, "cultures",
-        "id, code, culture_type, material_id, parent_culture_id, started_at, created_at, metadata, experiment_id, experimental_unit_id",
+        "id, code, culture_type, material_id, parent_culture_id, started_at, created_at, metadata, experiment_id, experimental_unit_id, protocol_version_id",
         organizationId, "id", cultureId, domain
       );
       if (!isCurrent() || !culture) return null;
 
-      const [material, cultureType, parent, children, events, observations, measurements, samples, experimentalUnits] = await Promise.all([
+      const [material, cultureType, parent, children, events, observations, measurements, samples, experimentalUnits, experiment, protocolVersion] = await Promise.all([
         loadOne(supabase, "materials", "id, material_code, material_type, state, generation", organizationId, "id", culture.material_id),
         loadOne(supabase, "culture_types", "code, label", null, "code", culture.culture_type),
         culture.parent_culture_id
@@ -85,8 +85,18 @@ export function createSupabaseCultureCatalogRepository(supabase) {
           ? loadRowsByIds(supabase, "experimental_units", "id, unit_code, experiment_id", organizationId, "id", [culture.experimental_unit_id], isCurrent)
           : culture.experiment_id
             ? loadRows(supabase, "experimental_units", "id, unit_code, experiment_id", organizationId, "experiment_id", culture.experiment_id, "created_at", isCurrent)
-            : Promise.resolve([])
+            : Promise.resolve([]),
+        culture.experiment_id
+          ? loadOne(supabase, "experiments", "id, code, name", organizationId, "id", culture.experiment_id)
+          : Promise.resolve(null),
+        culture.protocol_version_id
+          ? loadOne(supabase, "protocol_versions", "id, protocol_id, version", organizationId, "id", culture.protocol_version_id)
+          : Promise.resolve(null)
       ]);
+      if (!isCurrent()) return null;
+      const protocol = protocolVersion
+        ? await loadOne(supabase, "protocols", "id, code, name", organizationId, "id", protocolVersion.protocol_id)
+        : null;
       if (!isCurrent()) return null;
 
       const sampleIds = unique([
@@ -126,7 +136,8 @@ export function createSupabaseCultureCatalogRepository(supabase) {
       return mapCultureDetail({
         culture, material, cultureType, parent, children, events,
         observations: allObservations, measurements: allMeasurements,
-        samples: uniqueRows([...samples, ...linkedSamples]), variables, units
+        samples: uniqueRows([...samples, ...linkedSamples]), variables, units,
+        experiment, protocolVersion, protocol
       });
     }
   };
