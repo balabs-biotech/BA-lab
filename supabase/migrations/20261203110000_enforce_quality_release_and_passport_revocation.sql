@@ -225,7 +225,8 @@ BEGIN
     RAISE EXCEPTION 'passport_publish_input_invalid' USING errcode='22023';
   END IF;
 
-  SELECT * INTO v_passport FROM public.passports WHERE id=p_passport_id FOR UPDATE;
+  -- Lock the lot before the passport, matching transition_lot_with_audit lock order.
+  SELECT * INTO v_passport FROM public.passports WHERE id=p_passport_id;
   IF NOT FOUND OR v_passport.status NOT IN ('draft','published') THEN
     RAISE EXCEPTION 'passport_not_publishable' USING errcode='P0002';
   END IF;
@@ -233,6 +234,12 @@ BEGIN
   SELECT * INTO v_lot FROM public.lots WHERE id=v_passport.lot_id FOR SHARE;
   IF NOT FOUND OR v_lot.status<>'released' THEN
     RAISE EXCEPTION 'lot_not_released' USING errcode='23514';
+  END IF;
+
+  SELECT * INTO v_passport FROM public.passports
+  WHERE id=p_passport_id AND lot_id=v_lot.id FOR UPDATE;
+  IF NOT FOUND OR v_passport.status NOT IN ('draft','published') THEN
+    RAISE EXCEPTION 'passport_not_publishable' USING errcode='P0002';
   END IF;
 
   SELECT * INTO v_product FROM public.products WHERE id=v_lot.product_id;
