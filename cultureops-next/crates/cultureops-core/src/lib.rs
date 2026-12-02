@@ -116,13 +116,6 @@ impl Lineage {
                 }
             }
 
-            // The stack is populated in reverse input order, so reversing the
-            // newly discovered segment restores stable input-relative DFS.
-            let discovered = pending.len();
-            if discovered > 0 {
-                let start = pending.len();
-                let _ = start;
-            }
             if parent_id != *id {
                 descendants.push(parent_id);
             }
@@ -136,6 +129,14 @@ impl<const N: usize> TryFrom<[Culture; N]> for Lineage {
     type Error = DomainError;
 
     fn try_from(cultures: [Culture; N]) -> Result<Self, Self::Error> {
+        Self::from_iter(cultures)
+    }
+}
+
+impl TryFrom<Vec<Culture>> for Lineage {
+    type Error = DomainError;
+
+    fn try_from(cultures: Vec<Culture>) -> Result<Self, Self::Error> {
         Self::from_iter(cultures)
     }
 }
@@ -271,6 +272,20 @@ mod tests {
                 CultureId::parse("SIBLING-A").unwrap(),
             ]
         );
+    }
+
+    #[test]
+    fn leaf_cultures_have_no_descendants() {
+        let lineage = Lineage::try_from([
+            culture("ROOT", None),
+            culture("LEAF", Some("ROOT")),
+        ])
+        .unwrap();
+
+        assert!(lineage
+            .descendants_of(&CultureId::parse("LEAF").unwrap())
+            .unwrap()
+            .is_empty());
     }
 
     #[test]
