@@ -521,3 +521,109 @@ button:disabled {
     min-width: 6.5rem;
   }
 }
+
+
+.culture-catalog__select {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.culture-catalog__select:hover .culture-catalog__item-main strong,
+.culture-catalog__select[aria-pressed="true"] .culture-catalog__item-main strong {
+  color: #d8b28e;
+}
+
+.culture-catalog__select:focus-visible {
+  outline: 2px solid #d6aa82;
+  outline-offset: 5px;
+}
+
+.culture-detail {
+  margin-top: 1rem;
+  padding: 1rem;
+  border: 1px solid rgba(190, 151, 112, 0.38);
+  border-radius: 0.75rem;
+  background: rgba(8, 20, 23, 0.32);
+}
+
+.culture-detail__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.culture-detail__heading h3 {
+  margin: 0.35rem 0 0;
+  color: var(--ivory);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.3rem;
+  font-weight: 500;
+}
+
+.culture-detail__identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.7rem;
+  margin-top: 1.1rem;
+}
+
+.culture-detail__identity strong {
+  color: #f0e9d9;
+  font-size: 1rem;
+}
+
+.culture-detail__identity span {
+  color: #aebbb3;
+  font-size: 0.72rem;
+}
+
+.culture-detail__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 1rem 0 0;
+}
+
+.culture-detail__facts div {
+  min-width: 0;
+  padding: 0.7rem;
+  border: 1px solid rgba(225, 225, 211, 0.1);
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.culture-detail__facts dt {
+  margin-bottom: 0.35rem;
+  color: #94a59c;
+  font-size: 0.62rem;
+}
+
+.culture-detail__facts dd {
+  margin: 0;
+  color: #e2e5dc;
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 650px) {
+  .culture-catalog__select {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .culture-detail__facts {
+    grid-template-columns: 1fr;
+  }
+}
