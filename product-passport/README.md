@@ -23,8 +23,9 @@ Champs du snapshot consommés :
 
 ## Sécurité
 
-- Aucune clé Supabase n'est nécessaire dans le navigateur : la fonction publique vérifie le jeton opaque côté serveur.
-- La clé `service_role` reste exclusivement côté Edge Function ; aucun accès direct aux tables privées.
+- La page QR publique n'embarque aucune clé Supabase : elle transmet uniquement le jeton opaque à la fonction `public-passport`, qui le vérifie côté serveur.
+- L'administration utilise une clé Supabase publique `publishable` pour établir la session Auth ; cette clé n'accorde pas de privilèges `service_role`.
+- La clé `service_role` reste exclusivement côté Edge Function ; les opérations sensibles passent par `passport-admin` et les contrôles de rôle côté serveur.
 - Les données dynamiques sont injectées avec `textContent`, pas avec du HTML interprété.
 - Les réponses du passeport sont demandées avec `Cache-Control: no-store`.
 - La page est servie avec CSP, `X-Content-Type-Options`, `Referrer-Policy` et protection contre l'intégration en iframe.
