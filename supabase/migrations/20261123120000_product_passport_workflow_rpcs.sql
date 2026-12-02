@@ -56,6 +56,9 @@ begin
   if (p_quantity is null) <> (nullif(pg_catalog.btrim(p_quantity_unit), '') is null) then
     raise exception 'quantity_and_unit_must_be_provided_together' using errcode = '22023';
   end if;
+  if not exists (select 1 from public.products p where p.id=p_product_id and p.lifecycle_status='active') then
+    raise exception 'product_not_active_or_not_found' using errcode='23514';
+  end if;
   insert into public.lots (product_id, lot_code, manufactured_on, expires_on, quantity, quantity_unit, internal_notes, created_by)
   values (p_product_id, pg_catalog.upper(pg_catalog.btrim(p_lot_code)), p_manufactured_on, p_expires_on, p_quantity, nullif(pg_catalog.btrim(p_quantity_unit), ''), nullif(pg_catalog.btrim(p_internal_notes), ''), p_actor_id)
   returning id into v_lot_id;
