@@ -78,3 +78,25 @@ test("accepts legacy anon JWTs but rejects unknown browser credentials", () => {
     reason: "invalid_public_key",
   });
 });
+
+
+test("accepts the current publishable-key environment variable", () => {
+  assert.deepEqual(
+    readPublicSupabaseConfig({
+      VITE_SUPABASE_URL: "https://project.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_current",
+    }),
+    { status: "ready", url: "https://project.supabase.co", anonKey: "sb_publishable_current" },
+  );
+});
+
+test("prefers the current publishable key when both key variables are present", () => {
+  assert.deepEqual(
+    readPublicSupabaseConfig({
+      VITE_SUPABASE_URL: "https://project.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_current",
+      VITE_SUPABASE_ANON_KEY: "sb_publishable_legacy",
+    }),
+    { status: "ready", url: "https://project.supabase.co", anonKey: "sb_publishable_current" },
+  );
+});
