@@ -487,6 +487,10 @@ jobs:
       - name: Run focused unit tests
         run: npm test
 
+      - name: Validate isolated interface direction prototype
+        working-directory: .
+        run: node scripts/test-cultureops-next-prototype.mjs
+
       - name: Check TypeScript
         run: npm run typecheck
 
