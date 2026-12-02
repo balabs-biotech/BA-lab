@@ -61,7 +61,8 @@ Ces frontières ne préjugent pas de nouvelles tables. Elles organisent l'accès
 
 ## 6. Qualité et réparabilité
 
-- TypeScript strict ; éviter `any` aux frontières.
+- Les premiers modules du prototype utilisent des modules ES natifs, sans framework ni dépendance d'exécution ; les contrats restent explicites et testés.
+- Avant l'élargissement fonctionnel, une décision documentée tranchera l'adoption de TypeScript strict pour renforcer les contrats statiques, avec lockfile et CI reproductibles.
 - Fonctions métier pures et petites, testées sans réseau.
 - Tests d'intégration ciblés aux frontières Supabase.
 - Contrats d'API et types partagés documentés.
