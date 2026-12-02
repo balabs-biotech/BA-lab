@@ -162,13 +162,14 @@ test("forwards auth-state changes and returns an unsubscribe function", () => {
 
   assert.deepEqual(states, [
     {
+      event: "SIGNED_IN",
       status: "signed_in",
       session: {
         user: { id: "d4a06ca0-2e13-42f2-a0b9-fd353b1b8d8a", email: "operator@example.test" },
         expiresAt: 1_800_000_000,
       },
     },
-    { status: "signed_out" },
+    { event: "SIGNED_OUT", status: "signed_out" },
   ]);
   assert.equal(unsubscribed, true);
 });
