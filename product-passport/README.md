@@ -8,7 +8,7 @@ Cette page est la surface publique de consultation du Passeport produit BA Labs.
 - Format QR compatible avec l'administration existante : `https://ba-labs-product-passport.pages.dev/#/p?token=<jeton>`
 - Format direct également accepté : `https://ba-labs-product-passport.pages.dev/?token=<jeton>`
 
-Le jeton est opaque, généré côté serveur et transmis une seule fois lors de la création ou de la rotation du QR. La base conserve son empreinte SHA-256, jamais le jeton en clair.
+Le jeton est opaque, généré côté serveur et transmis une seule fois lors de la création ou de la rotation du QR. La base conserve son empreinte SHA-256, jamais le jeton en clair. Si le jeton d'un passeport en brouillon est perdu avant publication, l'administration peut régénérer le QR : l'ancien jeton est remplacé et ne peut plus être utilisé. Pour un passeport publié, la révocation reste obligatoire avant toute rotation.
 
 ## Contrat de données
 
