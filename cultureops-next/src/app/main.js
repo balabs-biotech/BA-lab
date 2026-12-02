@@ -402,8 +402,15 @@ function renderBatchDetail() {
     <tr><td>${escapeHtml(check.label)}</td><td>${escapeHtml(check.status)}</td><td>${escapeHtml(check.measuredValue ?? check.valueText ?? "—")} ${escapeHtml(check.unitCode ?? "")}</td><td>${escapeHtml(formatDate(check.checkedAt))}</td></tr>`).join("") : '<tr><td colspan="4" class="empty-state">Aucun contrôle qualité enregistré.</td></tr>';
   const componentRows = detail.substrate?.components.length ? detail.substrate.components.map(component => `
     <tr><td>${escapeHtml(component.name)}</td><td>${escapeHtml(component.role)}</td><td>${quantity(component.quantity,component.unitCode)}</td><td>${component.percentage == null ? "—" : `${escapeHtml(component.percentage)} %`}</td><td>${escapeHtml(component.supplierLot ?? "—")}</td></tr>`).join("") : '<tr><td colspan="5" class="empty-state">Aucun composant de substrat détaillé.</td></tr>';
-  const metricRows = detail.performanceObservations.length ? detail.performanceObservations.map(item => `
-    <tr><td>${escapeHtml(item.metricCode)}</td><td>${escapeHtml(item.numericValue ?? item.textValue ?? "—")} ${escapeHtml(item.unitCode ?? "")}</td><td>${escapeHtml(item.qualityState)}</td><td>${escapeHtml(formatDate(item.observedAt))}</td></tr>`).join("") : '<tr><td colspan="4" class="empty-state">Aucune mesure de performance enregistrée.</td></tr>';
+  const activityRows = detail.activity.length ? detail.activity.map(item => `
+    <article class="activity-item">
+      <span class="activity-icon">${item.kind === "event" ? "↻" : "◉"}</span>
+      <div class="activity-main">
+        <div class="activity-meta"><strong>${escapeHtml(item.code ?? item.kind)}</strong><span>${escapeHtml(formatDate(item.occurredAt))}</span></div>
+        <p class="activity-value">${escapeHtml(item.value ?? (item.kind === "event" ? "Événement de lot" : "Enregistrement scientifique"))}</p>
+        <p class="activity-detail">${escapeHtml(item.sourceType)} · Qualité : ${escapeHtml(item.quality ?? "non renseignée")}${item.details.method ? " · Méthode : " + escapeHtml(item.details.method) : ""}${item.details.instrument ? " · Instrument : " + escapeHtml(item.details.instrument) : ""}</p>
+      </div>
+    </article>`).join("") : '<p class="detail-empty">Aucun événement ni relevé scientifique associé à ce lot.</p>';
   root.innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
@@ -439,7 +446,7 @@ function renderBatchDetail() {
           <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">FORMULATION</p><h2>Composition du substrat</h2></div><span class="result-count">${detail.substrate?.components.length ?? 0} composant(s)</span></div><div class="table-wrap"><table><thead><tr><th>COMPOSANT</th><th>RÔLE</th><th>QUANTITÉ</th><th>PROPORTION</th><th>LOT FOURNISSEUR</th></tr></thead><tbody>${componentRows}</tbody></table></div></section>
           <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">MATIÈRES</p><h2>Entrées du lot</h2></div><span class="result-count">${detail.inputs.length} entrée(s)</span></div><div class="table-wrap"><table><thead><tr><th>RÔLE</th><th>QUANTITÉ</th><th>RÉFÉRENCE LIÉE</th></tr></thead><tbody>${inputRows}</tbody></table></div></section>
           <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">CONFORMITÉ</p><h2>Contrôles qualité</h2></div><span class="result-count">${detail.qcChecks.length} contrôle(s)</span></div><div class="table-wrap"><table><thead><tr><th>CONTRÔLE</th><th>STATUT</th><th>VALEUR</th><th>DATE</th></tr></thead><tbody>${qcRows}</tbody></table></div></section>
-          <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">RENDEMENT</p><h2>Observations de performance</h2></div><span class="result-count">${detail.performanceObservations.length} mesure(s)</span></div><div class="table-wrap"><table><thead><tr><th>INDICATEUR</th><th>VALEUR</th><th>QUALITÉ</th><th>DATE</th></tr></thead><tbody>${metricRows}</tbody></table></div></section>
+          <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">JOURNAL SCIENTIFIQUE</p><h2>Événements et observations</h2></div><span class="result-count">${detail.activity.length} entrée(s)</span></div><div class="activity-list">${activityRows}</div></section>
           <footer class="catalog-footer"><span>Dossier en lecture seule · aucune donnée modifiée.</span><span>Sources : lots, étapes, entrées, substrat, contrôles et observations Supabase.</span></footer>
         </section>
       </main>
