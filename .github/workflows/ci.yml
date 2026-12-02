@@ -465,3 +465,35 @@ jobs:
       - name: Stop disposable local Supabase stack
         if: always()
         run: supabase stop --no-backup || true
+
+  cultureops-next-validation:
+    name: CultureOps Next — install, tests, typecheck and build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cultureops-next
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: cultureops-next/package-lock.json
+
+      - name: Install application dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run focused unit tests
+        run: npm test
+
+      - name: Check TypeScript
+        run: npm run typecheck
+
+      - name: Build static application
+        run: npm run build
+
+      - name: Verify static build entry
+        run: test -s dist/index.html
