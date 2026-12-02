@@ -24,7 +24,7 @@ jobs:
           node-version: "22"
       - name: Run isolated domain tests
         working-directory: cultureops-next
-        run: npm test
+        run: npm ci\n          npm test
       - name: Check JavaScript module syntax
         run: |
           node --check cultureops-next/src/app/main.js
