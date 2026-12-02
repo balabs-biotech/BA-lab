@@ -4,12 +4,15 @@ import { readPublicSupabaseConfig } from "../../core/supabase-config.ts";
 import { AuthSessionController } from "../../application/auth/auth-session-controller.ts";
 import { createCultureOpsSupabaseClient } from "../../infrastructure/supabase/client.ts";
 import { SupabaseAuthenticationAdapter } from "../../infrastructure/supabase/authentication-adapter.ts";
+import { SupabaseCultureRepository } from "../../infrastructure/supabase/culture-repository.ts";
+import { CultureCatalogController } from "../../application/cultures/culture-catalog-controller.ts";
 
 export interface CultureOpsReadyRuntime {
   readonly status: "ready";
   readonly authentication: AuthenticationPort;
   readonly organizationBootstrap: OrganizationBootstrapPort;
   readonly sessionController: AuthSessionController;
+  readonly cultureCatalog: CultureCatalogController;
 }
 
 export interface CultureOpsConfigurationRuntime {
@@ -41,11 +44,13 @@ export function createCultureOpsRuntime(
 
   const client = createCultureOpsSupabaseClient(configuration);
   const adapter = new SupabaseAuthenticationAdapter(client);
+  const cultureRepository = new SupabaseCultureRepository(client);
 
   return {
     status: "ready",
     authentication: adapter,
     organizationBootstrap: adapter,
     sessionController: new AuthSessionController(adapter, adapter),
+    cultureCatalog: new CultureCatalogController(cultureRepository),
   };
 }
