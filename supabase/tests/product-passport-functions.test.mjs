@@ -21,7 +21,8 @@ test("admin Edge Function verifies the Supabase user and resolves roles server-s
   assert.match(admin, /p_publish_source_traceability: body\.publish_source_traceability === true/);
   assert.match(frontend, /batch => `\$\{batch\.organization_id\}:\$\{batch\.id\}` === lot\.source_batch_key/);
   assert.match(frontend, /value=\{batch\.organization_id \+ ':' \+ batch\.id\}/);
-  assert.match(frontend, /source_batch_key: _sourceBatchKey,[\s\S]*\.\.\.lotFields/);
+  assert.match(frontend, /const lotFields = \{[\s\S]*internal_notes: lot\.internal_notes/);
+  assert.doesNotMatch(frontend.slice(frontend.indexOf("const createLot"), frontend.indexOf("const createQr")), /\.\.\.lot\b/);
   assert.match(config, /\[functions\.passport-admin\]\s*\nverify_jwt\s*=\s*true/);
 });
 

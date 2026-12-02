@@ -841,11 +841,15 @@ export default function App() {
       const sourceBatch = data?.source_batches.find(
         batch => `${batch.organization_id}:${batch.id}` === lot.source_batch_key
       );
-      const {
-        source_batch_key: _sourceBatchKey,
-        publish_source_traceability,
-        ...lotFields
-      } = lot;
+      const lotFields = {
+        product_id: lot.product_id,
+        lot_code: lot.lot_code,
+        manufactured_on: lot.manufactured_on,
+        expires_on: lot.expires_on,
+        quantity: lot.quantity,
+        quantity_unit: lot.quantity_unit,
+        internal_notes: lot.internal_notes,
+      };
       await admin({
         action: 'create_lot',
         ...lotFields,
