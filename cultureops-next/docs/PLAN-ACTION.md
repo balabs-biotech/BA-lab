@@ -126,7 +126,7 @@ Chaque capacité suit le même cycle : contrat → test unitaire → adaptateur 
 | Registre de réutilisation initial | Terminé | `REUSE-REGISTER.md` et `FUNCTION-INVENTORY.md` |
 | Exploration visuelle initiale | Prototype créé | `prototypes/record-directions.html` et `DESIGN-EXPLORATION.md` ; navigateur non encore vérifié |
 | Décision Rust | Terminé | `RUST-DECISION.md` |
-| Socle applicatif initial | En cours | Configuration testée auparavant ; client typé, runtime et portail Auth déposés ; 45 scénarios de test présents mais non exécutés ; build/CI/lockfile à confirmer |
+| Socle applicatif initial | En cours | Configuration testée auparavant ; client typé, runtime et portail Auth déposés ; 49 scénarios de test présents mais non exécutés ; build/CI/lockfile à confirmer |
 
 **Avancement global au 2 décembre 2026 : 21 %.**
 
@@ -178,11 +178,13 @@ Le pourcentage reflète les jalons pondérés accomplis, pas le volume de fichie
 - [x] Contrat des rôles `owner/admin/member/viewer`, organisation `BA-LABS` et validation stricte du retour Edge.
 - [x] Adaptateur unique pour session, identité vérifiée (`auth.getUser()`), connexion, création de compte, déconnexion et événements d'authentification.
 - [x] Contrôleur de session sans React/DOM, avec révision d'opération pour invalider les réponses obsolètes.
-- [x] Garde supplémentaire : une déconnexion pendant la vérification réseau empêche le lancement ultérieur du claim organisationnel.
+- [x] Le listener Supabase reste synchrone ; les appels Auth/Edge sont différés hors du callback.
+- [x] Les événements `SIGNED_IN` identiques pour le même utilisateur sont dédupliqués ; un changement d'utilisateur déclenche une nouvelle vérification.
+- [x] Une déconnexion pendant la vérification réseau empêche le lancement ultérieur du claim organisationnel.
 - [x] Runtime unique et écran de connexion/déconnexion connectés aux ports.
 - [x] Sortie explicite disponible même lorsqu'un accès organisationnel est refusé.
 - [x] Test d'architecture ajouté au CI pour interdire les appels Supabase directs dans React et les dépendances DOM/Supabase dans les couches application/domaine.
-- [ ] Exécuter les 45 tests du nouveau socle.
+- [ ] Exécuter les 49 tests du nouveau socle.
 - [ ] Exécuter le typecheck et le build complets en CI, résoudre les erreurs éventuelles.
 - [ ] Générer et versionner `package-lock.json`.
 - [ ] Vérifier le parcours login/logout sur un environnement de test Supabase distinct ou des comptes dédiés, sans créer de donnée sur le projet de production.
@@ -196,7 +198,7 @@ La fonction de production `claim-ba-labs` ne fournit pas de workflow d'invitatio
 | Vérification | État |
 |---|---|
 | Tests ciblés du contrat public initial | Exécutés précédemment, succès |
-| 45 tests du nouveau domaine/Auth/runtime | Écrits, non exécutés |
+| 49 tests du nouveau domaine/Auth/runtime | Écrits, non exécutés |
 | Typecheck complet | Non vérifié |
 | Build Vite | Non vérifié |
 | GitHub Actions pour la tête de PR | Aucun workflow-run/check-run retourné par l'intégration |
