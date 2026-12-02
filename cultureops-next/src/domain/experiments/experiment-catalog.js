@@ -72,6 +72,7 @@ export function mapExperimentCatalog({
           experimentCode: experiment.code,
           unitCode: unit.code,
           source: applied.source,
+          referenceId: applied.source === "lot" ? unit.batch?.id ?? null : unit.culture?.id ?? null,
           referenceCode: applied.source === "lot" ? unit.batch?.code ?? null : unit.culture?.code ?? null
         }))
     ));
