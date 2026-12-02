@@ -79,7 +79,7 @@ test("links protocol versions back to the experiment units, batches and cultures
   });
   const protocol=rows.find(row=>row.kind==="protocol");
   assert.deepEqual(protocol.usages,[
-    {versionId:"pv-1",version:"1.0",experimentCode:"EXP-01",unitCode:"U-01",source:"lot",referenceCode:"LOT-01"},
-    {versionId:"pv-2",version:"2.0",experimentCode:"EXP-01",unitCode:"U-01",source:"culture",referenceCode:"CUL-01"}
+    {versionId:"pv-1",version:"1.0",experimentCode:"EXP-01",unitCode:"U-01",source:"lot",referenceId:"b-1",referenceCode:"LOT-01"},
+    {versionId:"pv-2",version:"2.0",experimentCode:"EXP-01",unitCode:"U-01",source:"culture",referenceId:"c-1",referenceCode:"CUL-01"}
   ]);
 });
