@@ -69,6 +69,7 @@ string_id!(MeasurementId);
 string_id!(ProtocolId);
 string_id!(ExperimentId);
 string_id!(ExperimentalUnitId);
+string_id!(ProtocolStepExecutionId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -599,6 +600,104 @@ impl ExperimentRegister {
     }
 }
 
+
+
+/// Final recorded outcome for one step of one experimental unit.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProtocolStepStatus {
+    Completed,
+    Skipped,
+    Blocked,
+}
+
+/// Immutable step outcome; a later correction should be represented by an explicit audit record.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolStepOutcome {
+    id: ProtocolStepExecutionId,
+    experiment_id: ExperimentId,
+    unit_id: ExperimentalUnitId,
+    step_number: u32,
+    status: ProtocolStepStatus,
+    recorded_at: i64,
+    actor_id: Option<String>,
+    note: Option<String>,
+}
+
+impl ProtocolStepOutcome {
+    pub fn new(
+        id: ProtocolStepExecutionId,
+        experiment_id: ExperimentId,
+        unit_id: ExperimentalUnitId,
+        step_number: u32,
+        status: ProtocolStepStatus,
+        recorded_at: i64,
+        actor_id: Option<String>,
+        note: Option<String>,
+    ) -> Result<Self, DomainError> {
+        if step_number == 0 { return Err(DomainError::InvalidProtocolStepOrder); }
+        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(DomainError::InvalidActorIdentifier);
+        }
+        if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(DomainError::InvalidObservationValue);
+        }
+        Ok(Self { id, experiment_id, unit_id, step_number, status, recorded_at, actor_id, note })
+    }
+
+    pub fn id(&self) -> &ProtocolStepExecutionId { &self.id }
+    pub fn experiment_id(&self) -> &ExperimentId { &self.experiment_id }
+    pub fn unit_id(&self) -> &ExperimentalUnitId { &self.unit_id }
+    pub fn step_number(&self) -> u32 { self.step_number }
+    pub fn status(&self) -> ProtocolStepStatus { self.status }
+    pub fn recorded_at(&self) -> i64 { self.recorded_at }
+    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+    pub fn note(&self) -> Option<&str> { self.note.as_deref() }
+}
+
+/// Validates outcomes against the experiment's exact, immutable protocol revision.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolExecutionRegister {
+    outcomes: Vec<ProtocolStepOutcome>,
+}
+
+impl ProtocolExecutionRegister {
+    pub fn new(
+        outcomes: Vec<ProtocolStepOutcome>,
+        experiments: &ExperimentRegister,
+        protocols: &ProtocolRegister,
+    ) -> Result<Self, DomainError> {
+        let mut ids = HashSet::with_capacity(outcomes.len());
+        let mut completed_steps = HashSet::with_capacity(outcomes.len());
+        for outcome in &outcomes {
+            if !ids.insert(outcome.id.clone()) {
+                return Err(DomainError::DuplicateProtocolStepOutcome);
+            }
+            let experiment = experiments.experiment(&outcome.experiment_id)
+                .map_err(|_| DomainError::ExecutionExperimentNotFound)?;
+            if !experiment.units.iter().any(|unit| unit.id == outcome.unit_id) {
+                return Err(DomainError::ExecutionUnitNotFound);
+            }
+            let protocol = protocols.version(&experiment.protocol_id, experiment.protocol_version)?;
+            if !protocol.steps.iter().any(|step| step.number == outcome.step_number) {
+                return Err(DomainError::ExecutionStepNotFound);
+            }
+            if !completed_steps.insert((outcome.experiment_id.clone(), outcome.unit_id.clone(), outcome.step_number)) {
+                return Err(DomainError::DuplicateProtocolStepOutcome);
+            }
+        }
+        Ok(Self { outcomes })
+    }
+
+    pub fn outcomes(&self) -> &[ProtocolStepOutcome] { &self.outcomes }
+    pub fn for_unit(&self, experiment_id: &ExperimentId, unit_id: &ExperimentalUnitId) -> Vec<&ProtocolStepOutcome> {
+        let mut result: Vec<&ProtocolStepOutcome> = self.outcomes.iter()
+            .filter(|item| &item.experiment_id == experiment_id && &item.unit_id == unit_id)
+            .collect();
+        result.sort_by_key(|item| item.step_number);
+        result
+    }
+}
+
 /// Taxonomic identity used by the biological material catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Species {
@@ -764,6 +863,10 @@ pub enum DomainError {
     DuplicateExperimentalReplicate,
     ExperimentalUnitTargetNotFound,
     ExperimentNotFound,
+    ExecutionExperimentNotFound,
+    ExecutionUnitNotFound,
+    ExecutionStepNotFound,
+    DuplicateProtocolStepOutcome,
 }
 
 impl fmt::Display for DomainError {
@@ -841,6 +944,10 @@ impl fmt::Display for DomainError {
             Self::DuplicateExperimentalReplicate => write!(formatter, "replicate indexes must be unique for each target within an experiment"),
             Self::ExperimentalUnitTargetNotFound => write!(formatter, "experimental unit target does not exist"),
             Self::ExperimentNotFound => write!(formatter, "experiment was not found in this register"),
+            Self::ExecutionExperimentNotFound => write!(formatter, "experiment referenced by protocol execution does not exist"),
+            Self::ExecutionUnitNotFound => write!(formatter, "experimental unit referenced by protocol execution does not belong to the experiment"),
+            Self::ExecutionStepNotFound => write!(formatter, "step number does not exist in the experiment pinned protocol revision"),
+            Self::DuplicateProtocolStepOutcome => write!(formatter, "an experimental unit can have only one recorded outcome per protocol step"),
         }
     }
 }
