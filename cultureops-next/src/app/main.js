@@ -12,6 +12,17 @@ function escapeHtml(value) {
   })[char]);
 }
 
+const materialStateLabels = {
+  active: "Actif",
+  archived: "Archivé",
+  depleted: "Épuisé",
+  discarded: "Écarté"
+};
+
+function formatMaterialState(value) {
+  return materialStateLabels[value] ?? "État inconnu";
+}
+
 function render() {
   const visible = filterCultures(state.cultures, {
     query: state.query,
@@ -67,14 +78,14 @@ function render() {
               <span class="result-count">${visible.length} résultat(s)</span>
             </div>
             <div class="filters">
-              <label class="search-field"><span aria-hidden="true">⌕</span><input id="culture-search" type="search" placeholder="Rechercher un nom ou un code…" value="${escapeHtml(state.query)}" autocomplete="off"></label>
+              <label class="search-field"><span aria-hidden="true">⌕</span><input id="culture-search" type="search" placeholder="Rechercher un code, un type ou un matériel…" value="${escapeHtml(state.query)}" autocomplete="off"></label>
               <label class="filter-field"><span>ÉTAT DU MATÉRIEL</span><select id="material-state"><option value="all" ${state.materialState==="all"?"selected":""}>Tous</option><option value="active" ${state.materialState==="active"?"selected":""}>Actif</option><option value="archived" ${state.materialState==="archived"?"selected":""}>Archivé</option><option value="depleted" ${state.materialState==="depleted"?"selected":""}>Épuisé</option><option value="discarded" ${state.materialState==="discarded"?"selected":""}>Écarté</option></select></label>
             </div>
             <div class="table-wrap">
               <table>
                 <thead><tr><th>CODE CULTURE</th><th>TYPE DE CULTURE</th><th>MATÉRIEL LIÉ</th><th>ÉTAT DU MATÉRIEL</th><th>CRÉATION</th></tr></thead>
                 <tbody>
-                  ${visible.length ? visible.map(c => `<tr><td class="code-cell">${escapeHtml(c.code)}</td><td class="name-cell">${escapeHtml(c.cultureTypeLabel)}</td><td>${escapeHtml(c.materialCode)}</td><td><span class="status-pill status-${escapeHtml(c.materialState)}">${escapeHtml(c.materialState)}</span></td><td class="date-cell">${escapeHtml(c.createdAt)}</td></tr>`).join("") : '<tr><td colspan="5" class="empty-state">Aucune culture ne correspond à ces filtres.</td></tr>'}
+                  ${visible.length ? visible.map(c => `<tr><td class="code-cell">${escapeHtml(c.code)}</td><td class="name-cell">${escapeHtml(c.cultureTypeLabel)}</td><td>${escapeHtml(c.materialCode)}</td><td><span class="status-pill status-${escapeHtml(c.materialState)}">${formatMaterialState(c.materialState)}</span></td><td class="date-cell">${escapeHtml(c.createdAt)}</td></tr>`).join("") : '<tr><td colspan="5" class="empty-state">Aucune culture ne correspond à ces filtres.</td></tr>'}
                 </tbody>
               </table>
             </div>
