@@ -8,6 +8,7 @@ function createClient(fixtures, calls = []) {
       const query = { table, filters: [] };
       query.select = columns => { query.columns = columns; return query; };
       query.eq = (column, value) => { query.filters.push(["eq", column, value]); return query; };
+      query.in = (column, value) => { query.filters.push(["in", column, value]); return query; };
       query.or = expression => { query.filters.push(["or", expression]); return query; };
       query.order = (column, options) => { query.orders ??= []; query.orders.push([column, options]); return query; };
       query.range = (from, to) => { query.rangeValue = [from, to]; return query; };
@@ -30,13 +31,17 @@ test("loads detail, lineage and scientific activity using the same organization 
   const calls = [];
   const client = createClient({
     cultures: { data: [
-      { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1", parent_culture_id:"c-0", started_at:"2026-11-01", created_at:"2026-10-30", metadata:{domain:"mycology"} }
+      { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1", parent_culture_id:"c-0", experiment_id:"ex-1", experimental_unit_id:"eu-1", started_at:"2026-11-01", created_at:"2026-10-30", metadata:{domain:"mycology"} }
     ], error:null },
     materials: { data:[{ id:"m-1", material_code:"LC-001", material_type:"liquid_culture", state:"active", generation:2 }], error:null },
     culture_types: { data:[{ code:"broth", label:"Culture liquide" }], error:null },
-    events: { data:[{ id:"e-1", event_type:"transfer", occurred_at:"2026-11-04", payload:{note:"Transfer"} }], error:null },
-    observations: { data:[{ id:"o-1", variable_code:"growth", value_text:"Dense mycelium", observed_at:"2026-11-05", quality_state:"valid", metadata:{} }], error:null },
-    measurements: { data:[{ id:"me-1", variable_code:"temperature", raw_value:24, raw_unit_code:"degC", normalized_value:24, normalized_unit_code:"degC", measured_at:"2026-11-06", quality_state:"valid" }], error:null }
+    events: { data:[{ id:"e-1", event_type:"transfer", occurred_at:"2026-11-04", payload:{note:"Transfer"}, sample_id:"s-1", experimental_unit_id:"eu-1" }], error:null },
+    observations: { data:[{ id:"o-1", variable_code:"growth", value_text:"Dense mycelium", observed_at:"2026-11-05", quality_state:"valid", metadata:{}, sample_id:"s-1", experimental_unit_id:"eu-1" }], error:null },
+    measurements: { data:[{ id:"me-1", variable_code:"temperature", raw_value:24, raw_unit_code:"degC", normalized_value:24, normalized_unit_code:"degC", measured_at:"2026-11-06", quality_state:"valid", sample_id:"s-1", experimental_unit_id:"eu-1" }], error:null },
+    samples: { data:[{id:"s-1",code:"ECH-001",culture_id:"c-1"}], error:null },
+    experimental_units: { data:[{id:"eu-1",unit_code:"UNIT-01",experiment_id:"ex-1"}], error:null },
+    variables: { data:[{code:"growth",label:"Croissance"},{code:"temperature",label:"Température"}], error:null },
+    units: { data:[{code:"degC",label:"°C"}], error:null }
   });
   // Parent and child reads use cultures too; fixture distinguishes by query predicate.
   const originalFrom = client.from.bind(client);
@@ -72,6 +77,9 @@ test("loads detail, lineage and scientific activity using the same organization 
   assert.equal(detail.lineage.parent.code, "PLEU-000");
   assert.equal(detail.lineage.children[0].code, "PLEU-002");
   assert.equal(detail.activity.length, 3);
+  assert.ok(calls.some(q => q.table === "samples" && q.filters.some(f => f[0] === "eq" && f[1] === "culture_id" && f[2] === "c-1")));
+  assert.ok(calls.some(q => q.table === "observations" && q.filters.some(f => f[0] === "in" && f[1] === "experimental_unit_id" && f[2].includes("eu-1"))));
+  assert.ok(calls.filter(q => ["samples","experimental_units","observations","measurements"].includes(q.table)).every(q => q.filters.some(f => f[0] === "eq" && f[1] === "organization_id" && f[2] === "org-1")));
   assert.ok(calls.filter(q => q.table === "cultures").every(q => q.filters.some(f => f[0] === "or" && f[1].includes("metadata->>domain.eq.mycology"))));
   assert.ok(calls.filter(q => ["cultures","materials","events","observations","measurements"].includes(q.table))
     .every(q => q.filters.some(f => f[0] === "eq" && f[1] === "organization_id" && f[2] === "org-1")));
