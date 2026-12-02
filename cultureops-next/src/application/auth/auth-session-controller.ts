@@ -113,7 +113,8 @@ export class AuthSessionController {
       isCurrent,
     );
 
-    if (!isCurrent() || result.reason === "operation_superseded") return;
+    if (!isCurrent()) return;
+    if (!result.ok && result.reason === "operation_superseded") return;
 
     if (result.ok) {
       this.publish({
