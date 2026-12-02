@@ -156,3 +156,15 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - La projection métier de la fiche lot inclut maintenant les observations textuelles et mesures instrumentées dans le journal commun, en plus des événements et performances.
 - Tests ajoutés pour la projection et les filtres relationnels du dépôt. Total estimé : 59 tests écrits ; exécution CI du dernier SHA encore en attente.
 - Aucune modification SQL, aucune écriture métier, aucun changement de l'application historique.
+
+
+## Passe 10 — libellés scientifiques et traçabilité des échantillons
+
+- Le schéma réel confirme les catalogues de référence globaux `variables(code, label)` et `units(code, label)`, consultables par les rôles authentifiés via leurs politiques SELECT.
+- Les dépôts de lots chargent les libellés par codes réellement présents dans les observations et mesures ; ces catalogues ne sont pas filtrés par `organization_id` car ils ne portent pas cette colonne.
+- Les échantillons associés aux événements, observations et mesures sont chargés depuis `samples`, avec filtre explicite `organization_id` et identifiants référencés.
+- La projection conserve les codes techniques pour l'interopérabilité, ajoute les libellés lisibles et affiche le code d'échantillon dans les détails de provenance.
+- Les valeurs instrumentées utilisent le libellé d'unité quand il existe, avec repli sur le code brut si une référence manque.
+- Tests ajoutés pour les libellés, les unités, le repli sur les codes, la lecture des échantillons et le filtrage organisationnel.
+- Aucun changement de schéma, aucune écriture métier et aucune modification de `batch-tracker/`.
+- Validation CI et navigateur authentifié toujours à confirmer.
