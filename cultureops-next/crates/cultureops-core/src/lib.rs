@@ -67,6 +67,8 @@ string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
 string_id!(ProtocolId);
+string_id!(ExperimentId);
+string_id!(ExperimentalUnitId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -487,6 +489,116 @@ impl ProtocolRegister {
     }
 }
 
+
+
+/// One biological experimental unit and its replicate number.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentalUnit {
+    id: ExperimentalUnitId,
+    target: ObservationTarget,
+    replicate: u32,
+}
+
+impl ExperimentalUnit {
+    pub fn new(id: ExperimentalUnitId, target: ObservationTarget, replicate: u32) -> Self {
+        Self { id, target, replicate }
+    }
+    pub fn id(&self) -> &ExperimentalUnitId { &self.id }
+    pub fn target(&self) -> &ObservationTarget { &self.target }
+    pub fn replicate(&self) -> u32 { self.replicate }
+}
+
+/// An experiment pins the exact protocol revision used, not merely its moving ID.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentRecord {
+    id: ExperimentId,
+    title: String,
+    protocol_id: ProtocolId,
+    protocol_version: u32,
+    started_at: i64,
+    ended_at: Option<i64>,
+    units: Vec<ExperimentalUnit>,
+}
+
+impl ExperimentRecord {
+    pub fn new(
+        id: ExperimentId,
+        title: impl Into<String>,
+        protocol_id: ProtocolId,
+        protocol_version: u32,
+        started_at: i64,
+        ended_at: Option<i64>,
+        units: Vec<ExperimentalUnit>,
+    ) -> Result<Self, DomainError> {
+        let title = title.into();
+        if title.trim().is_empty() { return Err(DomainError::InvalidExperimentTitle); }
+        if protocol_version == 0 { return Err(DomainError::InvalidProtocolVersion); }
+        if ended_at.is_some_and(|end| end < started_at) {
+            return Err(DomainError::InvalidExperimentDateRange);
+        }
+        if units.is_empty() { return Err(DomainError::ExperimentRequiresUnit); }
+        if units.iter().any(|unit| unit.replicate == 0) {
+            return Err(DomainError::InvalidExperimentalReplicate);
+        }
+        let mut replicate_keys = HashSet::with_capacity(units.len());
+        for unit in &units {
+            if !replicate_keys.insert((unit.target.clone(), unit.replicate)) {
+                return Err(DomainError::DuplicateExperimentalReplicate);
+            }
+        }
+        Ok(Self { id, title, protocol_id, protocol_version, started_at, ended_at, units })
+    }
+
+    pub fn id(&self) -> &ExperimentId { &self.id }
+    pub fn title(&self) -> &str { &self.title }
+    pub fn protocol_id(&self) -> &ProtocolId { &self.protocol_id }
+    pub fn protocol_version(&self) -> u32 { self.protocol_version }
+    pub fn started_at(&self) -> i64 { self.started_at }
+    pub fn ended_at(&self) -> Option<i64> { self.ended_at }
+    pub fn units(&self) -> &[ExperimentalUnit] { &self.units }
+}
+
+/// Validated experiment collection with protocol and biological-target references.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentRegister {
+    experiments: Vec<ExperimentRecord>,
+}
+
+impl ExperimentRegister {
+    pub fn new(
+        experiments: Vec<ExperimentRecord>,
+        protocols: &ProtocolRegister,
+        cultures: &CultureRegister,
+        samples: &SampleRegister,
+    ) -> Result<Self, DomainError> {
+        let mut experiment_ids = HashSet::with_capacity(experiments.len());
+        let mut unit_ids = HashSet::new();
+        for experiment in &experiments {
+            if !experiment_ids.insert(experiment.id.clone()) {
+                return Err(DomainError::DuplicateExperimentId);
+            }
+            protocols.version(&experiment.protocol_id, experiment.protocol_version)?;
+            for unit in &experiment.units {
+                if !unit_ids.insert(unit.id.clone()) {
+                    return Err(DomainError::DuplicateExperimentalUnitId);
+                }
+                let exists = match unit.target() {
+                    ObservationTarget::Culture(id) => cultures.culture(id).is_ok(),
+                    ObservationTarget::Sample(id) => samples.sample(id).is_ok(),
+                };
+                if !exists { return Err(DomainError::ExperimentalUnitTargetNotFound); }
+            }
+        }
+        Ok(Self { experiments })
+    }
+
+    pub fn experiments(&self) -> &[ExperimentRecord] { &self.experiments }
+    pub fn experiment(&self, id: &ExperimentId) -> Result<&ExperimentRecord, DomainError> {
+        self.experiments.iter().find(|item| &item.id == id)
+            .ok_or(DomainError::ExperimentNotFound)
+    }
+}
+
 /// Taxonomic identity used by the biological material catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Species {
@@ -643,6 +755,15 @@ pub enum DomainError {
     InvalidProtocolStepInstruction,
     DuplicateProtocolVersion,
     ProtocolVersionNotFound,
+    InvalidExperimentTitle,
+    InvalidExperimentDateRange,
+    ExperimentRequiresUnit,
+    DuplicateExperimentId,
+    DuplicateExperimentalUnitId,
+    InvalidExperimentalReplicate,
+    DuplicateExperimentalReplicate,
+    ExperimentalUnitTargetNotFound,
+    ExperimentNotFound,
 }
 
 impl fmt::Display for DomainError {
@@ -711,6 +832,15 @@ impl fmt::Display for DomainError {
             Self::InvalidProtocolStepInstruction => write!(formatter, "protocol step instruction must not be blank"),
             Self::DuplicateProtocolVersion => write!(formatter, "protocol id and version pairs must be unique"),
             Self::ProtocolVersionNotFound => write!(formatter, "requested protocol version was not found"),
+            Self::InvalidExperimentTitle => write!(formatter, "experiment title must not be blank"),
+            Self::InvalidExperimentDateRange => write!(formatter, "experiment end timestamp must not precede its start timestamp"),
+            Self::ExperimentRequiresUnit => write!(formatter, "an experiment must contain at least one experimental unit"),
+            Self::DuplicateExperimentId => write!(formatter, "experiment identifiers must be unique"),
+            Self::DuplicateExperimentalUnitId => write!(formatter, "experimental unit identifiers must be unique"),
+            Self::InvalidExperimentalReplicate => write!(formatter, "replicate index must be greater than zero"),
+            Self::DuplicateExperimentalReplicate => write!(formatter, "replicate indexes must be unique for each target within an experiment"),
+            Self::ExperimentalUnitTargetNotFound => write!(formatter, "experimental unit target does not exist"),
+            Self::ExperimentNotFound => write!(formatter, "experiment was not found in this register"),
         }
     }
 }
