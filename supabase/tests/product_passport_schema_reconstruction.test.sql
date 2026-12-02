@@ -288,6 +288,14 @@ begin
   update public.products set lifecycle_status='discontinued' where id=product_id;
   begin
     perform public.create_lot_with_audit(
+      product_id,'LOT-INACTIVE-LEGACY',current_date,null,null,null,null,actor_id
+    );
+    raise exception 'Inactive product unexpectedly accepted by legacy RPC';
+  exception when check_violation then
+    if sqlerrm <> 'product_not_active_or_not_found' then raise; end if;
+  end;
+  begin
+    perform public.create_lot_with_audit(
       product_id,'LOT-INACTIVE-TEST',current_date,null,null,null,null,
       null,null,false,actor_id
     );
