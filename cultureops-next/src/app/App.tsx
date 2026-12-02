@@ -58,10 +58,8 @@ function stateMessage(state: AuthSessionControllerState): string {
 
 function AuthForm({
   authentication,
-  onSignedOut,
 }: {
   authentication: Extract<CultureOpsRuntime, { status: "ready" }>["authentication"];
-  onSignedOut: () => void;
 }) {
   const [mode, setMode] = useState<AuthMode>("sign_in");
   const [busy, setBusy] = useState(false);
@@ -225,7 +223,7 @@ function ConnectedApplication({
         {state.status === "ready" ? (
           <ReadyWorkspace state={state} onSignOut={() => runtime.authentication.signOut()} />
         ) : state.status === "signed_out" ? (
-          <AuthForm authentication={runtime.authentication} onSignedOut={() => undefined} />
+          <AuthForm authentication={runtime.authentication} />
         ) : (
           <section className="session-panel" role="status" aria-live="polite">
             <div className="session-panel__symbol" aria-hidden="true">◎</div>
