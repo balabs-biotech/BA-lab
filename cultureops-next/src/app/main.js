@@ -4,7 +4,7 @@ import { createGetCultureDetail } from "../application/cultures/get-culture-deta
 import { filterBatches } from "../domain/batches/batch-catalog.js";
 import { createListBatches } from "../application/batches/list-batches.js";
 import { createGetBatchDetail } from "../application/batches/get-batch-detail.js";
-import { filterExperimentCatalog, compareProtocolParameters } from "../domain/experiments/experiment-catalog.js";
+import { filterExperimentCatalog, compareProtocolParameters, getExperimentDetail } from "../domain/experiments/experiment-catalog.js";
 import { createListExperimentCatalog } from "../application/experiments/list-experiment-catalog.js";
 import { createSupabaseExperimentCatalogRepository } from "../infrastructure/experiments/supabase-experiment-catalog-repository.js";
 import { createSupabaseBatchRepository } from "../infrastructure/batches/supabase-batch-repository.js";
@@ -24,7 +24,7 @@ const state = {
   batchQuery: "",
   batchStatus: "all",
   batchDetail: null,
-  experimentCatalog: [], experimentQuery: "", experimentKind: "all", protocolDetailId: null,
+  experimentCatalog: [], experimentQuery: "", experimentKind: "all", protocolDetailId: null, experimentDetailId: null,
   cultureDetail: null,
   query: "",
   materialState: "all",
@@ -363,6 +363,21 @@ function renderUnitLink(unit) {
 }
 
 
+
+function renderExperimentDetail() {
+  const experiment = getExperimentDetail(state.experimentCatalog,state.experimentDetailId);
+  if (!experiment) { state.experimentDetailId=null; return renderExperimentCatalog(); }
+  const units = experiment.units.length ? experiment.units.map(unit => '<article class="experiment-detail-unit"><div class="experiment-unit-heading"><strong>'+escapeHtml(unit.code)+'</strong><span>'+(unit.replicate==null?'Répétition non précisée':'Répétition '+escapeHtml(unit.replicate))+'</span><span>'+escapeHtml(unit.treatment??"Traitement non précisé")+'</span></div>'+renderStructuredData("Métadonnées de l’unité",unit.metadata)+'<div class="experiment-unit-links">'+renderUnitLink(unit)+'</div>'+(unit.appliedProtocols.length?'<div class="registry-applied-protocols"><span>PROTOCOLES APPLIQUÉS</span>'+unit.appliedProtocols.map(p=>'<small>'+escapeHtml(p.code)+' · v'+escapeHtml(p.version)+' · '+escapeHtml(p.source==="lot"?"lot":"culture")+'</small>').join("")+'</div>':'')+'</article>').join("") : '<p class="detail-empty">Aucune unité expérimentale n’est rattachée à cet essai.</p>';
+  root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a><div class="workspace-label">ESPACE DE TRAVAIL</div><nav class="primary-nav" aria-label="Navigation principale"><a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures</a><a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a><a class="nav-item active" href="#protocoles" id="protocols-nav"><span class="nav-symbol">≋</span> Expériences & protocoles</a></nav><div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code??"BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email??"")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div></aside><main class="main-panel"><header class="topbar"><div class="breadcrumb">BA LABS <span>/</span> MYCOLOGY <span>/</span> EXPÉRIENCES <span>/</span> ${escapeHtml(experiment.code)}</div><div class="topbar-right"><span class="sector-tag">MYCOLOGY</span><span class="avatar">BL</span></div></header><section class="page-content detail-content"><button class="back-link" id="experiment-back" type="button">← Retour au registre scientifique</button><div class="page-heading detail-heading"><div><p class="eyebrow">DOSSIER EXPÉRIMENTAL · ${escapeHtml(experiment.project?.code??"SANS PROJET")}</p><h1>${escapeHtml(experiment.name)}</h1><p class="intro">${escapeHtml(experiment.code)} · ${experiment.project?escapeHtml(experiment.project.name):"Aucun projet associé"} · Créée le ${escapeHtml(formatDate(experiment.createdAt))}</p></div><span class="live-stamp">DOSSIER EN LECTURE SEULE</span></div><div class="detail-grid"><section class="detail-card"><div class="detail-card-heading"><p class="eyebrow">CONCEPTION</p><h2>Plan expérimental</h2></div>${renderStructuredData("Données structurées",experiment.design)||'<p class="detail-empty">Aucun plan expérimental renseigné.</p>'}</section><section class="detail-card"><div class="detail-card-heading"><p class="eyebrow">UNITÉS</p><h2>${experiment.unitCount} unité(s) expérimentale(s)</h2></div><p class="protocol-history-note">Répétitions, traitements, métadonnées et rattachements connus.</p></section></div><section class="detail-card experiment-units-card"><div class="detail-card-heading"><p class="eyebrow">DISPOSITIF</p><h2>Unités expérimentales</h2></div><div class="experiment-detail-units">${units}</div></section></section></main></div>`;
+  root.querySelector("#experiment-back")?.addEventListener("click",()=>{state.experimentDetailId=null;renderExperimentCatalog();});
+  root.querySelector("#cultures-nav")?.addEventListener("click",e=>{e.preventDefault();state.experimentDetailId=null;state.view="catalog";renderCatalog();});
+  root.querySelector("#production-nav")?.addEventListener("click",e=>{e.preventDefault();state.experimentDetailId=null;void openProductionCatalog();});
+  root.querySelector("#protocols-nav")?.addEventListener("click",e=>{e.preventDefault();state.experimentDetailId=null;renderExperimentCatalog();});
+  root.querySelectorAll(".registry-batch-open").forEach(button=>button.addEventListener("click",()=>void openBatchDetail(button.dataset.batchId)));
+  root.querySelectorAll(".registry-culture-open").forEach(button=>button.addEventListener("click",()=>void openCultureDetail(button.dataset.cultureId)));
+  root.querySelector("#sign-out")?.addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";e.currentTarget.disabled=false;}});
+}
+
 function renderProtocolDetail() {
   const protocol = state.experimentCatalog.find(row => row.kind === "protocol" && row.id === state.protocolDetailId);
   if (!protocol) { state.protocolDetailId = null; return renderExperimentCatalog(); }
@@ -393,7 +408,7 @@ function renderExperimentCatalog() {
   const experiments = visible.filter(row=>row.kind==="experiment");
   const protocols = visible.filter(row=>row.kind==="protocol");
   const cards = rows => rows.length ? rows.map(row => row.kind==="experiment" ? `
-    <article class="registry-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.unitCount} unité(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">Créée le ${escapeHtml(formatDate(row.createdAt))}${row.project ? " · Projet " + escapeHtml(row.project.code + " — " + row.project.name) : ""}</p>
+    <article class="registry-card registry-experiment-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.unitCount} unité(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">Créée le ${escapeHtml(formatDate(row.createdAt))}${row.project ? " · Projet " + escapeHtml(row.project.code + " — " + row.project.name) : ""}</p><button class="experiment-open" type="button" data-experiment-id="${escapeHtml(row.id)}">Ouvrir le dossier expérimental ↗</button>
     ${renderStructuredData("Plan expérimental",row.design)}
     ${row.units.length ? `<div class="registry-units">${row.units.map(unit=>`<div class="registry-unit"><strong>${escapeHtml(unit.code)}</strong><span>${unit.replicate==null?"Répétition —":"Répétition "+escapeHtml(unit.replicate)}</span><span>${escapeHtml(unit.treatment??"Traitement —")}</span>${renderStructuredData("Métadonnées de l’unité",unit.metadata)}${unit.appliedProtocols.length?'<div class="registry-applied-protocols"><span>PROTOCOLES APPLIQUÉS</span>'+unit.appliedProtocols.map(protocol=>'<small>'+escapeHtml(protocol.code)+' · v'+escapeHtml(protocol.version)+' · '+escapeHtml(protocol.source==="lot"?"lot":"culture")+'</small>').join("")+'</div>':""}${renderUnitLink(unit)}</div>`).join("")}</div>` : '<p class="detail-empty">Aucune unité expérimentale.</p>'}</article>` : `
     <article class="registry-card registry-protocol-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.versionCount} version(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">${escapeHtml(row.description??row.type??"Aucune description renseignée")}</p><button class="protocol-open" type="button" data-protocol-id="${escapeHtml(row.id)}">Ouvrir la fiche protocole ↗</button>
@@ -408,6 +423,7 @@ function renderExperimentCatalog() {
   root.querySelector("#experiment-search")?.addEventListener("input",e=>{state.experimentQuery=e.currentTarget.value;const p=e.currentTarget.selectionStart;renderExperimentCatalog();const input=root.querySelector("#experiment-search");input.focus();input.setSelectionRange(p,p);});
   root.querySelector("#experiment-kind")?.addEventListener("change",e=>{state.experimentKind=e.currentTarget.value;renderExperimentCatalog();});
   root.querySelectorAll(".protocol-open").forEach(button=>button.addEventListener("click",()=>{state.protocolDetailId=button.dataset.protocolId;renderProtocolDetail();}));
+  root.querySelectorAll(".experiment-open").forEach(button=>button.addEventListener("click",()=>{state.experimentDetailId=button.dataset.experimentId;renderExperimentDetail();}));
   root.querySelectorAll(".registry-batch-open").forEach(button=>button.addEventListener("click",()=>void openBatchDetail(button.dataset.batchId)));
   root.querySelectorAll(".registry-culture-open").forEach(button=>button.addEventListener("click",()=>void openCultureDetail(button.dataset.cultureId)));
   root.querySelector("#sign-out")?.addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";e.currentTarget.disabled=false;}});
