@@ -35,17 +35,17 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 - [x] Cartographier les fonctions métier principales, leurs dépendances DOM et les surfaces globales.
 - [x] Relever les tables, RPC et Edge Functions principales ; corréler les schémas BAL-JSON et migrations sensibles.
 - [x] Classer les éléments à reprendre, extraire, adapter ou abandonner dans le registre de réutilisation.
-- [ ] Associer à chaque fonction reprise un test de caractérisation et une preuve de parité.
+- [ ] Associer à chaque fonction reprise un test de caractérisation et une preuve de parité (inventaire effectué ; couverture historique à construire module par module).
 
 ## Phase 2 — Architecture et contrats (12 %)
 
 - [x] Définir la séparation interface / application / domaine / infrastructure.
 - [x] Définir la règle de source de vérité Supabase unique.
 - [x] Définir le principe de modularité par secteur et par capacité.
-- [ ] Définir les modèles de domaine canoniques à partir du schéma réel.
-- [ ] Définir les contrats des ports et dépôts (Repository interfaces).
-- [ ] Définir les enveloppes de résultat, erreurs, pagination, filtres et transactions.
-- [~] Définir le contexte authentifié et l'isolation organisationnelle (contrats Auth/organisation et invalidation des opérations obsolètes déposés ; validation CI/RLS encore requise).
+- [~] Définir les modèles de domaine canoniques à partir du schéma réel (premiers modèles Auth/organisation et Culture ; reste du domaine à couvrir).
+- [~] Définir les contrats des ports et dépôts (ports Auth et catalogue Culture ; autres dépôts à formaliser).
+- [~] Définir les enveloppes de résultat, erreurs et pagination (contrat du catalogue Culture posé ; filtres et transactions à spécifier).
+- [x] Définir le contexte authentifié et l'isolation organisationnelle (contrats Auth/organisation, invalidation des opérations obsolètes, contrôles de changement d'organisation et vérification des politiques RLS).
 - [ ] Définir le contrat d'import BAL-JSON et ses états d'incertitude.
 - [ ] Documenter les décisions techniques (ADR) et les dépendances autorisées.
 
@@ -55,8 +55,8 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 - [x] Définir le chemin de build GitHub Pages sans modifier le site actuel.
 - [x] Ajouter un contrat de configuration Supabase côté navigateur.
 - [x] Ajouter les tests de sécurité de ce contrat (9 cas, dont clés secrètes et formats publics).
-- [~] Générer et versionner le lockfile npm (généré par CI et publié comme artefact ; job de commit automatique de bootstrap en cours).
-- [x] Vérifier install, tests, typecheck et build en GitHub Actions sur le commit `6e957286` (49/49 tests, prototype, architecture, TypeScript, Vite et `dist/index.html` réussis).
+- [x] Générer et versionner le lockfile npm (`cultureops-next/package-lock.json`, lockfile v3, 80 paquets ; CI utilise `npm ci`).
+- [x] Vérifier install, tests, typecheck et build en GitHub Actions sur le commit `11223cfb` (61/61 tests, prototype, architecture, TypeScript, Vite et `dist/index.html` réussis).
 - [x] Faire passer les contrôles GitHub Actions dédiés à CultureOps Next.
 - [ ] Ajouter les règles de lint/format et la politique de mise à jour des dépendances.
 - [ ] Ajouter le socle d'erreurs, logs et états de chargement sans connecter encore les données.
@@ -77,14 +77,14 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 ## Phase 5 — Connexion Supabase (18 %)
 
 - [x] Valider le projet Supabase cible depuis la configuration autorisée, sans inscrire d'identifiant secret dans le code (BALabs actif/sain, schéma public inspecté en lecture seule).
-- [~] Créer le client Supabase unique et testable, lié aux types générés depuis le schéma public (build/CI encore requis).
-- [~] Implémenter le cycle de session et les changements d'état d'authentification (contrôleur à révisions et 9 scénarios dédiés écrits ; tests non exécutés).
-- [~] Charger le contexte utilisateur et l'organisation active (adaptateur `getUser` + `claim-ba-labs` et 6 scénarios de cas d'utilisation écrits ; aucun test live ni CI).
-- [ ] Empêcher toute fuite de données entre organisations lors d'un changement de contexte.
-- [ ] Récupérer les données de référence et les cultures en lecture seule.
-- [ ] Définir les politiques cache/rafraîchissement et annulation de requêtes.
+- [x] Créer le client Supabase unique et testable, lié aux types générés depuis le schéma public (typecheck et build CI réussis).
+- [x] Implémenter le cycle de session et les changements d'état d'authentification (contrôleur à révisions ; tests exécutés en CI).
+- [x] Charger le contexte utilisateur et l'organisation active (adaptateur `getUser` + `claim-ba-labs` ; tests unitaires et CI réussis, sans création de données métier).
+- [x] Empêcher l'affichage de données obsolètes entre organisations (révision de requête, `clear()` à la déconnexion et garde UI sur l'identifiant d'organisation ; tests de course).
+- [x] Récupérer les cultures en lecture seule (use case paginé, dépôt Supabase, contrôleur et écran raccordés ; test réel avec compte authentifié encore à effectuer).
+- [~] Définir les politiques de rafraîchissement et d'invalidation (révision de requête et invalidation à la déconnexion ; cache persistant non prévu à ce stade).
 - [ ] Tester les profils autorisés, refusés, session expirée et accès multi-organisation.
-- [ ] Vérifier les réponses avec RLS en environnement de test.
+- [~] Vérifier les politiques RLS en lecture seule : `cultures_select` est limitée à `authenticated` et `private.is_org_member(organization_id)` ; test d'accès avec une vraie session dédiée encore requis.
 
 ## Phase 6 — Reprise fonctionnelle (22 %)
 
@@ -126,12 +126,13 @@ Chaque capacité suit le même cycle : contrat → test unitaire → adaptateur 
 | Registre de réutilisation initial | Terminé | `REUSE-REGISTER.md` et `FUNCTION-INVENTORY.md` |
 | Exploration visuelle initiale | Prototype créé | `prototypes/record-directions.html` et `DESIGN-EXPLORATION.md` ; navigateur non encore vérifié |
 | Décision Rust | Terminé | `RUST-DECISION.md` |
-| Socle applicatif initial | En cours | 49/49 tests, prototype, frontières d'architecture, typecheck, build Vite et entrée statique validés en CI ; lockfile généré, commit de bootstrap en cours |
+| Socle applicatif initial | Validé | 61/61 tests, prototype, frontières d'architecture, typecheck, build Vite et entrée statique validés en CI ; lockfile v3 versionné |
 
-**Avancement global au 2 décembre 2026 : 29 %.**
+**Avancement global au 2 décembre 2026 : 39 %.**
 
-Calcul transparent par jalons pondérés : phase 1 = 7/8 (7/8 points) ; phase 2 = 3/9 (4/12 points, le contexte Auth/organisation reste partiel) ; phase 3 = 6/9 (8/12 points : installation, 49 tests, typecheck et build validés en CI ; lockfile généré mais pas encore versionné) ; phase 4 = 1/10 (1,6/16 point : trois directions prototypées, pas encore comparées en navigateur) ; phase 5 = 4/9 (8/18 points : projet Supabase, client typé, cycle Auth et bootstrap organisationnel implémentés et testés avec doubles ; lectures/RLS/isolation réelle non validées). Phases 6 et 7 : 0 %. Le pourcentage n'inclut aucune reprise fonctionnelle de données métier ni validation RLS.  
-Le prochain palier est la cartographie détaillée des fonctions et contrats réels, puis le verrouillage de l'installation/build.
+Calcul transparent par jalons pondérés : phase 1 = 7/8 (7,0 points sur 8) ; phase 2 = 4/9 (5,33 points sur 12 : architecture, source de vérité, modularité, premiers ports et contrats ; BAL-JSON et couverture canonique complète restent à faire) ; phase 3 = 7/9 (9,33 points sur 12 : application, configuration, tests de sécurité, lockfile, CI, typecheck et build validés ; lint/format et observabilité applicative restent à faire) ; phase 4 = 1/10 (1,6 point sur 16 : trois directions prototypées, sans comparaison navigateur ni choix final) ; phase 5 = 7/9 (14 points sur 18 : Auth, contexte organisationnel, invalidation anti-fuite, catalogue Culture en lecture seule, tests et vérification statique RLS ; test de session réelle, profils et accès multi-organisation restent à faire) ; phase 6 = 0,5/8 (1,375 point sur 22 : premier module Culture raccordé en lecture seule, sans validation navigateur et métier complète) ; phase 7 = 0/10 (0 point). Total non arrondi : 38,64 %, affiché à 39 %.
+
+**Ce que 39 % signifie :** le nouveau socle est compilable et testé ; l'authentification et le premier parcours de lecture Culture sont branchés dans la nouvelle interface. Cela ne signifie ni que l'interface est terminée, ni que toutes les données métier ont été reprises, ni que la bascule est prête. L'ancienne application reste intacte.
 
 
 ## Résultat technique de la passe suivante
@@ -198,7 +199,7 @@ La fonction de production `claim-ba-labs` ne fournit pas de workflow d'invitatio
 | Vérification | État |
 |---|---|
 | Tests ciblés du contrat public initial | Exécutés précédemment, succès |
-| 49 tests du nouveau domaine/Auth/runtime | 49 réussites / 0 échec en CI |
+| 61 tests du domaine/Auth/runtime/catalogue Culture | 61 réussites / 0 échec en CI |
 | Typecheck complet | Réussi en CI sur le commit `6e957286` |
 | Build Vite | Réussi en CI ; `dist/index.html` présent |
 | GitHub Actions pour la tête de PR | Réussi sur le commit `6e957286`; nouvelle exécution de bootstrap du lockfile en cours |
@@ -221,3 +222,31 @@ Résultat : succès.
 | Présence de `dist/index.html` | Réussi |
 
 Le run a produit un artefact `cultureops-next-package-lock` (lockfile v3, 80 paquets). Le workflow le versionne automatiquement une seule fois ; les exécutions suivantes utiliseront `npm ci`.
+
+
+## Passe — premier catalogue métier en lecture seule
+
+**Commit de validation :** `11223cfbf0aa27d62bad53e6e5c7f2c7387cd87a`  
+**Workflow CI :** succès — 61 tests / 61 réussites, 0 échec ; typecheck strict ; build Vite ; entrée statique vérifiée.  
+**Lockfile :** `cultureops-next/package-lock.json`, version 3, 80 paquets ; job de versionnement exécuté.
+
+### Ce qui est maintenant raccordé
+
+- [x] Modèle métier minimal `CultureSummary` et contrat de page paginée.
+- [x] Use case `listCultures` : validation UUID organisation, pagination bornée (1–100), lecture limitée et look-ahead pour détecter la page suivante.
+- [x] Dépôt Supabase strictement en lecture : sélection des colonnes utiles, filtre `organization_id`, ordre déterministe, validation de la réponse et erreurs stabilisées.
+- [x] Contrôleur de catalogue : états idle/loading/ready/error, invalidation des requêtes obsolètes et effacement lors de la déconnexion.
+- [x] Interface React raccordée au contrôleur : liste, états vide/chargement/erreur, pagination et relance.
+- [x] Protection contre l'affichage transitoire du catalogue d'une organisation précédente lors d'un changement de contexte.
+- [x] Tests use case, dépôt et contrôleur inclus dans la suite CI.
+- [x] Vérification SQL en lecture seule des politiques Supabase : `cultures` a RLS activé ; la politique SELECT est réservée à `authenticated` et utilise `private.is_org_member(organization_id)`. Cette fonction est `STABLE SECURITY DEFINER` avec `search_path` fixé à `pg_catalog, public`.
+
+### Limites explicites
+
+- [ ] Exécuter le parcours avec un compte de test authentifié et confirmer le retour réel de lignes autorisées.
+- [ ] Confirmer le refus d'un compte sans appartenance et l'absence de fuite entre deux organisations avec deux comptes dédiés.
+- [ ] Vérifier visuellement desktop/mobile dans un navigateur et comparer le parcours avec l'ancien tracker.
+- [ ] Ajouter les fiches Culture, filiation et historique ; seul le catalogue de base est livré.
+- [ ] Ajouter les tests navigateur et d'accessibilité.
+
+Aucune donnée métier n'a été écrite dans Supabase pendant cette passe ; aucune migration n'a été exécutée.
