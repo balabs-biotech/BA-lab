@@ -107,3 +107,19 @@ test("fails closed when the organization bootstrap call is unavailable", async (
 
   assert.deepEqual(result, { ok: false, reason: "organization_bootstrap_unavailable" });
 });
+
+
+test("does not start an organization claim after the auth operation is superseded", async () => {
+  let claimCalls = 0;
+  const result = await establishOrganizationContext(
+    createAuthPort(async () => user),
+    createOrganizationPort(async () => {
+      claimCalls += 1;
+      return { ok: true, value: membership };
+    }),
+    () => false,
+  );
+
+  assert.deepEqual(result, { ok: false, reason: "operation_superseded" });
+  assert.equal(claimCalls, 0);
+});
