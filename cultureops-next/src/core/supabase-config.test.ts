@@ -29,8 +29,8 @@ test("rejects insecure remote endpoints", () => {
 
 test("allows local HTTP endpoints for local development", () => {
   assert.deepEqual(
-    readPublicSupabaseConfig({ VITE_SUPABASE_URL: "http://127.0.0.1:54321", VITE_SUPABASE_ANON_KEY: "local-anon-key" }),
-    { status: "ready", url: "http://127.0.0.1:54321", anonKey: "local-anon-key" },
+    readPublicSupabaseConfig({ VITE_SUPABASE_URL: "http://127.0.0.1:54321", VITE_SUPABASE_ANON_KEY: "sb_publishable_local" }),
+    { status: "ready", url: "http://127.0.0.1:54321", anonKey: "sb_publishable_local" },
   );
 });
 
@@ -54,4 +54,27 @@ test("accepts HTTPS and a browser-safe key", () => {
     readPublicSupabaseConfig({ VITE_SUPABASE_URL: "https://project.supabase.co", VITE_SUPABASE_ANON_KEY: "sb_publishable_example" }),
     { status: "ready", url: "https://project.supabase.co", anonKey: "sb_publishable_example" },
   );
+});
+
+
+test("accepts legacy anon JWTs but rejects unknown browser credentials", () => {
+  const publicPayload = btoa(JSON.stringify({ role: "anon" })).replace(/=/g, "");
+  const legacyAnonJwt = `header.${publicPayload}.signature`;
+  const accepted = readPublicSupabaseConfig({
+    VITE_SUPABASE_URL: "https://project.supabase.co",
+    VITE_SUPABASE_ANON_KEY: legacyAnonJwt,
+  });
+  const rejected = readPublicSupabaseConfig({
+    VITE_SUPABASE_URL: "https://project.supabase.co",
+    VITE_SUPABASE_ANON_KEY: "not-a-supabase-public-key",
+  });
+  assert.deepEqual(accepted, {
+    status: "ready",
+    url: "https://project.supabase.co",
+    anonKey: legacyAnonJwt,
+  });
+  assert.deepEqual(rejected, {
+    status: "invalid",
+    reason: "invalid_public_key",
+  });
 });
