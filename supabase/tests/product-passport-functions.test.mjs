@@ -10,6 +10,7 @@ const publicPage = await read("../../product-passport/passport.js");
 const config = await read("../config.toml");
 const workflow = await read("../migrations/20261123120000_product_passport_workflow_rpcs.sql");
 const qrRecoveryMigration = await read("../migrations/20261202100000_recover_draft_passport_qr.sql");
+const alertApprovalMigration = await read("../migrations/20261203090000_enforce_alert_independent_approval.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -87,6 +88,14 @@ test("quality checks must be reviewed by a different operator at database level"
   assert.match(workflow, /checked_by\s*<>\s*p_actor_id/);
 });
 
+
+test("public alerts require approval by someone other than the preparer", () => {
+  assert.match(alertApprovalMigration, /prepared_by IS DISTINCT FROM p_actor_id/);
+  assert.match(alertApprovalMigration, /independent_alert_approval_required/);
+  assert.match(alertApprovalMigration, /REVOKE ALL ON FUNCTION public\.approve_alert_with_audit\(uuid,uuid\) FROM PUBLIC, anon, authenticated/);
+  assert.match(alertApprovalMigration, /GRANT EXECUTE ON FUNCTION public\.approve_alert_with_audit\(uuid,uuid\) TO service_role/);
+  assert.match(admin, /action === "approve_alert" \|\| action === "publish_alert"/);
+});
 
 test("draft and revoked passports can rotate QR tokens, but published passports cannot", () => {
   assert.match(qrRecoveryMigration, /v_previous_status NOT IN \('draft','revoked'\)/);
