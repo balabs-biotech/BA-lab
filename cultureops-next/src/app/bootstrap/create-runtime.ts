@@ -6,6 +6,8 @@ import { createCultureOpsSupabaseClient } from "../../infrastructure/supabase/cl
 import { SupabaseAuthenticationAdapter } from "../../infrastructure/supabase/authentication-adapter.ts";
 import { SupabaseCultureRepository } from "../../infrastructure/supabase/culture-repository.ts";
 import { CultureCatalogController } from "../../application/cultures/culture-catalog-controller.ts";
+import { CultureDetailController } from "../../application/cultures/culture-detail-controller.ts";
+import { SupabaseCultureDetailRepository } from "../../infrastructure/supabase/culture-detail-repository.ts";
 
 export interface CultureOpsReadyRuntime {
   readonly status: "ready";
@@ -13,6 +15,7 @@ export interface CultureOpsReadyRuntime {
   readonly organizationBootstrap: OrganizationBootstrapPort;
   readonly sessionController: AuthSessionController;
   readonly cultureCatalog: CultureCatalogController;
+  readonly cultureDetail: CultureDetailController;
 }
 
 export interface CultureOpsConfigurationRuntime {
@@ -45,6 +48,7 @@ export function createCultureOpsRuntime(
   const client = createCultureOpsSupabaseClient(configuration);
   const adapter = new SupabaseAuthenticationAdapter(client);
   const cultureRepository = new SupabaseCultureRepository(client);
+  const cultureDetailRepository = new SupabaseCultureDetailRepository(client);
 
   return {
     status: "ready",
@@ -52,5 +56,6 @@ export function createCultureOpsRuntime(
     organizationBootstrap: adapter,
     sessionController: new AuthSessionController(adapter, adapter),
     cultureCatalog: new CultureCatalogController(cultureRepository),
+    cultureDetail: new CultureDetailController(cultureDetailRepository),
   };
 }
