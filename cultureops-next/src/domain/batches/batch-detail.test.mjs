@@ -29,3 +29,19 @@ test("preserves absent measurements as null and does not mutate source records",
  assert.equal(result.substrate,null);
  assert.deepEqual(source,before);
 });
+
+test("resolves culture, material and input references to readable codes without losing raw ids",()=>{
+ const result=mapBatchDetail({
+  batch:{id:"b1",batch_code:"LOT-1",culture_id:"c1",material_id:"m1",metadata:{}},
+  linkedCultures:[{id:"c1",code:"CUL-001",culture_type:"liquid"}],
+  linkedMaterials:[{id:"m1",material_code:"MAT-001",material_type:"grain",state:"active",generation:2}],
+  linkedBatches:[{id:"b2",batch_code:"LOT-2",name:"Lot source"}],
+  inputs:[{id:"i1",role:"spawn",input_batch_id:"b2",input_material_id:null},{id:"i2",role:"grain",input_batch_id:null,input_material_id:"m1"}]
+ });
+ assert.equal(result.batch.culture.code,"CUL-001");
+ assert.equal(result.batch.material.code,"MAT-001");
+ assert.equal(result.batch.material.generation,2);
+ assert.equal(result.inputs[0].linkedBatch.code,"LOT-2");
+ assert.equal(result.inputs[1].linkedMaterial.code,"MAT-001");
+ assert.equal(result.inputs[0].inputBatchId,"b2");
+});
