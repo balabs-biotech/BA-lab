@@ -670,7 +670,6 @@
     ["Prenez du recul sur vos données et vos indicateurs.","Explore your data and indicators.","Analise os seus dados e indicadores.","حلّل بياناتك ومؤشراتك."],
     ["Univers actif : ","Active workspace: ","Espaço ativo: ","المساحة النشطة: "],
     ["Cultures biologiques","Biological cultures","Culturas biológicas","المستنبتات البيولوجية"],
-    ["Cultures végétales","Plant cultures","Culturas vegetais","المستنبتات النباتية"],
     ["Navigation spatiale","Spatial navigation","Navegação espacial","التنقل المكاني"],
     ["Navigation","Navigation","Navegação","التنقل"]
   ];
