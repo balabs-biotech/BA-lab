@@ -6,7 +6,7 @@ export interface PublicSupabaseEnvironment {
 export type PublicSupabaseConfig =
   | { status: "missing" }
   | { status: "incomplete"; missing: Array<"url" | "key"> }
-  | { status: "invalid"; reason: "invalid_url" | "insecure_remote_url" | "url_path_not_allowed" | "privileged_key_not_allowed" }
+  | { status: "invalid"; reason: "invalid_url" | "insecure_remote_url" | "url_path_not_allowed" | "privileged_key_not_allowed" | "invalid_public_key" }
   | { status: "ready"; url: string; anonKey: string };
 
 function isLocalHostname(hostname: string): boolean {
@@ -14,21 +14,24 @@ function isLocalHostname(hostname: string): boolean {
   return host === "localhost" || host === "127.0.0.1" || host === "[::1]";
 }
 
-function isPrivilegedKey(key: string): boolean {
-  if (key.startsWith("sb_secret_")) return true;
+type BrowserKeyClassification = "public" | "privileged" | "invalid";
+
+function classifyBrowserKey(key: string): BrowserKeyClassification {
+  if (key === "service_role" || key.startsWith("sb_secret_")) return "privileged";
+  if (key.startsWith("sb_publishable_") && key.length > "sb_publishable_".length) return "public";
 
   const parts = key.split(".");
-  if (parts.length !== 3) return key === "service_role";
+  if (parts.length !== 3 || !parts[1]) return "invalid";
 
   try {
-    const payloadPart = parts[1];
-    if (!payloadPart) return false;
-    const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
     const payload = JSON.parse(atob(padded)) as { role?: unknown };
-    return payload.role === "service_role";
+    if (payload.role === "service_role") return "privileged";
+    if (payload.role === "anon") return "public";
+    return "invalid";
   } catch {
-    return false;
+    return "invalid";
   }
 }
 
@@ -64,8 +67,12 @@ export function readPublicSupabaseConfig(
     return { status: "invalid", reason: "url_path_not_allowed" };
   }
 
-  if (isPrivilegedKey(anonKey)) {
+  const keyClassification = classifyBrowserKey(anonKey);
+  if (keyClassification === "privileged") {
     return { status: "invalid", reason: "privileged_key_not_allowed" };
+  }
+  if (keyClassification !== "public") {
+    return { status: "invalid", reason: "invalid_public_key" };
   }
 
   return { status: "ready", url: parsed.origin, anonKey };
