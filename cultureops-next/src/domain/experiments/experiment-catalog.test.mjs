@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapExperimentCatalog } from "./experiment-catalog.js";
+import { mapExperimentCatalog, filterExperimentCatalog } from "./experiment-catalog.js";
 
 test("maps experiments with their units and related batches/cultures", () => {
   const rows = mapExperimentCatalog({
@@ -32,6 +32,6 @@ test("filters experiments and protocols by text query", () => {
     experiments:[{id:"e1",code:"EXP-01",name:"Croissance fongique"}],
     protocols:[{id:"p1",code:"P-01",name:"Stérilisation"}]
   });
-  assert.deepEqual(rows.filter(item => item.kind==="experiment" && item.searchText.includes("fongique")).map(x=>x.code),["EXP-01"]);
-  assert.equal(rows.find(item=>item.kind==="protocol").searchText.includes("stérilisation"),true);
+  assert.deepEqual(filterExperimentCatalog(rows,{kind:"experiment",query:"fongique"}).map(x=>x.code),["EXP-01"]);
+  assert.deepEqual(filterExperimentCatalog(rows,{kind:"protocol",query:"stérilisation"}).map(x=>x.code),["P-01"]);
 });
