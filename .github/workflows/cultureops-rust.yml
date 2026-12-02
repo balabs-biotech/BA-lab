@@ -1,0 +1,33 @@
+name: CultureOps Rust Core
+
+on:
+  pull_request:
+    paths:
+      - "cultureops-next/**"
+      - ".github/workflows/cultureops-rust.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cultureops-next/**"
+      - ".github/workflows/cultureops-rust.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  rust-core:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cultureops-next
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run domain tests
+        run: cargo test --workspace --all-targets
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
