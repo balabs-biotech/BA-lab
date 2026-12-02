@@ -3,6 +3,7 @@ import type { AuthSessionControllerState } from "../application/auth/auth-sessio
 import type { CultureOpsRuntime } from "./bootstrap/create-runtime.ts";
 import type { PublicSupabaseConfig } from "../core/supabase-config.ts";
 import type { CultureCatalogController, CultureCatalogControllerState } from "../application/cultures/culture-catalog-controller.ts";
+import type { CultureDetailController, CultureDetailControllerState } from "../application/cultures/culture-detail-controller.ts";
 import "./app.css";
 
 interface AppProps {
@@ -147,17 +148,100 @@ function AuthForm({
   );
 }
 
+function CultureDetailPanel({
+  controller,
+  organizationId,
+  cultureId,
+  onClose,
+}: {
+  controller: CultureDetailController;
+  organizationId: string;
+  cultureId: string;
+  onClose: () => void;
+}) {
+  const [detailState, setDetailState] = useState<CultureDetailControllerState>(
+    controller.getState(),
+  );
+  const stateMatchesSelection =
+    detailState.status === "idle" ||
+    (detailState.organizationId === organizationId &&
+      detailState.cultureId === cultureId);
+
+  useEffect(() => {
+    const unsubscribe = controller.subscribe(setDetailState);
+    void controller.load(organizationId, cultureId);
+    return () => {
+      unsubscribe();
+      controller.clear();
+    };
+  }, [controller, organizationId, cultureId]);
+
+  function retry() {
+    void controller.load(organizationId, cultureId);
+  }
+
+  return (
+    <section className="culture-detail" aria-labelledby="culture-detail-title">
+      <div className="culture-detail__heading">
+        <div>
+          <div className="culture-catalog__eyebrow">DOSSIER SÉLECTIONNÉ</div>
+          <h3 id="culture-detail-title">Fiche de culture</h3>
+        </div>
+        <button className="text-action" type="button" onClick={onClose}>Fermer</button>
+      </div>
+      {!stateMatchesSelection || detailState.status === "loading" ? (
+        <p className="culture-catalog__message" role="status">Chargement de la fiche…</p>
+      ) : detailState.status === "error" ? (
+        <div className="culture-catalog__message" role="alert">
+          <p>
+            {detailState.error === "not_found"
+              ? "Cette culture n’est pas accessible dans l’organisation active."
+              : detailState.error === "invalid_identifier"
+                ? "L’identifiant de la culture n’est pas valide."
+                : "La fiche n’a pas pu être chargée. Aucune donnée partielle n’est affichée."}
+          </p>
+          <button className="secondary-action" type="button" onClick={retry}>Réessayer</button>
+        </div>
+      ) : detailState.status === "ready" ? (
+        <>
+          <div className="culture-detail__identity">
+            <strong>{detailState.detail.code}</strong>
+            <span>{detailState.detail.cultureType.replaceAll("_", " ")}</span>
+          </div>
+          <dl className="culture-detail__facts">
+            <div><dt>Démarrage</dt><dd>{detailState.detail.startedAt
+              ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(detailState.detail.startedAt))
+              : "Non renseigné"}</dd></div>
+            <div><dt>Créée le</dt><dd>{new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(detailState.detail.createdAt))}</dd></div>
+            <div><dt>Matériel source</dt><dd>{detailState.detail.material.code}</dd></div>
+            <div><dt>Type matériel</dt><dd>{detailState.detail.material.type.replaceAll("_", " ")}</dd></div>
+            <div><dt>État matériel</dt><dd>{detailState.detail.material.state}</dd></div>
+            <div><dt>Génération</dt><dd>{detailState.detail.material.generation ?? "Non renseignée"}</dd></div>
+            <div><dt>Culture parente</dt><dd>{detailState.detail.parentCultureId ?? "Aucune"}</dd></div>
+            <div><dt>Souche associée</dt><dd>{detailState.detail.material.strainId ?? "Non renseignée"}</dd></div>
+          </dl>
+        </>
+      ) : (
+        <p className="culture-catalog__message">Initialisation de la fiche…</p>
+      )}
+    </section>
+  );
+}
+
 function CultureCatalogPanel({
   controller,
+  detailController,
   membership,
 }: {
   controller: CultureCatalogController;
+  detailController: CultureDetailController;
   membership: Extract<AuthSessionControllerState, { status: "ready" }>["membership"];
 }) {
   const [catalogState, setCatalogState] = useState<CultureCatalogControllerState>(
     controller.getState(),
   );
   const [pageNumber, setPageNumber] = useState(1);
+  const [selectedCultureId, setSelectedCultureId] = useState<string | null>(null);
   const pageSize = 20;
   const stateMatchesOrganization =
     catalogState.status === "idle" ||
@@ -213,22 +297,40 @@ function CultureCatalogPanel({
             <ul className="culture-catalog__list">
               {catalogState.page.items.map((culture) => (
                 <li className="culture-catalog__item" key={culture.id}>
-                  <div className="culture-catalog__item-main">
-                    <strong>{culture.code}</strong>
-                    <span>{culture.cultureType.replaceAll("_", " ")}</span>
-                  </div>
-                  <div className="culture-catalog__item-meta">
-                    <span>
-                      {culture.startedAt
-                        ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(culture.startedAt))
-                        : "Date de démarrage non renseignée"}
+                  <button
+                    className="culture-catalog__select"
+                    type="button"
+                    aria-pressed={selectedCultureId === culture.id}
+                    onClick={() => setSelectedCultureId(culture.id)}
+                  >
+                    <span className="culture-catalog__item-main">
+                      <strong>{culture.code}</strong>
+                      <span>{culture.cultureType.replaceAll("_", " ")}</span>
                     </span>
-                    <span>Créée le {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(culture.createdAt))}</span>
-                  </div>
+                    <span className="culture-catalog__item-meta">
+                      <span>
+                        {culture.startedAt
+                          ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(culture.startedAt))
+                          : "Date de démarrage non renseignée"}
+                      </span>
+                      <span>Créée le {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(culture.createdAt))}</span>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ul>
           )}
+          {selectedCultureId ? (
+            <CultureDetailPanel
+              controller={detailController}
+              organizationId={membership.organization.id}
+              cultureId={selectedCultureId}
+              onClose={() => {
+                setSelectedCultureId(null);
+                detailController.clear();
+              }}
+            />
+          ) : null}
           <div className="culture-catalog__pagination">
             <button
               className="secondary-action"
@@ -260,10 +362,12 @@ function ReadyWorkspace({
   state,
   onSignOut,
   cultureCatalog,
+  cultureDetail,
 }: {
   state: Extract<AuthSessionControllerState, { status: "ready" }>;
   onSignOut: () => Promise<void>;
   cultureCatalog: CultureCatalogController;
+  cultureDetail: CultureDetailController;
 }) {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
@@ -295,7 +399,11 @@ function ReadyWorkspace({
         <div><dt>Rôle</dt><dd>{state.membership.role}</dd></div>
         <div><dt>Compte</dt><dd>{state.user.email ?? state.user.id}</dd></div>
       </dl>
-      <CultureCatalogPanel controller={cultureCatalog} membership={state.membership} />
+      <CultureCatalogPanel
+        controller={cultureCatalog}
+        detailController={cultureDetail}
+        membership={state.membership}
+      />
       <div className="workspace-gate__actions">
         <span className="workspace-gate__notice">Lecture seule · accès contrôlé par RLS</span>
         <button type="button" className="secondary-action" onClick={handleSignOut} disabled={busy}>
@@ -353,6 +461,7 @@ function ConnectedApplication({
             state={state}
             onSignOut={() => runtime.authentication.signOut()}
             cultureCatalog={runtime.cultureCatalog}
+            cultureDetail={runtime.cultureDetail}
           />
         ) : state.status === "signed_out" ? (
           <AuthForm authentication={runtime.authentication} />
