@@ -1,0 +1,37 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mapExperimentCatalog } from "./experiment-catalog.js";
+
+test("maps experiments with their units and related batches/cultures", () => {
+  const rows = mapExperimentCatalog({
+    experiments: [{id:"ex-1",code:"EXP-01",name:"Croissance",created_at:"2026-11-01"}],
+    units: [{id:"u-1",experiment_id:"ex-1",unit_code:"U-01",replicate_no:2,treatment_code:"T-A",batch_id:"b-1"}],
+    batches: [{id:"b-1",batch_code:"LOT-01"}],
+    cultures: [{id:"c-1",code:"PLEU-01"}]
+  });
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].code,"EXP-01");
+  assert.equal(rows[0].unitCount,1);
+  assert.deepEqual(rows[0].units[0], {
+    id:"u-1", code:"U-01", replicate:2, treatment:"T-A",
+    batch:{id:"b-1",code:"LOT-01"}, culture:null
+  });
+});
+
+test("maps protocols with their ordered versions and preserves version content", () => {
+  const rows = mapExperimentCatalog({
+    protocols:[{id:"p-1",code:"PROT-01",name:"Préparation",protocol_type:"media",description:"Fiche opératoire"}],
+    protocolVersions:[{id:"pv-1",protocol_id:"p-1",version:"1.2",content:"Étapes",created_at:"2026-11-02"}]
+  });
+  assert.equal(rows[0].code,"PROT-01");
+  assert.deepEqual(rows[0].versions,[{id:"pv-1",version:"1.2",content:"Étapes",createdAt:"2026-11-02"}]);
+});
+
+test("filters experiments and protocols by text query", () => {
+  const rows = mapExperimentCatalog({
+    experiments:[{id:"e1",code:"EXP-01",name:"Croissance fongique"}],
+    protocols:[{id:"p1",code:"P-01",name:"Stérilisation"}]
+  });
+  assert.deepEqual(rows.filter(item => item.kind==="experiment" && item.searchText.includes("fongique")).map(x=>x.code),["EXP-01"]);
+  assert.equal(rows.find(item=>item.kind==="protocol").searchText.includes("stérilisation"),true);
+});
