@@ -20,8 +20,8 @@ export function mapExperimentCatalog({
       batch: batchById.has(unit.batch_id) ? {
         id: unit.batch_id, code: batchById.get(unit.batch_id).batch_code
       } : null,
-      culture: cultureById.has(unit.culture_id) ? {
-        id: unit.culture_id, code: cultureById.get(unit.culture_id).code
+      culture: cultureByUnitId.has(unit.id) ? {
+        id: cultureByUnitId.get(unit.id).id, code: cultureByUnitId.get(unit.id).code
       } : null
     }));
     return {
