@@ -65,6 +65,7 @@ string_id!(StrainId);
 string_id!(MaterialId);
 string_id!(EventId);
 string_id!(ObservationId);
+string_id!(MeasurementId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -422,6 +423,12 @@ pub enum DomainError {
     ObservationCultureNotFound { observation: ObservationId, culture: CultureId },
     ObservationSampleNotFound { observation: ObservationId, sample: SampleId },
     ObservationNotFound,
+    DuplicateMeasurementId,
+    InvalidMeasurementValue,
+    InvalidMeasurementVariable,
+    InvalidMeasurementUnit,
+    MeasurementCultureNotFound { measurement: MeasurementId, culture: CultureId },
+    MeasurementSampleNotFound { measurement: MeasurementId, sample: SampleId },
 }
 
 impl fmt::Display for DomainError {
@@ -467,6 +474,12 @@ impl fmt::Display for DomainError {
             Self::ObservationCultureNotFound { observation, culture } => write!(formatter, "culture {culture} referenced by observation {observation} does not exist"),
             Self::ObservationSampleNotFound { observation, sample } => write!(formatter, "sample {sample} referenced by observation {observation} does not exist"),
             Self::ObservationNotFound => write!(formatter, "observation was not found in this register"),
+            Self::DuplicateMeasurementId => write!(formatter, "measurement identifiers must be unique"),
+            Self::InvalidMeasurementValue => write!(formatter, "measurement value must be finite"),
+            Self::InvalidMeasurementVariable => write!(formatter, "measurement variable code must not be blank"),
+            Self::InvalidMeasurementUnit => write!(formatter, "measurement unit code must not be blank"),
+            Self::MeasurementCultureNotFound { measurement, culture } => write!(formatter, "culture {culture} referenced by measurement {measurement} does not exist"),
+            Self::MeasurementSampleNotFound { measurement, sample } => write!(formatter, "sample {sample} referenced by measurement {measurement} does not exist"),
         }
     }
 }
@@ -582,6 +595,107 @@ impl ObservationRegister {
         self.observations.iter()
             .find(|observation| &observation.id == id)
             .ok_or(DomainError::ObservationNotFound)
+    }
+}
+
+
+/// Immutable numeric reading with an explicit unit; no implicit conversion occurs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeasurementRecord {
+    id: MeasurementId,
+    target: ObservationTarget,
+    variable_code: String,
+    value: f64,
+    unit_code: String,
+    measured_at: i64,
+    method_code: Option<String>,
+    instrument_id: Option<String>,
+}
+
+impl MeasurementRecord {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        id: MeasurementId,
+        target: ObservationTarget,
+        variable_code: impl Into<String>,
+        value: f64,
+        unit_code: impl Into<String>,
+        measured_at: i64,
+        method_code: Option<String>,
+        instrument_id: Option<String>,
+    ) -> Result<Self, DomainError> {
+        let variable_code = variable_code.into();
+        let unit_code = unit_code.into();
+        if variable_code.trim().is_empty() {
+            return Err(DomainError::InvalidMeasurementVariable);
+        }
+        if unit_code.trim().is_empty() {
+            return Err(DomainError::InvalidMeasurementUnit);
+        }
+        if !value.is_finite() {
+            return Err(DomainError::InvalidMeasurementValue);
+        }
+        Ok(Self { id, target, variable_code, value, unit_code, measured_at, method_code, instrument_id })
+    }
+
+    pub fn id(&self) -> &MeasurementId { &self.id }
+    pub fn target(&self) -> &ObservationTarget { &self.target }
+    pub fn variable_code(&self) -> &str { &self.variable_code }
+    pub fn value(&self) -> f64 { self.value }
+    pub fn unit_code(&self) -> &str { &self.unit_code }
+    pub fn measured_at(&self) -> i64 { self.measured_at }
+    pub fn method_code(&self) -> Option<&str> { self.method_code.as_deref() }
+    pub fn instrument_id(&self) -> Option<&str> { self.instrument_id.as_deref() }
+}
+
+/// Validated numeric readings with target-aware chronological queries.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeasurementRegister {
+    measurements: Vec<MeasurementRecord>,
+}
+
+impl MeasurementRegister {
+    pub fn new(
+        measurements: Vec<MeasurementRecord>,
+        cultures: &CultureRegister,
+        samples: &SampleRegister,
+    ) -> Result<Self, DomainError> {
+        let mut ids = HashSet::with_capacity(measurements.len());
+        for measurement in &measurements {
+            if !ids.insert(measurement.id.clone()) {
+                return Err(DomainError::DuplicateMeasurementId);
+            }
+            match &measurement.target {
+                ObservationTarget::Culture(culture_id) => {
+                    if cultures.culture(culture_id).is_err() {
+                        return Err(DomainError::MeasurementCultureNotFound {
+                            measurement: measurement.id.clone(),
+                            culture: culture_id.clone(),
+                        });
+                    }
+                }
+                ObservationTarget::Sample(sample_id) => {
+                    if samples.sample(sample_id).is_err() {
+                        return Err(DomainError::MeasurementSampleNotFound {
+                            measurement: measurement.id.clone(),
+                            sample: sample_id.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        Ok(Self { measurements })
+    }
+
+    pub fn measurements(&self) -> &[MeasurementRecord] { &self.measurements }
+
+    /// Returns measurements chronologically; equal timestamps retain input order.
+    pub fn for_target(&self, target: &ObservationTarget) -> Vec<&MeasurementRecord> {
+        let mut result = self.measurements.iter()
+            .filter(|measurement| &measurement.target == target)
+            .collect::<Vec<_>>();
+        result.sort_by_key(|measurement| measurement.measured_at);
+        result
     }
 }
 
