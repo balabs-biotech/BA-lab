@@ -1,3 +1,5 @@
+import { mapScientificActivity } from "../activity/scientific-activity.js";
+
 const numeric = value => value == null ? null : Number(value);
 
 export function mapBatchDetail(source) {
@@ -8,6 +10,11 @@ export function mapBatchDetail(source) {
   const linkedBatches = new Map((source.linkedBatches ?? []).map(item => [item.id, item]));
   const culture = linkedCultures.get(batch.culture_id) ?? null;
   const material = linkedMaterials.get(batch.material_id) ?? null;
+  const performanceObservations = (source.performanceObservations ?? []).map(item=>({
+    id:item.id,metricCode:item.metric_code,numericValue:numeric(item.numeric_value),textValue:item.text_value,
+    unitCode:item.unit_code,observedAt:item.observed_at,measurementMethod:item.measurement_method,
+    instrument:item.instrument,qualityState:item.quality_state,exclusionReason:item.exclusion_reason
+  }));
   return {
     batch: {
       id: batch.id, code: batch.batch_code, name: batch.name, type: batch.batch_type,
@@ -55,10 +62,7 @@ export function mapBatchDetail(source) {
         supplierLot:component.supplier_lot,notes:component.notes
       }))
     } : null,
-    performanceObservations: (source.performanceObservations ?? []).map(item=>({
-      id:item.id,metricCode:item.metric_code,numericValue:numeric(item.numeric_value),textValue:item.text_value,
-      unitCode:item.unit_code,observedAt:item.observed_at,measurementMethod:item.measurement_method,
-      instrument:item.instrument,qualityState:item.quality_state,exclusionReason:item.exclusion_reason
-    }))
+    performanceObservations,
+    activity: mapScientificActivity({ events: source.events ?? [], performanceObservations: source.performanceObservations ?? [] })
   };
 }
