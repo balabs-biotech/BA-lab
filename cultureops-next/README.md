@@ -62,6 +62,7 @@ Les dossiers fonctionnels seront créés au fur et à mesure de leur première i
 - [Registre de réutilisation](./docs/REUSE-REGISTER.md)
 - [Inventaire fonctionnel de l'ancien moteur](./docs/FUNCTION-INVENTORY.md)
 - [Prototype comparatif des trois directions](./prototypes/record-directions.html) — données fictives, sans accès Supabase
+- [Notes de conception des trois directions](./docs/DESIGN-EXPLORATION.md)
 - [Décision Rust / WebAssembly](./docs/RUST-DECISION.md)
 
 ## Important
