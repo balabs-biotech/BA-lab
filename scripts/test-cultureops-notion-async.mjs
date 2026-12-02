@@ -52,7 +52,7 @@ if (notionInvokeCalls.length !== 1) {
   throw new Error("Only the background queue worker may invoke sync-culture-to-notion");
 }
 const notionTextStart = engine.indexOf("function notionSyncText(");
-const notionTextEnd = engine.indexOf("\\nasync function syncPendingCultures", notionTextStart);
+const notionTextEnd = engine.indexOf("\nasync function syncPendingCultures", notionTextStart);
 const notionTextSource = engine.slice(notionTextStart, notionTextEnd);
 for (const language of ["fr:", "en:", "pt:", "ar:"]) {
   if (!notionTextSource.includes(language)) throw new Error("Missing localized Notion sync messages for " + language);
