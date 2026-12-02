@@ -169,7 +169,73 @@ try {
   assert.equal(receipts.length, 1, "Exactly one private idempotency receipt must exist.");
   assert.equal(receipts[0].event_id, first.body.event_id);
 
+  const manualOperationId = randomUUID();
+  const manualObservedAt = new Date().toISOString();
+  const manualEvent = {
+    organization_id: organizationId,
+    event_type: "observation_recorded",
+    occurred_at: manualObservedAt,
+    actor_user_id: userId,
+    culture_id: cultureId,
+    plant_culture_id: null,
+    environment_id: null,
+    location_id: null,
+    batch_id: null,
+    payload: { source: "cultureops-manual-e2e" },
+  };
+  const manualObservation = {
+    organization_id: organizationId,
+    variable_code: "cfu",
+    value_text: "Manual offline-safe observation E2E",
+    observed_at: manualObservedAt,
+    culture_id: cultureId,
+    plant_culture_id: null,
+    metadata: { source: "cultureops-manual-e2e" },
+  };
+  const manualArgs = {
+    p_operation_id: manualOperationId,
+    p_event: manualEvent,
+    p_observation: manualObservation,
+  };
+
+  const manualFirst = await userClient.rpc("record_manual_observation_idempotent", manualArgs);
+  assert.ifError(manualFirst.error);
+  assert.equal(manualFirst.data?.status, "inserted",
+    "First manual write must create a receipt and observation.");
+  const manualDuplicate = await userClient.rpc("record_manual_observation_idempotent", manualArgs);
+  assert.ifError(manualDuplicate.error);
+  assert.equal(manualDuplicate.data?.status, "duplicate",
+    "Retrying a manual write with the same operation ID and payload must be idempotent.");
+  assert.equal(manualDuplicate.data.event_id, manualFirst.data.event_id,
+    "Manual duplicate must return the original event ID.");
+
+  const changedManualArgs = structuredClone(manualArgs);
+  changedManualArgs.p_observation.value_text = "Changed manual payload with the same operation ID";
+  const manualMismatch = await userClient.rpc("record_manual_observation_idempotent", changedManualArgs);
+  assert.ok(manualMismatch.error, "Reusing a manual operation ID with changed data must fail.");
+  assert.match(manualMismatch.error.message, /manual_write_operation_id_payload_mismatch/,
+    "Changed manual payload must fail with the explicit idempotency mismatch.");
+
+  const { rows: manualReceipts } = await pool.query(
+    "select event_id from private.manual_write_receipts where organization_id = $1 and actor_user_id = $2 and operation_id = $3",
+    [organizationId, userId, manualOperationId],
+  );
+  assert.equal(manualReceipts.length, 1, "Exactly one private manual-write receipt must exist.");
+  assert.equal(manualReceipts[0].event_id, manualFirst.data.event_id);
+  const { rows: manualEvents } = await pool.query(
+    "select id from public.events where organization_id = $1 and id = $2 and event_type = 'observation_recorded'",
+    [organizationId, manualFirst.data.event_id],
+  );
+  assert.equal(manualEvents.length, 1, "Manual retry must not duplicate the traceability event.");
+  const { rows: manualObservations } = await pool.query(
+    "select id, value_text from public.observations where organization_id = $1 and event_id = $2",
+    [organizationId, manualFirst.data.event_id],
+  );
+  assert.equal(manualObservations.length, 1, "Manual retry must not duplicate the observation row.");
+  assert.equal(manualObservations[0].value_text, manualObservation.value_text);
+
   console.log("PASS: real local Supabase Auth session -> BAL-JSON Edge Function -> atomic database write.");
+  console.log("PASS: first-party manual observation -> idempotent RPC -> duplicate retry -> changed-payload rejection.");
   console.log("PASS: unauthenticated rejection, first insert, idempotent retry, payload-mismatch rejection, and traceability persistence.");
 } finally {
   try { await pool.query("delete from public.organizations where id = $1", [organizationId]); } catch {}
