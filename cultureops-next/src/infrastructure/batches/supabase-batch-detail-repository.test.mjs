@@ -13,7 +13,9 @@ test("loads a batch dossier and all linked production records under organization
   batch_qc_checks:{data:[{id:"q1",batch_id:"b1",label:"Humidité"}],error:null},
   batch_substrate_profiles:{data:[{id:"p1",batch_id:"b1",substrate_family:"straw"}],error:null},
   batch_substrate_components:{data:[{id:"c1",substrate_profile_id:"p1",component_name:"Paille"}],error:null},
-  batch_performance_observations:{data:[{id:"o1",batch_id:"b1",metric_code:"yield"}],error:null}
+  batch_performance_observations:{data:[{id:"o1",batch_id:"b1",metric_code:"yield"}],error:null},
+  cultures:{data:[{id:"c1",code:"CUL-1",culture_type:"liquid"}],error:null},
+  materials:{data:[{id:"m1",material_code:"MAT-1",material_type:"grain",state:"active",generation:1}],error:null}
  };
  const repo=createSupabaseBatchRepository(client(fixtures,calls));
  const result=await repo.getById({organizationId:"org1",batchId:"b1"});
@@ -24,6 +26,8 @@ test("loads a batch dossier and all linked production records under organization
  assert.equal(result.substrateProfile.id,"p1");
  assert.equal(result.substrateComponents[0].id,"c1");
  assert.equal(result.performanceObservations[0].id,"o1");
+ assert.equal(result.linkedCultures[0].code,"CUL-1");
+ assert.equal(result.linkedMaterials[0].material_code,"MAT-1");
  assert.ok(calls.every(c=>c.filters.some(f=>f[0]==="eq"&&f[1]==="organization_id"&&f[2]==="org1")));
 });
 
