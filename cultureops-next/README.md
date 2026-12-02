@@ -29,12 +29,12 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Le socle actuel ne nécessite pas encore de credentials Supabase pour démarrer. Le raccordement réel viendra après la validation des contrats applicatifs et des droits.
+Le runtime exige `VITE_SUPABASE_URL` et `VITE_SUPABASE_PUBLISHABLE_KEY` pour ouvrir une session. En l'absence de configuration, l'application affiche un écran explicite sans tenter de connexion. Aucun secret/service-role ne doit être utilisé dans le navigateur.
 
 ## Commandes
 
 - `npm run dev` : serveur de développement.
-- `npm test` : tests unitaires du contrat de configuration publique.
+- `npm test` : tests unitaires du contrat de configuration, du contexte d'organisation, du cycle de session, de l'adaptateur Supabase et du bootstrap runtime.
 - `npm run typecheck` : vérification TypeScript.
 - `npm run build` : vérification TypeScript puis build Vite.
 - `npm run validate` : tests et vérification TypeScript.
@@ -64,6 +64,8 @@ Les dossiers fonctionnels seront créés au fur et à mesure de leur première i
 - [Prototype comparatif des trois directions](./prototypes/record-directions.html) — données fictives, sans accès Supabase
 - [Notes de conception des trois directions](./docs/DESIGN-EXPLORATION.md)
 - [Décision Rust / WebAssembly](./docs/RUST-DECISION.md)
+
+L'authentification et le contexte BA Labs sont maintenant connectés au nouveau runtime. Le chargement des données métier n'est pas encore activé ; il viendra après les contrôles CI, RLS et les tests d'intégration.
 
 ## Important
 
