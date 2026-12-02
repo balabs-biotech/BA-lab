@@ -60,6 +60,7 @@ export function createSupabaseCultureCatalogRepository(supabase) {
     async getById({ organizationId, cultureId, domain = "mycology", isCurrent = () => true } = {}) {
       if (!organizationId) throw new Error("Le contexte d'organisation est obligatoire.");
       if (!cultureId) throw new Error("L'identifiant de culture est obligatoire.");
+      if (!SUPPORTED_DOMAINS.has(domain)) throw new Error("Espace biologique non pris en charge : " + domain);
       if (!isCurrent()) return null;
 
       const culture = await loadOne(
