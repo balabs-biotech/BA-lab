@@ -1,0 +1,152 @@
+import type {
+  AuthenticationPort,
+  OrganizationBootstrapPort,
+} from "../ports/authentication";
+import type {
+  OrganizationBootstrapError,
+  OrganizationMembershipContext,
+} from "../../domain/auth/organization";
+import type { AuthUser } from "../../domain/auth/user";
+import { establishOrganizationContext } from "./establish-organization-context";
+
+export type AuthSessionControllerState =
+  | { readonly status: "initializing" }
+  | { readonly status: "signed_out" }
+  | { readonly status: "establishing_context" }
+  | {
+      readonly status: "ready";
+      readonly user: AuthUser;
+      readonly membership: OrganizationMembershipContext;
+    }
+  | {
+      readonly status: "error";
+      readonly code:
+        | "identity_verification_unavailable"
+        | "organization_bootstrap_unavailable"
+        | "organization_bootstrap_rejected";
+      readonly detail?: OrganizationBootstrapError;
+    };
+
+/**
+ * Coordinates the auth lifecycle without coupling it to React or the DOM.
+ *
+ * Every SIGNED_IN / INITIAL_SESSION starts a new revision. Sign-out, stop,
+ * or a later sign-in invalidates all previous asynchronous work. Only the
+ * latest revision may publish an organization context.
+ */
+export class AuthSessionController {
+  private state: AuthSessionControllerState = { status: "initializing" };
+  private readonly listeners = new Set<(state: AuthSessionControllerState) => void>();
+  private unsubscribeAuth: (() => void) | null = null;
+  private started = false;
+  private revision = 0;
+
+  constructor(
+    private readonly authentication: AuthenticationPort,
+    private readonly organizationBootstrap: OrganizationBootstrapPort,
+  ) {}
+
+  getState(): AuthSessionControllerState {
+    return this.state;
+  }
+
+  subscribe(listener: (state: AuthSessionControllerState) => void): () => void {
+    this.listeners.add(listener);
+    listener(this.state);
+
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  start(): void {
+    if (this.started) return;
+    this.started = true;
+
+    try {
+      this.unsubscribeAuth = this.authentication.onAuthStateChange((change) => {
+        void this.handleAuthStateChange(change);
+      });
+    } catch {
+      this.started = false;
+      this.publish({
+        status: "error",
+        code: "identity_verification_unavailable",
+      });
+    }
+  }
+
+  stop(): void {
+    if (!this.started) return;
+
+    this.started = false;
+    this.revision += 1;
+
+    const unsubscribe = this.unsubscribeAuth;
+    this.unsubscribeAuth = null;
+    unsubscribe?.();
+
+    this.publish({ status: "initializing" });
+  }
+
+  private async handleAuthStateChange(
+    change: Parameters<AuthenticationPort["onAuthStateChange"]>[0] extends (state: infer T) => void
+      ? T
+      : never,
+  ): Promise<void> {
+    if (!this.started) return;
+
+    if (change.status === "signed_out") {
+      this.revision += 1;
+      this.publish({ status: "signed_out" });
+      return;
+    }
+
+    // INITIAL_SESSION and SIGNED_IN establish the application context.
+    // Token refresh and profile/password events do not create duplicate claims.
+    if (change.event !== "INITIAL_SESSION" && change.event !== "SIGNED_IN") return;
+
+    const operationRevision = ++this.revision;
+    this.publish({ status: "establishing_context" });
+
+    const result = await establishOrganizationContext(
+      this.authentication,
+      this.organizationBootstrap,
+    );
+
+    if (!this.started || operationRevision !== this.revision) return;
+
+    if (result.ok) {
+      this.publish({
+        status: "ready",
+        user: result.user,
+        membership: result.membership,
+      });
+      return;
+    }
+
+    if (result.reason === "authentication_required") {
+      this.publish({ status: "signed_out" });
+      return;
+    }
+
+    if (result.reason === "organization_bootstrap_rejected") {
+      this.publish({
+        status: "error",
+        code: "organization_bootstrap_rejected",
+        detail: result.error,
+      });
+      return;
+    }
+
+    this.publish({
+      status: "error",
+      code: result.reason,
+    });
+  }
+
+  private publish(nextState: AuthSessionControllerState): void {
+    this.state = nextState;
+    for (const listener of this.listeners) listener(nextState);
+  }
+}
