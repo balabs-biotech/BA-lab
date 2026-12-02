@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mapCultureDetail } from "./culture-detail.js";
+
+test("maps the culture, lineage and scientific record into one stable detail model", () => {
+  const detail = mapCultureDetail({
+    culture: { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1", parent_culture_id:"c-0", started_at:"2026-11-01", created_at:"2026-10-30", metadata:{domain:"mycology",notes:"Initial isolation"} },
+    material: { id:"m-1", material_code:"LC-001", state:"active", generation:2, material_type:"liquid_culture" },
+    cultureType: { code:"broth", label:"Culture liquide" },
+    parent: { id:"c-0", code:"PLEU-000", culture_type:"agar" },
+    children: [{ id:"c-2", code:"PLEU-002", culture_type:"grain" }],
+    events: [{ id:"e-1", event_type:"transfer", occurred_at:"2026-11-04", payload:{note:"Transfer"} }],
+    observations: [{ id:"o-1", variable_code:"growth", value_text:"Dense mycelium", observed_at:"2026-11-05", quality_state:"valid" }],
+    measurements: [{ id:"m-2", variable_code:"temperature", raw_value:24, raw_unit_code:"degC", normalized_value:24, normalized_unit_code:"degC", measured_at:"2026-11-06", quality_state:"valid" }]
+  });
+
+  assert.equal(detail.culture.code, "PLEU-001");
+  assert.equal(detail.material.state, "active");
+  assert.equal(detail.lineage.parent.code, "PLEU-000");
+  assert.equal(detail.lineage.children[0].code, "PLEU-002");
+  assert.deepEqual(detail.activity.map(item => item.kind), ["measurement", "observation", "event"]);
+  assert.equal(detail.activity[0].value, "24 degC");
+});
+
+test("rejects incomplete culture references instead of inventing missing relations", () => {
+  assert.throws(() => mapCultureDetail({
+    culture: { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1" },
+    material: null,
+    cultureType: { code:"broth", label:"Culture liquide" },
+    events: [], observations: [], measurements: []
+  }), error => error.code === "CULTURE_DETAIL_MATERIAL_MISSING");
+});
+
+test("supports a culture with no parent, children or activity", () => {
+  const detail = mapCultureDetail({
+    culture: { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1", metadata:{} },
+    material: { id:"m-1", material_code:"LC-001", state:"active", generation:null },
+    cultureType: { code:"broth", label:"Culture liquide" },
+    parent: null, children: [], events: [], observations: [], measurements: []
+  });
+  assert.equal(detail.lineage.parent, null);
+  assert.deepEqual(detail.lineage.children, []);
+  assert.deepEqual(detail.activity, []);
+});
