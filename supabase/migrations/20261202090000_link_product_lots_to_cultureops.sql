@@ -51,6 +51,9 @@ begin
   if (p_quantity is null) <> (nullif(pg_catalog.btrim(p_quantity_unit), '') is null) then
     raise exception 'quantity_and_unit_must_be_provided_together' using errcode='22023';
   end if;
+  if not exists (select 1 from public.products p where p.id=p_product_id and p.lifecycle_status='active') then
+    raise exception 'product_not_active_or_not_found' using errcode='23514';
+  end if;
   if (p_source_organization_id is null) <> (p_source_batch_id is null) then
     raise exception 'source_batch_pair_required' using errcode='22023';
   end if;
