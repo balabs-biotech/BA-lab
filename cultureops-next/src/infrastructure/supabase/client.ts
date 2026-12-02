@@ -1,0 +1,21 @@
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { PublicSupabaseConfig } from "../../core/supabase-config";
+
+type ReadySupabaseConfig = Extract<PublicSupabaseConfig, { status: "ready" }>;
+
+/**
+ * The single browser client for CultureOps Next.
+ * The factory accepts only a validated publishable/legacy-anon key.
+ */
+export function createCultureOpsSupabaseClient(
+  config: ReadySupabaseConfig,
+): SupabaseClient {
+  return createClient(config.url, config.publishableKey, {
+    auth: {
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: true,
+      flowType: "pkce",
+    },
+  });
+}
