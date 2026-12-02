@@ -645,7 +645,7 @@
     ["Record importé et enregistré dans CultureOps. Il reste non vérifié et doit être contrôlé dans l’historique.","Record imported and saved in CultureOps. It remains unreviewed and must be checked in the history.","Registo importado e guardado no CultureOps. Permanece não verificado e deve ser revisto no histórico.","تم استيراد السجل وحفظه في CultureOps. يظل غير مُراجع ويجب التحقق منه في السجل."],
     ["Ce record était déjà enregistré : aucun doublon créé.","This record was already saved: no duplicate created.","Este registo já estava guardado: não foi criado nenhum duplicado.","كان هذا السجل محفوظًا بالفعل: لم يتم إنشاء نسخة مكررة."],
     ["Validation serveur et import atomique en cours…","Server validation and atomic import in progress…","Validação no servidor e importação atómica em curso…","جارٍ التحقق من الخادم والاستيراد الذري…"],
-    ["LABORATORY / EXPERIMENTAL LOG","LABORATORY / EXPERIMENTAL LOG","LABORATÓRIO / REGISTO EXPERIMENTAL","المختبر / السجل التجريبي"]
+    ["LABORATORY / EXPERIMENTAL LOG","LABORATORY / EXPERIMENTAL LOG","LABORATÓRIO / REGISTO EXPERIMENTAL","المختبر / السجل التجريبي"],
     ["MYCOLOGIE","MYCOLOGY","MICOLOGIA","علم الفطريات"],
     ["GREENTECH","GREENTECH","GREENTECH","التقنيات الخضراء"],
     ["LABORATOIRE","LABORATORY","LABORATÓRIO","المختبر"],
