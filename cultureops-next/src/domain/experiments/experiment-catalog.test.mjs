@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mapExperimentCatalog, filterExperimentCatalog } from "./experiment-catalog.js";
+import { mapExperimentCatalog, filterExperimentCatalog, getExperimentDetail } from "./experiment-catalog.js";
 
 test("maps experiments with their units and related batches/cultures", () => {
   const rows = mapExperimentCatalog({
@@ -82,4 +82,14 @@ test("links protocol versions back to the experiment units, batches and cultures
     {versionId:"pv-1",version:"1.0",experimentCode:"EXP-01",unitCode:"U-01",source:"lot",referenceId:"b-1",referenceCode:"LOT-01"},
     {versionId:"pv-2",version:"2.0",experimentCode:"EXP-01",unitCode:"U-01",source:"culture",referenceId:"c-1",referenceCode:"CUL-01"}
   ]);
+});
+
+test("selects one experiment detail by ID and returns null for missing IDs", () => {
+  const rows = mapExperimentCatalog({
+    experiments:[{id:"e-1",code:"EXP-01",name:"Essai A"},{id:"e-2",code:"EXP-02",name:"Essai B"}],
+    units:[{id:"u-1",experiment_id:"e-2",unit_code:"U-02"}]
+  });
+  assert.equal(getExperimentDetail(rows,"e-2").code,"EXP-02");
+  assert.equal(getExperimentDetail(rows,"e-2").units.length,1);
+  assert.equal(getExperimentDetail(rows,"missing"),null);
 });
