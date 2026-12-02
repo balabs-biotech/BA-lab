@@ -55,9 +55,9 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 - [x] Définir le chemin de build GitHub Pages sans modifier le site actuel.
 - [x] Ajouter un contrat de configuration Supabase côté navigateur.
 - [x] Ajouter les tests de sécurité de ce contrat (9 cas, dont clés secrètes et formats publics).
-- [ ] Générer et versionner le lockfile npm.
-- [ ] Vérifier localement install, typecheck, tests et build.
-- [ ] Faire passer les contrôles GitHub Actions.
+- [~] Générer et versionner le lockfile npm (généré par CI et publié comme artefact ; job de commit automatique de bootstrap en cours).
+- [x] Vérifier install, tests, typecheck et build en GitHub Actions sur le commit `6e957286` (49/49 tests, prototype, architecture, TypeScript, Vite et `dist/index.html` réussis).
+- [x] Faire passer les contrôles GitHub Actions dédiés à CultureOps Next.
 - [ ] Ajouter les règles de lint/format et la politique de mise à jour des dépendances.
 - [ ] Ajouter le socle d'erreurs, logs et états de chargement sans connecter encore les données.
 
@@ -126,11 +126,11 @@ Chaque capacité suit le même cycle : contrat → test unitaire → adaptateur 
 | Registre de réutilisation initial | Terminé | `REUSE-REGISTER.md` et `FUNCTION-INVENTORY.md` |
 | Exploration visuelle initiale | Prototype créé | `prototypes/record-directions.html` et `DESIGN-EXPLORATION.md` ; navigateur non encore vérifié |
 | Décision Rust | Terminé | `RUST-DECISION.md` |
-| Socle applicatif initial | En cours | Configuration testée auparavant ; client typé, runtime et portail Auth déposés ; 49 scénarios de test présents mais non exécutés ; build/CI/lockfile à confirmer |
+| Socle applicatif initial | En cours | 49/49 tests, prototype, frontières d'architecture, typecheck, build Vite et entrée statique validés en CI ; lockfile généré, commit de bootstrap en cours |
 
-**Avancement global au 2 décembre 2026 : 21 %.**
+**Avancement global au 2 décembre 2026 : 29 %.**
 
-Calcul transparent : phase 1 = 7/8 jalons (7 points sur 8) ; phase 2 = 3/9 jalons comptabilisés (4 points sur 12, le contexte Auth/organisation reste en cours) ; phase 3 = 4/8 jalons (6 points sur 12) ; phase 4 = 1/10 jalons (1,6 point sur 16) ; phase 5 = 1/9 jalons validé (2 points sur 18). Les phases 6 et 7 ne sont pas encore créditées. Les contrôles ciblés précédents de configuration restent validés ; les 45 nouveaux scénarios sont écrits mais non exécutés. Le typecheck complet, l'installation avec lockfile, le build Vite et la CI GitHub restent à confirmer.  
+Calcul transparent par jalons pondérés : phase 1 = 7/8 (7/8 points) ; phase 2 = 3/9 (4/12 points, le contexte Auth/organisation reste partiel) ; phase 3 = 6/9 (8/12 points : installation, 49 tests, typecheck et build validés en CI ; lockfile généré mais pas encore versionné) ; phase 4 = 1/10 (1,6/16 point : trois directions prototypées, pas encore comparées en navigateur) ; phase 5 = 4/9 (8/18 points : projet Supabase, client typé, cycle Auth et bootstrap organisationnel implémentés et testés avec doubles ; lectures/RLS/isolation réelle non validées). Phases 6 et 7 : 0 %. Le pourcentage n'inclut aucune reprise fonctionnelle de données métier ni validation RLS.  
 Le prochain palier est la cartographie détaillée des fonctions et contrats réels, puis le verrouillage de l'installation/build.
 
 
@@ -184,9 +184,9 @@ Le pourcentage reflète les jalons pondérés accomplis, pas le volume de fichie
 - [x] Runtime unique et écran de connexion/déconnexion connectés aux ports.
 - [x] Sortie explicite disponible même lorsqu'un accès organisationnel est refusé.
 - [x] Test d'architecture ajouté au CI pour interdire les appels Supabase directs dans React et les dépendances DOM/Supabase dans les couches application/domaine.
-- [ ] Exécuter les 49 tests du nouveau socle.
-- [ ] Exécuter le typecheck et le build complets en CI, résoudre les erreurs éventuelles.
-- [ ] Générer et versionner `package-lock.json`.
+- [x] Exécuter les 49 tests du nouveau socle : 49 réussites / 0 échec.
+- [x] Exécuter le typecheck et le build complets en CI : succès.
+- [~] Générer et versionner `package-lock.json` : généré en CI, artefact validé ; commit automatique de bootstrap en attente.
 - [ ] Vérifier le parcours login/logout sur un environnement de test Supabase distinct ou des comptes dédiés, sans créer de donnée sur le projet de production.
 
 ### Contrainte serveur découverte
@@ -198,8 +198,26 @@ La fonction de production `claim-ba-labs` ne fournit pas de workflow d'invitatio
 | Vérification | État |
 |---|---|
 | Tests ciblés du contrat public initial | Exécutés précédemment, succès |
-| 49 tests du nouveau domaine/Auth/runtime | Écrits, non exécutés |
-| Typecheck complet | Non vérifié |
-| Build Vite | Non vérifié |
-| GitHub Actions pour la tête de PR | Aucun workflow-run/check-run retourné par l'intégration |
-| Lockfile npm | Non généré |
+| 49 tests du nouveau domaine/Auth/runtime | 49 réussites / 0 échec en CI |
+| Typecheck complet | Réussi en CI sur le commit `6e957286` |
+| Build Vite | Réussi en CI ; `dist/index.html` présent |
+| GitHub Actions pour la tête de PR | Réussi sur le commit `6e957286`; nouvelle exécution de bootstrap du lockfile en cours |
+| Lockfile npm | Généré et artefact CI vérifié (45 763 octets, lockfileVersion 3, 80 paquets) ; versionnement en cours |
+
+
+## Validation CI complète — commit 6e957286
+
+Workflow : `CultureOps Next`  
+Résultat : succès.
+
+| Étape | Résultat |
+|---|---|
+| Installation des dépendances exactes | Réussi |
+| Tests unitaires et contrats | 49 réussites / 0 échec |
+| Prototype des trois directions | Réussi |
+| Garde-fous de frontières architecturales | Réussi |
+| TypeScript strict | Réussi |
+| Build Vite de production | Réussi |
+| Présence de `dist/index.html` | Réussi |
+
+Le run a produit un artefact `cultureops-next-package-lock` (lockfile v3, 80 paquets). Le workflow le versionne automatiquement une seule fois ; les exécutions suivantes utiliseront `npm ci`.
