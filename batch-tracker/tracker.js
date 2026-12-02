@@ -1073,10 +1073,6 @@ async function initializeAuthenticatedTracker(
     await syncPendingCultures();
     if (initRevision !== authStateRevision) return;
 
-    setInitializationStage("synchronisation des saisies manuelles en attente");
-    await syncPendingManualWrites(session, true);
-    if (initRevision !== authStateRevision) return;
-
     setInitializationStage("chargement des derniers lots");
     await loadLatestBatches();
     if (initRevision !== authStateRevision) return;
@@ -1139,6 +1135,10 @@ async function initializeAuthenticatedTracker(
         `BA-LABS chargée — organisation ${organization.code}.`
       );
     }
+
+    // Manual writes are synchronized in the background; startup must not wait
+    // for an offline queue or a slow RPC before the workspace becomes usable.
+    void syncPendingManualWrites(session, true);
 
   }
 
