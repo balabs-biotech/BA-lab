@@ -95,6 +95,25 @@
       .sort((a, b) => a.created_at.localeCompare(b.created_at));
   }
 
+  async function listFailed(userId, organizationId) {
+    return (await allEntries())
+      .filter(entry => entry.user_id === userId &&
+        entry.organization_id === organizationId &&
+        entry.status === "failed")
+      .sort((a, b) => a.created_at.localeCompare(b.created_at));
+  }
+
+  async function retryFailed(userId, organizationId, operationId = null) {
+    const failed = await listFailed(userId, organizationId);
+    const selected = operationId
+      ? failed.filter(entry => entry.operation_id === operationId)
+      : failed;
+    for (const entry of selected) {
+      await updateEntry(entry, { status: "pending", last_error: null });
+    }
+    return selected.length;
+  }
+
   async function updateEntry(entry, patch) {
     const next = { ...entry, ...patch };
     await transact("readwrite", store => store.put(next));
@@ -119,7 +138,7 @@
       throw new Error("Contexte de synchronisation incomplet.");
     }
     const entries = await listPending(userId, organizationId);
-    if (navigator.onLine === false) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
       return { synced: 0, pending: entries.length, failed: 0, results: [] };
     }
 
@@ -138,8 +157,9 @@
         [entry.record_type === "measurement" ? "p_measurement" : "p_observation"]: entry.data
       };
 
+      let attemptedEntry = entry;
       try {
-        await updateEntry(entry, {
+        attemptedEntry = await updateEntry(entry, {
           attempts: (entry.attempts || 0) + 1,
           last_attempt_at: new Date().toISOString(),
           last_error: null
@@ -159,11 +179,11 @@
       } catch (error) {
         const message = String(error && error.message ? error.message : error).slice(0, 500);
         if (isRetryable(error)) {
-          await updateEntry(entry, { last_error: message });
+          await updateEntry(attemptedEntry, { last_error: message });
           results.push({ operation_id: entry.operation_id, status: "pending", error: message });
           break;
         }
-        await updateEntry(entry, { status: "failed", last_error: message });
+        await updateEntry(attemptedEntry, { status: "failed", last_error: message });
         failed += 1;
         results.push({ operation_id: entry.operation_id, status: "failed", error: message });
       }
@@ -173,5 +193,5 @@
     return { synced, pending: remaining.length, failed, results };
   }
 
-  window.BALabsManualWriteOutbox = Object.freeze({ enqueue, flush, listPending });
+  window.BALabsManualWriteOutbox = Object.freeze({ enqueue, flush, listPending, listFailed, retryFailed });
 })();
