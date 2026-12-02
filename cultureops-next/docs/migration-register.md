@@ -168,3 +168,14 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Tests ajoutés pour les libellés, les unités, le repli sur les codes, la lecture des échantillons et le filtrage organisationnel.
 - Aucun changement de schéma, aucune écriture métier et aucune modification de `batch-tracker/`.
 - Validation CI et navigateur authentifié toujours à confirmer.
+
+
+## Passe 11 — journal scientifique transversal des cultures
+
+- Le schéma confirme les liens directs `cultures.experiment_id` et `cultures.experimental_unit_id`, ainsi que les relations de `events`, `observations` et `measurements` vers les unités expérimentales, échantillons et événements.
+- La fiche culture charge maintenant les échantillons liés par `samples.culture_id`, les unités expérimentales de la culture/expérience, puis les observations et mesures associées par culture, échantillon, événement ou unité.
+- Les résultats qui arrivent par plusieurs relations sont dédupliqués par identifiant source ; l'ordre chronologique reste assuré par la projection de domaine.
+- Les catalogues `variables` et `units` fournissent les libellés lisibles, sans perdre les codes techniques ; les codes d'échantillons apparaissent dans les détails de provenance.
+- Toutes les lectures des données métier restent filtrées par `organization_id`. Les catalogues globaux ne sont lus que pour les codes présents et via les politiques SELECT existantes.
+- Tests étendus sur les labels, les échantillons et le chemin par unité expérimentale. Aucune écriture, aucun changement SQL et aucune modification de `batch-tracker/`.
+- CI et parcours navigateur authentifié à confirmer.
