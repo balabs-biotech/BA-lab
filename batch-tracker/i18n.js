@@ -672,7 +672,7 @@
     ["Cultures biologiques","Biological cultures","Culturas biológicas","المستنبتات البيولوجية"],
     ["Cultures végétales","Plant cultures","Culturas vegetais","المستنبتات النباتية"],
     ["Navigation spatiale","Spatial navigation","Navegação espacial","التنقل المكاني"],
-    ["Navigation","Navigation","Navegação","التنقل"],
+    ["Navigation","Navigation","Navegação","التنقل"]
   ];
   for (const [fr, en, pt, ar] of supplementalCoverage) {
     dictionaries.en[fr] ||= en;
