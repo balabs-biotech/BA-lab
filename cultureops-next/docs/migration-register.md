@@ -216,3 +216,14 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Les politiques SELECT des quatre tables principales utilisent `private.is_org_member(organization_id)` ; les opérations d'écriture restent réservées aux politiques writer existantes.
 - Aucun changement de schéma ni aucune écriture métier.
 - Exécution complète de la suite et CI du nouveau commit à confirmer ; test navigateur authentifié toujours en attente.
+
+
+## Passe 15 — traçabilité des protocoles réellement appliqués
+
+- Les unités expérimentales exposent désormais les versions de protocoles appliquées au lot associé et à la culture issue de cette unité.
+- Les relations suivent les clés existantes : `batches.protocol_version_id` et `cultures.protocol_version_id` ; aucune relation n'est supposée entre `experimental_units` et les protocoles.
+- L'adaptateur récupère ces deux clés dans des lectures limitées à l'organisation, puis résout les versions et leurs protocoles à partir du référentiel déjà chargé.
+- L'interface distingue la provenance de chaque version : lot ou culture.
+- Les tests du domaine vérifient les deux filiations simultanées ; le test d'adaptateur vérifie les colonnes Supabase et la résolution des versions liées.
+- Aucune écriture métier et aucune migration de schéma.
+- Suite et CI à confirmer sur le dernier commit ; parcours navigateur authentifié toujours en attente.
