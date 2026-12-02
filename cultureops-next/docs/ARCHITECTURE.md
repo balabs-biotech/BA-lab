@@ -143,6 +143,20 @@ L'exemple ne préjuge pas du schéma final de la table : le contrat sera déduit
 - Les erreurs affichées à l'utilisateur ne révèlent ni SQL, ni clés, ni données d'autres organisations.
 - Les écritures ambiguës (notamment import) exigent un état idempotent et une procédure de reprise vérifiée.
 
+
+
+### Cycle de session et événements Auth
+
+Le listener `onAuthStateChange` est un callback synchrone et court. Il ne lance aucune requête Auth, Edge Function ou lecture de données directement pendant le callback. Les événements de connexion sont mis en file via un déclenchement différé après le retour du callback.
+
+Le contrôleur conserve une révision d'opération :
+- `SIGNED_OUT` invalide immédiatement les opérations en cours ;
+- une nouvelle session ou un nouvel utilisateur invalide les résultats précédents ;
+- le même événement `SIGNED_IN` pour un utilisateur déjà en cours de vérification ou déjà prêt est dédupliqué ;
+- seules les réponses de la révision courante peuvent publier un contexte organisationnel.
+
+Cette protection est complétée par le contrôle de révision juste avant l'appel `claim-ba-labs`. Cela évite qu'une déconnexion reçue pendant la vérification réseau de l'identité ne déclenche ensuite un appel de rattachement devenu obsolète.
+
 ## 7. État, cache et résilience
 
 La stratégie de cache sera décidée après inventaire des données et des usages. Au minimum :
