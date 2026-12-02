@@ -404,3 +404,120 @@ button:disabled {
     transition-duration: 0.01ms !important;
   }
 }
+
+
+.culture-catalog {
+  margin-top: 1.7rem;
+  padding-top: 1.45rem;
+  border-top: 1px solid var(--line);
+}
+
+.culture-catalog__heading,
+.culture-catalog__pagination,
+.culture-catalog__item,
+.culture-catalog__item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+}
+
+.culture-catalog__eyebrow {
+  color: #9caaa2;
+  font-size: 0.58rem;
+  font-weight: 750;
+  letter-spacing: 0.14em;
+}
+
+.culture-catalog h2 {
+  margin: 0.4rem 0 0;
+  color: var(--ivory);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.65rem;
+  font-weight: 500;
+  letter-spacing: -0.035em;
+}
+
+.culture-catalog__count {
+  padding: 0.35rem 0.6rem;
+  border: 1px solid rgba(225, 225, 211, 0.18);
+  border-radius: 999px;
+  color: #c7d0c8;
+  font-size: 0.65rem;
+}
+
+.culture-catalog__message {
+  margin: 1rem 0 0;
+  color: #b8c4bc;
+  font-size: 0.8rem;
+  line-height: 1.65;
+}
+
+.culture-catalog__message .secondary-action {
+  margin-top: 0.55rem;
+}
+
+.culture-catalog__list {
+  display: grid;
+  gap: 0.55rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.culture-catalog__item {
+  min-width: 0;
+  padding: 0.85rem 0.9rem;
+  border: 1px solid rgba(225, 225, 211, 0.13);
+  border-radius: 0.65rem;
+  background: rgba(7, 18, 21, 0.2);
+}
+
+.culture-catalog__item-main {
+  display: grid;
+  min-width: 0;
+  gap: 0.28rem;
+}
+
+.culture-catalog__item-main strong {
+  color: #eee9dc;
+  font-size: 0.83rem;
+  letter-spacing: 0.025em;
+}
+
+.culture-catalog__item-main span,
+.culture-catalog__item-meta {
+  color: #9eada5;
+  font-size: 0.67rem;
+}
+
+.culture-catalog__item-meta {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  text-align: right;
+}
+
+.culture-catalog__pagination {
+  margin-top: 0.85rem;
+}
+
+.culture-catalog__pagination > span {
+  color: #aebbb3;
+  font-size: 0.68rem;
+}
+
+@media (max-width: 650px) {
+  .culture-catalog__item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .culture-catalog__item-meta {
+    justify-content: flex-start;
+    text-align: left;
+  }
+
+  .culture-catalog__pagination .secondary-action {
+    min-width: 6.5rem;
+  }
+}
