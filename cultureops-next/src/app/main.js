@@ -23,7 +23,9 @@ const state = {
 let authRevision = 0;
 let authSubscription = null;
 let authGateway;
-let listCultures;\nlet getCultureDetail;\nlet detailRevision = 0;
+let listCultures;
+let getCultureDetail;
+let detailRevision = 0;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -398,7 +400,8 @@ async function start() {
     const supabase = createSupabaseClient();
     authGateway = createCultureOpsAuthGateway(supabase);
     const cultureRepository = createSupabaseCultureCatalogRepository(supabase);
-    listCultures = createListCultures(cultureRepository);\n    getCultureDetail = createGetCultureDetail(cultureRepository);
+    listCultures = createListCultures(cultureRepository);
+    getCultureDetail = createGetCultureDetail(cultureRepository);
 
     authSubscription = authGateway.onAuthStateChange((event, session) => {
       // INITIAL_SESSION is handled by the explicit getSession() below.
