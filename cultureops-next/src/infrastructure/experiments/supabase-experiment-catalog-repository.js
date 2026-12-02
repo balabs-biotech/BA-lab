@@ -25,22 +25,24 @@ export function createSupabaseExperimentCatalogRepository(supabase) {
       if (!isCurrent()) return [];
 
       const [experiments, protocols, versions, units] = await Promise.all([
-        readRows(supabase, "experiments", "id, code, name, created_at", organizationId, isCurrent),
+        readRows(supabase, "experiments", "id, project_id, code, name, design, created_at", organizationId, isCurrent),
         readRows(supabase, "protocols", "id, code, name, protocol_type, description, created_at", organizationId, isCurrent),
-        readRows(supabase, "protocol_versions", "id, protocol_id, version, content, created_at", organizationId, isCurrent),
-        readRows(supabase, "experimental_units", "id, experiment_id, unit_code, replicate_no, treatment_code, batch_id, created_at", organizationId, isCurrent)
+        readRows(supabase, "protocol_versions", "id, protocol_id, version, content, parameters, created_at", organizationId, isCurrent),
+        readRows(supabase, "experimental_units", "id, experiment_id, unit_code, replicate_no, treatment_code, metadata, batch_id, created_at", organizationId, isCurrent)
       ]);
       if (!isCurrent()) return [];
 
       const batchIds = unique(units.map(unit => unit.batch_id));
       const unitIds = unique(units.map(unit => unit.id));
-      const [batches, cultures] = await Promise.all([
+      const projectIds = unique(experiments.map(experiment => experiment.project_id));
+      const [batches, cultures, projects] = await Promise.all([
         readByIds(supabase, "batches", "id, batch_code", organizationId, "id", batchIds, isCurrent),
-        readByIds(supabase, "cultures", "id, code, experimental_unit_id", organizationId, "experimental_unit_id", unitIds, isCurrent)
+        readByIds(supabase, "cultures", "id, code, experimental_unit_id", organizationId, "experimental_unit_id", unitIds, isCurrent),
+        readByIds(supabase, "projects", "id, code, name", organizationId, "id", projectIds, isCurrent)
       ]);
       if (!isCurrent()) return [];
 
-      return mapExperimentCatalog({ experiments, protocols, protocolVersions: versions, units, batches, cultures });
+      return mapExperimentCatalog({ experiments, projects, protocols, protocolVersions: versions, units, batches, cultures });
     }
   };
 }
