@@ -281,12 +281,71 @@ impl EventLog {
         Ok(Self { events })
     }
     pub fn events(&self) -> &[CultureEvent] { &self.events }
+    pub fn event(&self, id: &EventId) -> Result<&CultureEvent, DomainError> {
+        self.events.iter().find(|event| &event.id == id).ok_or_else(|| DomainError::LinkedEventNotFound(id.clone()))
+    }
     pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
         let mut timeline = self.events.iter()
             .filter(|event| &event.culture_id == culture_id)
             .collect::<Vec<_>>();
         timeline.sort_by_key(|event| event.occurred_at);
         timeline
+    }
+}
+
+
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct EventSampleLink {
+    event_id: EventId,
+    sample_id: SampleId,
+}
+
+impl EventSampleLink {
+    pub fn new(event_id: EventId, sample_id: SampleId) -> Self {
+        Self { event_id, sample_id }
+    }
+    pub fn event_id(&self) -> &EventId { &self.event_id }
+    pub fn sample_id(&self) -> &SampleId { &self.sample_id }
+}
+
+/// Validated links joining a culture event to the sample it created or affected.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EventSampleLinkRegister {
+    links: Vec<EventSampleLink>,
+}
+
+impl EventSampleLinkRegister {
+    pub fn new(
+        links: Vec<EventSampleLink>,
+        events: &EventLog,
+        samples: &SampleRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) {
+                return Err(DomainError::DuplicateEventSampleLink);
+            }
+            let event = events.event(&link.event_id)?;
+            let sample = samples.sample(&link.sample_id)
+                .map_err(|_| DomainError::LinkedSampleNotFound(link.sample_id.clone()))?;
+            if event.culture_id != *sample.culture_id() {
+                return Err(DomainError::EventSampleCultureMismatch {
+                    event: link.event_id.clone(),
+                    sample: link.sample_id.clone(),
+                });
+            }
+        }
+        Ok(Self { links })
+    }
+
+    pub fn links(&self) -> &[EventSampleLink] { &self.links }
+
+    pub fn for_event(&self, event_id: &EventId) -> Vec<&EventSampleLink> {
+        self.links.iter().filter(|link| &link.event_id == event_id).collect()
+    }
+
+    pub fn for_sample(&self, sample_id: &SampleId) -> Vec<&EventSampleLink> {
+        self.links.iter().filter(|link| &link.sample_id == sample_id).collect()
     }
 }
 
@@ -429,6 +488,10 @@ pub enum DomainError {
     InvalidMeasurementUnit,
     MeasurementCultureNotFound { measurement: MeasurementId, culture: CultureId },
     MeasurementSampleNotFound { measurement: MeasurementId, sample: SampleId },
+    LinkedEventNotFound(EventId),
+    LinkedSampleNotFound(SampleId),
+    EventSampleCultureMismatch { event: EventId, sample: SampleId },
+    DuplicateEventSampleLink,
 }
 
 impl fmt::Display for DomainError {
@@ -480,6 +543,10 @@ impl fmt::Display for DomainError {
             Self::InvalidMeasurementUnit => write!(formatter, "measurement unit code must not be blank"),
             Self::MeasurementCultureNotFound { measurement, culture } => write!(formatter, "culture {culture} referenced by measurement {measurement} does not exist"),
             Self::MeasurementSampleNotFound { measurement, sample } => write!(formatter, "sample {sample} referenced by measurement {measurement} does not exist"),
+            Self::LinkedEventNotFound(event) => write!(formatter, "event {event} referenced by provenance link does not exist"),
+            Self::LinkedSampleNotFound(sample) => write!(formatter, "sample {sample} referenced by provenance link does not exist"),
+            Self::EventSampleCultureMismatch { event, sample } => write!(formatter, "event {event} and sample {sample} belong to different cultures"),
+            Self::DuplicateEventSampleLink => write!(formatter, "event-to-sample provenance links must be unique"),
         }
     }
 }
