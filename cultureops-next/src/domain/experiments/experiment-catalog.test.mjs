@@ -7,15 +7,24 @@ test("maps experiments with their units and related batches/cultures", () => {
     experiments: [{id:"ex-1",project_id:"pr-1",code:"EXP-01",name:"Croissance",design:{factor:"temperature"},created_at:"2026-11-01"}],
     projects: [{id:"pr-1",code:"PROJ-01",name:"Pleurote"}],
     units: [{id:"u-1",experiment_id:"ex-1",unit_code:"U-01",replicate_no:2,treatment_code:"T-A",batch_id:"b-1",metadata:{temperature:24}}],
-    batches: [{id:"b-1",batch_code:"LOT-01"}],
-    cultures: [{id:"c-1",code:"PLEU-01",experimental_unit_id:"u-1"}]
+    batches: [{id:"b-1",batch_code:"LOT-01",protocol_version_id:"pv-1"}],
+    cultures: [{id:"c-1",code:"PLEU-01",experimental_unit_id:"u-1",protocol_version_id:"pv-2"}],
+    protocols: [{id:"p-1",code:"PROT-01",name:"Préparation"}],
+    protocolVersions: [
+      {id:"pv-1",protocol_id:"p-1",version:"1.0"},
+      {id:"pv-2",protocol_id:"p-1",version:"2.0"}
+    ]
   });
   assert.equal(rows.length,1);
   assert.equal(rows[0].code,"EXP-01");
   assert.equal(rows[0].unitCount,1);
   assert.deepEqual(rows[0].units[0], {
     id:"u-1", code:"U-01", replicate:2, treatment:"T-A",
-    batch:{id:"b-1",code:"LOT-01"}, culture:{id:"c-1",code:"PLEU-01"}, metadata:{temperature:24}
+    batch:{id:"b-1",code:"LOT-01"}, culture:{id:"c-1",code:"PLEU-01"}, metadata:{temperature:24},
+    appliedProtocols:[
+      {source:"lot",id:"pv-1",version:"1.0",code:"PROT-01",name:"Préparation"},
+      {source:"culture",id:"pv-2",version:"2.0",code:"PROT-01",name:"Préparation"}
+    ]
   });
   assert.deepEqual(rows[0].design,{factor:"temperature"});
   assert.deepEqual(rows[0].project,{id:"pr-1",code:"PROJ-01",name:"Pleurote"});
