@@ -3,6 +3,7 @@ import { createListCultures } from "../application/cultures/list-cultures.js";
 import { createGetCultureDetail } from "../application/cultures/get-culture-detail.js";
 import { filterBatches } from "../domain/batches/batch-catalog.js";
 import { createListBatches } from "../application/batches/list-batches.js";
+import { createGetBatchDetail } from "../application/batches/get-batch-detail.js";
 import { createSupabaseBatchRepository } from "../infrastructure/batches/supabase-batch-repository.js";
 import { createCultureOpsAuthGateway } from "../infrastructure/auth/supabase-auth-gateway.js";
 import { createSupabaseCultureCatalogRepository } from "../infrastructure/cultures/supabase-culture-catalog-repository.js";
@@ -19,6 +20,7 @@ const state = {
   batches: [],
   batchQuery: "",
   batchStatus: "all",
+  batchDetail: null,
   cultureDetail: null,
   query: "",
   materialState: "all",
@@ -32,6 +34,7 @@ let authGateway;
 let listCultures;
 let getCultureDetail;
 let listBatches;
+let getBatchDetail;
 let detailRevision = 0;
 
 function escapeHtml(value) {
@@ -366,7 +369,7 @@ function renderProductionCatalog() {
               <label class="filter-field"><span>STATUT DU LOT</span><select id="batch-status"><option value="all" ${state.batchStatus==="all"?"selected":""}>Tous</option><option value="active" ${state.batchStatus==="active"?"selected":""}>Actif</option><option value="planned" ${state.batchStatus==="planned"?"selected":""}>Planifié</option><option value="completed" ${state.batchStatus==="completed"?"selected":""}>Terminé</option><option value="cancelled" ${state.batchStatus==="cancelled"?"selected":""}>Annulé</option></select></label>
             </div>
             <div class="table-wrap"><table><thead><tr><th>CODE LOT</th><th>NOM</th><th>TYPE</th><th>STATUT</th><th>ÉTAPE ACTUELLE</th><th>ÉTAPES</th><th>QUANTITÉ PRÉVUE</th><th>DÉMARRAGE</th></tr></thead>
-              <tbody>${visible.length ? visible.map(b=>`<tr><td class="code-cell">${escapeHtml(b.code)}</td><td class="name-cell">${escapeHtml(b.name)}</td><td>${escapeHtml(b.type)}</td><td><span class="status-pill">${escapeHtml(statusLabel(b.status))}</span></td><td>${escapeHtml(b.currentStage ?? "—")}</td><td>${b.completedStageCount}/${b.stageCount}</td><td>${b.quantityPlanned == null ? "—" : escapeHtml(b.quantityPlanned)} ${escapeHtml(b.quantityUnitCode ?? "")}</td><td class="date-cell">${escapeHtml(formatDate(b.startedAt ?? b.plannedAt))}</td></tr>`).join("") : '<tr><td colspan="8" class="empty-state">Aucun lot ne correspond à ces filtres.</td></tr>'}</tbody>
+              <tbody>${visible.length ? visible.map(b=>`<tr><td class="code-cell"><button class="batch-open" type="button" data-batch-id="${escapeHtml(b.id)}">${escapeHtml(b.code)} <span aria-hidden="true">↗</span></button></td><td class="name-cell">${escapeHtml(b.name)}</td><td>${escapeHtml(b.type)}</td><td><span class="status-pill">${escapeHtml(statusLabel(b.status))}</span></td><td>${escapeHtml(b.currentStage ?? "—")}</td><td>${b.completedStageCount}/${b.stageCount}</td><td>${b.quantityPlanned == null ? "—" : escapeHtml(b.quantityPlanned)} ${escapeHtml(b.quantityUnitCode ?? "")}</td><td class="date-cell">${escapeHtml(formatDate(b.startedAt ?? b.plannedAt))}</td></tr>`).join("") : '<tr><td colspan="8" class="empty-state">Aucun lot ne correspond à ces filtres.</td></tr>'}</tbody>
             </table></div>
             <footer class="catalog-footer"><span>Lecture seule · aucune donnée modifiée.</span><span>Lots et étapes filtrés par les politiques RLS Supabase.</span></footer>
           </section>
@@ -374,9 +377,94 @@ function renderProductionCatalog() {
       </main>
     </div>`;
   root.querySelector("#cultures-nav")?.addEventListener("click", event=>{event.preventDefault();state.view="catalog";renderCatalog();});
+  root.querySelectorAll(".batch-open").forEach(button=>button.addEventListener("click",()=>void openBatchDetail(button.dataset.batchId)));
   root.querySelector("#batch-search")?.addEventListener("input",event=>{state.batchQuery=event.currentTarget.value;const pos=event.currentTarget.selectionStart;renderProductionCatalog();const input=root.querySelector("#batch-search");input.focus();input.setSelectionRange(pos,pos);});
   root.querySelector("#batch-status")?.addEventListener("change",event=>{state.batchStatus=event.currentTarget.value;renderProductionCatalog();});
   root.querySelector("#sign-out")?.addEventListener("click",async event=>{event.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";event.currentTarget.disabled=false;}});
+}
+
+
+function renderBatchDetail() {
+  const detail = state.batchDetail;
+  if (!detail) return renderProductionCatalog();
+  const batch = detail.batch;
+  const statusLabel = value => ({active:"Actif",completed:"Terminé",planned:"Planifié",cancelled:"Annulé"}[value] ?? value ?? "—");
+  const quantity = (value, unit) => value == null ? "—" : `${escapeHtml(value)} ${escapeHtml(unit ?? "")}`.trim();
+  const stageRows = detail.stages.length ? detail.stages.map(stage => `
+    <article class="activity-item"><span class="activity-icon">▤</span><div class="activity-main">
+      <div class="activity-meta"><strong>${escapeHtml(stage.sequence)} · ${escapeHtml(stage.code)}</strong><span class="status-pill">${escapeHtml(statusLabel(stage.status))}</span></div>
+      <p class="activity-detail">Prévu : ${escapeHtml(formatDate(stage.plannedStartAt))} · Début : ${escapeHtml(formatDate(stage.startedAt))} · Fin : ${escapeHtml(formatDate(stage.completedAt))}</p>
+      ${stage.notes ? `<p class="activity-value">${escapeHtml(stage.notes)}</p>` : ""}
+    </div></article>`).join("") : '<p class="detail-empty">Aucune étape enregistrée.</p>';
+  const inputRows = detail.inputs.length ? detail.inputs.map(input => `
+    <tr><td>${escapeHtml(input.role)}</td><td>${quantity(input.quantity,input.unitCode)}</td><td>${escapeHtml(input.inputBatchId ?? input.inputMaterialId ?? "—")}</td></tr>`).join("") : '<tr><td colspan="3" class="empty-state">Aucune entrée matière référencée.</td></tr>';
+  const qcRows = detail.qcChecks.length ? detail.qcChecks.map(check => `
+    <tr><td>${escapeHtml(check.label)}</td><td>${escapeHtml(check.status)}</td><td>${escapeHtml(check.measuredValue ?? check.valueText ?? "—")} ${escapeHtml(check.unitCode ?? "")}</td><td>${escapeHtml(formatDate(check.checkedAt))}</td></tr>`).join("") : '<tr><td colspan="4" class="empty-state">Aucun contrôle qualité enregistré.</td></tr>';
+  const componentRows = detail.substrate?.components.length ? detail.substrate.components.map(component => `
+    <tr><td>${escapeHtml(component.name)}</td><td>${escapeHtml(component.role)}</td><td>${quantity(component.quantity,component.unitCode)}</td><td>${component.percentage == null ? "—" : `${escapeHtml(component.percentage)} %`}</td><td>${escapeHtml(component.supplierLot ?? "—")}</td></tr>`).join("") : '<tr><td colspan="5" class="empty-state">Aucun composant de substrat détaillé.</td></tr>';
+  const metricRows = detail.performanceObservations.length ? detail.performanceObservations.map(item => `
+    <tr><td>${escapeHtml(item.metricCode)}</td><td>${escapeHtml(item.numericValue ?? item.textValue ?? "—")} ${escapeHtml(item.unitCode ?? "")}</td><td>${escapeHtml(item.qualityState)}</td><td>${escapeHtml(formatDate(item.observedAt))}</td></tr>`).join("") : '<tr><td colspan="4" class="empty-state">Aucune mesure de performance enregistrée.</td></tr>';
+  root.innerHTML = `
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="BA Labs CultureOps"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a>
+        <div class="workspace-label">ESPACE DE TRAVAIL</div>
+        <nav class="primary-nav" aria-label="Navigation principale">
+          <a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures</a>
+          <a class="nav-item active" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a>
+          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
+          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
+        </nav>
+        <div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code ?? "BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email ?? "")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div>
+      </aside>
+      <main class="main-panel">
+        <header class="topbar"><div class="breadcrumb">BA LABS <span>/</span> PRODUCTION <span>/</span> <button id="batch-back" class="breadcrumb-back" type="button">LOTS</button> <span>/</span> ${escapeHtml(batch.code)}</div><div class="topbar-right"><span class="sector-tag">PRODUCTION</span><span class="avatar">BL</span></div></header>
+        <section class="page-content detail-content">
+          <button class="back-link" id="batch-back-link" type="button">← Retour aux lots</button>
+          <div class="page-heading detail-heading"><div><p class="eyebrow">FICHE DE PRODUCTION <span>·</span> LOT</p><h1>${escapeHtml(batch.code)}</h1><p class="intro">${escapeHtml(batch.name)} · ${escapeHtml(batch.type)}</p></div><span class="status-pill">${escapeHtml(statusLabel(batch.status))}</span></div>
+          <div class="summary-grid">
+            <article class="summary-card"><span class="summary-label">QUANTITÉ PRÉVUE</span><strong>${escapeHtml(batch.quantityPlanned ?? "—")}</strong><span class="summary-note">${escapeHtml(batch.quantityUnitCode ?? "")}</span></article>
+            <article class="summary-card"><span class="summary-label">QUANTITÉ RÉALISÉE</span><strong>${escapeHtml(batch.quantityActual ?? "—")}</strong><span class="summary-note">${escapeHtml(batch.quantityUnitCode ?? "")}</span></article>
+            <article class="summary-card"><span class="summary-label">ÉTAPES TERMINÉES</span><strong>${detail.stages.filter(s=>s.status==="completed").length}/${detail.stages.length}</strong><span class="summary-note">Chronologie du lot</span></article>
+          </div>
+          <div class="detail-grid">
+            <section class="detail-card"><div class="detail-card-heading"><p class="eyebrow">IDENTITÉ DU LOT</p><h2>Informations générales</h2></div>
+              <dl class="detail-facts"><div><dt>Code</dt><dd>${escapeHtml(batch.code)}</dd></div><div><dt>Nom</dt><dd>${escapeHtml(batch.name)}</dd></div><div><dt>Type</dt><dd>${escapeHtml(batch.type)}</dd></div><div><dt>Étape actuelle</dt><dd>${escapeHtml(batch.currentStage ?? "—")}</dd></div><div><dt>Planification</dt><dd>${escapeHtml(formatDate(batch.plannedAt))}</dd></div><div><dt>Démarrage</dt><dd>${escapeHtml(formatDate(batch.startedAt))}</dd></div><div><dt>Clôture</dt><dd>${escapeHtml(formatDate(batch.completedAt))}</dd></div><div><dt>Culture liée</dt><dd>${escapeHtml(batch.cultureId ?? "—")}</dd></div><div><dt>Matériel lié</dt><dd>${escapeHtml(batch.materialId ?? "—")}</dd></div></dl>
+            </section>
+            <section class="detail-card"><div class="detail-card-heading"><p class="eyebrow">SUBSTRAT</p><h2>${escapeHtml(detail.substrate?.label ?? detail.substrate?.family ?? "Profil non renseigné")}</h2></div>
+              ${detail.substrate ? `<dl class="detail-facts"><div><dt>Famille</dt><dd>${escapeHtml(detail.substrate.family)}</dd></div><div><dt>Humidité cible</dt><dd>${escapeHtml(detail.substrate.targetMoisturePct ?? "—")} %</dd></div><div><dt>Humidité mesurée</dt><dd>${escapeHtml(detail.substrate.measuredMoisturePct ?? "—")} %</dd></div><div><dt>Masse sèche initiale</dt><dd>${escapeHtml(detail.substrate.initialDryMassKg ?? "—")} kg</dd></div><div><dt>Masse humide initiale</dt><dd>${escapeHtml(detail.substrate.initialWetMassKg ?? "—")} kg</dd></div><div><dt>pH</dt><dd>${escapeHtml(detail.substrate.ph ?? "—")}</dd></div><div><dt>Conductivité</dt><dd>${escapeHtml(detail.substrate.ecMsCm ?? "—")} mS/cm</dd></div><div><dt>État du relevé</dt><dd>${escapeHtml(detail.substrate.recordStatus)}</dd></div></dl>${detail.substrate.preparationNotes ? `<p class="activity-detail">${escapeHtml(detail.substrate.preparationNotes)}</p>` : ""}` : '<p class="detail-empty">Aucun profil de substrat enregistré.</p>'}
+            </section>
+          </div>
+          <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">PROCESSUS</p><h2>Chronologie des étapes</h2></div><span class="result-count">${detail.stages.length} étape(s)</span></div><div class="activity-list">${stageRows}</div></section>
+          <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">FORMULATION</p><h2>Composition du substrat</h2></div><span class="result-count">${detail.substrate?.components.length ?? 0} composant(s)</span></div><div class="table-wrap"><table><thead><tr><th>COMPOSANT</th><th>RÔLE</th><th>QUANTITÉ</th><th>PROPORTION</th><th>LOT FOURNISSEUR</th></tr></thead><tbody>${componentRows}</tbody></table></div></section>
+          <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">MATIÈRES</p><h2>Entrées du lot</h2></div><span class="result-count">${detail.inputs.length} entrée(s)</span></div><div class="table-wrap"><table><thead><tr><th>RÔLE</th><th>QUANTITÉ</th><th>RÉFÉRENCE LIÉE</th></tr></thead><tbody>${inputRows}</tbody></table></div></section>
+          <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">CONFORMITÉ</p><h2>Contrôles qualité</h2></div><span class="result-count">${detail.qcChecks.length} contrôle(s)</span></div><div class="table-wrap"><table><thead><tr><th>CONTRÔLE</th><th>STATUT</th><th>VALEUR</th><th>DATE</th></tr></thead><tbody>${qcRows}</tbody></table></div></section>
+          <section class="detail-card activity-card"><div class="detail-card-heading"><div><p class="eyebrow">RENDEMENT</p><h2>Observations de performance</h2></div><span class="result-count">${detail.performanceObservations.length} mesure(s)</span></div><div class="table-wrap"><table><thead><tr><th>INDICATEUR</th><th>VALEUR</th><th>QUALITÉ</th><th>DATE</th></tr></thead><tbody>${metricRows}</tbody></table></div></section>
+          <footer class="catalog-footer"><span>Dossier en lecture seule · aucune donnée modifiée.</span><span>Sources : lots, étapes, entrées, substrat, contrôles et observations Supabase.</span></footer>
+        </section>
+      </main>
+    </div>`;
+  for (const id of ["batch-back","batch-back-link","production-nav"]) root.querySelector(`#${id}`)?.addEventListener("click",event=>{event.preventDefault();state.batchDetail=null;renderProductionCatalog();});
+  root.querySelector("#cultures-nav")?.addEventListener("click",event=>{event.preventDefault();state.batchDetail=null;renderCatalog();});
+  root.querySelector("#sign-out")?.addEventListener("click",async event=>{event.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";event.currentTarget.disabled=false;}});
+}
+
+async function openBatchDetail(batchId) {
+  if (!state.organization?.id || !batchId) return;
+  const revision = ++detailRevision;
+  const authAtStart = authRevision;
+  renderLoading("Chargement du dossier de production…");
+  try {
+    const detail = await getBatchDetail.execute({organizationId:state.organization.id,batchId,isCurrent:()=>revision===detailRevision && authAtStart===authRevision});
+    if (revision!==detailRevision || authAtStart!==authRevision) return;
+    state.batchDetail=detail;
+    renderBatchDetail();
+  } catch(error) {
+    if (revision!==detailRevision || authAtStart!==authRevision) return;
+    state.message=error.message||"Impossible de charger le dossier du lot.";
+    state.messageType="error";
+    renderProductionCatalog();
+  }
 }
 
 async function openProductionCatalog() {
@@ -431,6 +519,7 @@ async function reconcileSession(session) {
   state.organization = null;
   state.cultures = [];
   state.batches = [];
+  state.batchDetail = null;
   state.batchQuery = "";
   state.batchStatus = "all";
   state.cultureDetail = null;
@@ -480,7 +569,9 @@ async function start() {
     const cultureRepository = createSupabaseCultureCatalogRepository(supabase);
     listCultures = createListCultures(cultureRepository);
     getCultureDetail = createGetCultureDetail(cultureRepository);
-    listBatches = createListBatches(createSupabaseBatchRepository(supabase));
+    const batchRepository = createSupabaseBatchRepository(supabase);
+    listBatches = createListBatches(batchRepository);
+    getBatchDetail = createGetBatchDetail(batchRepository);
 
     authSubscription = authGateway.onAuthStateChange((event, session) => {
       // INITIAL_SESSION is handled by the explicit getSession() below.
