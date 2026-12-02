@@ -66,6 +66,7 @@ string_id!(MaterialId);
 string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
+string_id!(ProtocolId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -408,6 +409,84 @@ fn target_matches_culture(target: &ObservationTarget, culture_id: &CultureId, sa
     }
 }
 
+
+/// One ordered action in an immutable protocol revision.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolStep {
+    number: u32,
+    title: String,
+    instruction: String,
+}
+
+impl ProtocolStep {
+    pub fn new(number: u32, title: impl Into<String>, instruction: impl Into<String>) -> Self {
+        Self { number, title: title.into(), instruction: instruction.into() }
+    }
+    pub fn number(&self) -> u32 { self.number }
+    pub fn title(&self) -> &str { &self.title }
+    pub fn instruction(&self) -> &str { &self.instruction }
+}
+
+/// Immutable, explicitly versioned procedure. A revision is never edited in place.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolDefinition {
+    id: ProtocolId,
+    version: u32,
+    title: String,
+    steps: Vec<ProtocolStep>,
+}
+
+impl ProtocolDefinition {
+    pub fn new(
+        id: ProtocolId,
+        version: u32,
+        title: impl Into<String>,
+        steps: Vec<ProtocolStep>,
+    ) -> Result<Self, DomainError> {
+        let title = title.into();
+        if version == 0 { return Err(DomainError::InvalidProtocolVersion); }
+        if title.trim().is_empty() { return Err(DomainError::InvalidProtocolTitle); }
+        if steps.is_empty() { return Err(DomainError::ProtocolRequiresStep); }
+        for (index, step) in steps.iter().enumerate() {
+            let expected = u32::try_from(index + 1).map_err(|_| DomainError::InvalidProtocolStepOrder)?;
+            if step.number != expected { return Err(DomainError::InvalidProtocolStepOrder); }
+            if step.title.trim().is_empty() { return Err(DomainError::InvalidProtocolStepTitle); }
+            if step.instruction.trim().is_empty() { return Err(DomainError::InvalidProtocolStepInstruction); }
+        }
+        Ok(Self { id, version, title, steps })
+    }
+    pub fn id(&self) -> &ProtocolId { &self.id }
+    pub fn version(&self) -> u32 { self.version }
+    pub fn title(&self) -> &str { &self.title }
+    pub fn steps(&self) -> &[ProtocolStep] { &self.steps }
+}
+
+/// Registry of immutable protocol revisions, uniquely keyed by (protocol id, version).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolRegister {
+    protocols: Vec<ProtocolDefinition>,
+    positions: HashMap<(ProtocolId, u32), usize>,
+}
+
+impl ProtocolRegister {
+    pub fn new(protocols: Vec<ProtocolDefinition>) -> Result<Self, DomainError> {
+        let mut positions = HashMap::with_capacity(protocols.len());
+        for (index, protocol) in protocols.iter().enumerate() {
+            let key = (protocol.id.clone(), protocol.version);
+            if positions.insert(key, index).is_some() {
+                return Err(DomainError::DuplicateProtocolVersion);
+            }
+        }
+        Ok(Self { protocols, positions })
+    }
+    pub fn protocols(&self) -> &[ProtocolDefinition] { &self.protocols }
+    pub fn version(&self, id: &ProtocolId, version: u32) -> Result<&ProtocolDefinition, DomainError> {
+        self.positions.get(&(id.clone(), version))
+            .map(|index| &self.protocols[*index])
+            .ok_or(DomainError::ProtocolVersionNotFound)
+    }
+}
+
 /// Taxonomic identity used by the biological material catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Species {
@@ -556,6 +635,14 @@ pub enum DomainError {
     ObservationEventCultureMismatch { observation: ObservationId, event: EventId },
     MeasurementEventCultureMismatch { measurement: MeasurementId, event: EventId },
     DuplicateEvidenceEventLink,
+    InvalidProtocolVersion,
+    InvalidProtocolTitle,
+    ProtocolRequiresStep,
+    InvalidProtocolStepOrder,
+    InvalidProtocolStepTitle,
+    InvalidProtocolStepInstruction,
+    DuplicateProtocolVersion,
+    ProtocolVersionNotFound,
 }
 
 impl fmt::Display for DomainError {
@@ -616,6 +703,14 @@ impl fmt::Display for DomainError {
             Self::ObservationEventCultureMismatch { observation, event } => write!(formatter, "observation {observation} and event {event} belong to different cultures"),
             Self::MeasurementEventCultureMismatch { measurement, event } => write!(formatter, "measurement {measurement} and event {event} belong to different cultures"),
             Self::DuplicateEvidenceEventLink => write!(formatter, "evidence-to-event provenance links must be unique"),
+            Self::InvalidProtocolVersion => write!(formatter, "protocol version must be greater than zero"),
+            Self::InvalidProtocolTitle => write!(formatter, "protocol title must not be blank"),
+            Self::ProtocolRequiresStep => write!(formatter, "a protocol must contain at least one step"),
+            Self::InvalidProtocolStepOrder => write!(formatter, "protocol steps must be numbered consecutively from one"),
+            Self::InvalidProtocolStepTitle => write!(formatter, "protocol step title must not be blank"),
+            Self::InvalidProtocolStepInstruction => write!(formatter, "protocol step instruction must not be blank"),
+            Self::DuplicateProtocolVersion => write!(formatter, "protocol id and version pairs must be unique"),
+            Self::ProtocolVersionNotFound => write!(formatter, "requested protocol version was not found"),
         }
     }
 }
