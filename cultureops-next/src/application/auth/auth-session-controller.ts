@@ -1,4 +1,5 @@
 import type {
+  AuthStateChange,
   AuthenticationPort,
   OrganizationBootstrapPort,
 } from "../ports/authentication";
@@ -89,11 +90,7 @@ export class AuthSessionController {
     this.publish({ status: "initializing" });
   }
 
-  private async handleAuthStateChange(
-    change: Parameters<AuthenticationPort["onAuthStateChange"]>[0] extends (state: infer T) => void
-      ? T
-      : never,
-  ): Promise<void> {
+  private async handleAuthStateChange(change: AuthStateChange): Promise<void> {
     if (!this.started) return;
 
     if (change.status === "signed_out") {
