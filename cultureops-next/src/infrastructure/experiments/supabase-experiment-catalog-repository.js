@@ -35,14 +35,46 @@ export function createSupabaseExperimentCatalogRepository(supabase) {
       const batchIds = unique(units.map(unit => unit.batch_id));
       const unitIds = unique(units.map(unit => unit.id));
       const projectIds = unique(experiments.map(experiment => experiment.project_id));
-      const [batches, cultures, projects, events] = await Promise.all([
+      const [batches, cultures, projects] = await Promise.all([
         readByIds(supabase, "batches", "id, batch_code, protocol_version_id", organizationId, "id", batchIds, isCurrent),
         readByIds(supabase, "cultures", "id, code, experimental_unit_id, protocol_version_id", organizationId, "experimental_unit_id", unitIds, isCurrent),
         readByIds(supabase, "projects", "id, code, name", organizationId, "id", projectIds, isCurrent)
       ]);
       if (!isCurrent()) return [];
 
-      return mapExperimentCatalog({ experiments, projects, protocols, protocolVersions: versions, units, batches, cultures });
+      const cultureIds = unique(cultures.map(culture => culture.id));
+      const [events, directObservations, directMeasurements] = await Promise.all([
+        readByIds(supabase, "events", "id, experimental_unit_id, event_type, occurred_at, payload, created_at", organizationId, "experimental_unit_id", unitIds, isCurrent),
+        readByIds(supabase, "observations", "id, experimental_unit_id, event_id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "experimental_unit_id", unitIds, isCurrent),
+        readByIds(supabase, "measurements", "id, experimental_unit_id, event_id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, quality_state, metadata", organizationId, "experimental_unit_id", unitIds, isCurrent)
+      ]);
+      if (!isCurrent()) return [];
+      const eventIds = unique(events.map(event => event.id));
+      const [cultureEvents, eventObservations, eventMeasurements] = await Promise.all([
+        readByIds(supabase, "events", "id, experimental_unit_id, event_type, occurred_at, payload, created_at", organizationId, "culture_id", cultureIds, isCurrent),
+        readByIds(supabase, "observations", "id, experimental_unit_id, event_id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "event_id", eventIds, isCurrent),
+        readByIds(supabase, "measurements", "id, experimental_unit_id, event_id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, quality_state, metadata", organizationId, "event_id", eventIds, isCurrent)
+      ]);
+      if (!isCurrent()) return [];
+      const allEvents = mergeById(events, cultureEvents);
+      const allEventIds = unique(allEvents.map(event => event.id));
+      const [cultureObservations, cultureMeasurements] = await Promise.all([
+        readByIds(supabase, "observations", "id, experimental_unit_id, event_id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "culture_id", cultureIds, isCurrent),
+        readByIds(supabase, "measurements", "id, experimental_unit_id, event_id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, quality_state, metadata", organizationId, "culture_id", cultureIds, isCurrent)
+      ]);
+      if (!isCurrent()) return [];
+      const [allEventObservations, allEventMeasurements] = await Promise.all([
+        readByIds(supabase, "observations", "id, experimental_unit_id, event_id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "event_id", allEventIds, isCurrent),
+        readByIds(supabase, "measurements", "id, experimental_unit_id, event_id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, method, instrument, quality_state, metadata", organizationId, "event_id", allEventIds, isCurrent)
+      ]);
+      if (!isCurrent()) return [];
+      const allObservations = mergeById(directObservations, eventObservations, cultureObservations, allEventObservations);
+      const allMeasurements = mergeById(directMeasurements, eventMeasurements, cultureMeasurements, allEventMeasurements);
+
+      return mapExperimentCatalog({
+        experiments, projects, protocols, protocolVersions: versions, units, batches, cultures,
+        events: allEvents, observations: allObservations, measurements: allMeasurements
+      });
     }
   };
 }
