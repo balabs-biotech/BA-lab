@@ -45,3 +45,14 @@ test("resolves culture, material and input references to readable codes without 
  assert.equal(result.inputs[1].linkedMaterial.code,"MAT-001");
  assert.equal(result.inputs[0].inputBatchId,"b2");
 });
+
+test("exposes batch performance and lifecycle events through the shared activity model",()=>{
+ const result=mapBatchDetail({
+  batch:{id:"b1",batch_code:"LOT-1",metadata:{}},
+  events:[{id:"e1",event_type:"inoculation",occurred_at:"2026-12-01",payload:{operator:"A"}}],
+  performanceObservations:[{id:"p1",metric_code:"yield",numeric_value:"4.2",text_value:null,unit_code:"kg",observed_at:"2026-12-02",measurement_method:"weighing",instrument:"scale",quality_state:"valid",metadata:{replicate:1}}]
+ });
+ assert.deepEqual(result.activity.map(item=>item.sourceType),["batch_performance_observation","event"]);
+ assert.equal(result.activity[0].value,"4.2 kg");
+ assert.equal(result.activity[1].details.operator,"A");
+});
