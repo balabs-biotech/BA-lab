@@ -64,3 +64,22 @@ test("requires an organization context", async () => {
   const repository = createSupabaseExperimentCatalogRepository(createClient({}));
   await assert.rejects(repository.list(),/organisation/);
 });
+
+
+test("loads unit-linked events, observations and measurements within organization scope", async () => {
+  const calls=[];
+  const fixtures={
+    experiments:{data:[{id:"ex-1",code:"EXP-01",name:"Essai"}],error:null},
+    experimental_units:{data:[{id:"u-1",experiment_id:"ex-1",unit_code:"U-01",created_at:"2026-11-01"}],error:null},
+    events:{data:[{id:"ev-1",experimental_unit_id:"u-1",event_type:"incubation",occurred_at:"2026-11-01"}],error:null},
+    observations:{data:[{id:"o-1",experimental_unit_id:"u-1",event_id:"ev-1",value_text:"Blanc",observed_at:"2026-11-02"}],error:null},
+    measurements:{data:[{id:"m-1",experimental_unit_id:"u-1",event_id:"ev-1",raw_value:24,measured_at:"2026-11-03"}],error:null}
+  };
+  const repository=createSupabaseExperimentCatalogRepository(createClient(fixtures,calls));
+  const rows=await repository.list({organizationId:"org-1"});
+  const unit=rows.find(row=>row.kind==="experiment").units[0];
+  assert.deepEqual(unit.journal.map(item=>item.id),["ev-1","o-1","m-1"]);
+  for (const table of ["events","observations","measurements"]) {
+    assert.ok(calls.some(query=>query.table===table&&query.filters.some(filter=>filter[0]==="eq"&&filter[1]==="organization_id"&&filter[2]==="org-1")));
+  }
+});
