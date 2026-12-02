@@ -49,7 +49,7 @@ Pour l'ouvrir localement avec Node.js 20 ou supérieur :
 ```bash
 cd cultureops-next
 npm test
-npx --yes http-server . -p 4173
+python -m http.server 4173
 ```
 
 Puis ouvrir `http://localhost:4173`.
