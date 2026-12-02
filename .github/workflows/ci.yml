@@ -491,6 +491,10 @@ jobs:
         working-directory: .
         run: node scripts/test-cultureops-next-prototype.mjs
 
+      - name: Enforce CultureOps Next layer boundaries
+        working-directory: .
+        run: node scripts/test-cultureops-next-architecture.mjs
+
       - name: Check TypeScript
         run: npm run typecheck
 
