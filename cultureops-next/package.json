@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "test": "node --experimental-strip-types --test src/core/supabase-config.test.ts src/domain/auth/organization.test.ts src/application/auth/establish-organization-context.test.ts src/infrastructure/supabase/authentication-adapter.test.ts src/application/auth/auth-session-controller.test.ts src/app/bootstrap/create-runtime.test.ts src/application/cultures/list-cultures.test.ts src/infrastructure/supabase/culture-repository.test.ts src/application/cultures/culture-catalog-controller.test.ts src/domain/sync/operation-envelope.test.ts src/application/cultures/get-culture-detail.test.ts src/infrastructure/supabase/culture-detail-repository.test.ts src/application/cultures/culture-detail-controller.test.ts",
+    "test": "node --experimental-strip-types --test src/core/supabase-config.test.ts src/domain/auth/organization.test.ts src/application/auth/establish-organization-context.test.ts src/infrastructure/supabase/authentication-adapter.test.ts src/application/auth/auth-session-controller.test.ts src/app/bootstrap/create-runtime.test.ts src/application/cultures/list-cultures.test.ts src/infrastructure/supabase/culture-repository.test.ts src/application/cultures/culture-catalog-controller.test.ts src/domain/sync/operation-envelope.test.ts src/application/cultures/get-culture-detail.test.ts src/infrastructure/supabase/culture-detail-repository.test.ts src/application/cultures/culture-detail-controller.test.ts src/domain/sync/sync-state.test.ts",
     "typecheck": "tsc -p tsconfig.app.json",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 0.0.0.0",
