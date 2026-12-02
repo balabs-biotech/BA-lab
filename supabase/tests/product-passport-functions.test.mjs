@@ -69,5 +69,5 @@ test("new lots can only be created for active product references", () => {
 
 
 test("quality checks must be reviewed by a different operator at database level", () => {
-  assert.match(workflow, /checked_by\\s*<>\\s*p_actor_id/);
+  assert.match(workflow, /checked_by\s*<>\s*p_actor_id/);
 });
