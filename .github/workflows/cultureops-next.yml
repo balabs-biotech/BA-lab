@@ -1,0 +1,54 @@
+name: CultureOps Next
+
+on:
+  push:
+    branches:
+      - feat/cultureops-next-foundation
+    paths:
+      - "cultureops-next/**"
+      - "scripts/test-cultureops-next-*.mjs"
+      - ".github/workflows/cultureops-next.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cultureops-next-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate independent application
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cultureops-next
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install exact dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Run unit and contract tests
+        run: npm test
+
+      - name: Validate interface direction prototype
+        run: node ../scripts/test-cultureops-next-prototype.mjs
+
+      - name: Enforce application architecture boundaries
+        run: node ../scripts/test-cultureops-next-architecture.mjs
+
+      - name: Check TypeScript
+        run: npm run typecheck
+
+      - name: Build static application
+        run: npm run build
+
+      - name: Verify static build entry
+        run: test -s dist/index.html
