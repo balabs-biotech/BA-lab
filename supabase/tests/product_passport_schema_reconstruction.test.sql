@@ -263,4 +263,32 @@ begin
   end;
 end $$;
 
+
+-- A discontinued product cannot receive new production lots, even through the RPC.
+do $
+declare
+  actor_id uuid := '00000000-0000-4000-8000-000000000041';
+  category_id uuid;
+  product_id uuid;
+begin
+  insert into auth.users(id) values(actor_id) on conflict do nothing;
+  insert into public.product_categories(code,name_fr)
+    values('INACTIVE-TEST','Catégorie inactive') returning id into category_id;
+  product_id := public.create_product_with_public_info_with_audit(
+    category_id,'BA-INACTIVE-TEST','Produit arrêté',null,null,null,
+    null,null,null,actor_id
+  );
+  update public.products set lifecycle_status='discontinued' where id=product_id;
+  begin
+    perform public.create_lot_with_audit(
+      product_id,'LOT-INACTIVE-TEST',current_date,null,null,null,null,
+      null,null,false,actor_id
+    );
+    raise exception 'Inactive product unexpectedly accepted for lot creation';
+  exception when check_violation then
+    if sqlerrm <> 'product_not_active_or_not_found' then raise; end if;
+  end;
+end $;
+
+
 rollback;
