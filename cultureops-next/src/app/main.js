@@ -256,7 +256,7 @@ function renderCultureDetail() {
           : "";
         return `<article class="activity-item">
           <span class="activity-icon" aria-hidden="true">${activityIcons[item.kind] ?? "•"}</span>
-          <div class="activity-main"><div class="activity-meta"><strong>${escapeHtml(activityLabels[item.kind] ?? item.kind)} · ${escapeHtml(item.code)}</strong><time>${escapeHtml(formatDate(item.occurredAt))}</time></div>${value}${details}</div>
+          <div class="activity-main"><div class="activity-meta"><strong>${escapeHtml(activityLabels[item.kind] ?? item.kind)} · ${escapeHtml(item.label ?? item.code)}${item.label && item.label !== item.code ? ` <small>${escapeHtml(item.code)}</small>` : ""}</strong><time>${escapeHtml(formatDate(item.occurredAt))}</time></div>${value}${details}</div>
         </article>`;
       }).join("")
     : '<p class="detail-empty">Aucune activité enregistrée pour cette culture.</p>';
@@ -406,7 +406,7 @@ function renderBatchDetail() {
     <article class="activity-item">
       <span class="activity-icon">${item.kind === "event" ? "↻" : "◉"}</span>
       <div class="activity-main">
-        <div class="activity-meta"><strong>${escapeHtml(item.code ?? item.kind)}</strong><span>${escapeHtml(formatDate(item.occurredAt))}</span></div>
+        <div class="activity-meta"><strong>${escapeHtml(item.label ?? item.code ?? item.kind)}</strong>${item.label && item.label !== item.code ? ` <small>${escapeHtml(item.code)}</small>` : ""}<span>${escapeHtml(formatDate(item.occurredAt))}</span></div>
         <p class="activity-value">${escapeHtml(item.value ?? (item.kind === "event" ? "Événement de lot" : "Enregistrement scientifique"))}</p>
         <p class="activity-detail">${escapeHtml(item.sourceType)} · Qualité : ${escapeHtml(item.quality ?? "non renseignée")}${item.details.method ? " · Méthode : " + escapeHtml(item.details.method) : ""}${item.details.instrument ? " · Instrument : " + escapeHtml(item.details.instrument) : ""}</p>
       </div>
