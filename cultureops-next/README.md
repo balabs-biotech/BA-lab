@@ -27,6 +27,16 @@ cargo clippy --workspace --all-targets -- -D warnings
 
 See [architecture decisions](docs/architecture-decisions.md) for the Rust-first boundary, execution-runtime decision, Supabase/local storage responsibilities, and planned domain modules.
 
+## Current domain slice
+
+The Rust domain now includes three connected layers:
+
+- Taxonomy: species and strains with typed identifiers and validated references.
+- Materials: named culture media, substrates, spawn, tissue, reagents and other material classes.
+- Culture register: each culture references a known strain and material; parent links must remain within the same strain, roots start at generation 0, and each child increments its parent's generation by exactly one. Cycles and missing parents are rejected.
+
+The current unit suite contains 23 test cases covering these rules. They are authored; CI execution is still pending.
+
 ## Initial domain slice
 
 The first slice formalizes biological culture lineage: stable identifiers,
