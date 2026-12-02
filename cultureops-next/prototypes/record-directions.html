@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#18252c">
+<title>CultureOps Next · directions d'interface</title>
+<style>
+:root{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-synthesis:none;text-rendering:optimizeLegibility;-webkit-font-smoothing:antialiased;color:#212b2e;background:#eee}
+*{box-sizing:border-box}body{margin:0;min-width:320px;min-height:100vh}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #b17e59;outline-offset:3px}
+.prototype-banner{min-height:30px;padding:7px 12px;text-align:center;background:#f1e2d4;color:#795a41;font-size:10px;letter-spacing:.04em}.prototype-banner strong{margin-right:8px}
+#stage{min-height:calc(100vh - 30px)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:35px;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--ink);font-size:11px;font-weight:650;white-space:nowrap}
+.btn-primary{background:var(--accent);color:white;border-color:var(--accent)}.btn-plain{background:transparent}.btn:active{transform:scale(.98)}
+.kicker{font-size:9px;font-weight:750;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+.status{display:inline-flex;align-items:center;gap:7px;padding:5px 9px;border:1px solid var(--line);border-radius:99px;font-size:10px;font-weight:700;white-space:nowrap}
+.status:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}.status-live{background:var(--status-bg);color:var(--status-ink)}
+.muted{color:var(--muted)}.tiny{font-size:10px}.mono{font-family:ui-monospace,Consolas,monospace;font-variant-numeric:tabular-nums}
+.page-title{margin:0;font-size:clamp(23px,3vw,34px);line-height:1.1;letter-spacing:-.045em;font-weight:680}
+.surface{background:var(--surface);border:1px solid var(--line);border-radius:10px;min-width:0}
+.surface-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;border-bottom:1px solid var(--line)}
+.surface-body{padding:14px 15px}.surface-title{font-size:11px;font-weight:750}.surface-sub{margin-top:3px;font-size:9px;color:var(--muted)}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.metric{padding:11px;border:1px solid var(--line);border-radius:8px;min-width:0}
+.metric-label{font-size:9px;color:var(--muted);margin-bottom:7px}.metric-value{font-size:22px;font-weight:680;letter-spacing:-.04em;font-variant-numeric:tabular-nums}.metric-unit{font-size:10px;color:var(--muted);margin-left:2px}
+.kv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 18px}.kv div{min-width:0}.kv dt{margin-bottom:4px;font-size:9px;color:var(--muted)}.kv dd{margin:0;font-size:11px;font-weight:650;overflow-wrap:anywhere}
+.timeline{display:grid;gap:0}.event{display:grid;grid-template-columns:73px 13px minmax(0,1fr);gap:9px;padding-bottom:16px}.event:last-child{padding-bottom:0}.event time{font-size:9px;color:var(--muted);padding-top:2px}
+.marker{position:relative;display:flex;justify-content:center}.marker:before{content:"";position:absolute;top:7px;bottom:-15px;width:1px;background:var(--line)}.event:last-child .marker:before{display:none}.marker:after{content:"";position:relative;width:7px;height:7px;margin-top:4px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--soft)}
+.event strong{display:block;font-size:11px}.event p{margin:4px 0 0;font-size:10px;line-height:1.5;color:var(--body)}
+.culture-list{display:grid;gap:3px}.culture-row{display:flex;align-items:center;gap:9px;width:100%;padding:9px 8px;border:0;border-radius:7px;background:transparent;color:inherit;text-align:left}.culture-row:hover{background:var(--soft)}.culture-row[aria-current=true]{background:var(--selected);box-shadow:inset 2px 0 var(--accent)}
+.culture-row strong{display:block;font-size:10px}.culture-row small{display:block;margin-top:3px;font-size:9px;color:var(--muted)}
+.dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--accent)}
+.tabs{display:flex;gap:3px;padding:3px;border-radius:7px;background:var(--soft)}.tabs button{border:0;border-radius:5px;background:transparent;padding:7px 9px;color:var(--muted);font-size:10px;font-weight:650}.tabs button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px #00000016}
+.progress{display:flex;gap:4px}.progress span{height:5px;flex:1;border-radius:6px;background:var(--line)}.progress span.done{background:#778d7e}.progress span.current{background:var(--accent)}
+.lineage{display:grid;grid-template-columns:minmax(0,1fr) 22px minmax(0,1fr);gap:7px;align-items:center}.lineage-node{padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);min-width:0}.lineage-node strong{display:block;font-size:10px;overflow-wrap:anywhere}.lineage-node small{display:block;margin-top:5px;font-size:9px;color:var(--muted)}.lineage-node.current{border-color:var(--accent);background:var(--selected)}.lineage-arrow{text-align:center;color:var(--accent);font-size:17px}
+.notice{font-size:9px;color:var(--muted);line-height:1.5}.toast{position:fixed;top:43px;right:16px;z-index:10;max-width:min(360px,calc(100vw - 32px));padding:10px 13px;border:1px solid #78857e;border-radius:8px;background:#24343a;color:#f1efe7;font-size:11px;box-shadow:0 8px 30px #0002}
+.view[hidden]{display:none!important}
+dialog{width:min(430px,calc(100vw - 28px));padding:0;border:1px solid #a9a69c;border-radius:12px;background:#faf8f1;color:#222c2e;box-shadow:0 22px 70px #0005}dialog::backdrop{background:#14242bb0;backdrop-filter:blur(2px)}.dialog-head{display:flex;align-items:center;justify-content:space-between;padding:15px 17px;border-bottom:1px solid #ddd8cd}.dialog-head h2{margin:0;font-family:Georgia,serif;font-size:20px;font-weight:500}.dialog-body{padding:16px 17px}.form-grid{display:grid;gap:11px}.form-grid label{display:grid;gap:5px;font-size:10px;font-weight:700}.form-grid input,.form-grid textarea,.form-grid select{width:100%;min-height:36px;padding:8px 10px;border:1px solid #d2cec2;border-radius:6px;background:white;color:#202a2c;font-size:12px}.form-grid textarea{min-height:88px;resize:vertical}.dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:13px}.form-info{font-size:9px;color:#777b72;line-height:1.4}
+.proto-picker{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:2147483647;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:rgba(10,10,10,.82);-webkit-backdrop-filter:blur(12px) saturate(1.4);backdrop-filter:blur(12px) saturate(1.4);box-shadow:0 0 0 1px rgba(255,255,255,.08) inset,0 8px 24px rgba(0,0,0,.24),0 2px 6px rgba(0,0,0,.12);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-size:13px;line-height:1;-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none}
+.proto-picker-highlight{position:absolute;top:4px;left:0;height:28px;border-radius:999px;background:rgba(255,255,255,.12)}.proto-picker[data-ready] .proto-picker-highlight{transition:transform 250ms cubic-bezier(.23,1,.32,1),width 250ms cubic-bezier(.23,1,.32,1)}@media(prefers-reduced-motion:reduce){.proto-picker[data-ready] .proto-picker-highlight{transition:none}}
+.proto-picker-item{position:relative;display:flex;align-items:center;height:28px;padding:0 12px;border:0;border-radius:999px;background:transparent;color:rgba(255,255,255,.55);font:inherit;cursor:pointer;transition:color 150ms ease-out,transform 160ms cubic-bezier(.23,1,.32,1)}@media(hover:hover) and (pointer:fine){.proto-picker-item:hover{color:rgba(255,255,255,.85)}}.proto-picker-item:active{transform:scale(.97)}.proto-picker-item:focus-visible{outline:2px solid rgba(255,255,255,.4);outline-offset:2px}.proto-picker-item[data-active]{color:#fff}
+.kbd{position:fixed;right:15px;bottom:30px;z-index:2;color:#777e79;font-size:9px}
+/* Direction 1: Instrumental workbench — stable operations rail, dense two-column work surface */
+.workbench{--bg:#e9e8e1;--surface:#f8f7f2;--soft:#efeee7;--selected:#e8e8df;--ink:#202a2e;--muted:#7e8781;--body:#58645e;--line:#d8d9d0;--accent:#9b6949;--status-bg:#f4e9dd;--status-ink:#8b633f;min-height:calc(100vh - 30px);display:grid;grid-template-columns:218px minmax(0,1fr);background:var(--bg);color:var(--ink)}
+.wb-rail{display:flex;flex-direction:column;min-height:calc(100vh - 30px);padding:20px 13px 66px;background:#1d2a30;color:#e8ece7}.wb-brand{display:flex;align-items:center;gap:9px;padding:0 8px 25px}.wb-mark{display:grid;place-items:center;width:28px;height:28px;border:1px solid #9a7958;border-radius:8px;color:#d0ad84;font-family:Georgia,serif;font-size:16px}.wb-brand strong{display:block;font-size:12px;letter-spacing:.04em}.wb-brand small{display:block;margin-top:2px;color:#98a7a2;font-size:8px;letter-spacing:.13em;text-transform:uppercase}
+.wb-label{margin:15px 0 7px;padding:0 9px;color:#83928d;font-size:9px;letter-spacing:.13em;text-transform:uppercase}.wb-sector{margin:0 8px 8px;padding:7px 9px;border-radius:5px;background:#34474b;color:#d8c9b3;font-size:9px;font-weight:700;letter-spacing:.06em}.wb-nav{display:grid;gap:3px}.wb-nav button{min-height:35px;padding:0 10px;border:0;border-radius:6px;background:transparent;color:#b9c4bf;text-align:left;font-size:10px}.wb-nav button[aria-current=page]{background:#34464b;color:white}.wb-nav button:disabled{opacity:.62;cursor:default}.wb-rail-foot{margin-top:auto;padding:13px 9px 0;border-top:1px solid #394b4e;color:#91a09a;font-size:9px;line-height:1.6}
+.wb-main{min-width:0;padding:0 25px 78px}.wb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px;border-bottom:1px solid var(--line)}.wb-search{width:min(340px,45vw);height:33px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);font-size:10px}.wb-user{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:9px}.wb-avatar{display:grid;place-items:center;width:27px;height:27px;border-radius:50%;background:#d9d5c9;color:#42504c;font-size:9px;font-weight:800}
+.wb-crumb{padding:18px 0 10px;color:var(--muted);font-size:9px}.wb-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:0 0 18px}.wb-sub{margin:6px 0 0;color:var(--body);font-size:11px}.wb-meta{display:flex;flex-wrap:wrap;gap:13px;margin-top:11px;color:var(--muted);font-size:9px}.wb-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.wb-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(235px,.85fr);gap:12px;align-items:start}.stack{display:grid;gap:12px;min-width:0}.wb-cycle{display:grid;gap:11px}.wb-cycle-meta{display:flex;justify-content:space-between;gap:8px;font-size:9px;color:var(--muted)}
+/* Direction 2: Field notebook — editorial hierarchy and time-first record keeping */
+.notebook{--bg:#e9e2d6;--surface:#faf7ef;--soft:#f0eadf;--selected:#ebe2d3;--ink:#2c2b26;--muted:#8b8275;--body:#665e53;--line:#ded5c7;--accent:#86654d;--status-bg:#f1e7d8;--status-ink:#795a3f;min-height:calc(100vh - 30px);padding:0 32px 84px;background:var(--bg);color:var(--ink)}
+.nb-wrap{max-width:1280px;margin:0 auto}.nb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:70px;border-bottom:1px solid var(--line)}.nb-brand{display:flex;align-items:center;gap:10px}.nb-monogram{font-family:Georgia,serif;font-size:24px;color:var(--accent)}.nb-brand strong{display:block;font-family:Georgia,serif;font-size:17px;font-weight:500}.nb-brand small{display:block;margin-top:2px;color:var(--muted);font-size:8px;letter-spacing:.11em;text-transform:uppercase}
+.nb-intro{display:flex;justify-content:space-between;align-items:end;gap:16px;padding:27px 0 24px}.nb-date{font-family:Georgia,serif;color:var(--muted);font-size:12px}.nb-intro h1{margin:7px 0 0;font-family:Georgia,serif;font-size:clamp(31px,4vw,43px);font-weight:500;letter-spacing:-.035em}.nb-crumb{margin-top:8px;color:var(--muted);font-size:9px}
+.nb-grid{display:grid;grid-template-columns:205px minmax(0,1fr) 245px;gap:22px;align-items:start}.nb-index{padding:13px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.nb-index h2{margin:0 0 10px;font-family:Georgia,serif;font-size:17px;font-weight:500}.nb-search{width:100%;height:32px;padding:0 9px;border:1px solid var(--line);border-radius:4px;background:var(--surface);font-size:10px}.nb-index .culture-list{margin-top:9px;gap:2px}.nb-index .culture-row{border-radius:3px;padding:10px 7px}.nb-index .culture-row strong{font-size:10px}.nb-record{min-width:0}.nb-record-head{padding:0 0 16px;border-bottom:1px solid var(--line)}.nb-record-head .page-title{font-family:Georgia,serif;font-size:30px;font-weight:500;letter-spacing:-.035em}.nb-record-meta{display:flex;flex-wrap:wrap;gap:13px;margin-top:8px;color:var(--muted);font-size:9px}.nb-tabs{display:flex;gap:17px;margin:0 0 17px;border-bottom:1px solid var(--line)}.nb-tabs button{position:relative;padding:11px 0;border:0;background:transparent;color:var(--muted);font-size:10px}.nb-tabs button[aria-pressed=true]{color:var(--ink);font-weight:750}.nb-tabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;left:0;right:0;height:2px;background:var(--accent)}
+.nb-entry{display:grid;grid-template-columns:63px 12px minmax(0,1fr);gap:9px;padding-bottom:19px}.nb-entry time{padding-top:3px;color:var(--muted);font-size:9px}.nb-entry .marker:after{background:var(--accent);box-shadow:0 0 0 3px #e8dfd1}.nb-entry h3{margin:0;font-family:Georgia,serif;font-size:17px;font-weight:500}.nb-entry p{margin:4px 0 0;color:var(--body);font-size:10px;line-height:1.55}
+.nb-side{display:grid;gap:13px}.nb-note{padding:13px;background:rgba(250,247,239,.72);border:1px solid var(--line)}.nb-note h3{margin:0 0 11px;font-family:Georgia,serif;font-size:16px;font-weight:500}.nb-reading{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:9px;color:var(--body)}.nb-reading:last-child{border-bottom:0}.nb-reading strong{font-size:10px;color:var(--ink);font-variant-numeric:tabular-nums}.nb-quote{font-family:Georgia,serif;font-size:14px;line-height:1.5;color:var(--body)}
+/* Direction 3: Biological atlas — spatial context supports, but never replaces, explicit operations */
+.atlas{--bg:#18252c;--surface:#223139;--soft:#2c3c42;--selected:#34464b;--ink:#e8e9df;--muted:#91a09b;--body:#bac4bd;--line:#3a4b50;--accent:#c09266;--status-bg:#3a3b34;--status-ink:#e4bd92;min-height:calc(100vh - 30px);display:grid;grid-template-columns:58px 218px minmax(0,1fr);background:var(--bg);color:var(--ink)}
+.at-rail{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 6px 65px;background:#121e24;border-right:1px solid #34464b}.at-logo{display:grid;place-items:center;width:33px;height:33px;margin-bottom:17px;border:1px solid #9c764f;border-radius:9px;color:#d1aa7d;font-family:Georgia,serif;font-size:17px}.at-rail button{width:36px;height:36px;border:0;border-radius:8px;background:transparent;color:#8e9f9b;font-size:13px}.at-rail button[aria-current=page]{background:#304148;color:#f4e8d9}.at-spacer{flex:1}
+.at-index{min-width:0;padding:19px 12px 67px;background:#1b2a31;border-right:1px solid #34464b}.at-index-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.at-index-head strong{font-family:Georgia,serif;font-size:17px;font-weight:500}.at-search{width:100%;height:32px;padding:0 9px;border:1px solid #44565c;border-radius:6px;background:#23343b;color:#e9ebe4;font-size:10px}.at-index .culture-list{margin-top:9px}.at-index .culture-row{padding:9px 7px;color:#e0e5de}.at-index .culture-row small{color:#9ca9a2}.at-index .culture-row[aria-current=true]{background:#31444a}
+.at-work{min-width:0;padding:0 23px 78px;background:radial-gradient(ellipse at 72% -8%,#b28b651c,transparent 39%),var(--bg)}.at-top{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:57px;border-bottom:1px solid var(--line)}.at-top-meta{font-size:9px;color:#9eaaa3}.at-crumb{padding:17px 0 10px;color:#8c9b95;font-size:9px}.at-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding-bottom:17px}.at-heading .page-title{font-family:Georgia,serif;font-size:clamp(26px,3vw,35px);font-weight:500;letter-spacing:-.025em}.at-species{margin-top:6px;color:#b8c3bb;font-family:Georgia,serif;font-size:13px;font-style:italic}.at-grid{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(230px,.8fr);gap:12px;align-items:start}.atlas .surface{background:#233239ed;border-color:#405157}.atlas .surface-head{border-color:#405157}.atlas .metric{border-color:#405157}.atlas .metric-label{color:#9baaa4}.atlas .metric-value{color:#f1eee5}.atlas .kv dt{color:#9baaa4}.atlas .kv dd{color:#e8e9df}.atlas .btn{background:#293a40;border-color:#4b6064;color:#e8e9df}.atlas .btn-primary{background:#9b7555;border-color:#9b7555;color:white}.atlas .tabs{background:#1b292f}.atlas .tabs button[aria-pressed=true]{background:#3b4d52;color:#fff}.atlas .lineage-node{background:#263840;border-color:#4c6062}.atlas .lineage-node.current{background:#3a4141;border-color:#c09266}
+.at-map{display:grid;place-items:center;min-height:162px;padding:8px}.at-map svg{width:100%;height:146px}.at-network-caption{font-size:9px;color:#a3b0a8;text-align:center}
+@media(max-width:1050px){.wb-grid{grid-template-columns:1fr}.nb-grid{grid-template-columns:180px minmax(0,1fr)}.nb-side{grid-column:2;grid-template-columns:1fr 1fr}.at-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.workbench{grid-template-columns:1fr}.wb-rail{min-height:0;padding:10px 10px 7px}.wb-brand{padding:0 5px 8px}.wb-label,.wb-sector,.wb-rail-foot{display:none}.wb-nav{display:flex;overflow-x:auto}.wb-nav button{white-space:nowrap;width:auto;padding:0 10px}.wb-main{padding:0 12px 83px}.wb-top{min-height:48px}.wb-search{width:48vw}.wb-heading{display:block}.wb-actions{justify-content:flex-start;margin-top:12px}.metrics{gap:6px}.metric{padding:8px}.metric-value{font-size:18px}
+.notebook{padding:0 12px 84px}.nb-top{min-height:59px}.nb-intro{display:block;padding:20px 0}.nb-intro .btn{margin-top:11px}.nb-grid{grid-template-columns:1fr;gap:14px}.nb-index{padding:10px 0}.nb-index h2{font-size:15px}.nb-index .culture-list{display:flex;overflow:auto}.nb-index .culture-row{min-width:147px}.nb-side{grid-column:1;grid-template-columns:1fr 1fr}.nb-record-head .page-title{font-size:27px}
+.atlas{grid-template-columns:44px minmax(0,1fr)}.at-rail{grid-column:1;grid-row:1;padding:12px 4px}.at-index{grid-column:2;grid-row:1;padding:10px 10px 8px;border-right:0;border-bottom:1px solid #34464b}.at-index-head{margin-bottom:6px}.at-index-head strong{font-size:15px}.at-index .culture-list{display:flex;overflow:auto;margin-top:7px}.at-index .culture-row{min-width:145px}.at-work{grid-column:2;padding:0 10px 85px}.at-top{min-height:46px}.at-heading{display:block}.at-heading .btn{margin-top:10px}.at-grid{grid-template-columns:1fr}.atlas .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}.nb-side{grid-template-columns:1fr}.kbd{display:none}.proto-picker{bottom:12px}}
+@media(max-width:390px){.metric-value{font-size:16px}.nb-side{grid-template-columns:1fr}.at-top .btn{padding:0 8px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="prototype-banner"><strong>PROTOTYPE INTERACTIF</strong> Trois directions de structure · données fictives · aucune connexion Supabase</div>
+<div id="stage" aria-live="off"></div>
+<div class="kbd">1–3 changer de direction · ← → comparer</div>
+<nav class="proto-picker" aria-label="Prototype variants">
+  <span class="proto-picker-highlight" aria-hidden="true"></span>
+  <button class="proto-picker-item" data-active aria-current="true">Workbench</button>
+  <button class="proto-picker-item">Carnet</button>
+  <button class="proto-picker-item">Atlas</button>
+</nav>
+<dialog id="observation-dialog">
+  <div class="dialog-head"><h2>Nouvelle observation</h2><button class="btn btn-plain" type="button" data-close>Fermer</button></div>
+  <div class="dialog-body">
+    <form id="observation-form" class="form-grid">
+      <label>Catégorie<select name="category"><option>Observation macroscopique</option><option>Mesure environnementale</option><option>Opération biologique</option></select></label>
+      <label>Observation<textarea name="content" required minlength="3" maxlength="500" placeholder="Décrire les faits observés…"></textarea></label>
+      <label>Date et heure<input name="date" type="datetime-local" required></label>
+      <p class="form-info">La saisie est ajoutée uniquement à la démonstration locale. Aucune donnée n'est envoyée ni enregistrée sur Supabase.</p>
+      <div class="dialog-actions"><button class="btn" type="button" data-close>Annuler</button><button class="btn btn-primary" type="submit">Ajouter à l'aperçu</button></div>
+    </form>
+  </div>
+</dialog>
+
+<template id="variant-workbench">
+<div class="workbench">
+  <aside class="wb-rail">
+    <div class="wb-brand"><div class="wb-mark">Y</div><div><strong>CULTURE OPS</strong><small>Biological workbench</small></div></div>
+    <div class="wb-label">Espace actif</div><div class="wb-sector">01 · MYCOLOGIE</div>
+    <div class="wb-label">Opérations</div>
+    <nav class="wb-nav" aria-label="Navigation principale">
+      <button type="button" disabled>01 &nbsp; Vue d'ensemble</button><button type="button" aria-current="page">02 &nbsp; Cultures</button><button type="button" disabled>03 &nbsp; Production & lots</button><button type="button" disabled>04 &nbsp; Observations</button><button type="button" disabled>05 &nbsp; Analyses</button>
+    </nav>
+    <div class="wb-label">Référentiels</div><nav class="wb-nav"><button type="button" disabled>R &nbsp; Souches & matériels</button><button type="button" disabled>P &nbsp; Protocoles</button><button type="button" disabled>U &nbsp; Unités & variables</button></nav>
+    <div class="wb-rail-foot">BA LABS · ENVIRONNEMENT DE TRAVAIL<br><span class="mono">Prototype / 0.1</span></div>
+  </aside>
+  <main class="wb-main">
+    <header class="wb-top"><input class="wb-search" type="search" placeholder="Rechercher une culture, un lot…" aria-label="Rechercher une culture"><div class="wb-user"><span>MYCOLOGIE · DÉMO</span><div class="wb-avatar">BA</div></div></header>
+    <div class="wb-crumb">Cultures / Catalogue / <strong>MYC-024</strong></div>
+    <section class="wb-heading">
+      <div><div style="display:flex;align-items:center;flex-wrap:wrap;gap:10px"><h1 class="page-title">MYC-024</h1><span class="status status-live">En incubation</span></div><p class="wb-sub">Pleurotus ostreatus</p><div class="wb-meta"><span>Souche <strong>PO-07</strong></span><span>Début <strong>18/11/2026</strong></span><span>Génération <strong>G4</strong></span></div></div>
+      <div class="wb-actions"><button class="btn btn-plain" data-view="network">Filiation</button><button class="btn btn-primary" data-add-observation>＋ Observation</button></div>
+    </section>
+    <div class="wb-grid">
+      <div class="stack">
+        <div class="metrics"><div class="metric"><div class="metric-label">Température</div><span class="metric-value">24,1</span><span class="metric-unit">°C</span></div><div class="metric"><div class="metric-label">Humidité relative</div><span class="metric-value">88</span><span class="metric-unit">%</span></div><div class="metric"><div class="metric-label">Phase actuelle</div><span class="metric-value" style="font-size:17px">Incubation</span></div></div>
+        <section class="surface">
+          <div class="surface-head"><div><div class="surface-title">Fiche de culture</div><div class="surface-sub">Identité et contexte opérationnel</div></div><span class="kicker">Fiche</span></div>
+          <div class="surface-body"><dl class="kv"><div><dt>Organisme</dt><dd>Pleurotus ostreatus</dd></div><div><dt>Souche</dt><dd class="mono">PO-07</dd></div><div><dt>Support</dt><dd>Grain de blé</dd></div><div><dt>Origine</dt><dd>Matériel parent · G3</dd></div><div><dt>Emplacement</dt><dd>Incubateur A · Niveau 2</dd></div><div><dt>Protocole</dt><dd>MYC-INC-02 · v1.2</dd></div></dl></div>
+        </section>
+        <section class="surface view" data-view-panel="record">
+          <div class="surface-head"><div><div class="surface-title">État du cycle</div><div class="surface-sub">Étapes enregistrées pour cette culture</div></div><span class="tiny muted">3 / 5</span></div>
+          <div class="surface-body"><div class="progress"><span class="done"></span><span class="done"></span><span class="current"></span><span></span><span></span></div><div class="wb-cycle-meta"><span>Préparation · terminée</span><span>Incubation · en cours</span><span>Fruition · à venir</span></div></div>
+        </section>
+        <section class="surface view" data-view-panel="journal" hidden><div class="surface-head"><div class="surface-title">Journal complet</div></div><div class="surface-body"><div class="timeline" data-timeline></div></div></section>
+        <section class="surface view" data-view-panel="network" hidden><div class="surface-head"><div class="surface-title">Filiation biologique</div><span class="kicker">Vue secondaire</span></div><div class="surface-body"><div class="lineage"><div class="lineage-node"><strong>MAT-PO-03</strong><small>G3 · Matériel parent</small></div><div class="lineage-arrow">→</div><div class="lineage-node current"><strong>MYC-024</strong><small>G4 · Culture actuelle</small></div></div><p class="notice">Réseau illustratif. Les relations affichées dans une version connectée devront provenir des relations persistées.</p></div></section>
+      </div>
+      <div class="stack">
+        <section class="surface"><div class="surface-head"><div><div class="surface-title">Activité récente</div><div class="surface-sub">Événements du dossier</div></div><button class="btn btn-plain" data-view="journal">Journal complet →</button></div><div class="surface-body"><div class="timeline" data-timeline>
+          <div class="event"><time>02 déc. · 10:42</time><span class="marker"></span><div><strong>Contrôle visuel</strong><p>Colonisation régulière, aucune anomalie visible. <em class="notice">Exemple fictif</em></p></div></div>
+          <div class="event"><time>01 déc. · 16:10</time><span class="marker"></span><div><strong>Mesure enregistrée</strong><p>Température 24,1 °C · HR 88 %. <em class="notice">Exemple fictif</em></p></div></div>
+          <div class="event"><time>29 nov. · 09:20</time><span class="marker"></span><div><strong>Étape avancée</strong><p>Inoculation → Incubation. <em class="notice">Exemple fictif</em></p></div></div>
+        </div></div></section>
+        <section class="surface"><div class="surface-head"><div class="surface-title">Contexte biologique</div><span class="kicker">Origines</span></div><div class="surface-body"><div class="lineage"><div class="lineage-node"><strong>MAT-PO-03</strong><small>G3 · Parent</small></div><div class="lineage-arrow">→</div><div class="lineage-node current"><strong>MYC-024</strong><small>G4 · Sélectionnée</small></div></div><button class="btn btn-plain" style="margin-top:11px" data-view="network">Explorer la filiation →</button></div></section>
+      </div>
+    </div>
+    <p class="notice" data-feedback aria-live="polite"></p>
+  </main>
+</div>
+</template>
+
+<template id="variant-notebook">
+<div class="notebook"><div class="nb-wrap">
+  <header class="nb-top"><div class="nb-brand"><div class="nb-monogram">Y.</div><div><strong>Carnet de culture</strong><small>BA Labs · laboratoire vivant</small></div></div><button class="btn btn-primary" data-add-observation>＋ Nouvelle note</button></header>
+  <section class="nb-intro"><div><div class="nb-date">Mercredi 2 décembre 2026 · 10:45</div><h1>Le carnet mycologique</h1><div class="nb-crumb">Cultures / Suivi / Enregistrements de terrain</div></div><div class="kicker">Espace 01 · Mycologie</div></section>
+  <div class="nb-grid">
+    <aside class="nb-index"><h2>Mes cultures</h2><input class="nb-search" type="search" placeholder="Filtrer le carnet…" aria-label="Filtrer les cultures"><div class="culture-list">
+      <button class="culture-row" aria-current="true" data-culture="MYC-024"><span class="dot"></span><span><strong>MYC-024</strong><small>Pleurotus ostreatus · Incubation</small></span></button>
+      <button class="culture-row" data-culture="MYC-021"><span class="dot" style="background:#708879"></span><span><strong>MYC-021</strong><small>Hericium erinaceus · Croissance</small></span></button>
+      <button class="culture-row" data-culture="MYC-018"><span class="dot" style="background:#b1a17b"></span><span><strong>MYC-018</strong><small>Pleurotus pulmonarius · Repos</small></span></button>
+    </div></aside>
+    <main class="nb-record">
+      <header class="nb-record-head"><div class="kicker">Dossier de culture · fiche de terrain</div><h1 class="page-title">MYC-024</h1><div class="nb-record-meta"><span>Pleurotus ostreatus</span><span>Souche PO-07</span><span>Génération G4</span><span>Depuis le 18 novembre</span></div></header>
+      <nav class="nb-tabs" aria-label="Vues du dossier"><button aria-pressed="true" data-view="record">Fiche</button><button aria-pressed="false" data-view="journal">Journal</button><button aria-pressed="false" data-view="network">Origines</button></nav>
+      <section class="view" data-view-panel="record"><div class="nb-note" style="margin-bottom:14px"><div class="surface-title">État actuel</div><p style="margin:8px 0 0;font-family:Georgia,serif;font-size:20px">En incubation</p><div class="notice">Étape 3 sur 5 · suivi quotidien</div></div><div class="kv"><div><dt>Substrat</dt><dd>Grain de blé</dd></div><div><dt>Emplacement</dt><dd>Incubateur A · Niveau 2</dd></div><div><dt>Protocole</dt><dd>MYC-INC-02 · v1.2</dd></div><div><dt>Culture parent</dt><dd>MAT-PO-03 · G3</dd></div></div><div style="margin-top:20px"><div class="kicker">Dernière activité</div><div class="timeline" data-timeline style="margin-top:13px"><div class="event"><time>02 déc. · 10:42</time><span class="marker"></span><div><strong>Contrôle visuel</strong><p>Colonisation régulière, aucune anomalie visible. <em class="notice">Exemple fictif</em></p></div></div><div class="event"><time>01 déc. · 16:10</time><span class="marker"></span><div><strong>Mesure enregistrée</strong><p>Température 24,1 °C · humidité relative 88 %.</p></div></div><div class="event"><time>29 nov. · 09:20</time><span class="marker"></span><div><strong>Étape avancée</strong><p>Inoculation → Incubation.</p></div></div></div></div></section>
+      <section class="view" data-view-panel="journal" hidden><div class="kicker">Chronologie complète</div><div class="timeline" data-timeline style="margin-top:14px"></div></section>
+      <section class="view" data-view-panel="network" hidden><div class="kicker">Origines documentées</div><div class="lineage" style="margin-top:16px"><div class="lineage-node"><strong>MAT-PO-03</strong><small>Matériel parent · génération 3</small></div><div class="lineage-arrow">→</div><div class="lineage-node current"><strong>MYC-024</strong><small>Culture actuelle · génération 4</small></div></div><p class="notice" style="margin-top:13px">Le carnet privilégie la chronologie. La carte de réseau reste accessible comme outil d'exploration complémentaire.</p></section>
+      <p class="notice" data-feedback aria-live="polite"></p>
+    </main>
+    <aside class="nb-side">
+      <section class="nb-note"><h3>Conditions relevées</h3><div class="nb-reading"><span>Température</span><strong>24,1 °C</strong></div><div class="nb-reading"><span>Humidité relative</span><strong>88 %</strong></div><div class="nb-reading"><span>Dernier relevé</span><strong>01 déc. · 16:10</strong></div></section>
+      <section class="nb-note"><h3>À garder en tête</h3><p class="nb-quote">Décrire ce qui est vu, distinguer la mesure de l'interprétation, garder la trace du contexte.</p><button class="btn btn-plain" data-view="network">Voir les origines →</button></section>
+    </aside>
+  </div>
+</div></div>
+</template>
+
+<template id="variant-atlas">
+<div class="atlas">
+  <aside class="at-rail"><div class="at-logo">Y</div><button aria-current="page" title="Cultures">◉</button><button disabled title="Lots">▦</button><button disabled title="Journal">≡</button><button disabled title="Analyses">⌁</button><div class="at-spacer"></div><button disabled title="Paramètres">⚙</button></aside>
+  <aside class="at-index"><div class="at-index-head"><strong>Atlas biologique</strong><span class="kicker">01 / 03</span></div><input class="at-search" type="search" placeholder="Rechercher…" aria-label="Rechercher une culture"><div class="culture-list">
+    <button class="culture-row" aria-current="true" data-culture="MYC-024"><span class="dot"></span><span><strong>MYC-024</strong><small>Pleurotus ostreatus · G4</small></span></button>
+    <button class="culture-row" data-culture="MYC-021"><span class="dot" style="background:#87a18f"></span><span><strong>MYC-021</strong><small>Hericium erinaceus · G2</small></span></button>
+    <button class="culture-row" data-culture="MYC-018"><span class="dot" style="background:#c3a477"></span><span><strong>MYC-018</strong><small>Pleurotus pulmonarius · G3</small></span></button>
+  </div></aside>
+  <main class="at-work">
+    <header class="at-top"><span class="at-top-meta">BA LABS / SYSTÈMES BIOLOGIQUES / MYCOLOGIE</span><span class="at-top-meta">Espace démonstration · <strong>02.12.2026</strong></span></header>
+    <div class="at-crumb">Atlas / Organismes / Culture sélectionnée</div>
+    <section class="at-heading"><div><h1 class="page-title">MYC-024</h1><div class="at-species">Pleurotus ostreatus</div><div style="display:flex;flex-wrap:wrap;gap:9px;margin-top:10px"><span class="status status-live">En incubation</span><span class="kicker">Génération 4 · Souche PO-07</span></div></div><button class="btn btn-primary" data-add-observation>＋ Consigner une observation</button></section>
+    <nav class="tabs" aria-label="Vues du dossier" style="display:inline-flex;margin-bottom:13px"><button aria-pressed="true" data-view="record">Fiche</button><button aria-pressed="false" data-view="journal">Journal</button><button aria-pressed="false" data-view="network">Réseau</button></nav>
+    <div class="at-grid">
+      <div class="stack">
+        <section class="view" data-view-panel="record"><div class="metrics"><div class="metric"><div class="metric-label">Température</div><span class="metric-value">24,1</span><span class="metric-unit">°C</span></div><div class="metric"><div class="metric-label">Humidité</div><span class="metric-value">88</span><span class="metric-unit">%</span></div><div class="metric"><div class="metric-label">Cycle</div><span class="metric-value" style="font-size:17px">3 / 5</span></div></div><section class="surface" style="margin-top:12px"><div class="surface-head"><div><div class="surface-title">Fiche scientifique</div><div class="surface-sub">Identité, substrat et protocole</div></div><span class="kicker">Données</span></div><div class="surface-body"><dl class="kv"><div><dt>Souche</dt><dd>PO-07</dd></div><div><dt>Substrat</dt><dd>Grain de blé</dd></div><div><dt>Origine</dt><dd>MAT-PO-03 · G3</dd></div><div><dt>Emplacement</dt><dd>Incubateur A · N2</dd></div><div><dt>Protocole</dt><dd>MYC-INC-02 · v1.2</dd></div><div><dt>Démarrage</dt><dd>18/11/2026</dd></div></dl></div></section><section class="surface" style="margin-top:12px"><div class="surface-head"><div class="surface-title">Rythme de production</div><span class="tiny muted">Étape 3 / 5</span></div><div class="surface-body"><div class="progress"><span class="done"></span><span class="done"></span><span class="current"></span><span></span><span></span></div><p class="notice" style="margin:9px 0 0">La progression représente les étapes persistées, pas une estimation visuelle du développement biologique.</p></div></section></section>
+        <section class="view surface" data-view-panel="journal" hidden><div class="surface-head"><div class="surface-title">Journal expérimental</div></div><div class="surface-body"><div class="timeline" data-timeline></div></div></section>
+        <section class="view surface" data-view-panel="network" hidden><div class="surface-head"><div class="surface-title">Réseau de filiation</div><span class="kicker">Liens enregistrés</span></div><div class="surface-body"><div class="lineage"><div class="lineage-node"><strong>MAT-PO-03</strong><small>Matériel parent · G3</small></div><div class="lineage-arrow">→</div><div class="lineage-node current"><strong>MYC-024</strong><small>Culture · G4</small></div></div><div class="at-map"><svg viewBox="0 0 500 146" role="img" aria-label="Schéma illustratif du lien entre le matériel parent et la culture actuelle"><path d="M70 74 C145 74 150 25 230 25 S315 74 390 74" stroke="#b88f6b" stroke-width="2" fill="none"/><path d="M70 74 C145 74 150 122 230 122 S315 74 390 74" stroke="#7e9a8e" stroke-width="1.5" fill="none" opacity=".8"/><circle cx="70" cy="74" r="15" fill="#31454a" stroke="#b88f6b" stroke-width="2"/><circle cx="230" cy="25" r="7" fill="#728f83"/><circle cx="230" cy="122" r="7" fill="#728f83"/><circle cx="390" cy="74" r="19" fill="#394242" stroke="#c09266" stroke-width="2.5"/><text x="70" y="108" text-anchor="middle" fill="#c0c9bf" font-size="10">Parent</text><text x="390" y="108" text-anchor="middle" fill="#e8e9df" font-size="10">Sélectionnée</text></svg></div><p class="notice">Schéma de direction, non issu des enregistrements réels. La version de production ne dessinera que les liens établis par les données.</p></div></section>
+      </div>
+      <div class="stack">
+        <section class="surface"><div class="surface-head"><div><div class="surface-title">Activité récente</div><div class="surface-sub">Trois événements · exemple</div></div><button class="btn btn-plain" data-view="journal">Ouvrir →</button></div><div class="surface-body"><div class="timeline" data-timeline><div class="event"><time>02 déc. · 10:42</time><span class="marker"></span><div><strong>Contrôle visuel</strong><p>Colonisation régulière, sans anomalie visible.</p></div></div><div class="event"><time>01 déc. · 16:10</time><span class="marker"></span><div><strong>Mesure</strong><p>24,1 °C · humidité relative 88 %.</p></div></div></div></div></section>
+        <section class="surface"><div class="surface-head"><div class="surface-title">Statut et vigilance</div></div><div class="surface-body"><div class="surface-title">Incubation en cours</div><p class="notice">Comparer les observations aux limites du protocole avant toute décision d'avancement. Aucune alerte scientifique n'est simulée ici.</p><button class="btn btn-plain" data-view="record">Consulter la fiche →</button></div></section>
+      </div>
+    </div>
+    <p class="notice" data-feedback aria-live="polite"></p>
+  </main>
+</div>
+</template>
+
+<script>
+(() => {
+  "use strict";
+  const stage = document.getElementById("stage");
+  const picker = document.querySelector(".proto-picker");
+  const highlight = picker.querySelector(".proto-picker-highlight");
+  const items = [...picker.querySelectorAll(".proto-picker-item")];
+  const templates = ["variant-workbench","variant-notebook","variant-atlas"];
+  const dialog = document.getElementById("observation-dialog");
+  let current = 0;
+  let observations = [];
+  const sampleEvents = [
+    {date:"02 déc. · 10:42",title:"Contrôle visuel",body:"Colonisation régulière, aucune anomalie visible."},
+    {date:"01 déc. · 16:10",title:"Mesure enregistrée",body:"Température 24,1 °C · humidité relative 88 %."},
+    {date:"29 nov. · 09:20",title:"Étape avancée",body:"Inoculation → Incubation."}
+  ];
+  const records = {
+    "MYC-024":{species:"Pleurotus ostreatus",strain:"PO-07",state:"En incubation"},
+    "MYC-021":{species:"Hericium erinaceus",strain:"HE-02",state:"Croissance"},
+    "MYC-018":{species:"Pleurotus pulmonarius",strain:"PP-04",state:"Repos"}
+  };
+  function moveHighlight(){
+    const el=items[current];
+    highlight.style.width=el.offsetWidth+"px";
+    highlight.style.transform="translateX("+el.offsetLeft+"px)";
+  }
+  function feedback(message){
+    stage.querySelectorAll("[data-feedback]").forEach(el=>{el.textContent=message;});
+  }
+  function renderTimeline(){
+    const events=[...observations,...sampleEvents];
+    stage.querySelectorAll("[data-timeline]").forEach(list=>{
+      list.replaceChildren();
+      events.forEach(event=>{
+        const row=document.createElement("div");
+        row.className="event";
+        const time=document.createElement("time");time.textContent=event.date;
+        const marker=document.createElement("span");marker.className="marker";
+        const body=document.createElement("div");
+        const title=document.createElement("strong");title.textContent=event.title;
+        const detail=document.createElement("p");detail.textContent=event.body;
+        body.append(title,detail);row.append(time,marker,body);list.append(row);
+      });
+    });
+  }
+  function setView(view){
+    stage.querySelectorAll("[data-view-panel]").forEach(panel=>{panel.hidden=panel.dataset.viewPanel!==view;});
+    stage.querySelectorAll("[data-view]").forEach(button=>{
+      const active=button.dataset.view===view;
+      if(button.hasAttribute("aria-pressed")) button.setAttribute("aria-pressed",String(active));
+    });
+    feedback(view==="record"?"Affichage de la fiche.":view==="journal"?"Affichage du journal chronologique.":"Affichage du réseau de relations.");
+  }
+  function setCulture(id){
+    const item=records[id];if(!item)return;
+    stage.querySelectorAll("[data-culture]").forEach(button=>button.setAttribute("aria-current",String(button.dataset.culture===id)));
+    stage.querySelectorAll(".page-title").forEach(el=>{if(el.textContent.startsWith("MYC-"))el.textContent=id;});
+    stage.querySelectorAll(".at-species,.wb-sub").forEach(el=>el.textContent=item.species);
+    feedback("Culture sélectionnée : "+id+" · "+item.species+" (données de démonstration).");
+  }
+  function wireStage(){
+    stage.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.view)));
+    stage.querySelectorAll("[data-add-observation]").forEach(button=>button.addEventListener("click",()=>{
+      const date=dialog.querySelector('[name="date"]');
+      if(date&&!date.value){
+        const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());
+        date.value=now.toISOString().slice(0,16);
+      }
+      if(typeof dialog.showModal==="function")dialog.showModal();
+      else feedback("La boîte de dialogue n'est pas prise en charge par ce navigateur.");
+    }));
+    stage.querySelectorAll("[data-culture]").forEach(button=>button.addEventListener("click",()=>setCulture(button.dataset.culture)));
+    stage.querySelectorAll("input[type=search]").forEach(input=>input.addEventListener("input",()=>{
+      const q=input.value.trim().toLocaleLowerCase("fr");
+      stage.querySelectorAll("[data-culture]").forEach(button=>{button.hidden=!button.textContent.toLocaleLowerCase("fr").includes(q);});
+    }));
+  }
+  function mount(index){
+    current=index;
+    items.forEach((item,i)=>{
+      const active=i===index;
+      item.toggleAttribute("data-active",active);
+      if(active)item.setAttribute("aria-current","true");else item.removeAttribute("aria-current");
+    });
+    const template=document.getElementById(templates[index]);
+    if(!template)throw new Error("Prototype variant template missing: "+templates[index]);
+    stage.replaceChildren(template.content.cloneNode(true));
+    wireStage();
+    renderTimeline();
+    moveHighlight();
+    const url=new URL(window.location.href);
+    url.searchParams.set("v",String(index+1));
+    window.history.replaceState(null,"",url);
+  }
+  items.forEach((item,i)=>item.addEventListener("click",()=>mount(i)));
+  window.addEventListener("resize",moveHighlight);
+  document.addEventListener("keydown",event=>{
+    const target=event.target;
+    if(target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)))return;
+    if(event.metaKey||event.ctrlKey||event.altKey)return;
+    const number=Number.parseInt(event.key,10);
+    if(number>=1&&number<=templates.length)mount(number-1);
+    else if(event.key==="ArrowRight")mount((current+1)%templates.length);
+    else if(event.key==="ArrowLeft")mount((current+templates.length-1)%templates.length);
+  });
+  dialog.querySelectorAll("[data-close]").forEach(button=>button.addEventListener("click",()=>dialog.close()));
+  dialog.addEventListener("click",event=>{if(event.target===dialog)dialog.close();});
+  document.getElementById("observation-form").addEventListener("submit",event=>{
+    event.preventDefault();
+    const form=event.currentTarget;
+    if(!(form instanceof HTMLFormElement)||!form.reportValidity())return;
+    const values=new FormData(form);
+    const dateValue=String(values.get("date")||"");
+    const content=String(values.get("content")||"").trim();
+    if(content.length<3||!dateValue)return;
+    const date=new Date(dateValue);
+    if(Number.isNaN(date.getTime()))return;
+    observations.unshift({
+      date:date.toLocaleDateString("fr-FR",{day:"2-digit",month:"short"})+" · "+date.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"}),
+      title:String(values.get("category")||"Observation"),
+      body:content
+    });
+    form.reset();dialog.close();
+    renderTimeline();feedback("Observation ajoutée à la démonstration locale uniquement.");
+  });
+  const requested=Number.parseInt(new URLSearchParams(window.location.search).get("v")||"1",10);
+  mount(requested>=1&&requested<=templates.length?requested-1:0);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>picker.setAttribute("data-ready","")));
+})();
+</script>
+</body>
+</html>
