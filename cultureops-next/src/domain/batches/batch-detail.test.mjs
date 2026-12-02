@@ -56,3 +56,5 @@ test("exposes batch performance and lifecycle events through the shared activity
  assert.equal(result.activity[0].value,"4.2 kg");
  assert.equal(result.activity[1].details.operator,"A");
 });
+
+\ntest("includes experimental-unit observations and measurements in the batch journal",()=>{\n const result=mapBatchDetail({\n  batch:{id:"b1",batch_code:"LOT-1",metadata:{}},\n  observations:[{id:"o1",variable_code:"surface",value_text:"white mycelium",observed_at:"2026-12-03",quality_state:"valid",metadata:{sample:"top"}}],\n  measurements:[{id:"m1",variable_code:"temperature",raw_value:24,raw_unit_code:"degC",normalized_value:24,normalized_unit_code:"degC",measured_at:"2026-12-04",method:"probe",instrument:"T1",quality_state:"valid",metadata:{}}]\n });\n assert.deepEqual(result.activity.map(item=>item.sourceType),["measurement","observation"]);\n assert.equal(result.activity[0].value,"24 degC");\n assert.equal(result.activity[1].value,"white mycelium");\n});\n
