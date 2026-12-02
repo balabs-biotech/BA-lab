@@ -2115,3 +2115,115 @@ mod protocol_tests {
         assert_eq!(register.version(&ProtocolId::parse("PR-01").unwrap(), 2).unwrap().version(), 2);
     }
 }
+
+
+#[cfg(test)]
+mod experiment_tests {
+    use super::*;
+
+    fn setup() -> (CultureRegister, SampleRegister, ProtocolRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-X").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-X").unwrap(), species_id: SpeciesId::parse("SP-X").unwrap(), designation: "PO-X".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-X").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("CUL-X").unwrap(), strain_id: StrainId::parse("ST-X").unwrap(), material_id: MaterialId::parse("MAT-X").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let samples = SampleRegister::new(
+            vec![SampleRecord::new(SampleId::parse("S-X").unwrap(), CultureId::parse("CUL-X").unwrap(), None, 10)],
+            &cultures,
+        ).unwrap();
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-X").unwrap(), 2, "Growth trial",
+            vec![ProtocolStep::new(1, "Inoculate", "Apply inoculum")],
+        ).unwrap();
+        (cultures, samples, ProtocolRegister::new(vec![protocol]).unwrap())
+    }
+
+    fn unit(id: &str, target: ObservationTarget, replicate: u32) -> ExperimentalUnit {
+        ExperimentalUnit::new(ExperimentalUnitId::parse(id).unwrap(), target, replicate)
+    }
+
+    fn experiment(units: Vec<ExperimentalUnit>) -> ExperimentRecord {
+        ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(), "Temperature comparison",
+            ProtocolId::parse("PR-X").unwrap(), 2, 100, Some(200), units,
+        ).unwrap()
+    }
+
+    #[test]
+    fn experiment_requires_nonblank_title() {
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(), "  ", ProtocolId::parse("PR-X").unwrap(),
+            2, 100, None, vec![unit("U-1", ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()), 1)],
+        );
+        assert_eq!(result, Err(DomainError::InvalidExperimentTitle));
+    }
+
+    #[test]
+    fn experiment_rejects_end_before_start() {
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(), "Trial", ProtocolId::parse("PR-X").unwrap(),
+            2, 200, Some(100), vec![unit("U-1", ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()), 1)],
+        );
+        assert_eq!(result, Err(DomainError::InvalidExperimentDateRange));
+    }
+
+    #[test]
+    fn experiment_requires_at_least_one_unit() {
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(), "Trial", ProtocolId::parse("PR-X").unwrap(),
+            2, 100, None, vec![],
+        );
+        assert_eq!(result, Err(DomainError::ExperimentRequiresUnit));
+    }
+
+    #[test]
+    fn experiment_register_requires_exact_protocol_revision() {
+        let (cultures, samples, protocols) = setup();
+        let item = experiment(vec![unit("U-1", ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()), 1)]);
+        let result = ExperimentRegister::new(vec![item], &protocols, &cultures, &samples);
+        assert!(result.is_ok());
+        let missing = ExperimentRecord::new(
+            ExperimentId::parse("EX-02").unwrap(), "Trial", ProtocolId::parse("PR-X").unwrap(),
+            1, 100, None, vec![unit("U-2", ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()), 1)],
+        ).unwrap();
+        assert_eq!(
+            ExperimentRegister::new(vec![missing], &protocols, &cultures, &samples),
+            Err(DomainError::ProtocolVersionNotFound)
+        );
+    }
+
+    #[test]
+    fn experiment_register_rejects_unknown_biological_targets() {
+        let (cultures, samples, protocols) = setup();
+        let item = experiment(vec![unit("U-1", ObservationTarget::Sample(SampleId::parse("S-MISSING").unwrap()), 1)]);
+        assert_eq!(
+            ExperimentRegister::new(vec![item], &protocols, &cultures, &samples),
+            Err(DomainError::ExperimentalUnitTargetNotFound)
+        );
+    }
+
+    #[test]
+    fn experiment_register_rejects_duplicate_replicate_for_same_target() {
+        let (cultures, samples, protocols) = setup();
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap());
+        let item = experiment(vec![unit("U-1", target.clone(), 1), unit("U-2", target, 1)]);
+        assert_eq!(
+            ExperimentRegister::new(vec![item], &protocols, &cultures, &samples),
+            Err(DomainError::DuplicateExperimentalReplicate)
+        );
+    }
+
+    #[test]
+    fn experiment_register_accepts_distinct_replicates_and_indexes() {
+        let (cultures, samples, protocols) = setup();
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap());
+        let item = experiment(vec![unit("U-1", target.clone(), 1), unit("U-2", target, 2)]);
+        let register = ExperimentRegister::new(vec![item], &protocols, &cultures, &samples).unwrap();
+        assert_eq!(register.experiments().len(), 1);
+        assert_eq!(register.experiments()[0].units().len(), 2);
+    }
+}
