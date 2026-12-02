@@ -57,7 +57,7 @@ export function createSupabaseCultureCatalogRepository(supabase) {
       return mapCultureCatalogRows(scopedCultures, materials, cultureTypes);
     },
 
-    async getById({ organizationId, cultureId, isCurrent = () => true } = {}) {
+    async getById({ organizationId, cultureId, domain = "mycology", isCurrent = () => true } = {}) {
       if (!organizationId) throw new Error("Le contexte d'organisation est obligatoire.");
       if (!cultureId) throw new Error("L'identifiant de culture est obligatoire.");
       if (!isCurrent()) return null;
@@ -73,9 +73,9 @@ export function createSupabaseCultureCatalogRepository(supabase) {
         loadOne(supabase, "materials", "id, material_code, material_type, state, generation", organizationId, "id", culture.material_id),
         loadOne(supabase, "culture_types", "code, label", null, "code", culture.culture_type),
         culture.parent_culture_id
-          ? loadOne(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "id", culture.parent_culture_id)
+          ? loadOne(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "id", culture.parent_culture_id, domain)
           : Promise.resolve(null),
-        loadRows(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "parent_culture_id", cultureId, "created_at", isCurrent),
+        loadRows(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "parent_culture_id", cultureId, "created_at", isCurrent, domain),
         loadRows(supabase, "events", "id, event_type, occurred_at, payload", organizationId, "culture_id", cultureId, "occurred_at", isCurrent),
         loadRows(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "culture_id", cultureId, "observed_at", isCurrent),
         loadRows(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason", organizationId, "culture_id", cultureId, "measured_at", isCurrent)
@@ -97,7 +97,7 @@ async function loadOne(supabase, table, columns, organizationId, key, value) {
   return data ?? null;
 }
 
-async function loadRows(supabase, table, columns, organizationId, key, value, sortColumn, isCurrent = () => true) {
+async function loadRows(supabase, table, columns, organizationId, key, value, sortColumn, isCurrent = () => true, domain = null) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     let query = supabase.from(table).select(columns).eq("organization_id", organizationId).eq(key, value);
