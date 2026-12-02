@@ -1007,4 +1007,90 @@ mod tests {
         }
     }
 
+
+    fn sample(id: &str, culture_id: &str, parent_id: Option<&str>, collected_at: i64) -> SampleRecord {
+        SampleRecord::new(
+            SampleId::parse(id).unwrap(),
+            CultureId::parse(culture_id).unwrap(),
+            parent_id.map(|value| SampleId::parse(value).unwrap()),
+            collected_at,
+        )
+    }
+
+    #[test]
+    fn sample_register_accepts_parent_and_child_samples_for_one_culture() {
+        let register = culture_register_for_events();
+        let samples = SampleRegister::new(vec![
+            sample("S-001", "CUL-001", None, 100),
+            sample("S-002", "CUL-001", Some("S-001"), 200),
+        ], &register).unwrap();
+        assert_eq!(samples.samples_for_culture(&CultureId::parse("CUL-001").unwrap()).len(), 2);
+    }
+
+    #[test]
+    fn sample_register_rejects_duplicate_sample_ids() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(vec![
+            sample("S-001", "CUL-001", None, 100),
+            sample("S-001", "CUL-001", None, 200),
+        ], &register);
+        assert_eq!(result, Err(DomainError::DuplicateSampleId));
+    }
+
+    #[test]
+    fn sample_register_rejects_samples_for_unknown_cultures() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(vec![sample("S-001", "CUL-X", None, 100)], &register);
+        assert_eq!(result, Err(DomainError::SampleCultureNotFound {
+            sample: SampleId::parse("S-001").unwrap(),
+            culture: CultureId::parse("CUL-X").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn sample_register_rejects_missing_parent_samples() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(vec![sample("S-002", "CUL-001", Some("S-X"), 200)], &register);
+        assert_eq!(result, Err(DomainError::SampleParentNotFound {
+            sample: SampleId::parse("S-002").unwrap(),
+            parent: SampleId::parse("S-X").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn sample_register_rejects_parent_samples_from_another_culture() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(vec![
+            sample("S-001", "CUL-001", None, 100),
+            sample("S-002", "CUL-002", Some("S-001"), 200),
+        ], &register);
+        assert_eq!(result, Err(DomainError::SampleParentCultureMismatch {
+            sample: SampleId::parse("S-002").unwrap(),
+            parent: SampleId::parse("S-001").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn sample_register_rejects_sample_lineage_cycles() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(vec![
+            sample("S-001", "CUL-001", Some("S-002"), 100),
+            sample("S-002", "CUL-001", Some("S-001"), 200),
+        ], &register);
+        assert_eq!(result, Err(DomainError::SampleLineageCycle));
+    }
+
+    #[test]
+    fn samples_for_culture_are_ordered_by_collection_time_stably() {
+        let register = culture_register_for_events();
+        let samples = SampleRegister::new(vec![
+            sample("S-002", "CUL-001", None, 200),
+            sample("S-001", "CUL-001", None, 100),
+            sample("S-003", "CUL-001", None, 100),
+        ], &register).unwrap();
+        let timeline = samples.samples_for_culture(&CultureId::parse("CUL-001").unwrap());
+        assert_eq!(timeline.iter().map(|item| item.id().as_str()).collect::<Vec<_>>(),
+            vec!["S-001", "S-003", "S-002"]);
+    }
+
 }
