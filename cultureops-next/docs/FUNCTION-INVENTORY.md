@@ -169,3 +169,40 @@ Cet ordre évite de commencer par les parties les plus difficiles à fiabiliser 
 - Créer des fixtures anonymisées représentatives des cas réels.
 - Tester les refus d'accès, les changements d'organisation en plein chargement et les sessions expirées.
 - Effectuer les tests d'écriture uniquement sur le Supabase local ou un environnement non-production.
+
+
+## 10. Bootstrap d'organisation — contrainte vérifiée en production
+
+Inspection du projet Supabase BALabs le 2 décembre 2026 :
+
+- le projet est actif et sain ;
+- la fonction Edge `claim-ba-labs` est active en version 10 avec vérification JWT activée ;
+- elle vérifie l'identité de l'appelant avec `auth.getUser()` ;
+- elle retourne l'organisation `BA-LABS` et le rôle existant si l'utilisateur en est déjà membre ;
+- sinon, son comportement de bootstrap est réservé à un compte administrateur explicitement autorisé dans le code de la fonction.
+
+**Conséquence :** cette fonction n'est pas un mécanisme général d'invitation, d'adhésion ou de création d'organisation pour tous les utilisateurs. Le nouveau frontend la réutilise sans élargir ses droits. Un refus de cette fonction reste un refus d'accès ; l'interface ne doit jamais tenter de contourner ce refus en écrivant directement dans `organization_members`.
+
+Le flux de session mis en place dans CultureOps Next :
+
+1. Supabase Auth émet un état de session ;
+2. l'adaptateur appelle `auth.getUser()` pour une vérification réseau de l'identité ;
+3. le cas d'utilisation appelle `claim-ba-labs` ;
+4. la réponse est validée contre un contrat fermé : rôle connu, organisation `BA-LABS`, identifiant UUID et état unique (`created` ou `already_member`) ;
+5. le contrôleur de session ne publie le contexte que si sa révision est toujours la plus récente ;
+6. déconnexion, arrêt du contrôleur ou nouvelle connexion invalident les résultats asynchrones précédents.
+
+Fichiers de la nouvelle application :
+
+- `src/domain/auth/user.ts`
+- `src/domain/auth/organization.ts`
+- `src/application/ports/authentication.ts`
+- `src/application/auth/establish-organization-context.ts`
+- `src/application/auth/auth-session-controller.ts`
+- `src/infrastructure/supabase/client.ts`
+- `src/infrastructure/supabase/authentication-adapter.ts`
+- `src/app/bootstrap/create-runtime.ts`
+
+Les tests couvrent les réponses mal formées, les rôles inconnus, l'échec de vérification, les refus du bootstrap, la déconnexion pendant un appel en cours et l'arrivée désordonnée de deux connexions. Ils doivent encore être exécutés dans CI ; leur présence dans le dépôt n'est pas une preuve de passage.
+
+**Travail serveur distinct à planifier avant ouverture multi-utilisateur :** définir un vrai workflow d'invitation/adhésion, les rôles autorisés à inviter, la validation côté serveur, l'audit, les tests inter-organisations et les protections contre l'auto-élévation. Ce chantier ne fait pas partie du portage de l'interface et ne doit pas être improvisé dans React.
