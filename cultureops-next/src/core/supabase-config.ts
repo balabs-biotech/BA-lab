@@ -1,5 +1,7 @@
 export interface PublicSupabaseEnvironment {
   VITE_SUPABASE_URL?: string;
+  VITE_SUPABASE_PUBLISHABLE_KEY?: string;
+  /** @deprecated Use VITE_SUPABASE_PUBLISHABLE_KEY instead. */
   VITE_SUPABASE_ANON_KEY?: string;
 }
 
@@ -7,7 +9,7 @@ export type PublicSupabaseConfig =
   | { status: "missing" }
   | { status: "incomplete"; missing: Array<"url" | "key"> }
   | { status: "invalid"; reason: "invalid_url" | "insecure_remote_url" | "url_path_not_allowed" | "privileged_key_not_allowed" | "invalid_public_key" }
-  | { status: "ready"; url: string; anonKey: string };
+  | { status: "ready"; url: string; publishableKey: string };
 
 function isLocalHostname(hostname: string): boolean {
   const host = hostname.toLowerCase();
@@ -43,13 +45,16 @@ export function readPublicSupabaseConfig(
   environment: PublicSupabaseEnvironment,
 ): PublicSupabaseConfig {
   const rawUrl = environment.VITE_SUPABASE_URL?.trim() ?? "";
-  const anonKey = environment.VITE_SUPABASE_ANON_KEY?.trim() ?? "";
+  const publishableKey =
+    environment.VITE_SUPABASE_PUBLISHABLE_KEY?.trim() ??
+    environment.VITE_SUPABASE_ANON_KEY?.trim() ??
+    "";
 
-  if (!rawUrl && !anonKey) return { status: "missing" };
+  if (!rawUrl && !publishableKey) return { status: "missing" };
 
   const missing: Array<"url" | "key"> = [];
   if (!rawUrl) missing.push("url");
-  if (!anonKey) missing.push("key");
+  if (!publishableKey) missing.push("key");
   if (missing.length) return { status: "incomplete", missing };
 
   let parsed: URL;
@@ -67,7 +72,7 @@ export function readPublicSupabaseConfig(
     return { status: "invalid", reason: "url_path_not_allowed" };
   }
 
-  const keyClassification = classifyBrowserKey(anonKey);
+  const keyClassification = classifyBrowserKey(publishableKey);
   if (keyClassification === "privileged") {
     return { status: "invalid", reason: "privileged_key_not_allowed" };
   }
@@ -75,5 +80,5 @@ export function readPublicSupabaseConfig(
     return { status: "invalid", reason: "invalid_public_key" };
   }
 
-  return { status: "ready", url: parsed.origin, anonKey };
+  return { status: "ready", url: parsed.origin, publishableKey };
 }
