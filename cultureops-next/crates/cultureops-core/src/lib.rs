@@ -1889,10 +1889,10 @@ mod evidence_event_link_tests {
 
     #[test]
     fn observation_event_link_accepts_matching_culture_target() {
-        let (_, _, events, observations, _) = setup();
+        let (_, samples, events, observations, _) = setup();
         let links = ObservationEventLinkRegister::new(vec![
             ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E1").unwrap())
-        ], &observations, &events).unwrap();
+        ], &observations, &events, &samples).unwrap();
         assert_eq!(links.links().len(), 1);
     }
 
@@ -1910,7 +1910,7 @@ mod evidence_event_link_tests {
         let (_, _, events, observations, _) = setup();
         let result = ObservationEventLinkRegister::new(vec![
             ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E2").unwrap())
-        ], &observations, &events);
+        ], &observations, &events, &samples);
         assert_eq!(result, Err(DomainError::ObservationEventCultureMismatch {
             observation: ObservationId::parse("OBS-E1").unwrap(),
             event: EventId::parse("EV-E2").unwrap(),
@@ -1919,10 +1919,10 @@ mod evidence_event_link_tests {
 
     #[test]
     fn measurement_event_link_accepts_matching_sample_target() {
-        let (_, _, events, _, measurements) = setup();
+        let (_, samples, events, _, measurements) = setup();
         let links = MeasurementEventLinkRegister::new(vec![
             MeasurementEventLink::new(MeasurementId::parse("ME-E2").unwrap(), EventId::parse("EV-E1").unwrap())
-        ], &measurements, &events).unwrap();
+        ], &measurements, &events, &samples).unwrap();
         assert_eq!(links.links().len(), 1);
     }
 
@@ -1931,7 +1931,7 @@ mod evidence_event_link_tests {
         let (_, _, events, _, measurements) = setup();
         let result = MeasurementEventLinkRegister::new(vec![
             MeasurementEventLink::new(MeasurementId::parse("ME-E1").unwrap(), EventId::parse("EV-E2").unwrap())
-        ], &measurements, &events);
+        ], &measurements, &events, &samples);
         assert_eq!(result, Err(DomainError::MeasurementEventCultureMismatch {
             measurement: MeasurementId::parse("ME-E1").unwrap(),
             event: EventId::parse("EV-E2").unwrap(),
