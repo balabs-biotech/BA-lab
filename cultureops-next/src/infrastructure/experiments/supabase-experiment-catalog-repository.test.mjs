@@ -27,8 +27,8 @@ test("loads schema-confirmed design, project, unit metadata and protocol paramet
     experiments:{data:[{id:"ex-1",project_id:"pr-1",code:"EXP-01",name:"Croissance",design:{factor:"temperature"},created_at:"2026-11-01"}],error:null},
     projects:{data:[{id:"pr-1",code:"PROJ-01",name:"Pleurote"}],error:null},
     experimental_units:{data:[{id:"u-1",experiment_id:"ex-1",unit_code:"U-01",replicate_no:2,treatment_code:"T-A",metadata:{temperature:24},batch_id:"b-1",created_at:"2026-11-02"}],error:null},
-    batches:{data:[{id:"b-1",batch_code:"LOT-01"}],error:null},
-    cultures:{data:[{id:"c-1",code:"PLEU-01",experimental_unit_id:"u-1"}],error:null},
+    batches:{data:[{id:"b-1",batch_code:"LOT-01",protocol_version_id:"pv-1"}],error:null},
+    cultures:{data:[{id:"c-1",code:"PLEU-01",experimental_unit_id:"u-1",protocol_version_id:"pv-2"}],error:null},
     protocols:{data:[{id:"p-1",code:"PROT-01",name:"Préparation",protocol_type:"media",description:"Milieu"}],error:null},
     protocol_versions:{data:[{id:"pv-1",protocol_id:"p-1",version:"1.2",content:"Étapes",parameters:{temperature:24},created_at:"2026-11-03"}],error:null}
   };
@@ -39,12 +39,15 @@ test("loads schema-confirmed design, project, unit metadata and protocol paramet
   assert.deepEqual(experiment.design,{factor:"temperature"});
   assert.deepEqual(experiment.project,{id:"pr-1",code:"PROJ-01",name:"Pleurote"});
   assert.deepEqual(experiment.units[0].metadata,{temperature:24});
+  assert.deepEqual(experiment.units[0].appliedProtocols.map(item=>item.version),["1.2"]);
   assert.deepEqual(protocol.versions[0].parameters,{temperature:24});
   assert.ok(calls.every(query=>query.filters.some(filter=>filter[0]==="eq"&&filter[1]==="organization_id"&&filter[2]==="org-1")));
   assert.ok(calls.some(query=>query.table==="projects"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="id"&&filter[2].includes("pr-1"))));
   assert.ok(calls.find(query=>query.table==="experiments").columns.includes("design"));
   assert.ok(calls.find(query=>query.table==="protocol_versions").columns.includes("parameters"));
   assert.ok(calls.find(query=>query.table==="experimental_units").columns.includes("metadata"));
+  assert.ok(calls.find(query=>query.table==="batches").columns.includes("protocol_version_id"));
+  assert.ok(calls.find(query=>query.table==="cultures").columns.includes("protocol_version_id"));
 });
 
 test("does not query Supabase when the request is stale", async () => {
