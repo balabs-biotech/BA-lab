@@ -39,3 +39,19 @@ Les répertoires seront créés avec leur première implémentation, pas avec de
 ## État
 
 Socle documentaire initial. Aucun écran de production, aucune connexion Supabase et aucun déploiement ne sont déclarés terminés à ce stade.
+
+## Premier écran exécutable
+
+Le premier écran autonome est le catalogue des cultures. Il utilise pour l'instant un adaptateur de démonstration explicitement isolé ; aucune donnée de production n'est lue ou modifiée.
+
+Pour l'ouvrir localement avec Node.js 20 ou supérieur :
+
+```bash
+cd cultureops-next
+npm test
+npx --yes http-server . -p 4173
+```
+
+Puis ouvrir `http://localhost:4173`.
+
+Le filtre de catalogue est une fonction pure testée avec le runner natif `node:test`. Le dépôt ne dépend pas encore d'un framework UI ni d'un SDK réseau dans ce premier incrément : la priorité est de stabiliser les contrats métier avant d'introduire l'adaptateur Supabase. L'interface utilise des modules ES natifs et reste indépendante de l'ancien frontend.
