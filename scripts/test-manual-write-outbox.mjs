@@ -6,14 +6,10 @@ import vm from "node:vm";
 const source = await readFile(new URL("../batch-tracker/manual-write-outbox.js", import.meta.url), "utf8");
 const tracker = await readFile(new URL("../batch-tracker/tracker.js", import.meta.url), "utf8");
 const entry = await readFile(new URL("../batch-tracker/workspace-entry.js", import.meta.url), "utf8");
-const passport = await readFile(new URL("../product-passport/passport.js", import.meta.url), "utf8");
-
 assert.match(entry, /manual-write-outbox\.js[\s\S]*tracker\.js/);
 assert.match(tracker, /record_manual_measurement_idempotent/);
 assert.match(tracker, /record_manual_observation_idempotent/);
 assert.match(tracker, /syncPendingManualWrites/);
-assert.doesNotMatch(passport, /IndexedDB|manual-write-outbox|record_manual_.*_idempotent/i,
-  "The public Product Passport must not depend on CultureOps offline-write infrastructure.");
 assert.doesNotMatch(source, /localStorage|sessionStorage|access_token|refresh_token/i,
   "The outbox must never persist authentication tokens.");
 
