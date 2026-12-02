@@ -1781,3 +1781,99 @@ mod event_sample_link_tests {
         assert_eq!(result, Err(DomainError::DuplicateEventSampleLink));
     }
 }
+
+
+#[cfg(test)]
+mod evidence_event_link_tests {
+    use super::*;
+
+    fn setup() -> (CultureRegister, SampleRegister, EventLog, ObservationRegister, MeasurementRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-E").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-E").unwrap(), species_id: SpeciesId::parse("SP-E").unwrap(), designation: "PO-E".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-E").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![
+                CultureRecord { id: CultureId::parse("CUL-E1").unwrap(), strain_id: StrainId::parse("ST-E").unwrap(), material_id: MaterialId::parse("MAT-E").unwrap(), parent_id: None, generation: 0 },
+                CultureRecord { id: CultureId::parse("CUL-E2").unwrap(), strain_id: StrainId::parse("ST-E").unwrap(), material_id: MaterialId::parse("MAT-E").unwrap(), parent_id: None, generation: 0 },
+            ],
+        ).unwrap();
+        let samples = SampleRegister::new(vec![
+            SampleRecord::new(SampleId::parse("S-E1").unwrap(), CultureId::parse("CUL-E1").unwrap(), None, 10),
+        ], &cultures).unwrap();
+        let events = EventLog::new(vec![
+            CultureEvent::new(EventId::parse("EV-E1").unwrap(), CultureId::parse("CUL-E1").unwrap(), CultureEventKind::SampleCollected, 10, None).unwrap(),
+            CultureEvent::new(EventId::parse("EV-E2").unwrap(), CultureId::parse("CUL-E2").unwrap(), CultureEventKind::NoteRecorded, 20, None).unwrap(),
+        ], &cultures).unwrap();
+        let observations = ObservationRegister::new(vec![
+            ObservationRecord::new(ObservationId::parse("OBS-E1").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-E1").unwrap()), ObservationKind::Morphology, "white growth", 12, None).unwrap(),
+            ObservationRecord::new(ObservationId::parse("OBS-E2").unwrap(), ObservationTarget::Sample(SampleId::parse("S-E1").unwrap()), ObservationKind::Color, "cream", 13, None).unwrap(),
+        ], &cultures, &samples).unwrap();
+        let measurements = MeasurementRegister::new(vec![
+            MeasurementRecord::new(MeasurementId::parse("ME-E1").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-E1").unwrap()), "temperature", 24.0, "Cel", 12, None, None).unwrap(),
+            MeasurementRecord::new(MeasurementId::parse("ME-E2").unwrap(), ObservationTarget::Sample(SampleId::parse("S-E1").unwrap()), "mass", 2.5, "g", 13, None, None).unwrap(),
+        ], &cultures, &samples).unwrap();
+        (cultures, samples, events, observations, measurements)
+    }
+
+    #[test]
+    fn observation_event_link_accepts_matching_culture_target() {
+        let (_, _, events, observations, _) = setup();
+        let links = ObservationEventLinkRegister::new(vec![
+            ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E1").unwrap())
+        ], &observations, &events).unwrap();
+        assert_eq!(links.links().len(), 1);
+    }
+
+    #[test]
+    fn observation_event_link_accepts_matching_sample_target() {
+        let (_, _, events, observations, _) = setup();
+        let links = ObservationEventLinkRegister::new(vec![
+            ObservationEventLink::new(ObservationId::parse("OBS-E2").unwrap(), EventId::parse("EV-E1").unwrap())
+        ], &observations, &events).unwrap();
+        assert_eq!(links.for_event(&EventId::parse("EV-E1").unwrap()).len(), 1);
+    }
+
+    #[test]
+    fn observation_event_link_rejects_cross_culture_event() {
+        let (_, _, events, observations, _) = setup();
+        let result = ObservationEventLinkRegister::new(vec![
+            ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E2").unwrap())
+        ], &observations, &events);
+        assert_eq!(result, Err(DomainError::ObservationEventCultureMismatch {
+            observation: ObservationId::parse("OBS-E1").unwrap(),
+            event: EventId::parse("EV-E2").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn measurement_event_link_accepts_matching_sample_target() {
+        let (_, _, events, _, measurements) = setup();
+        let links = MeasurementEventLinkRegister::new(vec![
+            MeasurementEventLink::new(MeasurementId::parse("ME-E2").unwrap(), EventId::parse("EV-E1").unwrap())
+        ], &measurements, &events).unwrap();
+        assert_eq!(links.links().len(), 1);
+    }
+
+    #[test]
+    fn measurement_event_link_rejects_cross_culture_event() {
+        let (_, _, events, _, measurements) = setup();
+        let result = MeasurementEventLinkRegister::new(vec![
+            MeasurementEventLink::new(MeasurementId::parse("ME-E1").unwrap(), EventId::parse("EV-E2").unwrap())
+        ], &measurements, &events);
+        assert_eq!(result, Err(DomainError::MeasurementEventCultureMismatch {
+            measurement: MeasurementId::parse("ME-E1").unwrap(),
+            event: EventId::parse("EV-E2").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn evidence_event_links_reject_duplicate_pairs() {
+        let (_, _, events, observations, _) = setup();
+        let link = ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E1").unwrap());
+        let result = ObservationEventLinkRegister::new(vec![link.clone(), link], &observations, &events);
+        assert_eq!(result, Err(DomainError::DuplicateEvidenceEventLink));
+    }
+}
