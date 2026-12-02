@@ -79,10 +79,10 @@ test("quality checks must be reviewed by a different operator at database level"
 
 
 test("draft and revoked passports can rotate QR tokens, but published passports cannot", () => {
-  assert.match(qrRecoveryMigration, /v_previous_status NOT IN \\('draft','revoked'\\)/);
-  assert.match(qrRecoveryMigration, /SET qr_token_hash=p_qr_token_hash,[\\s\\S]*?status='draft'/);
+  assert.match(qrRecoveryMigration, /v_previous_status NOT IN \('draft','revoked'\)/);
+  assert.match(qrRecoveryMigration, /SET qr_token_hash=p_qr_token_hash,[\s\S]*?status='draft'/);
   assert.match(qrRecoveryMigration, /FROM PUBLIC, anon, authenticated/);
   assert.match(qrRecoveryMigration, /TO service_role/);
-  assert.match(frontend, /p\\.status === 'draft' \\|\\| p\\.status === 'revoked'/);
+  assert.match(frontend, /p\.status === 'draft' \|\| p\.status === 'revoked'/);
   assert.match(frontend, /Régénérer le QR/);
 });
