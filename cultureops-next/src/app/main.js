@@ -251,8 +251,13 @@ function renderCultureDetail() {
   const activityMarkup = detail.activity.length
     ? detail.activity.map(item => {
         const value = item.value ? `<p class="activity-value">${escapeHtml(item.value)}</p>` : "";
-        const details = item.details && Object.keys(item.details).length
-          ? `<p class="activity-detail">${escapeHtml(Object.entries(item.details).map(([key,val]) => `${key}: ${typeof val === "string" ? val : JSON.stringify(val)}`).join(" · "))}</p>`
+        const detailParts = [];
+        if (item.details?.sampleCode) detailParts.push(`Échantillon : ${item.details.sampleCode}`);
+        if (item.details?.method) detailParts.push(`Méthode : ${item.details.method}`);
+        if (item.details?.instrument) detailParts.push(`Instrument : ${item.details.instrument}`);
+        if (item.quality) detailParts.push(`Qualité : ${item.quality}`);
+        const details = detailParts.length
+          ? `<p class="activity-detail">${escapeHtml(detailParts.join(" · "))}</p>`
           : "";
         return `<article class="activity-item">
           <span class="activity-icon" aria-hidden="true">${activityIcons[item.kind] ?? "•"}</span>
