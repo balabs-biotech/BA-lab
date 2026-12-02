@@ -4,7 +4,7 @@ import { demoCultureRepository } from "../infrastructure/cultures/demo-culture-r
 const root = document.querySelector("#app");
 if (!root) throw new Error("CultureOps Next: application root #app is missing.");
 
-const state = { cultures: [], query: "", status: "all" };
+const state = { cultures: [], query: "", materialState: "all" };
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -15,7 +15,7 @@ function escapeHtml(value) {
 function render() {
   const visible = filterCultures(state.cultures, {
     query: state.query,
-    status: state.status === "all" ? "" : state.status
+    materialState: state.materialState === "all" ? "" : state.materialState
   });
 
   root.innerHTML = `
@@ -57,8 +57,8 @@ function render() {
 
           <div class="summary-grid" aria-label="Résumé du catalogue">
             <article class="summary-card"><span class="summary-label">CULTURES RÉFÉRENCÉES</span><strong>${state.cultures.length.toString().padStart(2,"0")}</strong><span class="summary-note">Dans cet aperçu</span></article>
-            <article class="summary-card"><span class="summary-label">ACTIVES</span><strong>${state.cultures.filter(c => c.status === "active").length.toString().padStart(2,"0")}</strong><span class="summary-note">Disponibles dans le registre</span></article>
-            <article class="summary-card"><span class="summary-label">ARCHIVÉES</span><strong>${state.cultures.filter(c => c.status === "archived").length.toString().padStart(2,"0")}</strong><span class="summary-note">Conservées dans l'historique</span></article>
+            <article class="summary-card"><span class="summary-label">MATÉRIELS ACTIFS</span><strong>${state.cultures.filter(c => c.materialState === "active").length.toString().padStart(2,"0")}</strong><span class="summary-note">Liés aux cultures</span></article>
+            <article class="summary-card"><span class="summary-label">MATÉRIELS ARCHIVÉS</span><strong>${state.cultures.filter(c => c.materialState === "archived").length.toString().padStart(2,"0")}</strong><span class="summary-note">Liés aux cultures</span></article>
           </div>
 
           <section class="catalog-panel" aria-labelledby="catalog-title">
@@ -68,13 +68,13 @@ function render() {
             </div>
             <div class="filters">
               <label class="search-field"><span aria-hidden="true">⌕</span><input id="culture-search" type="search" placeholder="Rechercher un nom ou un code…" value="${escapeHtml(state.query)}" autocomplete="off"></label>
-              <label class="filter-field"><span>ÉTAT</span><select id="culture-status"><option value="all" ${state.status==="all"?"selected":""}>Tous</option><option value="active" ${state.status==="active"?"selected":""}>Actives</option><option value="archived" ${state.status==="archived"?"selected":""}>Archivées</option></select></label>
+              <label class="filter-field"><span>ÉTAT DU MATÉRIEL</span><select id="material-state"><option value="all" ${state.materialState==="all"?"selected":""}>Tous</option><option value="active" ${state.materialState==="active"?"selected":""}>Actif</option><option value="archived" ${state.materialState==="archived"?"selected":""}>Archivé</option><option value="depleted" ${state.materialState==="depleted"?"selected":""}>Épuisé</option><option value="discarded" ${state.materialState==="discarded"?"selected":""}>Écarté</option></select></label>
             </div>
             <div class="table-wrap">
               <table>
-                <thead><tr><th>IDENTIFIANT</th><th>CULTURE / SOUCHE</th><th>TYPE</th><th>ÉTAT</th><th>MISE À JOUR</th></tr></thead>
+                <thead><tr><th>CODE CULTURE</th><th>TYPE DE CULTURE</th><th>MATÉRIEL LIÉ</th><th>ÉTAT DU MATÉRIEL</th><th>CRÉATION</th></tr></thead>
                 <tbody>
-                  ${visible.length ? visible.map(c => `<tr><td class="code-cell">${escapeHtml(c.code)}</td><td class="name-cell">${escapeHtml(c.name)}</td><td>${escapeHtml(c.type)}</td><td><span class="status-pill ${c.status==="active"?"status-active":"status-archived"}">${c.status==="active"?"Active":"Archivée"}</span></td><td class="date-cell">${escapeHtml(c.updatedAt)}</td></tr>`).join("") : '<tr><td colspan="5" class="empty-state">Aucune culture ne correspond à ces filtres.</td></tr>'}
+                  ${visible.length ? visible.map(c => `<tr><td class="code-cell">${escapeHtml(c.code)}</td><td class="name-cell">${escapeHtml(c.cultureTypeLabel)}</td><td>${escapeHtml(c.materialCode)}</td><td><span class="status-pill status-${escapeHtml(c.materialState)}">${escapeHtml(c.materialState)}</span></td><td class="date-cell">${escapeHtml(c.createdAt)}</td></tr>`).join("") : '<tr><td colspan="5" class="empty-state">Aucune culture ne correspond à ces filtres.</td></tr>'}
                 </tbody>
               </table>
             </div>
