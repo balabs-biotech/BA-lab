@@ -408,7 +408,7 @@ function renderBatchDetail() {
       <div class="activity-main">
         <div class="activity-meta"><strong>${escapeHtml(item.label ?? item.code ?? item.kind)}</strong>${item.label && item.label !== item.code ? ` <small>${escapeHtml(item.code)}</small>` : ""}<span>${escapeHtml(formatDate(item.occurredAt))}</span></div>
         <p class="activity-value">${escapeHtml(item.value ?? (item.kind === "event" ? "Événement de lot" : "Enregistrement scientifique"))}</p>
-        <p class="activity-detail">${escapeHtml(item.sourceType)} · Qualité : ${escapeHtml(item.quality ?? "non renseignée")}${item.details.method ? " · Méthode : " + escapeHtml(item.details.method) : ""}${item.details.instrument ? " · Instrument : " + escapeHtml(item.details.instrument) : ""}</p>
+        <p class="activity-detail">${escapeHtml(item.sourceType)} · Qualité : ${escapeHtml(item.quality ?? "non renseignée")}${item.details.method ? " · Méthode : " + escapeHtml(item.details.method) : ""}${item.details.instrument ? " · Instrument : " + escapeHtml(item.details.instrument) : ""}${item.details.sampleCode ? " · Échantillon : " + escapeHtml(item.details.sampleCode) : ""}</p>
       </div>
     </article>`).join("") : '<p class="detail-empty">Aucun événement ni relevé scientifique associé à ce lot.</p>';
   root.innerHTML = `
