@@ -36,7 +36,7 @@ Published contract resources:
 The copyable JSON template is a starting shape, not a substitute for the published JSON Schemas or server validation. The bridge does not automatically integrate an LLM API; the user transfers the prompt and JSON explicitly.
 
 ## Notion sync and validation
-Supabase remains the operational source of truth. Validate sync and biological lineage with a non-production organization and Notion database. Static CI does not constitute production or mobile-browser validation.
+Supabase remains the operational source of truth. Culture creation and workspace initialization do not wait for Notion. The durable pending/error state on the Supabase culture record is reconciled in the background after the workspace is ready; the manual retry control remains available. This browser-triggered worker is a first decoupling step, not yet a scheduled server-side queue processor. Validate sync and biological lineage with a non-production organization and Notion database. Static CI does not constitute production or mobile-browser validation.
 
 ## Batch workflows
 Batch creation selects a workflow by batch category: generic biological culture, Trichoderma preparation, Pleurotus grain spawn, harvested mushroom product, biostimulant/biofertilizer, or final formulation. Each workflow retains quality control and release stages. Existing batches render the stages actually stored for that batch, ordered by their saved sequence number. The legacy universal sequence is only a display fallback when a batch has no stage rows.
