@@ -23,6 +23,9 @@ test("admin Edge Function verifies the Supabase user and resolves roles server-s
   assert.match(frontend, /value=\{batch\.organization_id \+ ':' \+ batch\.id\}/);
   assert.match(frontend, /const lotFields = \{[\s\S]*internal_notes: lot\.internal_notes/);
   assert.doesNotMatch(frontend.slice(frontend.indexOf("const createLot"), frontend.indexOf("const createQr")), /\.\.\.lot\b/);
+  assert.match(frontend, /sourceBatchForLot/);
+  assert.match(frontend, /Traçabilité QR activée/);
+  assert.match(frontend, /Lien interne uniquement/);
   assert.match(config, /\[functions\.passport-admin\]\s*\nverify_jwt\s*=\s*true/);
 });
 

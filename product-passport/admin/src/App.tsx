@@ -416,6 +416,13 @@ export default function App() {
     data?.products.find(p => p.id === id)?.name_fr || '—';
   const lotName = (id: string) =>
     data?.lots.find(l => l.id === id)?.lot_code || '—';
+  const sourceBatchForLot = (item: Lot) =>
+    item.source_organization_id && item.source_batch_id
+      ? data?.source_batches.find(batch =>
+          batch.organization_id === item.source_organization_id &&
+          batch.id === item.source_batch_id
+        )
+      : undefined;
   const canOperate = roles.some(r => ['principal_admin', 'administrator', 'operator'].includes(r));
   const canQuality = roles.some(r => ['principal_admin', 'administrator', 'quality'].includes(r));
   const canReview = roles.some(r => ['principal_admin', 'administrator', 'quality', 'approver'].includes(r));
@@ -821,11 +828,12 @@ export default function App() {
   const filteredProducts = (data?.products || []).filter(p =>
     (p.code + ' ' + p.name_fr).toLowerCase().includes(search.toLowerCase())
   );
-  const filteredLots = (data?.lots || []).filter(l =>
-    (l.lot_code + ' ' + productName(l.product_id))
+  const filteredLots = (data?.lots || []).filter(l => {
+    const sourceBatch = sourceBatchForLot(l);
+    return (l.lot_code + ' ' + productName(l.product_id) + ' ' + (sourceBatch?.batch_code || ''))
       .toLowerCase()
-      .includes(search.toLowerCase())
-  );
+      .includes(search.toLowerCase());
+  });
   const createProduct = (event: FormEvent) => {
     event.preventDefault();
     void act(async () => {
@@ -1288,6 +1296,7 @@ export default function App() {
                     <tr>
                       <th>Lot</th>
                       <th>Produit</th>
+                      <th>Lot CultureOps</th>
                       <th>Fabrication</th>
                       <th>Expiration</th>
                       <th>Statut</th>
@@ -1299,6 +1308,16 @@ export default function App() {
                       <tr key={l.id}>
                         <td>{l.lot_code}</td>
                         <td>{productName(l.product_id)}</td>
+                        <td>
+                          {l.source_batch_id ? (
+                            <span>
+                              {sourceBatchForLot(l)?.batch_code || 'Source liée'}
+                              <small className="table-subline">
+                                {l.publish_source_traceability ? 'Traçabilité QR activée' : 'Lien interne uniquement'}
+                              </small>
+                            </span>
+                          ) : '—'}
+                        </td>
                         <td>{date(l.manufactured_on)}</td>
                         <td>{date(l.expires_on)}</td>
                         <td>
