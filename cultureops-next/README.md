@@ -38,11 +38,11 @@ Les répertoires seront créés avec leur première implémentation, pas avec de
 
 ## État actuel
 
-Le catalogue de cultures est raccordé en lecture seule au projet Supabase existant. L'accès passe par l'authentification Supabase et la fonction Edge `claim-ba-labs`, puis par un adaptateur qui filtre l'organisation et laisse RLS appliquer les permissions. Aucune mutation de données métier n'est exposée.
+Le catalogue de cultures et la fiche détaillée sont raccordés en lecture seule au projet Supabase existant. L'accès passe par l'authentification Supabase et la fonction Edge `claim-ba-labs`, puis par des cas d'utilisation et adaptateurs qui filtrent l'organisation et laissent RLS appliquer les permissions. La fiche présente les informations du matériel, la filiation parent/enfants et l'historique issu des événements, observations et mesures. Aucune mutation de données métier n'est exposée.
 
 ## Premier écran exécutable
 
-Le premier écran autonome est le catalogue des cultures. Il utilise l'adaptateur Supabase réel en lecture seule. L'écran de connexion et la récupération du contexte BA-LABS réutilisent l'authentification existante. Aucun secret de service n'est présent côté navigateur.
+Le premier parcours autonome comprend le catalogue des cultures et l'ouverture d'une fiche détaillée. Il utilise l'adaptateur Supabase réel en lecture seule. L'écran de connexion et la récupération du contexte BA-LABS réutilisent l'authentification existante. Aucun secret de service n'est présent côté navigateur.
 
 Pour l'ouvrir localement avec Node.js 20 ou supérieur :
 
