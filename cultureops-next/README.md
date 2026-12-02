@@ -23,6 +23,10 @@ cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 ```
 
+## Architecture decisions
+
+See [architecture decisions](docs/architecture-decisions.md) for the Rust-first boundary, execution-runtime decision, Supabase/local storage responsibilities, and planned domain modules.
+
 ## Initial domain slice
 
 The first slice formalizes biological culture lineage: stable identifiers,
