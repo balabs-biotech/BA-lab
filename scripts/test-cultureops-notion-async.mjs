@@ -33,7 +33,7 @@ if (!engine.includes("let syncRequested = false;") ||
   throw new Error("A sync request arriving during an active pass or tenant switch could be lost");
 }
 const biologicalStart = engine.indexOf("async function saveBiologicalOperation(");
-const biologicalEnd = engine.indexOf("\\nlet cultureDetailRequestId", biologicalStart);
+const biologicalEnd = engine.indexOf("\nlet cultureDetailRequestId", biologicalStart);
 if (biologicalStart < 0 || biologicalEnd <= biologicalStart) throw new Error("Could not isolate biological operation save");
 const biologicalSave = engine.slice(biologicalStart, biologicalEnd);
 if (biologicalSave.includes("await supabaseClient.functions.invoke('sync-culture-to-notion'")) {
