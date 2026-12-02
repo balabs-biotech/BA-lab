@@ -8,6 +8,7 @@ const publicFn = await read("../functions/public-passport/index.ts");
 const frontend = await read("../../product-passport/admin/src/App.tsx");
 const publicPage = await read("../../product-passport/passport.js");
 const config = await read("../config.toml");
+const workflow = await read("../migrations/20261123120000_product_passport_workflow_rpcs.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -64,4 +65,9 @@ test("new lots can only be created for active product references", () => {
     assert.match(sql, /product_not_active_or_not_found/);
     assert.match(frontend, /products\.filter\(p => p\.lifecycle_status === 'active'\)/);
   });
+});
+
+
+test("quality checks must be reviewed by a different operator at database level", () => {
+  assert.match(workflow, /checked_by\\s*<>\\s*p_actor_id/);
 });
