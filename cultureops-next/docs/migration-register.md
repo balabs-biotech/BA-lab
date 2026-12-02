@@ -269,3 +269,12 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Les codes de variables, valeurs brutes, unités brutes, valeurs normalisées, unités normalisées, méthode, instrument et état qualité sont conservés lorsqu'ils existent.
 - Toutes les lectures restent filtrées par `organization_id`, sans mutation ni changement de schéma.
 - Tests ajoutés en premier pour le mapping chronologique, la déduplication et le chargement organisationnel. Exécution locale non disponible ; CI à confirmer.
+
+
+## Passe 20 — réparation du chargement réel du journal
+
+- Correction du dépôt Supabase : les événements, observations et mesures sont désormais effectivement lus avant leur projection, au lieu d'être omis du chargement.
+- Les lectures couvrent les rattachements aux unités expérimentales et aux cultures, ainsi que les liens par `event_id` ; les doublons sont fusionnés par identifiant.
+- Les requêtes restent limitées à l'organisation et vérifient l'annulation de requête entre les lots de lectures.
+- Mise à jour du contrat de test du domaine (journal vide explicite) et renforcement du test repository pour vérifier les filtres de rattachement réellement utilisés.
+- Aucun schéma modifié et aucune donnée métier écrite. Exécution des tests et CI à confirmer.
