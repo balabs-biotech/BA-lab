@@ -145,3 +145,14 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Le test du dépôt vérifie la présence des événements et le filtre par organisation ; le test du domaine couvre déjà leur ordre et leur provenance dans le journal commun.
 - Schéma inchangé, aucune écriture métier, aucune modification du tracker historique.
 - Tests écrits : 58 ; exécution CI du dernier état et vérification navigateur authentifiée encore nécessaires.
+
+
+## Passe 9 — mesures expérimentales rattachées aux lots
+
+- Le schéma confirme que `observations` et `measurements` ne portent pas de `batch_id` direct : le rattachement passe par `experimental_units.batch_id` et/ou par `events.batch_id` via `event_id`.
+- Le dépôt des lots charge désormais les unités expérimentales du lot, puis les observations et mesures associées à ces unités et aux événements du lot.
+- Les lectures restent filtrées par `organization_id` et par les identifiants de relation issus du lot courant ; elles respectent les politiques SELECT RLS existantes.
+- Les enregistrements récupérés par plusieurs chemins sont dédupliqués par identifiant source, sans fusionner les types de données.
+- La projection métier de la fiche lot inclut maintenant les observations textuelles et mesures instrumentées dans le journal commun, en plus des événements et performances.
+- Tests ajoutés pour la projection et les filtres relationnels du dépôt. Total estimé : 59 tests écrits ; exécution CI du dernier SHA encore en attente.
+- Aucune modification SQL, aucune écriture métier, aucun changement de l'application historique.
