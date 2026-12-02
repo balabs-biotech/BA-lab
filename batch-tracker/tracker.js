@@ -1963,6 +1963,11 @@ async function syncPendingCultures() {
 }
 
 
+window.addEventListener("online", () => {
+  if (organizationId) void syncPendingCultures();
+});
+
+
 async function createCulture() {
   const operationRevision = authStateRevision;
   const operationOrganizationId = organizationId;

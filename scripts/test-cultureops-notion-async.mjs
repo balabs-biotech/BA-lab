@@ -47,6 +47,9 @@ if (!engine.includes('notionSyncText("loading")') ||
     !engine.includes('childrenPending:')) {
   throw new Error("Localized Notion sync status messages are missing");
 }
+if (!engine.includes('window.addEventListener("online", () => {\\n  if (organizationId) void syncPendingCultures();')) {
+  throw new Error("Notion pending records are not retried when the browser reconnects");
+}
 const notionInvokeCalls = engine.match(/functions\.invoke\(\s*["']sync-culture-to-notion["']/g) || [];
 if (notionInvokeCalls.length !== 1) {
   throw new Error("Only the background queue worker may invoke sync-culture-to-notion");
