@@ -82,4 +82,7 @@ test("loads unit-linked events, observations and measurements within organizatio
   for (const table of ["events","observations","measurements"]) {
     assert.ok(calls.some(query=>query.table===table&&query.filters.some(filter=>filter[0]==="eq"&&filter[1]==="organization_id"&&filter[2]==="org-1")));
   }
+  assert.ok(calls.some(query=>query.table==="events"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="experimental_unit_id")));
+  assert.ok(calls.some(query=>query.table==="observations"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="experimental_unit_id")));
+  assert.ok(calls.some(query=>query.table==="measurements"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="experimental_unit_id")));
 });
