@@ -1,11 +1,12 @@
 /**
  * Explicit demo adapter for interface work.
- * Replace with the Supabase adapter only after schema and RLS contracts are verified.
+ * The shape mirrors the verified culture/material relationship without reading
+ * or changing production records.
  */
 const demoCultures = [
-  { id: "demo-001", code: "PLEU-001", name: "Pleurotus ostreatus", status: "active", type: "Culture liquide", updatedAt: "2026-11-28" },
-  { id: "demo-002", code: "GAN-002", name: "Ganoderma lucidum", status: "archived", type: "Souche mère", updatedAt: "2026-11-21" },
-  { id: "demo-003", code: "TRI-003", name: "Trichoderma harzianum", status: "active", type: "Culture sur gélose", updatedAt: "2026-11-30" }
+  { id: "demo-001", code: "PLEU-001", cultureTypeCode: "broth", cultureTypeLabel: "Broth", materialCode: "LC-001", materialState: "active", generation: 2, createdAt: "2026-11-28" },
+  { id: "demo-002", code: "GAN-002", cultureTypeCode: "agar", cultureTypeLabel: "Agar", materialCode: "AG-002", materialState: "archived", generation: 1, createdAt: "2026-11-21" },
+  { id: "demo-003", code: "PLEU-003", cultureTypeCode: "grain_spawn", cultureTypeLabel: "Grain spawn", materialCode: "GS-003", materialState: "depleted", generation: 3, createdAt: "2026-11-30" }
 ];
 
 export const demoCultureRepository = {
