@@ -234,7 +234,7 @@ declare v_lot_id uuid;
 begin
   if p_actor_id is null then raise exception 'actor_id_required' using errcode = '22023'; end if;
   update public.quality_checks set reviewed_by=p_actor_id,reviewed_at=pg_catalog.now()
-  where id=p_check_id and reviewed_by is null returning lot_id into v_lot_id;
+  where id=p_check_id and reviewed_by is null and checked_by <> p_actor_id returning lot_id into v_lot_id;
   if v_lot_id is null then raise exception 'quality_check_not_found_or_already_reviewed' using errcode = 'P0002'; end if;
   insert into public.lot_events(lot_id,event_type,actor_id,details)
   values (v_lot_id,'note',p_actor_id,pg_catalog.jsonb_build_object('event','quality_check_reviewed','check_id',p_check_id));
