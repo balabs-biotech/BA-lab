@@ -125,7 +125,10 @@ export function createSupabaseBatchRepository(supabase) {
         substrateProfile: profiles[0] ?? null,
         substrateComponents,
         performanceObservations,
-        events
+        events,
+        experimentalUnits,
+        observations,
+        measurements
       };
     }
   };
