@@ -178,7 +178,7 @@ begin
   if not exists(select 1 from public.passports where id=v_passport_id and status='draft' and qr_token_hash=repeat('e',64) and current_version=1) then
     raise exception 'Revoked passport QR rotation did not reset to a new draft token';
   end if;
-end $;
+end $$;
 
 -- CultureOps batch linkage is tenant-scoped and public biological details are opt-in.
 do $$
