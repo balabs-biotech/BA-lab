@@ -7,11 +7,11 @@ export function createGetCultureDetail(cultureRepository) {
   }
 
   return {
-    async execute({ organizationId, cultureId, isCurrent = () => true } = {}) {
+    async execute({ organizationId, cultureId, domain = "mycology", isCurrent = () => true } = {}) {
       if (!organizationId) throw new Error("Le contexte d'organisation est obligatoire.");
       if (!cultureId) throw new Error("L'identifiant de culture est obligatoire.");
       if (!isCurrent()) return null;
-      return cultureRepository.getById({ organizationId, cultureId, isCurrent });
+      return cultureRepository.getById({ organizationId, cultureId, domain, isCurrent });
     }
   };
 }
