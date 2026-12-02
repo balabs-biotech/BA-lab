@@ -10,6 +10,7 @@ function createClient(fixtures, calls = []) {
         select(columns) { this.columns = columns; return this; },
         eq(column, value) { this.filters.push(["eq", column, value]); return this; },
         in(column, values) { this.filters.push(["in", column, values]); return this; },
+        or(expression) { this.filters.push(["or", expression]); return this; },
         order(column, options) { this.orders ??= []; this.orders.push([column, options]); return this; },
         range(from, to) { this.rangeValue = [from, to]; return this; },
         then(resolve, reject) {
@@ -50,6 +51,9 @@ test("loads only the requested organization's cultures and joins material and ty
   }]);
   assert.ok(calls.filter(call => ["cultures", "materials"].includes(call.table))
     .every(call => call.filters.some(filter => filter[0] === "eq" && filter[1] === "organization_id" && filter[2] === "org-1")));
+  assert.ok(calls.find(call => call.table === "cultures").filters.some(filter =>
+    filter[0] === "or" && filter[1].includes("metadata->>domain.eq.mycology")
+  ));
 });
 
 test("treats legacy cultures without a domain as mycology only", async () => {
