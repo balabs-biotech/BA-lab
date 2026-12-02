@@ -113,7 +113,7 @@ Deno.serve(async (req: Request) => {
       const canReadIncidentAnalysis = hasRole("principal_admin", "administrator", "quality", "approver");
       const visibleIncidents = canReadIncidentAnalysis
         ? incidents
-        : incidents.map(({ root_cause: _rootCause, corrective_actions: _correctiveActions, ...incident }: Record<string, unknown>) => ({
+        : incidents.map((incident: Record<string, unknown>) => ({
             ...incident,
             root_cause: null,
             corrective_actions: null,
