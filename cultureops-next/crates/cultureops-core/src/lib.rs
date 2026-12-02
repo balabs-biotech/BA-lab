@@ -62,6 +62,167 @@ macro_rules! string_id {
 string_id!(SpeciesId);
 string_id!(StrainId);
 
+string_id!(MaterialId);
+
+/// Broad functional class of a material used to create or maintain a culture.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MaterialCategory {
+    CultureMedium,
+    Substrate,
+    Spawn,
+    Tissue,
+    Reagent,
+    Other,
+}
+
+/// A named material definition; lot-level stock tracking is a separate domain.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Material {
+    pub id: MaterialId,
+    pub name: String,
+    pub category: MaterialCategory,
+}
+
+/// A culture instance carries biological identity and an explicit parent link.
+/// A root culture has generation 0; each transfer-derived child increments it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CultureRecord {
+    pub id: CultureId,
+    pub strain_id: StrainId,
+    pub material_id: MaterialId,
+    pub parent_id: Option<CultureId>,
+    pub generation: u32,
+}
+
+/// Validated catalogue plus culture instances, with stable input ordering.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CultureRegister {
+    catalog: BiologicalCatalog,
+    materials: Vec<Material>,
+    cultures: Vec<CultureRecord>,
+    material_positions: HashMap<MaterialId, usize>,
+    culture_positions: HashMap<CultureId, usize>,
+}
+
+impl CultureRegister {
+    pub fn new(
+        catalog: BiologicalCatalog,
+        materials: Vec<Material>,
+        cultures: Vec<CultureRecord>,
+    ) -> Result<Self, DomainError> {
+        let mut material_positions = HashMap::with_capacity(materials.len());
+        for (position, material) in materials.iter().enumerate() {
+            if material.name.trim().is_empty() {
+                return Err(DomainError::InvalidMaterialName);
+            }
+            if material_positions.insert(material.id.clone(), position).is_some() {
+                return Err(DomainError::DuplicateMaterialId);
+            }
+        }
+
+        let mut culture_positions = HashMap::with_capacity(cultures.len());
+        for (position, culture) in cultures.iter().enumerate() {
+            if culture_positions.insert(culture.id.clone(), position).is_some() {
+                return Err(DomainError::DuplicateCultureId);
+            }
+        }
+
+        for culture in &cultures {
+            if catalog.strain(&culture.strain_id).is_err() {
+                return Err(DomainError::StrainNotFoundForCulture {
+                    culture: culture.id.clone(),
+                    strain: culture.strain_id.clone(),
+                });
+            }
+            if !material_positions.contains_key(&culture.material_id) {
+                return Err(DomainError::MaterialNotFoundForCulture {
+                    culture: culture.id.clone(),
+                    material: culture.material_id.clone(),
+                });
+            }
+            match culture.parent_id.as_ref() {
+                None if culture.generation != 0 => {
+                    return Err(DomainError::InvalidRootGeneration {
+                        culture: culture.id.clone(),
+                    });
+                }
+                Some(parent_id) => {
+                    let parent_position = culture_positions
+                        .get(parent_id)
+                        .ok_or_else(|| DomainError::MissingParent {
+                            child: culture.id.clone(),
+                            parent: parent_id.clone(),
+                        })?;
+                    let parent = &cultures[*parent_position];
+                    if parent.strain_id != culture.strain_id {
+                        return Err(DomainError::ParentStrainMismatch {
+                            child: culture.id.clone(),
+                            parent: parent.id.clone(),
+                        });
+                    }
+                    let expected = parent.generation.checked_add(1).ok_or(
+                        DomainError::GenerationOverflow {
+                            parent: parent.id.clone(),
+                        },
+                    )?;
+                    if culture.generation != expected {
+                        return Err(DomainError::InvalidChildGeneration {
+                            child: culture.id.clone(),
+                            expected,
+                            actual: culture.generation,
+                        });
+                    }
+                }
+                None => {}
+            }
+        }
+
+        let lineage = cultures
+            .iter()
+            .map(|culture| Culture {
+                id: culture.id.clone(),
+                parent_id: culture.parent_id.clone(),
+                generation: Some(culture.generation),
+            })
+            .collect::<Vec<_>>();
+        Lineage::try_from(lineage)?;
+
+        Ok(Self {
+            catalog,
+            materials,
+            cultures,
+            material_positions,
+            culture_positions,
+        })
+    }
+
+    pub fn catalog(&self) -> &BiologicalCatalog {
+        &self.catalog
+    }
+
+    pub fn materials(&self) -> &[Material] {
+        &self.materials
+    }
+
+    pub fn cultures(&self) -> &[CultureRecord] {
+        &self.cultures
+    }
+
+    pub fn material(&self, id: &MaterialId) -> Result<&Material, DomainError> {
+        self.material_positions
+            .get(id)
+            .map(|position| &self.materials[*position])
+            .ok_or(DomainError::MaterialNotFound)
+    }
+
+    pub fn culture(&self, id: &CultureId) -> Result<&CultureRecord, DomainError> {
+        self.culture_positions
+            .get(id)
+            .map(|position| &self.cultures[*position])
+            .ok_or(DomainError::CultureNotFound)
+    }
+}
+
 /// Taxonomic identity used by the biological material catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Species {
@@ -194,6 +355,15 @@ impl fmt::Display for DomainError {
             }
             Self::SpeciesNotFoundForLookup => write!(formatter, "species was not found in this catalog"),
             Self::StrainNotFound => write!(formatter, "strain was not found in this catalog"),
+            Self::DuplicateMaterialId => write!(formatter, "material identifiers must be unique"),
+            Self::InvalidMaterialName => write!(formatter, "material name must not be blank"),
+            Self::MaterialNotFound => write!(formatter, "material was not found in this register"),
+            Self::StrainNotFoundForCulture { culture, strain } => write!(formatter, "strain {strain} referenced by culture {culture} does not exist"),
+            Self::MaterialNotFoundForCulture { culture, material } => write!(formatter, "material {material} referenced by culture {culture} does not exist"),
+            Self::InvalidRootGeneration { culture } => write!(formatter, "root culture {culture} must have generation 0"),
+            Self::InvalidChildGeneration { child, expected, actual } => write!(formatter, "culture {child} must have generation {expected}, not {actual}"),
+            Self::ParentStrainMismatch { child, parent } => write!(formatter, "culture {child} must inherit the strain of parent {parent}"),
+            Self::GenerationOverflow { parent } => write!(formatter, "generation counter overflow after parent {parent}"),
         }
     }
 }
