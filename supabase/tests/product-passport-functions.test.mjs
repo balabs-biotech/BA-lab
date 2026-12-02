@@ -69,7 +69,7 @@ test("new lots can only be created for active product references", () => {
 
 
 test("both lot RPC signatures reject inactive products", () => {
-  assert.match(workflow, /create_lot_with_audit\\(p_product_id uuid,[\\s\\S]*?product_not_active_or_not_found/);
+  assert.match(workflow, /create_lot_with_audit\(p_product_id uuid,[\s\S]*?product_not_active_or_not_found/);
 });
 
 test("quality checks must be reviewed by a different operator at database level", () => {
