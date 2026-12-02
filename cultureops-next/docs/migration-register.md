@@ -259,3 +259,13 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Ajout d'un test de non-régression pour le cas sans usage. Le test existant vérifie déjà les usages liés aux lots et cultures.
 - Aucun changement de schéma, aucune écriture Supabase et aucune modification de l'application historique.
 - Exécution locale non disponible dans cet environnement ; CI du nouveau commit à vérifier avant de qualifier les tests de réussis.
+
+
+## Passe 19 — journal scientifique des unités expérimentales
+
+- Le registre expérimental charge les événements liés directement à `experimental_units.experimental_unit_id`.
+- Les observations et mesures sont chargées par rattachement direct à l'unité et par rattachement à l'`event_id` des événements de cette unité ; les doublons sont éliminés par identifiant source.
+- Chaque unité reçoit une projection chronologique unifiée : événements, observations textuelles et mesures instrumentées.
+- Les codes de variables, valeurs brutes, unités brutes, valeurs normalisées, unités normalisées, méthode, instrument et état qualité sont conservés lorsqu'ils existent.
+- Toutes les lectures restent filtrées par `organization_id`, sans mutation ni changement de schéma.
+- Tests ajoutés en premier pour le mapping chronologique, la déduplication et le chargement organisationnel. Exécution locale non disponible ; CI à confirmer.
