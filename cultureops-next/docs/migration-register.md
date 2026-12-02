@@ -5,7 +5,7 @@ Ce registre distingue les fonctionnalités confirmées dans l'application actuel
 | Domaine | Existant identifié | Action dans Next | État |
 |---|---|---|---|
 | Authentification / organisation | Bootstrap et contrôle d'accès dans `batch-tracker/tracker.js` | Isoler session, organisation active et permissions derrière des ports | À extraire |
-| Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue puis fiche culture, lecture seule d'abord | À extraire |
+| Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue puis fiche culture, lecture seule d'abord | Contrat de données vérifié ; filtre pur testé ; adaptateur Supabase restant à faire |
 | Matériaux | Table `materials` et règles d'accès RLS | Catalogue réutilisable, sans dupliquer les données | À extraire |
 | Lots / étapes | Tables `batches`, `batch_stages`, contrôles QC | Cas d'utilisation et historique d'étapes testés | À extraire |
 | Expériences | Tables `experiments`, `experimental_units` | Modèles et relations à cartographier | À examiner |
@@ -40,3 +40,13 @@ Catalogue des cultures en lecture seule :
 ## Progression
 
 La progression globale sera recalculée à partir de phases pondérées et de livrables vérifiables. Les documents de cadrage ne comptent pas comme fonctionnalités livrées.
+
+
+## Première passe réalisée — 2 décembre 2026
+
+- Le shell indépendant est exécutable comme page statique et utilise des modules ES natifs.
+- Le catalogue de démonstration présente code culture, type, matériel lié et état du matériel ; il ne prétend pas lire les données réelles.
+- Six tests du filtre de catalogue couvrent recherche, états, combinaison des filtres, absence de mutation et entrées vides.
+- Le schéma réel a été inspecté en lecture seule : `cultures` ne contient ni `name` ni `status`; l'état appartient au matériel lié.
+- Les politiques SELECT de `cultures` et `materials` appliquent `private.is_org_member(organization_id)`.
+- CI dédiée ajoutée ; le job a réussi sur le commit de correction du workflow, puis les derniers changements sont en attente de leur nouvelle exécution.
