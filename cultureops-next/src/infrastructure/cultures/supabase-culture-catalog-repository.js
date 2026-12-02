@@ -75,10 +75,10 @@ export function createSupabaseCultureCatalogRepository(supabase) {
         culture.parent_culture_id
           ? loadOne(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "id", culture.parent_culture_id)
           : Promise.resolve(null),
-        loadRows(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "parent_culture_id", cultureId, "created_at"),
-        loadRows(supabase, "events", "id, event_type, occurred_at, payload", organizationId, "culture_id", cultureId, "occurred_at"),
-        loadRows(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "culture_id", cultureId, "observed_at"),
-        loadRows(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason", organizationId, "culture_id", cultureId, "measured_at")
+        loadRows(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "parent_culture_id", cultureId, "created_at", isCurrent),
+        loadRows(supabase, "events", "id, event_type, occurred_at, payload", organizationId, "culture_id", cultureId, "occurred_at", isCurrent),
+        loadRows(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "culture_id", cultureId, "observed_at", isCurrent),
+        loadRows(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason", organizationId, "culture_id", cultureId, "measured_at", isCurrent)
       ]);
       if (!isCurrent()) return null;
 
@@ -97,7 +97,7 @@ async function loadOne(supabase, table, columns, organizationId, key, value) {
   return data ?? null;
 }
 
-async function loadRows(supabase, table, columns, organizationId, key, value, sortColumn) {
+async function loadRows(supabase, table, columns, organizationId, key, value, sortColumn, isCurrent = () => true) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
     let query = supabase.from(table).select(columns).eq("organization_id", organizationId).eq(key, value);
