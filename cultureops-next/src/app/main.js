@@ -430,6 +430,9 @@ async function reconcileSession(session) {
   state.session = session;
   state.organization = null;
   state.cultures = [];
+  state.batches = [];
+  state.batchQuery = "";
+  state.batchStatus = "all";
   state.cultureDetail = null;
   detailRevision++;
   state.query = "";
