@@ -350,13 +350,19 @@ function renderCultureDetail() {
 
 
 
+function renderUnitLink(unit) {
+  if (unit.batch) return `<button class="registry-link registry-batch-open" type="button" data-batch-id="${escapeHtml(unit.batch.id)}">Lot ${escapeHtml(unit.batch.code)} ↗</button>`;
+  if (unit.culture) return `<button class="registry-link registry-culture-open" type="button" data-culture-id="${escapeHtml(unit.culture.id)}">Culture ${escapeHtml(unit.culture.code)} ↗</button>`;
+  return "<span>Sans rattachement lot/culture</span>";
+}
+
 function renderExperimentCatalog() {
   const visible = filterExperimentCatalog(state.experimentCatalog, {kind:state.experimentKind,query:state.experimentQuery});
   const experiments = visible.filter(row=>row.kind==="experiment");
   const protocols = visible.filter(row=>row.kind==="protocol");
   const cards = rows => rows.length ? rows.map(row => row.kind==="experiment" ? `
     <article class="registry-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.unitCount} unité(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">Créée le ${escapeHtml(formatDate(row.createdAt))}</p>
-    ${row.units.length ? `<div class="registry-units">${row.units.map(unit=>`<div class="registry-unit"><strong>${escapeHtml(unit.code)}</strong><span>${unit.replicate==null?"Répétition —":"Répétition "+escapeHtml(unit.replicate)}</span><span>${escapeHtml(unit.treatment??"Traitement —")}</span><span>${escapeHtml(unit.batch?.code??unit.culture?.code??"Sans rattachement lot/culture")}</span></div>`).join("")}</div>` : '<p class="detail-empty">Aucune unité expérimentale.</p>'}</article>` : `
+    ${row.units.length ? `<div class="registry-units">${row.units.map(unit=>`<div class="registry-unit"><strong>${escapeHtml(unit.code)}</strong><span>${unit.replicate==null?"Répétition —":"Répétition "+escapeHtml(unit.replicate)}</span><span>${escapeHtml(unit.treatment??"Traitement —")}</span>${renderUnitLink(unit)}</div>`).join("")}</div>` : '<p class="detail-empty">Aucune unité expérimentale.</p>'}</article>` : `
     <article class="registry-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.versionCount} version(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">${escapeHtml(row.description??row.type??"Aucune description renseignée")}</p>
     <div class="registry-versions">${row.versions.length?row.versions.map(v=>`<div class="registry-version"><strong>v${escapeHtml(v.version)}</strong><span>${escapeHtml(formatDate(v.createdAt))}</span>${v.content?`<p>${escapeHtml(v.content.slice(0,240))}${v.content.length>240?"…":""}</p>`:""}</div>`).join(""):'<p class="detail-empty">Aucune version enregistrée.</p>'}</div></article>`).join("") : '<p class="detail-empty">Aucune entrée ne correspond aux filtres.</p>';
   root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a><div class="workspace-label">ESPACE DE TRAVAIL</div><nav class="primary-nav" aria-label="Navigation principale"><a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a><a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production <span class="nav-count">${state.batches.length}</span></a><a class="nav-item active" href="#protocoles" aria-current="page"><span class="nav-symbol">≋</span> Expériences & protocoles</a></nav><div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code??"BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email??"")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div></aside>
@@ -368,6 +374,8 @@ function renderExperimentCatalog() {
   root.querySelector("#production-nav")?.addEventListener("click",e=>{e.preventDefault();void openProductionCatalog();});
   root.querySelector("#experiment-search")?.addEventListener("input",e=>{state.experimentQuery=e.currentTarget.value;const p=e.currentTarget.selectionStart;renderExperimentCatalog();const input=root.querySelector("#experiment-search");input.focus();input.setSelectionRange(p,p);});
   root.querySelector("#experiment-kind")?.addEventListener("change",e=>{state.experimentKind=e.currentTarget.value;renderExperimentCatalog();});
+  root.querySelectorAll(".registry-batch-open").forEach(button=>button.addEventListener("click",()=>void openBatchDetail(button.dataset.batchId)));
+  root.querySelectorAll(".registry-culture-open").forEach(button=>button.addEventListener("click",()=>void openCultureDetail(button.dataset.cultureId)));
   root.querySelector("#sign-out")?.addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";e.currentTarget.disabled=false;}});
 }
 
