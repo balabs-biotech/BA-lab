@@ -102,3 +102,30 @@ test("exposes an empty usage list when a protocol version has no linked experime
   });
   assert.deepEqual(rows[0].usages,[]);
 });
+
+
+test("attaches unit observations, measurements and events to a chronological scientific journal", () => {
+  const rows = mapExperimentCatalog({
+    experiments:[{id:"e-1",code:"EXP-01",name:"Essai"}],
+    units:[{id:"u-1",experiment_id:"e-1",unit_code:"U-01"}],
+    events:[{id:"ev-1",experimental_unit_id:"u-1",event_type:"incubation",occurred_at:"2026-11-01T09:00:00Z",payload:{temperature:24}}],
+    observations:[{id:"o-1",experimental_unit_id:"u-1",event_id:"ev-1",variable_code:"aspect",value_text:"Blanc",observed_at:"2026-11-01T10:00:00Z",quality_state:"valid"}],
+    measurements:[{id:"m-1",experimental_unit_id:"u-1",variable_code:"temperature",raw_value:24,raw_unit_code:"C",normalized_value:24,normalized_unit_code:"C",measured_at:"2026-11-01T11:00:00Z",method:"probe",instrument:"T-1",quality_state:"valid"}]
+  });
+  assert.deepEqual(rows[0].units[0].journal.map(item=>item.kind),["event","observation","measurement"]);
+  assert.deepEqual(rows[0].units[0].journal.map(item=>item.id),["ev-1","o-1","m-1"]);
+  assert.equal(rows[0].units[0].journal[1].value,"Blanc");
+  assert.equal(rows[0].units[0].journal[2].unitCode,"C");
+});
+
+test("deduplicates event-linked and directly linked observations and measurements", () => {
+  const rows = mapExperimentCatalog({
+    experiments:[{id:"e-1",code:"EXP-01",name:"Essai"}],
+    units:[{id:"u-1",experiment_id:"e-1",unit_code:"U-01"}],
+    events:[{id:"ev-1",experimental_unit_id:"u-1",occurred_at:"2026-11-01T09:00:00Z"}],
+    observations:[{id:"o-1",experimental_unit_id:"u-1",event_id:"ev-1",observed_at:"2026-11-01T10:00:00Z",value_text:"OK"}],
+    measurements:[{id:"m-1",experimental_unit_id:"u-1",event_id:"ev-1",measured_at:"2026-11-01T11:00:00Z",raw_value:1}]
+  });
+  assert.equal(rows[0].units[0].journal.filter(item=>item.id==="o-1").length,1);
+  assert.equal(rows[0].units[0].journal.filter(item=>item.id==="m-1").length,1);
+});
