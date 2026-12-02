@@ -1,9 +1,9 @@
-import type { AuthenticationPort, OrganizationBootstrapPort } from "../../application/ports/authentication";
-import type { PublicSupabaseEnvironment, PublicSupabaseConfig } from "../../core/supabase-config";
-import { readPublicSupabaseConfig } from "../../core/supabase-config";
-import { AuthSessionController } from "../../application/auth/auth-session-controller";
-import { createCultureOpsSupabaseClient } from "../../infrastructure/supabase/client";
-import { SupabaseAuthenticationAdapter } from "../../infrastructure/supabase/authentication-adapter";
+import type { AuthenticationPort, OrganizationBootstrapPort } from "../../application/ports/authentication.ts";
+import type { PublicSupabaseEnvironment, PublicSupabaseConfig } from "../../core/supabase-config.ts";
+import { readPublicSupabaseConfig } from "../../core/supabase-config.ts";
+import { AuthSessionController } from "../../application/auth/auth-session-controller.ts";
+import { createCultureOpsSupabaseClient } from "../../infrastructure/supabase/client.ts";
+import { SupabaseAuthenticationAdapter } from "../../infrastructure/supabase/authentication-adapter.ts";
 
 export interface CultureOpsReadyRuntime {
   readonly status: "ready";
