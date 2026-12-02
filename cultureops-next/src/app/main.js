@@ -1,5 +1,6 @@
 import { filterCultures } from "../domain/cultures/culture-catalog.js";
 import { createListCultures } from "../application/cultures/list-cultures.js";
+import { createGetCultureDetail } from "../application/cultures/get-culture-detail.js";
 import { createCultureOpsAuthGateway } from "../infrastructure/auth/supabase-auth-gateway.js";
 import { createSupabaseCultureCatalogRepository } from "../infrastructure/cultures/supabase-culture-catalog-repository.js";
 import { createSupabaseClient } from "../infrastructure/supabase/client.js";
@@ -12,6 +13,7 @@ const state = {
   session: null,
   organization: null,
   cultures: [],
+  cultureDetail: null,
   query: "",
   materialState: "all",
   message: "",
@@ -21,7 +23,7 @@ const state = {
 let authRevision = 0;
 let authSubscription = null;
 let authGateway;
-let listCultures;
+let listCultures;\nlet getCultureDetail;\nlet detailRevision = 0;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -189,7 +191,7 @@ function renderCatalog() {
               <table>
                 <thead><tr><th>CODE CULTURE</th><th>TYPE DE CULTURE</th><th>MATÉRIEL LIÉ</th><th>ÉTAT DU MATÉRIEL</th><th>GÉNÉRATION</th><th>CRÉATION</th></tr></thead>
                 <tbody>
-                  ${visible.length ? visible.map(c => `<tr><td class="code-cell">${escapeHtml(c.code)}</td><td class="name-cell">${escapeHtml(c.cultureTypeLabel)}</td><td>${escapeHtml(c.materialCode)}</td><td><span class="status-pill status-${escapeHtml(c.materialState)}">${escapeHtml(formatMaterialState(c.materialState))}</span></td><td>${c.generation == null ? "—" : escapeHtml(c.generation)}</td><td class="date-cell">${escapeHtml(formatDate(c.createdAt))}</td></tr>`).join("") : '<tr><td colspan="6" class="empty-state">Aucune culture ne correspond à ces filtres.</td></tr>'}
+                  ${visible.length ? visible.map(c => `<tr><td class="code-cell"><button class="culture-open" type="button" data-culture-id="${escapeHtml(c.id)}" aria-label="Ouvrir la fiche ${escapeHtml(c.code)}">${escapeHtml(c.code)} <span aria-hidden="true">↗</span></button></td><td class="name-cell">${escapeHtml(c.cultureTypeLabel)}</td><td>${escapeHtml(c.materialCode)}</td><td><span class="status-pill status-${escapeHtml(c.materialState)}">${escapeHtml(formatMaterialState(c.materialState))}</span></td><td>${c.generation == null ? "—" : escapeHtml(c.generation)}</td><td class="date-cell">${escapeHtml(formatDate(c.createdAt))}</td></tr>`).join("") : '<tr><td colspan="6" class="empty-state">Aucune culture ne correspond à ces filtres.</td></tr>'}
                 </tbody>
               </table>
             </div>
@@ -199,6 +201,9 @@ function renderCatalog() {
       </main>
     </div>`;
 
+  root.querySelectorAll(".culture-open").forEach(button => {
+    button.addEventListener("click", () => void openCultureDetail(button.dataset.cultureId));
+  });
   root.querySelector("#culture-search")?.addEventListener("input", event => {
     state.query = event.currentTarget.value;
     const cursor = event.currentTarget.selectionStart;
@@ -221,6 +226,125 @@ function renderCatalog() {
       event.currentTarget.disabled = false;
     }
   });
+}
+
+
+function renderCultureDetail() {
+  const detail = state.cultureDetail;
+  if (!detail) return renderCatalog();
+  const culture = detail.culture;
+  const activityLabels = { event: "Événement", observation: "Observation", measurement: "Mesure" };
+  const activityIcons = { event: "↗", observation: "◉", measurement: "⌁" };
+  const activityMarkup = detail.activity.length
+    ? detail.activity.map(item => {
+        const value = item.value ? `<p class="activity-value">${escapeHtml(item.value)}</p>` : "";
+        const details = item.details && Object.keys(item.details).length
+          ? `<p class="activity-detail">${escapeHtml(Object.entries(item.details).map(([key,val]) => `${key}: ${typeof val === "string" ? val : JSON.stringify(val)}`).join(" · "))}</p>`
+          : "";
+        return `<article class="activity-item">
+          <span class="activity-icon" aria-hidden="true">${activityIcons[item.kind] ?? "•"}</span>
+          <div class="activity-main"><div class="activity-meta"><strong>${escapeHtml(activityLabels[item.kind] ?? item.kind)} · ${escapeHtml(item.code)}</strong><time>${escapeHtml(formatDate(item.occurredAt))}</time></div>${value}${details}</div>
+        </article>`;
+      }).join("")
+    : '<p class="detail-empty">Aucune activité enregistrée pour cette culture.</p>';
+
+  root.innerHTML = `
+    <div class="app-shell">
+      <aside class="sidebar">
+        <a class="brand" href="#" aria-label="BA Labs CultureOps"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a>
+        <div class="workspace-label">ESPACE DE TRAVAIL</div>
+        <nav class="primary-nav" aria-label="Navigation principale">
+          <a class="nav-item active" href="#cultures" id="back-to-catalog"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a>
+          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">▤</span> Production</span>
+          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
+          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
+        </nav>
+        <div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code ?? "BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email ?? "")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div>
+      </aside>
+      <main class="main-panel">
+        <header class="topbar"><div class="breadcrumb">BA LABS <span>/</span> MYCOLOGY <span>/</span> <button class="breadcrumb-back" id="breadcrumb-back" type="button">CULTURES</button> <span>/</span> ${escapeHtml(culture.code)}</div><div class="topbar-right"><span class="sector-tag">MYCOLOGY</span><span class="avatar">BL</span></div></header>
+        <section class="page-content detail-content">
+          <button class="back-link" id="detail-back" type="button">← Retour au catalogue</button>
+          <div class="page-heading detail-heading">
+            <div><p class="eyebrow">FICHE CULTURE <span>·</span> MYCOLOGY</p><h1>${escapeHtml(culture.code)}</h1><p class="intro">${escapeHtml(culture.cultureTypeLabel)} · Créée le ${escapeHtml(formatDate(culture.createdAt))}</p></div>
+            <span class="status-pill status-${escapeHtml(detail.material.state)}">${escapeHtml(formatMaterialState(detail.material.state))}</span>
+          </div>
+          <div class="detail-grid">
+            <section class="detail-card detail-overview">
+              <div class="detail-card-heading"><p class="eyebrow">IDENTITÉ BIOLOGIQUE</p><h2>Informations générales</h2></div>
+              <dl class="detail-facts">
+                <div><dt>Code culture</dt><dd>${escapeHtml(culture.code)}</dd></div>
+                <div><dt>Type</dt><dd>${escapeHtml(culture.cultureTypeLabel)}</dd></div>
+                <div><dt>Matériel associé</dt><dd>${escapeHtml(detail.material.code)}</dd></div>
+                <div><dt>Type de matériel</dt><dd>${escapeHtml(detail.material.type ?? "—")}</dd></div>
+                <div><dt>Génération</dt><dd>${detail.material.generation == null ? "—" : escapeHtml(detail.material.generation)}</dd></div>
+                <div><dt>Démarrage</dt><dd>${escapeHtml(formatDate(culture.startedAt))}</dd></div>
+              </dl>
+              ${culture.metadata?.notes ? `<div class="detail-notes"><span>NOTES</span><p>${escapeHtml(culture.metadata.notes)}</p></div>` : ""}
+            </section>
+            <section class="detail-card lineage-card">
+              <div class="detail-card-heading"><p class="eyebrow">FILIATION</p><h2>Lignée biologique</h2></div>
+              <div class="lineage-node parent-node"><span class="lineage-caption">CULTURE PARENTE</span>${detail.lineage.parent ? `<button type="button" class="lineage-link" data-culture-id="${escapeHtml(detail.lineage.parent.id)}">${escapeHtml(detail.lineage.parent.code)} <span>↗</span></button>` : '<strong class="lineage-none">Origine non renseignée</strong>'}</div>
+              <div class="lineage-current"><span class="lineage-dot"></span><strong>${escapeHtml(culture.code)}</strong><small>Culture consultée</small></div>
+              <div class="lineage-children"><span class="lineage-caption">CULTURES DÉRIVÉES · ${detail.lineage.children.length}</span>
+                ${detail.lineage.children.length ? detail.lineage.children.map(child => `<button type="button" class="lineage-link child-link" data-culture-id="${escapeHtml(child.id)}">${escapeHtml(child.code)} <span>↗</span></button>`).join("") : '<p class="lineage-none">Aucune culture dérivée référencée.</p>'}
+              </div>
+            </section>
+          </div>
+          <section class="detail-card activity-card">
+            <div class="detail-card-heading activity-heading"><div><p class="eyebrow">JOURNAL SCIENTIFIQUE</p><h2>Historique et observations</h2></div><span class="result-count">${detail.activity.length} entrée(s)</span></div>
+            <div class="activity-list">${activityMarkup}</div>
+            <footer class="catalog-footer"><span>Historique en lecture seule.</span><span>Événements, observations et mesures associés à cette culture.</span></footer>
+          </section>
+        </section>
+      </main>
+    </div>`;
+
+  for (const id of ["detail-back", "breadcrumb-back", "back-to-catalog"]) {
+    root.querySelector(`#${id}`)?.addEventListener("click", event => {
+      event.preventDefault();
+      state.cultureDetail = null;
+      state.view = "catalog";
+      renderCatalog();
+    });
+  }
+  root.querySelectorAll(".lineage-link[data-culture-id]").forEach(button => {
+    button.addEventListener("click", () => void openCultureDetail(button.dataset.cultureId));
+  });
+  root.querySelector("#sign-out")?.addEventListener("click", async event => {
+    event.currentTarget.disabled = true;
+    try { await authGateway.signOut(); }
+    catch (error) {
+      state.message = error.message || "Déconnexion impossible.";
+      state.messageType = "error";
+      event.currentTarget.disabled = false;
+    }
+  });
+}
+
+async function openCultureDetail(cultureId) {
+  if (!cultureId || !state.organization?.id) return;
+  const request = ++detailRevision;
+  const authRequest = authRevision;
+  renderLoading("Ouverture de la fiche culture…");
+  try {
+    const detail = await getCultureDetail.execute({
+      organizationId: state.organization.id,
+      cultureId,
+      isCurrent: () => request === detailRevision && authRequest === authRevision
+    });
+    if (request !== detailRevision || authRequest !== authRevision) return;
+    if (!detail) throw new Error("Cette culture est introuvable ou n'est plus accessible.");
+    state.cultureDetail = detail;
+    state.view = "detail";
+    renderCultureDetail();
+  } catch (error) {
+    if (request !== detailRevision || authRequest !== authRevision) return;
+    state.view = "catalog";
+    state.message = error.message || "Impossible de charger cette fiche culture.";
+    state.messageType = "error";
+    renderCatalog();
+  }
 }
 
 async function reconcileSession(session) {
@@ -271,7 +395,7 @@ async function start() {
     const supabase = createSupabaseClient();
     authGateway = createCultureOpsAuthGateway(supabase);
     const cultureRepository = createSupabaseCultureCatalogRepository(supabase);
-    listCultures = createListCultures(cultureRepository);
+    listCultures = createListCultures(cultureRepository);\n    getCultureDetail = createGetCultureDetail(cultureRepository);
 
     authSubscription = authGateway.onAuthStateChange((_event, session) => {
       void reconcileSession(session);
