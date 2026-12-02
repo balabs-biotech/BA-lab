@@ -4,6 +4,9 @@ import { createGetCultureDetail } from "../application/cultures/get-culture-deta
 import { filterBatches } from "../domain/batches/batch-catalog.js";
 import { createListBatches } from "../application/batches/list-batches.js";
 import { createGetBatchDetail } from "../application/batches/get-batch-detail.js";
+import { filterExperimentCatalog } from "../domain/experiments/experiment-catalog.js";
+import { createListExperimentCatalog } from "../application/experiments/list-experiment-catalog.js";
+import { createSupabaseExperimentCatalogRepository } from "../infrastructure/experiments/supabase-experiment-catalog-repository.js";
 import { createSupabaseBatchRepository } from "../infrastructure/batches/supabase-batch-repository.js";
 import { createCultureOpsAuthGateway } from "../infrastructure/auth/supabase-auth-gateway.js";
 import { createSupabaseCultureCatalogRepository } from "../infrastructure/cultures/supabase-culture-catalog-repository.js";
@@ -21,6 +24,7 @@ const state = {
   batchQuery: "",
   batchStatus: "all",
   batchDetail: null,
+  experimentCatalog: [], experimentQuery: "", experimentKind: "all",
   cultureDetail: null,
   query: "",
   materialState: "all",
@@ -35,6 +39,7 @@ let listCultures;
 let getCultureDetail;
 let listBatches;
 let getBatchDetail;
+let listExperimentCatalog;
 let detailRevision = 0;
 
 function escapeHtml(value) {
@@ -158,7 +163,7 @@ function renderCatalog() {
           <a class="nav-item active" href="#cultures"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a>
           <a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production</a>
           <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">⌁</span> Observations</span>
-          <span class="nav-item disabled" aria-disabled="true"><span class="nav-symbol">≋</span> Protocoles</span>
+          <a class="nav-item" href="#protocoles" id="protocols-nav"><span class="nav-symbol">≋</span> Expériences & protocoles</a>
         </nav>
         <div class="sidebar-bottom">
           <span class="connection-dot"></span>
@@ -344,6 +349,28 @@ function renderCultureDetail() {
 }
 
 
+
+function renderExperimentCatalog() {
+  const visible = filterExperimentCatalog(state.experimentCatalog, {kind:state.experimentKind,query:state.experimentQuery});
+  const experiments = visible.filter(row=>row.kind==="experiment");
+  const protocols = visible.filter(row=>row.kind==="protocol");
+  const cards = rows => rows.length ? rows.map(row => row.kind==="experiment" ? `
+    <article class="registry-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.unitCount} unité(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">Créée le ${escapeHtml(formatDate(row.createdAt))}</p>
+    ${row.units.length ? `<div class="registry-units">${row.units.map(unit=>`<div class="registry-unit"><strong>${escapeHtml(unit.code)}</strong><span>${unit.replicate==null?"Répétition —":"Répétition "+escapeHtml(unit.replicate)}</span><span>${escapeHtml(unit.treatment??"Traitement —")}</span><span>${escapeHtml(unit.batch?.code??unit.culture?.code??"Sans rattachement lot/culture")}</span></div>`).join("")}</div>` : '<p class="detail-empty">Aucune unité expérimentale.</p>'}</article>` : `
+    <article class="registry-card"><div class="registry-card-head"><span class="registry-code">${escapeHtml(row.code)}</span><span class="registry-count">${row.versionCount} version(s)</span></div><h3>${escapeHtml(row.name)}</h3><p class="registry-description">${escapeHtml(row.description??row.type??"Aucune description renseignée")}</p>
+    <div class="registry-versions">${row.versions.length?row.versions.map(v=>`<div class="registry-version"><strong>v${escapeHtml(v.version)}</strong><span>${escapeHtml(formatDate(v.createdAt))}</span>${v.content?`<p>${escapeHtml(v.content.slice(0,240))}${v.content.length>240?"…":""}</p>`:""}</div>`).join(""):'<p class="detail-empty">Aucune version enregistrée.</p>'}</div></article>`).join("") : '<p class="detail-empty">Aucune entrée ne correspond aux filtres.</p>';
+  root.innerHTML = `<div class="app-shell"><aside class="sidebar"><a class="brand" href="#"><span class="brand-mark">Y</span><span><strong>BA LABS</strong><small>CULTURE OPS</small></span></a><div class="workspace-label">ESPACE DE TRAVAIL</div><nav class="primary-nav" aria-label="Navigation principale"><a class="nav-item" href="#cultures" id="cultures-nav"><span class="nav-symbol">◈</span> Cultures <span class="nav-count">${state.cultures.length}</span></a><a class="nav-item" href="#production" id="production-nav"><span class="nav-symbol">▤</span> Production <span class="nav-count">${state.batches.length}</span></a><a class="nav-item active" href="#protocoles" aria-current="page"><span class="nav-symbol">≋</span> Expériences & protocoles</a></nav><div class="sidebar-bottom"><span class="connection-dot"></span><span>Connecté · ${escapeHtml(state.organization?.code??"BA-LABS")}</span><small>${escapeHtml(state.session?.user?.email??"")}</small><button class="signout-button" id="sign-out" type="button">Se déconnecter</button></div></aside>
+  <main class="main-panel"><header class="topbar"><div class="breadcrumb">BA LABS <span>/</span> MYCOLOGY <span>/</span> REGISTRES SCIENTIFIQUES</div><div class="topbar-right"><span class="sector-tag">MYCOLOGY</span><span class="avatar">BL</span></div></header><section class="page-content"><div class="page-heading"><div><p class="eyebrow">DOCUMENTATION EXPÉRIMENTALE <span>·</span> 03</p><h1>Expériences & protocoles</h1><p class="intro">Référentiel des essais, unités expérimentales et versions opératoires de votre organisation.</p></div><span class="live-stamp">DONNÉES SUPABASE · LECTURE SEULE</span></div>
+  <div class="summary-grid"><article class="summary-card"><span class="summary-label">EXPÉRIENCES</span><strong>${state.experimentCatalog.filter(x=>x.kind==="experiment").length}</strong><span class="summary-note">Essais référencés</span></article><article class="summary-card"><span class="summary-label">UNITÉS EXPÉRIMENTALES</span><strong>${state.experimentCatalog.filter(x=>x.kind==="experiment").reduce((n,x)=>n+x.unitCount,0)}</strong><span class="summary-note">Toutes expériences</span></article><article class="summary-card"><span class="summary-label">PROTOCOLES</span><strong>${state.experimentCatalog.filter(x=>x.kind==="protocol").length}</strong><span class="summary-note">Versions conservées</span></article></div>
+  <section class="catalog-panel"><div class="catalog-header"><div><p class="eyebrow">EXPLORATION</p><h2>Référentiel scientifique</h2></div><span class="result-count">${visible.length} entrée(s)</span></div><div class="filters"><label class="search-field"><span>⌕</span><input id="experiment-search" type="search" placeholder="Rechercher un code, un nom, un type…" value="${escapeHtml(state.experimentQuery)}"></label><label class="filter-field"><span>CATÉGORIE</span><select id="experiment-kind"><option value="all" ${state.experimentKind==="all"?"selected":""}>Tout</option><option value="experiment" ${state.experimentKind==="experiment"?"selected":""}>Expériences</option><option value="protocol" ${state.experimentKind==="protocol"?"selected":""}>Protocoles</option></select></label></div>
+  <div class="registry-section"><div class="registry-section-title"><h2>Expériences</h2><span>${experiments.length}</span></div><div class="registry-grid">${cards(experiments)}</div></div><div class="registry-section"><div class="registry-section-title"><h2>Protocoles & versions</h2><span>${protocols.length}</span></div><div class="registry-grid">${cards(protocols)}</div></div><footer class="catalog-footer"><span>Consultation uniquement · aucune donnée modifiée.</span><span>Résultats filtrés par organisation et protégés par RLS.</span></footer></section></section></main></div>`;
+  root.querySelector("#cultures-nav")?.addEventListener("click",e=>{e.preventDefault();state.view="catalog";renderCatalog();});
+  root.querySelector("#production-nav")?.addEventListener("click",e=>{e.preventDefault();void openProductionCatalog();});
+  root.querySelector("#experiment-search")?.addEventListener("input",e=>{state.experimentQuery=e.currentTarget.value;const p=e.currentTarget.selectionStart;renderExperimentCatalog();const input=root.querySelector("#experiment-search");input.focus();input.setSelectionRange(p,p);});
+  root.querySelector("#experiment-kind")?.addEventListener("change",e=>{state.experimentKind=e.currentTarget.value;renderExperimentCatalog();});
+  root.querySelector("#sign-out")?.addEventListener("click",async e=>{e.currentTarget.disabled=true;try{await authGateway.signOut();}catch(error){state.message=error.message||"Déconnexion impossible.";state.messageType="error";e.currentTarget.disabled=false;}});
+}
+
 function renderProductionCatalog() {
   const visible = filterBatches(state.batches, { query: state.batchQuery, status: state.batchStatus });
   const statusLabel = value => ({ active: "Actif", completed: "Terminé", planned: "Planifié", cancelled: "Annulé" }[value] ?? value ?? "—");
@@ -501,6 +528,21 @@ async function openProductionCatalog() {
   }
 }
 
+
+async function openExperimentCatalog() {
+  if (!state.organization?.id) return;
+  const request=++detailRevision, authRequest=authRevision;
+  renderLoading("Chargement des expériences et protocoles…");
+  try {
+    const rows=await listExperimentCatalog.execute({organizationId:state.organization.id,isCurrent:()=>request===detailRevision&&authRequest===authRevision});
+    if(request!==detailRevision||authRequest!==authRevision)return;
+    state.experimentCatalog=rows;state.experimentQuery="";state.experimentKind="all";state.view="experiments";renderExperimentCatalog();
+  } catch(error) {
+    if(request!==detailRevision||authRequest!==authRevision)return;
+    state.message=error.message||"Impossible de charger le registre scientifique.";state.messageType="error";state.view="catalog";renderCatalog();
+  }
+}
+
 async function openCultureDetail(cultureId) {
   if (!cultureId || !state.organization?.id) return;
   const request = ++detailRevision;
@@ -533,6 +575,7 @@ async function reconcileSession(session) {
   state.organization = null;
   state.cultures = [];
   state.batches = [];
+  state.experimentCatalog = [];
   state.batchDetail = null;
   state.batchQuery = "";
   state.batchStatus = "all";
@@ -583,6 +626,8 @@ async function start() {
     const cultureRepository = createSupabaseCultureCatalogRepository(supabase);
     listCultures = createListCultures(cultureRepository);
     getCultureDetail = createGetCultureDetail(cultureRepository);
+    const experimentRepository = createSupabaseExperimentCatalogRepository(supabase);
+    listExperimentCatalog = createListExperimentCatalog(experimentRepository);
     const batchRepository = createSupabaseBatchRepository(supabase);
     listBatches = createListBatches(batchRepository);
     getBatchDetail = createGetBatchDetail(batchRepository);
@@ -606,5 +651,7 @@ async function start() {
 window.addEventListener("pagehide", () => {
   authSubscription?.unsubscribe?.();
 }, { once: true });
+
+root.addEventListener("click", event => { const link=event.target.closest("#protocols-nav"); if(!link)return; event.preventDefault(); void openExperimentCatalog(); });
 
 start();
