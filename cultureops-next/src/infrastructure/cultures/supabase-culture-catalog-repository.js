@@ -65,7 +65,7 @@ export function createSupabaseCultureCatalogRepository(supabase) {
       const culture = await loadOne(
         supabase, "cultures",
         "id, code, culture_type, material_id, parent_culture_id, started_at, created_at, metadata",
-        organizationId, "id", cultureId
+        organizationId, "id", cultureId, domain
       );
       if (!isCurrent() || !culture) return null;
 
@@ -89,9 +89,12 @@ export function createSupabaseCultureCatalogRepository(supabase) {
   };
 }
 
-async function loadOne(supabase, table, columns, organizationId, key, value) {
+async function loadOne(supabase, table, columns, organizationId, key, value, domain = null) {
   let query = supabase.from(table).select(columns).eq(key, value);
   if (organizationId) query = query.eq("organization_id", organizationId);
+  if (table === "cultures" && domain === "mycology") {
+    query = query.or("metadata->>domain.eq.mycology,metadata->>domain.is.null");
+  }
   const { data, error } = await query.maybeSingle();
   if (error) throw new CultureCatalogRepositoryError(table, error);
   return data ?? null;
@@ -100,12 +103,17 @@ async function loadOne(supabase, table, columns, organizationId, key, value) {
 async function loadRows(supabase, table, columns, organizationId, key, value, sortColumn, isCurrent = () => true, domain = null) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
+    if (!isCurrent()) return [];
     let query = supabase.from(table).select(columns).eq("organization_id", organizationId).eq(key, value);
+    if (table === "cultures" && domain === "mycology") {
+      query = query.or("metadata->>domain.eq.mycology,metadata->>domain.is.null");
+    }
     const { data, error } = await query
       .order(sortColumn, { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new CultureCatalogRepositoryError(table, error);
+    if (!isCurrent()) return [];
     const page = data ?? [];
     rows.push(...page);
     if (page.length < PAGE_SIZE) return rows;
