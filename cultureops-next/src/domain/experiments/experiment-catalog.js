@@ -134,3 +134,9 @@ export function compareProtocolParameters(previous = {}, current = {}) {
     .filter(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
     .map(key => ({ key, previous: before[key], current: after[key] }));
 }
+
+/** Return one already-projected experiment dossier, or null when inaccessible. */
+export function getExperimentDetail(rows = [], experimentId) {
+  if (!experimentId) return null;
+  return rows.find(row => row.kind === "experiment" && row.id === experimentId) ?? null;
+}
