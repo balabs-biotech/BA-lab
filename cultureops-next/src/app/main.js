@@ -112,16 +112,16 @@ function renderAuth() {
           renderAuth();
           return;
         }
-      } else {
-        await authGateway.signIn({ email, password });
-        state.message = "Connexion acceptée. Vérification de votre organisation…";
-        state.messageType = "info";
+        return;
       }
+
+      await authGateway.signIn({ email, password });
+      // The Supabase auth listener owns the transition to the authenticated view.
     } catch (error) {
       state.message = error.message || "Authentification impossible.";
       state.messageType = "error";
+      renderAuth();
     }
-    renderAuth();
   });
 }
 
