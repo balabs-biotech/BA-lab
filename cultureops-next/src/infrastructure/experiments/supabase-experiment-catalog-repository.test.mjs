@@ -85,4 +85,6 @@ test("loads unit-linked events, observations and measurements within organizatio
   assert.ok(calls.some(query=>query.table==="events"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="experimental_unit_id")));
   assert.ok(calls.some(query=>query.table==="observations"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="experimental_unit_id")));
   assert.ok(calls.some(query=>query.table==="measurements"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="experimental_unit_id")));
+  assert.ok(calls.some(query=>query.table==="observations"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="event_id")));
+  assert.ok(calls.some(query=>query.table==="measurements"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="event_id")));
 });
