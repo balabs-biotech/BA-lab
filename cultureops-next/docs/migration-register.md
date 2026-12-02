@@ -239,3 +239,14 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Les références de lots et cultures sont navigables depuis la fiche protocole ; les identifiants sources restent conservés dans le modèle.
 - Aucun schéma supposé pour un statut de version courante ; aucune migration SQL et aucune écriture métier.
 - Tests de domaine ajoutés pour comparaison de paramètres et usages inverses. L'exécution complète CI du nouvel état reste à confirmer.
+
+
+## Passe 17 — fiche détaillée d'expérience
+
+- Ajout d'une fiche d'expérience dédiée depuis le registre scientifique.
+- La fiche rassemble l'identité de l'essai, le projet associé, la date de création et le plan expérimental structuré.
+- Les unités sont présentées individuellement avec répétition, traitement et métadonnées.
+- Les liens vers les lots et cultures associés restent navigables depuis chaque unité ; les protocoles appliqués et leur version exacte sont rappelés.
+- La sélection d'une fiche est une projection pure par identifiant ; aucun nouveau chargement direct ou requête supplémentaire n'est ajouté à l'interface.
+- Aucun schéma modifié et aucune écriture métier.
+- Test de domaine ajouté pour la sélection d'une expérience et le cas d'identifiant absent.
