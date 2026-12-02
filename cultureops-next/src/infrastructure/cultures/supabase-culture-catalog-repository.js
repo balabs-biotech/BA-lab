@@ -33,7 +33,7 @@ export function createSupabaseCultureCatalogRepository(supabase) {
       }
       if (!isCurrent()) return [];
 
-      const cultures = await loadCulturePages(supabase, organizationId, isCurrent);
+      const cultures = await loadCulturePages(supabase, organizationId, domain, isCurrent);
       if (!isCurrent()) return [];
 
       // Historical records without metadata.domain belong to mycology, matching
@@ -58,13 +58,21 @@ export function createSupabaseCultureCatalogRepository(supabase) {
   };
 }
 
-async function loadCulturePages(supabase, organizationId, isCurrent) {
+async function loadCulturePages(supabase, organizationId, domain, isCurrent) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase
+    let query = supabase
       .from("cultures")
       .select("id, code, culture_type, material_id, created_at, metadata")
-      .eq("organization_id", organizationId)
+      .eq("organization_id", organizationId);
+
+    // Keep sector isolation at the database boundary. Mycology includes
+    // historical rows whose metadata.domain is NULL; laboratory does not.
+    query = domain === "mycology"
+      ? query.or("metadata->>domain.eq.mycology,metadata->>domain.is.null")
+      : query.eq("metadata->>domain", domain);
+
+    const { data, error } = await query
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + PAGE_SIZE - 1);
