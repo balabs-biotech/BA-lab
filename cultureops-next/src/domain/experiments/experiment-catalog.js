@@ -9,23 +9,40 @@ export function mapExperimentCatalog({
   const projectById = new Map(projects.map(row => [row.id, row]));
   const batchById = new Map(batches.map(row => [row.id, row]));
   const cultureByUnitId = new Map(cultures.filter(row => row.experimental_unit_id).map(row => [row.experimental_unit_id, row]));
+  const protocolById = new Map(protocols.map(row => [row.id, row]));
+  const protocolVersionById = new Map(protocolVersions.map(row => [row.id, row]));
   const unitsByExperiment = groupBy(units, row => row.experiment_id);
   const versionsByProtocol = groupBy(protocolVersions, row => row.protocol_id);
 
   const experimentRows = experiments.map(row => {
-    const relatedUnits = (unitsByExperiment.get(row.id) ?? []).map(unit => ({
+    const relatedUnits = (unitsByExperiment.get(row.id) ?? []).map(unit => {
+      const batch = batchById.get(unit.batch_id);
+      const culture = cultureByUnitId.get(unit.id);
+      const appliedProtocols = [
+        batch?.protocol_version_id ? { source:"lot", id:batch.protocol_version_id } : null,
+        culture?.protocol_version_id ? { source:"culture", id:culture.protocol_version_id } : null
+      ].filter(Boolean).map(link => {
+        const version = protocolVersionById.get(link.id);
+        const protocol = version ? protocolById.get(version.protocol_id) : null;
+        return version && protocol ? {
+          source:link.source, id:version.id, version:version.version,
+          code:protocol.code, name:protocol.name
+        } : null;
+      }).filter(Boolean);
+      return ({
       id: unit.id,
       code: unit.unit_code,
       replicate: unit.replicate_no ?? null,
       treatment: unit.treatment_code ?? null,
       metadata: unit.metadata ?? {},
-      batch: batchById.has(unit.batch_id) ? {
-        id: unit.batch_id, code: batchById.get(unit.batch_id).batch_code
+      batch: batch ? {
+        id: unit.batch_id, code: batch.batch_code
       } : null,
-      culture: cultureByUnitId.has(unit.id) ? {
-        id: cultureByUnitId.get(unit.id).id, code: cultureByUnitId.get(unit.id).code
-      } : null
-    }));
+      culture: culture ? {
+        id: culture.id, code: culture.code
+      } : null,
+      appliedProtocols
+    }); });
     return {
       kind: "experiment",
       id: row.id,
