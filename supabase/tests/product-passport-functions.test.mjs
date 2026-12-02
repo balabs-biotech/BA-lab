@@ -11,6 +11,7 @@ const config = await read("../config.toml");
 const workflow = await read("../migrations/20261123120000_product_passport_workflow_rpcs.sql");
 const qrRecoveryMigration = await read("../migrations/20261202100000_recover_draft_passport_qr.sql");
 const alertApprovalMigration = await read("../migrations/20261203090000_enforce_alert_independent_approval.sql");
+const qualityReleaseMigration = await read("../migrations/20261203110000_enforce_quality_release_and_passport_revocation.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -104,4 +105,26 @@ test("draft and revoked passports can rotate QR tokens, but published passports 
   assert.match(qrRecoveryMigration, /TO service_role/);
   assert.match(frontend, /p\.status === 'draft' \|\| p\.status === 'revoked'/);
   assert.match(frontend, /Régénérer le QR/);
+});
+
+
+test("lot release and passport publication require current independently reviewed passing checks", () => {
+  assert.match(qualityReleaseMigration, /FOR UPDATE/);
+  assert.match(qualityReleaseMigration, /quality_checks_not_fully_passed_and_reviewed/);
+  assert.match(qualityReleaseMigration, /DISTINCT ON \(check_type\)/);
+  assert.match(qualityReleaseMigration, /latest\.result\s*<>\s*'pass'/);
+  assert.match(qualityReleaseMigration, /latest\.reviewed_by IS NULL/);
+  assert.match(qualityReleaseMigration, /latest\.reviewed_at IS NULL/);
+  assert.match(qualityReleaseMigration, /FOR SHARE/);
+  assert.match(qualityReleaseMigration, /record_quality_check_with_audit/);
+  assert.match(qualityReleaseMigration, /REVOKE ALL ON FUNCTION public\.release_lot_with_audit\(uuid,uuid\) FROM PUBLIC,anon,authenticated/);
+  assert.match(qualityReleaseMigration, /GRANT EXECUTE ON FUNCTION public\.release_lot_with_audit\(uuid,uuid\) TO service_role/);
+});
+
+test("leaving released status automatically revokes the published QR passport", () => {
+  assert.match(qualityReleaseMigration, /v_lot\.status='released' AND p_new_status='under_surveillance'/);
+  assert.match(qualityReleaseMigration, /SET status='revoked',revoked_by=p_actor_id,revoked_at=pg_catalog\.now\(\)/);
+  assert.match(qualityReleaseMigration, /'passport_revoked',v_revoked_passport_id IS NOT NULL/);
+  assert.match(qualityReleaseMigration, /'passport\.revoked'/);
+  assert.match(qualityReleaseMigration, /Lock the lot before the passport/);
 });
