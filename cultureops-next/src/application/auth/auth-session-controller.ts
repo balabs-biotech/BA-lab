@@ -66,7 +66,7 @@ export class AuthSessionController {
 
     try {
       this.unsubscribeAuth = this.authentication.onAuthStateChange((change) => {
-        void this.handleAuthStateChange(change);
+        this.receiveAuthStateChange(change);
       });
     } catch {
       this.started = false;
@@ -90,7 +90,12 @@ export class AuthSessionController {
     this.publish({ status: "initializing" });
   }
 
-  private async handleAuthStateChange(change: AuthStateChange): Promise<void> {
+  /**
+   * This listener must remain synchronous and must not call Supabase APIs.
+   * Supabase emits events while processing its own auth state changes. Network
+   * work is deferred until after that callback has returned.
+   */
+  private receiveAuthStateChange(change: AuthStateChange): void {
     if (!this.started) return;
 
     if (change.status === "signed_out") {
@@ -106,7 +111,15 @@ export class AuthSessionController {
     const operationRevision = ++this.revision;
     this.publish({ status: "establishing_context" });
 
+    setTimeout(() => {
+      void this.establishContext(operationRevision);
+    }, 0);
+  }
+
+  private async establishContext(operationRevision: number): Promise<void> {
     const isCurrent = () => this.started && operationRevision === this.revision;
+    if (!isCurrent()) return;
+
     const result = await establishOrganizationContext(
       this.authentication,
       this.organizationBootstrap,
@@ -138,6 +151,8 @@ export class AuthSessionController {
       });
       return;
     }
+
+    if (result.reason === "operation_superseded") return;
 
     this.publish({
       status: "error",
