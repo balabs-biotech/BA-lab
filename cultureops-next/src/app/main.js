@@ -331,6 +331,7 @@ async function openCultureDetail(cultureId) {
     const detail = await getCultureDetail.execute({
       organizationId: state.organization.id,
       cultureId,
+      domain: "mycology",
       isCurrent: () => request === detailRevision && authRequest === authRevision
     });
     if (request !== detailRevision || authRequest !== authRevision) return;
@@ -352,6 +353,8 @@ async function reconcileSession(session) {
   state.session = session;
   state.organization = null;
   state.cultures = [];
+  state.cultureDetail = null;
+  detailRevision++;
   state.query = "";
   state.materialState = "all";
 
