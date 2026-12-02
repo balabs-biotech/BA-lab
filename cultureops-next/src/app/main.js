@@ -400,7 +400,10 @@ async function start() {
     const cultureRepository = createSupabaseCultureCatalogRepository(supabase);
     listCultures = createListCultures(cultureRepository);\n    getCultureDetail = createGetCultureDetail(cultureRepository);
 
-    authSubscription = authGateway.onAuthStateChange((_event, session) => {
+    authSubscription = authGateway.onAuthStateChange((event, session) => {
+      // INITIAL_SESSION is handled by the explicit getSession() below.
+      // TOKEN_REFRESHED does not change the user's organization or catalogue.
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return;
       void reconcileSession(session);
     });
 
