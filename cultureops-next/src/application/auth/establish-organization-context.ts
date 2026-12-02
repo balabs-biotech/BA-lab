@@ -1,4 +1,5 @@
-import type { AuthUser, AuthenticationPort, OrganizationBootstrapPort } from "../ports/authentication";
+import type { AuthenticationPort, OrganizationBootstrapPort } from "../ports/authentication";
+import type { AuthUser } from "../../domain/auth/user";
 import type {
   OrganizationBootstrapError,
   OrganizationMembershipContext,
