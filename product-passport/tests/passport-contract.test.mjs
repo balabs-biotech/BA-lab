@@ -14,7 +14,7 @@ class Element {
   removeAttribute(name) { if (this.attributes) delete this.attributes[name]; }
 }
 
-async function render({ search = "", hash = "", passport = null } = {}) {
+async function render({ search = "", hash = "", passport = null, fetchError = null } = {}) {
   const ids = [
     "loading", "missing", "error", "passport", "error-title", "error-copy",
     "product-name", "product-code", "product-category", "lot-code", "facts",
@@ -34,6 +34,7 @@ async function render({ search = "", hash = "", passport = null } = {}) {
   };
   const fetch = async (url, init) => {
     calls.push({ url, init });
+    if (fetchError) throw fetchError;
     return { ok: true, json: async () => ({ passport }) };
   };
 
@@ -66,6 +67,7 @@ test("renders the actual published snapshot schema from the QR hash", async () =
         strain: "P80",
         generation: 2,
         culture_type: "grain",
+        source_batch_type: "culture",
         produced_on: "2026-11-15T10:00:00Z"
       },
       status: "released",
@@ -92,12 +94,26 @@ test("renders the actual published snapshot schema from the QR hash", async () =
   assert.ok(traceFacts.includes("ORGANISME:Pleurotus ostreatus"));
   assert.ok(traceFacts.includes("SOUCHE:P80"));
   assert.ok(traceFacts.includes("GÉNÉRATION:2"));
+  assert.ok(traceFacts.includes("FORMAT DE CULTURE:grain"));
+  assert.ok(traceFacts.includes("TYPE DE LOT SOURCE:culture"));
 });
 
 test("keeps public QR verification online-first without a local offline store", () => {
   assert.doesNotMatch(source, /indexedDB|navigator\.serviceWorker|localStorage|navigator\.onLine|manual-write-outbox/i);
   assert.match(source, /cache:\s*"no-store"/);
   assert.match(source, /functions\/v1\/public-passport/);
+});
+
+test("does not present a passport when the online verification service is unreachable", async () => {
+  const { elements, calls } = await render({
+    hash: "#/p?token=" + "E".repeat(43),
+    fetchError: new TypeError("Failed to fetch")
+  });
+  assert.equal(calls.length, 1);
+  assert.equal(elements.error.hidden, false);
+  assert.equal(elements.passport.hidden, true);
+  assert.equal(elements["error-title"].textContent, "Vérification interrompue");
+  assert.match(elements["error-copy"].textContent, /Vérifiez votre connexion/);
 });
 
 test("rejects malformed QR tokens before making a network request", async () => {
