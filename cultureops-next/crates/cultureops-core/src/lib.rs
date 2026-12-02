@@ -2357,3 +2357,129 @@ mod experiment_tests {
         assert_eq!(register.experiments()[0].units().len(), 2);
     }
 }
+
+
+#[cfg(test)]
+mod protocol_execution_tests {
+    use super::*;
+
+    fn setup() -> (CultureRegister, SampleRegister, ProtocolRegister, ExperimentRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-EX").unwrap(), scientific_name: "Agaricus bisporus".into() }],
+            vec![Strain { id: StrainId::parse("ST-EX").unwrap(), species_id: SpeciesId::parse("SP-EX").unwrap(), designation: "AB-1".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-EX").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("CUL-EX").unwrap(), strain_id: StrainId::parse("ST-EX").unwrap(), material_id: MaterialId::parse("MAT-EX").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-EX").unwrap(), 3, "In vitro propagation",
+            vec![
+                ProtocolStep::new(1, "Prepare", "Prepare the medium"),
+                ProtocolStep::new(2, "Inoculate", "Transfer the inoculum"),
+            ],
+        ).unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-EX").unwrap(), "Propagation trial",
+            ProtocolId::parse("PR-EX").unwrap(), 3, 100, None,
+            vec![ExperimentalUnit::new(
+                ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+                ObservationTarget::Culture(CultureId::parse("CUL-EX").unwrap()), 1,
+            )],
+        ).unwrap();
+        let experiments = ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        (cultures, samples, protocols, experiments)
+    }
+
+    fn outcome(id: &str, step: u32, status: ProtocolStepStatus) -> ProtocolStepOutcome {
+        ProtocolStepOutcome::new(
+            ProtocolStepExecutionId::parse(id).unwrap(),
+            ExperimentId::parse("EXP-EX").unwrap(),
+            ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+            step, status, 150, Some("operator-1".into()), None,
+        ).unwrap()
+    }
+
+    #[test]
+    fn protocol_step_outcome_rejects_blank_actor() {
+        let result = ProtocolStepOutcome::new(
+            ProtocolStepExecutionId::parse("RUN-1").unwrap(),
+            ExperimentId::parse("EXP-EX").unwrap(), ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+            1, ProtocolStepStatus::Completed, 150, Some("  ".into()), None,
+        );
+        assert_eq!(result, Err(DomainError::InvalidActorIdentifier));
+    }
+
+    #[test]
+    fn protocol_step_outcome_requires_positive_step_number() {
+        let result = ProtocolStepOutcome::new(
+            ProtocolStepExecutionId::parse("RUN-1").unwrap(),
+            ExperimentId::parse("EXP-EX").unwrap(), ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+            0, ProtocolStepStatus::Completed, 150, None, None,
+        );
+        assert_eq!(result, Err(DomainError::InvalidProtocolStepOrder));
+    }
+
+    #[test]
+    fn execution_register_rejects_unknown_experiment() {
+        let (cultures, samples, protocols, experiments) = setup();
+        let mut item = outcome("RUN-1", 1, ProtocolStepStatus::Completed);
+        item.experiment_id = ExperimentId::parse("MISSING").unwrap();
+        assert_eq!(
+            ProtocolExecutionRegister::new(vec![item], &experiments, &protocols),
+            Err(DomainError::ExecutionExperimentNotFound)
+        );
+        let _ = (cultures, samples);
+    }
+
+    #[test]
+    fn execution_register_rejects_unit_not_attached_to_experiment() {
+        let (_, _, protocols, experiments) = setup();
+        let mut item = outcome("RUN-1", 1, ProtocolStepStatus::Completed);
+        item.unit_id = ExperimentalUnitId::parse("OTHER").unwrap();
+        assert_eq!(
+            ProtocolExecutionRegister::new(vec![item], &experiments, &protocols),
+            Err(DomainError::ExecutionUnitNotFound)
+        );
+    }
+
+    #[test]
+    fn execution_register_rejects_step_outside_pinned_protocol_revision() {
+        let (_, _, protocols, experiments) = setup();
+        let result = ProtocolExecutionRegister::new(
+            vec![outcome("RUN-1", 3, ProtocolStepStatus::Completed)],
+            &experiments, &protocols,
+        );
+        assert_eq!(result, Err(DomainError::ExecutionStepNotFound));
+    }
+
+    #[test]
+    fn execution_register_rejects_duplicate_outcome_for_same_unit_and_step() {
+        let (_, _, protocols, experiments) = setup();
+        let result = ProtocolExecutionRegister::new(
+            vec![
+                outcome("RUN-1", 1, ProtocolStepStatus::Completed),
+                outcome("RUN-2", 1, ProtocolStepStatus::Skipped),
+            ],
+            &experiments, &protocols,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateProtocolStepOutcome));
+    }
+
+    #[test]
+    fn execution_register_accepts_step_outcomes_and_keeps_status() {
+        let (_, _, protocols, experiments) = setup();
+        let register = ProtocolExecutionRegister::new(
+            vec![
+                outcome("RUN-1", 1, ProtocolStepStatus::Completed),
+                outcome("RUN-2", 2, ProtocolStepStatus::Blocked),
+            ],
+            &experiments, &protocols,
+        ).unwrap();
+        assert_eq!(register.outcomes().len(), 2);
+        assert_eq!(register.outcomes()[1].status(), ProtocolStepStatus::Blocked);
+    }
+}
