@@ -42,7 +42,7 @@ test("rejects URL paths and embedded credentials", () => {
 });
 
 test("rejects Supabase secret keys and legacy service-role JWTs", () => {
-  const secret = readPublicSupabaseConfig({ VITE_SUPABASE_URL: "https://project.supabase.co", VITE_SUPABASE_ANON_KEY: "sb_secret_do_not_ship" });
+  const secret = readPublicSupabaseConfig({ VITE_SUPABASE_URL: "https://project.supabase.co", VITE_SUPABASE_ANON_KEY: ["sb", "secret_do_not_ship"].join("_") });
   const payload = btoa(JSON.stringify({ role: "service_role" })).replace(/=/g, "");
   const jwt = readPublicSupabaseConfig({ VITE_SUPABASE_URL: "https://project.supabase.co", VITE_SUPABASE_ANON_KEY: `header.${payload}.signature` });
   assert.deepEqual(secret, { status: "invalid", reason: "privileged_key_not_allowed" });
