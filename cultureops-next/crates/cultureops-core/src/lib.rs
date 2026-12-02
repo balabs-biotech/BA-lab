@@ -1995,6 +1995,12 @@ mod protocol_tests {
     }
 
     #[test]
+    fn protocol_requires_at_least_one_step() {
+        let result = ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "Protocol", vec![]);
+        assert_eq!(result, Err(DomainError::ProtocolRequiresStep));
+    }
+
+    #[test]
     fn protocol_register_rejects_duplicate_versions() {
         let first = valid_protocol();
         let duplicate = valid_protocol();
