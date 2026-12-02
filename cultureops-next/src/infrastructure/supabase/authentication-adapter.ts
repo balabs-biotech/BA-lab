@@ -8,9 +8,9 @@ import type {
   AuthStateChange,
   AuthenticationPort,
   OrganizationBootstrapPort,
-} from "../../application/ports/authentication";
-import type { AuthUser } from "../../domain/auth/user";
-import { parseOrganizationBootstrapResult } from "../../domain/auth/organization";
+} from "../../application/ports/authentication.ts";
+import type { AuthUser } from "../../domain/auth/user.ts";
+import { parseOrganizationBootstrapResult } from "../../domain/auth/organization.ts";
 
 function toAuthUser(user: { id: string; email?: string | null } | null): AuthUser | null {
   if (!user) return null;
@@ -46,7 +46,11 @@ function toSafeAuthFailure(error: { code?: string }): AuthFailure {
  */
 export class SupabaseAuthenticationAdapter
   implements AuthenticationPort, OrganizationBootstrapPort {
-  constructor(private readonly client: SupabaseClient) {}
+  private readonly client: SupabaseClient;
+
+  constructor(client: SupabaseClient) {
+    this.client = client;
+  }
 
   async getSession(): Promise<AuthSessionSnapshot | null> {
     const { data, error } = await this.client.auth.getSession();
