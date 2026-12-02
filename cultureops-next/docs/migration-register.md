@@ -191,3 +191,15 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Tests ajoutés pour le mapping du modèle et le chargement des références dans le même périmètre organisationnel.
 - Aucune migration SQL, aucune écriture métier et aucun changement dans `batch-tracker/`.
 - Résultat CI du dernier commit à vérifier ; le parcours navigateur authentifié reste à effectuer.
+
+
+## Passe 13 — registre des expériences et protocoles (lecture seule)
+
+- Nouveau cas d'usage applicatif et adaptateur Supabase dédiés au registre scientifique.
+- Chargement paginé et filtré par `organization_id` pour `experiments`, `experimental_units`, `protocols` et `protocol_versions`.
+- Les unités expérimentales sont reliées aux lots via `experimental_units.batch_id` et aux cultures via `cultures.experimental_unit_id` ; aucune colonne `culture_id` n'est supposée sur les unités.
+- Les protocoles exposent leur type/description et leurs versions ordonnées, avec le contenu disponible pour consultation.
+- Nouvelle vue de registre avec recherche textuelle, filtre expériences/protocoles, volumes d'unités et références de lots/cultures.
+- Trois tests de projection métier ajoutés (relations unité/lot/culture, versions de protocole, filtrage textuel).
+- Aucun schéma modifié, aucune écriture Supabase, aucun changement dans l'application historique.
+- Exécution complète et CI du dernier état à confirmer ; validation navigateur authentifiée non réalisée.
