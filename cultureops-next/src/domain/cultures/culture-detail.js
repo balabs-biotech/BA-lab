@@ -1,3 +1,5 @@
+import { mapScientificActivity } from "../activity/scientific-activity.js";
+
 export class CultureDetailMappingError extends Error {
   constructor(message, code) {
     super(message);
@@ -30,33 +32,6 @@ export function mapCultureDetail({
     );
   }
 
-  const activity = [
-    ...events.map(event => ({
-      id: event.id, kind: "event", code: event.event_type,
-      occurredAt: event.occurred_at, details: event.payload ?? {}
-    })),
-    ...observations.map(observation => ({
-      id: observation.id, kind: "observation", code: observation.variable_code,
-      occurredAt: observation.observed_at, value: observation.value_text,
-      quality: observation.quality_state, details: observation.metadata ?? {}
-    })),
-    ...measurements.map(measurement => ({
-      id: measurement.id, kind: "measurement", code: measurement.variable_code,
-      occurredAt: measurement.measured_at,
-      value: formatMeasurement(measurement),
-      quality: measurement.quality_state,
-      details: {
-        method: measurement.method ?? null,
-        instrument: measurement.instrument ?? null,
-        exclusionReason: measurement.exclusion_reason ?? null
-      }
-    }))
-  ].sort((left, right) => {
-    const a = Date.parse(left.occurredAt) || 0;
-    const b = Date.parse(right.occurredAt) || 0;
-    return b - a;
-  });
-
   return {
     culture: {
       id: culture.id, code: culture.code,
@@ -76,7 +51,7 @@ export function mapCultureDetail({
       parent: parent ? lineageNode(parent) : null,
       children: children.map(lineageNode)
     },
-    activity
+    activity: mapScientificActivity({ events, observations, measurements })
   };
 }
 
@@ -87,10 +62,4 @@ function lineageNode(culture) {
     cultureTypeCode: culture.culture_type,
     startedAt: culture.started_at ?? null
   };
-}
-
-function formatMeasurement(measurement) {
-  const value = measurement.normalized_value ?? measurement.raw_value;
-  const unit = measurement.normalized_unit_code ?? measurement.raw_unit_code;
-  return [value, unit].filter(part => part !== null && part !== undefined && part !== "").join(" ");
 }
