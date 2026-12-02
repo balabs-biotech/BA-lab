@@ -109,10 +109,28 @@ begin
   end loop;
 
   if pg_get_functiondef('public.record_manual_measurement_idempotent(uuid,jsonb,jsonb)'::regprocedure)
-       not ilike '%record_manual_measurement(%'
+       not ilike '%private.record_manual_write_idempotent%'
      or pg_get_functiondef('public.record_manual_observation_idempotent(uuid,jsonb,jsonb)'::regprocedure)
-       not ilike '%record_manual_observation(%' then
-    raise exception 'FAIL: idempotent wrappers must preserve the existing atomic manual-write path';
+       not ilike '%private.record_manual_write_idempotent%' then
+    raise exception 'FAIL: public wrappers must delegate to the private idempotency boundary';
+  end if;
+
+  if pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
+       not ilike '%public.record_manual_measurement%'
+     or pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
+       not ilike '%public.record_manual_observation%'
+     or pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
+       not ilike '%for update%'
+     or pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
+       not ilike '%manual_write_operation_id_payload_mismatch%' then
+    raise exception 'FAIL: private idempotency boundary must lock duplicate receipts, reject payload reuse and call the atomic manual RPCs';
+  end if;
+
+  if has_function_privilege('authenticated',
+       'private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure, 'EXECUTE')
+     or has_function_privilege('anon',
+       'private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure, 'EXECUTE') then
+    raise exception 'FAIL: private idempotency helper must not be directly executable by client roles';
   end if;
 end
 $$;
