@@ -21,7 +21,9 @@ function isPrivilegedKey(key: string): boolean {
   if (parts.length !== 3) return key === "service_role";
 
   try {
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payloadPart = parts[1];
+    if (!payloadPart) return false;
+    const base64 = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
     const payload = JSON.parse(atob(padded)) as { role?: unknown };
     return payload.role === "service_role";
