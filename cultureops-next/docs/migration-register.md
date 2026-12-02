@@ -98,3 +98,16 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Les politiques SELECT de `batches` et `batch_stages` utilisent `private.is_org_member(organization_id)`. Aucune opération d'écriture n'est exposée.
 - Les détails de lot (entrées, substrat, contrôles QC et chronologie des étapes) restent à construire dans la passe suivante.
 - CI du commit de cette passe à vérifier ; aucune validation navigateur réelle n'est encore revendiquée.
+
+
+## Passe 5 — fiche détaillée des lots
+
+- Ajout du modèle métier pur `batch-detail` : identité, étapes triées par séquence, entrées, contrôles qualité, profil de substrat, composants et observations de performance.
+- Ajout du cas d'utilisation `get-batch-detail`, indépendant de Supabase et protégé contre les réponses obsolètes.
+- Extension de l'adaptateur Supabase : lecture du lot par identifiant + organisation, puis chargement parallèle des étapes, entrées, contrôles QC, profils de substrat et observations de performance ; composants chargés uniquement si un profil existe.
+- Tous les accès utilisent `organization_id` en plus des politiques RLS SELECT vérifiées ; un lot non visible dans l'organisation retourne `null`, sans lire ses dépendances.
+- Interface de fiche lot raccordée au registre : informations générales, quantités, dates, étapes, formulation, entrées, contrôles qualité et mesures de rendement.
+- Aucun formulaire de création ou modification ; aucune mutation SQL.
+- Tests supplémentaires écrits pour le mapping métier, le cas d'utilisation, le chargement des dépendances, l'isolation organisationnelle et l'annulation des requêtes obsolètes.
+- Contrôles de syntaxe des nouveaux modules ajoutés au workflow dédié.
+- Validation CI du dernier commit toujours en attente côté GitHub Actions ; test navigateur authentifié non réalisé.
