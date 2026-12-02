@@ -4,8 +4,9 @@ import { mapExperimentCatalog, filterExperimentCatalog } from "./experiment-cata
 
 test("maps experiments with their units and related batches/cultures", () => {
   const rows = mapExperimentCatalog({
-    experiments: [{id:"ex-1",code:"EXP-01",name:"Croissance",created_at:"2026-11-01"}],
-    units: [{id:"u-1",experiment_id:"ex-1",unit_code:"U-01",replicate_no:2,treatment_code:"T-A",batch_id:"b-1"}],
+    experiments: [{id:"ex-1",project_id:"pr-1",code:"EXP-01",name:"Croissance",design:{factor:"temperature"},created_at:"2026-11-01"}],
+    projects: [{id:"pr-1",code:"PROJ-01",name:"Pleurote"}],
+    units: [{id:"u-1",experiment_id:"ex-1",unit_code:"U-01",replicate_no:2,treatment_code:"T-A",batch_id:"b-1",metadata:{temperature:24}}],
     batches: [{id:"b-1",batch_code:"LOT-01"}],
     cultures: [{id:"c-1",code:"PLEU-01",experimental_unit_id:"u-1"}]
   });
@@ -14,17 +15,19 @@ test("maps experiments with their units and related batches/cultures", () => {
   assert.equal(rows[0].unitCount,1);
   assert.deepEqual(rows[0].units[0], {
     id:"u-1", code:"U-01", replicate:2, treatment:"T-A",
-    batch:{id:"b-1",code:"LOT-01"}, culture:{id:"c-1",code:"PLEU-01"}
+    batch:{id:"b-1",code:"LOT-01"}, culture:{id:"c-1",code:"PLEU-01"}, metadata:{temperature:24}
   });
+  assert.deepEqual(rows[0].design,{factor:"temperature"});
+  assert.deepEqual(rows[0].project,{id:"pr-1",code:"PROJ-01",name:"Pleurote"});
 });
 
 test("maps protocols with their ordered versions and preserves version content", () => {
   const rows = mapExperimentCatalog({
     protocols:[{id:"p-1",code:"PROT-01",name:"Préparation",protocol_type:"media",description:"Fiche opératoire"}],
-    protocolVersions:[{id:"pv-1",protocol_id:"p-1",version:"1.2",content:"Étapes",created_at:"2026-11-02"}]
+    protocolVersions:[{id:"pv-1",protocol_id:"p-1",version:"1.2",content:"Étapes",parameters:{temperature:24,humidity:85},created_at:"2026-11-02"}]
   });
   assert.equal(rows[0].code,"PROT-01");
-  assert.deepEqual(rows[0].versions,[{id:"pv-1",version:"1.2",content:"Étapes",createdAt:"2026-11-02"}]);
+  assert.deepEqual(rows[0].versions,[{id:"pv-1",version:"1.2",content:"Étapes",parameters:{temperature:24,humidity:85},createdAt:"2026-11-02"}]);
 });
 
 test("filters experiments and protocols by text query", () => {
