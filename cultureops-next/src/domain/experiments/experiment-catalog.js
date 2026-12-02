@@ -1,0 +1,83 @@
+/**
+ * Pure projection for the read-only experiment/protocol registry.
+ * Raw Supabase rows never escape this domain boundary.
+ */
+export function mapExperimentCatalog({
+  experiments = [], units = [], batches = [], cultures = [],
+  protocols = [], protocolVersions = []
+} = {}) {
+  const batchById = new Map(batches.map(row => [row.id, row]));
+  const cultureById = new Map(cultures.map(row => [row.id, row]));
+  const unitsByExperiment = groupBy(units, row => row.experiment_id);
+  const versionsByProtocol = groupBy(protocolVersions, row => row.protocol_id);
+
+  const experimentRows = experiments.map(row => {
+    const relatedUnits = (unitsByExperiment.get(row.id) ?? []).map(unit => ({
+      id: unit.id,
+      code: unit.unit_code,
+      replicate: unit.replicate_no ?? null,
+      treatment: unit.treatment_code ?? null,
+      batch: batchById.has(unit.batch_id) ? {
+        id: unit.batch_id, code: batchById.get(unit.batch_id).batch_code
+      } : null,
+      culture: cultureById.has(unit.culture_id) ? {
+        id: unit.culture_id, code: cultureById.get(unit.culture_id).code
+      } : null
+    }));
+    return {
+      kind: "experiment",
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      createdAt: row.created_at ?? null,
+      unitCount: relatedUnits.length,
+      units: relatedUnits,
+      searchText: [row.code, row.name].filter(Boolean).join(" ").toLocaleLowerCase()
+    };
+  });
+
+  const protocolRows = protocols.map(row => {
+    const versions = (versionsByProtocol.get(row.id) ?? [])
+      .slice()
+      .sort((a,b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))
+      .map(version => ({
+        id: version.id,
+        version: version.version,
+        content: version.content ?? null,
+        createdAt: version.created_at ?? null
+      }));
+    return {
+      kind: "protocol",
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      type: row.protocol_type ?? null,
+      description: row.description ?? null,
+      versions,
+      versionCount: versions.length,
+      searchText: [row.code, row.name, row.protocol_type, row.description]
+        .filter(Boolean).join(" ").toLocaleLowerCase()
+    };
+  });
+
+  return [...experimentRows, ...protocolRows];
+}
+
+export function filterExperimentCatalog(rows = [], { kind = "all", query = "" } = {}) {
+  const needle = String(query).trim().toLocaleLowerCase();
+  return rows.filter(row =>
+    (kind === "all" || row.kind === kind) &&
+    (!needle || row.searchText.includes(needle))
+  );
+}
+
+function groupBy(rows, keyOf) {
+  const result = new Map();
+  for (const row of rows) {
+    const key = keyOf(row);
+    const values = result.get(key) ?? [];
+    values.push(row);
+    result.set(key, values);
+  }
+  return result;
+}
