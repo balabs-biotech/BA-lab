@@ -35,7 +35,7 @@ export function createSupabaseExperimentCatalogRepository(supabase) {
       const batchIds = unique(units.map(unit => unit.batch_id));
       const unitIds = unique(units.map(unit => unit.id));
       const projectIds = unique(experiments.map(experiment => experiment.project_id));
-      const [batches, cultures, projects] = await Promise.all([
+      const [batches, cultures, projects, events] = await Promise.all([
         readByIds(supabase, "batches", "id, batch_code, protocol_version_id", organizationId, "id", batchIds, isCurrent),
         readByIds(supabase, "cultures", "id, code, experimental_unit_id, protocol_version_id", organizationId, "experimental_unit_id", unitIds, isCurrent),
         readByIds(supabase, "projects", "id, code, name", organizationId, "id", projectIds, isCurrent)
@@ -80,4 +80,9 @@ async function readByIds(supabase, table, columns, organizationId, key, ids, isC
 
 function unique(values) {
   return [...new Set(values.filter(Boolean))];
+}
+
+
+function mergeById(...groups) {
+  return [...new Map(groups.flat().map(row => [row.id, row])).values()];
 }
