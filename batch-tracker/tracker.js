@@ -5220,7 +5220,10 @@ async function saveMeasurement() {
   try {
     session = await getCurrentSession();
   } catch (error) {
-    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+      saveMeasurementButton.disabled = false;
+      return;
+    }
     console.error("Vérification de session avant mesure impossible :", error);
     showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune mesure n’a été enregistrée.", "error");
     saveMeasurementButton.disabled = false;
@@ -5541,7 +5544,10 @@ async function saveObservation() {
   try {
     session = await getCurrentSession();
   } catch (error) {
-    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+      saveObservationButton.disabled = false;
+      return;
+    }
     console.error("Vérification de session avant observation impossible :", error);
     showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune observation n’a été enregistrée.", "error");
     saveObservationButton.disabled = false;
