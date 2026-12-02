@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-import type { PublicSupabaseConfig } from "../../core/supabase-config";
+import type { PublicSupabaseConfig } from "../../core/supabase-config.ts";
 import type { Database } from "./database.types";
 
 type ReadySupabaseConfig = Extract<PublicSupabaseConfig, { status: "ready" }>;
