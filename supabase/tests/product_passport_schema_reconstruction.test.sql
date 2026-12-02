@@ -319,4 +319,57 @@ begin
 end $$;
 
 
+
+-- Current quality results gate release; a later reviewed pass supersedes an earlier failure.
+-- Leaving released status revokes the public QR passport in the same transaction.
+do $
+declare
+  maker_id uuid := '00000000-0000-4000-8000-000000000051';
+  reviewer_id uuid := '00000000-0000-4000-8000-000000000052';
+  category_id uuid;
+  product_id uuid;
+  lot_id uuid;
+  check_id uuid;
+  passport_id uuid;
+  passport_status text;
+begin
+  insert into auth.users(id) values(maker_id),(reviewer_id) on conflict do nothing;
+  insert into public.product_categories(code,name_fr)
+    values('QUALITY-GATE','Contrôle qualité') returning id into category_id;
+  product_id := public.create_product_with_public_info_with_audit(
+    category_id,'BA-QUALITY-GATE','Produit contrôle qualité',null,null,null,
+    null,'Produit public','Usage public',maker_id
+  );
+  lot_id := public.create_lot_with_audit(
+    product_id,'LOT-QUALITY-GATE',current_date,current_date+365,1,'unité',null,
+    null,null,false,maker_id
+  );
+  perform public.transition_lot_with_audit(lot_id,'in_production',null,maker_id);
+  perform public.transition_lot_with_audit(lot_id,'awaiting_checks',null,maker_id);
+
+  check_id := public.record_quality_check_with_audit(lot_id,'Identité','fail','Premier contrôle',maker_id);
+  perform public.review_quality_check_with_audit(check_id,reviewer_id);
+  begin
+    perform public.release_lot_with_audit(lot_id,reviewer_id);
+    raise exception 'Lot released despite a failed current quality check';
+  exception when check_violation then
+    if sqlerrm <> 'quality_checks_not_fully_passed_and_reviewed' then raise; end if;
+  end;
+
+  check_id := public.record_quality_check_with_audit(lot_id,'Identité','pass','Contre-contrôle conforme',maker_id);
+  perform public.review_quality_check_with_audit(check_id,reviewer_id);
+  perform public.release_lot_with_audit(lot_id,reviewer_id);
+
+  passport_id := public.create_passport_draft_with_audit(lot_id,repeat('d',64),maker_id);
+  perform public.publish_passport_with_audit(passport_id,reviewer_id);
+
+  perform public.transition_lot_with_audit(
+    lot_id,'under_surveillance','Surveillance après signalement',reviewer_id
+  );
+  select status into passport_status from public.passports where id=passport_id;
+  if passport_status <> 'revoked' then
+    raise exception 'Published QR passport was not revoked when lot left released status';
+  end if;
+end $;
+
 rollback;
