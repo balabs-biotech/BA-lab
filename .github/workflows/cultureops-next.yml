@@ -38,6 +38,9 @@ jobs:
           node --check cultureops-next/src/infrastructure/cultures/supabase-culture-catalog-repository.js
           node --check cultureops-next/src/infrastructure/auth/supabase-auth-gateway.js
           node --check cultureops-next/src/infrastructure/supabase/client.js
+          node --check cultureops-next/src/domain/batches/batch-catalog.js
+          node --check cultureops-next/src/application/batches/list-batches.js
+          node --check cultureops-next/src/infrastructure/batches/supabase-batch-repository.js
       - name: Verify standalone app entry point
         run: |
           test -s cultureops-next/index.html
