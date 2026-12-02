@@ -269,9 +269,15 @@ BEGIN
   END IF;
 
   SELECT count(*) INTO v_checks
-  FROM public.quality_checks
-  WHERE lot_id=v_lot.id AND result='pass'
-    AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL;
+  FROM (
+    SELECT DISTINCT ON (check_type) result,reviewed_by,reviewed_at
+    FROM public.quality_checks
+    WHERE lot_id=v_lot.id
+    ORDER BY check_type,checked_at DESC,id DESC
+  ) latest
+  WHERE latest.result='pass'
+    AND latest.reviewed_by IS NOT NULL
+    AND latest.reviewed_at IS NOT NULL;
 
   SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
     'title',a.public_title,'summary',a.public_summary,'scope',a.scope_type,'published_at',a.published_at
