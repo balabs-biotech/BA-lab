@@ -9,7 +9,7 @@ Ce registre distingue les fonctionnalités confirmées dans l'application actuel
 | Matériaux | Table `materials` et règles d'accès RLS | Jointure de lecture du matériel lié au catalogue cultures | Lecture liée intégrée au catalogue ; autres usages à extraire |
 | Lots / étapes | Tables `batches`, `batch_stages`, `batch_inputs`, contrôles QC | Catalogue des lots puis fiche et étapes, lecture seule d'abord | Colonnes et politiques SELECT/RLS inspectées ; adaptateur à construire |
 | Expériences | Tables `experiments`, `experimental_units` | Modèles et relations à cartographier | À examiner |
-| Observations / mesures | Tables `events`, `observations`, `measurements`, `variables`, `units` | Journal de culture en lecture seule, puis module transversal | Historique de culture raccordé ; module transversal à extraire |
+| Observations / mesures | Tables `events`, `observations`, `measurements`, `batch_performance_observations`, `variables`, `units` | Projection scientifique commune, puis lecture transversale par sujet | Projection commune cultures/lots implémentée ; lecture transverse et UI consolidée à poursuivre |
 | Protocoles | Tables `protocols`, `protocol_versions` | Versionnement et exécution à documenter | À examiner |
 | Environnements | Tables `environments`, `locations` et données associées | Historique environnemental et séries temporelles | À examiner |
 | Lignées biologiques | `mycology-lineage-visuals.js`, données issues du DOM | Transformer en visualisation data-driven | À refactoriser |
@@ -122,3 +122,15 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Tests ajoutés pour la projection des codes liés et le chargement des références en contexte organisationnel.
 - Aucune modification de schéma, aucune écriture métier, aucun changement de l'application historique.
 - Exécution CI à confirmer ; les workflows précédents sont encore en file d'attente GitHub Actions.
+
+
+## Passe 7 — modèle scientifique commun
+
+- Nouveau module pur `domain/activity/scientific-activity` : événements, observations textuelles, mesures instrumentées et observations de performance des lots sont projetés vers un même contrat.
+- Le contrat conserve la provenance (`sourceType`), l'identifiant source, le code de variable/événement, la date, la valeur, la qualité et les détails de méthode/instrument.
+- Tri chronologique décroissant déterministe ; les dates absentes ou invalides restent en fin de liste. Les sources ne sont ni fusionnées ni dédupliquées artificiellement.
+- La fiche culture réutilise désormais cette projection au lieu de maintenir sa propre logique de fusion.
+- La fiche lot expose également `activity` sur le même contrat, tout en conservant `performanceObservations` pour compatibilité avec son affichage existant.
+- Tests ajoutés pour les quatre types de sources, l'ordre chronologique, la provenance, les valeurs/unités, les dates absentes et l'absence de mutation des entrées.
+- Aucune migration SQL, aucune écriture Supabase et aucune modification du tracker historique.
+- Limite de cette passe : les événements de lot ne sont pas encore chargés par le dépôt ; le modèle les accepte déjà, et le raccordement de la lecture organisationnelle sera une étape distincte.
