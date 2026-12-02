@@ -5214,6 +5214,8 @@ async function saveMeasurement() {
     return;
   }
 
+  if (saveMeasurementButton.disabled) return;
+  saveMeasurementButton.disabled = true;
   let session;
   try {
     session = await getCurrentSession();
@@ -5221,15 +5223,18 @@ async function saveMeasurement() {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     console.error("Vérification de session avant mesure impossible :", error);
     showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune mesure n’a été enregistrée.", "error");
+    saveMeasurementButton.disabled = false;
     return;
   }
-  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+    saveMeasurementButton.disabled = false;
+    return;
+  }
   if (!session) {
     showMessage(cultureWorkflowText("expired"), "error");
+    saveMeasurementButton.disabled = false;
     return;
   }
-
-  saveMeasurementButton.disabled = true;
   saveMeasurementButton.textContent = cultureWorkflowText("saving");
   let measurementSaved = false;
 
@@ -5530,6 +5535,8 @@ async function saveObservation() {
     return;
   }
 
+  if (saveObservationButton.disabled) return;
+  saveObservationButton.disabled = true;
   let session;
   try {
     session = await getCurrentSession();
@@ -5537,15 +5544,18 @@ async function saveObservation() {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     console.error("Vérification de session avant observation impossible :", error);
     showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune observation n’a été enregistrée.", "error");
+    saveObservationButton.disabled = false;
     return;
   }
-  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+    saveObservationButton.disabled = false;
+    return;
+  }
   if (!session) {
     showMessage(cultureWorkflowText("expired"), "error");
+    saveObservationButton.disabled = false;
     return;
   }
-
-  saveObservationButton.disabled = true;
   saveObservationButton.textContent = cultureWorkflowText("saving");
   let observationSaved = false;
 
