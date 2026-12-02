@@ -35,6 +35,17 @@ jobs:
       - name: Install exact dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Verify generated npm lockfile
+        run: test -s package-lock.json
+
+      - name: Upload generated npm lockfile for version-controlled review
+        uses: actions/upload-artifact@v4
+        with:
+          name: cultureops-next-package-lock
+          path: cultureops-next/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+
       - name: Run unit and contract tests
         run: npm test
 
