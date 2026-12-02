@@ -38,7 +38,7 @@ La vérification publique par QR est volontairement **online-first** :
 - si la connexion est indisponible, la page indique que la vérification ne peut pas être effectuée et demande de réessayer ;
 - l'administration reste un outil interne authentifié, distinct de la page publique.
 
-La résilience hors ligne appartient à CultureOps, qui sert à saisir et suivre le travail scientifique. Le Passeport Produit sert à vérifier une version publiée et doit éviter de présenter une information locale potentiellement périmée comme une vérification actuelle.
+Le Passeport Produit sert à vérifier une version publiée et doit éviter de présenter une information locale potentiellement périmée comme une vérification actuelle.
 
 ## Vérification
 
