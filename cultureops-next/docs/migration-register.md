@@ -7,7 +7,7 @@ Ce registre distingue les fonctionnalités confirmées dans l'application actuel
 | Authentification / organisation | `getSession`, `claimBALabs`, `onAuthStateChange` dans `batch-tracker/tracker.js` | Gateway isolé, session, claim via Edge Function existante | Gateway implémenté ; parité et parcours navigateur à valider |
 | Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue Mycology en lecture seule | Contrat vérifié ; catalogue et fiche détaillée en lecture seule ; filiation et journal scientifique raccordés ; validation CI et navigateur en attente |
 | Matériaux | Table `materials` et règles d'accès RLS | Jointure de lecture du matériel lié au catalogue cultures | Lecture liée intégrée au catalogue ; autres usages à extraire |
-| Lots / étapes | Tables `batches`, `batch_stages`, `batch_inputs`, contrôles QC | Catalogue des lots puis fiche et étapes, lecture seule d'abord | Colonnes et politiques SELECT/RLS inspectées ; adaptateur à construire |
+| Lots / étapes | Tables `batches`, `batch_stages`, `batch_inputs`, contrôles QC | Catalogue des lots puis fiche et étapes, lecture seule d'abord | Catalogue et fiche détaillée raccordés en lecture seule ; événements de lot chargés ; validation CI et navigateur en attente |
 | Expériences | Tables `experiments`, `experimental_units` | Modèles et relations à cartographier | À examiner |
 | Observations / mesures | Tables `events`, `observations`, `measurements`, `batch_performance_observations`, `variables`, `units` | Projection scientifique commune, puis lecture transversale par sujet | Projection commune cultures/lots implémentée ; lecture transverse et UI consolidée à poursuivre |
 | Protocoles | Tables `protocols`, `protocol_versions` | Versionnement et exécution à documenter | À examiner |
@@ -134,3 +134,14 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Tests ajoutés pour les quatre types de sources, l'ordre chronologique, la provenance, les valeurs/unités, les dates absentes et l'absence de mutation des entrées.
 - Aucune migration SQL, aucune écriture Supabase et aucune modification du tracker historique.
 - Limite de cette passe : les événements de lot ne sont pas encore chargés par le dépôt ; le modèle les accepte déjà, et le raccordement de la lecture organisationnelle sera une étape distincte.
+
+
+## Passe 8 — événements de cycle de vie des lots
+
+- Le dépôt Supabase des lots charge désormais les événements de la table `events` filtrés par `organization_id` et `batch_id`, en parallèle des autres dépendances de la fiche.
+- La garde de requête obsolète couvre aussi cette lecture ; une réponse périmée interrompt la construction du dossier.
+- La projection scientifique commune réutilise directement ces événements avec les observations de performance, sans fusionner les enregistrements ni perdre leur provenance.
+- La fiche de lot affiche un journal scientifique unifié (événements + performances) à côté des étapes opérationnelles, au lieu de maintenir une seconde chronologie métier.
+- Le test du dépôt vérifie la présence des événements et le filtre par organisation ; le test du domaine couvre déjà leur ordre et leur provenance dans le journal commun.
+- Schéma inchangé, aucune écriture métier, aucune modification du tracker historique.
+- Tests écrits : 58 ; exécution CI du dernier état et vérification navigateur authentifiée encore nécessaires.
