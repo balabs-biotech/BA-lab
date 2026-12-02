@@ -169,6 +169,60 @@ try {
   assert.equal(receipts.length, 1, "Exactly one private idempotency receipt must exist.");
   assert.equal(receipts[0].event_id, first.body.event_id);
 
+  const manualMeasurementOperationId = randomUUID();
+  const manualMeasuredAt = new Date().toISOString();
+  const manualMeasurementEvent = {
+    organization_id: organizationId,
+    event_type: "measurement_recorded",
+    occurred_at: manualMeasuredAt,
+    actor_user_id: userId,
+    culture_id: cultureId,
+    plant_culture_id: null,
+    environment_id: null,
+    location_id: null,
+    batch_id: null,
+    payload: { source: "cultureops-manual-e2e" },
+  };
+  const manualMeasurement = {
+    organization_id: organizationId,
+    variable_code: "temperature",
+    raw_value: 24.5,
+    raw_unit_code: "degC",
+    normalized_value: 24.5,
+    normalized_unit_code: "degC",
+    measured_at: manualMeasuredAt,
+    method: "CI E2E",
+    instrument: null,
+    culture_id: cultureId,
+    plant_culture_id: null,
+    environment_id: null,
+    metadata: { source: "cultureops-manual-e2e" },
+  };
+  const manualMeasurementArgs = {
+    p_operation_id: manualMeasurementOperationId,
+    p_event: manualMeasurementEvent,
+    p_measurement: manualMeasurement,
+  };
+  const measurementFirst = await userClient.rpc("record_manual_measurement_idempotent", manualMeasurementArgs);
+  assert.ifError(measurementFirst.error);
+  assert.equal(measurementFirst.data?.status, "inserted");
+  const measurementDuplicate = await userClient.rpc("record_manual_measurement_idempotent", manualMeasurementArgs);
+  assert.ifError(measurementDuplicate.error);
+  assert.equal(measurementDuplicate.data?.status, "duplicate");
+  assert.equal(measurementDuplicate.data.event_id, measurementFirst.data.event_id);
+  const changedMeasurementArgs = structuredClone(manualMeasurementArgs);
+  changedMeasurementArgs.p_measurement.raw_value = 99;
+  const measurementMismatch = await userClient.rpc("record_manual_measurement_idempotent", changedMeasurementArgs);
+  assert.ok(measurementMismatch.error, "Changed measurement payload must be rejected.");
+  assert.match(measurementMismatch.error.message, /manual_write_operation_id_payload_mismatch/);
+
+  const { rows: manualMeasurementRows } = await pool.query(
+    "select id, raw_value from public.measurements where organization_id = $1 and event_id = $2",
+    [organizationId, measurementFirst.data.event_id],
+  );
+  assert.equal(manualMeasurementRows.length, 1, "Manual measurement retry must not duplicate the measurement row.");
+  assert.equal(Number(manualMeasurementRows[0].raw_value), 24.5);
+
   const manualOperationId = randomUUID();
   const manualObservedAt = new Date().toISOString();
   const manualEvent = {
