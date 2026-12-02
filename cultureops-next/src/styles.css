@@ -27,3 +27,53 @@ button,a,select{touch-action:manipulation}
   .nav-item:not(.disabled):hover{background:#232a29;border-color:#3b4640}
   .signout-button:hover{color:#e1c2a4}
 }
+
+/* Culture detail: lineage and scientific notebook */
+.culture-open{display:inline-flex;align-items:center;gap:7px;padding:0;border:0;background:transparent;color:#d8b08e;font:600 12px var(--mono);cursor:pointer;text-align:left}
+.culture-open span{opacity:0;color:#9c795c;transition:opacity .15s ease}
+.culture-open:hover span,.culture-open:focus-visible span{opacity:1}
+.culture-open:focus-visible,.lineage-link:focus-visible,.back-link:focus-visible,.breadcrumb-back:focus-visible{outline:2px solid #b77b56;outline-offset:3px}
+.detail-content{max-width:1320px}
+.back-link,.breadcrumb-back{border:0;background:transparent;color:#b99476;font:11px var(--mono);cursor:pointer;padding:0}
+.back-link{margin:0 0 22px}
+.back-link:hover,.breadcrumb-back:hover{color:#e0c4aa}
+.detail-heading{align-items:flex-end;margin-bottom:25px}
+.detail-heading h1{font:500 clamp(29px,4vw,43px) Manrope,sans-serif;letter-spacing:-.04em}
+.detail-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(280px,.8fr);gap:15px;margin-bottom:15px}
+.detail-card{background:#191f1f;border:1px solid #343c38;border-radius:3px;padding:22px 24px;min-width:0}
+.detail-card-heading{margin-bottom:18px}
+.detail-card-heading h2{font:500 17px Manrope,sans-serif;color:#e6e0d5;margin:5px 0 0}
+.detail-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 25px;margin:0}
+.detail-facts>div{padding:12px 0;border-bottom:1px solid #303835;min-width:0}
+.detail-facts dt,.lineage-caption{font:9px var(--mono);letter-spacing:.08em;color:#89938c;text-transform:uppercase}
+.detail-facts dd{margin:6px 0 0;color:#e2ddd2;font-size:12px;overflow-wrap:anywhere}
+.detail-notes{margin-top:18px;padding:13px 15px;background:#202725;border-left:2px solid #a77a59}
+.detail-notes>span{font:9px var(--mono);letter-spacing:.1em;color:#b99476}
+.detail-notes p{margin:7px 0 0;color:#c5c9c1;font-size:12px;line-height:1.6}
+.lineage-card{display:flex;flex-direction:column}
+.lineage-node,.lineage-children{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:4px 0 14px 18px;border-left:1px solid #58665b;margin-left:9px}
+.lineage-current{display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-left:0;padding:12px 15px;background:#242c29;border:1px solid #58665b;border-radius:2px}
+.lineage-current strong{font:600 12px var(--mono);color:#e5c3a4}
+.lineage-current small{font-size:10px;color:#929d95}
+.lineage-dot{width:8px;height:8px;border-radius:50%;background:#b77b56;box-shadow:0 0 0 4px #b77b5620;margin-bottom:4px}
+.lineage-children{margin-top:0;padding-top:15px;padding-bottom:0}
+.lineage-link{display:inline-flex;align-items:center;gap:8px;padding:7px 9px;background:#202725;border:1px solid #3b4740;color:#d9c8b5;font:11px var(--mono);cursor:pointer}
+.lineage-link:hover{border-color:#a77b5b;color:#f0d7bd}
+.lineage-link span{color:#b77b56}
+.lineage-none{font-size:11px;font-weight:400;color:#8e9890}
+.activity-card{padding-bottom:0}
+.activity-heading{display:flex;align-items:flex-end;justify-content:space-between}
+.activity-list{border-top:1px solid #303835}
+.activity-item{display:grid;grid-template-columns:30px minmax(0,1fr);gap:13px;padding:17px 0;border-bottom:1px solid #303835}
+.activity-icon{width:28px;height:28px;display:grid;place-items:center;border:1px solid #4a554d;border-radius:50%;color:#c49a77;font-size:14px}
+.activity-main{min-width:0}
+.activity-meta{display:flex;justify-content:space-between;align-items:center;gap:15px}
+.activity-meta strong{font:600 11px var(--mono);color:#d7d5c9;overflow-wrap:anywhere}
+.activity-meta time{font-size:10px;color:#89938c;white-space:nowrap}
+.activity-value{margin:7px 0 0;color:#d8c6b3;font-size:12px;line-height:1.5}
+.activity-detail{margin:6px 0 0;color:#89958d;font-size:10px;line-height:1.6;overflow-wrap:anywhere}
+.detail-empty{padding:20px 0;color:#929c94;font-size:12px}
+.activity-card .catalog-footer{margin:0 -24px;padding:13px 24px}
+@media(max-width:900px){.detail-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.detail-card{padding:18px 16px}.detail-facts{grid-template-columns:1fr}.activity-meta{align-items:flex-start;flex-direction:column;gap:4px}.activity-card .catalog-footer{margin:0 -16px;padding:13px 16px}.detail-heading{align-items:flex-start;flex-direction:column;gap:12px}}
+@media(prefers-reduced-motion:reduce){.culture-open span{transition:none}}
