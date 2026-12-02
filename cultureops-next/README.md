@@ -35,7 +35,9 @@ The Rust domain now includes three connected layers:
 - Materials: named culture media, substrates, spawn, tissue, reagents and other material classes.
 - Culture register: each culture references a known strain and material; parent links must remain within the same strain, roots start at generation 0, and each child increments its parent's generation by exactly one. Cycles and missing parents are rejected.
 
-The current unit suite contains 23 test cases covering these rules. They are authored; CI execution is still pending.
+The event-history slice adds typed culture event kinds (creation, transfer, storage, status change, sample collection and note), unique event identifiers, validated culture references, optional actor identifiers, and stable chronological timelines. Event fields are private after construction: a correction is represented by a subsequent event rather than rewriting a recorded fact.
+
+The current unit suite contains 28 test cases covering taxonomy, materials, lineage and event-history invariants. They are authored; CI execution is still pending.
 
 ## Initial domain slice
 
