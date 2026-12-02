@@ -200,6 +200,21 @@ function ConnectedApplication({
   runtime: Extract<CultureOpsRuntime, { status: "ready" }>;
 }) {
   const [state, setState] = useState(runtime.sessionController.getState());
+  const [sessionActionBusy, setSessionActionBusy] = useState(false);
+  const [sessionActionFeedback, setSessionActionFeedback] = useState("");
+
+  async function handleSessionSignOut() {
+    if (sessionActionBusy) return;
+    setSessionActionBusy(true);
+    setSessionActionFeedback("");
+    try {
+      await runtime.authentication.signOut();
+    } catch {
+      setSessionActionFeedback("La déconnexion n'a pas pu être confirmée. Réessayez.");
+    } finally {
+      setSessionActionBusy(false);
+    }
+  }
 
   useEffect(() => {
     const unsubscribe = runtime.sessionController.subscribe(setState);
@@ -230,13 +245,25 @@ function ConnectedApplication({
             <h1>{state.status === "error" ? "Accès non établi" : "Vérification en cours"}</h1>
             <p>{stateMessage(state)}</p>
             {state.status === "error" ? (
-              <button
-                className="secondary-action"
-                type="button"
-                onClick={() => window.location.reload()}
-              >
-                Réessayer
-              </button>
+              <div className="session-panel__actions">
+                <button
+                  className="secondary-action"
+                  type="button"
+                  onClick={() => void handleSessionSignOut()}
+                  disabled={sessionActionBusy}
+                >
+                  {sessionActionBusy ? "Déconnexion…" : "Se déconnecter"}
+                </button>
+                <button
+                  className="secondary-action"
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  disabled={sessionActionBusy}
+                >
+                  Réessayer
+                </button>
+                <p className="auth-feedback" role="status" aria-live="polite">{sessionActionFeedback}</p>
+              </div>
             ) : null}
           </section>
         )}
