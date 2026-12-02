@@ -95,6 +95,8 @@ async function loadOne(supabase, table, columns, organizationId, key, value, dom
   if (organizationId) query = query.eq("organization_id", organizationId);
   if (table === "cultures" && domain === "mycology") {
     query = query.or("metadata->>domain.eq.mycology,metadata->>domain.is.null");
+  } else if (table === "cultures" && domain) {
+    query = query.eq("metadata->>domain", domain);
   }
   const { data, error } = await query.maybeSingle();
   if (error) throw new CultureCatalogRepositoryError(table, error);
@@ -108,6 +110,8 @@ async function loadRows(supabase, table, columns, organizationId, key, value, so
     let query = supabase.from(table).select(columns).eq("organization_id", organizationId).eq(key, value);
     if (table === "cultures" && domain === "mycology") {
       query = query.or("metadata->>domain.eq.mycology,metadata->>domain.is.null");
+    } else if (table === "cultures" && domain) {
+      query = query.eq("metadata->>domain", domain);
     }
     const { data, error } = await query
       .order(sortColumn, { ascending: false })
