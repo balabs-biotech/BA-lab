@@ -1650,3 +1650,67 @@ mod measurement_tests {
         assert_eq!(timeline.iter().map(|item| item.id().as_str()).collect::<Vec<_>>(), vec!["M-01", "M-02", "M-03"]);
     }
 }
+
+
+#[cfg(test)]
+mod event_sample_link_tests {
+    use super::*;
+
+    fn setup() -> (CultureRegister, SampleRegister, EventLog) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-L").unwrap(), scientific_name: "Ganoderma lucidum".into() }],
+            vec![Strain { id: StrainId::parse("ST-L").unwrap(), species_id: SpeciesId::parse("SP-L").unwrap(), designation: "GL-01".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-L").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("CUL-L").unwrap(), strain_id: StrainId::parse("ST-L").unwrap(), material_id: MaterialId::parse("MAT-L").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let samples = SampleRegister::new(vec![SampleRecord::new(SampleId::parse("S-L").unwrap(), CultureId::parse("CUL-L").unwrap(), None, 100)], &cultures).unwrap();
+        let events = EventLog::new(vec![CultureEvent::new(EventId::parse("E-L").unwrap(), CultureId::parse("CUL-L").unwrap(), CultureEventKind::SampleCollected, 100, None).unwrap()], &cultures).unwrap();
+        (cultures, samples, events)
+    }
+
+    #[test]
+    fn event_sample_links_accept_matching_culture_provenance() {
+        let (_, samples, events) = setup();
+        let link = EventSampleLink::new(EventId::parse("E-L").unwrap(), SampleId::parse("S-L").unwrap());
+        let register = EventSampleLinkRegister::new(vec![link], &events, &samples).unwrap();
+        assert_eq!(register.links().len(), 1);
+    }
+
+    #[test]
+    fn event_sample_links_reject_unknown_events() {
+        let (_, samples, events) = setup();
+        let result = EventSampleLinkRegister::new(vec![EventSampleLink::new(EventId::parse("E-X").unwrap(), SampleId::parse("S-L").unwrap())], &events, &samples);
+        assert_eq!(result, Err(DomainError::LinkedEventNotFound(EventId::parse("E-X").unwrap())));
+    }
+
+    #[test]
+    fn event_sample_links_reject_unknown_samples() {
+        let (_, samples, events) = setup();
+        let result = EventSampleLinkRegister::new(vec![EventSampleLink::new(EventId::parse("E-L").unwrap(), SampleId::parse("S-X").unwrap())], &events, &samples);
+        assert_eq!(result, Err(DomainError::LinkedSampleNotFound(SampleId::parse("S-X").unwrap())));
+    }
+
+    #[test]
+    fn event_sample_links_reject_events_from_another_culture() {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-2").unwrap(), scientific_name: "Ganoderma lucidum".into() }],
+            vec![Strain { id: StrainId::parse("ST-2").unwrap(), species_id: SpeciesId::parse("SP-2").unwrap(), designation: "GL-02".into() }],
+        ).unwrap();
+        let other_cultures = CultureRegister::new(catalog, vec![Material { id: MaterialId::parse("MAT-2").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }], vec![CultureRecord { id: CultureId::parse("CUL-2").unwrap(), strain_id: StrainId::parse("ST-2").unwrap(), material_id: MaterialId::parse("MAT-2").unwrap(), parent_id: None, generation: 0 }]).unwrap();
+        let events = EventLog::new(vec![CultureEvent::new(EventId::parse("E-2").unwrap(), CultureId::parse("CUL-2").unwrap(), CultureEventKind::SampleCollected, 100, None).unwrap()], &other_cultures).unwrap();
+        let (_, samples, _) = setup();
+        let result = EventSampleLinkRegister::new(vec![EventSampleLink::new(EventId::parse("E-2").unwrap(), SampleId::parse("S-L").unwrap())], &events, &samples);
+        assert_eq!(result, Err(DomainError::EventSampleCultureMismatch { event: EventId::parse("E-2").unwrap(), sample: SampleId::parse("S-L").unwrap() }));
+    }
+
+    #[test]
+    fn event_sample_links_reject_duplicate_pairs() {
+        let (_, samples, events) = setup();
+        let link = EventSampleLink::new(EventId::parse("E-L").unwrap(), SampleId::parse("S-L").unwrap());
+        let result = EventSampleLinkRegister::new(vec![link.clone(), link], &events, &samples);
+        assert_eq!(result, Err(DomainError::DuplicateEventSampleLink));
+    }
+}
