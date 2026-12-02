@@ -49,3 +49,17 @@ test("supports a culture with no parent, children or activity", () => {
   assert.deepEqual(detail.lineage.children, []);
   assert.deepEqual(detail.activity, []);
 });
+
+
+test("maps linked experiment and the exact protocol version used by the culture", () => {
+  const detail = mapCultureDetail({
+    culture: { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1", experiment_id:"ex-1", protocol_version_id:"pv-1" },
+    material: { id:"m-1", material_code:"LC-001", state:"active" },
+    cultureType: { code:"broth", label:"Culture liquide" },
+    experiment: { id:"ex-1", code:"EXP-01", name:"Croissance comparée" },
+    protocolVersion: { id:"pv-1", protocol_id:"p-1", version:"2.1" },
+    protocol: { id:"p-1", code:"PROT-01", name:"Préparation du milieu" }
+  });
+  assert.deepEqual(detail.experiment, { id:"ex-1", code:"EXP-01", name:"Croissance comparée" });
+  assert.deepEqual(detail.protocol, { id:"p-1", code:"PROT-01", name:"Préparation du milieu", version:"2.1", versionId:"pv-1" });
+});
