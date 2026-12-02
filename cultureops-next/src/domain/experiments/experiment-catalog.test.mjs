@@ -64,3 +64,22 @@ test("returns no parameter changes when versions are identical", async () => {
   const { compareProtocolParameters } = await import("./experiment-catalog.js");
   assert.deepEqual(compareProtocolParameters({temperature:24},{temperature:24}),[]);
 });
+
+test("links protocol versions back to the experiment units, batches and cultures that use them", () => {
+  const rows = mapExperimentCatalog({
+    experiments:[{id:"e-1",code:"EXP-01",name:"Essai"}],
+    units:[{id:"u-1",experiment_id:"e-1",unit_code:"U-01",batch_id:"b-1"}],
+    batches:[{id:"b-1",batch_code:"LOT-01",protocol_version_id:"pv-1"}],
+    cultures:[{id:"c-1",code:"CUL-01",experimental_unit_id:"u-1",protocol_version_id:"pv-2"}],
+    protocols:[{id:"p-1",code:"P-01",name:"Protocole"}],
+    protocolVersions:[
+      {id:"pv-1",protocol_id:"p-1",version:"1.0"},
+      {id:"pv-2",protocol_id:"p-1",version:"2.0"}
+    ]
+  });
+  const protocol=rows.find(row=>row.kind==="protocol");
+  assert.deepEqual(protocol.usages,[
+    {versionId:"pv-1",version:"1.0",experimentCode:"EXP-01",unitCode:"U-01",source:"lot",referenceCode:"LOT-01"},
+    {versionId:"pv-2",version:"2.0",experimentCode:"EXP-01",unitCode:"U-01",source:"culture",referenceCode:"CUL-01"}
+  ]);
+});
