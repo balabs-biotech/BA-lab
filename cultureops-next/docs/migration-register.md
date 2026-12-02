@@ -111,3 +111,14 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Tests supplémentaires écrits pour le mapping métier, le cas d'utilisation, le chargement des dépendances, l'isolation organisationnelle et l'annulation des requêtes obsolètes.
 - Contrôles de syntaxe des nouveaux modules ajoutés au workflow dédié.
 - Validation CI du dernier commit toujours en attente côté GitHub Actions ; test navigateur authentifié non réalisé.
+
+
+## Passe 6 — références de production lisibles
+
+- La fiche lot résout les liens vers la culture, le matériel et les entrées provenant d'autres lots ou matériels en codes métier lisibles.
+- Les identifiants UUID restent conservés dans le modèle pour les relations et la traçabilité ; ils ne sont plus utilisés comme libellés visibles.
+- Les lectures complémentaires de cultures, matériels et lots sont filtrées par organization_id et par les identifiants effectivement référencés. Les listes vides ne déclenchent aucune requête inutile.
+- Les références absentes ou non accessibles restent explicitement non résolues, sans divulguer l'existence d'une ressource d'une autre organisation.
+- Tests ajoutés pour la projection des codes liés et le chargement des références en contexte organisationnel.
+- Aucune modification de schéma, aucune écriture métier, aucun changement de l'application historique.
+- Exécution CI à confirmer ; les workflows précédents sont encore en file d'attente GitHub Actions.
