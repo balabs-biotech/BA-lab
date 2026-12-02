@@ -108,17 +108,24 @@ Deno.serve(async (req: Request) => {
         readTable("alerts", { select: "id,incident_id,scope_type,lot_id,product_id,category_id,status,public_title,public_summary,prepared_by,approved_by,approved_at,published_at,created_at", order: "created_at.desc", limit: "200" }),
         readTable("lot_events", { select: "id,lot_id,event_type,occurred_at,actor_id,details", order: "occurred_at.desc", limit: "1000" }),
       ]);
-      // Incident investigation details are restricted to the same review roles that can edit them.
-      // Operators may see incident status, but not root-cause analysis or corrective actions.
-      const canReadIncidentAnalysis = hasRole("principal_admin", "administrator", "quality", "approver");
-      const visibleIncidents = canReadIncidentAnalysis
+      // Quality analysis, notes, and quality-classified documents are restricted to review roles.
+      // Operators retain operational incident status and access to documents classified "internal".
+      const canReadQualityData = hasRole("principal_admin", "administrator", "quality", "approver");
+      const visibleQualityChecks = canReadQualityData
+        ? quality_checks
+        : quality_checks.map((check: Record<string, unknown>) => ({ ...check, internal_notes: null }));
+      const visibleDocuments = canReadQualityData
+        ? documents
+        : documents.filter((document: Record<string, unknown>) => document.classification !== "quality");
+      const visibleIncidents = canReadQualityData
         ? incidents
         : incidents.map((incident: Record<string, unknown>) => ({
             ...incident,
+            internal_description: null,
             root_cause: null,
             corrective_actions: null,
           }));
-      return json({ categories, products, source_batches, lots, passports, quality_checks, documents, incidents: visibleIncidents, alerts, lot_events, roles: activeRoles });
+      return json({ categories, products, source_batches, lots, passports, quality_checks: visibleQualityChecks, documents: visibleDocuments, incidents: visibleIncidents, alerts, lot_events, roles: activeRoles });
     }
 
     if (action === "create_incident") {
@@ -275,6 +282,9 @@ Deno.serve(async (req: Request) => {
       if ((Number(Boolean(lotId)) + Number(Boolean(productId)) !== 1) || title.length < 1 || title.length > 160 || filename.length < 1 || filename.length > 255 || (description && description.length > 1200) || !["internal", "quality"].includes(classification) || !encoded) {
         return json({ error: "invalid_document_metadata" }, 400);
       }
+      if (classification === "quality" && !hasRole("principal_admin", "administrator", "quality", "approver")) {
+        return json({ error: "forbidden" }, 403);
+      }
       if (!/^[0-9a-f-]{36}$/i.test(lotId || productId || "")) return json({ error: "invalid_document_scope" }, 400);
       const compact = encoded.replace(/^data:application\/pdf;base64,/, "");
       if (!/^[A-Za-z0-9+/]*={0,2}$/.test(compact) || compact.length > 4_200_000) return json({ error: "invalid_document_payload" }, 413);
@@ -322,12 +332,15 @@ Deno.serve(async (req: Request) => {
       const documentId = body?.document_id;
       if (typeof documentId !== "string" || !/^[0-9a-f-]{36}$/i.test(documentId)) return json({ error: "invalid_document_id" }, 400);
       const docUrl = new URL("/rest/v1/documents", projectUrl);
-      docUrl.search = new URLSearchParams({ select: "storage_path,original_filename,archived_at", id: "eq." + documentId, limit: "1" }).toString();
+      docUrl.search = new URLSearchParams({ select: "storage_path,original_filename,archived_at,classification", id: "eq." + documentId, limit: "1" }).toString();
       const docResponse = await fetch(docUrl, { headers: serviceHeaders });
       if (!docResponse.ok) return json({ error: "document_lookup_failed" }, 503);
       const docs = await docResponse.json();
       const doc = Array.isArray(docs) ? docs[0] : null;
       if (!doc || doc.archived_at) return json({ error: "document_unavailable" }, 404);
+      if (doc.classification === "quality" && !hasRole("principal_admin", "administrator", "quality", "approver")) {
+        return json({ error: "forbidden" }, 403);
+      }
       const signResponse = await fetch(new URL("/storage/v1/object/sign/ba-labs-documents/" + doc.storage_path, projectUrl), {
         method: "POST", headers: serviceHeaders, body: JSON.stringify({ expiresIn: 60 }),
       });
