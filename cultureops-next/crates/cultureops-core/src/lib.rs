@@ -1071,7 +1071,7 @@ mod tests {
 
     #[test]
     fn sample_register_rejects_parent_samples_from_another_culture() {
-        let register = culture_register_for_events();
+        let register = culture_register_with_two_cultures();
         let result = SampleRegister::new(vec![
             sample("S-001", "CUL-001", None, 100),
             sample("S-002", "CUL-002", Some("S-001"), 200),
@@ -1123,6 +1123,13 @@ impl SampleId {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+
+impl fmt::Display for SampleId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
     }
 }
 
@@ -1232,6 +1239,22 @@ impl SampleRegister {
             samples.sample(&SampleId::parse("S-X").unwrap()),
             Err(DomainError::SampleNotFound(SampleId::parse("S-X").unwrap()))
         );
+    }
+
+
+    fn culture_register_with_two_cultures() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+        ).unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![
+                culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+                culture_record("CUL-002", "STR-001", "MAT-001", Some("CUL-001"), 1),
+            ],
+        ).unwrap()
     }
 
 
