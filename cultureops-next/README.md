@@ -43,9 +43,9 @@ The observation slice separates qualitative field notes from numeric measurement
 
 The measurement slice stores finite numeric readings with explicit variable and unit codes, timestamp, and optional method/instrument provenance. It validates culture/sample targets and duplicate identifiers. Values are retained as recorded; no silent unit conversion or normalization is performed.
 
-The event-to-sample provenance slice adds explicit links between a culture event and the sample it created or affected. Link validation rejects unknown events/samples, duplicate pairs, and cross-culture associations; reverse lookups are available from either event or sample.
+The event-to-sample provenance slice adds explicit links between a culture event and the sample it created or affected. Link validation rejects unknown events/samples, duplicate pairs, and cross-culture associations; reverse lookups are available from either event or sample. A further evidence-provenance slice links qualitative observations and numeric measurements to their originating events. Both direct culture targets and sample targets are checked against the event's culture, and duplicate or cross-culture links are rejected.
 
-The current unit suite contains 54 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements and event/sample links. CI execution is not yet confirmed.
+The current unit suite contains 60 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, event/sample links and evidence/event links. CI execution is not yet confirmed.
 
 ## Initial domain slice
 
