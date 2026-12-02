@@ -12,10 +12,6 @@ import type {
 import type { AuthUser } from "../../domain/auth/user";
 import { parseOrganizationBootstrapResult } from "../../domain/auth/organization";
 
-type SupabaseAuthError = NonNullable<
-  Awaited<ReturnType<SupabaseClient["auth"]["signInWithPassword"]>>["error"]
->;
-
 function toAuthUser(user: { id: string; email?: string | null } | null): AuthUser | null {
   if (!user) return null;
   return { id: user.id, email: user.email ?? null };
@@ -30,7 +26,7 @@ function toSessionSnapshot(
   return { user, expiresAt: session.expires_at ?? null };
 }
 
-function toSafeAuthFailure(error: SupabaseAuthError): AuthFailure {
+function toSafeAuthFailure(error: { code?: string }): AuthFailure {
   const code = "code" in error && typeof error.code === "string"
     ? error.code
     : "auth_error";
