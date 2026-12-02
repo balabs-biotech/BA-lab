@@ -47,7 +47,9 @@ The event-to-sample provenance slice adds explicit links between a culture event
 
 The protocol slice introduces immutable, explicitly versioned protocol definitions, ordered steps with nonblank instructions, unique (protocol, version) keys, and exact-version lookup. A revision is represented by a new version rather than editing an existing procedure.
 
-The current unit suite contains 67 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links and protocol validation. They have not yet been executed in a confirmed build environment. The workflow definition is present in this branch; GitHub Actions has not reported a run for the current PR head.
+The experiment slice adds experiment records pinned to an exact protocol revision, biological experimental units targeting cultures or samples, positive replicate indexes, unique replicate-per-target combinations, unique experiment/unit identifiers, and start/end date validation. The registry rejects missing protocol revisions and unknown biological targets.
+
+The current unit suite contains 74 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation and experiment invariants. Test execution is delegated to the branch's GitHub Actions workflow; authored tests are not considered passing until the workflow reports success.
 
 ## Initial domain slice
 
