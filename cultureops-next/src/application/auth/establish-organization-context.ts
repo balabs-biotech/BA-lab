@@ -1,9 +1,9 @@
-import type { AuthenticationPort, OrganizationBootstrapPort } from "../ports/authentication";
-import type { AuthUser } from "../../domain/auth/user";
+import type { AuthenticationPort, OrganizationBootstrapPort } from "../ports/authentication.ts";
+import type { AuthUser } from "../../domain/auth/user.ts";
 import type {
   OrganizationBootstrapError,
   OrganizationMembershipContext,
-} from "../../domain/auth/organization";
+} from "../../domain/auth/organization.ts";
 
 export type EstablishOrganizationContextResult =
   | {
