@@ -193,7 +193,7 @@ begin
   insert into public.cultures(organization_id,id,code,culture_type,material_id)
     values(organization_id,culture_id,'CUL-P80-G2','grain',material_id);
   insert into public.batches(organization_id,id,batch_code,batch_type,status,started_at,completed_at,culture_id,material_id)
-    values(organization_id,batch_id,'BATCH-P80-002','mycology','released',now()-interval '3 days',now()-interval '1 day',culture_id,material_id);
+    values(organization_id,batch_id,'BATCH-P80-002','culture','released',now()-interval '3 days',now()-interval '1 day',culture_id,material_id);
 
   insert into public.product_categories(code,name_fr) values('BIO-LINK','Biologie liée') returning id into category_id;
   product_id := public.create_product_with_public_info_with_audit(
@@ -223,6 +223,9 @@ begin
   end if;
   if v_snapshot #>> '{traceability,generation}' <> '2' then
     raise exception 'Public traceability generation missing';
+  end if;
+  if v_snapshot #>> '{traceability,source_batch_type}' <> 'culture' then
+    raise exception 'Public source batch type missing or mislabeled';
   end if;
   if v_snapshot #>> '{traceability,batch_id}' is not null
      or v_snapshot #>> '{traceability,organization_id}' is not null

@@ -103,7 +103,7 @@
       addFact("SOUCHE", safeText(traceability.strain, ""), "traceability-facts");
       addFact("GÉNÉRATION", traceability.generation, "traceability-facts");
       addFact("FORMAT DE CULTURE", safeText(traceability.culture_type, ""), "traceability-facts");
-      addFact("TYPE DE PRODUCTION", safeText(traceability.production_type, ""), "traceability-facts");
+      addFact("TYPE DE LOT SOURCE", safeText(traceability.source_batch_type, ""), "traceability-facts");
       addFact("DATE DE PRODUCTION", formatDate(traceability.produced_on), "traceability-facts");
     }
     $("traceability-section").hidden = $("traceability-facts").children.length === 0;

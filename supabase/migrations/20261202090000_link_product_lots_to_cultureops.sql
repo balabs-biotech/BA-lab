@@ -29,7 +29,7 @@ alter table public.passport_versions
       or (
         jsonb_typeof(snapshot->'traceability') = 'object'
         and (snapshot->'traceability' - array[
-          'production_type','culture_type','organism','strain','generation','produced_on'
+          'source_batch_type','culture_type','organism','strain','generation','produced_on'
         ]) = '{}'::jsonb
       )
     )
@@ -173,7 +173,7 @@ begin
     end if;
     if v_lot.publish_source_traceability then
       select pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
-        'production_type',b.batch_type,
+        'source_batch_type',b.batch_type,
         'culture_type',c.culture_type,
         'organism',o.scientific_name,
         'strain',coalesce(nullif(s.designation,''),s.strain_code),

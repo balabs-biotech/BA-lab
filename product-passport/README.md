@@ -57,4 +57,4 @@ Ces fichiers ont été récupérés depuis les versions actives du projet Supaba
 
 ## CultureOps biological traceability
 
-A product lot can be linked to a released CultureOps production batch. The link is tenant-validated against the current operator's organization membership. Public biological traceability is opt-in per lot and defaults to off. When explicitly enabled, the immutable passport snapshot may expose only the approved organism, strain designation, generation (when recorded), culture format, production type and production date. Recipes, protocols, internal notes, organization identifiers and source record IDs remain private.
+A product lot can be linked to a released CultureOps production batch. The link is tenant-validated against the current operator's organization membership. Public biological traceability is opt-in per lot and defaults to off. When explicitly enabled, the immutable passport snapshot may expose only the approved organism, strain designation, generation (when recorded), culture format, source batch type and production date. Recipes, protocols, internal notes, organization identifiers and source record IDs remain private.
