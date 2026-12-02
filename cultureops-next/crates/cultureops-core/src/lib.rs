@@ -1449,3 +1449,80 @@ mod observation_tests {
         assert_eq!(timeline.iter().map(|item| item.id().as_str()).collect::<Vec<_>>(), vec!["O-1", "O-2", "O-3"]);
     }
 }
+
+
+#[cfg(test)]
+mod measurement_tests {
+    use super::*;
+
+    fn culture_register() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-1").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-1").unwrap(), species_id: SpeciesId::parse("SP-1").unwrap(), designation: "PO-01".into() }],
+        ).unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("M-1").unwrap(), name: "PDA".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("C-1").unwrap(), strain_id: StrainId::parse("ST-1").unwrap(), material_id: MaterialId::parse("M-1").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap()
+    }
+
+    fn measurement(id: &str, value: f64, unit: &str, at: i64) -> MeasurementRecord {
+        MeasurementRecord::new(
+            MeasurementId::parse(id).unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "temperature", value, unit, at, None, None,
+        ).unwrap()
+    }
+
+    #[test]
+    fn measurement_register_accepts_finite_values_with_explicit_units() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let register = MeasurementRegister::new(vec![measurement("M-01", 24.5, "Cel", 10)], &cultures, &samples).unwrap();
+        assert_eq!(register.measurements()[0].value(), 24.5);
+        assert_eq!(register.measurements()[0].unit_code(), "Cel");
+    }
+
+    #[test]
+    fn measurement_constructor_rejects_nan_and_infinite_values() {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let result = MeasurementRecord::new(MeasurementId::parse("M-01").unwrap(), ObservationTarget::Culture(CultureId::parse("C-1").unwrap()), "temperature", value, "Cel", 10, None, None);
+            assert_eq!(result, Err(DomainError::InvalidMeasurementValue));
+        }
+    }
+
+    #[test]
+    fn measurement_constructor_rejects_blank_variable_and_unit_codes() {
+        let blank_variable = MeasurementRecord::new(MeasurementId::parse("M-01").unwrap(), ObservationTarget::Culture(CultureId::parse("C-1").unwrap()), " ", 24.5, "Cel", 10, None, None);
+        let blank_unit = MeasurementRecord::new(MeasurementId::parse("M-02").unwrap(), ObservationTarget::Culture(CultureId::parse("C-1").unwrap()), "temperature", 24.5, " ", 10, None, None);
+        assert_eq!(blank_variable, Err(DomainError::InvalidMeasurementVariable));
+        assert_eq!(blank_unit, Err(DomainError::InvalidMeasurementUnit));
+    }
+
+    #[test]
+    fn measurement_register_rejects_duplicate_identifiers() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let result = MeasurementRegister::new(vec![measurement("M-01", 20.0, "Cel", 1), measurement("M-01", 21.0, "Cel", 2)], &cultures, &samples);
+        assert_eq!(result, Err(DomainError::DuplicateMeasurementId));
+    }
+
+    #[test]
+    fn measurement_register_rejects_unknown_targets() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let item = MeasurementRecord::new(MeasurementId::parse("M-01").unwrap(), ObservationTarget::Culture(CultureId::parse("C-X").unwrap()), "temperature", 24.5, "Cel", 10, None, None).unwrap();
+        let result = MeasurementRegister::new(vec![item], &cultures, &samples);
+        assert_eq!(result, Err(DomainError::MeasurementCultureNotFound { measurement: MeasurementId::parse("M-01").unwrap(), culture: CultureId::parse("C-X").unwrap() }));
+    }
+
+    #[test]
+    fn measurements_for_target_are_chronological_and_stable_for_ties() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let register = MeasurementRegister::new(vec![measurement("M-02", 22.0, "Cel", 20), measurement("M-03", 23.0, "Cel", 20), measurement("M-01", 21.0, "Cel", 10)], &cultures, &samples).unwrap();
+        let timeline = register.for_target(&ObservationTarget::Culture(CultureId::parse("C-1").unwrap()));
+        assert_eq!(timeline.iter().map(|item| item.id().as_str()).collect::<Vec<_>>(), vec!["M-01", "M-02", "M-03"]);
+    }
+}
