@@ -17,6 +17,8 @@ test("admin Edge Function verifies the Supabase user and resolves roles server-s
   assert.match(admin, /hasRole\(/);
   assert.match(admin, /organization_members/);
   assert.match(admin, /status: "eq\.released"/);
+  assert.match(admin, /organization:organizations\(code,name\)/);
+  assert.match(frontend, /batch\.organization\?\.code/);
   assert.match(admin, /p_source_batch_id: sourceBatchId/);
   assert.match(admin, /p_publish_source_traceability: body\.publish_source_traceability === true/);
   assert.match(frontend, /batch => `\$\{batch\.organization_id\}:\$\{batch\.id\}` === lot\.source_batch_key/);

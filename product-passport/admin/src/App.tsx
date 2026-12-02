@@ -35,6 +35,7 @@ type Product = {
 };
 type SourceBatch = {
   organization_id: string;
+  organization: { code: string; name: string } | null;
   id: string;
   batch_code: string;
   batch_type: string;
@@ -1747,7 +1748,7 @@ export default function App() {
                         key={batch.organization_id + ':' + batch.id}
                         value={batch.organization_id + ':' + batch.id}
                       >
-                        {batch.batch_code} · {batch.batch_type}
+                        {batch.organization?.code || 'Organisation'} · {batch.batch_code} · {batch.batch_type}
                       </option>
                     ))}
                   </select>

@@ -89,7 +89,7 @@ Deno.serve(async (req: Request) => {
       });
       const source_batches = (await Promise.all((memberships || []).map((membership: { organization_id: string }) =>
         readTable("batches", {
-          select: "organization_id,id,batch_code,batch_type,status,started_at,completed_at,culture_id,material_id",
+          select: "organization_id,id,batch_code,batch_type,status,started_at,completed_at,culture_id,material_id,organization:organizations(code,name)",
           organization_id: `eq.${membership.organization_id}`,
           status: "eq.released",
           order: "completed_at.desc",
