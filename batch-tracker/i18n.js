@@ -647,6 +647,7 @@
     ["Validation serveur et import atomique en cours…","Server validation and atomic import in progress…","Validação no servidor e importação atómica em curso…","جارٍ التحقق من الخادم والاستيراد الذري…"],
     ["LABORATORY / EXPERIMENTAL LOG","LABORATORY / EXPERIMENTAL LOG","LABORATÓRIO / REGISTO EXPERIMENTAL","المختبر / السجل التجريبي"]
     ["MYCOLOGIE","MYCOLOGY","MICOLOGIA","علم الفطريات"],
+    ["GREENTECH","GREENTECH","GREENTECH","التقنيات الخضراء"],
     ["LABORATOIRE","LABORATORY","LABORATÓRIO","المختبر"],
     ["ESPACE 01 / 05","SPACE 01 / 05","ESPAÇO 01 / 05","المساحة 01 / 05"],
     ["ESPACE 02 / 05","SPACE 02 / 05","ESPAÇO 02 / 05","المساحة 02 / 05"],
