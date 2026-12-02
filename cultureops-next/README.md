@@ -36,13 +36,13 @@ Les répertoires seront créés avec leur première implémentation, pas avec de
 - [Registre de récupération et migration](docs/migration-register.md)
 - [Décision sur Rust](docs/rust-policy.md)
 
-## État
+## État actuel
 
-Socle documentaire initial. Aucun écran de production, aucune connexion Supabase et aucun déploiement ne sont déclarés terminés à ce stade.
+Le catalogue de cultures est raccordé en lecture seule au projet Supabase existant. L'accès passe par l'authentification Supabase et la fonction Edge `claim-ba-labs`, puis par un adaptateur qui filtre l'organisation et laisse RLS appliquer les permissions. Aucune mutation de données métier n'est exposée.
 
 ## Premier écran exécutable
 
-Le premier écran autonome est le catalogue des cultures. Il utilise pour l'instant un adaptateur de démonstration explicitement isolé ; aucune donnée de production n'est lue ou modifiée.
+Le premier écran autonome est le catalogue des cultures. Il utilise l'adaptateur Supabase réel en lecture seule. L'écran de connexion et la récupération du contexte BA-LABS réutilisent l'authentification existante. Aucun secret de service n'est présent côté navigateur.
 
 Pour l'ouvrir localement avec Node.js 20 ou supérieur :
 
@@ -54,4 +54,4 @@ python -m http.server 4173
 
 Puis ouvrir `http://localhost:4173`.
 
-Le filtre de catalogue est une fonction pure testée avec le runner natif `node:test`. Le dépôt ne dépend pas encore d'un framework UI ni d'un SDK réseau dans ce premier incrément : la priorité est de stabiliser les contrats métier avant d'introduire l'adaptateur Supabase. L'interface utilise des modules ES natifs et reste indépendante de l'ancien frontend.
+Le domaine, les cas d'utilisation et les adaptateurs sont séparés. Les tests utilisent le runner natif `node:test` ; le SDK Supabase est chargé dans sa version épinglée depuis jsDelivr. Le frontend reste indépendant de l'ancien `batch-tracker/`.
