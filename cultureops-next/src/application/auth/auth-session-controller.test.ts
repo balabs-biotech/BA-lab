@@ -123,10 +123,19 @@ test("a sign-out invalidates a pending organization bootstrap", async () => {
   assert.deepEqual(h.controller.getState(), { status: "signed_out" });
 });
 
-test("a later sign-in supersedes a slower previous session", async () => {
+test("a later sign-in from another user supersedes a slower previous session", async () => {
+  const otherUser: AuthUser = {
+    id: "c7a2f192-4d58-4b10-ae9c-25f2d0a98914",
+    email: "another@example.test",
+  };
   const firstClaim = deferred<Awaited<ReturnType<OrganizationBootstrapPort["claimDefaultOrganization"]>>>();
   let claimCount = 0;
+  let verificationCalls = 0;
   const h = harness({
+    verify: async () => {
+      verificationCalls += 1;
+      return verificationCalls === 1 ? user : otherUser;
+    },
     claim: () => {
       claimCount += 1;
       return claimCount === 1
@@ -137,12 +146,17 @@ test("a later sign-in supersedes a slower previous session", async () => {
   h.controller.start();
   h.emit(signedIn());
   await flush();
-  h.emit(signedIn());
+  h.emit({
+    event: "SIGNED_IN",
+    status: "signed_in",
+    session: { user: otherUser, expiresAt: 1_800_000_000 },
+  });
   await flush();
 
+  assert.equal(verificationCalls, 2);
   assert.deepEqual(h.controller.getState(), {
     status: "ready",
-    user,
+    user: otherUser,
     membership,
   });
 
@@ -151,7 +165,7 @@ test("a later sign-in supersedes a slower previous session", async () => {
 
   assert.deepEqual(h.controller.getState(), {
     status: "ready",
-    user,
+    user: otherUser,
     membership,
   });
 });
