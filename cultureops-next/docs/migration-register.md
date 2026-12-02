@@ -227,3 +227,15 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Les tests du domaine vérifient les deux filiations simultanées ; le test d'adaptateur vérifie les colonnes Supabase et la résolution des versions liées.
 - Aucune écriture métier et aucune migration de schéma.
 - Suite et CI à confirmer sur le dernier commit ; parcours navigateur authentifié toujours en attente.
+
+
+## Passe 16 — fiches protocoles et traçabilité des versions
+
+- Ajout d'une fiche protocole dédiée, ouverte depuis le registre scientifique.
+- La fiche présente le code, le nom, le type et la description du protocole.
+- L'historique des versions est affiché chronologiquement à partir de `created_at` ; la version la plus récente n'est pas qualifiée de « courante » en l'absence d'un indicateur métier explicite.
+- Comparaison des paramètres structurés entre versions successives : valeurs modifiées, clés ajoutées et clés retirées. La comparaison est une projection pure du domaine.
+- Traçabilité inverse : chaque version est reliée aux unités expérimentales qui l'utilisent via `batches.protocol_version_id` et `cultures.protocol_version_id`, en suivant le lien `cultures.experimental_unit_id`.
+- Les références de lots et cultures sont navigables depuis la fiche protocole ; les identifiants sources restent conservés dans le modèle.
+- Aucun schéma supposé pour un statut de version courante ; aucune migration SQL et aucune écriture métier.
+- Tests de domaine ajoutés pour comparaison de paramètres et usages inverses. L'exécution complète CI du nouvel état reste à confirmer.
