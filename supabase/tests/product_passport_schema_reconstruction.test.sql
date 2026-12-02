@@ -162,7 +162,7 @@ begin
 end $$;
 
 -- CultureOps batch linkage is tenant-scoped and public biological details are opt-in.
-do $
+do $$
 declare
   actor_id uuid := '00000000-0000-4000-8000-000000000011';
   organization_id uuid := '00000000-0000-4000-8000-000000000021';
@@ -261,6 +261,6 @@ begin
   exception when others then
     if sqlerrm = 'Cross-tenant source batch unexpectedly accepted' then raise; end if;
   end;
-end $;
+end $$;
 
 rollback;
