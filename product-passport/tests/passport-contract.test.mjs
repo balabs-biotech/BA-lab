@@ -66,7 +66,6 @@ test("renders the actual published snapshot schema from the QR hash", async () =
         strain: "P80",
         generation: 2,
         culture_type: "grain",
-        production_type: "mycology",
         produced_on: "2026-11-15T10:00:00Z"
       },
       status: "released",
