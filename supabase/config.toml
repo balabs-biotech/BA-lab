@@ -23,3 +23,11 @@ enable_confirmations = false
 [functions.bal-json-ingest]
 enabled = true
 verify_jwt = true
+
+[functions.passport-admin]
+enabled = true
+verify_jwt = true
+
+[functions.public-passport]
+enabled = true
+verify_jwt = false
