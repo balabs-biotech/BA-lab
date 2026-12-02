@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { AuthSessionControllerState } from "../application/auth/auth-session-controller";
-import type { CultureOpsRuntime } from "./bootstrap/create-runtime";
-import type { PublicSupabaseConfig } from "../core/supabase-config";
+import type { AuthSessionControllerState } from "../application/auth/auth-session-controller.ts";
+import type { CultureOpsRuntime } from "./bootstrap/create-runtime.ts";
+import type { PublicSupabaseConfig } from "../core/supabase-config.ts";
 import "./app.css";
 
 interface AppProps {
