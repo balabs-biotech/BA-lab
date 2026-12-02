@@ -5,8 +5,8 @@
   "type": "module",
   "description": "Nouvelle interface modulaire de BA Labs CultureOps",
   "scripts": {
-    "test": "node --test src/**/*.test.mjs",
-    "test:watch": "node --test --watch src/**/*.test.mjs"
+    "test": "node --test",
+    "test:watch": "node --test --watch"
   },
   "engines": {
     "node": ">=20"
