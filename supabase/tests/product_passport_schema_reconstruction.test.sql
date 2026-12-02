@@ -177,6 +177,8 @@ declare
   lot_id uuid;
   check_id uuid;
   v_passport_id uuid;
+  private_lot_id uuid;
+  private_passport_id uuid;
   version_no integer;
   v_snapshot jsonb;
 begin
@@ -226,6 +228,25 @@ begin
      or v_snapshot #>> '{traceability,organization_id}' is not null
      or v_snapshot #>> '{traceability,material_id}' is not null then
     raise exception 'Internal source identifiers leaked into the public snapshot';
+  end if;
+
+  -- A linked source batch must remain private unless public disclosure is explicitly enabled.
+  private_lot_id := public.create_lot_with_audit(
+    product_id,'LOT-BIO-PRIVATE',current_date,current_date+365,1,'unité',null,
+    organization_id,batch_id,false,actor_id
+  );
+  perform public.transition_lot_with_audit(private_lot_id,'in_production',null,actor_id);
+  perform public.transition_lot_with_audit(private_lot_id,'awaiting_checks',null,actor_id);
+  check_id := public.record_quality_check_with_audit(private_lot_id,'Identité','pass',null,actor_id);
+  perform public.review_quality_check_with_audit(check_id,actor_id);
+  perform public.release_lot_with_audit(private_lot_id,actor_id);
+  private_passport_id := public.create_passport_draft_with_audit(private_lot_id,repeat('c',64),actor_id);
+  version_no := public.publish_passport_with_audit(private_passport_id,actor_id);
+  select pv.snapshot into v_snapshot
+    from public.passport_versions pv
+   where pv.passport_id=private_passport_id and pv.version=version_no;
+  if v_snapshot->'traceability' <> 'null'::jsonb then
+    raise exception 'Linked CultureOps traceability was published without explicit consent';
   end if;
 
   begin
