@@ -12,6 +12,7 @@ export type EstablishOrganizationContextResult =
       readonly membership: OrganizationMembershipContext;
     }
   | { readonly ok: false; readonly reason: "authentication_required" }
+  | { readonly ok: false; readonly reason: "operation_superseded" }
   | { readonly ok: false; readonly reason: "identity_verification_unavailable" }
   | { readonly ok: false; readonly reason: "organization_bootstrap_unavailable" }
   | {
@@ -30,6 +31,7 @@ export type EstablishOrganizationContextResult =
 export async function establishOrganizationContext(
   authentication: AuthenticationPort,
   organizationBootstrap: OrganizationBootstrapPort,
+  isCurrent: () => boolean = () => true,
 ): Promise<EstablishOrganizationContextResult> {
   let user: AuthUser | null;
 
@@ -39,7 +41,9 @@ export async function establishOrganizationContext(
     return { ok: false, reason: "identity_verification_unavailable" };
   }
 
+  if (!isCurrent()) return { ok: false, reason: "operation_superseded" };
   if (!user) return { ok: false, reason: "authentication_required" };
+  if (!isCurrent()) return { ok: false, reason: "operation_superseded" };
 
   let claim;
   try {
@@ -47,6 +51,8 @@ export async function establishOrganizationContext(
   } catch {
     return { ok: false, reason: "organization_bootstrap_unavailable" };
   }
+
+  if (!isCurrent()) return { ok: false, reason: "operation_superseded" };
 
   if (!claim.ok) {
     return {
