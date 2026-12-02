@@ -45,7 +45,7 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 - [ ] Définir les modèles de domaine canoniques à partir du schéma réel.
 - [ ] Définir les contrats des ports et dépôts (Repository interfaces).
 - [ ] Définir les enveloppes de résultat, erreurs, pagination, filtres et transactions.
-- [ ] Définir le contexte authentifié et l'isolation organisationnelle.
+- [~] Définir le contexte authentifié et l'isolation organisationnelle (contrats Auth/organisation et invalidation des opérations obsolètes déposés ; validation CI/RLS encore requise).
 - [ ] Définir le contrat d'import BAL-JSON et ses états d'incertitude.
 - [ ] Documenter les décisions techniques (ADR) et les dépendances autorisées.
 
@@ -76,10 +76,10 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 
 ## Phase 5 — Connexion Supabase (18 %)
 
-- [ ] Valider le projet Supabase cible depuis la configuration autorisée, sans inscrire d'identifiant secret dans le code.
-- [ ] Créer le client Supabase unique et testable.
-- [ ] Implémenter le cycle de session et les changements d'état d'authentification.
-- [ ] Charger le contexte utilisateur et l'organisation active.
+- [x] Valider le projet Supabase cible depuis la configuration autorisée, sans inscrire d'identifiant secret dans le code (BALabs actif/sain, schéma public inspecté en lecture seule).
+- [~] Créer le client Supabase unique et testable, lié aux types générés depuis le schéma public (build/CI encore requis).
+- [~] Implémenter le cycle de session et les changements d'état d'authentification (contrôleur à révisions et 9 scénarios dédiés écrits ; tests non exécutés).
+- [~] Charger le contexte utilisateur et l'organisation active (adaptateur `getUser` + `claim-ba-labs` et 6 scénarios de cas d'utilisation écrits ; aucun test live ni CI).
 - [ ] Empêcher toute fuite de données entre organisations lors d'un changement de contexte.
 - [ ] Récupérer les données de référence et les cultures en lecture seule.
 - [ ] Définir les politiques cache/rafraîchissement et annulation de requêtes.
@@ -126,11 +126,11 @@ Chaque capacité suit le même cycle : contrat → test unitaire → adaptateur 
 | Registre de réutilisation initial | Terminé | `REUSE-REGISTER.md` et `FUNCTION-INVENTORY.md` |
 | Exploration visuelle initiale | Prototype créé | `prototypes/record-directions.html` et `DESIGN-EXPLORATION.md` ; navigateur non encore vérifié |
 | Décision Rust | Terminé | `RUST-DECISION.md` |
-| Socle applicatif initial | En cours | Source créée ; 9/9 tests ciblés exécutés en local sur Node 22.16 ; typecheck isolé passé ; install complet/build/CI à confirmer |
+| Socle applicatif initial | En cours | Configuration testée auparavant ; client typé, runtime et portail Auth déposés ; 45 scénarios de test présents mais non exécutés ; build/CI/lockfile à confirmer |
 
-**Avancement global au 2 décembre 2026 : 19 %.**
+**Avancement global au 2 décembre 2026 : 21 %.**
 
-Calcul transparent : phase 1 = 7/8 jalons (7 points sur 8) ; phase 2 = 3/9 jalons (4 points sur 12) ; phase 3 = 4/8 jalons (6 points sur 12) ; phase 4 = 1/10 jalons (1,6 point sur 16). Les phases 5 à 7 ne sont pas encore créditées. Les 9 tests de configuration passent sur Node 22.16 ; le module de configuration passe le contrôle TypeScript local avec tsc 5.8.3 ; le script JavaScript du prototype passe le contrôle syntaxique. L'installation complète, le lockfile, le build Vite et la CI GitHub restent à confirmer.  
+Calcul transparent : phase 1 = 7/8 jalons (7 points sur 8) ; phase 2 = 3/9 jalons comptabilisés (4 points sur 12, le contexte Auth/organisation reste en cours) ; phase 3 = 4/8 jalons (6 points sur 12) ; phase 4 = 1/10 jalons (1,6 point sur 16) ; phase 5 = 1/9 jalons validé (2 points sur 18). Les phases 6 et 7 ne sont pas encore créditées. Les contrôles ciblés précédents de configuration restent validés ; les 45 nouveaux scénarios sont écrits mais non exécutés. Le typecheck complet, l'installation avec lockfile, le build Vite et la CI GitHub restent à confirmer.  
 Le prochain palier est la cartographie détaillée des fonctions et contrats réels, puis le verrouillage de l'installation/build.
 
 
@@ -169,3 +169,35 @@ Le prochain palier est la cartographie détaillée des fonctions et contrats ré
 | GitHub Actions | Aucun check-run / workflow-run retourné pour la tête de PR ; statut CI non vérifié |
 
 Le pourcentage reflète les jalons pondérés accomplis, pas le volume de fichiers écrits. La validation visuelle navigateur n'est pas comptabilisée.
+
+
+## Passe Auth / runtime — dépôt du 2 décembre 2026
+
+- [x] Inspection en lecture seule du projet Supabase BALabs : projet actif/sain, PostgreSQL 17.6, schéma public et fonction Edge `claim-ba-labs` active version 10.
+- [x] Génération des types TypeScript depuis le schéma public Supabase réel.
+- [x] Contrat des rôles `owner/admin/member/viewer`, organisation `BA-LABS` et validation stricte du retour Edge.
+- [x] Adaptateur unique pour session, identité vérifiée (`auth.getUser()`), connexion, création de compte, déconnexion et événements d'authentification.
+- [x] Contrôleur de session sans React/DOM, avec révision d'opération pour invalider les réponses obsolètes.
+- [x] Garde supplémentaire : une déconnexion pendant la vérification réseau empêche le lancement ultérieur du claim organisationnel.
+- [x] Runtime unique et écran de connexion/déconnexion connectés aux ports.
+- [x] Sortie explicite disponible même lorsqu'un accès organisationnel est refusé.
+- [x] Test d'architecture ajouté au CI pour interdire les appels Supabase directs dans React et les dépendances DOM/Supabase dans les couches application/domaine.
+- [ ] Exécuter les 45 tests du nouveau socle.
+- [ ] Exécuter le typecheck et le build complets en CI, résoudre les erreurs éventuelles.
+- [ ] Générer et versionner `package-lock.json`.
+- [ ] Vérifier le parcours login/logout sur un environnement de test Supabase distinct ou des comptes dédiés, sans créer de donnée sur le projet de production.
+
+### Contrainte serveur découverte
+
+La fonction de production `claim-ba-labs` ne fournit pas de workflow d'invitation général : son bootstrap est réservé à un compte administrateur explicitement autorisé dans son code. Le nouveau frontend respecte ce refus et n'écrit jamais directement dans `organization_members`. L'ouverture multi-utilisateur nécessitera un chantier serveur séparé, audité et testé.
+
+### État des contrôles
+
+| Vérification | État |
+|---|---|
+| Tests ciblés du contrat public initial | Exécutés précédemment, succès |
+| 45 tests du nouveau domaine/Auth/runtime | Écrits, non exécutés |
+| Typecheck complet | Non vérifié |
+| Build Vite | Non vérifié |
+| GitHub Actions pour la tête de PR | Aucun workflow-run/check-run retourné par l'intégration |
+| Lockfile npm | Non généré |
