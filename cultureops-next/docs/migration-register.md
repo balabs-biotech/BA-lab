@@ -85,3 +85,16 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Les tables de lots et d'étapes disposent de politiques SELECT conditionnées par `private.is_org_member(organization_id)`. Les écritures exigent les règles writer existantes ; elles ne seront pas ouvertes dans ce premier module.
 - Les données QC, composants de substrat et entrées de lots ont aussi été identifiées ; elles seront ajoutées à la fiche lot après validation du catalogue principal.
 - Aucune donnée métier n'a été lue ni modifiée ; audit limité au schéma et aux politiques.
+
+
+## Passe 4 — premier registre de production raccordé
+
+- Module indépendant de domaine `batches` ajouté : projection pure des lots, comptage des étapes et filtres de recherche/statut.
+- Cas d'utilisation `createListBatches` séparé de l'infrastructure.
+- Adaptateur Supabase en lecture seule : pagination déterministe de `batches`, lecture des étapes par lots de 100 identifiants, filtrage explicite par `organization_id` et garde contre les réponses obsolètes.
+- Interface Production raccordée au shell : résumé des lots, recherche, filtre de statut, étape actuelle, nombre d'étapes, quantité prévue et date de démarrage.
+- Navigation depuis Cultures et retour vers Cultures ; les données de production sont réinitialisées lors d'un changement de session.
+- Tests écrits pour projection, filtres, cas d'utilisation, isolement organisationnel, étapes et catalogue vide.
+- Les politiques SELECT de `batches` et `batch_stages` utilisent `private.is_org_member(organization_id)`. Aucune opération d'écriture n'est exposée.
+- Les détails de lot (entrées, substrat, contrôles QC et chronologie des étapes) restent à construire dans la passe suivante.
+- CI du commit de cette passe à vérifier ; aucune validation navigateur réelle n'est encore revendiquée.
