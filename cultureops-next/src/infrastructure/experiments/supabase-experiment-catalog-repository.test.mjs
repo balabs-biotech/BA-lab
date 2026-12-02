@@ -30,7 +30,10 @@ test("loads schema-confirmed design, project, unit metadata and protocol paramet
     batches:{data:[{id:"b-1",batch_code:"LOT-01",protocol_version_id:"pv-1"}],error:null},
     cultures:{data:[{id:"c-1",code:"PLEU-01",experimental_unit_id:"u-1",protocol_version_id:"pv-2"}],error:null},
     protocols:{data:[{id:"p-1",code:"PROT-01",name:"Préparation",protocol_type:"media",description:"Milieu"}],error:null},
-    protocol_versions:{data:[{id:"pv-1",protocol_id:"p-1",version:"1.2",content:"Étapes",parameters:{temperature:24},created_at:"2026-11-03"}],error:null}
+    protocol_versions:{data:[
+      {id:"pv-1",protocol_id:"p-1",version:"1.2",content:"Étapes",parameters:{temperature:24},created_at:"2026-11-03"},
+      {id:"pv-2",protocol_id:"p-1",version:"2.0",content:"Révision",parameters:{temperature:25},created_at:"2026-11-04"}
+    ],error:null}
   };
   const repository = createSupabaseExperimentCatalogRepository(createClient(fixtures,calls));
   const rows = await repository.list({organizationId:"org-1"});
@@ -39,7 +42,7 @@ test("loads schema-confirmed design, project, unit metadata and protocol paramet
   assert.deepEqual(experiment.design,{factor:"temperature"});
   assert.deepEqual(experiment.project,{id:"pr-1",code:"PROJ-01",name:"Pleurote"});
   assert.deepEqual(experiment.units[0].metadata,{temperature:24});
-  assert.deepEqual(experiment.units[0].appliedProtocols.map(item=>item.version),["1.2"]);
+  assert.deepEqual(experiment.units[0].appliedProtocols.map(item=>item.version),["1.2","2.0"]);
   assert.deepEqual(protocol.versions[0].parameters,{temperature:24});
   assert.ok(calls.every(query=>query.filters.some(filter=>filter[0]==="eq"&&filter[1]==="organization_id"&&filter[2]==="org-1")));
   assert.ok(calls.some(query=>query.table==="projects"&&query.filters.some(filter=>filter[0]==="in"&&filter[1]==="id"&&filter[2].includes("pr-1"))));
