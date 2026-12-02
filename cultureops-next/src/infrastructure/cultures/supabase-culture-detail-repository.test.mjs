@@ -7,7 +7,8 @@ function createClient(fixtures, calls = []) {
     from(table) {
       const query = { table, filters: [] };
       query.select = columns => { query.columns = columns; return query; };
-      query.eq = (column, value) => { query.filters.push(["eq", column, value]); return query; };\n      query.or = expression => { query.filters.push(["or", expression]); return query; };
+      query.eq = (column, value) => { query.filters.push(["eq", column, value]); return query; };
+      query.or = expression => { query.filters.push(["or", expression]); return query; };
       query.order = (column, options) => { query.orders ??= []; query.orders.push([column, options]); return query; };
       query.range = (from, to) => { query.rangeValue = [from, to]; return query; };
       query.maybeSingle = async () => {
@@ -70,7 +71,8 @@ test("loads detail, lineage and scientific activity using the same organization 
   assert.equal(detail.culture.code, "PLEU-001");
   assert.equal(detail.lineage.parent.code, "PLEU-000");
   assert.equal(detail.lineage.children[0].code, "PLEU-002");
-  assert.equal(detail.activity.length, 3);\n  assert.ok(calls.filter(q => q.table === "cultures").every(q => q.filters.some(f => f[0] === "or" && f[1].includes("metadata->>domain.eq.mycology"))));
+  assert.equal(detail.activity.length, 3);
+  assert.ok(calls.filter(q => q.table === "cultures").every(q => q.filters.some(f => f[0] === "or" && f[1].includes("metadata->>domain.eq.mycology"))));
   assert.ok(calls.filter(q => ["cultures","materials","events","observations","measurements"].includes(q.table))
     .every(q => q.filters.some(f => f[0] === "eq" && f[1] === "organization_id" && f[2] === "org-1")));
 });
