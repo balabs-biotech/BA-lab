@@ -31,7 +31,7 @@ test("loads detail, lineage and scientific activity using the same organization 
   const calls = [];
   const client = createClient({
     cultures: { data: [
-      { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1", parent_culture_id:"c-0", experiment_id:"ex-1", experimental_unit_id:"eu-1", started_at:"2026-11-01", created_at:"2026-10-30", metadata:{domain:"mycology"} }
+      { id:"c-1", code:"PLEU-001", culture_type:"broth", material_id:"m-1", parent_culture_id:"c-0", experiment_id:"ex-1", experimental_unit_id:"eu-1", protocol_version_id:"pv-1", started_at:"2026-11-01", created_at:"2026-10-30", metadata:{domain:"mycology"} }
     ], error:null },
     materials: { data:[{ id:"m-1", material_code:"LC-001", material_type:"liquid_culture", state:"active", generation:2 }], error:null },
     culture_types: { data:[{ code:"broth", label:"Culture liquide" }], error:null },
@@ -40,6 +40,9 @@ test("loads detail, lineage and scientific activity using the same organization 
     measurements: { data:[{ id:"me-1", variable_code:"temperature", raw_value:24, raw_unit_code:"degC", normalized_value:24, normalized_unit_code:"degC", measured_at:"2026-11-06", quality_state:"valid", sample_id:"s-1", experimental_unit_id:"eu-1" }], error:null },
     samples: { data:[{id:"s-1",code:"ECH-001",culture_id:"c-1"}], error:null },
     experimental_units: { data:[{id:"eu-1",unit_code:"UNIT-01",experiment_id:"ex-1"}], error:null },
+    experiments: { data:[{id:"ex-1",code:"EXP-01",name:"Croissance comparée"}], error:null },
+    protocol_versions: { data:[{id:"pv-1",protocol_id:"p-1",version:"2.1"}], error:null },
+    protocols: { data:[{id:"p-1",code:"PROT-01",name:"Préparation du milieu"}], error:null },
     variables: { data:[{code:"growth",label:"Croissance"},{code:"temperature",label:"Température"}], error:null },
     units: { data:[{code:"degC",label:"°C"}], error:null }
   });
@@ -52,7 +55,7 @@ test("loads detail, lineage and scientific activity using the same organization 
       calls.push(query);
       if (table === "cultures") {
         const id = query.filters.find(f => f[1] === "id")?.[2];
-        return { data: id === "c-0" ? { id:"c-0",code:"PLEU-000",culture_type:"agar" } : id === "c-1" ? { id:"c-1",code:"PLEU-001",culture_type:"broth",material_id:"m-1",parent_culture_id:"c-0",experiment_id:"ex-1",experimental_unit_id:"eu-1",started_at:"2026-11-01",created_at:"2026-10-30",metadata:{domain:"mycology"} } : null, error:null };
+        return { data: id === "c-0" ? { id:"c-0",code:"PLEU-000",culture_type:"agar" } : id === "c-1" ? { id:"c-1",code:"PLEU-001",culture_type:"broth",material_id:"m-1",parent_culture_id:"c-0",experiment_id:"ex-1",experimental_unit_id:"eu-1",protocol_version_id:"pv-1",started_at:"2026-11-01",created_at:"2026-10-30",metadata:{domain:"mycology"} } : null, error:null };
       }
       return originalMaybeSingle();
     };
@@ -74,12 +77,15 @@ test("loads detail, lineage and scientific activity using the same organization 
   const detail = await repository.getById({ organizationId:"org-1", cultureId:"c-1" });
 
   assert.equal(detail.culture.code, "PLEU-001");
+  assert.equal(detail.experiment.name, "Croissance comparée");
+  assert.equal(detail.protocol.name, "Préparation du milieu");
+  assert.equal(detail.protocol.version, "2.1");
   assert.equal(detail.lineage.parent.code, "PLEU-000");
   assert.equal(detail.lineage.children[0].code, "PLEU-002");
   assert.equal(detail.activity.length, 3);
   assert.ok(calls.some(q => q.table === "samples" && q.filters.some(f => f[0] === "eq" && f[1] === "culture_id" && f[2] === "c-1")));
   assert.ok(calls.some(q => q.table === "observations" && q.filters.some(f => f[0] === "in" && f[1] === "experimental_unit_id" && f[2].includes("eu-1"))));
-  assert.ok(calls.filter(q => ["samples","experimental_units","observations","measurements"].includes(q.table)).every(q => q.filters.some(f => f[0] === "eq" && f[1] === "organization_id" && f[2] === "org-1")));
+  assert.ok(calls.filter(q => ["experiments","protocol_versions","protocols","samples","experimental_units","observations","measurements"].includes(q.table)).every(q => q.filters.some(f => f[0] === "eq" && f[1] === "organization_id" && f[2] === "org-1")));
   assert.ok(calls.filter(q => q.table === "cultures").every(q => q.filters.some(f => f[0] === "or" && f[1].includes("metadata->>domain.eq.mycology"))));
   assert.ok(calls.filter(q => ["cultures","materials","events","observations","measurements"].includes(q.table))
     .every(q => q.filters.some(f => f[0] === "eq" && f[1] === "organization_id" && f[2] === "org-1")));
