@@ -1,9 +1,5 @@
+import type { AuthUser } from "../../domain/auth/user";
 import type { OrganizationBootstrapParseResult } from "../../domain/auth/organization";
-
-export interface AuthUser {
-  readonly id: string;
-  readonly email: string | null;
-}
 
 export interface AuthSessionSnapshot {
   readonly user: AuthUser;
@@ -31,9 +27,22 @@ export type AuthCommandResult =
       readonly error: AuthFailure;
     };
 
+export type AuthEvent =
+  | "INITIAL_SESSION"
+  | "SIGNED_IN"
+  | "SIGNED_OUT"
+  | "TOKEN_REFRESHED"
+  | "USER_UPDATED"
+  | "PASSWORD_RECOVERY"
+  | "MFA_CHALLENGE_VERIFIED";
+
 export type AuthStateChange =
-  | { readonly status: "signed_out" }
-  | { readonly status: "signed_in"; readonly session: AuthSessionSnapshot };
+  | { readonly event: AuthEvent; readonly status: "signed_out" }
+  | {
+      readonly event: AuthEvent;
+      readonly status: "signed_in";
+      readonly session: AuthSessionSnapshot;
+    };
 
 export interface AuthenticationPort {
   /**
