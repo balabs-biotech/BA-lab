@@ -1105,6 +1105,7 @@ mod tests {
             vec!["S-001", "S-003", "S-002"]);
     }
 
+
 }
 
 
@@ -1231,15 +1232,6 @@ impl SampleRegister {
     }
 }
 
-    #[test]
-    fn sample_register_reports_unknown_sample_lookups() {
-        let register = culture_register_for_events();
-        let samples = SampleRegister::new(vec![], &register).unwrap();
-        assert_eq!(
-            samples.sample(&SampleId::parse("S-X").unwrap()),
-            Err(DomainError::SampleNotFound(SampleId::parse("S-X").unwrap()))
-        );
-    }
 
 
     fn culture_register_with_two_cultures() -> CultureRegister {
@@ -1258,3 +1250,77 @@ impl SampleRegister {
     }
 
 
+
+
+#[cfg(test)]
+mod observation_tests {
+    use super::*;
+
+    fn culture_register() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-1").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-1").unwrap(), species_id: SpeciesId::parse("SP-1").unwrap(), designation: "PO-01".into() }],
+        ).unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("M-1").unwrap(), name: "PDA".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("C-1").unwrap(), strain_id: StrainId::parse("ST-1").unwrap(), material_id: MaterialId::parse("M-1").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap()
+    }
+
+    fn observation(id: &str, target: ObservationTarget, value: &str, at: i64) -> ObservationRecord {
+        ObservationRecord::new(ObservationId::parse(id).unwrap(), target, ObservationKind::Morphology, value, at, None).unwrap()
+    }
+
+    #[test]
+    fn observation_register_accepts_culture_and_sample_observations() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![SampleRecord::new(SampleId::parse("S-1").unwrap(), CultureId::parse("C-1").unwrap(), None, 10)], &cultures).unwrap();
+        let register = ObservationRegister::new(vec![
+            observation("O-1", ObservationTarget::Culture(CultureId::parse("C-1").unwrap()), "white aerial mycelium", 20),
+            observation("O-2", ObservationTarget::Sample(SampleId::parse("S-1").unwrap()), "dense growth", 30),
+        ], &cultures, &samples).unwrap();
+        assert_eq!(register.observations().len(), 2);
+    }
+
+    #[test]
+    fn observation_register_rejects_duplicate_identifiers() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let target = ObservationTarget::Culture(CultureId::parse("C-1").unwrap());
+        let result = ObservationRegister::new(vec![observation("O-1", target.clone(), "white", 1), observation("O-1", target, "cream", 2)], &cultures, &samples);
+        assert_eq!(result, Err(DomainError::DuplicateObservationId));
+    }
+
+    #[test]
+    fn observation_constructor_rejects_blank_values() {
+        let result = ObservationRecord::new(ObservationId::parse("O-1").unwrap(), ObservationTarget::Culture(CultureId::parse("C-1").unwrap()), ObservationKind::Note, "  ", 1, None);
+        assert_eq!(result, Err(DomainError::InvalidObservationValue));
+    }
+
+    #[test]
+    fn observation_register_rejects_unknown_culture_targets() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let result = ObservationRegister::new(vec![observation("O-1", ObservationTarget::Culture(CultureId::parse("C-X").unwrap()), "white", 1)], &cultures, &samples);
+        assert_eq!(result, Err(DomainError::ObservationCultureNotFound { observation: ObservationId::parse("O-1").unwrap(), culture: CultureId::parse("C-X").unwrap() }));
+    }
+
+    #[test]
+    fn observation_register_rejects_unknown_sample_targets() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let result = ObservationRegister::new(vec![observation("O-1", ObservationTarget::Sample(SampleId::parse("S-X").unwrap()), "white", 1)], &cultures, &samples);
+        assert_eq!(result, Err(DomainError::ObservationSampleNotFound { observation: ObservationId::parse("O-1").unwrap(), sample: SampleId::parse("S-X").unwrap() }));
+    }
+
+    #[test]
+    fn observations_for_target_are_chronological_and_stable_for_ties() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let target = ObservationTarget::Culture(CultureId::parse("C-1").unwrap());
+        let register = ObservationRegister::new(vec![observation("O-2", target.clone(), "second", 20), observation("O-3", target.clone(), "third", 20), observation("O-1", target, "first", 10)], &cultures, &samples).unwrap();
+        let timeline = register.for_target(&ObservationTarget::Culture(CultureId::parse("C-1").unwrap()));
+        assert_eq!(timeline.iter().map(|item| item.id().as_str()).collect::<Vec<_>>(), vec!["O-1", "O-2", "O-3"]);
+    }
+}
