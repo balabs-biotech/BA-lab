@@ -44,6 +44,31 @@ test("keeps missing timestamps last and does not mutate source records", () => {
   assert.deepEqual(source, before);
 });
 
+test("resolves variable, unit and sample references to readable labels while preserving codes", () => {
+  const [measurement, observation] = mapScientificActivity({
+    measurements: [{ id:"m2", variable_code:"temperature", raw_value:25, raw_unit_code:"degC", normalized_value:25, normalized_unit_code:"degC", measured_at:"2026-12-04", sample_id:"s1" }],
+    observations: [{ id:"o2", variable_code:"surface", value_text:"Dense", observed_at:"2026-12-03", sample_id:"s1" }],
+    variables: [{ code:"temperature", label:"Température" }, { code:"surface", label:"Aspect de surface" }],
+    units: [{ code:"degC", label:"°C" }],
+    samples: [{ id:"s1", code:"ECH-001" }]
+  });
+  assert.equal(measurement.code, "temperature");
+  assert.equal(measurement.label, "Température");
+  assert.equal(measurement.value, "25 °C");
+  assert.equal(measurement.unitCode, "degC");
+  assert.equal(measurement.details.sampleCode, "ECH-001");
+  assert.equal(observation.label, "Aspect de surface");
+  assert.equal(observation.details.sampleCode, "ECH-001");
+});
+
+test("falls back to stored codes when reference labels are missing", () => {
+  const [record] = mapScientificActivity({
+    measurements: [{ id:"m3", variable_code:"unknown", raw_value:1, raw_unit_code:"u-unknown", measured_at:"2026-12-04" }]
+  });
+  assert.equal(record.label, "unknown");
+  assert.equal(record.value, "1 u-unknown");
+});
+
 test("returns an empty list when no scientific records exist", () => {
   assert.deepEqual(mapScientificActivity({}), []);
 });
