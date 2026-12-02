@@ -57,4 +57,45 @@ export function createSupabaseBatchRepository(supabase) {
       return mapBatchCatalogRows(batches, stages);
     }
   };
-}
+}\n
+    async getById({ organizationId, batchId, isCurrent = () => true } = {}) {
+      if (!organizationId) throw new Error("Le contexte d'organisation est obligatoire pour lire un lot.");
+      if (!batchId) throw new Error("L'identifiant du lot est obligatoire.");
+      if (!isCurrent()) return null;
+
+      const readOne = async (table, columns, filters = []) => {
+        let query = supabase.from(table).select(columns).eq("organization_id", organizationId);
+        for (const [method, column, value] of filters) query = query[method](column, value);
+        const { data, error } = await query;
+        if (error) throw new BatchRepositoryError(table, error);
+        if (!isCurrent()) return null;
+        return data ?? [];
+      };
+
+      const batchRows = await readOne("batches", "*", [["eq", "id", batchId]]);
+      if (!batchRows?.length) return null;
+      const batch = batchRows[0];
+      const [stages, inputs, qcChecks, profiles, performanceObservations] = await Promise.all([
+        readOne("batch_stages", "*", [["eq", "batch_id", batchId]]),
+        readOne("batch_inputs", "*", [["eq", "batch_id", batchId]]),
+        readOne("batch_qc_checks", "*", [["eq", "batch_id", batchId]]),
+        readOne("batch_substrate_profiles", "*", [["eq", "batch_id", batchId]]),
+        readOne("batch_performance_observations", "*", [["eq", "batch_id", batchId]])
+      ]);
+      if (!isCurrent() || [stages, inputs, qcChecks, profiles, performanceObservations].some(value => value === null)) return null;
+
+      const profileIds = profiles.map(profile => profile.id);
+      let substrateComponents = [];
+      if (profileIds.length) {
+        substrateComponents = await readOne("batch_substrate_components", "*", [["in", "substrate_profile_id", profileIds]]);
+        if (!substrateComponents || !isCurrent()) return null;
+      }
+
+      return {
+        batch, stages, inputs, qcChecks,
+        substrateProfile: profiles[0] ?? null,
+        substrateComponents,
+        performanceObservations
+      };
+    }
+
