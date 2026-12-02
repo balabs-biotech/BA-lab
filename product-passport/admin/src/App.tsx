@@ -841,9 +841,14 @@ export default function App() {
       const sourceBatch = data?.source_batches.find(
         batch => `${batch.organization_id}:${batch.id}` === lot.source_batch_key
       );
+      const {
+        source_batch_key: _sourceBatchKey,
+        publish_source_traceability,
+        ...lotFields
+      } = lot;
       await admin({
         action: 'create_lot',
-        ...lot,
+        ...lotFields,
         source_organization_id: sourceBatch?.organization_id ?? null,
         source_batch_id: sourceBatch?.id ?? null,
         publish_source_traceability: Boolean(lot.publish_source_traceability),
