@@ -1157,7 +1157,7 @@ export default function App() {
                 <div><p className="eyebrow">ACTIONS DIRECTES</p><h2>Que souhaitez-vous faire ?</h2><p className="muted">Accès immédiat aux opérations autorisées par votre rôle.</p></div>
                 <div className="quick-action-buttons">
                   {canCreate && <button className="primary" onClick={() => setProductOpen(true)}><Plus size={15} />Créer un produit</button>}
-                  {canCreate && <button className="secondary" disabled={!data?.products.length} onClick={() => setLotOpen(true)}><Plus size={15} />Créer un lot</button>}
+                  {canCreate && <button className="secondary" disabled={!data?.products.some(p => p.lifecycle_status === 'active')} onClick={() => setLotOpen(true)}><Plus size={15} />Créer un lot</button>}
                   {(canQuality || canRelease || canOperate) && <button className="secondary" onClick={() => setTab('lots')}>Traiter les lots <ArrowUpRight size={15} /></button>}
                   {(canCreate || canPublish) && <button className="secondary" onClick={() => setTab('passports')}>Gérer les passeports <QrCode size={15} /></button>}
                 </div>
@@ -1723,7 +1723,7 @@ export default function App() {
                     }
                   >
                     <option value="">Choisir</option>
-                    {data?.products.map(p => (
+                    {data?.products.filter(p => p.lifecycle_status === 'active').map(p => (
                       <option key={p.id} value={p.id}>
                         {p.code} · {p.name_fr}
                       </option>
