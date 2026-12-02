@@ -95,6 +95,12 @@ test("renders the actual published snapshot schema from the QR hash", async () =
   assert.ok(traceFacts.includes("GÉNÉRATION:2"));
 });
 
+test("keeps public QR verification online-first without a local offline store", () => {
+  assert.doesNotMatch(source, /indexedDB|navigator\.serviceWorker|localStorage|navigator\.onLine|manual-write-outbox/i);
+  assert.match(source, /cache:\s*"no-store"/);
+  assert.match(source, /functions\/v1\/public-passport/);
+});
+
 test("rejects malformed QR tokens before making a network request", async () => {
   const { elements, calls } = await render({ search: "?token=not-a-valid-token" });
   assert.equal(calls.length, 0);
