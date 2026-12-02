@@ -5,20 +5,20 @@ Statut : proposition de travail à implémenter par tranches testées.
 ## 1. Vue en couches
 
 ```text
-Interface (React)
+Interface (modules ES natifs — première tranche)
     ↓
 Modules de présentation (Mycology / GreenTech / Laboratory)
     ↓
 Cas d'utilisation (application)
     ↓
-Ports métier (interfaces TypeScript)
+Ports / contrats métier
     ↓
 Adaptateurs (Supabase, import/export, stockage local)
     ↓
 Projet Supabase existant (Auth, PostgreSQL, RLS, RPC, Edge Functions)
 ```
 
-Le domaine ne dépend ni du DOM, ni de React, ni de Supabase. Les modules d'interface ne construisent pas leurs propres requêtes SQL/PostgREST. Les adaptateurs traduisent les réponses externes en modèles internes.
+Le domaine ne dépend ni du DOM, ni du framework de présentation, ni de Supabase. Les modules d'interface ne construisent pas leurs propres requêtes SQL/PostgREST. Les adaptateurs traduisent les réponses externes en modèles internes.
 
 ## 2. Règles de dépendance
 
@@ -61,7 +61,7 @@ Ces frontières ne préjugent pas de nouvelles tables. Elles organisent l'accès
 
 ## 6. Qualité et réparabilité
 
-- Les premiers modules du prototype utilisent des modules ES natifs, sans framework ni dépendance d'exécution ; les contrats restent explicites et testés.
+- La première tranche utilise des modules ES natifs sans framework d'interface, afin de limiter les dépendances avant validation du découpage métier. Les contrats restent explicites et testés. Une décision séparée évaluera si TypeScript strict et un framework UI apportent un bénéfice suffisant au-delà du catalogue.
 - Avant l'élargissement fonctionnel, une décision documentée tranchera l'adoption de TypeScript strict pour renforcer les contrats statiques, avec lockfile et CI reproductibles.
 - Fonctions métier pures et petites, testées sans réseau.
 - Tests d'intégration ciblés aux frontières Supabase.
