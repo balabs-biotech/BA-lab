@@ -74,14 +74,15 @@ export function createSupabaseBatchRepository(supabase) {
 
       const batchRows = await readRows("batches", organizationId, [["eq", "id", batchId]], isCurrent);
       if (!batchRows?.length) return null;
-      const [stages, inputs, qcChecks, profiles, performanceObservations] = await Promise.all([
+      const [stages, inputs, qcChecks, profiles, performanceObservations, events] = await Promise.all([
         readRows("batch_stages", organizationId, [["eq", "batch_id", batchId]], isCurrent),
         readRows("batch_inputs", organizationId, [["eq", "batch_id", batchId]], isCurrent),
         readRows("batch_qc_checks", organizationId, [["eq", "batch_id", batchId]], isCurrent),
         readRows("batch_substrate_profiles", organizationId, [["eq", "batch_id", batchId]], isCurrent),
-        readRows("batch_performance_observations", organizationId, [["eq", "batch_id", batchId]], isCurrent)
+        readRows("batch_performance_observations", organizationId, [["eq", "batch_id", batchId]], isCurrent),
+        readRows("events", organizationId, [["eq", "batch_id", batchId]], isCurrent)
       ]);
-      if (!isCurrent() || [stages, inputs, qcChecks, profiles, performanceObservations].some(value => value === null)) return null;
+      if (!isCurrent() || [stages, inputs, qcChecks, profiles, performanceObservations, events].some(value => value === null)) return null;
 
       const profileIds = profiles.map(profile => profile.id);
       const substrateComponents = profileIds.length
@@ -110,7 +111,8 @@ export function createSupabaseBatchRepository(supabase) {
         qcChecks,
         substrateProfile: profiles[0] ?? null,
         substrateComponents,
-        performanceObservations
+        performanceObservations,
+        events
       };
     }
   };
