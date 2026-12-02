@@ -89,8 +89,22 @@ export function createSupabaseBatchRepository(supabase) {
         : [];
       if (!isCurrent() || substrateComponents === null) return null;
 
+      const batch = batchRows[0];
+      const cultureIds = [...new Set([batch.culture_id].filter(Boolean))];
+      const materialIds = [...new Set([batch.material_id, ...inputs.map(input => input.input_material_id)].filter(Boolean))];
+      const linkedBatchIds = [...new Set(inputs.map(input => input.input_batch_id).filter(Boolean))];
+      const [linkedCultures, linkedMaterials, linkedBatches] = await Promise.all([
+        cultureIds.length ? readRows("cultures", organizationId, [["in", "id", cultureIds]], isCurrent) : [],
+        materialIds.length ? readRows("materials", organizationId, [["in", "id", materialIds]], isCurrent) : [],
+        linkedBatchIds.length ? readRows("batches", organizationId, [["in", "id", linkedBatchIds]], isCurrent) : []
+      ]);
+      if (!isCurrent() || [linkedCultures, linkedMaterials, linkedBatches].some(value => value === null)) return null;
+
       return {
-        batch: batchRows[0],
+        batch,
+        linkedCultures,
+        linkedMaterials,
+        linkedBatches,
         stages,
         inputs,
         qcChecks,
