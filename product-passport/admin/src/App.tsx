@@ -247,7 +247,7 @@ export default function App() {
   const [lot, setLot] = useState({
     product_id: '',
     lot_code: '',
-    source_batch_id: '',
+    source_batch_key: '',
     publish_source_traceability: false,
     manufactured_on: '',
     expires_on: '',
@@ -838,11 +838,14 @@ export default function App() {
   const createLot = (event: FormEvent) => {
     event.preventDefault();
     void act(async () => {
+      const sourceBatch = data?.source_batches.find(
+        batch => `${batch.organization_id}:${batch.id}` === lot.source_batch_key
+      );
       await admin({
         action: 'create_lot',
         ...lot,
-        source_organization_id: data?.source_batches.find(batch => batch.id === lot.source_batch_id)?.organization_id ?? null,
-        source_batch_id: lot.source_batch_id || null,
+        source_organization_id: sourceBatch?.organization_id ?? null,
+        source_batch_id: sourceBatch?.id ?? null,
         publish_source_traceability: Boolean(lot.publish_source_traceability),
         quantity: lot.quantity ? Number(lot.quantity) : null,
         manufactured_on: lot.manufactured_on || null,
@@ -1701,18 +1704,21 @@ export default function App() {
                 <label>
                   Lot de production CultureOps (facultatif)
                   <select
-                    value={lot.source_batch_id}
+                    value={lot.source_batch_key}
                     onChange={e =>
                       setLot({
                         ...lot,
-                        source_batch_id: e.target.value,
+                        source_batch_key: e.target.value,
                         publish_source_traceability: e.target.value ? lot.publish_source_traceability : false,
                       })
                     }
                   >
                     <option value="">Aucun lot source lié</option>
                     {data?.source_batches.map(batch => (
-                      <option key={batch.organization_id + ':' + batch.id} value={batch.id}>
+                      <option
+                        key={batch.organization_id + ':' + batch.id}
+                        value={batch.organization_id + ':' + batch.id}
+                      >
                         {batch.batch_code} · {batch.batch_type}
                       </option>
                     ))}
@@ -1724,7 +1730,7 @@ export default function App() {
                     <input
                       type="checkbox"
                       checked={lot.publish_source_traceability}
-                      disabled={!lot.source_batch_id}
+                      disabled={!lot.source_batch_key}
                       onChange={e =>
                         setLot({ ...lot, publish_source_traceability: e.target.checked })
                       }
