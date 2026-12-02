@@ -122,8 +122,12 @@ begin
      or pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
        not ilike '%for update%'
      or pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
-       not ilike '%manual_write_operation_id_payload_mismatch%' then
-    raise exception 'FAIL: private idempotency boundary must lock duplicate receipts, reject payload reuse and call the atomic manual RPCs';
+       not ilike '%manual_write_operation_id_payload_mismatch%'
+     or pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
+       not ilike '%pg_catalog.pg_extension%'
+     or pg_get_functiondef('private.record_manual_write_idempotent(uuid,text,jsonb,jsonb)'::regprocedure)
+       not ilike '%pg_catalog.format%' then
+    raise exception 'FAIL: private idempotency boundary must lock duplicate receipts, resolve pgcrypto schema safely, reject payload reuse and call the atomic manual RPCs';
   end if;
 
   if has_function_privilege('authenticated',
