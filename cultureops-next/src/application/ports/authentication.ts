@@ -1,5 +1,5 @@
-import type { AuthUser } from "../../domain/auth/user";
-import type { OrganizationBootstrapParseResult } from "../../domain/auth/organization";
+import type { AuthUser } from "../../domain/auth/user.ts";
+import type { OrganizationBootstrapParseResult } from "../../domain/auth/organization.ts";
 
 export interface AuthSessionSnapshot {
   readonly user: AuthUser;
