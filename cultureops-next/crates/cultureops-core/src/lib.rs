@@ -349,6 +349,65 @@ impl EventSampleLinkRegister {
     }
 }
 
+
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct ObservationEventLink { observation_id: ObservationId, event_id: EventId }
+impl ObservationEventLink {
+    pub fn new(observation_id: ObservationId, event_id: EventId) -> Self { Self { observation_id, event_id } }
+    pub fn observation_id(&self) -> &ObservationId { &self.observation_id }
+    pub fn event_id(&self) -> &EventId { &self.event_id }
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ObservationEventLinkRegister { links: Vec<ObservationEventLink> }
+impl ObservationEventLinkRegister {
+    pub fn new(links: Vec<ObservationEventLink>, observations: &ObservationRegister, events: &EventLog, samples: &SampleRegister) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) { return Err(DomainError::DuplicateEvidenceEventLink); }
+            let observation = observations.observation(&link.observation_id).map_err(|_| DomainError::LinkedObservationNotFound(link.observation_id.clone()))?;
+            let event = events.event(&link.event_id)?;
+            if !target_matches_culture(observation.target(), event.culture_id(), samples) {
+                return Err(DomainError::ObservationEventCultureMismatch { observation: link.observation_id.clone(), event: link.event_id.clone() });
+            }
+        }
+        Ok(Self { links })
+    }
+    pub fn links(&self) -> &[ObservationEventLink] { &self.links }
+    pub fn for_event(&self, id: &EventId) -> Vec<&ObservationEventLink> { self.links.iter().filter(|link| &link.event_id == id).collect() }
+}
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub struct MeasurementEventLink { measurement_id: MeasurementId, event_id: EventId }
+impl MeasurementEventLink {
+    pub fn new(measurement_id: MeasurementId, event_id: EventId) -> Self { Self { measurement_id, event_id } }
+    pub fn measurement_id(&self) -> &MeasurementId { &self.measurement_id }
+    pub fn event_id(&self) -> &EventId { &self.event_id }
+}
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MeasurementEventLinkRegister { links: Vec<MeasurementEventLink> }
+impl MeasurementEventLinkRegister {
+    pub fn new(links: Vec<MeasurementEventLink>, measurements: &MeasurementRegister, events: &EventLog, samples: &SampleRegister) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) { return Err(DomainError::DuplicateEvidenceEventLink); }
+            let measurement = measurements.measurements.iter().find(|item| item.id() == &link.measurement_id)
+                .ok_or_else(|| DomainError::LinkedMeasurementNotFound(link.measurement_id.clone()))?;
+            let event = events.event(&link.event_id)?;
+            if !target_matches_culture(measurement.target(), event.culture_id(), samples) {
+                return Err(DomainError::MeasurementEventCultureMismatch { measurement: link.measurement_id.clone(), event: link.event_id.clone() });
+            }
+        }
+        Ok(Self { links })
+    }
+    pub fn links(&self) -> &[MeasurementEventLink] { &self.links }
+    pub fn for_event(&self, id: &EventId) -> Vec<&MeasurementEventLink> { self.links.iter().filter(|link| &link.event_id == id).collect() }
+}
+fn target_matches_culture(target: &ObservationTarget, culture_id: &CultureId, samples: &SampleRegister) -> bool {
+    match target {
+        ObservationTarget::Culture(id) => id == culture_id,
+        ObservationTarget::Sample(id) => samples.sample(id).is_ok_and(|sample| sample.culture_id() == culture_id),
+    }
+}
+
 /// Taxonomic identity used by the biological material catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Species {
@@ -492,6 +551,11 @@ pub enum DomainError {
     LinkedSampleNotFound(SampleId),
     EventSampleCultureMismatch { event: EventId, sample: SampleId },
     DuplicateEventSampleLink,
+    LinkedObservationNotFound(ObservationId),
+    LinkedMeasurementNotFound(MeasurementId),
+    ObservationEventCultureMismatch { observation: ObservationId, event: EventId },
+    MeasurementEventCultureMismatch { measurement: MeasurementId, event: EventId },
+    DuplicateEvidenceEventLink,
 }
 
 impl fmt::Display for DomainError {
@@ -547,6 +611,11 @@ impl fmt::Display for DomainError {
             Self::LinkedSampleNotFound(sample) => write!(formatter, "sample {sample} referenced by provenance link does not exist"),
             Self::EventSampleCultureMismatch { event, sample } => write!(formatter, "event {event} and sample {sample} belong to different cultures"),
             Self::DuplicateEventSampleLink => write!(formatter, "event-to-sample provenance links must be unique"),
+            Self::LinkedObservationNotFound(id) => write!(formatter, "observation {id} referenced by provenance link does not exist"),
+            Self::LinkedMeasurementNotFound(id) => write!(formatter, "measurement {id} referenced by provenance link does not exist"),
+            Self::ObservationEventCultureMismatch { observation, event } => write!(formatter, "observation {observation} and event {event} belong to different cultures"),
+            Self::MeasurementEventCultureMismatch { measurement, event } => write!(formatter, "measurement {measurement} and event {event} belong to different cultures"),
+            Self::DuplicateEvidenceEventLink => write!(formatter, "evidence-to-event provenance links must be unique"),
         }
     }
 }
