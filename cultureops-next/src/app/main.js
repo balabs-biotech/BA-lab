@@ -92,8 +92,8 @@ function render() {
     input.focus();
     input.setSelectionRange(cursor, cursor);
   });
-  root.querySelector("#culture-status")?.addEventListener("change", event => {
-    state.status = event.currentTarget.value;
+  root.querySelector("#material-state")?.addEventListener("change", event => {
+    state.materialState = event.currentTarget.value;
     render();
   });
 }
