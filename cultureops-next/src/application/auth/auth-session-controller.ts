@@ -172,8 +172,6 @@ export class AuthSessionController {
       return;
     }
 
-    if (result.reason === "operation_superseded") return;
-
     this.publish({
       status: "error",
       code: result.reason,
