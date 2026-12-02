@@ -30,6 +30,7 @@ jobs:
       - name: Check JavaScript module syntax
         run: |
           node --check cultureops-next/src/app/main.js
+          node --check cultureops-next/src/application/cultures/list-cultures.js
           node --check cultureops-next/src/domain/cultures/culture-catalog.js
           node --check cultureops-next/src/domain/cultures/culture-catalog-mapper.js
           node --check cultureops-next/src/infrastructure/cultures/supabase-culture-catalog-repository.js
