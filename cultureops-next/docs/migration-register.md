@@ -4,9 +4,9 @@ Ce registre distingue les fonctionnalités confirmées dans l'application actuel
 
 | Domaine | Existant identifié | Action dans Next | État |
 |---|---|---|---|
-| Authentification / organisation | Bootstrap et contrôle d'accès dans `batch-tracker/tracker.js` | Isoler session, organisation active et permissions derrière des ports | À extraire |
-| Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue puis fiche culture, lecture seule d'abord | Contrat de données vérifié ; filtre pur testé ; adaptateur Supabase restant à faire |
-| Matériaux | Table `materials` et règles d'accès RLS | Catalogue réutilisable, sans dupliquer les données | À extraire |
+| Authentification / organisation | `getSession`, `claimBALabs`, `onAuthStateChange` dans `batch-tracker/tracker.js` | Gateway isolé, session, claim via Edge Function existante | Gateway implémenté ; parité et parcours navigateur à valider |
+| Cultures | Table `cultures`, logique de création/lecture dans `tracker.js` | Catalogue Mycology en lecture seule | Contrat vérifié ; projection pure, use case et adaptateur Supabase implémentés ; tests CI en attente |
+| Matériaux | Table `materials` et règles d'accès RLS | Jointure de lecture du matériel lié au catalogue cultures | Lecture liée intégrée au catalogue ; autres usages à extraire |
 | Lots / étapes | Tables `batches`, `batch_stages`, contrôles QC | Cas d'utilisation et historique d'étapes testés | À extraire |
 | Expériences | Tables `experiments`, `experimental_units` | Modèles et relations à cartographier | À examiner |
 | Observations / mesures | Tables `events`, `measurements`, `variables`, `units` | Validation pure puis persistance via adaptateur | À extraire |
@@ -50,3 +50,15 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Le schéma réel a été inspecté en lecture seule : `cultures` ne contient ni `name` ni `status`; l'état appartient au matériel lié.
 - Les politiques SELECT de `cultures` et `materials` appliquent `private.is_org_member(organization_id)`.
 - CI dédiée ajoutée ; le job a réussi sur le commit de correction du workflow, puis les derniers changements sont en attente de leur nouvelle exécution.
+
+
+## Passe 2 — authentification et lecture réelle du catalogue
+
+- Gateway Supabase Auth : lecture de session, abonnement aux changements, connexion, inscription, déconnexion et traitement d'un refresh token local invalide.
+- Rattachement organisationnel réutilisé via l'Edge Function existante `claim-ba-labs` ; aucun ID d'organisation arbitraire n'est accepté par l'interface.
+- Adaptateur de catalogue en lecture seule : pagination déterministe, filtre `organization_id`, filtre Mycology, lecture des matériels liés et des types de culture, projection vers un modèle d'interface stable.
+- Les cultures historiques sans `metadata.domain` restent visibles uniquement dans Mycology, conformément à la règle existante de `tracker.js`.
+- Couche application ajoutée : `createListCultures`. L'interface n'appelle plus directement l'adaptateur.
+- États connexion, chargement, erreur et catalogue réel ajoutés. Le prototype ne présente plus les fixtures de démonstration.
+- Aucune écriture Supabase, aucune migration SQL et aucun changement dans `batch-tracker/`.
+- Tests ajoutés pour projection, relations manquantes/ambiguës, filtrage tenant, erreurs Supabase, session et use case. Le résultat CI du dernier commit reste à vérifier.
