@@ -93,3 +93,12 @@ test("selects one experiment detail by ID and returns null for missing IDs", () 
   assert.equal(getExperimentDetail(rows,"e-2").units.length,1);
   assert.equal(getExperimentDetail(rows,"missing"),null);
 });
+
+
+test("exposes an empty usage list when a protocol version has no linked experimental unit", () => {
+  const rows = mapExperimentCatalog({
+    protocols:[{id:"p-1",code:"P-01",name:"Protocole"}],
+    protocolVersions:[{id:"pv-1",protocol_id:"p-1",version:"1.0"}]
+  });
+  assert.deepEqual(rows[0].usages,[]);
+});
