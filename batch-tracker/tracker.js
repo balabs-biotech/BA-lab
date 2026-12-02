@@ -1810,6 +1810,47 @@ function setSyncStatus(
 }
 
 
+function notionSyncText(key, values = {}) {
+  const lang = window.BALabsI18n?.language || "fr";
+  const messages = {
+    fr: {
+      loading: "Synchronisation Notion en cours…",
+      unavailable: "État de synchronisation Notion indisponible.",
+      failed: ({ count, lastError }) => `Synchronisation Notion : ${count} culture(s) en échec. Dernière erreur : ${lastError}`,
+      complete: ({ count }) => `Synchronisation Notion terminée (${count} culture(s)).`,
+      current: "Synchronisation Notion à jour.",
+      childrenPending: " Les descendants sont enregistrés dans Supabase ; synchronisation Notion en arrière-plan."
+    },
+    en: {
+      loading: "Notion synchronization in progress…",
+      unavailable: "Notion synchronization status is unavailable.",
+      failed: ({ count, lastError }) => `Notion synchronization: ${count} culture(s) failed. Last error: ${lastError}`,
+      complete: ({ count }) => `Notion synchronization complete (${count} culture(s)).`,
+      current: "Notion synchronization is up to date.",
+      childrenPending: " Descendants are saved in Supabase; Notion synchronization is running in the background."
+    },
+    pt: {
+      loading: "Sincronização com o Notion em curso…",
+      unavailable: "Estado da sincronização com o Notion indisponível.",
+      failed: ({ count, lastError }) => `Sincronização com o Notion: ${count} cultura(s) com erro. Último erro: ${lastError}`,
+      complete: ({ count }) => `Sincronização com o Notion concluída (${count} cultura(s)).`,
+      current: "Sincronização com o Notion atualizada.",
+      childrenPending: " Os descendentes foram guardados no Supabase; a sincronização com o Notion decorre em segundo plano."
+    },
+    ar: {
+      loading: "جارٍ مزامنة Notion…",
+      unavailable: "حالة مزامنة Notion غير متاحة.",
+      failed: ({ count, lastError }) => `فشلت مزامنة Notion لعدد ${count} من المزارع. آخر خطأ: ${lastError}`,
+      complete: ({ count }) => `اكتملت مزامنة Notion (${count} مزرعة).`,
+      current: "مزامنة Notion محدّثة.",
+      childrenPending: " تم حفظ الفروع في Supabase؛ وتجري مزامنة Notion في الخلفية."
+    }
+  };
+  const selected = (messages[lang] || messages.fr)[key];
+  return typeof selected === "function" ? selected(values) : (selected || messages.fr[key] || key);
+}
+
+
 async function syncPendingCultures() {
   const loadRevision = authStateRevision;
   const loadOrganizationId = organizationId;
@@ -1822,10 +1863,7 @@ async function syncPendingCultures() {
 
   syncInProgress = true;
 
-  setSyncStatus(
-    "Synchronisation Notion en cours...",
-    false
-  );
+  setSyncStatus(notionSyncText("loading"), false);
 
   try {
 
@@ -1847,10 +1885,7 @@ async function syncPendingCultures() {
         error.message
       );
 
-      setSyncStatus(
-        "État de synchronisation Notion indisponible.",
-        true
-      );
+      setSyncStatus(notionSyncText("unavailable"), true);
 
       return;
     }
@@ -1908,20 +1943,11 @@ async function syncPendingCultures() {
     }
 
     if (failed > 0) {
-      setSyncStatus(
-        `Synchronisation Notion : ${failed} culture(s) en échec. Dernière erreur : ${lastError}`,
-        true
-      );
+      setSyncStatus(notionSyncText("failed", { count: failed, lastError }), true);
     } else if (synced > 0) {
-      setSyncStatus(
-        `Synchronisation Notion terminée (${synced} culture(s)).`,
-        false
-      );
+      setSyncStatus(notionSyncText("complete", { count: synced }), false);
     } else {
-      setSyncStatus(
-        "Synchronisation Notion à jour.",
-        false
-      );
+      setSyncStatus(notionSyncText("current"), false);
     }
 
   } finally {
@@ -6273,15 +6299,10 @@ async function saveBiologicalOperation(event) {
     if (error) throw error;
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     const result = Array.isArray(data) ? data[0] : data;
-    let notionSyncWarning = '';
-    for (const child of (result?.children || [])) {
-      try {
-        const { data: syncData, error: syncError } = await supabaseClient.functions.invoke('sync-culture-to-notion', { body: { culture_id: child.id } });
-        if (syncError || (syncData && syncData.ok === false)) notionSyncWarning = biologicalWorkflowText("syncWarning");
-      } catch (syncError) { notionSyncWarning = biologicalWorkflowText("syncWarningShort"); }
-    }
+    const createdChildren = result?.children?.length || 0;
     document.getElementById('bioOperationNote').value = ''; document.getElementById('bioOperationConditions').value = ''; document.getElementById('bioOperationOutcome').value = ''; document.getElementById('bioChildCodes').value = '';
-    message.textContent = biologicalWorkflowText("saved") + (result?.children?.length ? ' · ' + result.children.length + biologicalWorkflowText("childCreated") : '.') + notionSyncWarning;
+    message.textContent = biologicalWorkflowText("saved") + (createdChildren ? ' · ' + createdChildren + biologicalWorkflowText("childCreated") + notionSyncText("childrenPending") : '.');
+    if (createdChildren) void syncPendingCultures();
     await loadCultureOptions();
     await loadCultureDetail(cultureId);
   } catch (error) {
