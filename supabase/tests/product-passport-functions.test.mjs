@@ -56,3 +56,12 @@ test("admin function requires bearer authentication and role authorization for w
   assert.match(admin, /if \(action === "publish"\)[\s\S]*?activeRoles\.some[\s\S]*?\["approver", "administrator", "principal_admin"\]/);
   assert.match(admin, /if \(action === "create_draft"\)[\s\S]*?activeRoles\.some/);
 });
+
+test("new lots can only be created for active product references", () => {
+  const migration = "20261202090000_link_product_lots_to_cultureops.sql";
+  return read("../migrations/" + migration).then(sql => {
+    assert.match(sql, /p\.lifecycle_status\s*=\s*'active'/);
+    assert.match(sql, /product_not_active_or_not_found/);
+    assert.match(frontend, /products\.filter\(p => p\.lifecycle_status === 'active'\)/);
+  });
+});
