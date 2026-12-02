@@ -60,6 +60,7 @@ Les dossiers fonctionnels seront créés au fur et à mesure de leur première i
 - [Plan d'action et suivi](./docs/PLAN-ACTION.md)
 - [Architecture cible](./docs/ARCHITECTURE.md)
 - [Registre de réutilisation](./docs/REUSE-REGISTER.md)
+- [Inventaire fonctionnel de l'ancien moteur](./docs/FUNCTION-INVENTORY.md)
 - [Décision Rust / WebAssembly](./docs/RUST-DECISION.md)
 
 ## Important
