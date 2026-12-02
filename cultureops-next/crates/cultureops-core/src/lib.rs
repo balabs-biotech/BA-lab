@@ -63,6 +63,7 @@ string_id!(SpeciesId);
 string_id!(StrainId);
 
 string_id!(MaterialId);
+string_id!(EventId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -223,6 +224,70 @@ impl CultureRegister {
     }
 }
 
+
+/// Domain event kinds are intentionally broad; protocol-specific payloads belong
+/// in typed extensions rather than an unvalidated transport payload.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CultureEventKind {
+    Created, Transferred, Stored, StatusChanged, SampleCollected, NoteRecorded,
+}
+
+/// A recorded fact about one culture. Private fields prevent in-place mutation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CultureEvent {
+    id: EventId,
+    culture_id: CultureId,
+    kind: CultureEventKind,
+    occurred_at: i64,
+    actor_id: Option<String>,
+}
+
+impl CultureEvent {
+    pub fn new(id: EventId, culture_id: CultureId, kind: CultureEventKind,
+        occurred_at: i64, actor_id: Option<String>) -> Result<Self, DomainError> {
+        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(DomainError::InvalidActorIdentifier);
+        }
+        Ok(Self { id, culture_id, kind, occurred_at, actor_id })
+    }
+    pub fn id(&self) -> &EventId { &self.id }
+    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
+    pub fn kind(&self) -> CultureEventKind { self.kind }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+}
+
+/// Validated event history; timeline queries sort by occurrence time and keep
+/// input order for equal timestamps.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EventLog { events: Vec<CultureEvent> }
+
+impl EventLog {
+    pub fn new(events: Vec<CultureEvent>, register: &CultureRegister) -> Result<Self, DomainError> {
+        let mut ids = HashSet::with_capacity(events.len());
+        for event in &events {
+            if !ids.insert(event.id.clone()) { return Err(DomainError::DuplicateEventId); }
+            if event.actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+                return Err(DomainError::InvalidActorIdentifier);
+            }
+            if register.culture(&event.culture_id).is_err() {
+                return Err(DomainError::EventCultureNotFound {
+                    event: event.id.clone(), culture: event.culture_id.clone(),
+                });
+            }
+        }
+        Ok(Self { events })
+    }
+    pub fn events(&self) -> &[CultureEvent] { &self.events }
+    pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
+        let mut timeline = self.events.iter()
+            .filter(|event| &event.culture_id == culture_id)
+            .collect::<Vec<_>>();
+        timeline.sort_by_key(|event| event.occurred_at);
+        timeline
+    }
+}
+
 /// Taxonomic identity used by the biological material catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Species {
@@ -342,6 +407,9 @@ pub enum DomainError {
     InvalidChildGeneration { child: CultureId, expected: u32, actual: u32 },
     ParentStrainMismatch { child: CultureId, parent: CultureId },
     GenerationOverflow { parent: CultureId },
+    DuplicateEventId,
+    InvalidActorIdentifier,
+    EventCultureNotFound { event: EventId, culture: CultureId },
 }
 
 impl fmt::Display for DomainError {
@@ -373,6 +441,9 @@ impl fmt::Display for DomainError {
             Self::InvalidChildGeneration { child, expected, actual } => write!(formatter, "culture {child} must have generation {expected}, not {actual}"),
             Self::ParentStrainMismatch { child, parent } => write!(formatter, "culture {child} must inherit the strain of parent {parent}"),
             Self::GenerationOverflow { parent } => write!(formatter, "generation counter overflow after parent {parent}"),
+            Self::DuplicateEventId => write!(formatter, "event identifiers must be unique"),
+            Self::InvalidActorIdentifier => write!(formatter, "actor identifier must not be blank"),
+            Self::EventCultureNotFound { event, culture } => write!(formatter, "culture {culture} referenced by event {event} does not exist"),
         }
     }
 }
