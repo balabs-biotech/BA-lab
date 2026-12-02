@@ -14,7 +14,7 @@ test("maps experiments with their units and related batches/cultures", () => {
   assert.equal(rows[0].unitCount,1);
   assert.deepEqual(rows[0].units[0], {
     id:"u-1", code:"U-01", replicate:2, treatment:"T-A",
-    batch:{id:"b-1",code:"LOT-01"}, culture:null
+    batch:{id:"b-1",code:"LOT-01"}, culture:{id:"c-1",code:"PLEU-01"}
   });
 });
 
