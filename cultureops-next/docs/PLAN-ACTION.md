@@ -65,8 +65,8 @@ Base : `main` — commit `27e697f6a5c15683ebce6b93e906403ac78455d8`
 
 - [ ] Clarifier les parcours principaux avec des scénarios concrets de myciculteur, technicien et utilisateur laboratoire.
 - [ ] Étudier 5 à 10 références pertinentes et extraire leurs principes utiles.
-- [ ] Construire au moins trois directions réellement différentes (structure, densité, typographie, navigation et interaction).
-- [ ] Comparer les directions dans un prototype utilisable, pas uniquement avec des images.
+- [x] Construire trois directions réellement différentes (Workbench, Carnet, Atlas) dans un prototype autonome.
+- [ ] Tester les interactions et comparer les trois directions dans un navigateur desktop/mobile avant sélection.
 - [ ] Faire choisir une direction avant intégration dans les modules de production.
 - [ ] Définir tokens, typographie, espacements, couleurs, iconographie, densité et responsive.
 - [ ] Définir une navigation principale stable et explicite.
@@ -124,12 +124,13 @@ Chaque capacité suit le même cycle : contrat → test unitaire → adaptateur 
 | Inventaire structurel | Terminé pour la première cartographie | Listing de `batch-tracker/`, workflow et fichiers principaux |
 | Architecture initiale | Terminé | `ARCHITECTURE.md` |
 | Registre de réutilisation initial | Terminé | `REUSE-REGISTER.md` et `FUNCTION-INVENTORY.md` |
+| Exploration visuelle initiale | Prototype créé | `prototypes/record-directions.html` et `DESIGN-EXPLORATION.md` ; navigateur non encore vérifié |
 | Décision Rust | Terminé | `RUST-DECISION.md` |
 | Socle applicatif initial | En cours | Source créée ; 9/9 tests ciblés exécutés en local sur Node 22.16 ; typecheck isolé passé ; install complet/build/CI à confirmer |
 
-**Avancement global au 2 décembre 2026 : 17 %.**
+**Avancement global au 2 décembre 2026 : 19 %.**
 
-Calcul transparent : phase 1 = 7/8 jalons (7 points sur 8) ; phase 2 = 3/9 jalons (4 points sur 12) ; phase 3 = 4/8 jalons (6 points sur 12). Les phases 4 à 7 ne sont pas encore créditées. Les tests ciblés de configuration sont exécutés localement (9/9) ; le build Vite, l'installation complète et la CI GitHub restent à confirmer.  
+Calcul transparent : phase 1 = 7/8 jalons (7 points sur 8) ; phase 2 = 3/9 jalons (4 points sur 12) ; phase 3 = 4/8 jalons (6 points sur 12) ; phase 4 = 1/10 jalons (1,6 point sur 16). Les phases 5 à 7 ne sont pas encore créditées. Les 9 tests de configuration passent sur Node 22.16 ; le module de configuration passe le contrôle TypeScript local avec tsc 5.8.3 ; le script JavaScript du prototype passe le contrôle syntaxique. L'installation complète, le lockfile, le build Vite et la CI GitHub restent à confirmer.  
 Le prochain palier est la cartographie détaillée des fonctions et contrats réels, puis le verrouillage de l'installation/build.
 
 
@@ -141,3 +142,30 @@ Le prochain palier est la cartographie détaillée des fonctions et contrats ré
 - [x] Tests ciblés : 9 réussites sur Node 22.16 ; vérification TypeScript isolée avec le compilateur local disponible.
 - [x] Ajout du contrôle de CultureOps Next au workflow CI existant, pour ne pas compter sur un workflow nouvellement ajouté qui ne serait pas encore actif dans la branche par défaut.
 - [ ] Le build Vite complet, l'installation réelle des dépendances et le résultat GitHub Actions restent à confirmer ; l'environnement local ne résout pas le registre npm ni GitHub.
+
+
+## Résultat de l'exploration UI
+
+- [x] Trois directions construites avec la même fiche de culture et les mêmes données fictives : Instrumental Workbench, Field Notebook, Biological Atlas.
+- [x] Navigation du prototype entre Fiche / Journal / Réseau.
+- [x] Recherche locale des cultures et sélection d'un dossier de démonstration.
+- [x] Ajout d'observation local, sans appel API ni écriture serveur.
+- [x] Contrôle syntaxique du script inline et vérification structurelle du prototype.
+- [x] Test automatisé ajouté au CI pour valider les trois modèles, les commandes et l'absence d'accès backend.
+- [ ] Vérification réelle du rendu navigateur et capture desktop/mobile.
+- [ ] Retour utilisateur et choix de la direction ; aucune variante n'est promue au frontend de l'application avant cela.
+
+## Vérifications réellement exécutées dans cette passe
+
+| Contrôle | Résultat |
+|---|---|
+| Configuration Supabase : tests Node 22.16 | 9 réussites / 9 |
+| TypeScript du module de configuration avec tsc local 5.8.3 | Réussi |
+| Syntaxe du JavaScript inline du prototype | Réussie |
+| Structure du prototype | 3 templates identifiés, vues et formulaire local présents |
+| Appels Supabase / réseau dans le prototype | Aucun détecté |
+| Installation npm et lockfile | Non exécutés : accès au registre npm indisponible dans l'environnement local |
+| Build complet Vite + React | Non confirmé |
+| GitHub Actions | Aucun check-run / workflow-run retourné pour la tête de PR ; statut CI non vérifié |
+
+Le pourcentage reflète les jalons pondérés accomplis, pas le volume de fichiers écrits. La validation visuelle navigateur n'est pas comptabilisée.
