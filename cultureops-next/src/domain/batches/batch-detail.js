@@ -3,6 +3,11 @@ const numeric = value => value == null ? null : Number(value);
 export function mapBatchDetail(source) {
   const batch = source.batch;
   if (!batch) return null;
+  const linkedCultures = new Map((source.linkedCultures ?? []).map(item => [item.id, item]));
+  const linkedMaterials = new Map((source.linkedMaterials ?? []).map(item => [item.id, item]));
+  const linkedBatches = new Map((source.linkedBatches ?? []).map(item => [item.id, item]));
+  const culture = linkedCultures.get(batch.culture_id) ?? null;
+  const material = linkedMaterials.get(batch.material_id) ?? null;
   return {
     batch: {
       id: batch.id, code: batch.batch_code, name: batch.name, type: batch.batch_type,
@@ -10,7 +15,10 @@ export function mapBatchDetail(source) {
       startedAt: batch.started_at, completedAt: batch.completed_at,
       quantityPlanned: numeric(batch.quantity_planned), quantityActual: numeric(batch.quantity_actual),
       quantityUnitCode: batch.quantity_unit_code, cultureId: batch.culture_id,
-      materialId: batch.material_id, protocolVersionId: batch.protocol_version_id,
+      culture: culture ? { id:culture.id, code:culture.code, cultureType:culture.culture_type } : null,
+      materialId: batch.material_id,
+      material: material ? { id:material.id, code:material.material_code, type:material.material_type, state:material.state, generation:material.generation } : null,
+      protocolVersionId: batch.protocol_version_id,
       locationId: batch.location_id, environmentId: batch.environment_id, metadata: batch.metadata ?? {}
     },
     stages: [...(source.stages ?? [])].sort((a,b)=>a.sequence_no-b.sequence_no).map(stage=>({
@@ -20,7 +28,10 @@ export function mapBatchDetail(source) {
     })),
     inputs: (source.inputs ?? []).map(input=>({
       id:input.id, role:input.role, quantity:numeric(input.quantity), unitCode:input.unit_code,
-      inputBatchId:input.input_batch_id, inputMaterialId:input.input_material_id, metadata:input.metadata ?? {}
+      inputBatchId:input.input_batch_id, inputMaterialId:input.input_material_id,
+      linkedBatch: linkedBatches.has(input.input_batch_id) ? { id:input.input_batch_id, code:linkedBatches.get(input.input_batch_id).batch_code, name:linkedBatches.get(input.input_batch_id).name } : null,
+      linkedMaterial: linkedMaterials.has(input.input_material_id) ? { id:input.input_material_id, code:linkedMaterials.get(input.input_material_id).material_code, type:linkedMaterials.get(input.input_material_id).material_type } : null,
+      metadata:input.metadata ?? {}
     })),
     qcChecks: (source.qcChecks ?? []).map(check=>({
       id:check.id, code:check.check_code, label:check.label, status:check.status,
