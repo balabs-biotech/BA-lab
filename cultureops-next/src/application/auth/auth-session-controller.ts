@@ -41,6 +41,7 @@ export class AuthSessionController {
   private unsubscribeAuth: (() => void) | null = null;
   private started = false;
   private revision = 0;
+  private pendingUserId: string | null = null;
 
   constructor(
     private readonly authentication: AuthenticationPort,
@@ -82,6 +83,7 @@ export class AuthSessionController {
 
     this.started = false;
     this.revision += 1;
+    this.pendingUserId = null;
 
     const unsubscribe = this.unsubscribeAuth;
     this.unsubscribeAuth = null;
@@ -100,6 +102,7 @@ export class AuthSessionController {
 
     if (change.status === "signed_out") {
       this.revision += 1;
+      this.pendingUserId = null;
       this.publish({ status: "signed_out" });
       return;
     }
@@ -108,6 +111,15 @@ export class AuthSessionController {
     // Token refresh and profile/password events do not create duplicate claims.
     if (change.event !== "INITIAL_SESSION" && change.event !== "SIGNED_IN") return;
 
+    const eventUserId = change.session.user.id;
+    if (
+      (this.state.status === "establishing_context" && this.pendingUserId === eventUserId) ||
+      (this.state.status === "ready" && this.state.user.id === eventUserId)
+    ) {
+      return;
+    }
+
+    this.pendingUserId = eventUserId;
     const operationRevision = ++this.revision;
     this.publish({ status: "establishing_context" });
 
@@ -130,6 +142,7 @@ export class AuthSessionController {
     if (!result.ok && result.reason === "operation_superseded") return;
 
     if (result.ok) {
+      this.pendingUserId = null;
       this.publish({
         status: "ready",
         user: result.user,
@@ -137,6 +150,8 @@ export class AuthSessionController {
       });
       return;
     }
+
+    this.pendingUserId = null;
 
     if (result.reason === "authentication_required") {
       this.publish({ status: "signed_out" });
