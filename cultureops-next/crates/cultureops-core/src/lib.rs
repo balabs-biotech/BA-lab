@@ -1898,10 +1898,10 @@ mod evidence_event_link_tests {
 
     #[test]
     fn observation_event_link_accepts_matching_sample_target() {
-        let (_, _, events, observations, _) = setup();
+        let (_, samples, events, observations, _) = setup();
         let links = ObservationEventLinkRegister::new(vec![
             ObservationEventLink::new(ObservationId::parse("OBS-E2").unwrap(), EventId::parse("EV-E1").unwrap())
-        ], &observations, &events).unwrap();
+        ], &observations, &events, &samples).unwrap();
         assert_eq!(links.for_event(&EventId::parse("EV-E1").unwrap()).len(), 1);
     }
 
@@ -1928,7 +1928,7 @@ mod evidence_event_link_tests {
 
     #[test]
     fn measurement_event_link_rejects_cross_culture_event() {
-        let (_, _, events, _, measurements) = setup();
+        let (_, samples, events, _, measurements) = setup();
         let result = MeasurementEventLinkRegister::new(vec![
             MeasurementEventLink::new(MeasurementId::parse("ME-E1").unwrap(), EventId::parse("EV-E2").unwrap())
         ], &measurements, &events, &samples);
@@ -1942,7 +1942,7 @@ mod evidence_event_link_tests {
     fn evidence_event_links_reject_duplicate_pairs() {
         let (_, _, events, observations, _) = setup();
         let link = ObservationEventLink::new(ObservationId::parse("OBS-E1").unwrap(), EventId::parse("EV-E1").unwrap());
-        let result = ObservationEventLinkRegister::new(vec![link.clone(), link], &observations, &events);
+        let result = ObservationEventLinkRegister::new(vec![link.clone(), link], &observations, &events, &samples);
         assert_eq!(result, Err(DomainError::DuplicateEvidenceEventLink));
     }
 }
