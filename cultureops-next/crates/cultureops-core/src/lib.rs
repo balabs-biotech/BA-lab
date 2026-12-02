@@ -107,17 +107,20 @@ impl Lineage {
         }
 
         let mut descendants = Vec::new();
-        let mut pending = vec![id.clone()];
+        let mut pending = Vec::new();
+
+        for culture in self.cultures.iter().rev() {
+            if culture.parent_id.as_ref() == Some(id) {
+                pending.push(culture.id.clone());
+            }
+        }
 
         while let Some(parent_id) = pending.pop() {
+            descendants.push(parent_id.clone());
             for culture in self.cultures.iter().rev() {
                 if culture.parent_id.as_ref() == Some(&parent_id) {
                     pending.push(culture.id.clone());
                 }
-            }
-
-            if parent_id != *id {
-                descendants.push(parent_id);
             }
         }
 
