@@ -9,6 +9,7 @@ const frontend = await read("../../product-passport/admin/src/App.tsx");
 const publicPage = await read("../../product-passport/passport.js");
 const config = await read("../config.toml");
 const workflow = await read("../migrations/20261123120000_product_passport_workflow_rpcs.sql");
+const qrRecoveryMigration = await read("../migrations/20261202100000_recover_draft_passport_qr.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -74,4 +75,14 @@ test("both lot RPC signatures reject inactive products", () => {
 
 test("quality checks must be reviewed by a different operator at database level", () => {
   assert.match(workflow, /checked_by\s*<>\s*p_actor_id/);
+});
+
+
+test("draft and revoked passports can rotate QR tokens, but published passports cannot", () => {
+  assert.match(qrRecoveryMigration, /v_previous_status NOT IN \\('draft','revoked'\\)/);
+  assert.match(qrRecoveryMigration, /SET qr_token_hash=p_qr_token_hash,[\\s\\S]*?status='draft'/);
+  assert.match(qrRecoveryMigration, /FROM PUBLIC, anon, authenticated/);
+  assert.match(qrRecoveryMigration, /TO service_role/);
+  assert.match(frontend, /p\\.status === 'draft' \\|\\| p\\.status === 'revoked'/);
+  assert.match(frontend, /Régénérer le QR/);
 });
