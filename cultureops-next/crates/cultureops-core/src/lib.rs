@@ -847,7 +847,7 @@ impl fmt::Display for DomainError {
 
 
 /// The biological object to which a qualitative observation is attached.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum ObservationTarget {
     Culture(CultureId),
     Sample(SampleId),
