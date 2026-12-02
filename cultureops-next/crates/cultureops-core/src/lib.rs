@@ -1946,3 +1946,71 @@ mod evidence_event_link_tests {
         assert_eq!(result, Err(DomainError::DuplicateEvidenceEventLink));
     }
 }
+
+
+#[cfg(test)]
+mod protocol_tests {
+    use super::*;
+
+    fn valid_protocol() -> ProtocolDefinition {
+        ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(),
+            1,
+            "Liquid culture preparation",
+            vec![
+                ProtocolStep::new(1, "Prepare medium", "Dissolve ingredients and sterilize"),
+                ProtocolStep::new(2, "Inoculate", "Transfer the selected inoculum aseptically"),
+            ],
+        ).unwrap()
+    }
+
+    #[test]
+    fn protocol_requires_a_positive_version() {
+        let result = ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 0, "Protocol", vec![]);
+        assert_eq!(result, Err(DomainError::InvalidProtocolVersion));
+    }
+
+    #[test]
+    fn protocol_requires_nonblank_title() {
+        let result = ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "  ", vec![]);
+        assert_eq!(result, Err(DomainError::InvalidProtocolTitle));
+    }
+
+    #[test]
+    fn protocol_steps_must_be_numbered_from_one_without_gaps() {
+        let result = ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(), 1, "Protocol",
+            vec![ProtocolStep::new(1, "First", "Do first"), ProtocolStep::new(3, "Third", "Do third")],
+        );
+        assert_eq!(result, Err(DomainError::InvalidProtocolStepOrder));
+    }
+
+    #[test]
+    fn protocol_steps_require_nonblank_title_and_instruction() {
+        let result = ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(), 1, "Protocol",
+            vec![ProtocolStep::new(1, "Step", "  ")],
+        );
+        assert_eq!(result, Err(DomainError::InvalidProtocolStepInstruction));
+    }
+
+    #[test]
+    fn protocol_register_rejects_duplicate_versions() {
+        let first = valid_protocol();
+        let duplicate = valid_protocol();
+        let result = ProtocolRegister::new(vec![first, duplicate]);
+        assert_eq!(result, Err(DomainError::DuplicateProtocolVersion));
+    }
+
+    #[test]
+    fn protocol_register_preserves_versions_and_supports_exact_lookup() {
+        let first = valid_protocol();
+        let second = ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(), 2, "Liquid culture preparation",
+            vec![ProtocolStep::new(1, "Prepare", "Prepare the medium")],
+        ).unwrap();
+        let register = ProtocolRegister::new(vec![first, second]).unwrap();
+        assert_eq!(register.protocols().len(), 2);
+        assert_eq!(register.version(&ProtocolId::parse("PR-01").unwrap(), 2).unwrap().version(), 2);
+    }
+}
