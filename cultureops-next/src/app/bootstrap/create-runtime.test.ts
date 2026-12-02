@@ -38,4 +38,6 @@ test("creates one ready runtime from a browser-safe Supabase configuration", () 
   assert.equal(typeof runtime.sessionController.start, "function");
   assert.equal(typeof runtime.cultureCatalog.load, "function");
   assert.equal(typeof runtime.cultureCatalog.clear, "function");
+  assert.equal(typeof runtime.cultureDetail.load, "function");
+  assert.equal(typeof runtime.cultureDetail.clear, "function");
 });
