@@ -842,4 +842,86 @@ mod tests {
         }));
     }
 
+
+    #[test]
+    fn event_log_accepts_events_for_known_cultures_and_orders_them_chronologically() {
+        let register = culture_register_for_events();
+        let log = EventLog::new(vec![
+            culture_event("EV-002", "CUL-001", CultureEventKind::Transferred, 200, None),
+            culture_event("EV-001", "CUL-001", CultureEventKind::Created, 100, Some("operator-1")),
+        ], &register).unwrap();
+        let timeline = log.for_culture(&CultureId::parse("CUL-001").unwrap());
+        assert_eq!(timeline.iter().map(|event| event.id().as_str()).collect::<Vec<_>>(), vec!["EV-001", "EV-002"]);
+    }
+
+    #[test]
+    fn event_log_rejects_duplicate_event_identifiers() {
+        let register = culture_register_for_events();
+        let result = EventLog::new(vec![
+            culture_event("EV-001", "CUL-001", CultureEventKind::Created, 100, None),
+            culture_event("EV-001", "CUL-001", CultureEventKind::Stored, 200, None),
+        ], &register);
+        assert_eq!(result, Err(DomainError::DuplicateEventId));
+    }
+
+    #[test]
+    fn event_log_rejects_events_for_unknown_cultures() {
+        let register = culture_register_for_events();
+        let result = EventLog::new(vec![
+            culture_event("EV-001", "CUL-X", CultureEventKind::Created, 100, None),
+        ], &register);
+        assert_eq!(result, Err(DomainError::EventCultureNotFound {
+            event: EventId::parse("EV-001").unwrap(),
+            culture: CultureId::parse("CUL-X").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn event_log_rejects_blank_actor_identifiers() {
+        let register = culture_register_for_events();
+        let result = EventLog::new(vec![
+            culture_event("EV-001", "CUL-001", CultureEventKind::Created, 100, Some("  ")),
+        ], &register);
+        assert_eq!(result, Err(DomainError::InvalidActorIdentifier));
+    }
+
+    #[test]
+    fn event_log_keeps_equal_timestamps_in_stable_input_order() {
+        let register = culture_register_for_events();
+        let log = EventLog::new(vec![
+            culture_event("EV-002", "CUL-001", CultureEventKind::Transferred, 100, None),
+            culture_event("EV-001", "CUL-001", CultureEventKind::Created, 100, None),
+        ], &register).unwrap();
+        let timeline = log.for_culture(&CultureId::parse("CUL-001").unwrap());
+        assert_eq!(timeline.iter().map(|event| event.id().as_str()).collect::<Vec<_>>(), vec!["EV-002", "EV-001"]);
+    }
+
+    fn culture_register_for_events() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+        ).unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![culture_record("CUL-001", "STR-001", "MAT-001", None, 0)],
+        ).unwrap()
+    }
+
+    fn culture_event(
+        id: &str,
+        culture_id: &str,
+        kind: CultureEventKind,
+        occurred_at: i64,
+        actor_id: Option<&str>,
+    ) -> CultureEvent {
+        CultureEvent {
+            id: EventId::parse(id).unwrap(),
+            culture_id: CultureId::parse(culture_id).unwrap(),
+            kind,
+            occurred_at,
+            actor_id: actor_id.map(str::to_owned),
+        }
+    }
+
 }
