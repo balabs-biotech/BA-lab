@@ -233,3 +233,40 @@ test("does not call organization bootstrap when sign-out occurs during identity 
   assert.equal(claimCalls, 0);
   assert.deepEqual(h.controller.getState(), { status: "signed_out" });
 });
+
+
+test("defers network verification until after the Supabase auth callback returns", async () => {
+  let verificationCalls = 0;
+  const h = harness({
+    verify: async () => {
+      verificationCalls += 1;
+      return user;
+    },
+  });
+  h.controller.start();
+  h.emit(signedIn());
+
+  assert.equal(verificationCalls, 0);
+  assert.equal(h.controller.getState().status, "establishing_context");
+
+  await flush();
+  assert.equal(verificationCalls, 1);
+  assert.equal(h.controller.getState().status, "ready");
+});
+
+test("a sign-out received before a deferred sign-in invalidates that sign-in", async () => {
+  let verificationCalls = 0;
+  const h = harness({
+    verify: async () => {
+      verificationCalls += 1;
+      return user;
+    },
+  });
+  h.controller.start();
+  h.emit(signedIn());
+  h.emit(signedOut());
+  await flush();
+
+  assert.equal(verificationCalls, 0);
+  assert.deepEqual(h.controller.getState(), { status: "signed_out" });
+});
