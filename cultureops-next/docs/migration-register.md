@@ -179,3 +179,15 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Toutes les lectures des données métier restent filtrées par `organization_id`. Les catalogues globaux ne sont lus que pour les codes présents et via les politiques SELECT existantes.
 - Tests étendus sur les labels, les échantillons et le chemin par unité expérimentale. Aucune écriture, aucun changement SQL et aucune modification de `batch-tracker/`.
 - CI et parcours navigateur authentifié à confirmer.
+
+
+## Passe 12 — expériences et protocoles liés à une culture
+
+- Inspection en lecture seule du schéma réel : `experiments` expose code/nom ; `protocol_versions` expose `protocol_id` et `version` ; `protocols` expose code/nom/type/description.
+- Relation de la culture confirmée par les colonnes `experiment_id` et `protocol_version_id` ; la version de protocole est résolue vers son protocole parent.
+- L'adaptateur charge les trois références par identifiant, avec filtre `organization_id` explicite et politiques RLS existantes.
+- Le modèle métier expose une référence d'expérience et la version exacte du protocole appliqué ; une référence absente ou inaccessible reste `null`, sans supposer de relation.
+- La fiche culture affiche le code et le nom de l'expérience, ainsi que le code, le nom et la version du protocole.
+- Tests ajoutés pour le mapping du modèle et le chargement des références dans le même périmètre organisationnel.
+- Aucune migration SQL, aucune écriture métier et aucun changement dans `batch-tracker/`.
+- Résultat CI du dernier commit à vérifier ; le parcours navigateur authentifié reste à effectuer.
