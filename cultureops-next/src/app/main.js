@@ -297,6 +297,8 @@ function renderCultureDetail() {
                 <div><dt>Type de matériel</dt><dd>${escapeHtml(detail.material.type ?? "—")}</dd></div>
                 <div><dt>Génération</dt><dd>${detail.material.generation == null ? "—" : escapeHtml(detail.material.generation)}</dd></div>
                 <div><dt>Démarrage</dt><dd>${escapeHtml(formatDate(culture.startedAt))}</dd></div>
+                <div><dt>Expérience</dt><dd>${detail.experiment ? escapeHtml(detail.experiment.code + " · " + detail.experiment.name) : "—"}</dd></div>
+                <div><dt>Protocole appliqué</dt><dd>${detail.protocol ? escapeHtml(detail.protocol.code + " · " + detail.protocol.name + " · v" + detail.protocol.version) : "—"}</dd></div>
               </dl>
               ${culture.metadata?.notes ? `<div class="detail-notes"><span>NOTES</span><p>${escapeHtml(culture.metadata.notes)}</p></div>` : ""}
             </section>
