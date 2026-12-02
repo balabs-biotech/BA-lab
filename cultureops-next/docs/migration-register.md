@@ -200,6 +200,7 @@ La progression globale sera recalculée à partir de phases pondérées et de li
 - Les unités expérimentales sont reliées aux lots via `experimental_units.batch_id` et aux cultures via `cultures.experimental_unit_id` ; aucune colonne `culture_id` n'est supposée sur les unités.
 - Les protocoles exposent leur type/description et leurs versions ordonnées, avec le contenu disponible pour consultation.
 - Nouvelle vue de registre avec recherche textuelle, filtre expériences/protocoles, volumes d'unités et références de lots/cultures.
+- Navigation directe depuis les unités vers les fiches de lots ou de cultures ; versions de protocole dépliables pour lire leur contenu intégral à la demande.
 - Six tests ajoutés : projections et filtrage du domaine, validation du périmètre organisationnel et annulation des requêtes obsolètes du cas d'usage.
 - Aucun schéma modifié, aucune écriture Supabase, aucun changement dans l'application historique.
 - Exécution complète et CI du dernier état à confirmer ; validation navigateur authentifiée non réalisée.
