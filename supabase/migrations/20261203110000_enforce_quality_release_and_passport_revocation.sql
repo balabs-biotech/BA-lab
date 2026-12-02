@@ -200,3 +200,155 @@ REVOKE ALL ON FUNCTION public.release_lot_with_audit(uuid,uuid) FROM PUBLIC,anon
 GRANT EXECUTE ON FUNCTION public.release_lot_with_audit(uuid,uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.transition_lot_with_audit(uuid,text,text,uuid) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.transition_lot_with_audit(uuid,text,text,uuid) TO service_role;
+
+
+-- Defense in depth: publication also verifies the current reviewed quality state.
+CREATE OR REPLACE FUNCTION public.publish_passport_with_audit(p_passport_id uuid,p_actor_id uuid)
+RETURNS integer
+LANGUAGE plpgsql
+SET search_path TO ''
+AS $function$
+DECLARE
+  v_passport public.passports%rowtype;
+  v_lot public.lots%rowtype;
+  v_product public.products%rowtype;
+  v_category public.product_categories%rowtype;
+  v_version integer;
+  v_snapshot jsonb;
+  v_alerts jsonb;
+  v_checks integer;
+  v_traceability jsonb := null;
+  v_has_current_checks boolean;
+  v_has_blocking_checks boolean;
+BEGIN
+  IF p_actor_id IS NULL OR p_passport_id IS NULL THEN
+    RAISE EXCEPTION 'passport_publish_input_invalid' USING errcode='22023';
+  END IF;
+
+  SELECT * INTO v_passport FROM public.passports WHERE id=p_passport_id FOR UPDATE;
+  IF NOT FOUND OR v_passport.status NOT IN ('draft','published') THEN
+    RAISE EXCEPTION 'passport_not_publishable' USING errcode='P0002';
+  END IF;
+
+  SELECT * INTO v_lot FROM public.lots WHERE id=v_passport.lot_id FOR SHARE;
+  IF NOT FOUND OR v_lot.status<>'released' THEN
+    RAISE EXCEPTION 'lot_not_released' USING errcode='23514';
+  END IF;
+
+  SELECT * INTO v_product FROM public.products WHERE id=v_lot.product_id;
+  SELECT * INTO v_category FROM public.product_categories WHERE id=v_product.category_id;
+
+  SELECT EXISTS (
+    SELECT 1 FROM (
+      SELECT DISTINCT ON (check_type) result,reviewed_by,reviewed_at
+      FROM public.quality_checks WHERE lot_id=v_lot.id
+      ORDER BY check_type,checked_at DESC,id DESC
+    ) latest
+  ) INTO v_has_current_checks;
+
+  SELECT EXISTS (
+    SELECT 1 FROM (
+      SELECT DISTINCT ON (check_type) result,reviewed_by,reviewed_at
+      FROM public.quality_checks WHERE lot_id=v_lot.id
+      ORDER BY check_type,checked_at DESC,id DESC
+    ) latest
+    WHERE latest.result<>'pass'
+       OR latest.reviewed_by IS NULL
+       OR latest.reviewed_at IS NULL
+  ) INTO v_has_blocking_checks;
+
+  IF NOT v_has_current_checks OR v_has_blocking_checks THEN
+    RAISE EXCEPTION 'quality_checks_not_fully_passed_and_reviewed' USING errcode='23514';
+  END IF;
+
+  SELECT count(*) INTO v_checks
+  FROM public.quality_checks
+  WHERE lot_id=v_lot.id AND result='pass'
+    AND reviewed_by IS NOT NULL AND reviewed_at IS NOT NULL;
+
+  SELECT coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+    'title',a.public_title,'summary',a.public_summary,'scope',a.scope_type,'published_at',a.published_at
+  ) ORDER BY a.published_at DESC),'[]'::jsonb)
+  INTO v_alerts
+  FROM public.alerts a
+  WHERE a.status='published'
+    AND ((a.scope_type='lot' AND a.lot_id=v_lot.id)
+      OR (a.scope_type='product' AND a.product_id=v_product.id)
+      OR (a.scope_type='family' AND a.category_id=v_product.category_id));
+
+  IF v_lot.source_batch_id IS NOT NULL THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM public.batches b
+      WHERE b.organization_id=v_lot.source_organization_id
+        AND b.id=v_lot.source_batch_id AND b.status='released'
+    ) THEN
+      RAISE EXCEPTION 'source_batch_not_released' USING errcode='23514';
+    END IF;
+
+    IF v_lot.publish_source_traceability THEN
+      SELECT pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
+        'source_batch_type',b.batch_type,
+        'culture_type',c.culture_type,
+        'organism',o.scientific_name,
+        'strain',coalesce(nullif(s.designation,''),s.strain_code),
+        'generation',m.generation,
+        'produced_on',coalesce(b.completed_at,b.started_at)
+      )) INTO v_traceability
+      FROM public.batches b
+      LEFT JOIN public.cultures c
+        ON c.organization_id=b.organization_id AND c.id=b.culture_id
+      LEFT JOIN public.materials m
+        ON m.organization_id=b.organization_id AND m.id=coalesce(b.material_id,c.material_id)
+      LEFT JOIN public.strains s
+        ON s.organization_id=m.organization_id AND s.id=m.strain_id
+      LEFT JOIN public.organisms o ON o.id=s.organism_id
+      WHERE b.organization_id=v_lot.source_organization_id
+        AND b.id=v_lot.source_batch_id AND b.status='released';
+
+      IF v_traceability IS NULL OR v_traceability='{}'::jsonb
+         OR v_traceability->>'organism' IS NULL
+         OR v_traceability->>'strain' IS NULL THEN
+        RAISE EXCEPTION 'source_traceability_unavailable' USING errcode='23514';
+      END IF;
+    END IF;
+  END IF;
+
+  v_version:=v_passport.current_version+1;
+  v_snapshot:=pg_catalog.jsonb_build_object(
+    'schema_version','1.0',
+    'passport_code',v_lot.lot_code,
+    'product',pg_catalog.jsonb_build_object(
+      'code',v_product.code,'name',v_product.name_fr,'category',v_category.name_fr,
+      'description',v_product.public_description_fr,'usage',v_product.public_usage_fr
+    ),
+    'lot',pg_catalog.jsonb_build_object(
+      'code',v_lot.lot_code,'manufactured_on',v_lot.manufactured_on,'expires_on',v_lot.expires_on
+    ),
+    'quality',pg_catalog.jsonb_build_object('status','released','reviewed_passing_checks',v_checks),
+    'traceability',v_traceability,
+    'status',v_lot.status,
+    'published_at',pg_catalog.now(),
+    'alerts',v_alerts,
+    'documents','[]'::jsonb
+  );
+
+  INSERT INTO public.passport_versions(passport_id,version,snapshot,published_by)
+  VALUES(v_passport.id,v_version,v_snapshot,p_actor_id);
+
+  UPDATE public.passports
+  SET status='published',current_version=v_version,published_by=p_actor_id,
+      published_at=pg_catalog.now(),revoked_by=NULL,revoked_at=NULL
+  WHERE id=v_passport.id;
+
+  INSERT INTO public.audit_events(actor_id,action,target_type,target_id,outcome,metadata)
+  VALUES(p_actor_id,'passport.published','passport',v_passport.id::text,'success',
+    pg_catalog.jsonb_build_object('version',v_version,'lotId',v_lot.id::text,
+      'sourceBatchLinked',v_lot.source_batch_id IS NOT NULL,
+      'publicTraceability',v_lot.publish_source_traceability));
+
+  RETURN v_version;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.publish_passport_with_audit(uuid,uuid) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.publish_passport_with_audit(uuid,uuid) TO service_role;
