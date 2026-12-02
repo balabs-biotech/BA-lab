@@ -19,11 +19,41 @@ create table if not exists storage.buckets(
   id text primary key, name text not null, public boolean not null default false,
   file_size_limit bigint, allowed_mime_types text[]
 );
+create table if not exists public.organizations (id uuid primary key);
+create table if not exists public.organization_members (
+  organization_id uuid not null references public.organizations(id),
+  user_id uuid not null references auth.users(id),
+  primary key (organization_id,user_id)
+);
+create table if not exists public.organisms (id uuid primary key, scientific_name text not null);
+create table if not exists public.strains (
+  organization_id uuid not null, id uuid not null, organism_id uuid,
+  strain_code text not null, designation text,
+  primary key (organization_id,id)
+);
+create table if not exists public.materials (
+  organization_id uuid not null, id uuid not null, material_code text not null,
+  generation integer, strain_id uuid,
+  primary key (organization_id,id)
+);
+create table if not exists public.cultures (
+  organization_id uuid not null, id uuid not null, code text not null,
+  culture_type text not null, material_id uuid,
+  primary key (organization_id,id)
+);
+create table if not exists public.batches (
+  organization_id uuid not null, id uuid not null, batch_code text not null,
+  batch_type text not null, status text not null, started_at timestamptz,
+  completed_at timestamptz, culture_id uuid, material_id uuid,
+  primary key (organization_id,id)
+);
+
 drop table if exists public.alerts, public.incidents, public.documents, public.quality_checks,
   public.passport_versions, public.passports, public.lot_events, public.lots,
   public.products, public.product_categories, public.user_roles cascade;
 \ir ../migrations/20261123110000_reconcile_product_passport_schema.sql
 \ir ../migrations/20261123120000_product_passport_workflow_rpcs.sql
+\ir ../migrations/20261202090000_link_product_lots_to_cultureops.sql
 
 do $$
 declare n integer; is_private boolean;
@@ -130,5 +160,83 @@ begin
       and pv.snapshot=v_snapshot
   ) then raise exception 'QR hash does not resolve to the current published v_snapshot'; end if;
 end $$;
+
+-- CultureOps batch linkage is tenant-scoped and public biological details are opt-in.
+do $
+declare
+  actor_id uuid := '00000000-0000-4000-8000-000000000011';
+  organization_id uuid := '00000000-0000-4000-8000-000000000021';
+  other_organization_id uuid := '00000000-0000-4000-8000-000000000022';
+  organism_id uuid := '00000000-0000-4000-8000-000000000031';
+  strain_id uuid := '00000000-0000-4000-8000-000000000032';
+  material_id uuid := '00000000-0000-4000-8000-000000000033';
+  culture_id uuid := '00000000-0000-4000-8000-000000000034';
+  batch_id uuid := '00000000-0000-4000-8000-000000000035';
+  category_id uuid;
+  product_id uuid;
+  lot_id uuid;
+  check_id uuid;
+  v_passport_id uuid;
+  version_no integer;
+  v_snapshot jsonb;
+begin
+  insert into auth.users(id) values(actor_id) on conflict do nothing;
+  insert into public.organizations(id) values(organization_id),(other_organization_id);
+  insert into public.organization_members(organization_id,user_id) values(organization_id,actor_id);
+  insert into public.organisms(id,scientific_name) values(organism_id,'Pleurotus ostreatus');
+  insert into public.strains(organization_id,id,organism_id,strain_code,designation)
+    values(organization_id,strain_id,organism_id,'P80','P80');
+  insert into public.materials(organization_id,id,material_code,generation,strain_id)
+    values(organization_id,material_id,'MAT-P80-G2',2,strain_id);
+  insert into public.cultures(organization_id,id,code,culture_type,material_id)
+    values(organization_id,culture_id,'CUL-P80-G2','grain',material_id);
+  insert into public.batches(organization_id,id,batch_code,batch_type,status,started_at,completed_at,culture_id,material_id)
+    values(organization_id,batch_id,'BATCH-P80-002','mycology','released',now()-interval '3 days',now()-interval '1 day',culture_id,material_id);
+
+  insert into public.product_categories(code,name_fr) values('BIO-LINK','Biologie liée') returning id into category_id;
+  product_id := public.create_product_with_public_info_with_audit(
+    category_id,'BA-BIO-LINK','Produit biologique lié',null,null,null,
+    'Description interne','Description publique','Utilisation publique',actor_id
+  );
+  lot_id := public.create_lot_with_audit(
+    product_id,'LOT-BIO-LINK',current_date,current_date+365,1,'unité',null,
+    organization_id,batch_id,true,actor_id
+  );
+  perform public.transition_lot_with_audit(lot_id,'in_production',null,actor_id);
+  perform public.transition_lot_with_audit(lot_id,'awaiting_checks',null,actor_id);
+  check_id := public.record_quality_check_with_audit(lot_id,'Identité','pass',null,actor_id);
+  perform public.review_quality_check_with_audit(check_id,actor_id);
+  perform public.release_lot_with_audit(lot_id,actor_id);
+  v_passport_id := public.create_passport_draft_with_audit(lot_id,repeat('b',64),actor_id);
+  version_no := public.publish_passport_with_audit(v_passport_id,actor_id);
+  select pv.snapshot into v_snapshot
+    from public.passport_versions pv
+   where pv.passport_id=v_passport_id and pv.version=version_no;
+
+  if v_snapshot #>> '{traceability,organism}' <> 'Pleurotus ostreatus' then
+    raise exception 'Public traceability organism missing';
+  end if;
+  if v_snapshot #>> '{traceability,strain}' <> 'P80' then
+    raise exception 'Public traceability strain missing';
+  end if;
+  if v_snapshot #>> '{traceability,generation}' <> '2' then
+    raise exception 'Public traceability generation missing';
+  end if;
+  if v_snapshot #>> '{traceability,batch_id}' is not null
+     or v_snapshot #>> '{traceability,organization_id}' is not null
+     or v_snapshot #>> '{traceability,material_id}' is not null then
+    raise exception 'Internal source identifiers leaked into the public snapshot';
+  end if;
+
+  begin
+    perform public.create_lot_with_audit(
+      product_id,'LOT-CROSS-TENANT',current_date,null,1,'unité',null,
+      other_organization_id,batch_id,false,actor_id
+    );
+    raise exception 'Cross-tenant source batch unexpectedly accepted';
+  exception when others then
+    if sqlerrm = 'Cross-tenant source batch unexpectedly accepted' then raise; end if;
+  end;
+end $;
 
 rollback;
