@@ -7,7 +7,7 @@ test("maps experiments with their units and related batches/cultures", () => {
     experiments: [{id:"ex-1",code:"EXP-01",name:"Croissance",created_at:"2026-11-01"}],
     units: [{id:"u-1",experiment_id:"ex-1",unit_code:"U-01",replicate_no:2,treatment_code:"T-A",batch_id:"b-1"}],
     batches: [{id:"b-1",batch_code:"LOT-01"}],
-    cultures: [{id:"c-1",code:"PLEU-01"}]
+    cultures: [{id:"c-1",code:"PLEU-01",experimental_unit_id:"u-1"}]
   });
   assert.equal(rows.length,1);
   assert.equal(rows[0].code,"EXP-01");
