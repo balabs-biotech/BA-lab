@@ -61,6 +61,20 @@ export function mapExperimentCatalog({
   });
 
   const protocolRows = protocols.map(row => {
+    const protocolVersionsForRow = versionsByProtocol.get(row.id) ?? [];
+    const versionById = new Map(protocolVersionsForRow.map(version => [version.id, version]));
+    const usages = experimentRows.flatMap(experiment => experiment.units.flatMap(unit =>
+      unit.appliedProtocols
+        .filter(applied => versionById.has(applied.id))
+        .map(applied => ({
+          versionId: applied.id,
+          version: applied.version,
+          experimentCode: experiment.code,
+          unitCode: unit.code,
+          source: applied.source,
+          referenceCode: applied.source === "lot" ? unit.batch?.code ?? null : unit.culture?.code ?? null
+        }))
+    ));
     const versions = (versionsByProtocol.get(row.id) ?? [])
       .slice()
       .sort((a,b) => String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))
