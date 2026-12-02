@@ -63,6 +63,6 @@ export function mapBatchDetail(source) {
       }))
     } : null,
     performanceObservations,
-    activity: mapScientificActivity({ events: source.events ?? [], observations: source.observations ?? [], measurements: source.measurements ?? [], performanceObservations: source.performanceObservations ?? [] })
+    activity: mapScientificActivity({ events: source.events ?? [], observations: source.observations ?? [], measurements: source.measurements ?? [], performanceObservations: source.performanceObservations ?? [], variables: source.variables ?? [], units: source.units ?? [], samples: source.samples ?? [] })
   };
 }
