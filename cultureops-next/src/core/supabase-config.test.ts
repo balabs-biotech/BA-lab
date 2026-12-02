@@ -30,7 +30,7 @@ test("rejects insecure remote endpoints", () => {
 test("allows local HTTP endpoints for local development", () => {
   assert.deepEqual(
     readPublicSupabaseConfig({ VITE_SUPABASE_URL: "http://127.0.0.1:54321", VITE_SUPABASE_ANON_KEY: "sb_publishable_local" }),
-    { status: "ready", url: "http://127.0.0.1:54321", anonKey: "sb_publishable_local" },
+    { status: "ready", url: "http://127.0.0.1:54321", publishableKey: "sb_publishable_local" },
   );
 });
 
@@ -52,7 +52,7 @@ test("rejects Supabase secret keys and legacy service-role JWTs", () => {
 test("accepts HTTPS and a browser-safe key", () => {
   assert.deepEqual(
     readPublicSupabaseConfig({ VITE_SUPABASE_URL: "https://project.supabase.co", VITE_SUPABASE_ANON_KEY: "sb_publishable_example" }),
-    { status: "ready", url: "https://project.supabase.co", anonKey: "sb_publishable_example" },
+    { status: "ready", url: "https://project.supabase.co", publishableKey: "sb_publishable_example" },
   );
 });
 
@@ -71,7 +71,7 @@ test("accepts legacy anon JWTs but rejects unknown browser credentials", () => {
   assert.deepEqual(accepted, {
     status: "ready",
     url: "https://project.supabase.co",
-    anonKey: legacyAnonJwt,
+    publishableKey: legacyAnonJwt,
   });
   assert.deepEqual(rejected, {
     status: "invalid",
@@ -86,7 +86,7 @@ test("accepts the current publishable-key environment variable", () => {
       VITE_SUPABASE_URL: "https://project.supabase.co",
       VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_current",
     }),
-    { status: "ready", url: "https://project.supabase.co", anonKey: "sb_publishable_current" },
+    { status: "ready", url: "https://project.supabase.co", publishableKey: "sb_publishable_current" },
   );
 });
 
@@ -97,6 +97,6 @@ test("prefers the current publishable key when both key variables are present", 
       VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_current",
       VITE_SUPABASE_ANON_KEY: "sb_publishable_legacy",
     }),
-    { status: "ready", url: "https://project.supabase.co", anonKey: "sb_publishable_current" },
+    { status: "ready", url: "https://project.supabase.co", publishableKey: "sb_publishable_current" },
   );
 });
