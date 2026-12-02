@@ -39,7 +39,9 @@ The event-history slice adds typed culture event kinds (creation, transfer, stor
 
 The sample-provenance slice adds typed sample identifiers, culture-linked samples, parent/child subsample lineage, same-culture parent constraints, cycle detection, and stable chronological queries. Samples retain their collection timestamp and parent reference; the register validates the entire graph before exposing it.
 
-The current unit suite contains 37 test cases covering taxonomy, materials, culture lineage, event history and sample provenance. They are authored; CI execution is not yet confirmed.
+The observation slice separates qualitative field notes from numeric measurements. Observations can target either a culture or a sample, use controlled categories (morphology, color, odor, suspected contamination, note, other), reject blank values and invalid references, and expose stable chronological timelines. Numeric readings remain a separate Measurement domain type to preserve units and validation rules.
+
+The current unit suite contains 42 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance and qualitative observations. CI execution is not yet confirmed.
 
 ## Initial domain slice
 
