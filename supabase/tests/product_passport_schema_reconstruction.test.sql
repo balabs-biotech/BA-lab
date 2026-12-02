@@ -147,6 +147,11 @@ begin
   perform public.release_lot_with_audit(lot_id,actor_reviewer);
 
   v_passport_id := public.create_passport_draft_with_audit(lot_id,token_hash,actor_operator);
+  -- The one-time QR token may be lost before publication; a draft must be recoverable.
+  perform public.rotate_passport_token_with_audit(v_passport_id,repeat('d',64),actor_operator);
+  if not exists(select 1 from public.passports where id=v_passport_id and status='draft' and qr_token_hash=repeat('d',64)) then
+    raise exception 'Draft QR token rotation did not replace the token';
+  end if;
   v_version_no := public.publish_passport_with_audit(v_passport_id,actor_reviewer);
 
   select pv.snapshot into v_snapshot
@@ -165,7 +170,14 @@ begin
     where p.id=v_passport_id and p.qr_token_hash=token_hash and p.status='published'
       and pv.snapshot=v_snapshot
   ) then raise exception 'QR hash does not resolve to the current published v_snapshot'; end if;
-end $$;
+
+  -- Published tokens still require revocation before rotation.
+  perform public.revoke_passport_with_audit(v_passport_id,actor_reviewer);
+  perform public.rotate_passport_token_with_audit(v_passport_id,repeat('e',64),actor_operator);
+  if not exists(select 1 from public.passports where id=v_passport_id and status='draft' and qr_token_hash=repeat('e',64) and current_version=1) then
+    raise exception 'Revoked passport QR rotation did not reset to a new draft token';
+  end if;
+end $;
 
 -- CultureOps batch linkage is tenant-scoped and public biological details are opt-in.
 do $$
