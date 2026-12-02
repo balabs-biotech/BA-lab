@@ -65,26 +65,68 @@ export function createSupabaseCultureCatalogRepository(supabase) {
 
       const culture = await loadOne(
         supabase, "cultures",
-        "id, code, culture_type, material_id, parent_culture_id, started_at, created_at, metadata",
+        "id, code, culture_type, material_id, parent_culture_id, started_at, created_at, metadata, experiment_id, experimental_unit_id",
         organizationId, "id", cultureId, domain
       );
       if (!isCurrent() || !culture) return null;
 
-      const [material, cultureType, parent, children, events, observations, measurements] = await Promise.all([
+      const [material, cultureType, parent, children, events, observations, measurements, samples, experimentalUnits] = await Promise.all([
         loadOne(supabase, "materials", "id, material_code, material_type, state, generation", organizationId, "id", culture.material_id),
         loadOne(supabase, "culture_types", "code, label", null, "code", culture.culture_type),
         culture.parent_culture_id
           ? loadOne(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "id", culture.parent_culture_id, domain)
           : Promise.resolve(null),
         loadRows(supabase, "cultures", "id, code, culture_type, started_at", organizationId, "parent_culture_id", cultureId, "created_at", isCurrent, domain),
-        loadRows(supabase, "events", "id, event_type, occurred_at, payload", organizationId, "culture_id", cultureId, "occurred_at", isCurrent),
-        loadRows(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata", organizationId, "culture_id", cultureId, "observed_at", isCurrent),
-        loadRows(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason", organizationId, "culture_id", cultureId, "measured_at", isCurrent)
+        loadRows(supabase, "events", "id, event_type, occurred_at, payload, sample_id, experimental_unit_id", organizationId, "culture_id", cultureId, "occurred_at", isCurrent),
+        loadRows(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata, sample_id, event_id, experimental_unit_id", organizationId, "culture_id", cultureId, "observed_at", isCurrent),
+        loadRows(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason, sample_id, event_id, experimental_unit_id", organizationId, "culture_id", cultureId, "measured_at", isCurrent),
+        loadRows(supabase, "samples", "id, code, culture_id", organizationId, "culture_id", cultureId, "created_at", isCurrent),
+        culture.experimental_unit_id
+          ? loadRowsByIds(supabase, "experimental_units", "id, unit_code, experiment_id", organizationId, "id", [culture.experimental_unit_id], isCurrent)
+          : culture.experiment_id
+            ? loadRows(supabase, "experimental_units", "id, unit_code, experiment_id", organizationId, "experiment_id", culture.experiment_id, "created_at", isCurrent)
+            : Promise.resolve([])
+      ]);
+      if (!isCurrent()) return null;
+
+      const sampleIds = unique([
+        ...samples.map(sample => sample.id),
+        ...events.map(event => event.sample_id),
+        ...observations.map(row => row.sample_id),
+        ...measurements.map(row => row.sample_id)
+      ]);
+      const eventIds = unique(events.map(event => event.id));
+      const experimentalUnitIds = unique([
+        culture.experimental_unit_id,
+        ...experimentalUnits.map(unit => unit.id),
+        ...events.map(event => event.experimental_unit_id)
+      ]);
+      const [sampleObservations, eventObservations, unitObservations, sampleMeasurements, eventMeasurements, unitMeasurements] = await Promise.all([
+        loadRowsByIds(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata, sample_id, event_id, experimental_unit_id", organizationId, "sample_id", sampleIds, isCurrent),
+        loadRowsByIds(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata, sample_id, event_id, experimental_unit_id", organizationId, "event_id", eventIds, isCurrent),
+        loadRowsByIds(supabase, "observations", "id, variable_code, value_text, observed_at, quality_state, metadata, sample_id, event_id, experimental_unit_id", organizationId, "experimental_unit_id", experimentalUnitIds, isCurrent),
+        loadRowsByIds(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason, sample_id, event_id, experimental_unit_id", organizationId, "sample_id", sampleIds, isCurrent),
+        loadRowsByIds(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason, sample_id, event_id, experimental_unit_id", organizationId, "event_id", eventIds, isCurrent),
+        loadRowsByIds(supabase, "measurements", "id, variable_code, raw_value, raw_unit_code, normalized_value, normalized_unit_code, measured_at, quality_state, method, instrument, exclusion_reason, sample_id, event_id, experimental_unit_id", organizationId, "experimental_unit_id", experimentalUnitIds, isCurrent)
+      ]);
+      if (!isCurrent()) return null;
+      const allObservations = uniqueRows([...observations, ...sampleObservations, ...eventObservations, ...unitObservations]);
+      const allMeasurements = uniqueRows([...measurements, ...sampleMeasurements, ...eventMeasurements, ...unitMeasurements]);
+      const variableCodes = unique([...allObservations, ...allMeasurements].map(row => row.variable_code));
+      const unitCodes = unique(allMeasurements.flatMap(row => [row.raw_unit_code, row.normalized_unit_code]));
+      const [variables, units, linkedSamples] = await Promise.all([
+        loadReferenceRows(supabase, "variables", variableCodes, isCurrent),
+        loadReferenceRows(supabase, "units", unitCodes, isCurrent),
+        sampleIds.length
+          ? loadRowsByIds(supabase, "samples", "id, code", organizationId, "id", sampleIds, isCurrent)
+          : Promise.resolve([])
       ]);
       if (!isCurrent()) return null;
 
       return mapCultureDetail({
-        culture, material, cultureType, parent, children, events, observations, measurements
+        culture, material, cultureType, parent, children, events,
+        observations: allObservations, measurements: allMeasurements,
+        samples: uniqueRows([...samples, ...linkedSamples]), variables, units
       });
     }
   };
@@ -123,6 +165,32 @@ async function loadRows(supabase, table, columns, organizationId, key, value, so
     rows.push(...page);
     if (page.length < PAGE_SIZE) return rows;
   }
+}
+
+
+async function loadRowsByIds(supabase, table, columns, organizationId, key, ids, isCurrent = () => true) {
+  const rows = [];
+  for (const chunk of chunkValues(ids, IN_FILTER_CHUNK_SIZE)) {
+    if (!isCurrent()) return [];
+    const { data, error } = await supabase.from(table).select(columns)
+      .eq("organization_id", organizationId).in(key, chunk);
+    if (error) throw new CultureCatalogRepositoryError(table, error);
+    if (!isCurrent()) return [];
+    rows.push(...(data ?? []));
+  }
+  return rows;
+}
+
+async function loadReferenceRows(supabase, table, codes, isCurrent = () => true) {
+  if (!codes.length || !isCurrent()) return [];
+  const { data, error } = await supabase.from(table).select("code, label").in("code", codes);
+  if (error) throw new CultureCatalogRepositoryError(table, error);
+  if (!isCurrent()) return [];
+  return data ?? [];
+}
+
+function uniqueRows(rows) {
+  return [...new Map(rows.filter(row => row?.id).map(row => [row.id, row])).values()];
 }
 
 async function loadCulturePages(supabase, organizationId, domain, isCurrent) {
