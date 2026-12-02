@@ -20,10 +20,6 @@ enable_signup = true
 enable_signup = true
 enable_confirmations = false
 
-[functions.bal-json-ingest]
-enabled = true
-verify_jwt = true
-
 [functions.passport-admin]
 verify_jwt = true
 
