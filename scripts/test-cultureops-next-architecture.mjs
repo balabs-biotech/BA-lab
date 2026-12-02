@@ -45,4 +45,20 @@ assert.match(runtime, /new SupabaseAuthenticationAdapter\(client\)/);
 assert.match(runtime, /new AuthSessionController\(adapter, adapter\)/);
 assert.match(bootstrap, /createCultureOpsRuntime\(import\.meta\.env\)/);
 
+assert.match(
+  controller,
+  /onAuthStateChange\(\(change\) => \{\s*this\.receiveAuthStateChange\(change\);/,
+  "The Supabase auth listener must remain a synchronous callback.",
+);
+assert.doesNotMatch(
+  controller,
+  /onAuthStateChange\(\s*async/,
+  "The Supabase auth listener must not be async.",
+);
+assert.match(
+  controller,
+  /setTimeout\(\(\) => \{\s*void this\.establishContext\(operationRevision\);\s*\},\s*0\)/,
+  "Network work must be deferred until after the Supabase auth callback returns.",
+);
+
 console.log("CultureOps Next architecture: presentation, application, domain and Supabase boundaries verified.");
