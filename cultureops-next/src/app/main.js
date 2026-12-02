@@ -1,4 +1,5 @@
 import { filterCultures } from "../domain/cultures/culture-catalog.js";
+import { createListCultures } from "../application/cultures/list-cultures.js";
 import { createCultureOpsAuthGateway } from "../infrastructure/auth/supabase-auth-gateway.js";
 import { createSupabaseCultureCatalogRepository } from "../infrastructure/cultures/supabase-culture-catalog-repository.js";
 import { createSupabaseClient } from "../infrastructure/supabase/client.js";
@@ -20,7 +21,7 @@ const state = {
 let authRevision = 0;
 let authSubscription = null;
 let authGateway;
-let cultureRepository;
+let listCultures;
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({
@@ -243,7 +244,7 @@ async function reconcileSession(session) {
     if (revision !== authRevision) return;
     state.organization = organization;
     renderLoading("Chargement sécurisé du catalogue…");
-    const cultures = await cultureRepository.list({
+    const cultures = await listCultures.execute({
       organizationId: organization.id,
       domain: "mycology",
       isCurrent: () => revision === authRevision
@@ -269,7 +270,8 @@ async function start() {
   try {
     const supabase = createSupabaseClient();
     authGateway = createCultureOpsAuthGateway(supabase);
-    cultureRepository = createSupabaseCultureCatalogRepository(supabase);
+    const cultureRepository = createSupabaseCultureCatalogRepository(supabase);
+    listCultures = createListCultures(cultureRepository);
 
     authSubscription = authGateway.onAuthStateChange((_event, session) => {
       void reconcileSession(session);
