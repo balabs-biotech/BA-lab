@@ -299,4 +299,93 @@ mod tests {
             Err(DomainError::CultureNotFound)
         );
     }
+
+    fn species(id: &str, scientific_name: &str) -> Species {
+        Species {
+            id: SpeciesId::parse(id).unwrap(),
+            scientific_name: scientific_name.to_owned(),
+        }
+    }
+
+    fn strain(id: &str, species_id: &str, designation: &str) -> Strain {
+        Strain {
+            id: StrainId::parse(id).unwrap(),
+            species_id: SpeciesId::parse(species_id).unwrap(),
+            designation: designation.to_owned(),
+        }
+    }
+
+    #[test]
+    fn biological_catalog_accepts_species_and_linked_strains() {
+        let catalog = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+        )
+        .unwrap();
+
+        assert_eq!(catalog.species().len(), 1);
+        assert_eq!(catalog.strains().len(), 1);
+        assert_eq!(
+            catalog.strain(&StrainId::parse("STR-001").unwrap()).unwrap().designation,
+            "BA-Tri-01"
+        );
+    }
+
+    #[test]
+    fn biological_catalog_rejects_duplicate_species_ids() {
+        let result = BiologicalCatalog::new(
+            vec![
+                species("SP-001", "Trichoderma harzianum"),
+                species("SP-001", "Trichoderma reesei"),
+            ],
+            vec![],
+        );
+
+        assert_eq!(result, Err(DomainError::DuplicateSpeciesId));
+    }
+
+    #[test]
+    fn biological_catalog_rejects_blank_scientific_names() {
+        let result = BiologicalCatalog::new(vec![species("SP-001", "  ")], vec![]);
+        assert_eq!(result, Err(DomainError::InvalidScientificName));
+    }
+
+    #[test]
+    fn biological_catalog_rejects_strains_with_unknown_species() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-999", "BA-Tri-01")],
+        );
+
+        assert_eq!(
+            result,
+            Err(DomainError::SpeciesNotFound {
+                strain: StrainId::parse("STR-001").unwrap(),
+                species: SpeciesId::parse("SP-999").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn biological_catalog_rejects_duplicate_strain_ids() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![
+                strain("STR-001", "SP-001", "BA-Tri-01"),
+                strain("STR-001", "SP-001", "BA-Tri-02"),
+            ],
+        );
+
+        assert_eq!(result, Err(DomainError::DuplicateStrainId));
+    }
+
+    #[test]
+    fn biological_catalog_rejects_blank_strain_designations() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", " ")],
+        );
+
+        assert_eq!(result, Err(DomainError::InvalidStrainDesignation));
+    }
 }
