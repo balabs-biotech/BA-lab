@@ -2,13 +2,13 @@ import type {
   AuthStateChange,
   AuthenticationPort,
   OrganizationBootstrapPort,
-} from "../ports/authentication";
+} from "../ports/authentication.ts";
 import type {
   OrganizationBootstrapError,
   OrganizationMembershipContext,
-} from "../../domain/auth/organization";
-import type { AuthUser } from "../../domain/auth/user";
-import { establishOrganizationContext } from "./establish-organization-context";
+} from "../../domain/auth/organization.ts";
+import type { AuthUser } from "../../domain/auth/user.ts";
+import { establishOrganizationContext } from "./establish-organization-context.ts";
 
 export type AuthSessionControllerState =
   | { readonly status: "initializing" }
@@ -42,11 +42,16 @@ export class AuthSessionController {
   private started = false;
   private revision = 0;
   private pendingUserId: string | null = null;
+  private readonly authentication: AuthenticationPort;
+  private readonly organizationBootstrap: OrganizationBootstrapPort;
 
   constructor(
-    private readonly authentication: AuthenticationPort,
-    private readonly organizationBootstrap: OrganizationBootstrapPort,
-  ) {}
+    authentication: AuthenticationPort,
+    organizationBootstrap: OrganizationBootstrapPort,
+  ) {
+    this.authentication = authentication;
+    this.organizationBootstrap = organizationBootstrap;
+  }
 
   getState(): AuthSessionControllerState {
     return this.state;
