@@ -36,7 +36,7 @@
   }
 
   const domain = document.body.dataset.domain || "laboratory";
-  const sectorNames = { mycology:"MYCOLOGY", agronomy:"GREENTECH", laboratory:"LABORATORY" };
+  const sectorNames = { mycology:"MYCOLOGIE", agronomy:"GREENTECH", laboratory:"LABORATOIRE" };
   const toolbarStatus = main.querySelector(".toolbar-status");
   if (toolbarStatus && !toolbarStatus.querySelector(".workspace-sector-badge")) {
     const sectorBadge = document.createElement("span");

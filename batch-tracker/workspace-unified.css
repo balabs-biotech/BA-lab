@@ -834,3 +834,109 @@ html body[data-domain] .workspace-page-brand {
 @media(max-width:420px) {
   html body[data-domain] .workspace-spatial-label { display:none !important; }
 }
+
+
+/* CultureOps localisation pass — resilient RTL layout and compact sector identity. */
+html[dir="rtl"] body[data-domain] {
+  direction:rtl !important;
+  text-align:right !important;
+}
+html[dir="rtl"] body[data-domain] :is(h1,h2,h3,h4,p,label,button,a,summary,th,td,small,strong,span) {
+  unicode-bidi:plaintext;
+}
+html[dir="rtl"] body[data-domain] :is(input,select,textarea) {
+  direction:rtl !important;
+  text-align:right !important;
+}
+html[dir="rtl"] body[data-domain] :is(input[type="email"],input[type="password"],input[type="number"],input[type="date"],input[inputmode="decimal"],.numeric-value) {
+  direction:ltr !important;
+  text-align:left !important;
+  unicode-bidi:isolate;
+}
+html[dir="rtl"] body[data-domain] .app-toolbar {
+  direction:rtl !important;
+  grid-template-columns:auto minmax(0,1fr) auto auto !important;
+  grid-template-areas:"status language nav brand" !important;
+}
+html[dir="rtl"] body[data-domain] .toolbar-brand { grid-area:brand !important; }
+html[dir="rtl"] body[data-domain] .section-nav { grid-area:nav !important; direction:rtl !important; }
+html[dir="rtl"] body[data-domain] .language-control { grid-area:language !important; direction:rtl !important; }
+html[dir="rtl"] body[data-domain] .toolbar-status { grid-area:status !important; direction:rtl !important; text-align:right !important; }
+html[dir="rtl"] body[data-domain] .workspace-page-hero {
+  direction:rtl !important;
+  text-align:right !important;
+}
+html[dir="rtl"] body[data-domain] .workspace-page-hero-copy { min-width:0 !important; text-align:right !important; }
+html[dir="rtl"] body[data-domain] .workspace-page-hero h2,
+html[dir="rtl"] body[data-domain] .workspace-page-hero p {
+  max-width:100% !important;
+  overflow-wrap:anywhere !important;
+  word-break:normal !important;
+  line-height:1.45 !important;
+}
+html[dir="rtl"] body[data-domain] .workspace-page-brand { justify-self:start !important; }
+html[dir="rtl"] body[data-domain] .workspace-page-index { direction:ltr !important; unicode-bidi:isolate !important; }
+html[dir="rtl"] body[data-domain] .section-kicker,
+html[dir="rtl"] body[data-domain] .overview-heading,
+html[dir="rtl"] body[data-domain] .culture-catalog-heading { direction:rtl !important; }
+html[dir="rtl"] body[data-domain] :is(.table-wrap,.statistics-table-wrap) { direction:ltr !important; }
+html[dir="rtl"] body[data-domain] :is(.table-wrap table,.statistics-table) { direction:rtl !important; }
+html body[data-domain] .app-toolbar {
+  grid-template-columns:auto minmax(0,1fr) auto auto !important;
+  grid-template-areas:"brand nav language status" !important;
+}
+html body[data-domain] .toolbar-brand { grid-area:brand !important; }
+html body[data-domain] .section-nav { grid-area:nav !important; }
+html body[data-domain] .language-control { grid-area:language !important; min-width:0 !important; }
+html body[data-domain] .toolbar-status {
+  grid-area:status !important;
+  display:flex !important;
+  align-items:center !important;
+  justify-content:flex-end !important;
+  flex-wrap:wrap !important;
+  gap:5px 8px !important;
+  min-width:0 !important;
+  max-width:190px !important;
+  white-space:normal !important;
+  text-align:right !important;
+  line-height:1.35 !important;
+  letter-spacing:.045em !important;
+  overflow-wrap:anywhere !important;
+}
+html body[data-domain] .workspace-sector-badge {
+  display:inline-flex !important;
+  align-items:center !important;
+  max-width:100% !important;
+  white-space:normal !important;
+  overflow-wrap:anywhere !important;
+  line-height:1.25 !important;
+}
+html body[data-domain] .workspace-page-hero-copy { min-width:0 !important; max-width:100% !important; }
+html body[data-domain] .workspace-page-hero h2 {
+  max-width:100% !important;
+  overflow-wrap:anywhere !important;
+  text-wrap:balance;
+  line-height:1.2 !important;
+}
+@media(max-width:900px) {
+  html body[data-domain] .app-toolbar {
+    grid-template-columns:auto minmax(0,1fr) auto !important;
+    grid-template-areas:"brand language status" "nav nav nav" !important;
+    align-items:center !important;
+  }
+  html body[data-domain] .toolbar-status { max-width:170px !important; justify-self:end !important; }
+  html body[data-domain] .language-control { justify-self:center !important; }
+}
+@media(max-width:600px) {
+  html body[data-domain] .app-toolbar {
+    grid-template-columns:minmax(0,1fr) auto !important;
+    grid-template-areas:"brand status" "language language" "nav nav" !important;
+    gap:8px !important;
+  }
+  html body[data-domain] .toolbar-status { max-width:145px !important; font-size:8px !important; }
+  html body[data-domain] .language-control { justify-self:stretch !important; width:100% !important; }
+  html body[data-domain] .language-control select { max-width:100% !important; }
+  html body[data-domain] .section-nav { width:100% !important; min-width:0 !important; }
+  html body[data-domain] .workspace-page-hero { min-height:104px !important; padding:15px 14px 24px !important; }
+  html body[data-domain] .workspace-page-hero h2 { max-width:calc(100% - 44px) !important; font-size:clamp(21px,6vw,29px) !important; }
+}
