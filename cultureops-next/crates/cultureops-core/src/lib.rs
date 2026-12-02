@@ -333,6 +333,15 @@ pub enum DomainError {
     SpeciesNotFound { strain: StrainId, species: SpeciesId },
     SpeciesNotFoundForLookup,
     StrainNotFound,
+    DuplicateMaterialId,
+    InvalidMaterialName,
+    MaterialNotFound,
+    StrainNotFoundForCulture { culture: CultureId, strain: StrainId },
+    MaterialNotFoundForCulture { culture: CultureId, material: MaterialId },
+    InvalidRootGeneration { culture: CultureId },
+    InvalidChildGeneration { child: CultureId, expected: u32, actual: u32 },
+    ParentStrainMismatch { child: CultureId, parent: CultureId },
+    GenerationOverflow { parent: CultureId },
 }
 
 impl fmt::Display for DomainError {
@@ -690,4 +699,147 @@ mod tests {
 
         assert_eq!(result, Err(DomainError::InvalidStrainDesignation));
     }
+
+    fn material(id: &str, name: &str, category: MaterialCategory) -> Material {
+        Material { id: MaterialId::parse(id).unwrap(), name: name.to_owned(), category }
+    }
+
+    fn culture_record(id: &str, strain_id: &str, material_id: &str, parent_id: Option<&str>, generation: u32) -> CultureRecord {
+        CultureRecord {
+            id: CultureId::parse(id).unwrap(),
+            strain_id: StrainId::parse(strain_id).unwrap(),
+            material_id: MaterialId::parse(material_id).unwrap(),
+            parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
+            generation,
+        }
+    }
+
+    fn valid_catalog() -> BiologicalCatalog {
+        BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+        ).unwrap()
+    }
+
+    #[test]
+    fn culture_register_accepts_valid_generation_chain() {
+        let register = CultureRegister::new(
+            valid_catalog(),
+            vec![
+                material("MAT-001", "PDA", MaterialCategory::CultureMedium),
+                material("MAT-002", "Grain spawn", MaterialCategory::Spawn),
+            ],
+            vec![
+                culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+                culture_record("CUL-002", "STR-001", "MAT-002", Some("CUL-001"), 1),
+            ],
+        ).unwrap();
+        assert_eq!(register.cultures().len(), 2);
+        assert_eq!(register.culture(&CultureId::parse("CUL-002").unwrap()).unwrap().generation, 1);
+    }
+
+    #[test]
+    fn culture_register_rejects_duplicate_material_ids() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![
+                material("MAT-001", "PDA", MaterialCategory::CultureMedium),
+                material("MAT-001", "Agar", MaterialCategory::CultureMedium),
+            ],
+            vec![],
+        );
+        assert_eq!(result, Err(DomainError::DuplicateMaterialId));
+    }
+
+    #[test]
+    fn culture_register_rejects_blank_material_names() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![material("MAT-001", " ", MaterialCategory::Other)],
+            vec![],
+        );
+        assert_eq!(result, Err(DomainError::InvalidMaterialName));
+    }
+
+    #[test]
+    fn culture_register_rejects_unknown_strain_references() {
+        let result = CultureRegister::new(
+            BiologicalCatalog::new(vec![], vec![]).unwrap(),
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![culture_record("CUL-001", "STR-X", "MAT-001", None, 0)],
+        );
+        assert_eq!(result, Err(DomainError::StrainNotFoundForCulture {
+            culture: CultureId::parse("CUL-001").unwrap(),
+            strain: StrainId::parse("STR-X").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn culture_register_rejects_unknown_material_references() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![],
+            vec![culture_record("CUL-001", "STR-001", "MAT-X", None, 0)],
+        );
+        assert_eq!(result, Err(DomainError::MaterialNotFoundForCulture {
+            culture: CultureId::parse("CUL-001").unwrap(),
+            material: MaterialId::parse("MAT-X").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn culture_register_requires_root_generation_zero() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![culture_record("CUL-001", "STR-001", "MAT-001", None, 2)],
+        );
+        assert_eq!(result, Err(DomainError::InvalidRootGeneration {
+            culture: CultureId::parse("CUL-001").unwrap(),
+        }));
+    }
+
+    #[test]
+    fn culture_register_requires_child_generation_to_follow_parent() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![
+                culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+                culture_record("CUL-002", "STR-001", "MAT-001", Some("CUL-001"), 3),
+            ],
+        );
+        assert_eq!(result, Err(DomainError::InvalidChildGeneration {
+            child: CultureId::parse("CUL-002").unwrap(),
+            expected: 1,
+            actual: 3,
+        }));
+    }
+
+    #[test]
+    fn culture_register_rejects_parent_from_another_strain() {
+        let catalog = BiologicalCatalog::new(
+            vec![
+                species("SP-001", "Trichoderma harzianum"),
+                species("SP-002", "Pleurotus ostreatus"),
+            ],
+            vec![
+                strain("STR-001", "SP-001", "BA-Tri-01"),
+                strain("STR-002", "SP-002", "BA-Pleu-01"),
+            ],
+        ).unwrap();
+        let result = CultureRegister::new(
+            catalog,
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![
+                culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+                culture_record("CUL-002", "STR-002", "MAT-001", Some("CUL-001"), 1),
+            ],
+        );
+        assert_eq!(result, Err(DomainError::ParentStrainMismatch {
+            child: CultureId::parse("CUL-002").unwrap(),
+            parent: CultureId::parse("CUL-001").unwrap(),
+        }));
+    }
+
 }
