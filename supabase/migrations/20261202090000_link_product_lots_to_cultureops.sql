@@ -20,17 +20,17 @@ alter table public.passport_versions
 alter table public.passport_versions
   add constraint passport_versions_snapshot_check check (
     jsonb_typeof(snapshot) = 'object'
-    and (snapshot - array[
+    and (snapshot::jsonb - array[
       'schema_version','passport_code','product','lot','quality','status',
       'published_at','alerts','documents','traceability'
-    ]) = '{}'::jsonb
+    ]::text[]) = '{}'::jsonb
     and (
-      snapshot->'traceability' = 'null'::jsonb
+      snapshot::jsonb->'traceability' = 'null'::jsonb
       or (
-        jsonb_typeof(snapshot->'traceability') = 'object'
-        and (snapshot->'traceability' - array[
+        jsonb_typeof(snapshot::jsonb->'traceability') = 'object'
+        and (snapshot::jsonb->'traceability' - array[
           'source_batch_type','culture_type','organism','strain','generation','produced_on'
-        ]) = '{}'::jsonb
+        ]::text[]) = '{}'::jsonb
       )
     )
   );
