@@ -4,11 +4,12 @@ import type {
   AuthCredentials,
   AuthFailure,
   AuthSessionSnapshot,
+  AuthEvent,
   AuthStateChange,
-  AuthUser,
   AuthenticationPort,
   OrganizationBootstrapPort,
 } from "../../application/ports/authentication";
+import type { AuthUser } from "../../domain/auth/user";
 import { parseOrganizationBootstrapResult } from "../../domain/auth/organization";
 
 type SupabaseAuthError = NonNullable<
@@ -91,11 +92,12 @@ export class SupabaseAuthenticationAdapter
   }
 
   onAuthStateChange(listener: (state: AuthStateChange) => void): () => void {
-    const { data } = this.client.auth.onAuthStateChange((_event, session) => {
+    const { data } = this.client.auth.onAuthStateChange((event, session) => {
       const snapshot = toSessionSnapshot(session);
-      listener(snapshot
-        ? { status: "signed_in", session: snapshot }
-        : { status: "signed_out" });
+      listener({
+        event: event as AuthEvent,
+        ...(snapshot ? { status: "signed_in" as const, session: snapshot } : { status: "signed_out" as const }),
+      });
     });
 
     return () => data.subscription.unsubscribe();
