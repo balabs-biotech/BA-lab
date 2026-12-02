@@ -28,6 +28,14 @@ export function createSupabaseBatchRepository(supabase) {
     return data ?? [];
   };
 
+  const readReferenceRows = async (table, codes, isCurrent = () => true) => {
+    if (!codes.length || !isCurrent()) return [];
+    const { data, error } = await supabase.from(table).select("code, label").in("code", codes);
+    if (error) throw new BatchRepositoryError(table, error);
+    if (!isCurrent()) return null;
+    return data ?? [];
+  };
+
   return {
     async list({ organizationId, isCurrent = () => true } = {}) {
       if (!organizationId) throw new Error("Le contexte d'organisation est obligatoire pour lire les lots.");
@@ -107,12 +115,25 @@ export function createSupabaseBatchRepository(supabase) {
       const cultureIds = [...new Set([batch.culture_id].filter(Boolean))];
       const materialIds = [...new Set([batch.material_id, ...inputs.map(input => input.input_material_id)].filter(Boolean))];
       const linkedBatchIds = [...new Set(inputs.map(input => input.input_batch_id).filter(Boolean))];
-      const [linkedCultures, linkedMaterials, linkedBatches] = await Promise.all([
+      const sampleIds = [...new Set([
+        ...events.map(event => event.sample_id),
+        ...observations.map(observation => observation.sample_id),
+        ...measurements.map(measurement => measurement.sample_id)
+      ].filter(Boolean))];
+      const variableCodes = [...new Set([
+        ...observations.map(row => row.variable_code),
+        ...measurements.map(row => row.variable_code)
+      ].filter(Boolean))];
+      const unitCodes = [...new Set(measurements.flatMap(row => [row.raw_unit_code, row.normalized_unit_code]).filter(Boolean))];
+      const [linkedCultures, linkedMaterials, linkedBatches, samples, variables, units] = await Promise.all([
         cultureIds.length ? readRows("cultures", organizationId, [["in", "id", cultureIds]], isCurrent) : [],
         materialIds.length ? readRows("materials", organizationId, [["in", "id", materialIds]], isCurrent) : [],
-        linkedBatchIds.length ? readRows("batches", organizationId, [["in", "id", linkedBatchIds]], isCurrent) : []
+        linkedBatchIds.length ? readRows("batches", organizationId, [["in", "id", linkedBatchIds]], isCurrent) : [],
+        sampleIds.length ? readRows("samples", organizationId, [["in", "id", sampleIds]], isCurrent) : [],
+        readReferenceRows("variables", variableCodes, isCurrent),
+        readReferenceRows("units", unitCodes, isCurrent)
       ]);
-      if (!isCurrent() || [linkedCultures, linkedMaterials, linkedBatches].some(value => value === null)) return null;
+      if (!isCurrent() || [linkedCultures, linkedMaterials, linkedBatches, samples, variables, units].some(value => value === null)) return null;
 
       return {
         batch,
@@ -128,7 +149,10 @@ export function createSupabaseBatchRepository(supabase) {
         events,
         experimentalUnits,
         observations,
-        measurements
+        measurements,
+        samples,
+        variables,
+        units
       };
     }
   };
