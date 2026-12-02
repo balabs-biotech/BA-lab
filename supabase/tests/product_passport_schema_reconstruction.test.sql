@@ -83,7 +83,7 @@ begin
   if not exists(select 1 from pg_trigger where tgname='passport_versions_immutable' and not tgisinternal) then
     raise exception 'Immutable passport-version trigger missing';
   end if;
-  if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  if (select count(distinct p.proname) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
       where n.nspname='public' and p.proname in (
         'approve_alert_with_audit','archive_document_with_audit','create_alert_draft_with_audit',
         'create_incident_with_scope_with_audit','create_lot_with_audit','create_passport_draft_with_audit',

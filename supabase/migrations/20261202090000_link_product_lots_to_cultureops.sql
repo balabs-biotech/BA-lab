@@ -181,7 +181,10 @@ begin
       left join public.organisms o on o.id=s.organism_id
       where b.organization_id=v_lot.source_organization_id
         and b.id=v_lot.source_batch_id and b.status='released';
-      if v_traceability is null or v_traceability='{}'::jsonb then
+      if v_traceability is null
+         or v_traceability='{}'::jsonb
+         or v_traceability->>'organism' is null
+         or v_traceability->>'strain' is null then
         raise exception 'source_traceability_unavailable' using errcode='23514';
       end if;
     end if;
