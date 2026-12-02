@@ -59,3 +59,27 @@ La cartographie exacte doit recenser, pour chaque opération :
 | Statut | À analyser / caractérisé / extrait / intégré / supprimé |
 
 Aucun cas d'utilisation ne sera marqué « migré » sans cette traçabilité et un test de parité.
+
+
+## 5. Première extraction effectivement déposée dans CultureOps Next
+
+| Élément | Nouvelle cible | État | Limite restante |
+|---|---|---|---|
+| Modèle utilisateur authentifié | `src/domain/auth/user.ts` | Implémenté | Vérification de type/build à exécuter |
+| Contrat organisation / rôles | `src/domain/auth/organization.ts` | Implémenté et tests écrits | Réponses réelles à vérifier en environnement de test |
+| Port Auth et bootstrap | `src/application/ports/authentication.ts` | Implémenté | Contrat d'invitation distinct encore absent côté serveur |
+| Cas d'utilisation d'établissement du contexte | `src/application/auth/establish-organization-context.ts` | Implémenté et tests écrits | Appels réels à vérifier sans mutation de production |
+| Contrôleur de session avec révisions | `src/application/auth/auth-session-controller.ts` | Implémenté et tests de courses écrits | Tests/TypeScript CI à exécuter |
+| Client Supabase unique, typé | `src/infrastructure/supabase/client.ts` | Implémenté | Install/build et lockfile à valider |
+| Adaptateur Supabase Auth + Edge Function | `src/infrastructure/supabase/authentication-adapter.ts` | Implémenté et tests écrits | Aucun test live sur les identifiants de production |
+| Types DB générés | `src/infrastructure/supabase/database.types.ts` | Générés depuis le schéma public actif le 02/12/2026 | À régénérer après changement de schéma |
+| Composition d'exécution | `src/app/bootstrap/create-runtime.ts` | Implémentée et tests écrits | Build statique et configuration Pages à valider |
+| Écran d'accès | `src/app/App.tsx`, `app.css` | Connecté aux ports applicatifs | Habillage transitoire, aucune direction finale sélectionnée |
+
+### Ce qui reste explicitement non repris
+
+- Les fonctions de lecture des cultures et des lots.
+- Les RPC d'écriture et leurs formulaires.
+- Les fonctions de filiation et visualisations historiques.
+- Le moteur BAL-JSON côté interface (le contrat serveur reste la cible de réutilisation).
+- Le moteur historique et les Edge Functions : aucun fichier existant n'a été supprimé ou modifié pour ce portage.
