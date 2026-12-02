@@ -4,7 +4,7 @@
  */
 export function mapExperimentCatalog({
   experiments = [], projects = [], units = [], batches = [], cultures = [],
-  protocols = [], protocolVersions = []
+  protocols = [], protocolVersions = [], events = [], observations = [], measurements = []
 } = {}) {
   const projectById = new Map(projects.map(row => [row.id, row]));
   const batchById = new Map(batches.map(row => [row.id, row]));
@@ -41,7 +41,8 @@ export function mapExperimentCatalog({
       culture: culture ? {
         id: culture.id, code: culture.code
       } : null,
-      appliedProtocols
+      appliedProtocols,
+      journal: buildUnitJournal(unit.id, { events, observations, measurements })
     }); });
     return {
       kind: "experiment",
@@ -140,4 +141,35 @@ export function compareProtocolParameters(previous = {}, current = {}) {
 export function getExperimentDetail(rows = [], experimentId) {
   if (!experimentId) return null;
   return rows.find(row => row.kind === "experiment" && row.id === experimentId) ?? null;
+}
+
+
+function buildUnitJournal(unitId, { events = [], observations = [], measurements = [] } = {}) {
+  const unitEvents = events.filter(row => row.experimental_unit_id === unitId);
+  const eventIds = new Set(unitEvents.map(row => row.id));
+  const entries = [
+    ...unitEvents.map(row => ({
+      kind: "event", id: row.id, occurredAt: row.occurred_at ?? row.created_at ?? null,
+      label: row.event_type ?? "Événement", value: null, unitCode: null,
+      detail: row.payload ?? {}, qualityState: null
+    })),
+    ...observations.filter(row => row.experimental_unit_id === unitId || (row.event_id && eventIds.has(row.event_id)))
+      .map(row => ({
+        kind: "observation", id: row.id, occurredAt: row.observed_at ?? null,
+        label: row.variable_code ?? "Observation", value: row.value_text ?? null,
+        unitCode: null, detail: row.metadata ?? {}, qualityState: row.quality_state ?? null
+      })),
+    ...measurements.filter(row => row.experimental_unit_id === unitId || (row.event_id && eventIds.has(row.event_id)))
+      .map(row => ({
+        kind: "measurement", id: row.id, occurredAt: row.measured_at ?? null,
+        label: row.variable_code ?? "Mesure", value: row.raw_value ?? null,
+        unitCode: row.raw_unit_code ?? null,
+        normalizedValue: row.normalized_value ?? null,
+        normalizedUnitCode: row.normalized_unit_code ?? null,
+        detail: { method: row.method ?? null, instrument: row.instrument ?? null, ...(row.metadata ?? {}) },
+        qualityState: row.quality_state ?? null
+      }))
+  ];
+  const uniqueEntries = [...new Map(entries.map(entry => [entry.kind + ":" + entry.id, entry])).values()];
+  return uniqueEntries.sort((a, b) => String(a.occurredAt ?? "").localeCompare(String(b.occurredAt ?? "")));
 }
