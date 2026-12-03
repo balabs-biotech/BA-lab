@@ -360,8 +360,8 @@ begin
   perform public.transition_lot_with_audit(lot_id,'in_production',null,actor_id);
   perform public.transition_lot_with_audit(lot_id,'awaiting_checks',null,actor_id);
   check_id := public.record_quality_check_with_audit(lot_id,'Identité','pass',null,actor_id);
-  perform public.review_quality_check_with_audit(check_id,actor_reviewer);
-  perform public.release_lot_with_audit(lot_id,actor_reviewer);
+  perform public.review_quality_check_with_audit(check_id,reviewer_id);
+  perform public.release_lot_with_audit(lot_id,reviewer_id);
   v_passport_id := public.create_passport_draft_with_audit(lot_id,repeat('b',64),actor_id);
   version_no := public.publish_passport_with_audit(v_passport_id,actor_id);
   select pv.snapshot into v_snapshot
