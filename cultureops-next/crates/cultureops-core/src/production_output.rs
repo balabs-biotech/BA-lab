@@ -436,12 +436,11 @@ mod tests {
         );
         assert_eq!(
             register
-                 .source_lots_for_output(&ProductionOutputId::parse("OUT-2").unwrap(), &stock)
+                .source_lots_for_output(&ProductionOutputId::parse("OUT-2").unwrap(), &stock)
                 .unwrap(),
             vec![MaterialLotId::parse("LOT-IN").unwrap()]
         );
     }
-
 
     #[test]
     fn production_outputs_reject_input_attribution_above_actual_consumption() {
