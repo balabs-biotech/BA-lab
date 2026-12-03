@@ -743,6 +743,7 @@ mod idempotent_apply_contract_tests {
             Some(&receipt)
         );
         assert!(SyncApplyOutcome::PayloadMismatch.is_rejected());
+        assert_eq!(SyncApplyOutcome::PayloadMismatch.receipt(), None);
         assert!(!SyncApplyOutcome::AlreadyApplied(receipt).is_rejected());
     }
 }
