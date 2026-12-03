@@ -854,6 +854,29 @@ mod in_memory_measurement_history_adapter_tests {
     }
 
     #[test]
+    fn memory_adapter_drops_uncommitted_measurement_changes() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let context = context("user-memory-rollback", "org-memory-rollback");
+        let mut transaction = store.begin();
+        store
+            .append(
+                &mut transaction,
+                &context,
+                measurement("measurement-memory-rollback", target(), 100),
+                0,
+            )
+            .unwrap();
+
+        drop(transaction);
+
+        let mut read = store.begin();
+        assert!(store
+            .load_for_target(&mut read, &context, &target())
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
     fn memory_adapter_rejects_stale_revision_without_staging_a_write() {
         let store = MemoryMeasurementHistoryStore::default();
         let context = context("user-memory-b", "org-memory-b");
