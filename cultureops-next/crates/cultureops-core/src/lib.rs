@@ -2579,6 +2579,8 @@ pub enum DomainError {
     InvalidMeasurementValue,
     InvalidMeasurementVariable,
     InvalidMeasurementUnit,
+    InvalidMeasurementMethod,
+    InvalidMeasurementInstrument,
     MeasurementCultureNotFound {
         measurement: MeasurementId,
         culture: CultureId,
@@ -2720,6 +2722,8 @@ impl fmt::Display for DomainError {
             Self::InvalidMeasurementValue => write!(formatter, "measurement value must be finite"),
             Self::InvalidMeasurementVariable => write!(formatter, "measurement variable code must not be blank"),
             Self::InvalidMeasurementUnit => write!(formatter, "measurement unit code must not be blank"),
+            Self::InvalidMeasurementMethod => write!(formatter, "measurement method code must not be blank when provided"),
+            Self::InvalidMeasurementInstrument => write!(formatter, "measurement instrument identifier must not be blank when provided"),
             Self::MeasurementCultureNotFound { measurement, culture } => write!(formatter, "culture {culture} referenced by measurement {measurement} does not exist"),
             Self::MeasurementSampleNotFound { measurement, sample } => write!(formatter, "sample {sample} referenced by measurement {measurement} does not exist"),
             Self::LinkedEventNotFound(event) => write!(formatter, "event {event} referenced by provenance link does not exist"),
@@ -2950,6 +2954,12 @@ impl MeasurementRecord {
         }
         if !value.is_finite() {
             return Err(DomainError::InvalidMeasurementValue);
+        }
+        if method_code.as_deref().is_some_and(|code| code.trim().is_empty()) {
+            return Err(DomainError::InvalidMeasurementMethod);
+        }
+        if instrument_id.as_deref().is_some_and(|id| id.trim().is_empty()) {
+            return Err(DomainError::InvalidMeasurementInstrument);
         }
         Ok(Self {
             id,
