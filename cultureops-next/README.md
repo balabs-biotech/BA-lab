@@ -67,6 +67,10 @@ The application boundary now includes an immutable execution context with valida
 
 The current unit suite contains 175 test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation, experiment invariants, stock fulfillment, production operations, output genealogy, production losses, unit-safe yield calculation, application execution context, transaction boundaries, local storage scoping and offline synchronization contracts. The latest completed specialized Rust workflow passed formatting, all 175 tests and Clippy. The broader repository CI is tracked separately.
 
+## Sécurité et publication
+
+Les exigences de sécurité, d'autorisation, de protection des sessions et de préparation Android Google Play / Web sont décrites dans [sécurité et préparation des plateformes](docs/security-and-platform-release.md). Ce document définit des portes de validation ; il ne signifie pas que les adaptateurs ou la publication sont déjà réalisés.
+
 ## Initial domain slice
 
 The first slice formalizes biological culture lineage: stable identifiers,
