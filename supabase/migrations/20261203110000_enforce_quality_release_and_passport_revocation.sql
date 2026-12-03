@@ -18,6 +18,7 @@ AS $function$
 DECLARE
   v_check_id uuid;
   v_lot_status text;
+  v_checked_at timestamptz;
 BEGIN
   IF p_actor_id IS NULL OR p_lot_id IS NULL
      OR p_check_type IS NULL OR length(pg_catalog.btrim(p_check_type)) NOT BETWEEN 2 AND 80
@@ -36,8 +37,17 @@ BEGIN
     RAISE EXCEPTION 'lot_not_ready_for_quality_check' USING errcode='23514';
   END IF;
 
-  INSERT INTO public.quality_checks(lot_id,check_type,result,checked_by,internal_notes)
-  VALUES(p_lot_id,pg_catalog.btrim(p_check_type),p_result,p_actor_id,
+  -- now() is transaction-stable: multiple checks in one transaction can share a timestamp.
+  -- Advance checked_at monotonically while holding the lot lock so latest-per-type is deterministic.
+  SELECT greatest(
+    pg_catalog.clock_timestamp(),
+    coalesce(pg_catalog.max(checked_at) + interval '1 microsecond', '-infinity'::timestamptz)
+  ) INTO v_checked_at
+  FROM public.quality_checks
+  WHERE lot_id=p_lot_id;
+
+  INSERT INTO public.quality_checks(lot_id,check_type,result,checked_at,checked_by,internal_notes)
+  VALUES(p_lot_id,pg_catalog.btrim(p_check_type),p_result,v_checked_at,p_actor_id,
     nullif(pg_catalog.btrim(p_internal_notes),''))
   RETURNING id INTO v_check_id;
 
