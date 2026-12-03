@@ -291,3 +291,196 @@ mod tests {
         assert_eq!(request.target().kind(), ProtectedResourceKind::Measurement);
     }
 }
+
+
+#[cfg(test)]
+mod protected_execution_tests {
+    use super::*;
+    use crate::{ApplicationTransaction, ApplicationUnitOfWork, OrganizationId, RequestId, UserId};
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Default)]
+    struct ExecutionStats {
+        commits: usize,
+        operation_runs: usize,
+    }
+
+    struct FakeTransaction {
+        stats: Arc<Mutex<ExecutionStats>>,
+    }
+
+    impl ApplicationTransaction for FakeTransaction {
+        type Error = &'static str;
+
+        fn commit(self) -> Result<(), Self::Error> {
+            self.stats.lock().unwrap().commits += 1;
+            Ok(())
+        }
+    }
+
+    struct FakeUnitOfWork {
+        stats: Arc<Mutex<ExecutionStats>>,
+    }
+
+    impl ApplicationUnitOfWork for FakeUnitOfWork {
+        type Error = &'static str;
+        type Transaction = FakeTransaction;
+
+        fn begin(
+            &self,
+            _context: &ApplicationContext,
+        ) -> Result<Self::Transaction, Self::Error> {
+            Ok(FakeTransaction {
+                stats: Arc::clone(&self.stats),
+            })
+        }
+    }
+
+    struct FakeAuthorization {
+        decision: Result<AuthorizationDecision, &'static str>,
+    }
+
+    impl AuthorizationPort<FakeTransaction> for FakeAuthorization {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _transaction: &mut FakeTransaction,
+            _request: &AuthorizationRequest,
+        ) -> Result<AuthorizationDecision, Self::Error> {
+            self.decision
+        }
+    }
+
+    fn setup() -> (ApplicationContext, FakeUnitOfWork, Arc<Mutex<ExecutionStats>>) {
+        let context = ApplicationContext::new(
+            UserId::parse("guard-user").unwrap(),
+            OrganizationId::parse("guard-org").unwrap(),
+            RequestId::parse("guard-request").unwrap(),
+        );
+        let stats = Arc::new(Mutex::new(ExecutionStats::default()));
+        (
+            context,
+            FakeUnitOfWork {
+                stats: Arc::clone(&stats),
+            },
+            stats,
+        )
+    }
+
+    fn target() -> AuthorizationTarget {
+        AuthorizationTarget::new(ProtectedResourceKind::Culture, "culture-guard-1").unwrap()
+    }
+
+    #[test]
+    fn protected_operation_runs_and_commits_only_after_explicit_allow() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Ok(AuthorizationDecision::Allowed),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Update,
+            target(),
+            |transaction| {
+                transaction.stats.lock().unwrap().operation_runs += 1;
+                Ok::<_, &'static str>("updated")
+            },
+        );
+
+        assert_eq!(result, Ok("updated"));
+        let stats = stats.lock().unwrap();
+        assert_eq!(stats.operation_runs, 1);
+        assert_eq!(stats.commits, 1);
+    }
+
+    #[test]
+    fn denied_access_never_runs_or_commits_the_protected_operation() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing,
+            )),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Delete,
+            target(),
+            |transaction| {
+                transaction.stats.lock().unwrap().operation_runs += 1;
+                Ok::<_, &'static str>(())
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(ProtectedExecutionError::AccessDenied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+        let stats = stats.lock().unwrap();
+        assert_eq!(stats.operation_runs, 0);
+        assert_eq!(stats.commits, 0);
+    }
+
+    #[test]
+    fn authorization_service_error_fails_closed_without_running_operation() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Err("authorization unavailable"),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Read,
+            target(),
+            |transaction| {
+                transaction.stats.lock().unwrap().operation_runs += 1;
+                Ok::<_, &'static str>(())
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(ProtectedExecutionError::AuthorizationService(
+                "authorization unavailable"
+            ))
+        );
+        let stats = stats.lock().unwrap();
+        assert_eq!(stats.operation_runs, 0);
+        assert_eq!(stats.commits, 0);
+    }
+
+    #[test]
+    fn operation_error_prevents_transaction_commit() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Ok(AuthorizationDecision::Allowed),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Update,
+            target(),
+            |_transaction| Err::<(), _>("domain validation failed"),
+        );
+
+        assert_eq!(
+            result,
+            Err(ProtectedExecutionError::Operation(
+                "domain validation failed"
+            ))
+        );
+        assert_eq!(stats.lock().unwrap().commits, 0);
+    }
+}
