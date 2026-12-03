@@ -339,12 +339,10 @@ pub enum SyncApplyOutcome {
 }
 
 impl SyncApplyOutcome {
-    pub fn receipt(&self) -> &SyncApplyReceipt {
+    pub fn receipt(&self) -> Option<&SyncApplyReceipt> {
         match self {
-            Self::Applied(receipt) | Self::AlreadyApplied(receipt) => receipt,
-            Self::PayloadMismatch => {
-                panic!("a payload-mismatch outcome does not contain a receipt")
-            }
+            Self::Applied(receipt) | Self::AlreadyApplied(receipt) => Some(receipt),
+            Self::PayloadMismatch => None,
         }
     }
 
@@ -742,7 +740,7 @@ mod idempotent_apply_contract_tests {
         );
         assert_eq!(
             SyncApplyOutcome::AlreadyApplied(receipt.clone()).receipt(),
-            &receipt
+            Some(&receipt)
         );
         assert!(SyncApplyOutcome::PayloadMismatch.is_rejected());
         assert!(!SyncApplyOutcome::AlreadyApplied(receipt).is_rejected());
