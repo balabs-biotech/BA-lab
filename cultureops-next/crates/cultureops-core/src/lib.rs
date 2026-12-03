@@ -752,6 +752,10 @@ impl ExecutionEvidenceLinkRegister {
     pub fn for_outcome(&self, outcome_id: &ProtocolStepExecutionId) -> Vec<&ExecutionEvidenceLink> {
         self.links.iter().filter(|link| &link.outcome_id == outcome_id).collect()
     }
+
+    pub fn for_evidence(&self, evidence: &ExperimentEvidence) -> Vec<&ExecutionEvidenceLink> {
+        self.links.iter().filter(|link| &link.evidence == evidence).collect()
+    }
 }
 
 
