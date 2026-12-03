@@ -1,0 +1,104 @@
+# Sécurité et préparation des plateformes — CultureOps Next
+
+Statut : exigences d'architecture adoptées ; implémentation et validation de publication à réaliser.
+
+Ce document fixe les contrôles qui doivent être intégrés pendant le développement, et non ajoutés juste avant la mise en ligne.
+
+## 1. Modèle de sécurité
+
+### Identité et autorisation
+
+- L'authentification est réalisée par l'adaptateur d'identité et le backend partagé. Le noyau Rust ne décode pas de jeton et ne traite pas un identifiant transmis par l'interface comme une preuve d'identité.
+- `ApplicationContext` est construit uniquement à partir d'une identité vérifiée. Il transporte utilisateur, organisation active et identifiant de requête, mais n'accorde aucun droit.
+- Toute lecture ou écriture protégée doit demander une décision d'autorisation explicite via le contrat Rust `AuthorizationPort`.
+- Une réponse `Denied`, une erreur d'autorisation, une indisponibilité du service d'identité ou un contexte incomplet bloque l'opération : comportement fermé par défaut.
+- Les permissions effectives sont obtenues depuis les données d'appartenance et de rôle côté serveur. Aucun rôle ou booléen `is_admin` envoyé par le client n'est fiable.
+- Supabase RLS reste obligatoire pour toutes les tables exposées. Les politiques doivent vérifier l'utilisateur authentifié, l'appartenance à l'organisation et l'action permise. Les contrôles de l'application ne remplacent jamais RLS.
+- Les opérations sensibles vérifient l'autorisation au plus près de la lecture/écriture et, lorsque possible, dans la même transaction afin de réduire les fenêtres TOCTOU.
+
+### Protection des données et sessions
+
+- Aucun secret serveur, clé service-role Supabase, clé privée de signature ou secret d'administration ne doit être embarqué dans l'application Android ou le bundle web.
+- Les jetons de session ne sont jamais écrits dans des journaux, rapports d'erreur ou paramètres d'URL.
+- Android : les secrets de session persistants utilisent un stockage protégé par Android Keystore via un adaptateur éprouvé. Ne pas conserver de jeton dans les préférences en clair.
+- Web : utiliser les mécanismes de session recommandés par le fournisseur d'identité, réduire l'exposition aux scripts, appliquer une politique CSP stricte et éviter les jetons accessibles inutilement au JavaScript.
+- Les données locales sont partitionnées par utilisateur + organisation. À la déconnexion, changement de compte ou révocation, bloquer immédiatement les opérations de l'ancien contexte et appliquer une politique explicite de purge ou de conservation du cache.
+- Le cache local n'est jamais une autorité d'accès : les droits sont revalidés côté serveur lors de la synchronisation et de chaque opération distante.
+- Chiffrement en transit obligatoire (TLS). La stratégie de chiffrement au repos doit être décidée et vérifiée par plateforme avant les données sensibles de production ; ne pas inventer une protection que le moteur de stockage ne fournit pas.
+- Les journaux d'audit enregistrent les événements utiles (acteur, organisation, action, ressource, résultat, horodatage, identifiant de requête) sans enregistrer de secrets ni de données biologiques superflues.
+
+### Synchronisation et intégrité
+
+- Les opérations de synchronisation ont un identifiant stable, un scope utilisateur + organisation, une empreinte de contenu déterministe et une clé d'idempotence vérifiée côté serveur.
+- Même identifiant + même contenu : retourner le reçu existant sans réappliquer l'opération.
+- Même identifiant + contenu différent : rejeter et journaliser comme conflit de sécurité/intégrité ; ne jamais écraser l'opération initiale.
+- L'autorisation et le scope sont vérifiés côté serveur à chaque réception, même si l'opération vient d'un outbox local auparavant autorisé.
+- Les conflits, révocations et suppressions ne doivent pas être relancés automatiquement sans règle explicite.
+- Les écritures multi-objets doivent être atomiques. Les transitions de stock et de production doivent préserver les invariants du noyau Rust.
+
+## 2. Android natif — publication Google Play
+
+La version Android doit être un véritable paquet applicatif Android, pas simplement un site web affiché dans une WebView.
+
+### Construction et identité du paquet
+
+- Définir un identifiant d'application Android stable et unique (`applicationId`) avant les premiers tests de publication.
+- Produire un Android App Bundle (`.aab`) pour les pistes Google Play ; conserver les builds de développement séparés des builds de production.
+- Configurer une signature de release et Play App Signing. La clé d'upload et les secrets de signature ne sont jamais committés dans Git.
+- Définir les variantes debug/release, les numéros de version monotones et un processus reproductible de build.
+- Intégrer le noyau Rust comme bibliothèque native au travers d'un adaptateur Android. Le choix JNI/UniFFI ou d'une autre liaison reste à prototyper ; il ne doit pas déplacer les règles métier hors de Rust.
+- Utiliser SQLite dans le répertoire privé de l'application. Les sauvegardes Android, la restauration, la purge et les migrations locales doivent être explicitement testées.
+
+### Sécurité et conformité de publication
+
+- Revalider la version Android cible exigée par Google Play au moment de chaque publication ; ne pas figer une valeur de target SDK dans ce document.
+- Déclarer uniquement les permissions Android strictement nécessaires. Une fonctionnalité ne doit pas demander l'accès caméra, microphone, localisation ou fichiers si elle n'en a pas besoin.
+- Fournir une politique de confidentialité publique, cohérente avec les données réellement collectées et les SDK réellement intégrés.
+- Compléter la fiche Data safety, la classification de contenu, les informations de contact et les instructions d'accès à l'application pour les réviseurs.
+- Si l'application permet la création d'un compte, prévoir le parcours de demande de suppression du compte et les obligations correspondantes dans Google Play.
+- Tester les parcours de connexion, déconnexion, révocation de session, changement d'organisation, export/suppression de données et synchronisation hors ligne.
+- Les achats ou abonnements Google Play, s'ils sont retenus, doivent être vérifiés côté serveur. Un état d'abonnement envoyé par le client ne donne pas accès à une fonctionnalité payante.
+- Utiliser les pistes internes et fermées avant la production. Vérifier installation, mise à jour, migration locale, restauration, compatibilité des appareils et comportement sans réseau.
+
+### Fiche Play Store
+
+Préparer les éléments éditoriaux avant la publication :
+- nom et description courts/longs exacts ;
+- icône d'application et visuels de présentation conformes aux dimensions Play Console en vigueur ;
+- captures d'écran réelles des versions Android ;
+- catégorie, coordonnées de support et politique de confidentialité ;
+- notes de version et procédure de support ;
+- compte de démonstration ou instructions d'accès pour la revue si des écrans sont protégés.
+
+Aucune capture de prototype ne doit être présentée comme une fonctionnalité déjà livrée.
+
+## 3. Web — navigateur sur PC
+
+- Publier l'application sur une origine HTTPS contrôlée.
+- Appliquer une Content Security Policy restrictive, les en-têtes de sécurité adaptés et une politique CORS limitée aux origines nécessaires.
+- Valider toutes les entrées côté serveur et dans le noyau Rust ; l'interface ne constitue jamais une frontière de confiance.
+- Utiliser IndexedDB pour les données structurées hors ligne. Ne pas y stocker de secret serveur.
+- Prévoir une stratégie de session, d'expiration, de révocation, de déconnexion et de purge du cache.
+- Traiter les données importées, les fichiers et les réponses distantes comme non fiables ; limiter les formats, tailles et volumes acceptés.
+- Tester les navigateurs officiellement pris en charge, les migrations IndexedDB et la récupération après interruption de synchronisation.
+
+## 4. PC natif — phase ultérieure
+
+Le PC natif n'est pas une cible du premier lancement. Lorsqu'il sera engagé, il réutilisera le noyau Rust, un adaptateur SQLite et le modèle d'autorisation commun. Le paquet, la signature, le stockage des secrets et les mises à jour automatiques seront décidés selon le système d'exploitation retenu.
+
+## 5. Portes de sortie avant publication
+
+Une version ne peut être proposée à la production que lorsque les éléments applicables sont vérifiés :
+
+1. tests Rust, formatage, Clippy et tests d'intégration des adaptateurs ;
+2. tests négatifs d'autorisation : utilisateur étranger, organisation étrangère, rôle révoqué, session expirée, accès direct à une ressource non autorisée ;
+3. tests RLS exécutés avec plusieurs utilisateurs et plusieurs organisations ;
+4. tests de doublons et de concurrence sur les opérations idempotentes ;
+5. vérification de l'absence de secrets dans les artefacts, dépôts, logs et bundles ;
+6. tests de migration, sauvegarde/restauration et purge du stockage local ;
+7. parcours de suppression de compte et de données, politique de confidentialité et déclarations de store cohérentes ;
+8. tests sur appareils Android réels et navigateurs supportés ;
+9. validation de la signature, du paquet AAB, des métadonnées Play Store et de la piste de test ;
+10. revue de sécurité finale et plan de réponse aux incidents.
+
+Une case non vérifiée reste ouverte. Un build réussi ne signifie pas à lui seul que l'application est prête pour Google Play.
