@@ -15,6 +15,7 @@ const qualityReleaseMigration = await read("../migrations/20261203110000_enforce
 const schemaReconstruction = await read("./product_passport_schema_reconstruction.test.sql");
 const snapshotSourceGuardMigration = await read("../migrations/20261203130000_guard_published_passport_source_mutation.sql");
 const alertSnapshotRefreshMigration = await read("../migrations/20261203140000_refresh_passports_on_alert_publication.sql");
+const releasedQualityOwnershipMigration = await read("../migrations/20261203150000_protect_released_quality_check_ownership.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -148,6 +149,13 @@ test("published QR source fields cannot drift before explicit revocation", () =>
 });
 
 
+test("released quality checks cannot be moved to another lot", () => {
+  assert.match(releasedQualityOwnershipMigration, /OLD\.lot_id IS DISTINCT FROM NEW\.lot_id/);
+  assert.match(releasedQualityOwnershipMigration, /quality_check_change_after_release/);
+  assert.match(schemaReconstruction, /Quality check was moved away from its released source lot/);
+});
+
+
 test("publishing a scoped alert creates a fresh immutable version for existing QR passports", () => {
   assert.match(alertSnapshotRefreshMigration, /status = 'approved'/);
   assert.match(alertSnapshotRefreshMigration, /status = 'published'/);
@@ -167,6 +175,7 @@ test("SQL reconstruction loads every hardening migration and covers published QR
     "20261203120000_align_quality_release_trigger_with_current_checks.sql",
     "20261203130000_guard_published_passport_source_mutation.sql",
     "20261203140000_refresh_passports_on_alert_publication.sql",
+    "20261203150000_protect_released_quality_check_ownership.sql",
   ]) {
     assert.ok(schemaReconstruction.includes(migration), `SQL reconstruction is missing ${migration}`);
   }
