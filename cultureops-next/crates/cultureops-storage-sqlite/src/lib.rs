@@ -1,8 +1,8 @@
 //! SQLite-backed device-local storage.
 //!
-//! The adapter is deliberately outside the domain crate. It stores opaque
-//! serialized payloads under a mandatory user + organization partition; domain
-//! serialization and validation remain the responsibility of higher adapters.
+//! The adapter is deliberately outside the domain crate. Generic local records
+//! remain opaque payloads; measurement histories use typed relational tables so
+//! revisions, append order, and domain validation stay explicit.
 
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
@@ -929,6 +929,41 @@ mod tests {
             .unwrap();
         assert_eq!(snapshot.target(), &target);
         assert_eq!(snapshot.measurements()[0].unit_code(), "Cel");
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn stale_first_append_does_not_create_an_empty_history() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = context("history-user", "history-org");
+        let target = history_target("culture-history-stale-first");
+        let scope = LocalStorageScope::from_context(&context);
+        let mut transaction = store.begin_local(&scope).unwrap();
+
+        assert!(matches!(
+            store.append(
+                &mut transaction,
+                &context,
+                history_measurement("measurement-stale-first", target.clone(), 100, 24.0),
+                9,
+            ),
+            Err(SqliteStorageError::RevisionConflict {
+                expected: 9,
+                actual: 0
+            })
+        ));
+        transaction.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        assert!(store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .is_none());
         read.commit().unwrap();
 
         drop(store);
