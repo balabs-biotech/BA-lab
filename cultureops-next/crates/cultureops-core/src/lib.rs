@@ -3443,6 +3443,17 @@ mod experiment_evidence_link_tests {
     }
 
     #[test]
+    fn execution_evidence_links_reject_unknown_measurements() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let missing = MeasurementId::parse("MISSING").unwrap();
+        let result = ExecutionEvidenceLinkRegister::new(vec![
+            ExecutionEvidenceLink::measurement(ProtocolStepExecutionId::parse("OUT-EV").unwrap(), missing.clone()),
+        ], &outcomes, &experiments, &observations, &measurements);
+        assert_eq!(result, Err(DomainError::LinkedMeasurementNotFound(missing)));
+    }
+
+    #[test]
     fn execution_evidence_links_reject_duplicate_pairs() {
         let (outcomes, _, experiments) = execution_setup();
         let (_, observations, measurements) = setup();
