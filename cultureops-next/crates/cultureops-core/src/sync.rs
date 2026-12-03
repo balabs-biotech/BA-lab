@@ -3,7 +3,7 @@
 //! The core describes stable operation identity and outcomes. Storage and
 //! transport adapters implement delivery, persistence and retry mechanics.
 
-use crate::{ApplicationTransaction, LocalStorageScope};
+use crate::{ApplicationContext, ApplicationTransaction, LocalStorageScope};
 use std::fmt;
 
 /// Stable idempotency key for one logical local change.
@@ -209,6 +209,173 @@ impl SyncOperationLifecycle {
     pub fn is_retryable(&self) -> bool {
         self.phase == SyncOperationPhase::Pending
     }
+}
+
+
+/// Fixed-size SHA-256 digest of a canonical, versioned synchronization payload.
+///
+/// The core deliberately does not hash transport bytes: adapters must
+/// canonicalize the logical payload and compute SHA-256 before constructing
+/// this value. A digest detects operation-ID reuse with changed content; it is
+/// not an authentication token or a substitute for authorization.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub struct SyncPayloadDigest([u8; 32]);
+
+impl SyncPayloadDigest {
+    pub fn new(bytes: [u8; 32]) -> Self {
+        Self(bytes)
+    }
+
+    pub fn as_bytes(&self) -> &[u8; 32] {
+        &self.0
+    }
+}
+
+/// A synchronization request bound to the verified user and organization.
+///
+/// Construction rejects an operation whose local scope differs from the
+/// verified application context. The server adapter must independently
+/// re-check authorization and scope; this value alone grants no access.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncApplyRequest<Payload> {
+    context: ApplicationContext,
+    operation: SyncOperation<Payload>,
+    payload_digest: SyncPayloadDigest,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncApplyRequestError {
+    ScopeMismatch,
+}
+
+impl<Payload> SyncApplyRequest<Payload> {
+    pub fn new(
+        context: ApplicationContext,
+        operation: SyncOperation<Payload>,
+        payload_digest: SyncPayloadDigest,
+    ) -> Result<Self, SyncApplyRequestError> {
+        let verified_scope = LocalStorageScope::from_context(&context);
+        if operation.scope() != &verified_scope {
+            return Err(SyncApplyRequestError::ScopeMismatch);
+        }
+        Ok(Self {
+            context,
+            operation,
+            payload_digest,
+        })
+    }
+
+    pub fn context(&self) -> &ApplicationContext {
+        &self.context
+    }
+
+    pub fn operation(&self) -> &SyncOperation<Payload> {
+        &self.operation
+    }
+
+    pub fn payload_digest(&self) -> &SyncPayloadDigest {
+        &self.payload_digest
+    }
+
+    pub fn into_parts(self) -> (ApplicationContext, SyncOperation<Payload>, SyncPayloadDigest) {
+        (self.context, self.operation, self.payload_digest)
+    }
+}
+
+/// Durable server receipt for one accepted operation in one user/org scope.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncApplyReceipt {
+    scope: LocalStorageScope,
+    operation_id: SyncOperationId,
+    payload_digest: SyncPayloadDigest,
+    server_revision: u64,
+    acknowledged_at: i64,
+}
+
+impl SyncApplyReceipt {
+    pub fn new(
+        scope: LocalStorageScope,
+        operation_id: SyncOperationId,
+        payload_digest: SyncPayloadDigest,
+        server_revision: u64,
+        acknowledged_at: i64,
+    ) -> Self {
+        Self {
+            scope,
+            operation_id,
+            payload_digest,
+            server_revision,
+            acknowledged_at,
+        }
+    }
+
+    pub fn scope(&self) -> &LocalStorageScope {
+        &self.scope
+    }
+
+    pub fn operation_id(&self) -> &SyncOperationId {
+        &self.operation_id
+    }
+
+    pub fn payload_digest(&self) -> &SyncPayloadDigest {
+        &self.payload_digest
+    }
+
+    pub fn server_revision(&self) -> u64 {
+        self.server_revision
+    }
+
+    pub fn acknowledged_at(&self) -> i64 {
+        self.acknowledged_at
+    }
+}
+
+/// Result of atomically applying or replaying a synchronization operation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SyncApplyOutcome {
+    Applied(SyncApplyReceipt),
+    AlreadyApplied(SyncApplyReceipt),
+    PayloadMismatch,
+}
+
+impl SyncApplyOutcome {
+    pub fn receipt(&self) -> &SyncApplyReceipt {
+        match self {
+            Self::Applied(receipt) | Self::AlreadyApplied(receipt) => receipt,
+            Self::PayloadMismatch => {
+                panic!("a payload-mismatch outcome does not contain a receipt")
+            }
+        }
+    }
+
+    pub fn is_rejected(&self) -> bool {
+        matches!(self, Self::PayloadMismatch)
+    }
+}
+
+/// Atomic server-side idempotency boundary for synchronization.
+///
+/// Implementations MUST perform authorization, scope validation, deduplication,
+/// domain writes and receipt insertion atomically in the supplied transaction.
+/// The durable uniqueness key is (user_id, organization_id, operation_id).
+/// If the key exists with the same digest, return its original receipt as
+/// AlreadyApplied without repeating writes. If the digest differs, return
+/// PayloadMismatch and do not overwrite the receipt or apply any part of the
+/// operation. For a new key, apply all domain writes and persist the receipt
+/// together; rollback must leave neither behind.
+///
+/// A unique database constraint or equivalent serializable primitive is
+/// required to make concurrent duplicate deliveries safe. A read-then-write
+/// check outside one atomic server transaction is not sufficient. The
+/// acknowledgement timestamp and revision are assigned by the server.
+pub trait IdempotentSyncApplyPort<T: ApplicationTransaction, Payload> {
+    type Error;
+
+    fn apply_once(
+        &self,
+        transaction: &mut T,
+        request: SyncApplyRequest<Payload>,
+    ) -> Result<SyncApplyOutcome, Self::Error>;
 }
 
 /// Configuration error for bounded exponential retry delays.
@@ -546,6 +713,7 @@ mod idempotent_apply_contract_tests {
     #[test]
     fn receipt_retains_operation_digest_and_server_revision() {
         let receipt = SyncApplyReceipt::new(
+            scope(),
             SyncOperationId::parse("op-003").unwrap(),
             SyncPayloadDigest::new([3; 32]),
             42,
@@ -561,6 +729,7 @@ mod idempotent_apply_contract_tests {
     #[test]
     fn apply_outcomes_distinguish_first_delivery_from_safe_replay() {
         let receipt = SyncApplyReceipt::new(
+            scope(),
             SyncOperationId::parse("op-004").unwrap(),
             SyncPayloadDigest::new([4; 32]),
             8,
