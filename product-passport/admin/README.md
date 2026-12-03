@@ -45,7 +45,7 @@ Vite compile les assets avec la base `/admin/`. Le workflow de publication assem
 
 ## Déploiement Cloudflare
 
-Le workflow manuel `.github/workflows/deploy-product-passport.yml` publie l'artefact combiné vers le projet Pages existant `ba-labs-product-passport`. Il nécessite deux secrets GitHub Actions :
+Le workflow `.github/workflows/deploy-product-passport.yml` publie l'artefact combiné vers le projet Pages existant `ba-labs-product-passport` à chaque push pertinent sur `main`, ou sur déclenchement manuel. Il nécessite deux secrets GitHub Actions :
 
 - `CLOUDFLARE_API_TOKEN` : jeton API Cloudflare limité à Pages Write sur le compte BA Labs.
 - `CLOUDFLARE_ACCOUNT_ID` : identifiant du compte Cloudflare.
