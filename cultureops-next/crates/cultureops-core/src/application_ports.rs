@@ -778,13 +778,13 @@ mod in_memory_measurement_history_adapter_tests {
             let next_revision = actual_revision + 1;
             let snapshot = MeasurementHistorySnapshot::new(target, measurements, next_revision)
                 .map_err(|error| match error {
-                MeasurementHistorySnapshotError::DuplicateMeasurementId => {
-                    MemoryMeasurementHistoryError::DuplicateMeasurementId
-                }
-                MeasurementHistorySnapshotError::TargetMismatch => {
-                    MemoryMeasurementHistoryError::TargetMismatch
-                }
-            })?;
+                    MeasurementHistorySnapshotError::DuplicateMeasurementId => {
+                        MemoryMeasurementHistoryError::DuplicateMeasurementId
+                    }
+                    MeasurementHistorySnapshotError::TargetMismatch => {
+                        MemoryMeasurementHistoryError::TargetMismatch
+                    }
+                })?;
             transaction.staged = Some(StagedMeasurementHistory {
                 scope,
                 snapshot,
