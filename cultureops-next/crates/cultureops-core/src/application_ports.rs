@@ -26,7 +26,6 @@ pub trait ApplicationUnitOfWork {
     fn begin(&self, context: &ApplicationContext) -> Result<Self::Transaction, Self::Error>;
 }
 
-
 /// Validated, revisioned view of one production operation and its append-only
 /// lifecycle history. The revision is an adapter-managed concurrency token.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -157,7 +156,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod production_history_port_tests {
     use super::*;
@@ -191,10 +189,7 @@ mod production_history_port_tests {
 
         assert_eq!(snapshot.revision(), 1);
         assert_eq!(snapshot.events().len(), 1);
-        assert_eq!(
-            snapshot.operation().id().as_str(),
-            "operation-port-1"
-        );
+        assert_eq!(snapshot.operation().id().as_str(), "operation-port-1");
     }
 
     #[test]
@@ -217,11 +212,8 @@ mod production_history_port_tests {
         )
         .unwrap();
 
-        assert!(ProductionOperationHistorySnapshot::new(
-            operation,
-            vec![foreign_event],
-            1
-        )
-        .is_err());
+        assert!(
+            ProductionOperationHistorySnapshot::new(operation, vec![foreign_event], 1).is_err()
+        );
     }
 }
