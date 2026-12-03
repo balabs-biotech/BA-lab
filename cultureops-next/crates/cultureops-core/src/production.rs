@@ -33,8 +33,7 @@ impl ProductionOperation {
         if title.trim().is_empty() {
             return Err(ProductionOperationError::InvalidTitle);
         }
-        if matches!((planned_start_at, planned_end_at), (Some(start), Some(end)) if end < start)
-        {
+        if matches!((planned_start_at, planned_end_at), (Some(start), Some(end)) if end < start) {
             return Err(ProductionOperationError::InvalidPlannedDateRange);
         }
         Ok(Self {
@@ -87,7 +86,10 @@ impl ProductionOperationEvent {
         actor_id: Option<String>,
         note: Option<String>,
     ) -> Result<Self, ProductionOperationError> {
-        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if actor_id
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err(ProductionOperationError::InvalidActorIdentifier);
         }
         if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
@@ -269,19 +271,31 @@ impl ProductionOperationRegister {
         Ok(())
     }
 
-    fn transition_allowed(
-        from: ProductionOperationStatus,
-        to: ProductionOperationStatus,
-    ) -> bool {
+    fn transition_allowed(from: ProductionOperationStatus, to: ProductionOperationStatus) -> bool {
         matches!(
             (from, to),
-            (ProductionOperationStatus::Planned, ProductionOperationStatus::Running)
-                | (ProductionOperationStatus::Planned, ProductionOperationStatus::Cancelled)
-                | (ProductionOperationStatus::Running, ProductionOperationStatus::Suspended)
-                | (ProductionOperationStatus::Running, ProductionOperationStatus::Completed)
-                | (ProductionOperationStatus::Running, ProductionOperationStatus::Cancelled)
-                | (ProductionOperationStatus::Suspended, ProductionOperationStatus::Running)
-                | (ProductionOperationStatus::Suspended, ProductionOperationStatus::Cancelled)
+            (
+                ProductionOperationStatus::Planned,
+                ProductionOperationStatus::Running
+            ) | (
+                ProductionOperationStatus::Planned,
+                ProductionOperationStatus::Cancelled
+            ) | (
+                ProductionOperationStatus::Running,
+                ProductionOperationStatus::Suspended
+            ) | (
+                ProductionOperationStatus::Running,
+                ProductionOperationStatus::Completed
+            ) | (
+                ProductionOperationStatus::Running,
+                ProductionOperationStatus::Cancelled
+            ) | (
+                ProductionOperationStatus::Suspended,
+                ProductionOperationStatus::Running
+            ) | (
+                ProductionOperationStatus::Suspended,
+                ProductionOperationStatus::Cancelled
+            )
         )
     }
 }
@@ -301,11 +315,7 @@ mod tests {
         .unwrap()
     }
 
-    fn event(
-        id: &str,
-        status: ProductionOperationStatus,
-        at: i64,
-    ) -> ProductionOperationEvent {
+    fn event(id: &str, status: ProductionOperationStatus, at: i64) -> ProductionOperationEvent {
         ProductionOperationEvent::new(
             ProductionOperationEventId::parse(id).unwrap(),
             ProductionOperationId::parse("OP-100").unwrap(),
@@ -378,9 +388,6 @@ mod tests {
             ],
         );
 
-        assert_eq!(
-            result,
-            Err(ProductionOperationError::TimestampRegression)
-        );
+        assert_eq!(result, Err(ProductionOperationError::TimestampRegression));
     }
 }
