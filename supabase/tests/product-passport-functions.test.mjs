@@ -138,11 +138,11 @@ test("leaving released status automatically revokes the published QR passport", 
 
 test("published QR source fields cannot drift before explicit revocation", () => {
   assert.match(snapshotSourceGuardMigration, /published_passport_source_immutable/);
-  assert.match(snapshotSourceGuardMigration, /old\\.name_fr is not distinct from new\\.name_fr/i);
-  assert.match(snapshotSourceGuardMigration, /old\\.public_description_fr is not distinct from new\\.public_description_fr/i);
-  assert.match(snapshotSourceGuardMigration, /old\\.lot_code is not distinct from new\\.lot_code/i);
-  assert.match(snapshotSourceGuardMigration, /old\\.expires_on is not distinct from new\\.expires_on/i);
-  assert.match(snapshotSourceGuardMigration, /old\\.source_batch_id is not distinct from new\\.source_batch_id/i);
+  assert.ok(snapshotSourceGuardMigration.includes("old.name_fr is not distinct from new.name_fr"));
+  assert.ok(snapshotSourceGuardMigration.includes("old.public_description_fr is not distinct from new.public_description_fr"));
+  assert.ok(snapshotSourceGuardMigration.includes("old.lot_code is not distinct from new.lot_code"));
+  assert.ok(snapshotSourceGuardMigration.includes("old.expires_on is not distinct from new.expires_on"));
+  assert.ok(snapshotSourceGuardMigration.includes("old.source_batch_id is not distinct from new.source_batch_id"));
   assert.match(snapshotSourceGuardMigration, /lots_published_passport_source_guard/);
   assert.match(snapshotSourceGuardMigration, /products_published_passport_source_guard/);
   assert.match(snapshotSourceGuardMigration, /product_categories_published_passport_source_guard/);
@@ -182,6 +182,7 @@ test("SQL reconstruction loads every hardening migration and covers published QR
     assert.ok(schemaReconstruction.includes(migration), `SQL reconstruction is missing ${migration}`);
   }
   assert.match(schemaReconstruction, /Publishing a related alert must refresh the immutable QR version/);
+  assert.match(schemaReconstruction, /passport_snapshot_is_safe/);
   assert.match(schemaReconstruction, /Product- and family-scoped alerts must refresh every matching published passport too/);
   assert.match(schemaReconstruction, /Alerte produit fixture/);
   assert.match(schemaReconstruction, /Alerte famille fixture/);
