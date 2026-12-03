@@ -55,6 +55,11 @@ drop table if exists public.alerts, public.incidents, public.documents, public.q
 \ir ../migrations/20261123120000_product_passport_workflow_rpcs.sql
 \ir ../migrations/20261202090000_link_product_lots_to_cultureops.sql
 \ir ../migrations/20261202100000_recover_draft_passport_qr.sql
+\ir ../migrations/20261203090000_enforce_alert_independent_approval.sql
+\ir ../migrations/20261203110000_enforce_quality_release_and_passport_revocation.sql
+\ir ../migrations/20261203120000_align_quality_release_trigger_with_current_checks.sql
+\ir ../migrations/20261203130000_guard_published_passport_source_mutation.sql
+\ir ../migrations/20261203140000_refresh_passports_on_alert_publication.sql
 \ir ../migrations/20261203130000_guard_published_passport_source_mutation.sql
 
 do $$
@@ -122,6 +127,8 @@ declare
   v_passport_id uuid;
   v_version_no integer;
   v_snapshot jsonb;
+  incident_id uuid;
+  alert_id uuid;
 begin
   insert into auth.users(id) values(actor_operator),(actor_reviewer) on conflict do nothing;
   insert into public.product_categories(code,name_fr) values('TEST','Catégorie test') returning id into category_id;
@@ -173,6 +180,29 @@ begin
       and pv.snapshot=v_snapshot
   ) then raise exception 'QR hash does not resolve to the current published v_snapshot'; end if;
 
+  -- Publishing a related alert must refresh the immutable QR version without rotating its token.
+  incident_id := public.create_incident_with_scope_with_audit(
+    'lot',lot_id,null,null,'high','Incident fixture','Description interne',actor_operator
+  );
+  alert_id := public.create_alert_draft_with_audit(
+    incident_id,'Alerte fixture','Résumé public de l’alerte',actor_operator
+  );
+  perform public.approve_alert_with_audit(alert_id,actor_reviewer);
+  perform public.publish_alert_with_audit(alert_id,actor_reviewer);
+  select current_version into v_version_no from public.passports where id=v_passport_id;
+  if v_version_no <> 2 then
+    raise exception 'Publishing a related alert did not create passport version 2';
+  end if;
+  select snapshot into v_snapshot from public.passport_versions
+    where passport_id=v_passport_id and version=v_version_no;
+  if v_snapshot #>> '{alerts,0,title}' <> 'Alerte fixture'
+     or v_snapshot #>> '{alerts,0,summary}' <> 'Résumé public de l’alerte' then
+    raise exception 'Published alert missing from refreshed QR snapshot';
+  end if;
+  if not exists(select 1 from public.passports where id=v_passport_id and status='published' and qr_token_hash=repeat('d',64)) then
+    raise exception 'Alert publication unexpectedly invalidated the existing QR token';
+  end if;
+
   -- Source fields represented in a published QR snapshot cannot drift silently.
   begin
     update public.lots set expires_on = expires_on + 1 where id = lot_id;
@@ -210,7 +240,7 @@ begin
     raise exception 'Revoked passport QR rotation did not reset to a new draft token';
   end if;
   v_version_no := public.publish_passport_with_audit(v_passport_id,actor_reviewer);
-  if v_version_no <> 2 then raise exception 'Expected corrected passport version 2, got %',v_version_no; end if;
+  if v_version_no <> 3 then raise exception 'Expected corrected passport version 3, got %',v_version_no; end if;
   select snapshot into v_snapshot from public.passport_versions
     where passport_id=v_passport_id and version=v_version_no;
   if v_snapshot #>> '{product,name}' <> 'Nom corrigé'
