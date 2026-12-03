@@ -848,20 +848,12 @@ mod tests {
                     150,
                 ),
             ],
-            vec![
-                ProductionInputLink::new(
-                    ProductionOutputId::parse("OUT-1").unwrap(),
-                    StockMovementId::parse("MOVE-IN").unwrap(),
-                    1.0,
-                )
-                .unwrap(),
-                ProductionInputLink::new(
-                    ProductionOutputId::parse("OUT-2").unwrap(),
-                    StockMovementId::parse("MOVE-IN").unwrap(),
-                    1.0,
-                )
-                .unwrap(),
-            ],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.5,
+            )
+            .unwrap()],
             &operations,
             &lots,
             &allocations,
