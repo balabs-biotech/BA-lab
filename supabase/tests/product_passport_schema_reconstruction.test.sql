@@ -321,6 +321,7 @@ end $$;
 
 
 -- Current quality results gate release; a later reviewed pass supersedes an earlier failure.
+-- The table trigger and RPC must apply the same latest-per-type rule.
 -- Leaving released status revokes the public QR passport in the same transaction.
 do $quality_test$
 declare
