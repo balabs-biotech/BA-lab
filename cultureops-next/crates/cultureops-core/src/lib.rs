@@ -5061,14 +5061,18 @@ mod experiment_tests {
     }
 
     #[test]
-    fn experiment_register_rejects_duplicate_replicate_for_same_target() {
-        let (cultures, samples, protocols) = setup();
+    fn experiment_record_rejects_duplicate_replicate_for_same_target() {
         let target = ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap());
-        let item = experiment(vec![unit("U-1", target.clone(), 1), unit("U-2", target, 1)]);
-        assert_eq!(
-            ExperimentRegister::new(vec![item], &protocols, &cultures, &samples),
-            Err(DomainError::DuplicateExperimentalReplicate)
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(),
+            "Temperature comparison",
+            ProtocolId::parse("PR-X").unwrap(),
+            2,
+            100,
+            Some(200),
+            vec![unit("U-1", target.clone(), 1), unit("U-2", target, 1)],
         );
+        assert_eq!(result, Err(DomainError::DuplicateExperimentalReplicate));
     }
 
     #[test]
@@ -6754,7 +6758,11 @@ mod stock_movement_tests {
             kind,
             delta,
             at,
-            None,
+            if kind == StockMovementKind::Adjustment {
+                Some("Inventory count correction".to_owned())
+            } else {
+                None
+            },
         )
         .unwrap()
     }
