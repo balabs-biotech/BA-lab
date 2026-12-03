@@ -338,3 +338,73 @@ pub trait StockFulfillmentPort<T: ApplicationTransaction> {
         expected_revision: u64,
     ) -> Result<u64, Self::Error>;
 }
+
+
+#[cfg(test)]
+mod local_storage_scope_tests {
+    use super::*;
+    use crate::{OrganizationId, RequestId, UserId};
+
+    fn context(user: &str, organization: &str) -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse(organization).unwrap(),
+            RequestId::parse("request-local").unwrap(),
+        )
+    }
+
+    #[test]
+    fn local_storage_scope_is_derived_from_verified_user_and_organization() {
+        let context = context("user-a", "org-a");
+        let scope = LocalStorageScope::from_context(&context);
+
+        assert_eq!(scope.user_id().as_str(), "user-a");
+        assert_eq!(scope.organization_id().as_str(), "org-a");
+    }
+
+    #[test]
+    fn local_storage_scope_separates_users_and_organizations() {
+        let first = LocalStorageScope::from_context(&context("user-a", "org-a"));
+        let other_user = LocalStorageScope::from_context(&context("user-b", "org-a"));
+        let other_org = LocalStorageScope::from_context(&context("user-a", "org-b"));
+
+        assert_ne!(first, other_user);
+        assert_ne!(first, other_org);
+    }
+
+    #[test]
+    fn local_unit_of_work_receives_the_exact_storage_scope() {
+        #[derive(Default)]
+        struct FakeLocalUnitOfWork {
+            scopes: std::sync::Mutex<Vec<LocalStorageScope>>,
+        }
+
+        struct FakeTransaction;
+        impl ApplicationTransaction for FakeTransaction {
+            type Error = &'static str;
+            fn commit(self) -> Result<(), Self::Error> {
+                Ok(())
+            }
+        }
+
+        impl LocalStorageUnitOfWork for FakeLocalUnitOfWork {
+            type Error = &'static str;
+            type Transaction = FakeTransaction;
+
+            fn begin_local(
+                &self,
+                scope: &LocalStorageScope,
+            ) -> Result<Self::Transaction, Self::Error> {
+                self.scopes.lock().unwrap().push(scope.clone());
+                Ok(FakeTransaction)
+            }
+        }
+
+        let unit = FakeLocalUnitOfWork::default();
+        let scope = LocalStorageScope::from_context(&context("user-c", "org-c"));
+
+        let _transaction = unit.begin_local(&scope).unwrap();
+
+        assert_eq!(*unit.scopes.lock().unwrap(), vec![scope]);
+    }
+}
