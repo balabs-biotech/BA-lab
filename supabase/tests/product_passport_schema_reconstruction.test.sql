@@ -60,6 +60,7 @@ drop table if exists public.alerts, public.incidents, public.documents, public.q
 \ir ../migrations/20261203120000_align_quality_release_trigger_with_current_checks.sql
 \ir ../migrations/20261203130000_guard_published_passport_source_mutation.sql
 \ir ../migrations/20261203140000_refresh_passports_on_alert_publication.sql
+\ir ../migrations/20261203150000_protect_released_quality_check_ownership.sql
 
 
 do $$
@@ -123,6 +124,7 @@ declare
   category_id uuid;
   product_id uuid;
   lot_id uuid;
+  transfer_lot_id uuid;
   check_id uuid;
   v_passport_id uuid;
   v_version_no integer;
@@ -480,6 +482,19 @@ begin
   check_id := public.record_quality_check_with_audit(lot_id,'Identité','pass','Contre-contrôle conforme',maker_id);
   perform public.review_quality_check_with_audit(check_id,reviewer_id);
   perform public.release_lot_with_audit(lot_id,reviewer_id);
+
+  -- A quality record cannot be moved away from a released lot to evade its immutability guard.
+  transfer_lot_id := public.create_lot_with_audit(
+    product_id,'LOT-QUALITY-TRANSFER',current_date,current_date+365,1,'unité',null,maker_id
+  );
+  perform public.transition_lot_with_audit(transfer_lot_id,'in_production',null,maker_id);
+  perform public.transition_lot_with_audit(transfer_lot_id,'awaiting_checks',null,maker_id);
+  begin
+    update public.quality_checks set lot_id=transfer_lot_id where id=check_id;
+    raise exception 'Quality check was moved away from its released source lot';
+  exception when check_violation then
+    if sqlerrm <> 'quality_check_change_after_release' then raise; end if;
+  end;
 
   passport_id := public.create_passport_draft_with_audit(lot_id,repeat('d',64),maker_id);
   perform public.publish_passport_with_audit(passport_id,reviewer_id);
