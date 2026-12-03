@@ -3640,3 +3640,101 @@ mod experiment_origin_link_tests {
         assert_eq!(result, Err(DomainError::DuplicateExperimentOriginLink));
     }
 }
+
+
+#[cfg(test)]
+mod material_lot_tests {
+    use super::*;
+
+    fn setup() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-LOT").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-LOT").unwrap(), species_id: SpeciesId::parse("SP-LOT").unwrap(), designation: "PO-LOT".into() }],
+        ).unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![
+                Material { id: MaterialId::parse("MAT-LOT-A").unwrap(), name: "Agar medium".into(), category: MaterialCategory::CultureMedium },
+                Material { id: MaterialId::parse("MAT-LOT-B").unwrap(), name: "Grain substrate".into(), category: MaterialCategory::Substrate },
+            ],
+            vec![
+                CultureRecord { id: CultureId::parse("CUL-LOT-A").unwrap(), strain_id: StrainId::parse("ST-LOT").unwrap(), material_id: MaterialId::parse("MAT-LOT-A").unwrap(), parent_id: None, generation: 0 },
+                CultureRecord { id: CultureId::parse("CUL-LOT-B").unwrap(), strain_id: StrainId::parse("ST-LOT").unwrap(), material_id: MaterialId::parse("MAT-LOT-B").unwrap(), parent_id: None, generation: 0 },
+            ],
+        ).unwrap()
+    }
+
+    fn lot(id: &str, material: &str, code: &str, received: i64, expiry: Option<i64>, quantity: f64, unit: &str) -> MaterialLot {
+        MaterialLot::new(
+            MaterialLotId::parse(id).unwrap(),
+            MaterialId::parse(material).unwrap(),
+            code,
+            received,
+            expiry,
+            quantity,
+            unit,
+        ).unwrap()
+    }
+
+    #[test]
+    fn material_lots_preserve_supplier_batch_and_inventory_metadata() {
+        let cultures = setup();
+        let lots = MaterialLotRegister::new(vec![
+            lot("LOT-1", "MAT-LOT-A", "SUP-2026-001", 100, Some(500), 2.5, "kg"),
+        ], &cultures).unwrap();
+        let found = lots.lot(&MaterialLotId::parse("LOT-1").unwrap()).unwrap();
+        assert_eq!(found.lot_code(), "SUP-2026-001");
+        assert_eq!(found.quantity(), 2.5);
+        assert_eq!(found.unit_code(), "kg");
+        assert_eq!(found.expires_at(), Some(500));
+    }
+
+    #[test]
+    fn material_lots_reject_nonpositive_or_nonfinite_quantities() {
+        assert_eq!(MaterialLot::new(MaterialLotId::parse("L").unwrap(), MaterialId::parse("M").unwrap(), "B", 1, None, 0.0, "kg"), Err(DomainError::InvalidMaterialLotQuantity));
+        assert_eq!(MaterialLot::new(MaterialLotId::parse("L").unwrap(), MaterialId::parse("M").unwrap(), "B", 1, None, f64::INFINITY, "kg"), Err(DomainError::InvalidMaterialLotQuantity));
+    }
+
+    #[test]
+    fn material_lots_reject_blank_lot_codes_and_units() {
+        assert_eq!(MaterialLot::new(MaterialLotId::parse("L").unwrap(), MaterialId::parse("M").unwrap(), "  ", 1, None, 1.0, "kg"), Err(DomainError::InvalidMaterialLotCode));
+        assert_eq!(MaterialLot::new(MaterialLotId::parse("L").unwrap(), MaterialId::parse("M").unwrap(), "B", 1, None, 1.0, " "), Err(DomainError::InvalidMaterialLotUnit));
+    }
+
+    #[test]
+    fn material_lots_reject_expiry_before_receipt() {
+        assert_eq!(MaterialLot::new(MaterialLotId::parse("L").unwrap(), MaterialId::parse("M").unwrap(), "B", 10, Some(9), 1.0, "kg"), Err(DomainError::MaterialLotExpiryBeforeReceipt));
+    }
+
+    #[test]
+    fn material_lot_register_rejects_unknown_material_and_duplicate_ids() {
+        let cultures = setup();
+        let unknown = MaterialLotRegister::new(vec![lot("LOT-1", "MISSING", "B", 1, None, 1.0, "kg")], &cultures);
+        assert_eq!(unknown, Err(DomainError::MaterialNotFound));
+        let duplicate = MaterialLotRegister::new(vec![lot("LOT-1", "MAT-LOT-A", "A", 1, None, 1.0, "kg"), lot("LOT-1", "MAT-LOT-A", "B", 1, None, 1.0, "kg")], &cultures);
+        assert_eq!(duplicate, Err(DomainError::DuplicateMaterialLotId));
+    }
+
+    #[test]
+    fn culture_material_lot_links_require_the_same_material_definition() {
+        let cultures = setup();
+        let lots = MaterialLotRegister::new(vec![lot("LOT-A", "MAT-LOT-A", "A", 1, None, 1.0, "kg")], &cultures).unwrap();
+        let result = CultureMaterialLotLinkRegister::new(vec![
+            CultureMaterialLotLink::new(CultureId::parse("CUL-LOT-B").unwrap(), MaterialLotId::parse("LOT-A").unwrap()),
+        ], &cultures, &lots);
+        assert_eq!(result, Err(DomainError::CultureMaterialLotMismatch));
+    }
+
+    #[test]
+    fn culture_material_lot_links_reject_missing_references_and_duplicates() {
+        let cultures = setup();
+        let lots = MaterialLotRegister::new(vec![lot("LOT-A", "MAT-LOT-A", "A", 1, None, 1.0, "kg")], &cultures).unwrap();
+        let missing = CultureMaterialLotLinkRegister::new(vec![
+            CultureMaterialLotLink::new(CultureId::parse("MISSING").unwrap(), MaterialLotId::parse("LOT-A").unwrap()),
+        ], &cultures, &lots);
+        assert_eq!(missing, Err(DomainError::CultureNotFound));
+        let link = CultureMaterialLotLink::new(CultureId::parse("CUL-LOT-A").unwrap(), MaterialLotId::parse("LOT-A").unwrap());
+        let duplicate = CultureMaterialLotLinkRegister::new(vec![link.clone(), link], &cultures, &lots);
+        assert_eq!(duplicate, Err(DomainError::DuplicateCultureMaterialLotLink));
+    }
+}
