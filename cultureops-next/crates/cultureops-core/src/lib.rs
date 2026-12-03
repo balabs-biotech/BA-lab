@@ -3869,3 +3869,93 @@ mod material_lot_tests {
         assert_eq!(duplicate, Err(DomainError::DuplicateCultureMaterialLotLink));
     }
 }
+
+
+#[cfg(test)]
+mod stock_movement_tests {
+    use super::*;
+
+    fn setup() -> (MaterialLotRegister, CultureRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-STK").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-STK").unwrap(), species_id: SpeciesId::parse("SP-STK").unwrap(), designation: "PO-STK".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-STK").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("CUL-STK").unwrap(), strain_id: StrainId::parse("ST-STK").unwrap(), material_id: MaterialId::parse("MAT-STK").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let lots = MaterialLotRegister::new(vec![
+            MaterialLot::new(MaterialLotId::parse("LOT-STK").unwrap(), MaterialId::parse("MAT-STK").unwrap(), "SUP-1", 100, None, 10.0, "kg").unwrap(),
+        ], &cultures).unwrap();
+        (lots, cultures)
+    }
+
+    fn movement(id: &str, kind: StockMovementKind, delta: f64, at: i64) -> StockMovement {
+        StockMovement::new(StockMovementId::parse(id).unwrap(), MaterialLotId::parse("LOT-STK").unwrap(), kind, delta, at, None).unwrap()
+    }
+
+    #[test]
+    fn stock_ledger_derives_balance_from_receipt_and_movements() {
+        let (lots, _) = setup();
+        let ledger = StockLedger::new(vec![
+            movement("M1", StockMovementKind::Consumed, -2.0, 110),
+            movement("M2", StockMovementKind::Lost, -1.0, 120),
+            movement("M3", StockMovementKind::Adjustment, 0.5, 130),
+        ], &lots).unwrap();
+        let balance = ledger.balance(&MaterialLotId::parse("LOT-STK").unwrap(), &lots).unwrap();
+        assert!((balance - 7.5).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn stock_ledger_sorts_movements_chronologically_before_validating_balance() {
+        let (lots, _) = setup();
+        let ledger = StockLedger::new(vec![
+            movement("LATE", StockMovementKind::Consumed, -3.0, 120),
+            movement("EARLY", StockMovementKind::Consumed, -2.0, 110),
+        ], &lots).unwrap();
+        assert_eq!(ledger.movements_for_lot(&MaterialLotId::parse("LOT-STK").unwrap()).iter().map(|m| m.id().as_str()).collect::<Vec<_>>(), vec!["EARLY", "LATE"]);
+    }
+
+    #[test]
+    fn stock_ledger_rejects_negative_balance_at_any_point_in_time() {
+        let (lots, _) = setup();
+        let result = StockLedger::new(vec![movement("M1", StockMovementKind::Consumed, -11.0, 110)], &lots);
+        assert_eq!(result, Err(DomainError::StockBalanceWouldBecomeNegative));
+    }
+
+    #[test]
+    fn stock_ledger_rejects_movement_before_lot_receipt() {
+        let (lots, _) = setup();
+        let result = StockLedger::new(vec![movement("M1", StockMovementKind::Consumed, -1.0, 99)], &lots);
+        assert_eq!(result, Err(DomainError::StockMovementBeforeReceipt));
+    }
+
+    #[test]
+    fn stock_movement_validates_sign_reason_and_finite_delta() {
+        let lot = MaterialLotId::parse("LOT-STK").unwrap();
+        assert_eq!(StockMovement::new(StockMovementId::parse("A").unwrap(), lot.clone(), StockMovementKind::Consumed, 1.0, 110, None), Err(DomainError::InvalidStockMovementDelta));
+        assert_eq!(StockMovement::new(StockMovementId::parse("B").unwrap(), lot.clone(), StockMovementKind::Adjustment, 0.0, 110, Some("correction".into())), Err(DomainError::InvalidStockMovementDelta));
+        assert_eq!(StockMovement::new(StockMovementId::parse("C").unwrap(), lot.clone(), StockMovementKind::Adjustment, f64::NAN, 110, Some("correction".into())), Err(DomainError::InvalidStockMovementDelta));
+        assert_eq!(StockMovement::new(StockMovementId::parse("D").unwrap(), lot, StockMovementKind::Adjustment, 1.0, 110, Some(" ".into())), Err(DomainError::InvalidStockMovementReason));
+    }
+
+    #[test]
+    fn stock_ledger_rejects_unknown_lots_and_duplicate_movement_ids() {
+        let (lots, _) = setup();
+        let missing = StockLedger::new(vec![StockMovement::new(StockMovementId::parse("M").unwrap(), MaterialLotId::parse("MISSING").unwrap(), StockMovementKind::Consumed, -1.0, 110, None).unwrap()], &lots);
+        assert_eq!(missing, Err(DomainError::LinkedMaterialLotNotFound(MaterialLotId::parse("MISSING").unwrap())));
+        let duplicate = StockLedger::new(vec![movement("DUP", StockMovementKind::Consumed, -1.0, 110), movement("DUP", StockMovementKind::Lost, -1.0, 120)], &lots);
+        assert_eq!(duplicate, Err(DomainError::DuplicateStockMovementId));
+    }
+
+    #[test]
+    fn stock_ledger_returns_lot_movements_in_stable_time_order() {
+        let (lots, _) = setup();
+        let ledger = StockLedger::new(vec![
+            movement("A", StockMovementKind::Consumed, -1.0, 110),
+            movement("B", StockMovementKind::Lost, -1.0, 110),
+        ], &lots).unwrap();
+        assert_eq!(ledger.movements_for_lot(&MaterialLotId::parse("LOT-STK").unwrap()).iter().map(|m| m.id().as_str()).collect::<Vec<_>>(), vec!["A", "B"]);
+    }
+}
