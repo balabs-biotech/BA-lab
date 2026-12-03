@@ -450,3 +450,88 @@ pub trait LocalStorageUnitOfWork {
 
     fn begin_local(&self, scope: &LocalStorageScope) -> Result<Self::Transaction, Self::Error>;
 }
+
+
+#[cfg(test)]
+mod measurement_history_port_tests {
+    use super::*;
+    use crate::{CultureId, MeasurementId, MeasurementRecord, ObservationTarget};
+
+    fn target(id: &str) -> ObservationTarget {
+        ObservationTarget::Culture(CultureId::parse(id).unwrap())
+    }
+
+    fn measurement(id: &str, target: ObservationTarget, at: i64) -> MeasurementRecord {
+        MeasurementRecord::new(
+            MeasurementId::parse(id).unwrap(),
+            target,
+            "temperature",
+            24.5,
+            "Cel",
+            at,
+            None,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn measurement_snapshot_preserves_target_revision_and_chronological_input() {
+        let target = target("culture-measurement-1");
+        let snapshot = MeasurementHistorySnapshot::new(
+            target.clone(),
+            vec![
+                measurement("measurement-later", target.clone(), 200),
+                measurement("measurement-earlier", target.clone(), 100),
+            ],
+            7,
+        )
+        .unwrap();
+
+        assert_eq!(snapshot.target(), &target);
+        assert_eq!(snapshot.revision(), 7);
+        assert_eq!(snapshot.measurements().len(), 2);
+        assert_eq!(
+            snapshot.measurements()[0].measured_at(),
+            200,
+            "snapshot preserves append order; chronological views belong to domain queries"
+        );
+    }
+
+    #[test]
+    fn measurement_snapshot_rejects_duplicate_measurement_ids() {
+        let target = target("culture-measurement-2");
+        let result = MeasurementHistorySnapshot::new(
+            target.clone(),
+            vec![
+                measurement("measurement-duplicate", target.clone(), 100),
+                measurement("measurement-duplicate", target, 200),
+            ],
+            1,
+        );
+
+        assert_eq!(
+            result,
+            Err(MeasurementHistorySnapshotError::DuplicateMeasurementId)
+        );
+    }
+
+    #[test]
+    fn measurement_snapshot_rejects_records_for_another_target() {
+        let target = target("culture-measurement-3");
+        let result = MeasurementHistorySnapshot::new(
+            target.clone(),
+            vec![measurement(
+                "measurement-foreign-target",
+                target("culture-measurement-foreign"),
+                100,
+            )],
+            1,
+        );
+
+        assert_eq!(
+            result,
+            Err(MeasurementHistorySnapshotError::TargetMismatch)
+        );
+    }
+}
