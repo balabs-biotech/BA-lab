@@ -5,7 +5,8 @@
 
 use crate::{
     ApplicationContext, ProductionOperation, ProductionOperationError, ProductionOperationEvent,
-    ProductionOperationId, ProductionOperationRegister, StockAllocationEvent, StockConsumptionLink,
+    MeasurementId, MeasurementRecord, ObservationTarget, ProductionOperationId,
+    ProductionOperationRegister, StockAllocationEvent, StockConsumptionLink,
     StockFulfillmentLedger, StockMovement, StockReservationEvent,
 };
 
@@ -232,6 +233,85 @@ mod stock_fulfillment_port_tests {
 
         assert!(result.is_err());
     }
+}
+
+
+/// A validated revisioned measurement history for exactly one biological target.
+///
+/// The record order is append order, not timestamp order. Consumers can derive
+/// chronological views without changing the durable event sequence.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeasurementHistorySnapshot {
+    target: ObservationTarget,
+    measurements: Vec<MeasurementRecord>,
+    revision: u64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasurementHistorySnapshotError {
+    DuplicateMeasurementId,
+    TargetMismatch,
+}
+
+impl MeasurementHistorySnapshot {
+    pub fn new(
+        target: ObservationTarget,
+        measurements: Vec<MeasurementRecord>,
+        revision: u64,
+    ) -> Result<Self, MeasurementHistorySnapshotError> {
+        let mut ids = std::collections::HashSet::with_capacity(measurements.len());
+        for measurement in &measurements {
+            if !ids.insert(measurement.id().clone()) {
+                return Err(MeasurementHistorySnapshotError::DuplicateMeasurementId);
+            }
+            if measurement.target() != &target {
+                return Err(MeasurementHistorySnapshotError::TargetMismatch);
+            }
+        }
+        Ok(Self {
+            target,
+            measurements,
+            revision,
+        })
+    }
+
+    pub fn target(&self) -> &ObservationTarget {
+        &self.target
+    }
+
+    pub fn measurements(&self) -> &[MeasurementRecord] {
+        &self.measurements
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+}
+
+/// Persistence boundary for append-only measurements on one biological target.
+///
+/// Reads and writes must be scoped to the supplied verified application context;
+/// adapters must independently enforce authorization and tenant isolation.
+/// Appending is an atomic compare-and-append against the target history revision:
+/// stale revisions and duplicate measurement IDs must not mutate stored data.
+/// The adapter must preserve append order and must never silently replace a record.
+pub trait MeasurementHistoryPort<T: ApplicationTransaction> {
+    type Error;
+
+    fn load_for_target(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+        target: &ObservationTarget,
+    ) -> Result<Option<MeasurementHistorySnapshot>, Self::Error>;
+
+    fn append(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+        measurement: MeasurementRecord,
+        expected_revision: u64,
+    ) -> Result<u64, Self::Error>;
 }
 
 /// A validated view of the complete stock commitment ledger for one
@@ -518,9 +598,9 @@ mod measurement_history_port_tests {
 
     #[test]
     fn measurement_snapshot_rejects_records_for_another_target() {
-        let target = target("culture-measurement-3");
+        let selected_target = target("culture-measurement-3");
         let result = MeasurementHistorySnapshot::new(
-            target.clone(),
+            selected_target,
             vec![measurement(
                 "measurement-foreign-target",
                 target("culture-measurement-foreign"),
