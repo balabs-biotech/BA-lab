@@ -567,9 +567,15 @@ mod tests {
                 ProductionOutputId::parse("OUT-1").unwrap(),
                 StockMovementId::parse("MOVE-IN").unwrap(),
                 1.0,
-            ).unwrap()],
-            &operations, &lots, &allocations, &fulfillment, &stock,
-        ).unwrap();
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
 
         let losses = ProductionLossRegister::new(
             vec![ProductionLossRecord::new(
@@ -579,11 +585,21 @@ mod tests {
                 0.5,
                 135,
                 "Contamination during handling",
-            ).unwrap()],
-            &outputs, &operations, &allocations, &fulfillment, &lots, &stock,
-        ).unwrap();
+            )
+            .unwrap()],
+            &outputs,
+            &operations,
+            &allocations,
+            &fulfillment,
+            &lots,
+            &stock,
+        )
+        .unwrap();
 
-        assert_eq!(losses.total_loss_for_operation(&ProductionOperationId::parse("OP-1").unwrap()), 0.5);
+        assert_eq!(
+            losses.total_loss_for_operation(&ProductionOperationId::parse("OP-1").unwrap()),
+            0.5
+        );
         assert_eq!(losses.losses()[0].reason(), "Contamination during handling");
     }
 
@@ -601,9 +617,15 @@ mod tests {
                 ProductionOutputId::parse("OUT-1").unwrap(),
                 StockMovementId::parse("MOVE-IN").unwrap(),
                 1.5,
-            ).unwrap()],
-            &operations, &lots, &allocations, &fulfillment, &stock,
-        ).unwrap();
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
 
         let result = ProductionLossRegister::new(
             vec![ProductionLossRecord::new(
@@ -613,8 +635,14 @@ mod tests {
                 0.6,
                 135,
                 "Spillage",
-            ).unwrap()],
-            &outputs, &operations, &allocations, &fulfillment, &lots, &stock,
+            )
+            .unwrap()],
+            &outputs,
+            &operations,
+            &allocations,
+            &fulfillment,
+            &lots,
+            &stock,
         );
 
         assert_eq!(
