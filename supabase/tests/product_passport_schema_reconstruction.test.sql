@@ -533,7 +533,7 @@ begin
   exception when check_violation then
     if sqlerrm <> 'quality_check_change_after_release' then raise; end if;
   end;
-  if not exists(select 1 from public.quality_checks where id=transfer_check_id and lot_id=transfer_lot_id) then
+  if not exists(select 1 from public.quality_checks qc where qc.id=transfer_check_id and qc.lot_id=transfer_lot_id) then
     raise exception 'Rejected quality-check transfer changed the source record';
   end if;
 
