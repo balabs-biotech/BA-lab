@@ -63,6 +63,7 @@ string_id!(SpeciesId);
 string_id!(StrainId);
 
 string_id!(MaterialId);
+string_id!(MaterialLotId);
 string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
@@ -1268,6 +1269,118 @@ pub struct Culture {
 
 /// Domain failures are explicit and independent of any transport format.
 #[derive(Clone, Debug, Eq, PartialEq)]
+
+/// A received inventory lot for one catalogue material.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MaterialLot {
+    id: MaterialLotId,
+    material_id: MaterialId,
+    lot_code: String,
+    received_at: i64,
+    expires_at: Option<i64>,
+    quantity: f64,
+    unit_code: String,
+}
+
+impl MaterialLot {
+    pub fn new(
+        id: MaterialLotId,
+        material_id: MaterialId,
+        lot_code: impl Into<String>,
+        received_at: i64,
+        expires_at: Option<i64>,
+        quantity: f64,
+        unit_code: impl Into<String>,
+    ) -> Result<Self, DomainError> {
+        let lot_code = lot_code.into();
+        let unit_code = unit_code.into();
+        if lot_code.trim().is_empty() { return Err(DomainError::InvalidMaterialLotCode); }
+        if !quantity.is_finite() || quantity <= 0.0 { return Err(DomainError::InvalidMaterialLotQuantity); }
+        if unit_code.trim().is_empty() { return Err(DomainError::InvalidMaterialLotUnit); }
+        if expires_at.is_some_and(|expiry| expiry < received_at) {
+            return Err(DomainError::MaterialLotExpiryBeforeReceipt);
+        }
+        Ok(Self { id, material_id, lot_code, received_at, expires_at, quantity, unit_code })
+    }
+
+    pub fn id(&self) -> &MaterialLotId { &self.id }
+    pub fn material_id(&self) -> &MaterialId { &self.material_id }
+    pub fn lot_code(&self) -> &str { &self.lot_code }
+    pub fn received_at(&self) -> i64 { self.received_at }
+    pub fn expires_at(&self) -> Option<i64> { self.expires_at }
+    pub fn quantity(&self) -> f64 { self.quantity }
+    pub fn unit_code(&self) -> &str { &self.unit_code }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct MaterialLotRegister {
+    lots: Vec<MaterialLot>,
+    positions: HashMap<MaterialLotId, usize>,
+}
+
+impl MaterialLotRegister {
+    pub fn new(lots: Vec<MaterialLot>, materials: &CultureRegister) -> Result<Self, DomainError> {
+        let mut positions = HashMap::with_capacity(lots.len());
+        for (position, lot) in lots.iter().enumerate() {
+            materials.material(&lot.material_id)?;
+            if positions.insert(lot.id.clone(), position).is_some() {
+                return Err(DomainError::DuplicateMaterialLotId);
+            }
+        }
+        Ok(Self { lots, positions })
+    }
+
+    pub fn lots(&self) -> &[MaterialLot] { &self.lots }
+    pub fn lot(&self, id: &MaterialLotId) -> Result<&MaterialLot, DomainError> {
+        self.positions.get(id).map(|position| &self.lots[*position]).ok_or(DomainError::MaterialLotNotFound)
+    }
+}
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct CultureMaterialLotLink {
+    culture_id: CultureId,
+    lot_id: MaterialLotId,
+}
+
+impl CultureMaterialLotLink {
+    pub fn new(culture_id: CultureId, lot_id: MaterialLotId) -> Self { Self { culture_id, lot_id } }
+    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
+    pub fn lot_id(&self) -> &MaterialLotId { &self.lot_id }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CultureMaterialLotLinkRegister {
+    links: Vec<CultureMaterialLotLink>,
+}
+
+impl CultureMaterialLotLinkRegister {
+    pub fn new(
+        links: Vec<CultureMaterialLotLink>,
+        cultures: &CultureRegister,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) { return Err(DomainError::DuplicateCultureMaterialLotLink); }
+            let culture = cultures.culture(&link.culture_id)?;
+            let lot = lots.lot(&link.lot_id)
+                .map_err(|_| DomainError::LinkedMaterialLotNotFound(link.lot_id.clone()))?;
+            if culture.material_id != lot.material_id {
+                return Err(DomainError::CultureMaterialLotMismatch);
+            }
+        }
+        Ok(Self { links })
+    }
+
+    pub fn links(&self) -> &[CultureMaterialLotLink] { &self.links }
+    pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureMaterialLotLink> {
+        self.links.iter().filter(|link| &link.culture_id == culture_id).collect()
+    }
+    pub fn for_lot(&self, lot_id: &MaterialLotId) -> Vec<&CultureMaterialLotLink> {
+        self.links.iter().filter(|link| &link.lot_id == lot_id).collect()
+    }
+}
+
 pub enum DomainError {
     InvalidIdentifier,
     DuplicateCultureId,
@@ -1284,6 +1397,15 @@ pub enum DomainError {
     StrainNotFound,
     DuplicateMaterialId,
     InvalidMaterialName,
+    DuplicateMaterialLotId,
+    InvalidMaterialLotCode,
+    InvalidMaterialLotQuantity,
+    InvalidMaterialLotUnit,
+    MaterialLotExpiryBeforeReceipt,
+    MaterialLotNotFound,
+    LinkedMaterialLotNotFound(MaterialLotId),
+    CultureMaterialLotMismatch,
+    DuplicateCultureMaterialLotLink,
     MaterialNotFound,
     StrainNotFoundForCulture { culture: CultureId, strain: StrainId },
     MaterialNotFoundForCulture { culture: CultureId, material: MaterialId },
@@ -1384,6 +1506,15 @@ impl fmt::Display for DomainError {
             Self::StrainNotFound => write!(formatter, "strain was not found in this catalog"),
             Self::DuplicateMaterialId => write!(formatter, "material identifiers must be unique"),
             Self::InvalidMaterialName => write!(formatter, "material name must not be blank"),
+            Self::DuplicateMaterialLotId => write!(formatter, "material lot identifiers must be unique"),
+            Self::InvalidMaterialLotCode => write!(formatter, "material lot code must not be blank"),
+            Self::InvalidMaterialLotQuantity => write!(formatter, "material lot quantity must be finite and greater than zero"),
+            Self::InvalidMaterialLotUnit => write!(formatter, "material lot unit code must not be blank"),
+            Self::MaterialLotExpiryBeforeReceipt => write!(formatter, "material lot expiry cannot precede receipt"),
+            Self::MaterialLotNotFound => write!(formatter, "material lot was not found in this register"),
+            Self::LinkedMaterialLotNotFound(id) => write!(formatter, "material lot {id} referenced by culture link does not exist"),
+            Self::CultureMaterialLotMismatch => write!(formatter, "culture and material lot must reference the same material definition"),
+            Self::DuplicateCultureMaterialLotLink => write!(formatter, "culture-to-material-lot links must be unique"),
             Self::MaterialNotFound => write!(formatter, "material was not found in this register"),
             Self::StrainNotFoundForCulture { culture, strain } => write!(formatter, "strain {strain} referenced by culture {culture} does not exist"),
             Self::MaterialNotFoundForCulture { culture, material } => write!(formatter, "material {material} referenced by culture {culture} does not exist"),
