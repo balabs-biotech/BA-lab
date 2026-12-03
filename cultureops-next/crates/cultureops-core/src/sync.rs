@@ -410,4 +410,34 @@ mod tests {
             Err(SyncLifecycleError::AlreadyTerminal)
         );
     }
+
+    #[test]
+    fn retry_policy_uses_exponential_delay_and_caps_it() {
+        let policy = SyncRetryPolicy::new(5, 30).unwrap();
+        assert_eq!(policy.delay_seconds_for_attempt(1), Some(5));
+        assert_eq!(policy.delay_seconds_for_attempt(2), Some(10));
+        assert_eq!(policy.delay_seconds_for_attempt(3), Some(20));
+        assert_eq!(policy.delay_seconds_for_attempt(4), Some(30));
+        assert_eq!(policy.delay_seconds_for_attempt(5), Some(30));
+    }
+
+    #[test]
+    fn retry_policy_rejects_zero_attempt_and_invalid_bounds() {
+        assert_eq!(
+            SyncRetryPolicy::new(0, 30),
+            Err(SyncRetryPolicyError::ZeroBaseDelay)
+        );
+        assert_eq!(
+            SyncRetryPolicy::new(10, 5),
+            Err(SyncRetryPolicyError::MaximumBelowBase)
+        );
+        let policy = SyncRetryPolicy::new(5, 30).unwrap();
+        assert_eq!(policy.delay_seconds_for_attempt(0), None);
+    }
+
+    #[test]
+    fn retry_policy_caps_extreme_attempt_counts_without_overflow() {
+        let policy = SyncRetryPolicy::new(5, 300).unwrap();
+        assert_eq!(policy.delay_seconds_for_attempt(u32::MAX), Some(300));
+    }
 }
