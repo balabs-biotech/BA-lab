@@ -670,6 +670,10 @@ mod idempotent_apply_contract_tests {
         )
     }
 
+    fn scope() -> LocalStorageScope {
+        LocalStorageScope::from_context(&context("sync-user", "sync-org"))
+    }
+
     fn operation(user: &str, organization: &str, id: &str) -> SyncOperation<&'static str> {
         let scope = LocalStorageScope::from_context(&context(user, organization));
         SyncOperation::new(
