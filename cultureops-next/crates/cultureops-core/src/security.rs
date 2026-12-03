@@ -170,7 +170,6 @@ pub trait AuthorizationPort<T: ApplicationTransaction> {
     ) -> Result<AuthorizationDecision, Self::Error>;
 }
 
-
 /// Failure stages for one protected application operation.
 #[derive(Debug, Eq, PartialEq)]
 pub enum ProtectedExecutionError<TransactionError, AuthorizationError, OperationError> {
@@ -197,10 +196,7 @@ pub fn execute_authorized<U, A, F, R, OperationError>(
     permission: ApplicationPermission,
     target: AuthorizationTarget,
     operation: F,
-) -> Result<
-    R,
-    ProtectedExecutionError<U::Error, A::Error, OperationError>,
->
+) -> Result<R, ProtectedExecutionError<U::Error, A::Error, OperationError>>
 where
     U: crate::ApplicationUnitOfWork,
     A: AuthorizationPort<U::Transaction>,
@@ -292,7 +288,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod protected_execution_tests {
     use super::*;
@@ -326,10 +321,7 @@ mod protected_execution_tests {
         type Error = &'static str;
         type Transaction = FakeTransaction;
 
-        fn begin(
-            &self,
-            _context: &ApplicationContext,
-        ) -> Result<Self::Transaction, Self::Error> {
+        fn begin(&self, _context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
             Ok(FakeTransaction {
                 stats: Arc::clone(&self.stats),
             })
@@ -352,7 +344,11 @@ mod protected_execution_tests {
         }
     }
 
-    fn setup() -> (ApplicationContext, FakeUnitOfWork, Arc<Mutex<ExecutionStats>>) {
+    fn setup() -> (
+        ApplicationContext,
+        FakeUnitOfWork,
+        Arc<Mutex<ExecutionStats>>,
+    ) {
         let context = ApplicationContext::new(
             UserId::parse("guard-user").unwrap(),
             OrganizationId::parse("guard-org").unwrap(),
