@@ -4066,3 +4066,104 @@ mod stock_movement_tests {
         assert_eq!(ledger.movements_for_lot(&MaterialLotId::parse("LOT-STK").unwrap()).iter().map(|m| m.id().as_str()).collect::<Vec<_>>(), vec!["A", "B"]);
     }
 }
+
+
+#[cfg(test)]
+mod stock_reservation_tests {
+    use super::*;
+
+    fn setup() -> (MaterialLotRegister, CultureRegister, StockLedger) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-RES").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-RES").unwrap(), species_id: SpeciesId::parse("SP-RES").unwrap(), designation: "PO-RES".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-RES").unwrap(), name: "Grain".into(), category: MaterialCategory::Spawn }],
+            vec![CultureRecord { id: CultureId::parse("CUL-RES").unwrap(), strain_id: StrainId::parse("ST-RES").unwrap(), material_id: MaterialId::parse("MAT-RES").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let lots = MaterialLotRegister::new(vec![
+            MaterialLot::new(MaterialLotId::parse("LOT-RES").unwrap(), MaterialId::parse("MAT-RES").unwrap(), "SUP-RES", 100, None, 10.0, "kg").unwrap(),
+        ], &cultures).unwrap();
+        let stock = StockLedger::new(vec![
+            StockMovement::new(StockMovementId::parse("OUT-RES").unwrap(), MaterialLotId::parse("LOT-RES").unwrap(), StockMovementKind::Consumed, -2.0, 150, None).unwrap(),
+        ], &lots).unwrap();
+        (lots, cultures, stock)
+    }
+
+    fn reservation_event(id: &str, reservation: &str, kind: StockReservationEventKind, qty: f64, at: i64) -> StockReservationEvent {
+        StockReservationEvent::new(
+            StockReservationEventId::parse(id).unwrap(),
+            StockReservationId::parse(reservation).unwrap(),
+            MaterialLotId::parse("LOT-RES").unwrap(),
+            kind,
+            qty,
+            at,
+        ).unwrap()
+    }
+
+    #[test]
+    fn reservations_reduce_available_stock_without_changing_on_hand_balance() {
+        let (lots, _, stock) = setup();
+        let register = StockReservationRegister::new(vec![
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 3.0, 120),
+        ], &lots, &stock).unwrap();
+        let lot = MaterialLotId::parse("LOT-RES").unwrap();
+        assert!((register.reserved_quantity(&lot) - 3.0).abs() < f64::EPSILON);
+        assert!((register.available_quantity(&lot, &lots, &stock).unwrap() - 5.0).abs() < f64::EPSILON);
+        assert!((stock.balance(&lot, &lots).unwrap() - 8.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn reservations_can_be_released_and_then_reserved_again() {
+        let (lots, _, stock) = setup();
+        let register = StockReservationRegister::new(vec![
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 3.0, 110),
+            reservation_event("EV2", "RES1", StockReservationEventKind::Released, 0.0, 130),
+            reservation_event("EV3", "RES2", StockReservationEventKind::Reserved, 4.0, 140),
+        ], &lots, &stock).unwrap();
+        assert!((register.reserved_quantity(&MaterialLotId::parse("LOT-RES").unwrap()) - 4.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn reservation_rejects_overbooking_at_the_event_timestamp() {
+        let (lots, _, stock) = setup();
+        let result = StockReservationRegister::new(vec![
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 7.0, 120),
+        ], &lots, &stock);
+        assert_eq!(result, Err(DomainError::StockReservationExceedsAvailable));
+    }
+
+    #[test]
+    fn reservation_rejects_release_without_active_reservation() {
+        let (lots, _, stock) = setup();
+        let result = StockReservationRegister::new(vec![
+            reservation_event("EV1", "RES1", StockReservationEventKind::Released, 0.0, 120),
+        ], &lots, &stock);
+        assert_eq!(result, Err(DomainError::StockReservationNotActive));
+    }
+
+    #[test]
+    fn reservation_rejects_duplicate_events_and_invalid_quantities() {
+        let (lots, _, stock) = setup();
+        let duplicate = StockReservationRegister::new(vec![
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 1.0, 110),
+            reservation_event("EV1", "RES2", StockReservationEventKind::Reserved, 1.0, 120),
+        ], &lots, &stock);
+        assert_eq!(duplicate, Err(DomainError::DuplicateStockReservationEventId));
+        assert_eq!(StockReservationEvent::new(StockReservationEventId::parse("BAD").unwrap(), StockReservationId::parse("R").unwrap(), MaterialLotId::parse("LOT-RES").unwrap(), StockReservationEventKind::Reserved, 0.0, 110), Err(DomainError::InvalidStockReservationQuantity));
+    }
+
+    #[test]
+    fn reservation_rejects_unknown_lots_and_release_on_wrong_lot() {
+        let (lots, _, stock) = setup();
+        let unknown = StockReservationEvent::new(StockReservationEventId::parse("UNK").unwrap(), StockReservationId::parse("R").unwrap(), MaterialLotId::parse("MISSING").unwrap(), StockReservationEventKind::Reserved, 1.0, 110).unwrap();
+        assert_eq!(StockReservationRegister::new(vec![unknown], &lots, &stock), Err(DomainError::LinkedMaterialLotNotFound(MaterialLotId::parse("MISSING").unwrap())));
+        let wrong_lot = StockReservationEvent::new(StockReservationEventId::parse("WRONG").unwrap(), StockReservationId::parse("R").unwrap(), MaterialLotId::parse("OTHER").unwrap(), StockReservationEventKind::Released, 0.0, 120).unwrap();
+        let result = StockReservationRegister::new(vec![
+            reservation_event("EV1", "R", StockReservationEventKind::Reserved, 1.0, 110),
+            wrong_lot,
+        ], &lots, &stock);
+        assert_eq!(result, Err(DomainError::StockReservationLotMismatch));
+    }
+}
