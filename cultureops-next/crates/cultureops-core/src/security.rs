@@ -1,4 +1,170 @@
 //! Authorization contracts for protected application operations.
+//!
+//! This module describes the authorization boundary; it does not authenticate
+//! users or grant access by itself. Identity adapters must construct
+//! ApplicationContext only from verified identity, and infrastructure adapters
+//! must enforce membership, permissions and tenant isolation on every request.
+//! Supabase RLS remains a mandatory server-side enforcement layer.
+//!
+//! Callers must stop the operation on a denial or authorization error. An
+//! adapter must never translate an unavailable authorization service into
+//! Allowed. Authorization should be checked in the same transaction as the
+//! protected read/write whenever the backend supports it.
+
+use crate::{ApplicationContext, ApplicationTransaction};
+use std::fmt;
+
+/// Maximum length for an externally supplied protected-resource identifier.
+pub const MAX_AUTHORIZATION_IDENTIFIER_BYTES: usize = 128;
+
+/// Categories of resources whose access can be authorized.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProtectedResourceKind {
+    Culture,
+    Sample,
+    Observation,
+    Measurement,
+    Protocol,
+    Experiment,
+    Inventory,
+    ProductionOperation,
+    OrganizationSettings,
+}
+
+/// A resource reference paired with its domain category.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuthorizationTarget {
+    kind: ProtectedResourceKind,
+    identifier: String,
+}
+
+impl AuthorizationTarget {
+    /// Validates a resource identifier before it reaches an adapter or query.
+    pub fn new(
+        kind: ProtectedResourceKind,
+        identifier: impl Into<String>,
+    ) -> Result<Self, AuthorizationTargetError> {
+        let identifier = identifier.into();
+        if identifier.trim().is_empty() || identifier.chars().any(char::is_control) {
+            return Err(AuthorizationTargetError::InvalidIdentifier);
+        }
+        if identifier.len() > MAX_AUTHORIZATION_IDENTIFIER_BYTES {
+            return Err(AuthorizationTargetError::IdentifierTooLong);
+        }
+        Ok(Self { kind, identifier })
+    }
+
+    pub fn kind(&self) -> ProtectedResourceKind {
+        self.kind
+    }
+
+    pub fn identifier(&self) -> &str {
+        &self.identifier
+    }
+}
+
+/// Validation failures for a protected-resource identifier.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AuthorizationTargetError {
+    InvalidIdentifier,
+    IdentifierTooLong,
+}
+
+impl fmt::Display for AuthorizationTargetError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidIdentifier => formatter.write_str("invalid authorization target identifier"),
+            Self::IdentifierTooLong => formatter.write_str("authorization target identifier is too long"),
+        }
+    }
+}
+
+impl std::error::Error for AuthorizationTargetError {}
+
+/// Operations that require an explicit authorization decision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ApplicationPermission {
+    Read,
+    Create,
+    Update,
+    Delete,
+    Export,
+    ManageMembers,
+    ManageOrganization,
+}
+
+/// Reasons why an otherwise authenticated request is not authorized.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AuthorizationDenialReason {
+    NotMember,
+    PermissionMissing,
+    ResourceOutsideOrganization,
+    AccountDisabled,
+}
+
+/// Explicit authorization result. Only Allowed permits the caller to proceed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AuthorizationDecision {
+    Allowed,
+    Denied(AuthorizationDenialReason),
+}
+
+impl AuthorizationDecision {
+    pub fn is_allowed(self) -> bool {
+        matches!(self, Self::Allowed)
+    }
+}
+
+/// Complete authorization input, including the verified request context.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuthorizationRequest {
+    context: ApplicationContext,
+    permission: ApplicationPermission,
+    target: AuthorizationTarget,
+}
+
+impl AuthorizationRequest {
+    pub fn new(
+        context: ApplicationContext,
+        permission: ApplicationPermission,
+        target: AuthorizationTarget,
+    ) -> Self {
+        Self {
+            context,
+            permission,
+            target,
+        }
+    }
+
+    pub fn context(&self) -> &ApplicationContext {
+        &self.context
+    }
+
+    pub fn permission(&self) -> ApplicationPermission {
+        self.permission
+    }
+
+    pub fn target(&self) -> &AuthorizationTarget {
+        &self.target
+    }
+}
+
+/// Infrastructure authorization boundary for one protected operation.
+///
+/// Implementations must derive effective permissions from verified identity
+/// and server-side membership data, not from client-supplied role flags.
+/// Errors are not grants: callers must abort when this method returns Err.
+/// Supabase adapters must still rely on RLS as defense in depth; this port is
+/// not a replacement for database policies.
+pub trait AuthorizationPort<T: ApplicationTransaction> {
+    type Error;
+
+    fn authorize(
+        &self,
+        transaction: &mut T,
+        request: &AuthorizationRequest,
+    ) -> Result<AuthorizationDecision, Self::Error>;
+}
 
 #[cfg(test)]
 mod tests {
