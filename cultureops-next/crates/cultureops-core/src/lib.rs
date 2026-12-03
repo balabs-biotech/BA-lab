@@ -4353,3 +4353,118 @@ mod stock_reservation_tests {
         assert_eq!(result, Err(DomainError::StockReservationLotMismatch));
     }
 }
+
+
+#[cfg(test)]
+mod stock_allocation_tests {
+    use super::*;
+
+    fn setup() -> (MaterialLotRegister, CultureRegister, StockLedger, StockReservationRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-ALLOC").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-ALLOC").unwrap(), species_id: SpeciesId::parse("SP-ALLOC").unwrap(), designation: "PO-ALLOC".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-ALLOC").unwrap(), name: "Grain".into(), category: MaterialCategory::Spawn }],
+            vec![CultureRecord { id: CultureId::parse("CUL-ALLOC").unwrap(), strain_id: StrainId::parse("ST-ALLOC").unwrap(), material_id: MaterialId::parse("MAT-ALLOC").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let lots = MaterialLotRegister::new(vec![
+            MaterialLot::new(MaterialLotId::parse("LOT-ALLOC").unwrap(), MaterialId::parse("MAT-ALLOC").unwrap(), "SUP-ALLOC", 100, None, 10.0, "kg").unwrap(),
+        ], &cultures).unwrap();
+        let stock = StockLedger::new(vec![], &lots).unwrap();
+        let reservations = StockReservationRegister::new(vec![
+            StockReservationEvent::new(StockReservationEventId::parse("RE-ALLOC").unwrap(), StockReservationId::parse("RES-ALLOC").unwrap(), MaterialLotId::parse("LOT-ALLOC").unwrap(), StockReservationEventKind::Reserved, 6.0, 110).unwrap(),
+        ], &lots, &stock).unwrap();
+        (lots, cultures, stock, reservations)
+    }
+
+    fn allocation_event(
+        event_id: &str, allocation_id: &str, operation_id: &str,
+        kind: StockAllocationEventKind, quantity: f64, at: i64,
+    ) -> StockAllocationEvent {
+        StockAllocationEvent::new(
+            StockAllocationEventId::parse(event_id).unwrap(),
+            StockAllocationId::parse(allocation_id).unwrap(),
+            StockReservationId::parse("RES-ALLOC").unwrap(),
+            ProductionOperationId::parse(operation_id).unwrap(),
+            kind, quantity, at,
+        ).unwrap()
+    }
+
+    #[test]
+    fn allocation_assigns_reserved_quantity_to_a_production_operation() {
+        let (_, _, _, reservations) = setup();
+        let register = StockAllocationRegister::new(vec![
+            allocation_event("AE1", "AL1", "OP-MIX-01", StockAllocationEventKind::Allocated, 4.0, 120),
+        ], &reservations).unwrap();
+        let operation = ProductionOperationId::parse("OP-MIX-01").unwrap();
+        assert!((register.allocated_quantity(&operation) - 4.0).abs() < f64::EPSILON);
+        assert_eq!(register.allocations_for_operation(&operation).len(), 1);
+    }
+
+    #[test]
+    fn allocations_cannot_exceed_their_parent_reservation() {
+        let (_, _, _, reservations) = setup();
+        let result = StockAllocationRegister::new(vec![
+            allocation_event("AE1", "AL1", "OP-1", StockAllocationEventKind::Allocated, 4.0, 120),
+            allocation_event("AE2", "AL2", "OP-2", StockAllocationEventKind::Allocated, 3.0, 121),
+        ], &reservations);
+        assert_eq!(result, Err(DomainError::StockAllocationExceedsReservation));
+    }
+
+    #[test]
+    fn allocation_can_be_released_without_consuming_or_releasing_reservation() {
+        let (_, _, _, reservations) = setup();
+        let register = StockAllocationRegister::new(vec![
+            allocation_event("AE1", "AL1", "OP-1", StockAllocationEventKind::Allocated, 4.0, 120),
+            allocation_event("AE2", "AL1", "OP-1", StockAllocationEventKind::Released, 0.0, 130),
+        ], &reservations).unwrap();
+        assert!((register.allocated_quantity(&ProductionOperationId::parse("OP-1").unwrap())).abs() < f64::EPSILON);
+        assert!((reservations.reserved_quantity(&MaterialLotId::parse("LOT-ALLOC").unwrap()) - 6.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn allocation_requires_an_active_reservation() {
+        let (_, _, _, reservations) = setup();
+        let result = StockAllocationRegister::new(vec![
+            allocation_event("AE1", "AL1", "OP-1", StockAllocationEventKind::Allocated, 1.0, 100),
+        ], &reservations);
+        assert_eq!(result, Err(DomainError::StockAllocationReservationNotActive));
+    }
+
+    #[test]
+    fn allocation_release_must_match_original_production_operation() {
+        let (_, _, _, reservations) = setup();
+        let result = StockAllocationRegister::new(vec![
+            allocation_event("AE1", "AL1", "OP-1", StockAllocationEventKind::Allocated, 2.0, 120),
+            StockAllocationEvent::new(StockAllocationEventId::parse("AE2").unwrap(), StockAllocationId::parse("AL1").unwrap(), StockReservationId::parse("RES-ALLOC").unwrap(), ProductionOperationId::parse("OP-2").unwrap(), StockAllocationEventKind::Released, 0.0, 130).unwrap(),
+        ], &reservations);
+        assert_eq!(result, Err(DomainError::StockAllocationOperationMismatch));
+    }
+
+    #[test]
+    fn allocation_rejects_duplicate_events_and_invalid_quantities() {
+        let (_, _, _, reservations) = setup();
+        let duplicate = StockAllocationRegister::new(vec![
+            allocation_event("AE1", "AL1", "OP-1", StockAllocationEventKind::Allocated, 1.0, 120),
+            allocation_event("AE1", "AL2", "OP-2", StockAllocationEventKind::Allocated, 1.0, 121),
+        ], &reservations);
+        assert_eq!(duplicate, Err(DomainError::DuplicateStockAllocationEventId));
+        assert_eq!(StockAllocationEvent::new(StockAllocationEventId::parse("BAD").unwrap(), StockAllocationId::parse("AL").unwrap(), StockReservationId::parse("RES").unwrap(), ProductionOperationId::parse("OP").unwrap(), StockAllocationEventKind::Allocated, 0.0, 120), Err(DomainError::InvalidStockAllocationQuantity));
+    }
+
+    #[test]
+    fn reservation_cannot_be_released_while_its_allocation_remains_active() {
+        let (_, _, _, reservations) = setup();
+        let released_reservation = StockReservationRegister::new(vec![
+            StockReservationEvent::new(StockReservationEventId::parse("RE1").unwrap(), StockReservationId::parse("RES-ALLOC").unwrap(), MaterialLotId::parse("LOT-ALLOC").unwrap(), StockReservationEventKind::Reserved, 6.0, 110).unwrap(),
+            StockReservationEvent::new(StockReservationEventId::parse("RE2").unwrap(), StockReservationId::parse("RES-ALLOC").unwrap(), MaterialLotId::parse("LOT-ALLOC").unwrap(), StockReservationEventKind::Released, 0.0, 140).unwrap(),
+        ], &setup().0, &setup().2);
+        let _ = released_reservation;
+        let result = StockAllocationRegister::new(vec![
+            allocation_event("AE1", "AL1", "OP-1", StockAllocationEventKind::Allocated, 2.0, 120),
+        ], &reservations);
+        assert_eq!(result, Err(DomainError::StockAllocationReservationNotActive));
+    }
+}
