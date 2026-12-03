@@ -67,6 +67,9 @@ string_id!(MaterialLotId);
 string_id!(StockMovementId);
 string_id!(StockReservationId);
 string_id!(StockReservationEventId);
+string_id!(StockAllocationId);
+string_id!(StockAllocationEventId);
+string_id!(ProductionOperationId);
 string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
@@ -1630,6 +1633,171 @@ impl StockReservationRegister {
     pub fn is_active(&self, reservation_id: &StockReservationId) -> bool {
         self.active.contains_key(reservation_id)
     }
+
+    pub fn active_reservation_at(
+        &self,
+        reservation_id: &StockReservationId,
+        at: i64,
+    ) -> Option<(MaterialLotId, f64)> {
+        let mut active = None;
+        for event in self.events.iter().filter(|event| {
+            &event.reservation_id == reservation_id && event.occurred_at <= at
+        }) {
+            match event.kind {
+                StockReservationEventKind::Reserved => {
+                    active = Some((event.lot_id.clone(), event.quantity()));
+                }
+                StockReservationEventKind::Released => active = None,
+            }
+        }
+        active
+    }
+}
+
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockAllocationEventKind {
+    Allocated,
+    Released,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockAllocationEvent {
+    id: StockAllocationEventId,
+    allocation_id: StockAllocationId,
+    reservation_id: StockReservationId,
+    operation_id: ProductionOperationId,
+    kind: StockAllocationEventKind,
+    quantity: f64,
+    occurred_at: i64,
+}
+
+impl StockAllocationEvent {
+    pub fn new(
+        id: StockAllocationEventId,
+        allocation_id: StockAllocationId,
+        reservation_id: StockReservationId,
+        operation_id: ProductionOperationId,
+        kind: StockAllocationEventKind,
+        quantity: f64,
+        occurred_at: i64,
+    ) -> Result<Self, DomainError> {
+        if !quantity.is_finite()
+            || (kind == StockAllocationEventKind::Allocated && quantity <= 0.0)
+            || (kind == StockAllocationEventKind::Released && quantity != 0.0) {
+            return Err(DomainError::InvalidStockAllocationQuantity);
+        }
+        Ok(Self { id, allocation_id, reservation_id, operation_id, kind, quantity, occurred_at })
+    }
+
+    pub fn id(&self) -> &StockAllocationEventId { &self.id }
+    pub fn allocation_id(&self) -> &StockAllocationId { &self.allocation_id }
+    pub fn reservation_id(&self) -> &StockReservationId { &self.reservation_id }
+    pub fn operation_id(&self) -> &ProductionOperationId { &self.operation_id }
+    pub fn kind(&self) -> StockAllocationEventKind { self.kind }
+    pub fn quantity(&self) -> f64 { self.quantity }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockAllocationRegister {
+    events: Vec<StockAllocationEvent>,
+    active: HashMap<StockAllocationId, (StockReservationId, ProductionOperationId, f64)>,
+}
+
+impl StockAllocationRegister {
+    pub fn new(
+        mut events: Vec<StockAllocationEvent>,
+        reservations: &StockReservationRegister,
+    ) -> Result<Self, DomainError> {
+        let mut event_ids = HashSet::with_capacity(events.len());
+        let mut seen_allocations = HashSet::new();
+        let mut active: HashMap<StockAllocationId, (StockReservationId, ProductionOperationId, f64)> = HashMap::new();
+        events.sort_by_key(|event| event.occurred_at);
+        for event in &events {
+            if !event_ids.insert(event.id.clone()) {
+                return Err(DomainError::DuplicateStockAllocationEventId);
+            }
+            match event.kind {
+                StockAllocationEventKind::Allocated => {
+                    let Some((_, reserved_quantity)) = reservations.active_reservation_at(&event.reservation_id, event.occurred_at) else {
+                        return Err(DomainError::StockAllocationReservationNotActive);
+                    };
+                    if !seen_allocations.insert(event.allocation_id.clone()) {
+                        return Err(DomainError::DuplicateStockAllocationId);
+                    }
+                    let already_allocated: f64 = active.values()
+                        .filter(|(reservation_id, _, _)| reservation_id == &event.reservation_id)
+                        .map(|(_, _, quantity)| *quantity).sum();
+                    if already_allocated + event.quantity > reserved_quantity + f64::EPSILON {
+                        return Err(DomainError::StockAllocationExceedsReservation);
+                    }
+                    active.insert(event.allocation_id.clone(), (
+                        event.reservation_id.clone(),
+                        event.operation_id.clone(),
+                        event.quantity,
+                    ));
+                }
+                StockAllocationEventKind::Released => {
+                    let Some((reservation_id, operation_id, _)) = active.remove(&event.allocation_id) else {
+                        return Err(DomainError::StockAllocationReservationNotActive);
+                    };
+                    if reservation_id != event.reservation_id || operation_id != event.operation_id {
+                        return Err(DomainError::StockAllocationOperationMismatch);
+                    }
+                }
+            }
+        }
+
+        // Allocations must not outlive the reservation that backs them.
+        let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
+        checkpoints.extend(reservations.events().iter().map(|event| event.occurred_at));
+        checkpoints.sort_unstable();
+        checkpoints.dedup();
+        for checkpoint in checkpoints {
+            let mut active_at_checkpoint: HashMap<StockAllocationId, (StockReservationId, ProductionOperationId, f64)> = HashMap::new();
+            for event in events.iter().filter(|event| event.occurred_at <= checkpoint) {
+                match event.kind {
+                    StockAllocationEventKind::Allocated => {
+                        active_at_checkpoint.insert(event.allocation_id.clone(), (
+                            event.reservation_id.clone(),
+                            event.operation_id.clone(),
+                            event.quantity,
+                        ));
+                    }
+                    StockAllocationEventKind::Released => { active_at_checkpoint.remove(&event.allocation_id); }
+                }
+            }
+            for (reservation_id, _, _) in active_at_checkpoint.values() {
+                if reservations.active_reservation_at(reservation_id, checkpoint).is_none() {
+                    return Err(DomainError::StockAllocationReservationNotActive);
+                }
+            }
+        }
+        Ok(Self { events, active })
+    }
+
+    pub fn events(&self) -> &[StockAllocationEvent] { &self.events }
+
+    pub fn allocated_quantity(&self, operation_id: &ProductionOperationId) -> f64 {
+        self.active.values()
+            .filter(|(_, active_operation, _)| active_operation == operation_id)
+            .map(|(_, _, quantity)| *quantity).sum()
+    }
+
+    pub fn allocations_for_operation(&self, operation_id: &ProductionOperationId) -> Vec<&StockAllocationEvent> {
+        self.events.iter().filter(|event| {
+            event.kind == StockAllocationEventKind::Allocated
+                && &event.operation_id == operation_id
+                && self.active.contains_key(&event.allocation_id)
+        }).collect()
+    }
+
+    pub fn allocated_from_reservation(&self, reservation_id: &StockReservationId) -> f64 {
+        self.active.values()
+            .filter(|(active_reservation, _, _)| active_reservation == reservation_id)
+            .map(|(_, _, quantity)| *quantity).sum()
+    }
 }
 
 pub enum DomainError {
@@ -1668,6 +1836,12 @@ pub enum DomainError {
     StockReservationNotActive,
     StockReservationLotMismatch,
     StockReservationExceedsAvailable,
+    InvalidStockAllocationQuantity,
+    DuplicateStockAllocationEventId,
+    DuplicateStockAllocationId,
+    StockAllocationReservationNotActive,
+    StockAllocationOperationMismatch,
+    StockAllocationExceedsReservation,
     MaterialNotFound,
     StrainNotFoundForCulture { culture: CultureId, strain: StrainId },
     MaterialNotFoundForCulture { culture: CultureId, material: MaterialId },
@@ -1788,6 +1962,12 @@ impl fmt::Display for DomainError {
             Self::StockReservationNotActive => write!(formatter, "cannot release a reservation that is not active"),
             Self::StockReservationLotMismatch => write!(formatter, "reservation release must reference the original lot"),
             Self::StockReservationExceedsAvailable => write!(formatter, "reservation would exceed available stock"),
+            Self::InvalidStockAllocationQuantity => write!(formatter, "allocation quantity must be positive for allocation events and zero for release events"),
+            Self::DuplicateStockAllocationEventId => write!(formatter, "stock allocation event identifiers must be unique"),
+            Self::DuplicateStockAllocationId => write!(formatter, "stock allocation identifiers may only be opened once"),
+            Self::StockAllocationReservationNotActive => write!(formatter, "stock allocation requires an active reservation"),
+            Self::StockAllocationOperationMismatch => write!(formatter, "allocation release must reference the original production operation and reservation"),
+            Self::StockAllocationExceedsReservation => write!(formatter, "active allocations cannot exceed the parent reservation quantity"),
             Self::MaterialNotFound => write!(formatter, "material was not found in this register"),
             Self::StrainNotFoundForCulture { culture, strain } => write!(formatter, "strain {strain} referenced by culture {culture} does not exist"),
             Self::MaterialNotFoundForCulture { culture, material } => write!(formatter, "material {material} referenced by culture {culture} does not exist"),
