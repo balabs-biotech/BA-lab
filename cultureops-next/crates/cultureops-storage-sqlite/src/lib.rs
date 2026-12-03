@@ -409,30 +409,22 @@ impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
         let expected = i64::try_from(expected_revision)
             .map_err(|_| SqliteStorageError::RevisionExhausted)?;
 
-        transaction.connection.execute(
-            "INSERT OR IGNORE INTO measurement_histories
-                (user_id, organization_id, target_type, target_id, revision)
-             VALUES (?1, ?2, ?3, ?4, 0)",
-            params![
-                transaction.user_id,
-                transaction.organization_id,
-                target_type,
-                target_id
-            ],
-        )?;
-
-        let actual: i64 = transaction.connection.query_row(
-            "SELECT revision FROM measurement_histories
-             WHERE user_id = ?1 AND organization_id = ?2
-               AND target_type = ?3 AND target_id = ?4",
-            params![
-                transaction.user_id,
-                transaction.organization_id,
-                target_type,
-                target_id
-            ],
-            |row| row.get(0),
-        )?;
+        let current: Option<i64> = transaction
+            .connection
+            .query_row(
+                "SELECT revision FROM measurement_histories
+                 WHERE user_id = ?1 AND organization_id = ?2
+                   AND target_type = ?3 AND target_id = ?4",
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    target_type,
+                    target_id
+                ],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let actual = current.unwrap_or(0);
         let actual_revision = u64::try_from(actual)
             .map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
         if actual != expected {
@@ -462,6 +454,20 @@ impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
         )?;
         if duplicate {
             return Err(SqliteStorageError::DuplicateMeasurementId);
+        }
+
+        if current.is_none() {
+            transaction.connection.execute(
+                "INSERT INTO measurement_histories
+                    (user_id, organization_id, target_type, target_id, revision)
+                 VALUES (?1, ?2, ?3, ?4, 0)",
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    target_type,
+                    target_id
+                ],
+            )?;
         }
 
         transaction.connection.execute(
@@ -642,7 +648,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_new_database_applies_schema_version_one() {
+    fn opening_a_new_database_applies_schema_version_two() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
@@ -651,7 +657,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 1);
+        assert_eq!(version, 2);
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -671,7 +677,7 @@ mod tests {
             result,
             Err(super::SqliteStorageError::UnsupportedSchemaVersion {
                 found: 999,
-                supported: 1
+                supported: 2
             })
         ));
 
