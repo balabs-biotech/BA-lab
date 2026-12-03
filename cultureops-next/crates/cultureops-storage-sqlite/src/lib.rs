@@ -13,6 +13,7 @@ use std::time::Duration;
 #[derive(Debug)]
 pub enum SqliteStorageError {
     Sqlite(rusqlite::Error),
+    UnsupportedSchemaVersion { found: i64, supported: i64 },
     InvalidRecordType,
     InvalidRecordId,
 }
@@ -21,6 +22,10 @@ impl std::fmt::Display for SqliteStorageError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Sqlite(error) => write!(formatter, "SQLite storage error: {error}"),
+            Self::UnsupportedSchemaVersion { found, supported } => write!(
+                formatter,
+                "database schema version {found} is newer than supported version {supported}"
+            ),
             Self::InvalidRecordType => formatter.write_str("record type must not be blank"),
             Self::InvalidRecordId => formatter.write_str("record ID must not be blank"),
         }
@@ -43,34 +48,53 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
+const CURRENT_SCHEMA_VERSION: i64 = 1;
+
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
         let path = path.as_ref().to_path_buf();
-        let connection = Connection::open(&path)?;
+        let mut connection = Connection::open(&path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
         connection.pragma_update(None, "journal_mode", "WAL")?;
-        connection.execute_batch(
-            "
-            CREATE TABLE IF NOT EXISTS local_storage_metadata (
-                key TEXT PRIMARY KEY NOT NULL,
-                value TEXT NOT NULL
-            ) WITHOUT ROWID;
 
-            CREATE TABLE IF NOT EXISTS local_records (
-                user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
-                organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
-                record_type TEXT NOT NULL CHECK(length(trim(record_type)) > 0),
-                record_id TEXT NOT NULL CHECK(length(trim(record_id)) > 0),
-                payload TEXT NOT NULL,
-                PRIMARY KEY (user_id, organization_id, record_type, record_id)
-            ) WITHOUT ROWID;
+        let schema_version: i64 =
+            connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if schema_version > CURRENT_SCHEMA_VERSION {
+            return Err(SqliteStorageError::UnsupportedSchemaVersion {
+                found: schema_version,
+                supported: CURRENT_SCHEMA_VERSION,
+            });
+        }
 
-            INSERT INTO local_storage_metadata (key, value)
-            VALUES ('schema_version', '1')
-            ON CONFLICT(key) DO NOTHING;
-            ",
-        )?;
+        if schema_version < 1 {
+            let migration =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            migration.execute_batch(
+                "
+                CREATE TABLE IF NOT EXISTS local_storage_metadata (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value TEXT NOT NULL
+                ) WITHOUT ROWID;
+
+                CREATE TABLE IF NOT EXISTS local_records (
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    record_type TEXT NOT NULL CHECK(length(trim(record_type)) > 0),
+                    record_id TEXT NOT NULL CHECK(length(trim(record_id)) > 0),
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY (user_id, organization_id, record_type, record_id)
+                ) WITHOUT ROWID;
+
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '1')
+                ON CONFLICT(key) DO NOTHING;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+            migration.commit()?;
+        }
+
         Ok(Self { path })
     }
 
