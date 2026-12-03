@@ -7,6 +7,9 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+mod production;
+pub use production::*;
+
 mod stock_fulfillment;
 pub use stock_fulfillment::*;
 
@@ -73,6 +76,7 @@ string_id!(StockReservationEventId);
 string_id!(StockAllocationId);
 string_id!(StockAllocationEventId);
 string_id!(ProductionOperationId);
+string_id!(ProductionOperationEventId);
 string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
