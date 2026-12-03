@@ -577,6 +577,46 @@ mod measurement_history_port_tests {
     }
 
     #[test]
+    fn measurement_snapshot_returns_stable_chronological_view_without_reordering_history() {
+        let target = target("culture-measurement-chronology");
+        let snapshot = MeasurementHistorySnapshot::new(
+            target.clone(),
+            vec![
+                measurement("measurement-later", target.clone(), 200),
+                measurement("measurement-first-at-time", target.clone(), 100),
+                measurement("measurement-second-at-time", target, 100),
+            ],
+            3,
+        )
+        .unwrap();
+
+        assert_eq!(
+            snapshot
+                .chronological_measurements()
+                .iter()
+                .map(|record| record.id().as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "measurement-first-at-time",
+                "measurement-second-at-time",
+                "measurement-later"
+            ]
+        );
+        assert_eq!(
+            snapshot
+                .measurements()
+                .iter()
+                .map(|record| record.id().as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "measurement-later",
+                "measurement-first-at-time",
+                "measurement-second-at-time"
+            ]
+        );
+    }
+
+    #[test]
     fn measurement_snapshot_rejects_duplicate_measurement_ids() {
         let target = target("culture-measurement-2");
         let result = MeasurementHistorySnapshot::new(
