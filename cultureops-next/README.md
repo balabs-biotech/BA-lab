@@ -53,7 +53,7 @@ Protocol execution is recorded per experimental unit and protocol step with a fi
 
 The experiment-evidence provenance slice links qualitative observations and numeric measurements to a specific experimental unit. Link validation requires the referenced experiment and unit to exist, checks that the evidence record targets the exact same culture or sample as the unit, rejects duplicate links, and provides reverse lookups by unit and experiment. This lets a result be traced from its experimental unit to the underlying evidence without copying or rewriting scientific records.
 
-The current unit suite contains 102 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation and experiment invariants. Test execution is delegated to the branch's GitHub Actions workflow; authored tests are not considered passing until the workflow reports success.
+The current unit suite contains 104 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation and experiment invariants. Test execution is delegated to the branch's GitHub Actions workflow; authored tests are not considered passing until the workflow reports success.
 
 ## Initial domain slice
 
