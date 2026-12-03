@@ -211,6 +211,52 @@ impl SyncOperationLifecycle {
     }
 }
 
+/// Configuration error for bounded exponential retry delays.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncRetryPolicyError {
+    ZeroBaseDelay,
+    MaximumBelowBase,
+}
+
+/// Deterministic exponential backoff for transient synchronization failures.
+///
+/// The returned delay is a minimum scheduling delay. Runtime adapters may add
+/// bounded random jitter to avoid synchronized retry bursts across devices.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SyncRetryPolicy {
+    base_delay_seconds: u64,
+    maximum_delay_seconds: u64,
+}
+
+impl SyncRetryPolicy {
+    pub fn new(
+        base_delay_seconds: u64,
+        maximum_delay_seconds: u64,
+    ) -> Result<Self, SyncRetryPolicyError> {
+        if base_delay_seconds == 0 {
+            return Err(SyncRetryPolicyError::ZeroBaseDelay);
+        }
+        if maximum_delay_seconds < base_delay_seconds {
+            return Err(SyncRetryPolicyError::MaximumBelowBase);
+        }
+        Ok(Self {
+            base_delay_seconds,
+            maximum_delay_seconds,
+        })
+    }
+
+    /// Returns the delay for a one-based attempt number; attempt zero is invalid.
+    pub fn delay_seconds_for_attempt(&self, attempt: u32) -> Option<u64> {
+        let exponent = attempt.checked_sub(1)?;
+        let multiplier = 1_u64.checked_shl(exponent).unwrap_or(u64::MAX);
+        Some(
+            self.base_delay_seconds
+                .saturating_mul(multiplier)
+                .min(self.maximum_delay_seconds),
+        )
+    }
+}
+
 /// Durable local outbox contract for offline-first synchronization.
 ///
 /// Adapter requirements:
