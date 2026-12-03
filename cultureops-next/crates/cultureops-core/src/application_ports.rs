@@ -4,7 +4,7 @@
 //! when a transaction begins and commits, but does not know how data is stored.
 
 use crate::{
-    ApplicationContext, MeasurementId, MeasurementRecord, ObservationTarget, ProductionOperation,
+    ApplicationContext, MeasurementRecord, ObservationTarget, ProductionOperation,
     ProductionOperationError, ProductionOperationEvent, ProductionOperationId,
     ProductionOperationRegister, StockAllocationEvent, StockConsumptionLink,
     StockFulfillmentLedger, StockMovement, StockReservationEvent,
