@@ -93,3 +93,72 @@ mod tests {
         assert_eq!(*unit_of_work.committed.lock().unwrap(), 1);
     }
 }
+
+
+#[cfg(test)]
+mod production_history_port_tests {
+    use super::*;
+    use crate::{
+        ProductionOperation, ProductionOperationEvent, ProductionOperationEventId,
+        ProductionOperationId, ProductionOperationStatus,
+    };
+
+    #[test]
+    fn production_history_snapshot_exposes_a_validated_revision() {
+        let operation = ProductionOperation::new(
+            ProductionOperationId::parse("operation-port-1").unwrap(),
+            "Batch de gélose",
+            10,
+            Some(20),
+            Some(30),
+        )
+        .unwrap();
+        let started = ProductionOperationEvent::new(
+            ProductionOperationEventId::parse("event-port-1").unwrap(),
+            ProductionOperationId::parse("operation-port-1").unwrap(),
+            ProductionOperationStatus::Running,
+            20,
+            None,
+            None,
+        )
+        .unwrap();
+
+        let snapshot =
+            ProductionOperationHistorySnapshot::new(operation, vec![started], 1).unwrap();
+
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.events().len(), 1);
+        assert_eq!(
+            snapshot.operation().id().as_str(),
+            "operation-port-1"
+        );
+    }
+
+    #[test]
+    fn production_history_snapshot_rejects_events_for_another_operation() {
+        let operation = ProductionOperation::new(
+            ProductionOperationId::parse("operation-port-2").unwrap(),
+            "Batch de gélose",
+            10,
+            None,
+            None,
+        )
+        .unwrap();
+        let foreign_event = ProductionOperationEvent::new(
+            ProductionOperationEventId::parse("event-port-2").unwrap(),
+            ProductionOperationId::parse("different-operation").unwrap(),
+            ProductionOperationStatus::Running,
+            20,
+            None,
+            None,
+        )
+        .unwrap();
+
+        assert!(ProductionOperationHistorySnapshot::new(
+            operation,
+            vec![foreign_event],
+            1
+        )
+        .is_err());
+    }
+}
