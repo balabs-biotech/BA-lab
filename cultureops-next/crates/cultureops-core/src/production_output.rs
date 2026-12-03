@@ -298,7 +298,7 @@ impl ProductionYield {
         let mut output_quantity = 0.0;
         let mut loss_quantity = 0.0;
 
-        let mut add_quantity = |unit: &str, quantity: f64| {
+        let mut add_quantity = |unit: &str| {
             match unit_code.as_deref() {
                 Some(expected) if expected != unit => {
                     Err(ProductionOutputError::IncompatibleProductionYieldUnits)
@@ -336,7 +336,7 @@ impl ProductionYield {
             let lot = lots.lot(movement.lot_id()).map_err(|_| {
                 ProductionOutputError::OutputLotNotFound(movement.lot_id().clone())
             })?;
-            add_quantity(lot.unit_code(), -movement.quantity_delta())?;
+            add_quantity(lot.unit_code())?;
             input_quantity += -movement.quantity_delta();
         }
 
@@ -352,7 +352,7 @@ impl ProductionYield {
             let lot = lots.lot(output.lot_id()).map_err(|_| {
                 ProductionOutputError::OutputLotNotFound(output.lot_id().clone())
             })?;
-            add_quantity(lot.unit_code(), lot.quantity())?;
+            add_quantity(lot.unit_code())?;
             output_quantity += lot.quantity();
         }
 
@@ -371,13 +371,13 @@ impl ProductionYield {
             let lot = lots.lot(movement.lot_id()).map_err(|_| {
                 ProductionOutputError::OutputLotNotFound(movement.lot_id().clone())
             })?;
-            add_quantity(lot.unit_code(), loss.quantity())?;
+            add_quantity(lot.unit_code())?;
             loss_quantity += loss.quantity();
         }
 
         Ok(Self {
             operation_id: operation_id.clone(),
-            unit_code: unit_code.expect("positive input quantity establishes a unit"),
+            unit_code: unit_code.ok_or(ProductionOutputError::NoProductionYieldInput)?,
             input_quantity,
             output_quantity,
             loss_quantity,
