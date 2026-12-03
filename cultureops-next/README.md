@@ -59,7 +59,9 @@ The experiment-evidence provenance slice links qualitative observations and nume
 
 Reservations are tracked separately from physical stock movements. An immutable reserve/release event stream derives active holds and available quantity without decrementing on-hand stock. Reservations cannot exceed the lot's on-hand quantity at reservation time, cannot be released before activation or against another lot, and remain protected against later consumption or loss movements. Fractional quantities are supported; reservation events do not themselves represent physical consumption. Production-order allocation and fulfillment links remain a subsequent slice.
 
-The current unit suite contains 137 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation and experiment invariants. Test execution is delegated to the branch's GitHub Actions workflow; authored tests are not considered passing until the workflow reports success.
+Production allocations are a further immutable event stream layered on active reservations. A reservation can be split across production operations; the sum of active allocations cannot exceed the reserved quantity. Allocations can be released without consuming physical stock or releasing the underlying reservation. An allocation must reference an active reservation, releases must identify the original reservation and operation, and an allocation cannot outlive its reservation. The register exposes active allocated quantities by operation and by reservation. Actual physical consumption remains a separate stock movement and is not inferred from allocation.
+
+The current unit suite contains 144 authored test cases covering taxonomy, materials, culture lineage, event history, sample provenance, qualitative observations, numeric measurements, provenance links, protocol validation and experiment invariants. Test execution is delegated to the branch's GitHub Actions workflow; authored tests are not considered passing until the workflow reports success.
 
 ## Initial domain slice
 
