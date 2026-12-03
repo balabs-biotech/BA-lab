@@ -986,6 +986,43 @@ mod in_memory_measurement_history_adapter_tests {
     }
 
     #[test]
+    fn memory_adapter_rejects_revision_overflow_without_staging_a_write() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let context = context("user-memory-overflow", "org-memory-overflow");
+        let selected_target = target();
+        let snapshot = MeasurementHistorySnapshot::new(
+            selected_target.clone(),
+            vec![measurement("measurement-memory-max-revision", selected_target.clone(), 100)],
+            u64::MAX,
+        )
+        .unwrap();
+        store.histories.lock().unwrap().push((
+            LocalStorageScope::from_context(&context),
+            snapshot,
+        ));
+
+        let mut transaction = store.begin();
+        assert_eq!(
+            store.append(
+                &mut transaction,
+                &context,
+                measurement("measurement-memory-overflow", selected_target.clone(), 200),
+                u64::MAX,
+            ),
+            Err(MemoryMeasurementHistoryError::RevisionExhausted)
+        );
+        transaction.commit().unwrap();
+
+        let mut read = store.begin();
+        let stored = store
+            .load_for_target(&mut read, &context, &selected_target)
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.revision(), u64::MAX);
+        assert_eq!(stored.measurements().len(), 1);
+    }
+
+    #[test]
     fn memory_adapter_commit_detects_a_concurrent_revision_change_atomically() {
         let store = MemoryMeasurementHistoryStore::default();
         let context = context("user-memory-race", "org-memory-race");
