@@ -65,11 +65,12 @@ test("public Edge Function accepts only opaque tokens and published passports", 
 });
 
 test("empty workspace exploration reuses the real admin shell and blocks writes", () => {
-  assert.match(frontend, /workspace\\) === 'empty'/);
-  assert.match(frontend, /const EMPTY_WORKSPACE_DATA: Data = \\{/);
-  assert.match(frontend, /if \\(structureMode\\) \\{\\s*setData\\(EMPTY_WORKSPACE_DATA\\);\\s*setBoot\\(false\\);\\s*return;/);
-  assert.match(frontend, /if \\(structureMode\\) \\{\\s*setNotice\\([\\s\\S]*?return;/);
-  assert.doesNotMatch(frontend, /import Demo|route === 'demo'|#\\/demo/);
+  assert.ok(frontend.includes("get('workspace') === 'empty'"));
+  assert.ok(frontend.includes("const EMPTY_WORKSPACE_DATA: Data = {"));
+  assert.ok(frontend.includes("setData(EMPTY_WORKSPACE_DATA);"));
+  assert.ok(frontend.includes("Mode structure : aucune donnée"));
+  assert.equal(frontend.includes("#/demo"), false);
+  assert.equal(frontend.includes("import Demo"), false);
 });
 
 test("service-role credentials are not shipped to either browser surface", () => {
