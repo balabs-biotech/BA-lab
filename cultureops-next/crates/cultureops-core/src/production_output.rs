@@ -90,6 +90,7 @@ pub enum ProductionOutputError {
     DuplicateOutputId,
     DuplicateOutputLot,
     DuplicateInputLink,
+    DuplicateLossId,
     OutputNotFound(ProductionOutputId),
     OperationNotFound(ProductionOperationId),
     OutputLotNotFound(MaterialLotId),
@@ -99,8 +100,121 @@ pub enum ProductionOutputError {
     AllocationNotFound(StockAllocationId),
     AllocationOperationMismatch,
     InvalidInputQuantity,
+    InvalidLossQuantity,
+    InvalidLossReason,
+    LossBeforeConsumption,
+    LossAndOutputExceedConsumption(StockMovementId),
     InputAttributionExceedsConsumption(StockMovementId),
     InputConsumedAfterOutput,
+}
+
+/// One explicitly recorded process loss, attributed to the exact consumed stock movement.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProductionLossRecord {
+    id: ProductionLossId,
+    operation_id: ProductionOperationId,
+    movement_id: StockMovementId,
+    quantity: f64,
+    occurred_at: i64,
+    reason: String,
+}
+
+impl ProductionLossRecord {
+    pub fn new(
+        id: ProductionLossId,
+        operation_id: ProductionOperationId,
+        movement_id: StockMovementId,
+        quantity: f64,
+        occurred_at: i64,
+        reason: impl Into<String>,
+    ) -> Result<Self, ProductionOutputError> {
+        let reason = reason.into();
+        if !quantity.is_finite() || quantity <= 0.0 {
+            return Err(ProductionOutputError::InvalidLossQuantity);
+        }
+        if reason.trim().is_empty() {
+            return Err(ProductionOutputError::InvalidLossReason);
+        }
+        Ok(Self { id, operation_id, movement_id, quantity, occurred_at, reason })
+    }
+
+    pub fn id(&self) -> &ProductionLossId { &self.id }
+    pub fn operation_id(&self) -> &ProductionOperationId { &self.operation_id }
+    pub fn movement_id(&self) -> &StockMovementId { &self.movement_id }
+    pub fn quantity(&self) -> f64 { self.quantity }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+    pub fn reason(&self) -> &str { &self.reason }
+}
+
+/// Validated loss records. Quantities use the source lot's unit and are never converted.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionLossRegister {
+    losses: Vec<ProductionLossRecord>,
+}
+
+impl ProductionLossRegister {
+    pub fn new(
+        losses: Vec<ProductionLossRecord>,
+        outputs: &ProductionOutputRegister,
+        operations: &ProductionOperationRegister,
+        allocations: &StockAllocationRegister,
+        fulfillment: &StockFulfillmentRegister,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+    ) -> Result<Self, ProductionOutputError> {
+        let mut ids = HashSet::with_capacity(losses.len());
+        let mut losses_by_movement: HashMap<StockMovementId, f64> = HashMap::new();
+
+        for loss in &losses {
+            if !ids.insert(loss.id.clone()) {
+                return Err(ProductionOutputError::DuplicateLossId);
+            }
+            operations.operation(&loss.operation_id).map_err(|_| {
+                ProductionOutputError::OperationNotFound(loss.operation_id.clone())
+            })?;
+
+            let consumption = fulfillment.links().iter()
+                .find(|link| link.movement_id() == &loss.movement_id)
+                .ok_or_else(|| ProductionOutputError::ConsumptionNotFound(loss.movement_id.clone()))?;
+            let allocation = allocations.events().iter()
+                .find(|event| event.allocation_id() == consumption.allocation_id())
+                .ok_or_else(|| ProductionOutputError::AllocationNotFound(consumption.allocation_id().clone()))?;
+            if allocation.operation_id() != &loss.operation_id {
+                return Err(ProductionOutputError::AllocationOperationMismatch);
+            }
+
+            let movement = stock.movements().iter()
+                .find(|movement| movement.id() == &loss.movement_id)
+                .expect("fulfillment register only contains validated movement references");
+            if loss.occurred_at < movement.occurred_at() {
+                return Err(ProductionOutputError::LossBeforeConsumption);
+            }
+            // Resolve the source lot: the loss quantity is expressed in this lot's
+            // unit_code. No conversion or cross-unit aggregation is performed.
+            lots.lot(movement.lot_id())?;
+
+            let attributed_to_outputs: f64 = outputs.input_links().iter()
+                .filter(|link| link.movement_id() == &loss.movement_id)
+                .map(ProductionInputLink::quantity)
+                .sum();
+            let total_loss = losses_by_movement.entry(loss.movement_id.clone()).or_insert(0.0);
+            *total_loss += loss.quantity;
+            if attributed_to_outputs + *total_loss > -movement.quantity_delta() + f64::EPSILON {
+                return Err(ProductionOutputError::LossAndOutputExceedConsumption(loss.movement_id.clone()));
+            }
+        }
+        Ok(Self { losses })
+    }
+
+    pub fn losses(&self) -> &[ProductionLossRecord] { &self.losses }
+
+    pub fn losses_for_operation(&self, operation_id: &ProductionOperationId) -> Vec<&ProductionLossRecord> {
+        self.losses.iter().filter(|loss| &loss.operation_id == operation_id).collect()
+    }
+
+    pub fn total_loss_for_operation(&self, operation_id: &ProductionOperationId) -> f64 {
+        self.losses_for_operation(operation_id).iter().map(|loss| loss.quantity).sum()
+    }
 }
 
 /// Validated production outputs and their input-allocation genealogy.
