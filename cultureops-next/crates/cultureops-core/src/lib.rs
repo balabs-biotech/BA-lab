@@ -65,6 +65,8 @@ string_id!(StrainId);
 string_id!(MaterialId);
 string_id!(MaterialLotId);
 string_id!(StockMovementId);
+string_id!(StockReservationId);
+string_id!(StockReservationEventId);
 string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
@@ -1470,11 +1472,144 @@ impl StockLedger {
         self.movements.iter().filter(|movement| &movement.lot_id == lot_id).collect()
     }
 
+    pub fn balance_at(&self, lot_id: &MaterialLotId, lots: &MaterialLotRegister, at: i64) -> Result<f64, DomainError> {
+        let lot = lots.lot(lot_id)?;
+        Ok(self.movements.iter()
+            .filter(|movement| &movement.lot_id == lot_id && movement.occurred_at <= at)
+            .fold(lot.quantity, |balance, movement| balance + movement.quantity_delta))
+    }
+
     pub fn balance(&self, lot_id: &MaterialLotId, lots: &MaterialLotRegister) -> Result<f64, DomainError> {
         let lot = lots.lot(lot_id)?;
         Ok(self.movements.iter()
             .filter(|movement| &movement.lot_id == lot_id)
             .fold(lot.quantity, |balance, movement| balance + movement.quantity_delta))
+    }
+}
+
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockReservationEventKind {
+    Reserved,
+    Released,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StockReservationEvent {
+    id: StockReservationEventId,
+    reservation_id: StockReservationId,
+    lot_id: MaterialLotId,
+    kind: StockReservationEventKind,
+    quantity: u64,
+    occurred_at: i64,
+}
+
+impl StockReservationEvent {
+    pub fn new(
+        id: StockReservationEventId,
+        reservation_id: StockReservationId,
+        lot_id: MaterialLotId,
+        kind: StockReservationEventKind,
+        quantity: f64,
+        occurred_at: i64,
+    ) -> Result<Self, DomainError> {
+        if !quantity.is_finite()
+            || (kind == StockReservationEventKind::Reserved && quantity <= 0.0)
+            || (kind == StockReservationEventKind::Released && quantity != 0.0) {
+            return Err(DomainError::InvalidStockReservationQuantity);
+        }
+        // Store thousandths to keep reservation equality deterministic without
+        // introducing floating-point drift in repeated reserve/release queries.
+        let scaled = quantity * 1000.0;
+        if kind == StockReservationEventKind::Reserved
+            && (scaled > u64::MAX as f64 || scaled.fract() != 0.0) {
+            return Err(DomainError::InvalidStockReservationQuantity);
+        }
+        Ok(Self {
+            id, reservation_id, lot_id, kind,
+            quantity: if kind == StockReservationEventKind::Reserved { scaled as u64 } else { 0 },
+            occurred_at,
+        })
+    }
+
+    pub fn id(&self) -> &StockReservationEventId { &self.id }
+    pub fn reservation_id(&self) -> &StockReservationId { &self.reservation_id }
+    pub fn lot_id(&self) -> &MaterialLotId { &self.lot_id }
+    pub fn kind(&self) -> StockReservationEventKind { self.kind }
+    pub fn quantity(&self) -> f64 { self.quantity as f64 / 1000.0 }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockReservationRegister {
+    events: Vec<StockReservationEvent>,
+    active: HashMap<StockReservationId, (MaterialLotId, f64)>,
+}
+
+impl StockReservationRegister {
+    pub fn new(
+        mut events: Vec<StockReservationEvent>,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+    ) -> Result<Self, DomainError> {
+        let mut event_ids = HashSet::with_capacity(events.len());
+        let mut seen_reservations = HashSet::new();
+        let mut active: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
+        events.sort_by_key(|event| event.occurred_at);
+        for event in &events {
+            if !event_ids.insert(event.id.clone()) {
+                return Err(DomainError::DuplicateStockReservationEventId);
+            }
+            let lot = lots.lot(&event.lot_id)
+                .map_err(|_| DomainError::LinkedMaterialLotNotFound(event.lot_id.clone()))?;
+            if event.occurred_at < lot.received_at {
+                return Err(DomainError::StockMovementBeforeReceipt);
+            }
+            match event.kind {
+                StockReservationEventKind::Reserved => {
+                    if !seen_reservations.insert(event.reservation_id.clone()) {
+                        return Err(DomainError::DuplicateStockReservationId);
+                    }
+                    let already_reserved: f64 = active.values()
+                        .filter(|(lot_id, _)| lot_id == &event.lot_id)
+                        .map(|(_, quantity)| *quantity).sum();
+                    let on_hand = stock.balance_at(&event.lot_id, lots, event.occurred_at)?;
+                    if event.quantity() > on_hand - already_reserved + f64::EPSILON {
+                        return Err(DomainError::StockReservationExceedsAvailable);
+                    }
+                    active.insert(event.reservation_id.clone(), (event.lot_id.clone(), event.quantity()));
+                }
+                StockReservationEventKind::Released => {
+                    let Some((reserved_lot, _)) = active.remove(&event.reservation_id) else {
+                        return Err(DomainError::StockReservationNotActive);
+                    };
+                    if reserved_lot != event.lot_id {
+                        return Err(DomainError::StockReservationLotMismatch);
+                    }
+                }
+            }
+        }
+        Ok(Self { events, active })
+    }
+
+    pub fn events(&self) -> &[StockReservationEvent] { &self.events }
+
+    pub fn reserved_quantity(&self, lot_id: &MaterialLotId) -> f64 {
+        self.active.values().filter(|(active_lot, _)| active_lot == lot_id)
+            .map(|(_, quantity)| *quantity).sum()
+    }
+
+    pub fn available_quantity(
+        &self,
+        lot_id: &MaterialLotId,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+    ) -> Result<f64, DomainError> {
+        Ok(stock.balance(lot_id, lots)? - self.reserved_quantity(lot_id))
+    }
+
+    pub fn is_active(&self, reservation_id: &StockReservationId) -> bool {
+        self.active.contains_key(reservation_id)
     }
 }
 
@@ -1508,6 +1643,12 @@ pub enum DomainError {
     StockMovementBeforeReceipt,
     StockBalanceWouldBecomeNegative,
     DuplicateStockMovementId,
+    InvalidStockReservationQuantity,
+    DuplicateStockReservationEventId,
+    DuplicateStockReservationId,
+    StockReservationNotActive,
+    StockReservationLotMismatch,
+    StockReservationExceedsAvailable,
     MaterialNotFound,
     StrainNotFoundForCulture { culture: CultureId, strain: StrainId },
     MaterialNotFoundForCulture { culture: CultureId, material: MaterialId },
@@ -1622,6 +1763,12 @@ impl fmt::Display for DomainError {
             Self::StockMovementBeforeReceipt => write!(formatter, "stock movement cannot precede lot receipt"),
             Self::StockBalanceWouldBecomeNegative => write!(formatter, "stock movement would make the lot balance negative"),
             Self::DuplicateStockMovementId => write!(formatter, "stock movement identifiers must be unique"),
+            Self::InvalidStockReservationQuantity => write!(formatter, "reservation quantity must be positive for reserve events and zero for release events"),
+            Self::DuplicateStockReservationEventId => write!(formatter, "stock reservation event identifiers must be unique"),
+            Self::DuplicateStockReservationId => write!(formatter, "stock reservation identifiers may only be opened once"),
+            Self::StockReservationNotActive => write!(formatter, "cannot release a reservation that is not active"),
+            Self::StockReservationLotMismatch => write!(formatter, "reservation release must reference the original lot"),
+            Self::StockReservationExceedsAvailable => write!(formatter, "reservation would exceed available stock"),
             Self::MaterialNotFound => write!(formatter, "material was not found in this register"),
             Self::StrainNotFoundForCulture { culture, strain } => write!(formatter, "strain {strain} referenced by culture {culture} does not exist"),
             Self::MaterialNotFoundForCulture { culture, material } => write!(formatter, "material {material} referenced by culture {culture} does not exist"),
