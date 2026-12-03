@@ -241,8 +241,7 @@ impl ProductionOperationRegister {
         Ok(self
             .events
             .iter()
-            .filter(|event| &event.operation_id == id)
-            .last()
+            .rfind(|event| &event.operation_id == id)
             .map(|event| event.status)
             .unwrap_or(ProductionOperationStatus::Planned))
     }
