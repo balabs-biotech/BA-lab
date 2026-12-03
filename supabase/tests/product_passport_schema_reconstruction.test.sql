@@ -115,6 +115,30 @@ begin
   ) then raise exception 'Workflow RPC must be invoker-rights, service_role-only'; end if;
 end $$;
 
+-- Validate the public snapshot allowlist independently from the publishing RPC.
+do $snapshot_allowlist$
+begin
+  if not public.passport_snapshot_is_safe(pg_catalog.jsonb_build_object(
+    'schema_version','1.0',
+    'traceability',pg_catalog.jsonb_build_object('organism','Pleurotus ostreatus','strain','P80')
+  )) then
+    raise exception 'A valid public traceability snapshot was rejected';
+  end if;
+
+  if public.passport_snapshot_is_safe(pg_catalog.jsonb_build_object(
+    'schema_version','1.0',
+    'traceability',pg_catalog.jsonb_build_object('organism','Pleurotus ostreatus','internal_batch_id','secret')
+  )) then
+    raise exception 'An internal traceability field was accepted in the public snapshot';
+  end if;
+
+  if public.passport_snapshot_is_safe(pg_catalog.jsonb_build_object(
+    'schema_version','1.0','internal_notes','secret'
+  )) then
+    raise exception 'An internal top-level field was accepted in the public snapshot';
+  end if;
+end $snapshot_allowlist$;
+
 -- Exercise the complete synthetic lifecycle without touching live BA Labs data.
 do $$
 declare
