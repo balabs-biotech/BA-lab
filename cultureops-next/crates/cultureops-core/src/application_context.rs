@@ -59,11 +59,7 @@ pub struct ApplicationContext {
 }
 
 impl ApplicationContext {
-    pub fn new(
-        user_id: UserId,
-        organization_id: OrganizationId,
-        request_id: RequestId,
-    ) -> Self {
+    pub fn new(user_id: UserId, organization_id: OrganizationId, request_id: RequestId) -> Self {
         Self {
             user_id,
             organization_id,
