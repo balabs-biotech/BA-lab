@@ -347,6 +347,20 @@ begin
   perform public.transition_lot_with_audit(lot_id,'in_production',null,maker_id);
   perform public.transition_lot_with_audit(lot_id,'awaiting_checks',null,maker_id);
 
+  -- Neither the release RPC nor a direct table update may bypass an empty QC record.
+  begin
+    perform public.release_lot_with_audit(lot_id,reviewer_id);
+    raise exception 'Lot released without any quality check';
+  exception when check_violation then
+    if sqlerrm <> 'quality_checks_not_fully_passed_and_reviewed' then raise; end if;
+  end;
+  begin
+    update public.lots set status='released' where id=lot_id;
+    raise exception 'Direct table update bypassed the quality release guard';
+  exception when check_violation then
+    if sqlerrm <> 'quality_checks_not_fully_passed_and_reviewed' then raise; end if;
+  end;
+
   check_id := public.record_quality_check_with_audit(lot_id,'Identité','fail','Premier contrôle',maker_id);
   perform public.review_quality_check_with_audit(check_id,reviewer_id);
   begin
