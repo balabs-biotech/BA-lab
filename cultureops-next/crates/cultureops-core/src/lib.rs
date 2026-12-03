@@ -1471,8 +1471,7 @@ impl ProtocolStepOutcomeAmendmentRegister {
     pub fn effective_status(&self, outcome: &ProtocolStepOutcome) -> ProtocolStepStatus {
         self.amendments
             .iter()
-            .filter(|item| item.outcome_id == outcome.id)
-            .next_back()
+            .rfind(|item| item.outcome_id == outcome.id)
             .map(|item| item.status)
             .unwrap_or(outcome.status)
     }
@@ -1620,8 +1619,7 @@ impl ExperimentStatusRegister {
         Ok(self
             .events
             .iter()
-            .filter(|event| &event.experiment_id == experiment_id)
-            .next_back()
+            .rfind(|event| &event.experiment_id == experiment_id)
             .map(|event| event.status)
             .unwrap_or(ExperimentStatus::Planned))
     }
