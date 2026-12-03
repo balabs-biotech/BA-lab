@@ -33,6 +33,8 @@ Aucun framework d'interface ni runtime n'est imposé par le noyau.
 
 Le noyau Rust valide la cohérence métier ; il ne remplace pas l'autorisation serveur. Supabase Auth et RLS restent responsables de l'accès aux données partagées. Un identifiant d'organisation fourni par l'interface n'est jamais une preuve d'autorisation.
 
+Le contrat `ApplicationContext` transporte trois identifiants opaques validés : utilisateur, organisation active et requête. Il sert à contextualiser et corréler un appel applicatif. Il doit être construit à partir d'une identité vérifiée par l'adaptateur ; sa présence ne prouve ni l'appartenance à l'organisation ni les permissions. Le noyau ne réalise aucune vérification d'accès et ne fait confiance à aucun identifiant d'organisation fourni directement par l'interface.
+
 ## Frontières métier prévues
 
 Ces frontières sont des modules logiques, pas une obligation de créer immédiatement une crate par module.
