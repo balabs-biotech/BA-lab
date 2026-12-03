@@ -2858,4 +2858,130 @@ mod experiment_lifecycle_tests {
         let register = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
         assert_eq!(register.status(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments), Err(DomainError::ExperimentNotFound));
     }
+
+#[cfg(test)]
+mod protocol_outcome_amendment_tests {
+    use super::*;
+
+    fn setup() -> (ProtocolRegister, ExperimentRegister, ProtocolExecutionRegister) {
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-AMD").unwrap(), 1, "Amendment protocol",
+            vec![ProtocolStep::new(1, "Observe", "Record observation"), ProtocolStep::new(2, "Measure", "Record measurement")],
+        ).unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-AMD").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-AMD").unwrap(), species_id: SpeciesId::parse("SP-AMD").unwrap(), designation: "PO-A".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-AMD").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("CUL-AMD").unwrap(), strain_id: StrainId::parse("ST-AMD").unwrap(), material_id: MaterialId::parse("MAT-AMD").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-AMD").unwrap(), "Amendment trial",
+            ProtocolId::parse("PR-AMD").unwrap(), 1, 100, None,
+            vec![ExperimentalUnit::new(ExperimentalUnitId::parse("UNIT-AMD").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-AMD").unwrap()), 1)],
+        ).unwrap();
+        let experiments = ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        let outcomes = ProtocolExecutionRegister::new(vec![
+            ProtocolStepOutcome::new(ProtocolStepExecutionId::parse("OUT-1").unwrap(), ExperimentId::parse("EXP-AMD").unwrap(), ExperimentalUnitId::parse("UNIT-AMD").unwrap(), 1, ProtocolStepStatus::Completed, 110, None, None).unwrap(),
+            ProtocolStepOutcome::new(ProtocolStepExecutionId::parse("OUT-2").unwrap(), ExperimentId::parse("EXP-AMD").unwrap(), ExperimentalUnitId::parse("UNIT-AMD").unwrap(), 2, ProtocolStepStatus::Blocked, 120, None, None).unwrap(),
+        ], &experiments, &protocols).unwrap();
+        (protocols, experiments, outcomes)
+    }
+
+    fn amendment(
+        id: &str,
+        outcome_id: &str,
+        supersedes: Option<&str>,
+        status: ProtocolStepStatus,
+        at: i64,
+        reason: &str,
+    ) -> ProtocolStepOutcomeAmendment {
+        ProtocolStepOutcomeAmendment::new(
+            ProtocolStepOutcomeAmendmentId::parse(id).unwrap(),
+            ProtocolStepExecutionId::parse(outcome_id).unwrap(),
+            supersedes.map(|value| ProtocolStepOutcomeAmendmentId::parse(value).unwrap()),
+            status, at, Some("reviewer".into()), reason,
+        ).unwrap()
+    }
+
+    #[test]
+    fn amendment_requires_a_nonblank_reason() {
+        let result = ProtocolStepOutcomeAmendment::new(
+            ProtocolStepOutcomeAmendmentId::parse("AMD-1").unwrap(),
+            ProtocolStepExecutionId::parse("OUT-1").unwrap(), None,
+            ProtocolStepStatus::Skipped, 130, None, "  ",
+        );
+        assert_eq!(result, Err(DomainError::InvalidAmendmentReason));
+    }
+
+    #[test]
+    fn amendment_register_rejects_unknown_original_outcome() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![amendment("AMD-1", "MISSING", None, ProtocolStepStatus::Skipped, 130, "Transcription correction")],
+            &outcomes,
+        );
+        assert_eq!(result, Err(DomainError::AmendedOutcomeNotFound));
+    }
+
+    #[test]
+    fn amendment_register_rejects_two_competing_first_amendments() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(vec![
+            amendment("AMD-1", "OUT-1", None, ProtocolStepStatus::Skipped, 130, "Correction A"),
+            amendment("AMD-2", "OUT-1", None, ProtocolStepStatus::Blocked, 140, "Correction B"),
+        ], &outcomes);
+        assert_eq!(result, Err(DomainError::AmendmentChainConflict));
+    }
+
+    #[test]
+    fn amendment_chain_must_reference_the_same_original_outcome() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(vec![
+            amendment("AMD-1", "OUT-1", None, ProtocolStepStatus::Skipped, 130, "First correction"),
+            amendment("AMD-2", "OUT-2", Some("AMD-1"), ProtocolStepStatus::Completed, 140, "Wrong chain"),
+        ], &outcomes);
+        assert_eq!(result, Err(DomainError::AmendmentChainMismatch));
+    }
+
+    #[test]
+    fn amendment_chain_rejects_timestamp_regression() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(vec![
+            amendment("AMD-1", "OUT-1", None, ProtocolStepStatus::Skipped, 140, "First correction"),
+            amendment("AMD-2", "OUT-1", Some("AMD-1"), ProtocolStepStatus::Completed, 130, "Second correction"),
+        ], &outcomes);
+        assert_eq!(result, Err(DomainError::AmendmentTimestampRegression));
+    }
+
+    #[test]
+    fn latest_amendment_is_effective_without_erasing_original_outcome() {
+        let (_, _, outcomes) = setup();
+        let original = outcomes.outcomes().iter().find(|item| item.id().as_str() == "OUT-1").unwrap();
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(vec![
+            amendment("AMD-1", "OUT-1", None, ProtocolStepStatus::Skipped, 130, "Corrected initial entry"),
+            amendment("AMD-2", "OUT-1", Some("AMD-1"), ProtocolStepStatus::Blocked, 140, "Review found the step blocked"),
+        ], &outcomes).unwrap();
+        assert_eq!(original.status(), ProtocolStepStatus::Completed);
+        assert_eq!(amendments.effective_status(original), ProtocolStepStatus::Blocked);
+        assert_eq!(amendments.for_outcome(original.id()).len(), 2);
+    }
+
+    #[test]
+    fn experiment_progress_uses_amended_effective_status() {
+        let (protocols, experiments, outcomes) = setup();
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(vec![
+            amendment("AMD-1", "OUT-1", None, ProtocolStepStatus::Skipped, 130, "Corrected status"),
+        ], &outcomes).unwrap();
+        assert_eq!(
+            outcomes.progress_for_experiment(&ExperimentId::parse("EXP-AMD").unwrap(), &experiments, &protocols, &amendments),
+            Ok(ExperimentProgress { total_steps: 2, completed_steps: 0, skipped_steps: 1, blocked_steps: 1, pending_steps: 0 })
+        );
+    }
+}
+
 }
