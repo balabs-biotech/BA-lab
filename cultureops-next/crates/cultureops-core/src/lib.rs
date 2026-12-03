@@ -2966,7 +2966,8 @@ mod experiment_lifecycle_tests {
             ProtocolStepOutcome::new(ProtocolStepExecutionId::parse("O3").unwrap(), ExperimentId::parse("EXP-LIFE").unwrap(), ExperimentalUnitId::parse("U-L2").unwrap(), 1, ProtocolStepStatus::Blocked, 130, None, None).unwrap(),
         ];
         let executions = ProtocolExecutionRegister::new(outcomes, &experiments, &protocols).unwrap();
-        assert_eq!(executions.progress_for_experiment(&ExperimentId::parse("EXP-LIFE").unwrap(), &experiments, &protocols), Ok(ExperimentProgress {
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(vec![], &executions).unwrap();
+        assert_eq!(executions.progress_for_experiment(&ExperimentId::parse("EXP-LIFE").unwrap(), &experiments, &protocols, &amendments), Ok(ExperimentProgress {
             total_steps: 4, completed_steps: 1, skipped_steps: 1, blocked_steps: 1, pending_steps: 1,
         }));
     }
@@ -2975,7 +2976,8 @@ mod experiment_lifecycle_tests {
     fn experiment_progress_rejects_unknown_experiment() {
         let (protocols, experiments) = setup();
         let executions = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
-        assert_eq!(executions.progress_for_experiment(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments, &protocols), Err(DomainError::ExperimentNotFound));
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(vec![], &executions).unwrap();
+        assert_eq!(executions.progress_for_experiment(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments, &protocols, &amendments), Err(DomainError::ExperimentNotFound));
     }
 
     #[test]
