@@ -150,7 +150,8 @@ test("published QR source fields cannot drift before explicit revocation", () =>
 
 
 test("released quality checks cannot be moved to another lot", () => {
-  assert.match(releasedQualityOwnershipMigration, /OLD\.lot_id IS DISTINCT FROM NEW\.lot_id/);
+  assert.match(releasedQualityOwnershipMigration, /WHERE id = OLD\.lot_id/);
+  assert.match(releasedQualityOwnershipMigration, /WHERE id = NEW\.lot_id/);
   assert.match(releasedQualityOwnershipMigration, /quality_check_change_after_release/);
   assert.match(schemaReconstruction, /Quality check was moved away from its released source lot/);
 });
