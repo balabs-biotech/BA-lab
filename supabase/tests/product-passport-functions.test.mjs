@@ -154,6 +154,7 @@ test("released quality checks cannot be moved to another lot", () => {
   assert.match(releasedQualityOwnershipMigration, /WHERE id = NEW\.lot_id/);
   assert.match(releasedQualityOwnershipMigration, /quality_check_change_after_release/);
   assert.match(schemaReconstruction, /Quality check was moved away from its released source lot/);
+  assert.match(schemaReconstruction, /Quality check was moved into a released target lot/);
 });
 
 
