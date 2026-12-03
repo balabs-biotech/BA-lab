@@ -56,7 +56,6 @@ impl SqliteLocalStore {
         let mut connection = Connection::open(&path)?;
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
-        connection.pragma_update(None, "journal_mode", "WAL")?;
 
         let schema_version: i64 =
             connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
@@ -66,6 +65,8 @@ impl SqliteLocalStore {
                 supported: CURRENT_SCHEMA_VERSION,
             });
         }
+
+        connection.pragma_update(None, "journal_mode", "WAL")?;
 
         if schema_version < 1 {
             let migration =
