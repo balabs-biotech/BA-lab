@@ -339,7 +339,6 @@ pub trait StockFulfillmentPort<T: ApplicationTransaction> {
     ) -> Result<u64, Self::Error>;
 }
 
-
 #[cfg(test)]
 mod local_storage_scope_tests {
     use super::*;
