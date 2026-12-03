@@ -52,14 +52,14 @@ impl ProductionOutputRecord {
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ProductionInputLink {
     output_id: ProductionOutputId,
-    allocation_id: StockAllocationId,
+    movement_id: StockMovementId,
     quantity: f64,
 }
 
 impl ProductionInputLink {
     pub fn new(
         output_id: ProductionOutputId,
-        allocation_id: StockAllocationId,
+        movement_id: StockMovementId,
         quantity: f64,
     ) -> Result<Self, ProductionOutputError> {
         if !quantity.is_finite() || quantity <= 0.0 {
@@ -67,7 +67,7 @@ impl ProductionInputLink {
         }
         Ok(Self {
             output_id,
-            allocation_id,
+            movement_id,
             quantity,
         })
     }
@@ -76,8 +76,8 @@ impl ProductionInputLink {
         &self.output_id
     }
 
-    pub fn allocation_id(&self) -> &StockAllocationId {
-        &self.allocation_id
+    pub fn movement_id(&self) -> &StockMovementId {
+        &self.movement_id
     }
 
     pub fn quantity(&self) -> f64 {
@@ -95,11 +95,11 @@ pub enum ProductionOutputError {
     OutputLotNotFound(MaterialLotId),
     OutputLotTimestampMismatch,
     OutputBeforeOperationCreation,
-    AllocationNotFound(StockAllocationId),
+    ConsumptionNotFound(StockMovementId),
     AllocationOperationMismatch,
     AllocationHasNoConsumption(StockAllocationId),
     InvalidInputQuantity,
-    InputAttributionExceedsConsumption(StockAllocationId),
+    InputAttributionExceedsConsumption(StockMovementId),
     InputConsumedAfterOutput,
 }
 
@@ -152,7 +152,7 @@ impl ProductionOutputRegister {
         }
 
         let mut unique_links = HashSet::with_capacity(input_links.len());
-        let mut attributed_by_allocation: HashMap<StockAllocationId, f64> = HashMap::new();
+        let mut attributed_by_movement: HashMap<StockMovementId, f64> = HashMap::new();
         for link in &input_links {
             if !unique_links.insert(link.clone()) {
                 return Err(ProductionOutputError::DuplicateInputLink);
@@ -163,50 +163,42 @@ impl ProductionOutputRegister {
                 .map(|position| &outputs[*position])
                 .ok_or_else(|| ProductionOutputError::OutputNotFound(link.output_id.clone()))?;
 
+            let consumption = fulfillment
+                .links()
+                .iter()
+                .find(|consumption| consumption.movement_id() == &link.movement_id)
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(link.movement_id.clone())
+                })?;
+
             let allocation = allocations
                 .events()
                 .iter()
-                .find(|event| event.allocation_id() == &link.allocation_id)
+                .find(|event| event.allocation_id() == consumption.allocation_id())
                 .ok_or_else(|| {
-                    ProductionOutputError::AllocationNotFound(link.allocation_id.clone())
+                    ProductionOutputError::AllocationNotFound(consumption.allocation_id().clone())
                 })?;
             if allocation.operation_id() != &output.operation_id {
                 return Err(ProductionOutputError::AllocationOperationMismatch);
             }
 
-            let movement_ids: Vec<&StockMovementId> = fulfillment
-                .links()
+            let movement = stock
+                .movements()
                 .iter()
-                .filter(|consumption| consumption.allocation_id() == &link.allocation_id)
-                .map(StockConsumptionLink::movement_id)
-                .collect();
-            if movement_ids.is_empty() {
-                return Err(ProductionOutputError::AllocationHasNoConsumption(
-                    link.allocation_id.clone(),
-                ));
+                .find(|movement| movement.id() == &link.movement_id)
+                .expect("fulfillment register only contains validated movement references");
+            if movement.occurred_at() > output.produced_at {
+                return Err(ProductionOutputError::InputConsumedAfterOutput);
             }
 
-            let attributed = attributed_by_allocation
-                .entry(link.allocation_id.clone())
+            let attributed = attributed_by_movement
+                .entry(link.movement_id.clone())
                 .or_insert(0.0);
             *attributed += link.quantity;
-            if *attributed
-                > fulfillment.consumed_quantity_for_allocation(&link.allocation_id) + f64::EPSILON
-            {
+            if *attributed > -movement.quantity_delta() + f64::EPSILON {
                 return Err(ProductionOutputError::InputAttributionExceedsConsumption(
-                    link.allocation_id.clone(),
+                    link.movement_id.clone(),
                 ));
-            }
-
-            for movement_id in movement_ids {
-                let movement = stock
-                    .movements()
-                    .iter()
-                    .find(|movement| movement.id() == movement_id)
-                    .expect("fulfillment register only contains validated movement references");
-                if movement.occurred_at() > output.produced_at {
-                    return Err(ProductionOutputError::InputConsumedAfterOutput);
-                }
             }
         }
 
@@ -251,19 +243,13 @@ impl ProductionOutputRegister {
             .iter()
             .filter(|link| &link.output_id == output_id)
         {
-            for consumption in fulfillment
-                .links()
+            let movement = stock
+                .movements()
                 .iter()
-                .filter(|link| link.allocation_id() == &input.allocation_id)
-            {
-                let movement = stock
-                    .movements()
-                    .iter()
-                    .find(|movement| movement.id() == consumption.movement_id())
-                    .expect("validated fulfillment links always resolve to stock movements");
-                if !lot_ids.contains(movement.lot_id()) {
-                    lot_ids.push(movement.lot_id().clone());
-                }
+                .find(|movement| movement.id() == &input.movement_id)
+                .expect("validated production input links always resolve to stock movements");
+            if !lot_ids.contains(movement.lot_id()) {
+                lot_ids.push(movement.lot_id().clone());
             }
         }
 
@@ -423,7 +409,7 @@ mod tests {
             vec![
                 ProductionInputLink::new(
                     ProductionOutputId::parse("OUT-1").unwrap(),
-                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
                     1.0,
                 )
                 .unwrap(),
@@ -487,7 +473,7 @@ mod tests {
             vec![
                 ProductionInputLink::new(
                     ProductionOutputId::parse("OUT-1").unwrap(),
-                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
                     1.5,
                 )
                 .unwrap(),
@@ -508,7 +494,7 @@ mod tests {
         assert_eq!(
             result,
             Err(ProductionOutputError::InputAttributionExceedsConsumption(
-                StockAllocationId::parse("ALLOC-1").unwrap()
+                StockMovementId::parse("MOVE-IN").unwrap()
             ))
         );
     }
@@ -525,7 +511,7 @@ mod tests {
             )],
             vec![ProductionInputLink::new(
                 ProductionOutputId::parse("OUT-1").unwrap(),
-                StockAllocationId::parse("ALLOC-MISSING").unwrap(),
+                StockMovementId::parse("MOVE-MISSING").unwrap(),
                 1.0,
             )
             .unwrap()],
@@ -538,8 +524,8 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(ProductionOutputError::AllocationNotFound(
-                StockAllocationId::parse("ALLOC-MISSING").unwrap()
+            Err(ProductionOutputError::ConsumptionNotFound(
+                StockMovementId::parse("MOVE-MISSING").unwrap()
             ))
         );
     }
