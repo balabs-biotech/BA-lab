@@ -13,6 +13,7 @@ const qrRecoveryMigration = await read("../migrations/20261202100000_recover_dra
 const alertApprovalMigration = await read("../migrations/20261203090000_enforce_alert_independent_approval.sql");
 const qualityReleaseMigration = await read("../migrations/20261203110000_enforce_quality_release_and_passport_revocation.sql");
 const snapshotSourceGuardMigration = await read("../migrations/20261203130000_guard_published_passport_source_mutation.sql");
+const alertSnapshotRefreshMigration = await read("../migrations/20261203140000_refresh_passports_on_alert_publication.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -143,4 +144,16 @@ test("published QR source fields cannot drift before explicit revocation", () =>
   assert.match(snapshotSourceGuardMigration, /lots_published_passport_source_guard/);
   assert.match(snapshotSourceGuardMigration, /products_published_passport_source_guard/);
   assert.match(snapshotSourceGuardMigration, /product_categories_published_passport_source_guard/);
+});
+
+
+test("publishing a scoped alert creates a fresh immutable version for existing QR passports", () => {
+  assert.match(alertSnapshotRefreshMigration, /status = 'approved'/);
+  assert.match(alertSnapshotRefreshMigration, /status = 'published'/);
+  assert.match(alertSnapshotRefreshMigration, /public\.publish_passport_with_audit\(v_passport\.id, p_actor_id\)/);
+  assert.match(alertSnapshotRefreshMigration, /refreshed_passports/);
+  assert.match(alertSnapshotRefreshMigration, /scope_type = 'lot'/);
+  assert.match(alertSnapshotRefreshMigration, /scope_type = 'product'/);
+  assert.match(alertSnapshotRefreshMigration, /scope_type = 'family'/);
+  assert.match(alertSnapshotRefreshMigration, /GRANT EXECUTE ON FUNCTION public\.publish_alert_with_audit\(uuid,uuid\) TO service_role/);
 });
