@@ -1,11 +1,148 @@
 //! Offline synchronization contracts shared by every runtime adapter.
+//!
+//! The core describes stable operation identity and outcomes. Storage and
+//! transport adapters implement delivery, persistence and retry mechanics.
 
-use crate::LocalStorageScope;
+use crate::{ApplicationTransaction, LocalStorageScope};
+use std::fmt;
+
+/// Stable idempotency key for one logical local change.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct SyncOperationId(String);
+
+impl SyncOperationId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, crate::DomainError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(crate::DomainError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for SyncOperationId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// A locally committed change waiting for shared-backend acknowledgement.
+///
+/// The operation ID must be generated once when the local change is created
+/// and retained unchanged across every retry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncOperation<Payload> {
+    id: SyncOperationId,
+    scope: LocalStorageScope,
+    payload: Payload,
+}
+
+impl<Payload> SyncOperation<Payload> {
+    pub fn new(id: SyncOperationId, scope: LocalStorageScope, payload: Payload) -> Self {
+        Self { id, scope, payload }
+    }
+
+    pub fn id(&self) -> &SyncOperationId { &self.id }
+    pub fn scope(&self) -> &LocalStorageScope { &self.scope }
+    pub fn payload(&self) -> &Payload { &self.payload }
+}
+
+/// Result of inserting an operation into the durable local outbox.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncEnqueueOutcome {
+    Queued,
+    AlreadyQueued,
+}
+
+/// Acknowledges that the shared backend has durably accepted an operation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncAcknowledgement {
+    operation_id: SyncOperationId,
+}
+
+impl SyncAcknowledgement {
+    pub fn new(operation_id: SyncOperationId) -> Self { Self { operation_id } }
+    pub fn operation_id(&self) -> &SyncOperationId { &self.operation_id }
+}
+
+/// Machine-readable reason why an operation cannot currently be applied.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncConflictKind {
+    ConcurrentModification,
+    DeletedRemotely,
+    PermissionRevoked,
+}
+
+/// A conflict is retained for explicit resolution, not silently discarded or
+/// retried forever.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncConflict {
+    operation_id: SyncOperationId,
+    kind: SyncConflictKind,
+}
+
+impl SyncConflict {
+    pub fn new(operation_id: SyncOperationId, kind: SyncConflictKind) -> Self {
+        Self { operation_id, kind }
+    }
+    pub fn operation_id(&self) -> &SyncOperationId { &self.operation_id }
+    pub fn kind(&self) -> SyncConflictKind { self.kind }
+}
+
+/// Durable local outbox contract for offline-first synchronization.
+///
+/// Adapter requirements:
+/// - enqueue is idempotent by (scope, operation_id). The same ID and identical
+///   payload returns AlreadyQueued; reusing an ID with a different payload
+///   must return an error and must not overwrite the original.
+/// - pending returns only unacknowledged, non-conflicted operations in stable
+///   order. An operation remains pending after interruption until acknowledged
+///   or explicitly conflicted.
+/// - acknowledge affects only the matching operation in the supplied scope.
+///   Unknown or foreign-scope operations must not mutate data.
+/// - mark_conflict durably records the conflict and removes the operation from
+///   automatic retry. Conflict resolution is a separate explicit action.
+/// - Every method isolates data by the complete user + organization scope.
+pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
+    type Error;
+
+    fn enqueue(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        operation: SyncOperation<Payload>,
+    ) -> Result<SyncEnqueueOutcome, Self::Error>;
+
+    fn pending(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncOperation<Payload>>, Self::Error>;
+
+    fn acknowledge(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        acknowledgement: SyncAcknowledgement,
+    ) -> Result<(), Self::Error>;
+
+    fn mark_conflict(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        conflict: SyncConflict,
+    ) -> Result<(), Self::Error>;
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{OrganizationId, RequestId, UserId, ApplicationContext};
+    use crate::{ApplicationContext, OrganizationId, RequestId, UserId};
 
     fn scope() -> LocalStorageScope {
         let context = ApplicationContext::new(
@@ -28,7 +165,6 @@ mod tests {
             scope(),
             "measurement:temperature=22.5",
         );
-
         assert_eq!(operation.id().as_str(), "op-001");
         assert_eq!(operation.scope(), &scope());
         assert_eq!(operation.payload(), &"measurement:temperature=22.5");
@@ -36,9 +172,9 @@ mod tests {
 
     #[test]
     fn acknowledgement_identifies_exactly_one_operation() {
-        let acknowledgement =
-            SyncAcknowledgement::new(SyncOperationId::parse("op-002").unwrap());
-
+        let acknowledgement = SyncAcknowledgement::new(
+            SyncOperationId::parse("op-002").unwrap(),
+        );
         assert_eq!(acknowledgement.operation_id().as_str(), "op-002");
     }
 
@@ -48,11 +184,7 @@ mod tests {
             SyncOperationId::parse("op-003").unwrap(),
             SyncConflictKind::ConcurrentModification,
         );
-
         assert_eq!(conflict.operation_id().as_str(), "op-003");
-        assert_eq!(
-            conflict.kind(),
-            SyncConflictKind::ConcurrentModification
-        );
+        assert_eq!(conflict.kind(), SyncConflictKind::ConcurrentModification);
     }
 }
