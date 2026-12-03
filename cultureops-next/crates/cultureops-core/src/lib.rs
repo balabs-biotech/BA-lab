@@ -600,7 +600,8 @@ pub struct ProtocolDefinition {
 }
 
 impl ProtocolDefinition {
-    pub fn new(        id: ProtocolId,
+    pub fn new(
+        id: ProtocolId,
         version: u32,
         title: impl Into<String>,
         steps: Vec<ProtocolStep>,
@@ -1200,6 +1201,7 @@ impl ProtocolStepOutcome {
             note,
         })
     }
+
     pub fn id(&self) -> &ProtocolStepExecutionId {
         &self.id
     }
@@ -1798,7 +1800,8 @@ pub struct MaterialLotRegister {
 
 impl MaterialLotRegister {
     pub fn new(lots: Vec<MaterialLot>, materials: &CultureRegister) -> Result<Self, DomainError> {
-        let mut positions = HashMap::with_capacity(lots.len());        for (position, lot) in lots.iter().enumerate() {
+        let mut positions = HashMap::with_capacity(lots.len());
+        for (position, lot) in lots.iter().enumerate() {
             materials.material(&lot.material_id)?;
             if positions.insert(lot.id.clone(), position).is_some() {
                 return Err(DomainError::DuplicateMaterialLotId);
@@ -2397,7 +2400,8 @@ impl StockAllocationRegister {
                     StockAllocationEventKind::Released => {
                         active_at_checkpoint.remove(&event.allocation_id);
                     }
-                }            }
+                }
+            }
             for (reservation_id, _, _) in active_at_checkpoint.values() {
                 if reservations
                     .active_reservation_at(reservation_id, checkpoint)
@@ -2996,7 +3000,8 @@ impl MeasurementRegister {
                             measurement: measurement.id.clone(),
                             sample: sample_id.clone(),
                         });
-                    }                }
+                    }
+                }
             }
         }
         Ok(Self { measurements })
@@ -3595,7 +3600,8 @@ mod tests {
             CultureId::parse("CUL-001").unwrap(),
             CultureEventKind::Created,
             100,
-            Some("  ".to_owned()),        );
+            Some("  ".to_owned()),
+        );
         assert_eq!(result, Err(DomainError::InvalidActorIdentifier));
     }
 
@@ -4194,7 +4200,8 @@ mod observation_tests {
         ));
         assert_eq!(
             timeline
-                .iter()                .map(|item| item.id().as_str())
+                .iter()
+                .map(|item| item.id().as_str())
                 .collect::<Vec<_>>(),
             vec!["O-1", "O-2", "O-3"]
         );
@@ -4793,7 +4800,8 @@ mod evidence_event_link_tests {
             &events,
             &samples,
         );
-        assert_eq!(result, Err(DomainError::DuplicateEvidenceEventLink));    }
+        assert_eq!(result, Err(DomainError::DuplicateEvidenceEventLink));
+    }
 }
 
 #[cfg(test)]
@@ -5392,7 +5400,8 @@ mod experiment_lifecycle_tests {
         let result = ExperimentStatusRegister::new(
             vec![
                 status_event("S1", ExperimentStatus::Running, 120),
-                status_event("S2", ExperimentStatus::Suspended, 110),            ],
+                status_event("S2", ExperimentStatus::Suspended, 110),
+            ],
             &experiments,
         );
         assert_eq!(
@@ -5991,7 +6000,8 @@ mod experiment_evidence_link_tests {
     fn experiment_evidence_links_reject_evidence_from_another_biological_target() {
         let (experiments, observations, measurements) = setup();
         let result = ExperimentEvidenceLinkRegister::new(
-            vec![ExperimentEvidenceLink::observation(                ExperimentId::parse("EXP-EV").unwrap(),
+            vec![ExperimentEvidenceLink::observation(
+                ExperimentId::parse("EXP-EV").unwrap(),
                 ExperimentalUnitId::parse("UNIT-EV").unwrap(),
                 ObservationId::parse("OBS-OTHER").unwrap(),
             )],
@@ -6590,7 +6600,8 @@ mod material_lot_tests {
     #[test]
     fn material_lots_reject_blank_lot_codes_and_units() {
         assert_eq!(
-            MaterialLot::new(                MaterialLotId::parse("L").unwrap(),
+            MaterialLot::new(
+                MaterialLotId::parse("L").unwrap(),
                 MaterialId::parse("M").unwrap(),
                 "  ",
                 1,
@@ -7189,7 +7200,8 @@ mod stock_reservation_tests {
                 wrong_lot,
             ],
             &lots,
-            &stock,        );
+            &stock,
+        );
         assert_eq!(result, Err(DomainError::StockReservationLotMismatch));
     }
 }
