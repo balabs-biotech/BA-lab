@@ -603,6 +603,70 @@ impl ExperimentRegister {
 }
 
 
+
+/// Connects an experimental unit to the culture event that establishes its origin.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ExperimentOriginLink {
+    experiment_id: ExperimentId,
+    unit_id: ExperimentalUnitId,
+    event_id: EventId,
+}
+
+impl ExperimentOriginLink {
+    pub fn new(experiment_id: ExperimentId, unit_id: ExperimentalUnitId, event_id: EventId) -> Self {
+        Self { experiment_id, unit_id, event_id }
+    }
+
+    pub fn experiment_id(&self) -> &ExperimentId { &self.experiment_id }
+    pub fn unit_id(&self) -> &ExperimentalUnitId { &self.unit_id }
+    pub fn event_id(&self) -> &EventId { &self.event_id }
+}
+
+/// Validated origin links resolve sample-based units back to their source culture.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentOriginLinkRegister {
+    links: Vec<ExperimentOriginLink>,
+}
+
+impl ExperimentOriginLinkRegister {
+    pub fn new(
+        links: Vec<ExperimentOriginLink>,
+        experiments: &ExperimentRegister,
+        events: &EventLog,
+        samples: &SampleRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) {
+                return Err(DomainError::DuplicateExperimentOriginLink);
+            }
+            let experiment = experiments.experiment(&link.experiment_id)?;
+            let unit = experiment.units().iter()
+                .find(|unit| unit.id() == &link.unit_id)
+                .ok_or(DomainError::ExperimentalUnitNotFound)?;
+            let event = events.event(&link.event_id)?;
+            let unit_culture = match unit.target() {
+                ObservationTarget::Culture(culture_id) => culture_id,
+                ObservationTarget::Sample(sample_id) => samples.sample(sample_id)?.culture_id(),
+            };
+            if unit_culture != event.culture_id() {
+                return Err(DomainError::ExperimentOriginTargetMismatch);
+            }
+        }
+        Ok(Self { links })
+    }
+
+    pub fn links(&self) -> &[ExperimentOriginLink] { &self.links }
+
+    pub fn for_unit(&self, experiment_id: &ExperimentId, unit_id: &ExperimentalUnitId) -> Vec<&ExperimentOriginLink> {
+        self.links.iter().filter(|link| &link.experiment_id == experiment_id && &link.unit_id == unit_id).collect()
+    }
+
+    pub fn for_event(&self, event_id: &EventId) -> Vec<&ExperimentOriginLink> {
+        self.links.iter().filter(|link| &link.event_id == event_id).collect()
+    }
+}
+
 /// A typed reference to an immutable qualitative or quantitative evidence record.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub enum ExperimentEvidence {
@@ -1294,6 +1358,8 @@ pub enum DomainError {
     ExecutionOutcomeNotFound,
     ExecutionEvidenceTargetMismatch,
     DuplicateExecutionEvidenceLink,
+    ExperimentOriginTargetMismatch,
+    DuplicateExperimentOriginLink,
 }
 
 impl fmt::Display for DomainError {
@@ -1392,6 +1458,8 @@ impl fmt::Display for DomainError {
             Self::ExecutionOutcomeNotFound => write!(formatter, "protocol step outcome referenced by evidence link does not exist"),
             Self::ExecutionEvidenceTargetMismatch => write!(formatter, "execution outcome and evidence must refer to the same biological target"),
             Self::DuplicateExecutionEvidenceLink => write!(formatter, "execution-to-evidence links must be unique"),
+            Self::ExperimentOriginTargetMismatch => write!(formatter, "origin event and experimental unit must resolve to the same culture"),
+            Self::DuplicateExperimentOriginLink => write!(formatter, "experiment-origin links must be unique"),
         }
     }
 }
