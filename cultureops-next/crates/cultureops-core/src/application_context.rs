@@ -108,7 +108,7 @@ mod tests {
             Err(ApplicationContextError::InvalidOrganizationId)
         );
         assert_eq!(
-            RequestId::parse("\\t"),
+            RequestId::parse("\t"),
             Err(ApplicationContextError::InvalidRequestId)
         );
     }
