@@ -531,7 +531,6 @@ pub trait LocalStorageUnitOfWork {
     fn begin_local(&self, scope: &LocalStorageScope) -> Result<Self::Transaction, Self::Error>;
 }
 
-
 #[cfg(test)]
 mod measurement_history_port_tests {
     use super::*;
@@ -609,9 +608,6 @@ mod measurement_history_port_tests {
             1,
         );
 
-        assert_eq!(
-            result,
-            Err(MeasurementHistorySnapshotError::TargetMismatch)
-        );
+        assert_eq!(result, Err(MeasurementHistorySnapshotError::TargetMismatch));
     }
 }
