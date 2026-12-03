@@ -73,8 +73,12 @@ pub enum AuthorizationTargetError {
 impl fmt::Display for AuthorizationTargetError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidIdentifier => formatter.write_str("invalid authorization target identifier"),
-            Self::IdentifierTooLong => formatter.write_str("authorization target identifier is too long"),
+            Self::InvalidIdentifier => {
+                formatter.write_str("invalid authorization target identifier")
+            }
+            Self::IdentifierTooLong => {
+                formatter.write_str("authorization target identifier is too long")
+            }
         }
     }
 }
@@ -208,24 +212,17 @@ mod tests {
     fn authorization_decision_exposes_fail_closed_outcome() {
         assert!(AuthorizationDecision::Allowed.is_allowed());
         assert!(!AuthorizationDecision::Denied(AuthorizationDenialReason::NotMember).is_allowed());
-        assert!(!AuthorizationDecision::Denied(
-            AuthorizationDenialReason::PermissionMissing
-        )
-        .is_allowed());
+        assert!(
+            !AuthorizationDecision::Denied(AuthorizationDenialReason::PermissionMissing)
+                .is_allowed()
+        );
     }
 
     #[test]
     fn authorization_request_retains_verified_context_and_exact_target() {
-        let target = AuthorizationTarget::new(
-            ProtectedResourceKind::Measurement,
-            "measurement-42",
-        )
-        .unwrap();
-        let request = AuthorizationRequest::new(
-            context(),
-            ApplicationPermission::Export,
-            target,
-        );
+        let target =
+            AuthorizationTarget::new(ProtectedResourceKind::Measurement, "measurement-42").unwrap();
+        let request = AuthorizationRequest::new(context(), ApplicationPermission::Export, target);
 
         assert_eq!(request.context().user_id().as_str(), "security-user");
         assert_eq!(request.context().organization_id().as_str(), "security-org");
