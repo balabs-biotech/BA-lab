@@ -71,6 +71,7 @@ string_id!(ExperimentId);
 string_id!(ExperimentalUnitId);
 string_id!(ProtocolStepExecutionId);
 string_id!(ExperimentStatusEventId);
+string_id!(ProtocolStepOutcomeAmendmentId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -704,6 +705,7 @@ impl ProtocolExecutionRegister {
         experiment_id: &ExperimentId,
         experiments: &ExperimentRegister,
         protocols: &ProtocolRegister,
+        amendments: &ProtocolStepOutcomeAmendmentRegister,
     ) -> Result<ExperimentProgress, DomainError> {
         let experiment = experiments.experiment(experiment_id)?;
         let protocol = protocols.version(&experiment.protocol_id, experiment.protocol_version)?;
@@ -712,7 +714,7 @@ impl ProtocolExecutionRegister {
         let mut skipped = 0;
         let mut blocked = 0;
         for outcome in self.outcomes.iter().filter(|item| &item.experiment_id == experiment_id) {
-            match outcome.status {
+            match amendments.effective_status(outcome) {
                 ProtocolStepStatus::Completed => completed += 1,
                 ProtocolStepStatus::Skipped => skipped += 1,
                 ProtocolStepStatus::Blocked => blocked += 1,
@@ -726,6 +728,116 @@ impl ProtocolExecutionRegister {
             blocked_steps: blocked,
             pending_steps: total_steps - recorded,
         })
+    }
+}
+
+/// An append-only correction to an original protocol step outcome.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolStepOutcomeAmendment {
+    id: ProtocolStepOutcomeAmendmentId,
+    outcome_id: ProtocolStepExecutionId,
+    supersedes: Option<ProtocolStepOutcomeAmendmentId>,
+    status: ProtocolStepStatus,
+    recorded_at: i64,
+    actor_id: Option<String>,
+    reason: String,
+}
+
+impl ProtocolStepOutcomeAmendment {
+    pub fn new(
+        id: ProtocolStepOutcomeAmendmentId,
+        outcome_id: ProtocolStepExecutionId,
+        supersedes: Option<ProtocolStepOutcomeAmendmentId>,
+        status: ProtocolStepStatus,
+        recorded_at: i64,
+        actor_id: Option<String>,
+        reason: impl Into<String>,
+    ) -> Result<Self, DomainError> {
+        let reason = reason.into();
+        if reason.trim().is_empty() {
+            return Err(DomainError::InvalidAmendmentReason);
+        }
+        if actor_id.as_ref().is_some_and(|actor| actor.trim().is_empty()) {
+            return Err(DomainError::InvalidActorIdentifier);
+        }
+        Ok(Self { id, outcome_id, supersedes, status, recorded_at, actor_id, reason })
+    }
+
+    pub fn id(&self) -> &ProtocolStepOutcomeAmendmentId { &self.id }
+    pub fn outcome_id(&self) -> &ProtocolStepExecutionId { &self.outcome_id }
+    pub fn supersedes(&self) -> Option<&ProtocolStepOutcomeAmendmentId> { self.supersedes.as_ref() }
+    pub fn status(&self) -> ProtocolStepStatus { self.status }
+    pub fn recorded_at(&self) -> i64 { self.recorded_at }
+    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+    pub fn reason(&self) -> &str { &self.reason }
+}
+
+/// Validates linear amendment chains; original outcomes remain unchanged.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolStepOutcomeAmendmentRegister {
+    amendments: Vec<ProtocolStepOutcomeAmendment>,
+}
+
+impl ProtocolStepOutcomeAmendmentRegister {
+    pub fn new(
+        amendments: Vec<ProtocolStepOutcomeAmendment>,
+        outcomes: &ProtocolExecutionRegister,
+    ) -> Result<Self, DomainError> {
+        let originals: HashMap<ProtocolStepExecutionId, i64> = outcomes.outcomes.iter()
+            .map(|outcome| (outcome.id.clone(), outcome.recorded_at))
+            .collect();
+        let mut ids = HashSet::with_capacity(amendments.len());
+        let mut by_id: HashMap<ProtocolStepOutcomeAmendmentId, (ProtocolStepExecutionId, i64)> = HashMap::new();
+        let mut roots = HashSet::new();
+        let mut superseded = HashSet::new();
+
+        for amendment in &amendments {
+            if !ids.insert(amendment.id.clone()) {
+                return Err(DomainError::DuplicateAmendmentId);
+            }
+            let original_at = originals.get(&amendment.outcome_id)
+                .ok_or(DomainError::AmendedOutcomeNotFound)?;
+            if amendment.recorded_at < *original_at {
+                return Err(DomainError::AmendmentTimestampRegression);
+            }
+            match &amendment.supersedes {
+                None => {
+                    if !roots.insert(amendment.outcome_id.clone()) {
+                        return Err(DomainError::AmendmentChainConflict);
+                    }
+                }
+                Some(parent_id) => {
+                    let (parent_outcome, parent_at) = by_id.get(parent_id)
+                        .ok_or(DomainError::AmendmentParentNotFound)?;
+                    if parent_outcome != &amendment.outcome_id {
+                        return Err(DomainError::AmendmentChainMismatch);
+                    }
+                    if amendment.recorded_at < *parent_at {
+                        return Err(DomainError::AmendmentTimestampRegression);
+                    }
+                    if !superseded.insert(parent_id.clone()) {
+                        return Err(DomainError::AmendmentChainConflict);
+                    }
+                }
+            }
+            by_id.insert(amendment.id.clone(), (amendment.outcome_id.clone(), amendment.recorded_at));
+        }
+
+        Ok(Self { amendments })
+    }
+
+    pub fn amendments(&self) -> &[ProtocolStepOutcomeAmendment] { &self.amendments }
+
+    pub fn for_outcome(&self, outcome_id: &ProtocolStepExecutionId) -> Vec<&ProtocolStepOutcomeAmendment> {
+        self.amendments.iter().filter(|item| &item.outcome_id == outcome_id).collect()
+    }
+
+    pub fn effective_status(&self, outcome: &ProtocolStepOutcome) -> ProtocolStepStatus {
+        self.amendments.iter()
+            .filter(|item| item.outcome_id == outcome.id)
+            .last()
+            .map(|item| item.status)
+            .unwrap_or(outcome.status)
     }
 }
 
@@ -1013,6 +1125,13 @@ pub enum DomainError {
     InvalidExperimentStatusTransition,
     ExperimentStatusTimestampRegression,
     DuplicateProtocolStepOutcomeId,
+    InvalidAmendmentReason,
+    AmendedOutcomeNotFound,
+    AmendmentParentNotFound,
+    AmendmentChainConflict,
+    AmendmentChainMismatch,
+    AmendmentTimestampRegression,
+    DuplicateAmendmentId,
 }
 
 impl fmt::Display for DomainError {
@@ -1098,6 +1217,13 @@ impl fmt::Display for DomainError {
             Self::InvalidExperimentStatusTransition => write!(formatter, "experiment status transition is not allowed"),
             Self::ExperimentStatusTimestampRegression => write!(formatter, "experiment status timestamps must not move backwards"),
             Self::DuplicateProtocolStepOutcomeId => write!(formatter, "protocol step outcome identifiers must be unique"),
+            Self::InvalidAmendmentReason => write!(formatter, "an outcome amendment requires a nonblank reason"),
+            Self::AmendedOutcomeNotFound => write!(formatter, "the original protocol step outcome does not exist"),
+            Self::AmendmentParentNotFound => write!(formatter, "the amendment being superseded does not exist"),
+            Self::AmendmentChainConflict => write!(formatter, "an outcome amendment chain cannot branch"),
+            Self::AmendmentChainMismatch => write!(formatter, "an amendment must supersede a revision of the same original outcome"),
+            Self::AmendmentTimestampRegression => write!(formatter, "amendment timestamps cannot precede the original or superseded revision"),
+            Self::DuplicateAmendmentId => write!(formatter, "amendment identifiers must be unique"),
         }
     }
 }
