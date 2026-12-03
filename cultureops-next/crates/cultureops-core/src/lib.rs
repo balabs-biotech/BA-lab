@@ -2955,10 +2955,16 @@ impl MeasurementRecord {
         if !value.is_finite() {
             return Err(DomainError::InvalidMeasurementValue);
         }
-        if method_code.as_deref().is_some_and(|code| code.trim().is_empty()) {
+        if method_code
+            .as_deref()
+            .is_some_and(|code| code.trim().is_empty())
+        {
             return Err(DomainError::InvalidMeasurementMethod);
         }
-        if instrument_id.as_deref().is_some_and(|id| id.trim().is_empty()) {
+        if instrument_id
+            .as_deref()
+            .is_some_and(|id| id.trim().is_empty())
+        {
             return Err(DomainError::InvalidMeasurementInstrument);
         }
         Ok(Self {
