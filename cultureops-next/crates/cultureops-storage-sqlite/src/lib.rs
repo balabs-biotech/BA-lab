@@ -1,9 +1,220 @@
+//! SQLite-backed device-local storage.
+//!
+//! The adapter is deliberately outside the domain crate. It stores opaque
+//! serialized payloads under a mandatory user + organization partition; domain
+//! serialization and validation remain the responsibility of higher adapters.
+
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
+};
+use rusqlite::{params, Connection, OptionalExtension};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+/// Errors returned by the SQLite local-storage adapter.
+#[derive(Debug)]
+pub enum SqliteStorageError {
+    Sqlite(rusqlite::Error),
+    InvalidRecordType,
+    InvalidRecordId,
+}
+
+impl std::fmt::Display for SqliteStorageError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Sqlite(error) => write!(formatter, "SQLite storage error: {error}"),
+            Self::InvalidRecordType => formatter.write_str("record type must not be blank"),
+            Self::InvalidRecordId => formatter.write_str("record ID must not be blank"),
+        }
+    }
+}
+
+impl std::error::Error for SqliteStorageError {}
+
+impl From<rusqlite::Error> for SqliteStorageError {
+    fn from(error: rusqlite::Error) -> Self {
+        Self::Sqlite(error)
+    }
+}
+
+/// Opens the database at a path supplied by the host platform.
+///
+/// Android and desktop hosts should pass a private application-data path.
+/// The adapter never chooses a global or shared filesystem location itself.
+pub struct SqliteLocalStore {
+    path: PathBuf,
+}
+
+impl SqliteLocalStore {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
+        let path = path.as_ref().to_path_buf();
+        let connection = Connection::open(&path)?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        connection.pragma_update(None, "foreign_keys", "ON")?;
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+        connection.execute_batch(
+            "
+            CREATE TABLE IF NOT EXISTS local_storage_metadata (
+                key TEXT PRIMARY KEY NOT NULL,
+                value TEXT NOT NULL
+            ) WITHOUT ROWID;
+
+            CREATE TABLE IF NOT EXISTS local_records (
+                user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                record_type TEXT NOT NULL CHECK(length(trim(record_type)) > 0),
+                record_id TEXT NOT NULL CHECK(length(trim(record_id)) > 0),
+                payload TEXT NOT NULL,
+                PRIMARY KEY (user_id, organization_id, record_type, record_id)
+            ) WITHOUT ROWID;
+
+            INSERT INTO local_storage_metadata (key, value)
+            VALUES ('schema_version', '1')
+            ON CONFLICT(key) DO NOTHING;
+            ",
+        )?;
+        Ok(Self { path })
+    }
+
+    fn open_connection(&self) -> Result<Connection, SqliteStorageError> {
+        let connection = Connection::open(&self.path)?;
+        connection.busy_timeout(Duration::from_secs(5))?;
+        connection.pragma_update(None, "foreign_keys", "ON")?;
+        Ok(connection)
+    }
+
+    /// Starts an immediate SQLite write transaction in the supplied partition.
+    pub fn begin_local(
+        &self,
+        scope: &LocalStorageScope,
+    ) -> Result<SqliteTransaction, SqliteStorageError> {
+        let connection = self.open_connection()?;
+        connection.execute_batch("BEGIN IMMEDIATE")?;
+        Ok(SqliteTransaction {
+            connection,
+            user_id: scope.user_id().as_str().to_owned(),
+            organization_id: scope.organization_id().as_str().to_owned(),
+            active: true,
+        })
+    }
+}
+
+impl LocalStorageUnitOfWork for SqliteLocalStore {
+    type Error = SqliteStorageError;
+    type Transaction = SqliteTransaction;
+
+    fn begin_local(
+        &self,
+        scope: &LocalStorageScope,
+    ) -> Result<Self::Transaction, Self::Error> {
+        SqliteLocalStore::begin_local(self, scope)
+    }
+}
+
+/// An explicit transaction bound to one user + organization partition.
+///
+/// Dropping this value without calling commit rolls back every write.
+pub struct SqliteTransaction {
+    connection: Connection,
+    user_id: String,
+    organization_id: String,
+    active: bool,
+}
+
+impl SqliteTransaction {
+    /// Inserts an opaque serialized record without overwriting an existing key.
+    pub fn put_record(
+        &mut self,
+        record_type: &str,
+        record_id: &str,
+        payload: &str,
+    ) -> Result<(), SqliteStorageError> {
+        if record_type.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordType);
+        }
+        if record_id.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordId);
+        }
+
+        self.connection.execute(
+            "
+            INSERT INTO local_records
+                (user_id, organization_id, record_type, record_id, payload)
+            VALUES (?1, ?2, ?3, ?4, ?5)
+            ",
+            params![
+                self.user_id,
+                self.organization_id,
+                record_type,
+                record_id,
+                payload
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Reads a record only from the transaction's bound user + organization.
+    pub fn get_record(
+        &self,
+        record_type: &str,
+        record_id: &str,
+    ) -> Result<Option<String>, SqliteStorageError> {
+        if record_type.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordType);
+        }
+        if record_id.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordId);
+        }
+
+        self.connection
+            .query_row(
+                "
+                SELECT payload
+                FROM local_records
+                WHERE user_id = ?1
+                  AND organization_id = ?2
+                  AND record_type = ?3
+                  AND record_id = ?4
+                ",
+                params![
+                    self.user_id,
+                    self.organization_id,
+                    record_type,
+                    record_id
+                ],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(Into::into)
+    }
+}
+
+impl ApplicationTransaction for SqliteTransaction {
+    type Error = SqliteStorageError;
+
+    fn commit(mut self) -> Result<(), Self::Error> {
+        self.connection.execute_batch("COMMIT")?;
+        self.active = false;
+        Ok(())
+    }
+}
+
+impl Drop for SqliteTransaction {
+    fn drop(&mut self) {
+        if self.active {
+            let _ = self.connection.execute_batch("ROLLBACK");
+            self.active = false;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use cultureops_core::{
-        LocalStorageScope, LocalStorageUnitOfWork, OrganizationId, UserId,
-    };
     use super::SqliteLocalStore;
+    use cultureops_core::{
+        ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
+        OrganizationId, RequestId, UserId,
+    };
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT_DB: AtomicU64 = AtomicU64::new(0);
@@ -20,7 +231,7 @@ mod tests {
         LocalStorageScope::from_context(&cultureops_core::ApplicationContext::new(
             UserId::parse(user).unwrap(),
             OrganizationId::parse(organization).unwrap(),
-            cultureops_core::RequestId::parse("sqlite-test-request").unwrap(),
+            RequestId::parse("sqlite-test-request").unwrap(),
         ))
     }
 
