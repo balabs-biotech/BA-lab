@@ -398,4 +398,237 @@ mod tests {
 
         let _ = std::fs::remove_file(path);
     }
+
+    use cultureops_core::{
+        ApplicationContext, CultureId, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
+        ObservationTarget, RequestId, SampleId, UserId, OrganizationId,
+    };
+
+    fn context(user: &str, organization: &str) -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse(organization).unwrap(),
+            RequestId::parse("sqlite-history-test").unwrap(),
+        )
+    }
+
+    fn history_target(id: &str) -> ObservationTarget {
+        ObservationTarget::Culture(CultureId::parse(id).unwrap())
+    }
+
+    fn history_measurement(
+        id: &str,
+        target: ObservationTarget,
+        measured_at: i64,
+        value: f64,
+    ) -> MeasurementRecord {
+        MeasurementRecord::new(
+            MeasurementId::parse(id).unwrap(),
+            target,
+            "temperature",
+            value,
+            "Cel",
+            measured_at,
+            Some("probe".to_owned()),
+            Some("sensor-01".to_owned()),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn measurement_history_round_trips_typed_records_in_append_order() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = context("history-user", "history-org");
+        let target = history_target("culture-history-1");
+        let scope = LocalStorageScope::from_context(&context);
+        let mut transaction = store.begin_local(&scope).unwrap();
+
+        assert_eq!(
+            store.append(
+                &mut transaction,
+                &context,
+                history_measurement("measurement-later", target.clone(), 200, 25.0),
+                0,
+            ),
+            Ok(1)
+        );
+        assert_eq!(
+            store.append(
+                &mut transaction,
+                &context,
+                history_measurement("measurement-earlier", target.clone(), 100, 23.5),
+                1,
+            ),
+            Ok(2)
+        );
+        transaction.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        let snapshot = store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.revision(), 2);
+        assert_eq!(
+            snapshot
+                .measurements()
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["measurement-later", "measurement-earlier"]
+        );
+        assert_eq!(snapshot.measurements()[0].value(), 25.0);
+        assert_eq!(snapshot.measurements()[0].method_code(), Some("probe"));
+        assert_eq!(snapshot.measurements()[0].instrument_id(), Some("sensor-01"));
+        assert_eq!(
+            snapshot
+                .chronological_measurements()
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["measurement-earlier", "measurement-later"]
+        );
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn measurement_history_rejects_stale_revision_and_duplicate_id_without_mutation() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = context("history-user", "history-org");
+        let target = history_target("culture-history-2");
+        let scope = LocalStorageScope::from_context(&context);
+        let mut write = store.begin_local(&scope).unwrap();
+        store
+            .append(
+                &mut write,
+                &context,
+                history_measurement("measurement-unique", target.clone(), 100, 24.0),
+                0,
+            )
+            .unwrap();
+        write.commit().unwrap();
+
+        let mut update = store.begin_local(&scope).unwrap();
+        assert!(matches!(
+            store.append(
+                &mut update,
+                &context,
+                history_measurement("measurement-stale", target.clone(), 200, 25.0),
+                0,
+            ),
+            Err(SqliteStorageError::RevisionConflict {
+                expected: 0,
+                actual: 1
+            })
+        ));
+        assert!(matches!(
+            store.append(
+                &mut update,
+                &context,
+                history_measurement("measurement-unique", target.clone(), 300, 26.0),
+                1,
+            ),
+            Err(SqliteStorageError::DuplicateMeasurementId)
+        ));
+        update.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        let snapshot = store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.measurements().len(), 1);
+        assert_eq!(snapshot.measurements()[0].value(), 24.0);
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn measurement_history_rejects_context_outside_transaction_scope() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let owner = context("history-owner", "history-org");
+        let other = context("history-other", "history-org");
+        let scope = LocalStorageScope::from_context(&owner);
+        let mut transaction = store.begin_local(&scope).unwrap();
+
+        assert!(matches!(
+            store.load_for_target(&mut transaction, &other, &history_target("culture-history-3")),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn measurement_history_rolls_back_when_transaction_is_dropped() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = context("history-user", "history-org");
+        let target = history_target("culture-history-4");
+        let scope = LocalStorageScope::from_context(&context);
+        {
+            let mut transaction = store.begin_local(&scope).unwrap();
+            store
+                .append(
+                    &mut transaction,
+                    &context,
+                    history_measurement("measurement-rollback", target.clone(), 100, 24.0),
+                    0,
+                )
+                .unwrap();
+        }
+
+        let mut read = store.begin_local(&scope).unwrap();
+        assert!(store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .is_none());
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn measurement_history_supports_sample_targets() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = context("history-user", "history-org");
+        let target = ObservationTarget::Sample(SampleId::parse("sample-history-1").unwrap());
+        let scope = LocalStorageScope::from_context(&context);
+        let mut transaction = store.begin_local(&scope).unwrap();
+        store
+            .append(
+                &mut transaction,
+                &context,
+                history_measurement("measurement-sample", target.clone(), 100, 7.2),
+                0,
+            )
+            .unwrap();
+        transaction.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        let snapshot = store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.target(), &target);
+        assert_eq!(snapshot.measurements()[0].unit_code(), "Cel");
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
