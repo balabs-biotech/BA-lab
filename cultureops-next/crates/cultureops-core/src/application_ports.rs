@@ -659,7 +659,6 @@ mod measurement_history_port_tests {
     }
 }
 
-
 #[cfg(test)]
 mod in_memory_measurement_history_adapter_tests {
     use super::*;
@@ -758,7 +757,9 @@ mod in_memory_measurement_history_adapter_tests {
             let scope = LocalStorageScope::from_context(context);
             let target = measurement.target().clone();
             let current = self.load_for_target(transaction, context, &target)?;
-            let actual_revision = current.as_ref().map_or(0, MeasurementHistorySnapshot::revision);
+            let actual_revision = current
+                .as_ref()
+                .map_or(0, MeasurementHistorySnapshot::revision);
             if actual_revision != expected_revision {
                 return Err(MemoryMeasurementHistoryError::RevisionConflict);
             }
@@ -767,17 +768,16 @@ mod in_memory_measurement_history_adapter_tests {
                 .as_ref()
                 .map(|snapshot| snapshot.measurements().to_vec())
                 .unwrap_or_default();
-            if measurements.iter().any(|existing| existing.id() == measurement.id()) {
+            if measurements
+                .iter()
+                .any(|existing| existing.id() == measurement.id())
+            {
                 return Err(MemoryMeasurementHistoryError::DuplicateMeasurementId);
             }
             measurements.push(measurement);
             let next_revision = actual_revision + 1;
-            let snapshot = MeasurementHistorySnapshot::new(
-                target,
-                measurements,
-                next_revision,
-            )
-            .map_err(|error| match error {
+            let snapshot = MeasurementHistorySnapshot::new(target, measurements, next_revision)
+                .map_err(|error| match error {
                 MeasurementHistorySnapshotError::DuplicateMeasurementId => {
                     MemoryMeasurementHistoryError::DuplicateMeasurementId
                 }
@@ -868,10 +868,7 @@ mod in_memory_measurement_history_adapter_tests {
             measurement("measurement-memory-3", target(), 200),
             0,
         );
-        assert_eq!(
-            result,
-            Err(MemoryMeasurementHistoryError::RevisionConflict)
-        );
+        assert_eq!(result, Err(MemoryMeasurementHistoryError::RevisionConflict));
         stale.commit().unwrap();
 
         let mut read = store.begin();
