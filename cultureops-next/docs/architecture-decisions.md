@@ -26,23 +26,24 @@ Aucun framework d'interface ni runtime n'est imposé par le noyau. Le PC natif e
 ## ADR-003 — Séparer vérité métier, cache local et archives
 
 - Le projet Supabase existant reste le backend partagé pour l'identité, les organisations, les permissions et les données synchronisées.
-- Le stockage local sur l'appareil est une capacité à concevoir pour le cache et le travail hors ligne ; il ne devient pas une seconde vérité concurrente.
+- Le stockage local sur l'appareil est une capacité d'infrastructure destinée au cache et au travail hors ligne ; il ne devient pas une seconde vérité concurrente.
 
 ### Concrètement : où résident les données locales ?
 
 Le terme « stockage local » désigne une base de données privée à l'installation de CultureOps, sur l'appareil de l'utilisateur. Il ne désigne ni Notion, ni un dossier partagé, ni le stockage du serveur.
 
-Le moteur exact dépend du runtime qui sera retenu :
+Les moteurs locaux sont décidés par plateforme dans l'ADR-005 :
 
-- **Application web / PWA dans un navigateur :** IndexedDB, dans l'espace de stockage du navigateur pour l'origine du site CultureOps. Les données restent sur cet appareil et dans ce profil de navigateur ; elles ne sont pas placées dans le simple localStorage (qui n'est pas adapté à une base métier).
-- **Application native mobile ou desktop :** une base SQLite dans le répertoire privé de données de l'application, géré par le système d'exploitation. Elle n'est pas enregistrée dans un dossier public de l'utilisateur.
-- **Noyau Rust :** il ne dépend d'aucun de ces moteurs. Des adaptateurs distincts les implémenteront lorsque les plateformes cibles seront arrêtées.
+- **Android natif :** SQLite, dans le répertoire privé de données de l'application, géré par le système d'exploitation.
+- **Application web dans un navigateur :** IndexedDB, dans l'espace de stockage du navigateur pour l'origine du site CultureOps. Les données restent sur cet appareil et dans ce profil de navigateur ; elles ne sont pas placées dans le simple localStorage, qui n'est pas adapté à une base métier.
+- **PC natif ultérieur :** SQLite, dans le répertoire privé de données de l'application.
+
+Le choix des moteurs est donc arrêté pour les plateformes cibles. En revanche, leurs adaptateurs ne sont pas encore implémentés. Le noyau Rust ne dépend d'aucun de ces moteurs ; des adaptateurs d'infrastructure distincts les implémenteront.
 
 Au démarrage, cette base locale ne contiendrait que des données métier structurées : identifiants, fiches de cultures, souches, lots, mouvements et réservations de stock, protocoles, expériences, observations, mesures, événements et état de synchronisation. Les photos et vidéos sont hors périmètre initial ; elles ne doivent pas être intégrées implicitement à cette base.
 
 La base locale sert à accélérer l'affichage, permettre une partie du travail sans réseau et conserver temporairement les changements à synchroniser. Pour les données partagées entre appareils ou utilisateurs, Supabase reste la source partagée. La synchronisation doit gérer les doublons, les conflits, les suppressions, les reprises et l'isolation par utilisateur/organisation. Une copie locale ne donne jamais à elle seule le droit d'accéder aux données d'une organisation.
 
-Le choix entre IndexedDB et SQLite n'est pas encore arrêté : il dépend de la décision web/PWA, mobile ou desktop. Il ne faut donc pas créer aujourd'hui un adaptateur lié à une plateforme avant d'avoir arrêté cette cible.
 - La synchronisation devra expliciter l'identité des opérations, l'idempotence, les conflits, les reprises et la suppression.
 - Notion peut servir de couche documentaire ou d'archive d'historiques destinés à être consultés, mais ne doit pas devenir une base transactionnelle ni remplacer les données structurées.
 - Aucun de ces flux n'est activé avant une décision dédiée sur les données conservées, leur durée de vie et les règles de synchronisation.
@@ -78,7 +79,6 @@ Ces frontières sont des modules logiques, pas une obligation de créer immédia
 8. Tests d'intégration, sécurité, synchronisation et parcours utilisateurs.
 
 Un module n'est pas terminé parce que ses types compilent : il doit avoir ses invariants, ses tests, ses erreurs et des contrats documentés.
-
 
 ## ADR-005 — Plateformes de lancement : Android natif et web
 
