@@ -60,7 +60,7 @@ drop table if exists public.alerts, public.incidents, public.documents, public.q
 \ir ../migrations/20261203120000_align_quality_release_trigger_with_current_checks.sql
 \ir ../migrations/20261203130000_guard_published_passport_source_mutation.sql
 \ir ../migrations/20261203140000_refresh_passports_on_alert_publication.sql
-\ir ../migrations/20261203130000_guard_published_passport_source_mutation.sql
+
 
 do $$
 declare n integer; is_private boolean;
