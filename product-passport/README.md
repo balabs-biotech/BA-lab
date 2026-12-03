@@ -54,7 +54,7 @@ Le déploiement Cloudflare Pages actuel est un Direct Upload. Le dépôt GitHub 
 
 ## Administration
 
-L'interface d'administration React/Vite est maintenue dans `product-passport/admin/`. La route publique `#/demo` est limitée à des données fictives en lecture seule. L'administration réelle exige une session Supabase Auth et le contrôle des rôles côté serveur par `passport-admin`. Les instructions de compilation et de déploiement sont dans `product-passport/admin/README.md`.
+L'interface d'administration React/Vite est maintenue dans `product-passport/admin/`. Le mode structure `/admin/?workspace=empty` affiche la véritable interface avec des listes vides, sans connexion ni appel Supabase ; les écritures y sont neutralisées. Le mode normal exige une session Supabase Auth et le contrôle des rôles côté serveur par `passport-admin`. Les instructions de compilation et de déploiement sont dans `product-passport/admin/README.md`.
 
 
 ## Backend versionné
