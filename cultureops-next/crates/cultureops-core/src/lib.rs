@@ -4456,12 +4456,11 @@ mod stock_allocation_tests {
 
     #[test]
     fn reservation_cannot_be_released_while_its_allocation_remains_active() {
-        let (_, _, _, reservations) = setup();
-        let released_reservation = StockReservationRegister::new(vec![
+        let (lots, _, stock, _) = setup();
+        let reservations = StockReservationRegister::new(vec![
             StockReservationEvent::new(StockReservationEventId::parse("RE1").unwrap(), StockReservationId::parse("RES-ALLOC").unwrap(), MaterialLotId::parse("LOT-ALLOC").unwrap(), StockReservationEventKind::Reserved, 6.0, 110).unwrap(),
             StockReservationEvent::new(StockReservationEventId::parse("RE2").unwrap(), StockReservationId::parse("RES-ALLOC").unwrap(), MaterialLotId::parse("LOT-ALLOC").unwrap(), StockReservationEventKind::Released, 0.0, 140).unwrap(),
-        ], &setup().0, &setup().2);
-        let _ = released_reservation;
+        ], &lots, &stock).unwrap();
         let result = StockAllocationRegister::new(vec![
             allocation_event("AE1", "AL1", "OP-1", StockAllocationEventKind::Allocated, 2.0, 120),
         ], &reservations);
