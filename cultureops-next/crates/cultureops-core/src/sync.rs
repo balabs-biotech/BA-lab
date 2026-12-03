@@ -207,4 +207,74 @@ mod tests {
         assert_eq!(conflict.operation_id().as_str(), "op-003");
         assert_eq!(conflict.kind(), SyncConflictKind::ConcurrentModification);
     }
+
+    #[test]
+    fn lifecycle_records_attempts_without_leaving_pending_state() {
+        let mut lifecycle = SyncOperationLifecycle::pending();
+        lifecycle.record_attempt(100).unwrap();
+        lifecycle.record_attempt(120).unwrap();
+        assert_eq!(lifecycle.attempt_count(), 2);
+        assert_eq!(lifecycle.last_attempt_at(), Some(120));
+        assert!(lifecycle.is_retryable());
+    }
+
+    #[test]
+    fn lifecycle_rejects_attempt_timestamps_that_move_backwards() {
+        let mut lifecycle = SyncOperationLifecycle::pending();
+        lifecycle.record_attempt(120).unwrap();
+        assert_eq!(
+            lifecycle.record_attempt(119),
+            Err(SyncLifecycleError::TimestampRegression)
+        );
+    }
+
+    #[test]
+    fn acknowledged_operation_is_terminal_and_not_retryable() {
+        let mut lifecycle = SyncOperationLifecycle::pending();
+        lifecycle.record_attempt(100).unwrap();
+        lifecycle.acknowledge(110).unwrap();
+        assert_eq!(
+            lifecycle.phase(),
+            SyncOperationPhase::Acknowledged { at: 110 }
+        );
+        assert!(!lifecycle.is_retryable());
+        assert_eq!(
+            lifecycle.record_attempt(120),
+            Err(SyncLifecycleError::AlreadyTerminal)
+        );
+    }
+
+    #[test]
+    fn conflict_is_terminal_and_retains_its_reason() {
+        let mut lifecycle = SyncOperationLifecycle::pending();
+        lifecycle.record_attempt(100).unwrap();
+        lifecycle
+            .mark_conflicted(SyncConflictKind::PermissionRevoked, 105)
+            .unwrap();
+        assert_eq!(
+            lifecycle.phase(),
+            SyncOperationPhase::Conflicted {
+                kind: SyncConflictKind::PermissionRevoked,
+                at: 105
+            }
+        );
+        assert!(!lifecycle.is_retryable());
+    }
+
+    #[test]
+    fn terminal_transition_requires_an_attempt_and_non_regressing_time() {
+        let mut untouched = SyncOperationLifecycle::pending();
+        assert_eq!(
+            untouched.acknowledge(10),
+            Err(SyncLifecycleError::NoAttemptRecorded)
+        );
+
+        let mut attempted = SyncOperationLifecycle::pending();
+        attempted.record_attempt(20).unwrap();
+        assert_eq!(
+            attempted.acknowledge(19),
+            Err(SyncLifecycleError::TimestampRegression)
+        );
+        assert!(attempted.is_retryable());
+    }
 }
