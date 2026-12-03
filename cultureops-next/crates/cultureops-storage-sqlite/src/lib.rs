@@ -388,8 +388,12 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
+        let journal_mode: String = connection
+            .pragma_query_value(None, "journal_mode", |row| row.get(0))
+            .unwrap();
         assert_eq!(version, 999);
         assert_eq!(local_records_table_count, 0);
+        assert_eq!(journal_mode, "delete");
         drop(connection);
 
         let _ = std::fs::remove_file(path);
