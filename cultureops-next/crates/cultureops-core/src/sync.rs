@@ -46,9 +46,17 @@ impl<Payload> SyncOperation<Payload> {
         Self { id, scope, payload }
     }
 
-    pub fn id(&self) -> &SyncOperationId { &self.id }
-    pub fn scope(&self) -> &LocalStorageScope { &self.scope }
-    pub fn payload(&self) -> &Payload { &self.payload }
+    pub fn id(&self) -> &SyncOperationId {
+        &self.id
+    }
+
+    pub fn scope(&self) -> &LocalStorageScope {
+        &self.scope
+    }
+
+    pub fn payload(&self) -> &Payload {
+        &self.payload
+    }
 }
 
 /// Result of inserting an operation into the durable local outbox.
@@ -65,8 +73,13 @@ pub struct SyncAcknowledgement {
 }
 
 impl SyncAcknowledgement {
-    pub fn new(operation_id: SyncOperationId) -> Self { Self { operation_id } }
-    pub fn operation_id(&self) -> &SyncOperationId { &self.operation_id }
+    pub fn new(operation_id: SyncOperationId) -> Self {
+        Self { operation_id }
+    }
+
+    pub fn operation_id(&self) -> &SyncOperationId {
+        &self.operation_id
+    }
 }
 
 /// Machine-readable reason why an operation cannot currently be applied.
@@ -89,8 +102,13 @@ impl SyncConflict {
     pub fn new(operation_id: SyncOperationId, kind: SyncConflictKind) -> Self {
         Self { operation_id, kind }
     }
-    pub fn operation_id(&self) -> &SyncOperationId { &self.operation_id }
-    pub fn kind(&self) -> SyncConflictKind { self.kind }
+    pub fn operation_id(&self) -> &SyncOperationId {
+        &self.operation_id
+    }
+
+    pub fn kind(&self) -> SyncConflictKind {
+        self.kind
+    }
 }
 
 /// Durable local outbox contract for offline-first synchronization.
@@ -172,9 +190,8 @@ mod tests {
 
     #[test]
     fn acknowledgement_identifies_exactly_one_operation() {
-        let acknowledgement = SyncAcknowledgement::new(
-            SyncOperationId::parse("op-002").unwrap(),
-        );
+        let acknowledgement =
+            SyncAcknowledgement::new(SyncOperationId::parse("op-002").unwrap());
         assert_eq!(acknowledgement.operation_id().as_str(), "op-002");
     }
 
