@@ -4,8 +4,8 @@
 //! when a transaction begins and commits, but does not know how data is stored.
 
 use crate::{
-    ApplicationContext, ProductionOperation, ProductionOperationError, ProductionOperationEvent,
-    MeasurementId, MeasurementRecord, ObservationTarget, ProductionOperationId,
+    ApplicationContext, MeasurementId, MeasurementRecord, ObservationTarget, ProductionOperation,
+    ProductionOperationError, ProductionOperationEvent, ProductionOperationId,
     ProductionOperationRegister, StockAllocationEvent, StockConsumptionLink,
     StockFulfillmentLedger, StockMovement, StockReservationEvent,
 };
@@ -234,7 +234,6 @@ mod stock_fulfillment_port_tests {
         assert!(result.is_err());
     }
 }
-
 
 /// A validated revisioned measurement history for exactly one biological target.
 ///
