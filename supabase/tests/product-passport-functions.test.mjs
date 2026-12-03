@@ -12,6 +12,7 @@ const workflow = await read("../migrations/20261123120000_product_passport_workf
 const qrRecoveryMigration = await read("../migrations/20261202100000_recover_draft_passport_qr.sql");
 const alertApprovalMigration = await read("../migrations/20261203090000_enforce_alert_independent_approval.sql");
 const qualityReleaseMigration = await read("../migrations/20261203110000_enforce_quality_release_and_passport_revocation.sql");
+const schemaReconstruction = await read("./product_passport_schema_reconstruction.test.sql");
 const snapshotSourceGuardMigration = await read("../migrations/20261203130000_guard_published_passport_source_mutation.sql");
 const alertSnapshotRefreshMigration = await read("../migrations/20261203140000_refresh_passports_on_alert_publication.sql");
 
@@ -156,4 +157,21 @@ test("publishing a scoped alert creates a fresh immutable version for existing Q
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'product'/);
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'family'/);
   assert.match(alertSnapshotRefreshMigration, /GRANT EXECUTE ON FUNCTION public\.publish_alert_with_audit\(uuid,uuid\) TO service_role/);
+});
+
+
+test("SQL reconstruction loads every hardening migration and covers published QR consistency", () => {
+  for (const migration of [
+    "20261203090000_enforce_alert_independent_approval.sql",
+    "20261203110000_enforce_quality_release_and_passport_revocation.sql",
+    "20261203120000_align_quality_release_trigger_with_current_checks.sql",
+    "20261203130000_guard_published_passport_source_mutation.sql",
+    "20261203140000_refresh_passports_on_alert_publication.sql",
+  ]) {
+    assert.ok(schemaReconstruction.includes(migration), `SQL reconstruction is missing ${migration}`);
+  }
+  assert.match(schemaReconstruction, /Publishing a related alert must refresh the immutable QR version/);
+  assert.match(schemaReconstruction, /Published lot source data unexpectedly changed/);
+  assert.match(schemaReconstruction, /Expected corrected passport version 3/);
+  assert.match(schemaReconstruction, /Published alert missing from refreshed QR snapshot/);
 });
