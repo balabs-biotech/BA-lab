@@ -1494,13 +1494,13 @@ pub enum StockReservationEventKind {
     Released,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StockReservationEvent {
     id: StockReservationEventId,
     reservation_id: StockReservationId,
     lot_id: MaterialLotId,
     kind: StockReservationEventKind,
-    quantity: u64,
+    quantity: f64,
     occurred_at: i64,
 }
 
@@ -1518,16 +1518,9 @@ impl StockReservationEvent {
             || (kind == StockReservationEventKind::Released && quantity != 0.0) {
             return Err(DomainError::InvalidStockReservationQuantity);
         }
-        // Store thousandths to keep reservation equality deterministic without
-        // introducing floating-point drift in repeated reserve/release queries.
-        let scaled = quantity * 1000.0;
-        if kind == StockReservationEventKind::Reserved
-            && (scaled > u64::MAX as f64 || scaled.fract() != 0.0) {
-            return Err(DomainError::InvalidStockReservationQuantity);
-        }
         Ok(Self {
             id, reservation_id, lot_id, kind,
-            quantity: if kind == StockReservationEventKind::Reserved { scaled as u64 } else { 0 },
+            quantity: if kind == StockReservationEventKind::Reserved { quantity } else { 0.0 },
             occurred_at,
         })
     }
@@ -1536,7 +1529,7 @@ impl StockReservationEvent {
     pub fn reservation_id(&self) -> &StockReservationId { &self.reservation_id }
     pub fn lot_id(&self) -> &MaterialLotId { &self.lot_id }
     pub fn kind(&self) -> StockReservationEventKind { self.kind }
-    pub fn quantity(&self) -> f64 { self.quantity as f64 / 1000.0 }
+    pub fn quantity(&self) -> f64 { self.quantity }
     pub fn occurred_at(&self) -> i64 { self.occurred_at }
 }
 
@@ -1586,6 +1579,32 @@ impl StockReservationRegister {
                     if reserved_lot != event.lot_id {
                         return Err(DomainError::StockReservationLotMismatch);
                     }
+                }
+            }
+        }
+        // A later physical stock movement must not consume quantity already
+        // held by an active reservation. Check every point where either ledger changes.
+        let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
+        checkpoints.extend(stock.movements().iter().map(|movement| movement.occurred_at));
+        checkpoints.sort_unstable();
+        checkpoints.dedup();
+        for checkpoint in checkpoints {
+            let mut held: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
+            for event in events.iter().filter(|event| event.occurred_at <= checkpoint) {
+                match event.kind {
+                    StockReservationEventKind::Reserved => {
+                        held.insert(event.reservation_id.clone(), (event.lot_id.clone(), event.quantity()));
+                    }
+                    StockReservationEventKind::Released => { held.remove(&event.reservation_id); }
+                }
+            }
+            let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
+            for (lot_id, quantity) in held.values() {
+                *held_by_lot.entry(lot_id.clone()).or_insert(0.0) += quantity;
+            }
+            for (lot_id, held_quantity) in held_by_lot {
+                if held_quantity > stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON {
+                    return Err(DomainError::StockReservationExceedsAvailable);
                 }
             }
         }
@@ -4299,6 +4318,25 @@ mod stock_reservation_tests {
         ], &lots, &stock);
         assert_eq!(duplicate, Err(DomainError::DuplicateStockReservationEventId));
         assert_eq!(StockReservationEvent::new(StockReservationEventId::parse("BAD").unwrap(), StockReservationId::parse("R").unwrap(), MaterialLotId::parse("LOT-RES").unwrap(), StockReservationEventKind::Reserved, 0.0, 110), Err(DomainError::InvalidStockReservationQuantity));
+    }
+
+
+    #[test]
+    fn later_consumption_cannot_spend_stock_already_reserved() {
+        let (lots, _, stock) = setup();
+        let result = StockReservationRegister::new(vec![
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 7.0, 120),
+        ], &lots, &stock);
+        assert_eq!(result, Err(DomainError::StockReservationExceedsAvailable));
+    }
+
+    #[test]
+    fn reservation_accepts_finite_fractional_quantities() {
+        let (lots, _, stock) = setup();
+        let register = StockReservationRegister::new(vec![
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 0.125, 120),
+        ], &lots, &stock).unwrap();
+        assert!((register.reserved_quantity(&MaterialLotId::parse("LOT-RES").unwrap()) - 0.125).abs() < f64::EPSILON);
     }
 
     #[test]
