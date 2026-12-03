@@ -55,6 +55,7 @@ drop table if exists public.alerts, public.incidents, public.documents, public.q
 \ir ../migrations/20261123120000_product_passport_workflow_rpcs.sql
 \ir ../migrations/20261202090000_link_product_lots_to_cultureops.sql
 \ir ../migrations/20261202100000_recover_draft_passport_qr.sql
+\ir ../migrations/20261203130000_guard_published_passport_source_mutation.sql
 
 do $$
 declare n integer; is_private boolean;
