@@ -151,3 +151,29 @@ mod request_tests {
         assert_eq!(command, 42);
     }
 }
+
+/// A command or query paired with the verified context of the request that
+/// submitted it. This envelope is transport-neutral and performs no I/O.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ApplicationRequest<C> {
+    context: ApplicationContext,
+    command: C,
+}
+
+impl<C> ApplicationRequest<C> {
+    pub fn new(context: ApplicationContext, command: C) -> Self {
+        Self { context, command }
+    }
+
+    pub fn context(&self) -> &ApplicationContext {
+        &self.context
+    }
+
+    pub fn command(&self) -> &C {
+        &self.command
+    }
+
+    pub fn into_parts(self) -> (ApplicationContext, C) {
+        (self.context, self.command)
+    }
+}
