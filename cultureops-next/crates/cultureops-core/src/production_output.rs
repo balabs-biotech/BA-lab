@@ -53,14 +53,23 @@ impl ProductionOutputRecord {
 pub struct ProductionInputLink {
     output_id: ProductionOutputId,
     allocation_id: StockAllocationId,
+    quantity: f64,
 }
 
 impl ProductionInputLink {
-    pub fn new(output_id: ProductionOutputId, allocation_id: StockAllocationId) -> Self {
-        Self {
+    pub fn new(
+        output_id: ProductionOutputId,
+        allocation_id: StockAllocationId,
+        quantity: f64,
+    ) -> Result<Self, ProductionOutputError> {
+        if !quantity.is_finite() || quantity <= 0.0 {
+            return Err(ProductionOutputError::InvalidInputQuantity);
+        }
+        Ok(Self {
             output_id,
             allocation_id,
-        }
+            quantity,
+        })
     }
 
     pub fn output_id(&self) -> &ProductionOutputId {
@@ -69,6 +78,10 @@ impl ProductionInputLink {
 
     pub fn allocation_id(&self) -> &StockAllocationId {
         &self.allocation_id
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
     }
 }
 
@@ -85,6 +98,8 @@ pub enum ProductionOutputError {
     AllocationNotFound(StockAllocationId),
     AllocationOperationMismatch,
     AllocationHasNoConsumption(StockAllocationId),
+    InvalidInputQuantity,
+    InputAttributionExceedsConsumption(StockAllocationId),
     InputConsumedAfterOutput,
 }
 
@@ -137,6 +152,7 @@ impl ProductionOutputRegister {
         }
 
         let mut unique_links = HashSet::with_capacity(input_links.len());
+        let mut attributed_by_allocation: HashMap<StockAllocationId, f64> = HashMap::new();
         for link in &input_links {
             if !unique_links.insert(link.clone()) {
                 return Err(ProductionOutputError::DuplicateInputLink);
@@ -166,6 +182,18 @@ impl ProductionOutputRegister {
                 .collect();
             if movement_ids.is_empty() {
                 return Err(ProductionOutputError::AllocationHasNoConsumption(
+                    link.allocation_id.clone(),
+                ));
+            }
+
+            let attributed = attributed_by_allocation
+                .entry(link.allocation_id.clone())
+                .or_insert(0.0);
+            *attributed += link.quantity;
+            if *attributed
+                > fulfillment.consumed_quantity_for_allocation(&link.allocation_id) + f64::EPSILON
+            {
+                return Err(ProductionOutputError::InputAttributionExceedsConsumption(
                     link.allocation_id.clone(),
                 ));
             }
@@ -392,10 +420,20 @@ mod tests {
                     150,
                 ),
             ],
-            vec![ProductionInputLink::new(
-                ProductionOutputId::parse("OUT-1").unwrap(),
-                StockAllocationId::parse("ALLOC-1").unwrap(),
-            )],
+            vec![
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    1.0,
+                )
+                .unwrap(),
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    1.0,
+                )
+                .unwrap(),
+            ],
             &operations,
             &lots,
             &allocations,
@@ -415,14 +453,64 @@ mod tests {
                 .unwrap(),
             vec![MaterialLotId::parse("LOT-IN").unwrap()]
         );
-        assert!(register
-            .source_lots_for_output(
-                &ProductionOutputId::parse("OUT-2").unwrap(),
-                &fulfillment,
-                &stock
-            )
-            .unwrap()
-            .is_empty());
+        assert_eq!(
+            register
+                .source_lots_for_output(
+                    &ProductionOutputId::parse("OUT-2").unwrap(),
+                    &fulfillment,
+                    &stock
+                )
+                .unwrap(),
+            vec![MaterialLotId::parse("LOT-IN").unwrap()]
+        );
+    }
+
+    
+    #[test]
+    fn production_outputs_reject_input_attribution_above_actual_consumption() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let result = ProductionOutputRegister::new(
+            vec![
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                    140,
+                ),
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-2").unwrap(),
+                    150,
+                ),
+            ],
+            vec![
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    1.5,
+                )
+                .unwrap(),
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    1.0,
+                )
+                .unwrap(),
+            ],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        );
+
+        assert_eq!(
+            result,
+            Err(ProductionOutputError::InputAttributionExceedsConsumption(
+                StockAllocationId::parse("ALLOC-1").unwrap()
+            ))
+        );
     }
 
     #[test]
@@ -438,7 +526,9 @@ mod tests {
             vec![ProductionInputLink::new(
                 ProductionOutputId::parse("OUT-1").unwrap(),
                 StockAllocationId::parse("ALLOC-MISSING").unwrap(),
-            )],
+                1.0,
+            )
+            .unwrap()],
             &operations,
             &lots,
             &allocations,
