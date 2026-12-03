@@ -233,9 +233,9 @@ begin
   select snapshot into v_snapshot from public.passport_versions
     where passport_id=v_passport_id and version=v_version_no;
   if jsonb_array_length(v_snapshot->'alerts') <> 3
-     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') a where a->>'title'='Alerte fixture')
-     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') a where a->>'title'='Alerte produit fixture')
-     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') a where a->>'title'='Alerte famille fixture') then
+     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') as items(item) where item->>'title'='Alerte fixture')
+     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') as items(item) where item->>'title'='Alerte produit fixture')
+     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') as items(item) where item->>'title'='Alerte famille fixture') then
     raise exception 'One or more lot/product/family alerts are missing from the QR snapshot';
   end if;
 
