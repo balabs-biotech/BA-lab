@@ -1,7 +1,7 @@
 use crate::{
     MaterialLotId, MaterialLotRegister, ProductionOperationId, ProductionOperationRegister,
-    ProductionOutputId, StockAllocationId, StockAllocationRegister, StockConsumptionLink,
-    StockFulfillmentRegister, StockLedger, StockMovementId,
+    ProductionOutputId, StockAllocationId, StockAllocationRegister, StockFulfillmentRegister,
+    StockLedger, StockMovementId,
 };
 use std::collections::{HashMap, HashSet};
 
@@ -47,8 +47,8 @@ impl ProductionOutputRecord {
     }
 }
 
-/// Connects a produced batch to one reservation allocation consumed by the
-/// operation. Physical source lots are resolved through fulfillment links.
+/// Attributes a produced batch to a precise physical consumption movement.
+/// This preserves exact source-lot genealogy when an allocation spans lots.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ProductionInputLink {
     output_id: ProductionOutputId,
@@ -96,8 +96,8 @@ pub enum ProductionOutputError {
     OutputLotTimestampMismatch,
     OutputBeforeOperationCreation,
     ConsumptionNotFound(StockMovementId),
+    AllocationNotFound(StockAllocationId),
     AllocationOperationMismatch,
-    AllocationHasNoConsumption(StockAllocationId),
     InvalidInputQuantity,
     InputAttributionExceedsConsumption(StockMovementId),
     InputConsumedAfterOutput,
@@ -119,7 +119,6 @@ impl ProductionOutputRegister {
         operations: &ProductionOperationRegister,
         lots: &MaterialLotRegister,
         allocations: &StockAllocationRegister,
-        fulfillment: &StockFulfillmentRegister,
         stock: &StockLedger,
     ) -> Result<Self, ProductionOutputError> {
         let mut output_positions = HashMap::with_capacity(outputs.len());
@@ -227,8 +226,8 @@ impl ProductionOutputRegister {
             .ok_or_else(|| ProductionOutputError::OutputNotFound(id.clone()))
     }
 
-    /// Returns distinct physical input lots consumed by the allocations linked
-    /// to this output. Quantities remain in the stock ledger's original units.
+    /// Returns distinct physical input lots attributed to this output. The
+    /// quantities remain available on each input link in the source unit.
     pub fn source_lots_for_output(
         &self,
         output_id: &ProductionOutputId,
@@ -433,7 +432,6 @@ mod tests {
             register
                 .source_lots_for_output(
                     &ProductionOutputId::parse("OUT-1").unwrap(),
-                    &fulfillment,
                     &stock
                 )
                 .unwrap(),
