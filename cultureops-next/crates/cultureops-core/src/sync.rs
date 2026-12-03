@@ -377,4 +377,38 @@ mod tests {
         );
         assert!(attempted.is_retryable());
     }
+
+    #[test]
+    fn attempt_counter_overflow_does_not_change_lifecycle_state() {
+        let mut lifecycle = SyncOperationLifecycle::pending();
+        lifecycle.attempts = u32::MAX;
+        assert_eq!(
+            lifecycle.record_attempt(100),
+            Err(SyncLifecycleError::AttemptCounterOverflow)
+        );
+        assert_eq!(lifecycle.attempt_count(), u32::MAX);
+        assert_eq!(lifecycle.last_attempt_at(), None);
+        assert!(lifecycle.is_retryable());
+    }
+
+    #[test]
+    fn acknowledged_and_conflicted_states_cannot_transition_into_each_other() {
+        let mut acknowledged = SyncOperationLifecycle::pending();
+        acknowledged.record_attempt(100).unwrap();
+        acknowledged.acknowledge(110).unwrap();
+        assert_eq!(
+            acknowledged.mark_conflicted(SyncConflictKind::DeletedRemotely, 120),
+            Err(SyncLifecycleError::AlreadyTerminal)
+        );
+
+        let mut conflicted = SyncOperationLifecycle::pending();
+        conflicted.record_attempt(100).unwrap();
+        conflicted
+            .mark_conflicted(SyncConflictKind::PermissionRevoked, 110)
+            .unwrap();
+        assert_eq!(
+            conflicted.acknowledge(120),
+            Err(SyncLifecycleError::AlreadyTerminal)
+        );
+    }
 }
