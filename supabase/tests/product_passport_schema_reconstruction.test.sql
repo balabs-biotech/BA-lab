@@ -129,6 +129,10 @@ declare
   v_snapshot jsonb;
   incident_id uuid;
   alert_id uuid;
+  product_incident_id uuid;
+  family_incident_id uuid;
+  product_alert_id uuid;
+  family_alert_id uuid;
 begin
   insert into auth.users(id) values(actor_operator),(actor_reviewer) on conflict do nothing;
   insert into public.product_categories(code,name_fr) values('TEST','Catégorie test') returning id into category_id;
@@ -201,6 +205,38 @@ begin
   end if;
   if not exists(select 1 from public.passports where id=v_passport_id and status='published' and qr_token_hash=repeat('d',64)) then
     raise exception 'Alert publication unexpectedly invalidated the existing QR token';
+  end if;
+
+  -- Product- and family-scoped alerts must refresh every matching published passport too.
+  product_incident_id := public.create_incident_with_scope_with_audit(
+    'product',null,product_id,null,'medium','Incident produit fixture','Description interne',actor_operator
+  );
+  product_alert_id := public.create_alert_draft_with_audit(
+    product_incident_id,'Alerte produit fixture','Résumé produit',actor_operator
+  );
+  perform public.approve_alert_with_audit(product_alert_id,actor_reviewer);
+  perform public.publish_alert_with_audit(product_alert_id,actor_reviewer);
+
+  family_incident_id := public.create_incident_with_scope_with_audit(
+    'family',null,null,category_id,'medium','Incident famille fixture','Description interne',actor_operator
+  );
+  family_alert_id := public.create_alert_draft_with_audit(
+    family_incident_id,'Alerte famille fixture','Résumé famille',actor_operator
+  );
+  perform public.approve_alert_with_audit(family_alert_id,actor_reviewer);
+  perform public.publish_alert_with_audit(family_alert_id,actor_reviewer);
+
+  select current_version into v_version_no from public.passports where id=v_passport_id;
+  if v_version_no <> 4 then
+    raise exception 'Lot, product and family alerts should produce three QR versions, current version is %',v_version_no;
+  end if;
+  select snapshot into v_snapshot from public.passport_versions
+    where passport_id=v_passport_id and version=v_version_no;
+  if jsonb_array_length(v_snapshot->'alerts') <> 3
+     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') a where a->>'title'='Alerte fixture')
+     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') a where a->>'title'='Alerte produit fixture')
+     or not exists(select 1 from jsonb_array_elements(v_snapshot->'alerts') a where a->>'title'='Alerte famille fixture') then
+    raise exception 'One or more lot/product/family alerts are missing from the QR snapshot';
   end if;
 
   -- Source fields represented in a published QR snapshot cannot drift silently.
