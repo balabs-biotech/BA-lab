@@ -675,6 +675,7 @@ mod in_memory_measurement_history_adapter_tests {
         RevisionConflict,
         DuplicateMeasurementId,
         TargetMismatch,
+        RevisionExhausted,
     }
 
     struct StagedMeasurementHistory {
@@ -775,7 +776,9 @@ mod in_memory_measurement_history_adapter_tests {
                 return Err(MemoryMeasurementHistoryError::DuplicateMeasurementId);
             }
             measurements.push(measurement);
-            let next_revision = actual_revision + 1;
+            let next_revision = actual_revision
+                .checked_add(1)
+                .ok_or(MemoryMeasurementHistoryError::RevisionExhausted)?;
             let snapshot = MeasurementHistorySnapshot::new(target, measurements, next_revision)
                 .map_err(|error| match error {
                     MeasurementHistorySnapshotError::DuplicateMeasurementId => {
