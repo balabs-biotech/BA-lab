@@ -114,17 +114,20 @@ impl SyncConflict {
 /// Durable local outbox contract for offline-first synchronization.
 ///
 /// Adapter requirements:
-/// - enqueue is idempotent by (scope, operation_id). The same ID and identical
-///   payload returns AlreadyQueued; reusing an ID with a different payload
-///   must return an error and must not overwrite the original.
+/// - enqueue is idempotent by (scope, operation_id). The operation's embedded
+///   scope must equal the scope argument; a mismatch must be rejected without
+///   writing. The same ID and identical payload returns AlreadyQueued; reusing
+///   an ID with a different payload must return an error and must not overwrite
+///   the original.
 /// - pending returns only unacknowledged, non-conflicted operations in stable
-///   order. An operation remains pending after interruption until acknowledged
-///   or explicitly conflicted.
+///   order, each carrying exactly the requested scope. An operation remains
+///   pending after interruption until acknowledged or explicitly conflicted.
 /// - acknowledge affects only the matching operation in the supplied scope.
 ///   Unknown or foreign-scope operations must not mutate data.
 /// - mark_conflict durably records the conflict and removes the operation from
 ///   automatic retry. Conflict resolution is a separate explicit action.
-/// - Every method isolates data by the complete user + organization scope.
+/// - Every method isolates data by the complete user + organization scope; a
+///   scope mismatch is a rejected request, never a cross-scope lookup.
 pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
     type Error;
 
