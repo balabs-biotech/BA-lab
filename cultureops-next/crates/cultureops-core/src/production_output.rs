@@ -1,7 +1,7 @@
 use crate::{
     MaterialLotId, MaterialLotRegister, ProductionLossId, ProductionOperationId,
-    ProductionOperationRegister, ProductionOutputId, StockAllocationId, StockAllocationRegister, StockFulfillmentRegister,
-    StockLedger, StockMovementId,
+    ProductionOperationRegister, ProductionOutputId, StockAllocationId, StockAllocationRegister,
+    StockFulfillmentRegister, StockLedger, StockMovementId,
 };
 use std::collections::{HashMap, HashSet};
 
