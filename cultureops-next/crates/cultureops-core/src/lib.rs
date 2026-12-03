@@ -2987,6 +2987,8 @@ mod experiment_lifecycle_tests {
         assert_eq!(register.status(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments), Err(DomainError::ExperimentNotFound));
     }
 
+}
+
 #[cfg(test)]
 mod protocol_outcome_amendment_tests {
     use super::*;
@@ -3131,4 +3133,80 @@ mod protocol_outcome_amendment_tests {
     }
 }
 
+
+#[cfg(test)]
+mod experiment_evidence_link_tests {
+    use super::*;
+
+    fn setup() -> (ExperimentRegister, ObservationRegister, MeasurementRegister) {
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-EV").unwrap(), 1, "Evidence protocol",
+            vec![ProtocolStep::new(1, "Observe", "Observe")],
+        ).unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-EV").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-EV").unwrap(), species_id: SpeciesId::parse("SP-EV").unwrap(), designation: "PO-EV".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-EV").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![
+                CultureRecord { id: CultureId::parse("CUL-EV1").unwrap(), strain_id: StrainId::parse("ST-EV").unwrap(), material_id: MaterialId::parse("MAT-EV").unwrap(), parent_id: None, generation: 0 },
+                CultureRecord { id: CultureId::parse("CUL-EV2").unwrap(), strain_id: StrainId::parse("ST-EV").unwrap(), material_id: MaterialId::parse("MAT-EV").unwrap(), parent_id: None, generation: 0 },
+            ],
+        ).unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-EV").unwrap(), "Evidence experiment",
+            ProtocolId::parse("PR-EV").unwrap(), 1, 100, None,
+            vec![ExperimentalUnit::new(ExperimentalUnitId::parse("UNIT-EV").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-EV1").unwrap()), 1)],
+        ).unwrap();
+        let experiments = ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        let observations = ObservationRegister::new(vec![
+            ObservationRecord::new(ObservationId::parse("OBS-EV").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-EV1").unwrap()), ObservationKind::Morphology, "Rhizomorphic", 110, None).unwrap(),
+            ObservationRecord::new(ObservationId::parse("OBS-OTHER").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-EV2").unwrap()), ObservationKind::Color, "White", 110, None).unwrap(),
+        ], &cultures, &samples).unwrap();
+        let measurements = MeasurementRegister::new(vec![
+            MeasurementRecord::new(MeasurementId::parse("MEA-EV").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-EV1").unwrap()), "temperature", 24.0, "C", 115, None, None).unwrap(),
+        ], &cultures, &samples).unwrap();
+        (experiments, observations, measurements)
+    }
+
+    #[test]
+    fn experiment_evidence_links_accept_matching_observations_and_measurements() {
+        let (experiments, observations, measurements) = setup();
+        let links = ExperimentEvidenceLinkRegister::new(vec![
+            ExperimentEvidenceLink::observation(ExperimentId::parse("EXP-EV").unwrap(), ExperimentalUnitId::parse("UNIT-EV").unwrap(), ObservationId::parse("OBS-EV").unwrap()),
+            ExperimentEvidenceLink::measurement(ExperimentId::parse("EXP-EV").unwrap(), ExperimentalUnitId::parse("UNIT-EV").unwrap(), MeasurementId::parse("MEA-EV").unwrap()),
+        ], &experiments, &observations, &measurements).unwrap();
+        assert_eq!(links.links().len(), 2);
+        assert_eq!(links.for_unit(&ExperimentId::parse("EXP-EV").unwrap(), &ExperimentalUnitId::parse("UNIT-EV").unwrap()).len(), 2);
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_evidence_from_another_biological_target() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(vec![
+            ExperimentEvidenceLink::observation(ExperimentId::parse("EXP-EV").unwrap(), ExperimentalUnitId::parse("UNIT-EV").unwrap(), ObservationId::parse("OBS-OTHER").unwrap()),
+        ], &experiments, &observations, &measurements);
+        assert_eq!(result, Err(DomainError::ExperimentEvidenceTargetMismatch));
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_unknown_experimental_unit() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(vec![
+            ExperimentEvidenceLink::observation(ExperimentId::parse("EXP-EV").unwrap(), ExperimentalUnitId::parse("MISSING").unwrap(), ObservationId::parse("OBS-EV").unwrap()),
+        ], &experiments, &observations, &measurements);
+        assert_eq!(result, Err(DomainError::ExperimentalUnitNotFound));
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_duplicate_pairs() {
+        let (experiments, observations, measurements) = setup();
+        let link = ExperimentEvidenceLink::observation(ExperimentId::parse("EXP-EV").unwrap(), ExperimentalUnitId::parse("UNIT-EV").unwrap(), ObservationId::parse("OBS-EV").unwrap());
+        let result = ExperimentEvidenceLinkRegister::new(vec![link.clone(), link], &experiments, &observations, &measurements);
+        assert_eq!(result, Err(DomainError::DuplicateExperimentEvidenceLink));
+    }
 }
