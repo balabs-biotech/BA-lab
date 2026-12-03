@@ -487,3 +487,95 @@ mod tests {
         assert_eq!(policy.delay_seconds_for_attempt(u32::MAX), Some(300));
     }
 }
+
+#[cfg(test)]
+mod idempotent_apply_contract_tests {
+    use super::*;
+    use crate::{ApplicationContext, OrganizationId, RequestId, UserId};
+
+    fn context(user: &str, organization: &str) -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse(organization).unwrap(),
+            RequestId::parse("idempotency-request").unwrap(),
+        )
+    }
+
+    fn operation(user: &str, organization: &str, id: &str) -> SyncOperation<&'static str> {
+        let scope = LocalStorageScope::from_context(&context(user, organization));
+        SyncOperation::new(
+            SyncOperationId::parse(id).unwrap(),
+            scope,
+            "measurement:temperature=22.5",
+        )
+    }
+
+    #[test]
+    fn payload_digest_preserves_fixed_sha256_bytes() {
+        let bytes = [7_u8; 32];
+        let digest = SyncPayloadDigest::new(bytes);
+        assert_eq!(digest.as_bytes(), &bytes);
+    }
+
+    #[test]
+    fn apply_request_accepts_operation_in_verified_user_and_org_scope() {
+        let ctx = context("user-a", "org-a");
+        let request = SyncApplyRequest::new(
+            ctx,
+            operation("user-a", "org-a", "op-001"),
+            SyncPayloadDigest::new([1; 32]),
+        )
+        .unwrap();
+
+        assert_eq!(request.context().user_id().as_str(), "user-a");
+        assert_eq!(request.operation().id().as_str(), "op-001");
+        assert_eq!(request.payload_digest().as_bytes(), &[1; 32]);
+    }
+
+    #[test]
+    fn apply_request_rejects_foreign_user_or_organization_scope() {
+        let result = SyncApplyRequest::new(
+            context("user-a", "org-a"),
+            operation("user-b", "org-a", "op-002"),
+            SyncPayloadDigest::new([2; 32]),
+        );
+
+        assert_eq!(result, Err(SyncApplyRequestError::ScopeMismatch));
+    }
+
+    #[test]
+    fn receipt_retains_operation_digest_and_server_revision() {
+        let receipt = SyncApplyReceipt::new(
+            SyncOperationId::parse("op-003").unwrap(),
+            SyncPayloadDigest::new([3; 32]),
+            42,
+            1_800_000_000,
+        );
+
+        assert_eq!(receipt.operation_id().as_str(), "op-003");
+        assert_eq!(receipt.payload_digest().as_bytes(), &[3; 32]);
+        assert_eq!(receipt.server_revision(), 42);
+        assert_eq!(receipt.acknowledged_at(), 1_800_000_000);
+    }
+
+    #[test]
+    fn apply_outcomes_distinguish_first_delivery_from_safe_replay() {
+        let receipt = SyncApplyReceipt::new(
+            SyncOperationId::parse("op-004").unwrap(),
+            SyncPayloadDigest::new([4; 32]),
+            8,
+            1_800_000_010,
+        );
+
+        assert_eq!(
+            SyncApplyOutcome::Applied(receipt.clone()),
+            SyncApplyOutcome::Applied(receipt.clone())
+        );
+        assert_eq!(
+            SyncApplyOutcome::AlreadyApplied(receipt.clone()).receipt(),
+            &receipt
+        );
+        assert!(SyncApplyOutcome::PayloadMismatch.is_rejected());
+        assert!(!SyncApplyOutcome::AlreadyApplied(receipt).is_rejected());
+    }
+}
