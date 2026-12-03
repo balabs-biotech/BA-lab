@@ -414,7 +414,7 @@ mod tests {
                 .unwrap(),
                 ProductionInputLink::new(
                     ProductionOutputId::parse("OUT-2").unwrap(),
-                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
                     1.0,
                 )
                 .unwrap(),
@@ -439,9 +439,8 @@ mod tests {
         );
         assert_eq!(
             register
-                .source_lots_for_output(
+                 .source_lots_for_output(
                     &ProductionOutputId::parse("OUT-2").unwrap(),
-                    &fulfillment,
                     &stock
                 )
                 .unwrap(),
@@ -477,7 +476,7 @@ mod tests {
                 .unwrap(),
                 ProductionInputLink::new(
                     ProductionOutputId::parse("OUT-2").unwrap(),
-                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
                     1.0,
                 )
                 .unwrap(),
