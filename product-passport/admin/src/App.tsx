@@ -1,7 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { createClient, type Session } from '@supabase/supabase-js';
 import QRCode from 'qrcode';
-import Demo from './Demo';
 import {
   Activity,
   Box,
@@ -133,6 +132,13 @@ type Data = {
   lot_events: LotEvent[];
   roles: string[];
 };
+
+const EMPTY_WORKSPACE_DATA: Data = {
+  categories: [], products: [], source_batches: [], lots: [], passports: [],
+  quality_checks: [], documents: [], incidents: [], alerts: [], lot_events: [],
+  roles: ['principal_admin', 'administrator', 'operator', 'quality', 'approver'],
+};
+
 const errText = (e: unknown) => {
   const m = e instanceof Error ? e.message : String(e);
   if (m.includes('Invalid login credentials'))
@@ -193,13 +199,14 @@ const eventDescription = (event: LotEvent) => {
 };
 
 export default function App() {
+  const structureMode = new URLSearchParams(window.location.search).get('workspace') === 'empty';
   const hash = window.location.hash.replace(/^#\/?/, '');
   const parts = hash.split('?');
   const route = parts[0];
   const token = new URLSearchParams(parts[1] || '').get('token');
   const [session, setSession] = useState<Session | null>(null);
   const [boot, setBoot] = useState(true);
-  const [data, setData] = useState<Data | null>(null);
+  const [data, setData] = useState<Data | null>(structureMode ? EMPTY_WORKSPACE_DATA : null);
   const [tab, setTab] = useState('overview');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -267,7 +274,8 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (route === 'demo') {
+    if (structureMode) {
+      setData(EMPTY_WORKSPACE_DATA);
       setBoot(false);
       return;
     }
@@ -315,7 +323,6 @@ export default function App() {
     };
   }, []);
 
-  if (route === 'demo') return <Demo />;
 
   const signIn = async (event: FormEvent) => {
     event.preventDefault();
@@ -395,6 +402,10 @@ export default function App() {
   };
 
   const act = async (fn: () => Promise<void>) => {
+    if (structureMode) {
+      setNotice('Mode structure : aucune donnée n’est enregistrée et aucune opération serveur n’est exécutée.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -406,7 +417,7 @@ export default function App() {
       setBusy(false);
     }
   };
-  const roles = data?.roles || [];
+  const roles = structureMode ? EMPTY_WORKSPACE_DATA.roles : data?.roles || [];
   const canCreate = roles.some(r =>
     ['principal_admin', 'administrator', 'operator'].includes(r)
   );
@@ -577,7 +588,7 @@ export default function App() {
 
   if (boot)
     return <div className="center">Initialisation de l’espace sécurisé…</div>;
-  if (!session)
+  if (!session && !structureMode)
     return (
       <main className="login">
         <section className="login-art">
@@ -815,7 +826,7 @@ export default function App() {
               </form>
             )}
             {!recoveryMode && !showRecoveryRequest && (
-              <a className="demo-entry" href="#/demo">Explorer la démonstration <ArrowUpRight size={15} /></a>
+              <a className="link-button" href="?workspace=empty">Explorer l’espace de travail à vide <ArrowUpRight size={15} /></a>
             )}
             <p className="secure">
               <ShieldCheck size={15} /> Session authentifiée · Permissions
@@ -1061,11 +1072,15 @@ export default function App() {
           <button
             className="logout"
             onClick={async () => {
+              if (structureMode) {
+                window.location.assign(window.location.pathname);
+                return;
+              }
               await supabase.auth.signOut();
               setSession(null);
             }}
           >
-            <span>{session.user.email}</span>
+            <span>{structureMode ? 'Exploration sans données' : session?.user.email}</span>
             <LogOut size={16} />
           </button>
         </div>
@@ -1074,14 +1089,12 @@ export default function App() {
         <header className="topbar">
           <span>BA LABS / PRODUCT PASSPORT / {tab.toUpperCase()}</span>
           <div>
-            <span className="online">● SYSTÈME ACTIF</span>
-            <button
-              className="icon-button"
-              onClick={() => void act(refresh)}
-              title="Actualiser"
-            >
-              <RefreshCw size={16} />
-            </button>
+            <span className="online">{structureMode ? '● MODE STRUCTURE · DONNÉES VIDES' : '● SYSTÈME ACTIF'}</span>
+            {!structureMode && (
+              <button className="icon-button" onClick={() => void act(refresh)} title="Actualiser">
+                <RefreshCw size={16} />
+              </button>
+            )}
           </div>
         </header>
         <div className="content">
@@ -1105,8 +1118,11 @@ export default function App() {
                 Suivi des produits, des lots et de leurs passeports publics.
               </p>
             </div>
-            <span className="role">{roles[0] || 'Personnel'}</span>
+            <span className="role">{structureMode ? 'MODE STRUCTURE' : roles[0] || 'Personnel'}</span>
           </div>
+          {structureMode && (
+            <p className="notice"><ShieldCheck size={16} />Exploration de l’interface réelle avec des listes vides. Les formulaires sont consultables, mais toute écriture est neutralisée.</p>
+          )}
           {notice && (
             <p className="notice">
               <BadgeCheck size={16} />
@@ -1278,7 +1294,7 @@ export default function App() {
                   <button
                     className="primary"
                     onClick={() => setLotOpen(true)}
-                    disabled={!data?.products.length}
+                    disabled={!data?.products.length && !structureMode}
                   >
                     <Plus size={16} />
                     Nouveau lot
@@ -1367,10 +1383,10 @@ export default function App() {
                               {checksFor(l.id).map(c => (
                                 <div className="quality-item" key={c.id}>
                                   <span><strong>{c.check_type}</strong> · {c.result} · {date(c.checked_at)}<small>{c.reviewed_by ? 'Revu indépendamment' : 'En attente de revue'}{c.internal_notes ? ' · ' + c.internal_notes : ''}</small></span>
-                                  {!c.reviewed_by && canReview && c.checked_by !== session.user.id && (
+                                  {!c.reviewed_by && canReview && c.checked_by !== (session?.user.id || '') && (
                                     <button className="small" disabled={busy} onClick={() => void reviewCheck(c)}>Revoir</button>
                                   )}
-                                  {!c.reviewed_by && c.checked_by === session.user.id && <small>Revue par un autre membre requise</small>}
+                                  {!c.reviewed_by && c.checked_by === (session?.user.id || '') && <small>Revue par un autre membre requise</small>}
                                 </div>
                               ))}
                             </div>
