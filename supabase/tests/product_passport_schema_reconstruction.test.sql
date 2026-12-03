@@ -502,7 +502,7 @@ begin
     transfer_lot_id,'Inspection transfert','pass','Contrôle fixture',maker_id
   );
   begin
-    update public.quality_checks set lot_id=lot_id where id=transfer_check_id;
+    update public.quality_checks set lot_id=(select id from public.lots where lot_code='LOT-QUALITY-GATE') where id=transfer_check_id;
     raise exception 'Quality check was moved into a released target lot';
   exception when check_violation then
     if sqlerrm <> 'quality_check_change_after_release' then raise; end if;
