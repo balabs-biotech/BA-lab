@@ -170,6 +170,66 @@ pub trait AuthorizationPort<T: ApplicationTransaction> {
     ) -> Result<AuthorizationDecision, Self::Error>;
 }
 
+
+/// Failure stages for one protected application operation.
+#[derive(Debug, Eq, PartialEq)]
+pub enum ProtectedExecutionError<TransactionError, AuthorizationError, OperationError> {
+    BeginTransaction(TransactionError),
+    AuthorizationService(AuthorizationError),
+    AccessDenied(AuthorizationDenialReason),
+    Operation(OperationError),
+    Commit(TransactionError),
+}
+
+/// Runs a protected operation through one transaction and one mandatory
+/// authorization check. The operation closure is never invoked unless the
+/// authorization adapter explicitly returns Allowed.
+///
+/// The transaction remains uncommitted on denial, authorization failure or
+/// operation failure and must be rolled back by its adapter when dropped.
+/// Authorization and the protected read/write therefore share one transaction.
+/// This wrapper is the application-layer guard; adapters and Supabase RLS must
+/// still enforce authorization independently.
+pub fn execute_authorized<U, A, F, R, OperationError>(
+    unit_of_work: &U,
+    authorization: &A,
+    context: &ApplicationContext,
+    permission: ApplicationPermission,
+    target: AuthorizationTarget,
+    operation: F,
+) -> Result<
+    R,
+    ProtectedExecutionError<U::Error, A::Error, OperationError>,
+>
+where
+    U: crate::ApplicationUnitOfWork,
+    A: AuthorizationPort<U::Transaction>,
+    F: FnOnce(&mut U::Transaction) -> Result<R, OperationError>,
+{
+    let mut transaction = unit_of_work
+        .begin(context)
+        .map_err(ProtectedExecutionError::BeginTransaction)?;
+
+    let request = AuthorizationRequest::new(context.clone(), permission, target);
+    let decision = authorization
+        .authorize(&mut transaction, &request)
+        .map_err(ProtectedExecutionError::AuthorizationService)?;
+
+    match decision {
+        AuthorizationDecision::Allowed => {}
+        AuthorizationDecision::Denied(reason) => {
+            return Err(ProtectedExecutionError::AccessDenied(reason));
+        }
+    }
+
+    let result = operation(&mut transaction).map_err(ProtectedExecutionError::Operation)?;
+    transaction
+        .commit()
+        .map_err(ProtectedExecutionError::Commit)?;
+
+    Ok(result)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
