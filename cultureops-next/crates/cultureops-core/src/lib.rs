@@ -3392,7 +3392,7 @@ mod experiment_evidence_link_tests {
     }
 
 
-    fn execution_setup() -> (ProtocolExecutionRegister, ProtocolRegister) {
+    fn execution_setup() -> (ProtocolExecutionRegister, ProtocolRegister, ExperimentRegister) {
         let protocol = ProtocolDefinition::new(
             ProtocolId::parse("PR-EV").unwrap(), 1, "Evidence protocol",
             vec![ProtocolStep::new(1, "Observe", "Observe")],
@@ -3407,28 +3407,28 @@ mod experiment_evidence_link_tests {
                 1, ProtocolStepStatus::Completed, 120, None, None,
             ).unwrap(),
         ], &experiments, &protocols).unwrap();
-        (outcomes, protocols)
+        (outcomes, protocols, experiments)
     }
 
     #[test]
     fn execution_evidence_links_accept_matching_observation_and_measurement() {
-        let (outcomes, _) = execution_setup();
+        let (outcomes, _, experiments) = execution_setup();
         let (_, observations, measurements) = setup();
         let links = ExecutionEvidenceLinkRegister::new(vec![
             ExecutionEvidenceLink::observation(ProtocolStepExecutionId::parse("OUT-EV").unwrap(), ObservationId::parse("OBS-EV").unwrap()),
             ExecutionEvidenceLink::measurement(ProtocolStepExecutionId::parse("OUT-EV").unwrap(), MeasurementId::parse("MEA-EV").unwrap()),
-        ], &outcomes, &observations, &measurements).unwrap();
+        ], &outcomes, &experiments, &observations, &measurements).unwrap();
         assert_eq!(links.links().len(), 2);
         assert_eq!(links.for_outcome(&ProtocolStepExecutionId::parse("OUT-EV").unwrap()).len(), 2);
     }
 
     #[test]
     fn execution_evidence_links_reject_evidence_for_another_biological_target() {
-        let (outcomes, _) = execution_setup();
+        let (outcomes, _, experiments) = execution_setup();
         let (_, observations, measurements) = setup();
         let result = ExecutionEvidenceLinkRegister::new(vec![
             ExecutionEvidenceLink::observation(ProtocolStepExecutionId::parse("OUT-EV").unwrap(), ObservationId::parse("OBS-OTHER").unwrap()),
-        ], &outcomes, &observations, &measurements);
+        ], &outcomes, &experiments, &observations, &measurements);
         assert_eq!(result, Err(DomainError::ExecutionEvidenceTargetMismatch));
     }
 
@@ -3438,16 +3438,16 @@ mod experiment_evidence_link_tests {
         let (_, observations, measurements) = setup();
         let result = ExecutionEvidenceLinkRegister::new(vec![
             ExecutionEvidenceLink::observation(ProtocolStepExecutionId::parse("MISSING").unwrap(), ObservationId::parse("OBS-EV").unwrap()),
-        ], &outcomes, &observations, &measurements);
+        ], &outcomes, &experiments, &observations, &measurements);
         assert_eq!(result, Err(DomainError::ExecutionOutcomeNotFound));
     }
 
     #[test]
     fn execution_evidence_links_reject_duplicate_pairs() {
-        let (outcomes, _) = execution_setup();
+        let (outcomes, _, experiments) = execution_setup();
         let (_, observations, measurements) = setup();
         let link = ExecutionEvidenceLink::observation(ProtocolStepExecutionId::parse("OUT-EV").unwrap(), ObservationId::parse("OBS-EV").unwrap());
-        let result = ExecutionEvidenceLinkRegister::new(vec![link.clone(), link], &outcomes, &observations, &measurements);
+        let result = ExecutionEvidenceLinkRegister::new(vec![link.clone(), link], &outcomes, &experiments, &observations, &measurements);
         assert_eq!(result, Err(DomainError::DuplicateExecutionEvidenceLink));
     }
 
