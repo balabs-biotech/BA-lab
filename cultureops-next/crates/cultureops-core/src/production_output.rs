@@ -109,7 +109,7 @@ pub enum ProductionOutputError {
 }
 
 /// One explicitly recorded process loss, attributed to the exact consumed stock movement.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ProductionLossRecord {
     id: ProductionLossId,
     operation_id: ProductionOperationId,
@@ -191,7 +191,9 @@ impl ProductionLossRegister {
             }
             // Resolve the source lot: the loss quantity is expressed in this lot's
             // unit_code. No conversion or cross-unit aggregation is performed.
-            lots.lot(movement.lot_id())?;
+            lots.lot(movement.lot_id()).map_err(|_| {
+                ProductionOutputError::OutputLotNotFound(movement.lot_id().clone())
+            })?;
 
             let attributed_to_outputs: f64 = outputs.input_links().iter()
                 .filter(|link| link.movement_id() == &loss.movement_id)
@@ -499,6 +501,97 @@ mod tests {
         .unwrap();
 
         (operations, lots, allocations, fulfillment, stock)
+    }
+
+    #[test]
+    fn production_losses_are_traced_to_source_movements_and_accumulate() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.0,
+            ).unwrap()],
+            &operations, &lots, &allocations, &fulfillment, &stock,
+        ).unwrap();
+
+        let losses = ProductionLossRegister::new(
+            vec![ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.5,
+                135,
+                "Contamination during handling",
+            ).unwrap()],
+            &outputs, &operations, &allocations, &fulfillment, &lots, &stock,
+        ).unwrap();
+
+        assert_eq!(losses.total_loss_for_operation(&ProductionOperationId::parse("OP-1").unwrap()), 0.5);
+        assert_eq!(losses.losses()[0].reason(), "Contamination during handling");
+    }
+
+    #[test]
+    fn production_losses_cannot_exceed_consumption_after_output_attribution() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.5,
+            ).unwrap()],
+            &operations, &lots, &allocations, &fulfillment, &stock,
+        ).unwrap();
+
+        let result = ProductionLossRegister::new(
+            vec![ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.6,
+                135,
+                "Spillage",
+            ).unwrap()],
+            &outputs, &operations, &allocations, &fulfillment, &lots, &stock,
+        );
+
+        assert_eq!(result, Err(ProductionOutputError::LossAndOutputExceedConsumption(
+            StockMovementId::parse("MOVE-IN").unwrap()
+        )));
+    }
+
+    #[test]
+    fn production_loss_rejects_blank_reason_and_invalid_quantity() {
+        assert_eq!(
+            ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.0, 135, "Spillage",
+            ),
+            Err(ProductionOutputError::InvalidLossQuantity)
+        );
+        assert_eq!(
+            ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.5, 135, "  ",
+            ),
+            Err(ProductionOutputError::InvalidLossReason)
+        );
     }
 
     #[test]
