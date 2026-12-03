@@ -166,7 +166,7 @@ test("publishing a scoped alert creates a fresh immutable version for existing Q
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'lot'/);
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'product'/);
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'family'/);
-  assert.match(alertSnapshotRefreshMigration, /grant execute on function public\\.publish_alert_with_audit\\(uuid,uuid\\) to service_role/i);
+  assert.ok(alertSnapshotRefreshMigration.toLowerCase().includes("grant execute on function public.publish_alert_with_audit(uuid,uuid) to service_role"));
 });
 
 
