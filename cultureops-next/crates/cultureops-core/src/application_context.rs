@@ -1,3 +1,89 @@
+//! Trusted application scope passed from an outer identity adapter.
+//!
+//! This value identifies the user, organization and request for auditing and
+//! application routing. It is not an authorization grant: adapters and the
+//! shared backend must still enforce access control and organization isolation.
+
+use std::fmt;
+
+/// Errors raised while constructing application execution context.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ApplicationContextError {
+    InvalidUserId,
+    InvalidOrganizationId,
+    InvalidRequestId,
+}
+
+macro_rules! context_id {
+    ($name:ident, $error:ident) => {
+        #[derive(Clone, Debug, Eq, Hash, PartialEq)]
+        pub struct $name(String);
+
+        impl $name {
+            /// Parses an opaque external identifier, rejecting blank values.
+            pub fn parse(value: impl Into<String>) -> Result<Self, ApplicationContextError> {
+                let value = value.into();
+                if value.trim().is_empty() {
+                    return Err(ApplicationContextError::$error);
+                }
+                Ok(Self(value))
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str(&self.0)
+            }
+        }
+    };
+}
+
+context_id!(UserId, InvalidUserId);
+context_id!(OrganizationId, InvalidOrganizationId);
+context_id!(RequestId, InvalidRequestId);
+
+/// Identity and correlation scope for one application request.
+///
+/// Construct this only from identity information verified by the outer
+/// adapter. The presence of an organization ID does not prove membership or
+/// grant permission to access that organization's records.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ApplicationContext {
+    user_id: UserId,
+    organization_id: OrganizationId,
+    request_id: RequestId,
+}
+
+impl ApplicationContext {
+    pub fn new(
+        user_id: UserId,
+        organization_id: OrganizationId,
+        request_id: RequestId,
+    ) -> Self {
+        Self {
+            user_id,
+            organization_id,
+            request_id,
+        }
+    }
+
+    pub fn user_id(&self) -> &UserId {
+        &self.user_id
+    }
+
+    pub fn organization_id(&self) -> &OrganizationId {
+        &self.organization_id
+    }
+
+    pub fn request_id(&self) -> &RequestId {
+        &self.request_id
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
