@@ -1719,9 +1719,6 @@ pub struct Culture {
     pub generation: Option<u32>,
 }
 
-/// Domain failures are explicit and independent of any transport format.
-#[derive(Clone, Debug, Eq, PartialEq)]
-
 /// A received inventory lot for one catalogue material.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaterialLot {
@@ -2449,6 +2446,7 @@ impl StockAllocationRegister {
     }
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum DomainError {
     InvalidIdentifier,
     DuplicateCultureId,
@@ -3958,6 +3956,49 @@ impl SampleRegister {
             .get(id)
             .map(|position| &self.samples[*position])
             .ok_or_else(|| DomainError::SampleNotFound(id.clone()))
+    }
+}
+
+#[cfg(test)]
+fn species(id: &str, scientific_name: &str) -> Species {
+    Species {
+        id: SpeciesId::parse(id).unwrap(),
+        scientific_name: scientific_name.to_owned(),
+    }
+}
+
+#[cfg(test)]
+fn strain(id: &str, species_id: &str, designation: &str) -> Strain {
+    Strain {
+        id: StrainId::parse(id).unwrap(),
+        species_id: SpeciesId::parse(species_id).unwrap(),
+        designation: designation.to_owned(),
+    }
+}
+
+#[cfg(test)]
+fn material(id: &str, name: &str, category: MaterialCategory) -> Material {
+    Material {
+        id: MaterialId::parse(id).unwrap(),
+        name: name.to_owned(),
+        category,
+    }
+}
+
+#[cfg(test)]
+fn culture_record(
+    id: &str,
+    strain_id: &str,
+    material_id: &str,
+    parent_id: Option<&str>,
+    generation: u32,
+) -> CultureRecord {
+    CultureRecord {
+        id: CultureId::parse(id).unwrap(),
+        strain_id: StrainId::parse(strain_id).unwrap(),
+        material_id: MaterialId::parse(material_id).unwrap(),
+        parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
+        generation,
     }
 }
 
