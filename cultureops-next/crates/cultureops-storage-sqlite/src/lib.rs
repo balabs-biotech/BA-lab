@@ -4,7 +4,12 @@
 //! serialized payloads under a mandatory user + organization partition; domain
 //! serialization and validation remain the responsibility of higher adapters.
 
-use cultureops_core::{ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork};
+use cultureops_core::{
+    ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
+    LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementHistorySnapshot,
+    MeasurementHistorySnapshotError, MeasurementId, MeasurementRecord, ObservationTarget,
+    SampleId,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -16,6 +21,11 @@ pub enum SqliteStorageError {
     UnsupportedSchemaVersion { found: i64, supported: i64 },
     InvalidRecordType,
     InvalidRecordId,
+    ContextScopeMismatch,
+    RevisionConflict { expected: u64, actual: u64 },
+    DuplicateMeasurementId,
+    RevisionExhausted,
+    InvalidStoredMeasurement,
 }
 
 impl std::fmt::Display for SqliteStorageError {
@@ -28,6 +38,22 @@ impl std::fmt::Display for SqliteStorageError {
             ),
             Self::InvalidRecordType => formatter.write_str("record type must not be blank"),
             Self::InvalidRecordId => formatter.write_str("record ID must not be blank"),
+            Self::ContextScopeMismatch => formatter.write_str(
+                "application context does not match the transaction's local storage scope"
+            ),
+            Self::RevisionConflict { expected, actual } => write!(
+                formatter,
+                "measurement history revision conflict: expected {expected}, found {actual}"
+            ),
+            Self::DuplicateMeasurementId => {
+                formatter.write_str("measurement ID already exists in this target history")
+            }
+            Self::RevisionExhausted => {
+                formatter.write_str("measurement history revision is exhausted")
+            }
+            Self::InvalidStoredMeasurement => {
+                formatter.write_str("stored measurement data failed domain validation")
+            }
         }
     }
 }
@@ -48,7 +74,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 1;
+const CURRENT_SCHEMA_VERSION: i64 = 2;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -86,10 +112,53 @@ impl SqliteLocalStore {
                     payload TEXT NOT NULL,
                     PRIMARY KEY (user_id, organization_id, record_type, record_id)
                 ) WITHOUT ROWID;
+                ",
+            )?;
+            migration.commit()?;
+        }
+
+        if schema_version < 2 {
+            let migration =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            migration.execute_batch(
+                "
+                CREATE TABLE IF NOT EXISTS measurement_histories (
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    target_type TEXT NOT NULL CHECK(target_type IN ('culture', 'sample')),
+                    target_id TEXT NOT NULL CHECK(length(trim(target_id)) > 0),
+                    revision INTEGER NOT NULL CHECK(revision >= 0),
+                    PRIMARY KEY (user_id, organization_id, target_type, target_id)
+                ) WITHOUT ROWID;
+
+                CREATE TABLE IF NOT EXISTS measurement_records (
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    target_type TEXT NOT NULL,
+                    target_id TEXT NOT NULL,
+                    measurement_id TEXT NOT NULL CHECK(length(trim(measurement_id)) > 0),
+                    append_order INTEGER NOT NULL CHECK(append_order >= 0),
+                    variable_code TEXT NOT NULL CHECK(length(trim(variable_code)) > 0),
+                    value REAL NOT NULL,
+                    unit_code TEXT NOT NULL CHECK(length(trim(unit_code)) > 0),
+                    measured_at INTEGER NOT NULL,
+                    method_code TEXT,
+                    instrument_id TEXT,
+                    PRIMARY KEY (
+                        user_id, organization_id, target_type, target_id, measurement_id
+                    ),
+                    UNIQUE (
+                        user_id, organization_id, target_type, target_id, append_order
+                    ),
+                    FOREIGN KEY (user_id, organization_id, target_type, target_id)
+                        REFERENCES measurement_histories (
+                            user_id, organization_id, target_type, target_id
+                        ) ON DELETE CASCADE
+                ) WITHOUT ROWID;
 
                 INSERT INTO local_storage_metadata (key, value)
-                VALUES ('schema_version', '1')
-                ON CONFLICT(key) DO NOTHING;
+                VALUES ('schema_version', '2')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
                 ",
             )?;
             migration.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
@@ -201,6 +270,235 @@ impl SqliteTransaction {
             )
             .optional()
             .map_err(Into::into)
+    }
+}
+
+impl SqliteTransaction {
+    fn ensure_context_scope(
+        &self,
+        context: &ApplicationContext,
+    ) -> Result<(), SqliteStorageError> {
+        if self.user_id != context.user_id().as_str()
+            || self.organization_id != context.organization_id().as_str()
+        {
+            return Err(SqliteStorageError::ContextScopeMismatch);
+        }
+        Ok(())
+    }
+}
+
+fn encode_target(target: &ObservationTarget) -> (&'static str, &str) {
+    match target {
+        ObservationTarget::Culture(id) => ("culture", id.as_str()),
+        ObservationTarget::Sample(id) => ("sample", id.as_str()),
+    }
+}
+
+fn decode_target(kind: &str, id: &str) -> Result<ObservationTarget, SqliteStorageError> {
+    match kind {
+        "culture" => CultureId::parse(id)
+            .map(ObservationTarget::Culture)
+            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement),
+        "sample" => SampleId::parse(id)
+            .map(ObservationTarget::Sample)
+            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement),
+        _ => Err(SqliteStorageError::InvalidStoredMeasurement),
+    }
+}
+
+impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
+    type Error = SqliteStorageError;
+
+    fn load_for_target(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &ApplicationContext,
+        target: &ObservationTarget,
+    ) -> Result<Option<MeasurementHistorySnapshot>, Self::Error> {
+        transaction.ensure_context_scope(context)?;
+        let (target_type, target_id) = encode_target(target);
+        let revision: Option<i64> = transaction
+            .connection
+            .query_row(
+                "SELECT revision FROM measurement_histories
+                 WHERE user_id = ?1 AND organization_id = ?2
+                   AND target_type = ?3 AND target_id = ?4",
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    target_type,
+                    target_id
+                ],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let Some(revision) = revision else {
+            return Ok(None);
+        };
+        let revision = u64::try_from(revision)
+            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
+
+        let records = {
+            let mut statement = transaction.connection.prepare(
+                "SELECT measurement_id, variable_code, value, unit_code, measured_at,
+                        method_code, instrument_id
+                 FROM measurement_records
+                 WHERE user_id = ?1 AND organization_id = ?2
+                   AND target_type = ?3 AND target_id = ?4
+                 ORDER BY append_order ASC",
+            )?;
+            let rows = statement.query_map(
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    target_type,
+                    target_id
+                ],
+                |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, f64>(2)?,
+                        row.get::<_, String>(3)?,
+                        row.get::<_, i64>(4)?,
+                        row.get::<_, Option<String>>(5)?,
+                        row.get::<_, Option<String>>(6)?,
+                    ))
+                },
+            )?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+
+        let mut measurements = Vec::with_capacity(records.len());
+        for (id, variable, value, unit, measured_at, method, instrument) in records {
+            let record = MeasurementRecord::new(
+                MeasurementId::parse(id)
+                    .map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?,
+                target.clone(),
+                variable,
+                value,
+                unit,
+                measured_at,
+                method,
+                instrument,
+            )
+            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
+            measurements.push(record);
+        }
+
+        MeasurementHistorySnapshot::new(target.clone(), measurements, revision)
+            .map(Some)
+            .map_err(|error| match error {
+                MeasurementHistorySnapshotError::DuplicateMeasurementId
+                | MeasurementHistorySnapshotError::TargetMismatch => {
+                    SqliteStorageError::InvalidStoredMeasurement
+                }
+            })
+    }
+
+    fn append(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &ApplicationContext,
+        measurement: MeasurementRecord,
+        expected_revision: u64,
+    ) -> Result<u64, Self::Error> {
+        transaction.ensure_context_scope(context)?;
+        let (target_type, target_id) = encode_target(measurement.target());
+        let expected = i64::try_from(expected_revision)
+            .map_err(|_| SqliteStorageError::RevisionExhausted)?;
+
+        transaction.connection.execute(
+            "INSERT OR IGNORE INTO measurement_histories
+                (user_id, organization_id, target_type, target_id, revision)
+             VALUES (?1, ?2, ?3, ?4, 0)",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                target_type,
+                target_id
+            ],
+        )?;
+
+        let actual: i64 = transaction.connection.query_row(
+            "SELECT revision FROM measurement_histories
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND target_type = ?3 AND target_id = ?4",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                target_type,
+                target_id
+            ],
+            |row| row.get(0),
+        )?;
+        let actual_revision = u64::try_from(actual)
+            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
+        if actual != expected {
+            return Err(SqliteStorageError::RevisionConflict {
+                expected: expected_revision,
+                actual: actual_revision,
+            });
+        }
+        let next_revision = actual
+            .checked_add(1)
+            .ok_or(SqliteStorageError::RevisionExhausted)?;
+
+        let duplicate: bool = transaction.connection.query_row(
+            "SELECT EXISTS(
+                SELECT 1 FROM measurement_records
+                WHERE user_id = ?1 AND organization_id = ?2
+                  AND target_type = ?3 AND target_id = ?4 AND measurement_id = ?5
+             )",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                target_type,
+                target_id,
+                measurement.id().as_str()
+            ],
+            |row| row.get(0),
+        )?;
+        if duplicate {
+            return Err(SqliteStorageError::DuplicateMeasurementId);
+        }
+
+        transaction.connection.execute(
+            "INSERT INTO measurement_records (
+                user_id, organization_id, target_type, target_id, measurement_id,
+                append_order, variable_code, value, unit_code, measured_at,
+                method_code, instrument_id
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                target_type,
+                target_id,
+                measurement.id().as_str(),
+                actual,
+                measurement.variable_code(),
+                measurement.value(),
+                measurement.unit_code(),
+                measurement.measured_at(),
+                measurement.method_code(),
+                measurement.instrument_id()
+            ],
+        )?;
+        transaction.connection.execute(
+            "UPDATE measurement_histories SET revision = ?1
+             WHERE user_id = ?2 AND organization_id = ?3
+               AND target_type = ?4 AND target_id = ?5 AND revision = ?6",
+            params![
+                next_revision,
+                transaction.user_id,
+                transaction.organization_id,
+                target_type,
+                target_id,
+                actual
+            ],
+        )?;
+        Ok(u64::try_from(next_revision).map_err(|_| SqliteStorageError::RevisionExhausted)?)
     }
 }
 
@@ -401,7 +699,7 @@ mod tests {
 
     use cultureops_core::{
         ApplicationContext, CultureId, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
-        ObservationTarget, RequestId, SampleId, UserId, OrganizationId,
+        ObservationTarget, RequestId, SampleId,
     };
 
     fn context(user: &str, organization: &str) -> ApplicationContext {
