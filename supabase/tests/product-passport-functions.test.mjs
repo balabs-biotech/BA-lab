@@ -111,6 +111,7 @@ test("draft and revoked passports can rotate QR tokens, but published passports 
 test("lot release and passport publication require current independently reviewed passing checks", () => {
   assert.match(qualityReleaseMigration, /FOR UPDATE/);
   assert.match(qualityReleaseMigration, /quality_checks_not_fully_passed_and_reviewed/);
+  assert.match(qualityReleaseMigration, /CREATE OR REPLACE FUNCTION public\.enforce_lot_quality_release\(\)[\s\S]*?DISTINCT ON \(check_type\)/);
   assert.match(qualityReleaseMigration, /DISTINCT ON \(check_type\)/);
   assert.match(qualityReleaseMigration, /latest\.result\s*<>\s*'pass'/);
   assert.match(qualityReleaseMigration, /latest\.reviewed_by IS NULL/);
