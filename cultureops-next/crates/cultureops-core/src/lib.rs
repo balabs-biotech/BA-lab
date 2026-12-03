@@ -81,6 +81,7 @@ string_id!(StockAllocationEventId);
 string_id!(ProductionOperationId);
 string_id!(ProductionOperationEventId);
 string_id!(ProductionOutputId);
+string_id!(ProductionLossId);
 string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
