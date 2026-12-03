@@ -293,7 +293,8 @@ mod tests {
 
     #[test]
     fn acknowledgement_identifies_exactly_one_operation() {
-        let acknowledgement = SyncAcknowledgement::new(SyncOperationId::parse("op-002").unwrap());
+        let acknowledgement =
+            SyncAcknowledgement::new(SyncOperationId::parse("op-002").unwrap());
         assert_eq!(acknowledgement.operation_id().as_str(), "op-002");
     }
 
