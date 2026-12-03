@@ -111,6 +111,106 @@ impl SyncConflict {
     }
 }
 
+/// Durable lifecycle state of one queued synchronization operation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncOperationPhase {
+    Pending,
+    Acknowledged { at: i64 },
+    Conflicted { kind: SyncConflictKind, at: i64 },
+}
+
+/// Invalid state transitions for a queued synchronization operation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncLifecycleError {
+    AlreadyTerminal,
+    NoAttemptRecorded,
+    TimestampRegression,
+    AttemptCounterOverflow,
+}
+
+/// Tracks retry attempts and the terminal outcome of one outbox operation.
+///
+/// A transient delivery failure leaves the operation pending: the adapter
+/// records the attempt, then may retry it later. Acknowledgement and conflict
+/// are terminal in this lifecycle; resolving a conflict creates a new
+/// application-level operation rather than silently reopening this one.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SyncOperationLifecycle {
+    attempts: u32,
+    last_attempt_at: Option<i64>,
+    phase: SyncOperationPhase,
+}
+
+impl SyncOperationLifecycle {
+    pub fn pending() -> Self {
+        Self {
+            attempts: 0,
+            last_attempt_at: None,
+            phase: SyncOperationPhase::Pending,
+        }
+    }
+
+    pub fn record_attempt(&mut self, at: i64) -> Result<(), SyncLifecycleError> {
+        if self.phase != SyncOperationPhase::Pending {
+            return Err(SyncLifecycleError::AlreadyTerminal);
+        }
+        if self.last_attempt_at.is_some_and(|previous| at < previous) {
+            return Err(SyncLifecycleError::TimestampRegression);
+        }
+        self.attempts = self
+            .attempts
+            .checked_add(1)
+            .ok_or(SyncLifecycleError::AttemptCounterOverflow)?;
+        self.last_attempt_at = Some(at);
+        Ok(())
+    }
+
+    pub fn acknowledge(&mut self, at: i64) -> Result<(), SyncLifecycleError> {
+        self.ensure_terminal_transition_time(at)?;
+        self.phase = SyncOperationPhase::Acknowledged { at };
+        Ok(())
+    }
+
+    pub fn mark_conflicted(
+        &mut self,
+        kind: SyncConflictKind,
+        at: i64,
+    ) -> Result<(), SyncLifecycleError> {
+        self.ensure_terminal_transition_time(at)?;
+        self.phase = SyncOperationPhase::Conflicted { kind, at };
+        Ok(())
+    }
+
+    fn ensure_terminal_transition_time(&self, at: i64) -> Result<(), SyncLifecycleError> {
+        if self.phase != SyncOperationPhase::Pending {
+            return Err(SyncLifecycleError::AlreadyTerminal);
+        }
+        let last_attempt = self
+            .last_attempt_at
+            .ok_or(SyncLifecycleError::NoAttemptRecorded)?;
+        if at < last_attempt {
+            return Err(SyncLifecycleError::TimestampRegression);
+        }
+        Ok(())
+    }
+
+    pub fn attempt_count(&self) -> u32 {
+        self.attempts
+    }
+
+    pub fn last_attempt_at(&self) -> Option<i64> {
+        self.last_attempt_at
+    }
+
+    pub fn phase(&self) -> SyncOperationPhase {
+        self.phase
+    }
+
+    pub fn is_retryable(&self) -> bool {
+        self.phase == SyncOperationPhase::Pending
+    }
+}
+
 /// Durable local outbox contract for offline-first synchronization.
 ///
 /// Adapter requirements:
