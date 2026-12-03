@@ -4368,7 +4368,10 @@ mod measurement_tests {
             Some("".into()),
         );
         assert_eq!(blank_method, Err(DomainError::InvalidMeasurementMethod));
-        assert_eq!(blank_instrument, Err(DomainError::InvalidMeasurementInstrument));
+        assert_eq!(
+            blank_instrument,
+            Err(DomainError::InvalidMeasurementInstrument)
+        );
     }
 
     #[test]
