@@ -108,7 +108,7 @@ mod tests {
             Err(ApplicationContextError::InvalidOrganizationId)
         );
         assert_eq!(
-            RequestId::parse("\t"),
+            RequestId::parse("\\t"),
             Err(ApplicationContextError::InvalidRequestId)
         );
     }
@@ -157,11 +157,18 @@ mod request_tests {
         type Output = String;
         type Error = &'static str;
 
-        fn handle(&self, request: ApplicationRequest<&'static str>) -> Result<Self::Output, Self::Error> {
+        fn handle(
+            &self,
+            request: ApplicationRequest<&'static str>,
+        ) -> Result<Self::Output, Self::Error> {
             if request.command().is_empty() {
                 return Err("empty command");
             }
-            Ok(format!("{}:{}", request.context().request_id(), request.command()))
+            Ok(format!(
+                "{}:{}",
+                request.context().request_id(),
+                request.command()
+            ))
         }
     }
 
@@ -174,7 +181,10 @@ mod request_tests {
         );
         let request = ApplicationRequest::new(context, "StartProduction");
 
-        assert_eq!(EchoHandler.handle(request), Ok("req-3:StartProduction".to_owned()));
+        assert_eq!(
+            EchoHandler.handle(request),
+            Ok("req-3:StartProduction".to_owned())
+        );
     }
 
     #[test]
@@ -215,7 +225,6 @@ impl<C> ApplicationRequest<C> {
         (self.context, self.command)
     }
 }
-
 
 /// Synchronous, transport-neutral contract for handling one application command
 /// or query. Implementations own domain orchestration; adapters own I/O.
