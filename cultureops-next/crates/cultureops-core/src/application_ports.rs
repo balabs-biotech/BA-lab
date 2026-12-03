@@ -282,6 +282,14 @@ impl MeasurementHistorySnapshot {
         &self.measurements
     }
 
+    /// Returns references ordered by measurement time, preserving append order
+    /// when two records share the same timestamp.
+    pub fn chronological_measurements(&self) -> Vec<&MeasurementRecord> {
+        let mut chronological: Vec<_> = self.measurements.iter().collect();
+        chronological.sort_by_key(|measurement| measurement.measured_at());
+        chronological
+    }
+
     pub fn revision(&self) -> u64 {
         self.revision
     }
