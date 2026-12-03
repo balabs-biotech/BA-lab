@@ -4336,6 +4336,32 @@ mod measurement_tests {
     }
 
     #[test]
+    fn measurement_constructor_rejects_blank_optional_provenance_codes() {
+        let blank_method = MeasurementRecord::new(
+            MeasurementId::parse("M-01").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "temperature",
+            24.5,
+            "Cel",
+            10,
+            Some("  ".into()),
+            None,
+        );
+        let blank_instrument = MeasurementRecord::new(
+            MeasurementId::parse("M-02").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "temperature",
+            24.5,
+            "Cel",
+            10,
+            None,
+            Some("".into()),
+        );
+        assert_eq!(blank_method, Err(DomainError::InvalidMeasurementMethod));
+        assert_eq!(blank_instrument, Err(DomainError::InvalidMeasurementInstrument));
+    }
+
+    #[test]
     fn measurement_register_rejects_duplicate_identifiers() {
         let cultures = culture_register();
         let samples = SampleRegister::new(vec![], &cultures).unwrap();
