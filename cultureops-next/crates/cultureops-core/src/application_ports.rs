@@ -658,3 +658,336 @@ mod measurement_history_port_tests {
         assert_eq!(result, Err(MeasurementHistorySnapshotError::TargetMismatch));
     }
 }
+
+
+#[cfg(test)]
+mod in_memory_measurement_history_adapter_tests {
+    use super::*;
+    use crate::{CultureId, MeasurementId, OrganizationId, RequestId, UserId};
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct MemoryMeasurementHistoryStore {
+        histories: Arc<Mutex<Vec<(LocalStorageScope, MeasurementHistorySnapshot)>>>,
+    }
+
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    enum MemoryMeasurementHistoryError {
+        RevisionConflict,
+        DuplicateMeasurementId,
+        TargetMismatch,
+    }
+
+    struct StagedMeasurementHistory {
+        scope: LocalStorageScope,
+        snapshot: MeasurementHistorySnapshot,
+        expected_revision: u64,
+    }
+
+    struct MemoryMeasurementTransaction {
+        store: Arc<Mutex<Vec<(LocalStorageScope, MeasurementHistorySnapshot)>>>,
+        staged: Option<StagedMeasurementHistory>,
+    }
+
+    impl ApplicationTransaction for MemoryMeasurementTransaction {
+        type Error = MemoryMeasurementHistoryError;
+
+        fn commit(self) -> Result<(), Self::Error> {
+            let Some(staged) = self.staged else {
+                return Ok(());
+            };
+            let mut histories = self.store.lock().unwrap();
+            let existing_index = histories.iter().position(|(scope, snapshot)| {
+                scope == &staged.scope && snapshot.target() == staged.snapshot.target()
+            });
+            let actual_revision = existing_index
+                .map(|index| histories[index].1.revision())
+                .unwrap_or(0);
+            if actual_revision != staged.expected_revision {
+                return Err(MemoryMeasurementHistoryError::RevisionConflict);
+            }
+            if let Some(index) = existing_index {
+                histories[index] = (staged.scope, staged.snapshot);
+            } else {
+                histories.push((staged.scope, staged.snapshot));
+            }
+            Ok(())
+        }
+    }
+
+    impl MemoryMeasurementHistoryStore {
+        fn begin(&self) -> MemoryMeasurementTransaction {
+            MemoryMeasurementTransaction {
+                store: Arc::clone(&self.histories),
+                staged: None,
+            }
+        }
+    }
+
+    impl MeasurementHistoryPort<MemoryMeasurementTransaction> for MemoryMeasurementHistoryStore {
+        type Error = MemoryMeasurementHistoryError;
+
+        fn load_for_target(
+            &self,
+            transaction: &mut MemoryMeasurementTransaction,
+            context: &ApplicationContext,
+            target: &ObservationTarget,
+        ) -> Result<Option<MeasurementHistorySnapshot>, Self::Error> {
+            let scope = LocalStorageScope::from_context(context);
+            if let Some(staged) = &transaction.staged {
+                if staged.scope == scope && staged.snapshot.target() == target {
+                    return Ok(Some(staged.snapshot.clone()));
+                }
+            }
+            let histories = self.histories.lock().unwrap();
+            Ok(histories
+                .iter()
+                .find(|(stored_scope, snapshot)| {
+                    stored_scope == &scope && snapshot.target() == target
+                })
+                .map(|(_, snapshot)| snapshot.clone()))
+        }
+
+        fn append(
+            &self,
+            transaction: &mut MemoryMeasurementTransaction,
+            context: &ApplicationContext,
+            measurement: MeasurementRecord,
+            expected_revision: u64,
+        ) -> Result<u64, Self::Error> {
+            let scope = LocalStorageScope::from_context(context);
+            let target = measurement.target().clone();
+            let current = self.load_for_target(transaction, context, &target)?;
+            let actual_revision = current.as_ref().map_or(0, MeasurementHistorySnapshot::revision);
+            if actual_revision != expected_revision {
+                return Err(MemoryMeasurementHistoryError::RevisionConflict);
+            }
+
+            let mut measurements = current
+                .as_ref()
+                .map(|snapshot| snapshot.measurements().to_vec())
+                .unwrap_or_default();
+            if measurements.iter().any(|existing| existing.id() == measurement.id()) {
+                return Err(MemoryMeasurementHistoryError::DuplicateMeasurementId);
+            }
+            measurements.push(measurement);
+            let next_revision = actual_revision + 1;
+            let snapshot = MeasurementHistorySnapshot::new(
+                target,
+                measurements,
+                next_revision,
+            )
+            .map_err(|error| match error {
+                MeasurementHistorySnapshotError::DuplicateMeasurementId => {
+                    MemoryMeasurementHistoryError::DuplicateMeasurementId
+                }
+                MeasurementHistorySnapshotError::TargetMismatch => {
+                    MemoryMeasurementHistoryError::TargetMismatch
+                }
+            })?;
+            transaction.staged = Some(StagedMeasurementHistory {
+                scope,
+                snapshot,
+                expected_revision,
+            });
+            Ok(next_revision)
+        }
+    }
+
+    fn context(user: &str, organization: &str) -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse(organization).unwrap(),
+            RequestId::parse("request-measurement-memory").unwrap(),
+        )
+    }
+
+    fn target() -> ObservationTarget {
+        ObservationTarget::Culture(CultureId::parse("culture-memory-adapter").unwrap())
+    }
+
+    fn measurement(id: &str, target: ObservationTarget, at: i64) -> MeasurementRecord {
+        MeasurementRecord::new(
+            MeasurementId::parse(id).unwrap(),
+            target,
+            "temperature",
+            24.5,
+            "Cel",
+            at,
+            None,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn memory_adapter_commits_append_and_increments_revision() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let context = context("user-memory-a", "org-memory-a");
+        let mut transaction = store.begin();
+
+        let revision = store
+            .append(
+                &mut transaction,
+                &context,
+                measurement("measurement-memory-1", target(), 100),
+                0,
+            )
+            .unwrap();
+        assert_eq!(revision, 1);
+        transaction.commit().unwrap();
+
+        let mut read_transaction = store.begin();
+        let snapshot = store
+            .load_for_target(&mut read_transaction, &context, &target())
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.measurements().len(), 1);
+    }
+
+    #[test]
+    fn memory_adapter_rejects_stale_revision_without_staging_a_write() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let context = context("user-memory-b", "org-memory-b");
+        let mut first = store.begin();
+        store
+            .append(
+                &mut first,
+                &context,
+                measurement("measurement-memory-2", target(), 100),
+                0,
+            )
+            .unwrap();
+        first.commit().unwrap();
+
+        let mut stale = store.begin();
+        let result = store.append(
+            &mut stale,
+            &context,
+            measurement("measurement-memory-3", target(), 200),
+            0,
+        );
+        assert_eq!(
+            result,
+            Err(MemoryMeasurementHistoryError::RevisionConflict)
+        );
+        stale.commit().unwrap();
+
+        let mut read = store.begin();
+        let snapshot = store
+            .load_for_target(&mut read, &context, &target())
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.measurements().len(), 1);
+    }
+
+    #[test]
+    fn memory_adapter_rejects_duplicate_ids_without_changing_history() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let context = context("user-memory-c", "org-memory-c");
+        let mut first = store.begin();
+        store
+            .append(
+                &mut first,
+                &context,
+                measurement("measurement-memory-duplicate", target(), 100),
+                0,
+            )
+            .unwrap();
+        first.commit().unwrap();
+
+        let mut duplicate = store.begin();
+        let result = store.append(
+            &mut duplicate,
+            &context,
+            measurement("measurement-memory-duplicate", target(), 200),
+            1,
+        );
+        assert_eq!(
+            result,
+            Err(MemoryMeasurementHistoryError::DuplicateMeasurementId)
+        );
+        duplicate.commit().unwrap();
+
+        let mut read = store.begin();
+        let snapshot = store
+            .load_for_target(&mut read, &context, &target())
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.measurements().len(), 1);
+    }
+
+    #[test]
+    fn memory_adapter_isolates_histories_by_user_and_organization() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let owner = context("user-memory-owner", "org-memory-owner");
+        let other_user = context("user-memory-other", "org-memory-owner");
+        let other_org = context("user-memory-owner", "org-memory-other");
+        let mut write = store.begin();
+        store
+            .append(
+                &mut write,
+                &owner,
+                measurement("measurement-memory-private", target(), 100),
+                0,
+            )
+            .unwrap();
+        write.commit().unwrap();
+
+        let mut read = store.begin();
+        assert!(store
+            .load_for_target(&mut read, &other_user, &target())
+            .unwrap()
+            .is_none());
+        assert!(store
+            .load_for_target(&mut read, &other_org, &target())
+            .unwrap()
+            .is_none());
+    }
+
+    #[test]
+    fn memory_adapter_commit_detects_a_concurrent_revision_change_atomically() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let context = context("user-memory-race", "org-memory-race");
+        let mut first = store.begin();
+        let mut second = store.begin();
+
+        store
+            .append(
+                &mut first,
+                &context,
+                measurement("measurement-memory-race-1", target(), 100),
+                0,
+            )
+            .unwrap();
+        store
+            .append(
+                &mut second,
+                &context,
+                measurement("measurement-memory-race-2", target(), 200),
+                0,
+            )
+            .unwrap();
+
+        first.commit().unwrap();
+        assert_eq!(
+            second.commit(),
+            Err(MemoryMeasurementHistoryError::RevisionConflict)
+        );
+
+        let mut read = store.begin();
+        let snapshot = store
+            .load_for_target(&mut read, &context, &target())
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.measurements().len(), 1);
+        assert_eq!(
+            snapshot.measurements()[0].id().as_str(),
+            "measurement-memory-race-1"
+        );
+    }
+}
