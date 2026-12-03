@@ -189,6 +189,6 @@ test("SQL reconstruction loads every hardening migration and covers published QR
   assert.match(schemaReconstruction, /Alerte famille fixture/);
   assert.match(schemaReconstruction, /current version is %/);
   assert.match(schemaReconstruction, /Published lot source data unexpectedly changed/);
-  assert.match(schemaReconstruction, /Expected corrected passport version 2 after QR recovery/);
+  assert.match(schemaReconstruction, /Expected corrected passport version %/);
   assert.match(schemaReconstruction, /Published alert missing from refreshed QR snapshot/);
 });
