@@ -485,10 +485,11 @@ begin
 
   -- A quality record cannot be moved away from a released lot to evade its immutability guard.
   transfer_lot_id := public.create_lot_with_audit(
-    product_id,'LOT-QUALITY-TRANSFER',current_date,current_date+365,1,'unité',null,actor_operator
+    product_id,'LOT-QUALITY-TRANSFER',current_date,current_date+365,1,'unité',null,
+    null,null,false,maker_id
   );
-  perform public.transition_lot_with_audit(transfer_lot_id,'in_production',null,actor_operator);
-  perform public.transition_lot_with_audit(transfer_lot_id,'awaiting_checks',null,actor_operator);
+  perform public.transition_lot_with_audit(transfer_lot_id,'in_production',null,maker_id);
+  perform public.transition_lot_with_audit(transfer_lot_id,'awaiting_checks',null,maker_id);
   begin
     update public.quality_checks set lot_id=transfer_lot_id where id=check_id;
     raise exception 'Quality check was moved away from its released source lot';
@@ -496,8 +497,8 @@ begin
     if sqlerrm <> 'quality_check_change_after_release' then raise; end if;
   end;
 
-  v_passport_id := public.create_passport_draft_with_audit(lot_id,repeat('d',64),actor_operator);
-  perform public.publish_passport_with_audit(v_passport_id,actor_reviewer);
+  passport_id := public.create_passport_draft_with_audit(lot_id,repeat('d',64),maker_id);
+  perform public.publish_passport_with_audit(passport_id,reviewer_id);
 
   perform public.transition_lot_with_audit(
     lot_id,'under_surveillance','Surveillance après signalement',reviewer_id
