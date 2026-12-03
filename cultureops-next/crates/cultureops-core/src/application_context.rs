@@ -119,3 +119,35 @@ mod tests {
         assert_eq!(user.as_str(), "  external|user  ");
     }
 }
+
+#[cfg(test)]
+mod request_tests {
+    use super::*;
+
+    #[test]
+    fn application_request_keeps_context_attached_to_command() {
+        let context = ApplicationContext::new(
+            UserId::parse("user-1").unwrap(),
+            OrganizationId::parse("org-1").unwrap(),
+            RequestId::parse("req-1").unwrap(),
+        );
+        let request = ApplicationRequest::new(context, "CreateProductionRun");
+
+        assert_eq!(request.context().request_id().as_str(), "req-1");
+        assert_eq!(request.command(), &"CreateProductionRun");
+    }
+
+    #[test]
+    fn application_request_can_be_split_without_losing_context_or_command() {
+        let context = ApplicationContext::new(
+            UserId::parse("user-2").unwrap(),
+            OrganizationId::parse("org-2").unwrap(),
+            RequestId::parse("req-2").unwrap(),
+        );
+        let request = ApplicationRequest::new(context, 42_u32);
+        let (context, command) = request.into_parts();
+
+        assert_eq!(context.user_id().as_str(), "user-2");
+        assert_eq!(command, 42);
+    }
+}
