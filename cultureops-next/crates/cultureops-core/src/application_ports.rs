@@ -26,6 +26,69 @@ pub trait ApplicationUnitOfWork {
     fn begin(&self, context: &ApplicationContext) -> Result<Self::Transaction, Self::Error>;
 }
 
+
+/// Validated, revisioned view of one production operation and its append-only
+/// lifecycle history. The revision is an adapter-managed concurrency token.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProductionOperationHistorySnapshot {
+    operation: ProductionOperation,
+    events: Vec<ProductionOperationEvent>,
+    revision: u64,
+}
+
+impl ProductionOperationHistorySnapshot {
+    pub fn new(
+        operation: ProductionOperation,
+        events: Vec<ProductionOperationEvent>,
+        revision: u64,
+    ) -> Result<Self, ProductionOperationError> {
+        ProductionOperationRegister::new(vec![operation.clone()], events.clone())?;
+        Ok(Self {
+            operation,
+            events,
+            revision,
+        })
+    }
+
+    pub fn operation(&self) -> &ProductionOperation {
+        &self.operation
+    }
+
+    pub fn events(&self) -> &[ProductionOperationEvent] {
+        &self.events
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+}
+
+/// Persistence port for the append-only lifecycle of production operations.
+///
+/// Implementations must scope every read and write to the supplied application
+/// context and enforce authorization independently. Appending an event must be
+/// an atomic compare-and-append: it succeeds only when the stored revision
+/// equals expected_revision, appends exactly one event, and returns the
+/// incremented revision. A stale revision must fail without writing anything.
+pub trait ProductionOperationHistoryPort<T: ApplicationTransaction> {
+    type Error;
+
+    fn load(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+        operation_id: &ProductionOperationId,
+    ) -> Result<Option<ProductionOperationHistorySnapshot>, Self::Error>;
+
+    fn append_event(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+        event: ProductionOperationEvent,
+        expected_revision: u64,
+    ) -> Result<u64, Self::Error>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
