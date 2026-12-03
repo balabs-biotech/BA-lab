@@ -444,6 +444,116 @@ mod tests {
     }
 
     #[test]
+    fn integrated_fulfillment_can_consume_stock_held_by_its_reservation() {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-INT").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-INT").unwrap(),
+                species_id: SpeciesId::parse("SP-INT").unwrap(),
+                designation: "PO-INT".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-INT").unwrap(),
+                name: "Grain".into(),
+                category: MaterialCategory::Substrate,
+            }],
+            vec![],
+        )
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![MaterialLot::new(
+                MaterialLotId::parse("LOT-INT").unwrap(),
+                MaterialId::parse("MAT-INT").unwrap(),
+                "SUP-INT",
+                100,
+                None,
+                6.0,
+                "kg",
+            )
+            .unwrap()],
+            &cultures,
+        )
+        .unwrap();
+
+        let ledger = StockFulfillmentLedger::new(
+            vec![StockMovement::new(
+                StockMovementId::parse("MOVE-INT").unwrap(),
+                MaterialLotId::parse("LOT-INT").unwrap(),
+                StockMovementKind::Consumed,
+                -1.5,
+                130,
+                None,
+            )
+            .unwrap()],
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RE-INT").unwrap(),
+                StockReservationId::parse("RES-INT").unwrap(),
+                MaterialLotId::parse("LOT-INT").unwrap(),
+                StockReservationEventKind::Reserved,
+                6.0,
+                110,
+            )
+            .unwrap()],
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("AE-INT").unwrap(),
+                StockAllocationId::parse("ALLOC-INT").unwrap(),
+                StockReservationId::parse("RES-INT").unwrap(),
+                ProductionOperationId::parse("OP-INT").unwrap(),
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )
+            .unwrap()],
+            vec![StockConsumptionLink::new(
+                StockAllocationId::parse("ALLOC-INT").unwrap(),
+                StockMovementId::parse("MOVE-INT").unwrap(),
+            )],
+            &lots,
+        )
+        .unwrap();
+
+        let lot_id = MaterialLotId::parse("LOT-INT").unwrap();
+        let reservation_id = StockReservationId::parse("RES-INT").unwrap();
+        let allocation_id = StockAllocationId::parse("ALLOC-INT").unwrap();
+        assert!(
+            (ledger.fulfillment().remaining_allocated_quantity(
+                &allocation_id,
+                ledger.allocations()
+            ) - 2.5)
+                .abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (ledger.fulfillment().remaining_reserved_quantity(
+                &reservation_id,
+                ledger.reservations()
+            ) - 4.5)
+                .abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (ledger
+                .fulfillment()
+                .available_quantity(
+                    &lot_id,
+                    &lots,
+                    ledger.stock(),
+                    ledger.reservations()
+                )
+                .unwrap())
+                .abs()
+                < f64::EPSILON
+        );
+    }
+
+    #[test]
     fn released_allocation_cannot_be_fulfilled_by_a_later_movement() {
         let fixture = fixture(
             vec![movement("MOVE-1", StockMovementKind::Consumed, -1.0, 140)],
