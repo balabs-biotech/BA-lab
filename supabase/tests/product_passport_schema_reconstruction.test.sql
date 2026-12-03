@@ -124,7 +124,6 @@ declare
   category_id uuid;
   product_id uuid;
   lot_id uuid;
-  transfer_lot_id uuid;
   check_id uuid;
   v_passport_id uuid;
   v_version_no integer;
@@ -438,6 +437,7 @@ declare
   category_id uuid;
   product_id uuid;
   lot_id uuid;
+  transfer_lot_id uuid;
   check_id uuid;
   passport_id uuid;
   passport_status text;
