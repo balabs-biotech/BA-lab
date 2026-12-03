@@ -438,6 +438,7 @@ declare
   product_id uuid;
   lot_id uuid;
   transfer_lot_id uuid;
+  transfer_check_id uuid;
   check_id uuid;
   passport_id uuid;
   passport_status text;
@@ -496,6 +497,19 @@ begin
   exception when check_violation then
     if sqlerrm <> 'quality_check_change_after_release' then raise; end if;
   end;
+
+  transfer_check_id := public.record_quality_check_with_audit(
+    transfer_lot_id,'Inspection transfert','pass','Contrôle fixture',maker_id
+  );
+  begin
+    update public.quality_checks set lot_id=lot_id where id=transfer_check_id;
+    raise exception 'Quality check was moved into a released target lot';
+  exception when check_violation then
+    if sqlerrm <> 'quality_check_change_after_release' then raise; end if;
+  end;
+  if not exists(select 1 from public.quality_checks where id=transfer_check_id and lot_id=transfer_lot_id) then
+    raise exception 'Rejected quality-check transfer changed the source record';
+  end if;
 
   passport_id := public.create_passport_draft_with_audit(lot_id,repeat('d',64),maker_id);
   perform public.publish_passport_with_audit(passport_id,reviewer_id);
