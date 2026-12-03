@@ -172,8 +172,38 @@ begin
       and pv.snapshot=v_snapshot
   ) then raise exception 'QR hash does not resolve to the current published v_snapshot'; end if;
 
-  -- Published tokens still require revocation before rotation.
+  -- Source fields represented in a published QR snapshot cannot drift silently.
+  begin
+    update public.lots set expires_on = expires_on + 1 where id = lot_id;
+    raise exception 'Published lot source data unexpectedly changed';
+  exception when check_violation then
+    if sqlerrm <> 'published_passport_source_immutable' then raise; end if;
+  end;
+  begin
+    update public.products set name_fr = 'Nom modifié' where id = product_id;
+    raise exception 'Published product source data unexpectedly changed';
+  exception when check_violation then
+    if sqlerrm <> 'published_passport_source_immutable' then raise; end if;
+  end;
+  begin
+    update public.product_categories set name_fr = 'Catégorie modifiée' where id = category_id;
+    raise exception 'Published category source data unexpectedly changed';
+  exception when check_violation then
+    if sqlerrm <> 'published_passport_source_immutable' then raise; end if;
+  end;
+
+  -- After explicit revocation, corrections are allowed while the immutable old version remains.
   perform public.revoke_passport_with_audit(v_passport_id,actor_reviewer);
+  update public.lots set expires_on = expires_on + 1 where id = lot_id;
+  update public.products set name_fr = 'Nom corrigé' where id = product_id;
+  update public.product_categories set name_fr = 'Catégorie corrigée' where id = category_id;
+  if not exists (
+    select 1 from public.passport_versions
+    where passport_id = v_passport_id and version = v_version_no
+      and snapshot = v_snapshot
+  ) then
+    raise exception 'Revocation or source correction changed the immutable published snapshot';
+  end if;
   perform public.rotate_passport_token_with_audit(v_passport_id,repeat('e',64),actor_operator);
   if not exists(select 1 from public.passports where id=v_passport_id and status='draft' and qr_token_hash=repeat('e',64) and current_version=1) then
     raise exception 'Revoked passport QR rotation did not reset to a new draft token';
