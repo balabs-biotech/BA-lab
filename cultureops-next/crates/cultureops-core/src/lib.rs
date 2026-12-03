@@ -603,6 +603,87 @@ impl ExperimentRegister {
 }
 
 
+/// A typed reference to an immutable qualitative or quantitative evidence record.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub enum ExperimentEvidence {
+    Observation(ObservationId),
+    Measurement(MeasurementId),
+}
+
+/// Associates evidence with the experimental unit whose biological target it describes.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ExperimentEvidenceLink {
+    experiment_id: ExperimentId,
+    unit_id: ExperimentalUnitId,
+    evidence: ExperimentEvidence,
+}
+
+impl ExperimentEvidenceLink {
+    pub fn observation(experiment_id: ExperimentId, unit_id: ExperimentalUnitId, observation_id: ObservationId) -> Self {
+        Self { experiment_id, unit_id, evidence: ExperimentEvidence::Observation(observation_id) }
+    }
+
+    pub fn measurement(experiment_id: ExperimentId, unit_id: ExperimentalUnitId, measurement_id: MeasurementId) -> Self {
+        Self { experiment_id, unit_id, evidence: ExperimentEvidence::Measurement(measurement_id) }
+    }
+
+    pub fn experiment_id(&self) -> &ExperimentId { &self.experiment_id }
+    pub fn unit_id(&self) -> &ExperimentalUnitId { &self.unit_id }
+    pub fn evidence(&self) -> &ExperimentEvidence { &self.evidence }
+}
+
+/// Validated provenance links from experiment units to their recorded evidence.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentEvidenceLinkRegister {
+    links: Vec<ExperimentEvidenceLink>,
+}
+
+impl ExperimentEvidenceLinkRegister {
+    pub fn new(
+        links: Vec<ExperimentEvidenceLink>,
+        experiments: &ExperimentRegister,
+        observations: &ObservationRegister,
+        measurements: &MeasurementRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) {
+                return Err(DomainError::DuplicateExperimentEvidenceLink);
+            }
+            let experiment = experiments.experiment(&link.experiment_id)?;
+            let unit = experiment.units().iter()
+                .find(|unit| unit.id() == &link.unit_id)
+                .ok_or(DomainError::ExperimentalUnitNotFound)?;
+            let evidence_target = match &link.evidence {
+                ExperimentEvidence::Observation(id) => observations.observation(id)
+                    .map_err(|_| DomainError::LinkedObservationNotFound(id.clone()))?
+                    .target(),
+                ExperimentEvidence::Measurement(id) => measurements.measurements().iter()
+                    .find(|item| item.id() == id)
+                    .ok_or_else(|| DomainError::LinkedMeasurementNotFound(id.clone()))?
+                    .target(),
+            };
+            if unit.target() != evidence_target {
+                return Err(DomainError::ExperimentEvidenceTargetMismatch);
+            }
+        }
+        Ok(Self { links })
+    }
+
+    pub fn links(&self) -> &[ExperimentEvidenceLink] { &self.links }
+
+    pub fn for_unit(&self, experiment_id: &ExperimentId, unit_id: &ExperimentalUnitId) -> Vec<&ExperimentEvidenceLink> {
+        self.links.iter()
+            .filter(|link| &link.experiment_id == experiment_id && &link.unit_id == unit_id)
+            .collect()
+    }
+
+    pub fn for_experiment(&self, experiment_id: &ExperimentId) -> Vec<&ExperimentEvidenceLink> {
+        self.links.iter().filter(|link| &link.experiment_id == experiment_id).collect()
+    }
+}
+
+
 
 /// Final recorded outcome for one step of one experimental unit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -1132,6 +1213,9 @@ pub enum DomainError {
     AmendmentChainMismatch,
     AmendmentTimestampRegression,
     DuplicateAmendmentId,
+    ExperimentalUnitNotFound,
+    ExperimentEvidenceTargetMismatch,
+    DuplicateExperimentEvidenceLink,
 }
 
 impl fmt::Display for DomainError {
@@ -1224,6 +1308,9 @@ impl fmt::Display for DomainError {
             Self::AmendmentChainMismatch => write!(formatter, "an amendment must supersede a revision of the same original outcome"),
             Self::AmendmentTimestampRegression => write!(formatter, "amendment timestamps cannot precede the original or superseded revision"),
             Self::DuplicateAmendmentId => write!(formatter, "amendment identifiers must be unique"),
+            Self::ExperimentalUnitNotFound => write!(formatter, "experimental unit does not belong to the referenced experiment"),
+            Self::ExperimentEvidenceTargetMismatch => write!(formatter, "evidence and experimental unit must refer to the same biological target"),
+            Self::DuplicateExperimentEvidenceLink => write!(formatter, "experiment-to-evidence links must be unique"),
         }
     }
 }
