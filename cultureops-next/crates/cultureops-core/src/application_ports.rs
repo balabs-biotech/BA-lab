@@ -220,3 +220,21 @@ mod production_history_port_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod stock_fulfillment_port_tests {
+    use super::*;
+
+    #[test]
+    fn stock_fulfillment_change_set_rejects_an_empty_append() {
+        let result = StockFulfillmentAppend::new(
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        );
+
+        assert!(result.is_err());
+    }
+}
