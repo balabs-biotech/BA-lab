@@ -106,6 +106,9 @@ pub enum ProductionOutputError {
     LossAndOutputExceedConsumption(StockMovementId),
     InputAttributionExceedsConsumption(StockMovementId),
     InputConsumedAfterOutput,
+    NoProductionYieldInput,
+    NoProductionYieldOutput,
+    IncompatibleProductionYieldUnits,
 }
 
 /// One explicitly recorded process loss, attributed to the exact consumed stock movement.
@@ -267,6 +270,127 @@ impl ProductionLossRegister {
             .map(|loss| loss.quantity)
             .sum()
     }
+}
+
+/// A unit-safe production yield summary for one operation. Losses are
+/// reported separately; they are not added to the consumed-input denominator.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionYield {
+    operation_id: ProductionOperationId,
+    unit_code: String,
+    input_quantity: f64,
+    output_quantity: f64,
+    loss_quantity: f64,
+}
+
+impl ProductionYield {
+    pub fn calculate(
+        operation_id: &ProductionOperationId,
+        outputs: &ProductionOutputRegister,
+        losses: &ProductionLossRegister,
+        allocations: &StockAllocationRegister,
+        fulfillment: &StockFulfillmentRegister,
+        stock: &StockLedger,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, ProductionOutputError> {
+        let mut unit_code: Option<String> = None;
+        let mut input_quantity = 0.0;
+        let mut output_quantity = 0.0;
+        let mut loss_quantity = 0.0;
+
+        let mut add_quantity = |unit: &str, quantity: f64| {
+            match unit_code.as_deref() {
+                Some(expected) if expected != unit => {
+                    Err(ProductionOutputError::IncompatibleProductionYieldUnits)
+                }
+                None => {
+                    unit_code = Some(unit.to_owned());
+                    Ok(())
+                }
+                _ => Ok(()),
+            }?;
+            Ok::<(), ProductionOutputError>(())
+        };
+
+        for link in fulfillment.links() {
+            let allocation = allocations
+                .events()
+                .iter()
+                .find(|event| {
+                    event.allocation_id() == link.allocation_id()
+                        && event.kind() == crate::StockAllocationEventKind::Allocated
+                })
+                .ok_or_else(|| {
+                    ProductionOutputError::AllocationNotFound(link.allocation_id().clone())
+                })?;
+            if allocation.operation_id() != operation_id {
+                continue;
+            }
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == link.movement_id())
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(link.movement_id().clone())
+                })?;
+            let lot = lots.lot(movement.lot_id()).map_err(|_| {
+                ProductionOutputError::OutputLotNotFound(movement.lot_id().clone())
+            })?;
+            add_quantity(lot.unit_code(), -movement.quantity_delta())?;
+            input_quantity += -movement.quantity_delta();
+        }
+
+        if input_quantity <= 0.0 {
+            return Err(ProductionOutputError::NoProductionYieldInput);
+        }
+
+        for output in outputs
+            .outputs()
+            .iter()
+            .filter(|output| output.operation_id() == operation_id)
+        {
+            let lot = lots.lot(output.lot_id()).map_err(|_| {
+                ProductionOutputError::OutputLotNotFound(output.lot_id().clone())
+            })?;
+            add_quantity(lot.unit_code(), lot.quantity())?;
+            output_quantity += lot.quantity();
+        }
+
+        if output_quantity <= 0.0 {
+            return Err(ProductionOutputError::NoProductionYieldOutput);
+        }
+
+        for loss in losses.losses_for_operation(operation_id) {
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == loss.movement_id())
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(loss.movement_id().clone())
+                })?;
+            let lot = lots.lot(movement.lot_id()).map_err(|_| {
+                ProductionOutputError::OutputLotNotFound(movement.lot_id().clone())
+            })?;
+            add_quantity(lot.unit_code(), loss.quantity())?;
+            loss_quantity += loss.quantity();
+        }
+
+        Ok(Self {
+            operation_id: operation_id.clone(),
+            unit_code: unit_code.expect("positive input quantity establishes a unit"),
+            input_quantity,
+            output_quantity,
+            loss_quantity,
+        })
+    }
+
+    pub fn operation_id(&self) -> &ProductionOperationId { &self.operation_id }
+    pub fn unit_code(&self) -> &str { &self.unit_code }
+    pub fn input_quantity(&self) -> f64 { self.input_quantity }
+    pub fn output_quantity(&self) -> f64 { self.output_quantity }
+    pub fn loss_quantity(&self) -> f64 { self.loss_quantity }
+    pub fn ratio(&self) -> f64 { self.output_quantity / self.input_quantity }
+    pub fn percentage(&self) -> f64 { self.ratio() * 100.0 }
 }
 
 /// Validated production outputs and their input-allocation genealogy.
@@ -434,6 +558,19 @@ mod tests {
         StockFulfillmentRegister,
         StockLedger,
     ) {
+        fixture_with_units("kg", "kg")
+    }
+
+    fn fixture_with_units(
+        input_unit: &str,
+        output_unit: &str,
+    ) -> (
+        ProductionOperationRegister,
+        MaterialLotRegister,
+        StockAllocationRegister,
+        StockFulfillmentRegister,
+        StockLedger,
+    ) {
         let catalog = BiologicalCatalog::new(vec![], vec![]).unwrap();
         let materials = CultureRegister::new(
             catalog,
@@ -461,7 +598,7 @@ mod tests {
                     90,
                     None,
                     10.0,
-                    "kg",
+                    input_unit,
                 )
                 .unwrap(),
                 MaterialLot::new(
@@ -471,7 +608,7 @@ mod tests {
                     140,
                     None,
                     2.0,
-                    "kg",
+                    output_unit,
                 )
                 .unwrap(),
                 MaterialLot::new(
@@ -481,7 +618,7 @@ mod tests {
                     150,
                     None,
                     1.0,
-                    "kg",
+                    output_unit,
                 )
                 .unwrap(),
             ],
@@ -676,6 +813,51 @@ mod tests {
                 "  ",
             ),
             Err(ProductionOutputError::InvalidLossReason)
+        );
+    }
+
+    #[test]
+    fn production_yield_reports_inputs_outputs_and_losses_separately() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let outputs = ProductionOutputRegister::new(
+            vec![
+                ProductionOutputRecord::new(ProductionOutputId::parse("OUT-1").unwrap(), ProductionOperationId::parse("OP-1").unwrap(), MaterialLotId::parse("LOT-OUT-1").unwrap(), 140),
+                ProductionOutputRecord::new(ProductionOutputId::parse("OUT-2").unwrap(), ProductionOperationId::parse("OP-1").unwrap(), MaterialLotId::parse("LOT-OUT-2").unwrap(), 150),
+            ],
+            vec![
+                ProductionInputLink::new(ProductionOutputId::parse("OUT-1").unwrap(), StockMovementId::parse("MOVE-IN").unwrap(), 1.0).unwrap(),
+                ProductionInputLink::new(ProductionOutputId::parse("OUT-2").unwrap(), StockMovementId::parse("MOVE-IN").unwrap(), 1.0).unwrap(),
+            ], &operations, &lots, &allocations, &fulfillment, &stock,
+        ).unwrap();
+        let losses = ProductionLossRegister::new(
+            vec![ProductionLossRecord::new(ProductionLossId::parse("LOSS-1").unwrap(), ProductionOperationId::parse("OP-1").unwrap(), StockMovementId::parse("MOVE-IN").unwrap(), 0.5, 135, "Handling loss").unwrap()],
+            &outputs, &operations, &allocations, &fulfillment, &lots, &stock,
+        ).unwrap();
+
+        let result = ProductionYield::calculate(
+            &ProductionOperationId::parse("OP-1").unwrap(),
+            &outputs, &losses, &allocations, &fulfillment, &stock, &lots,
+        ).unwrap();
+
+        assert_eq!(result.unit_code(), "kg");
+        assert!((result.input_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((result.output_quantity() - 3.0).abs() < f64::EPSILON);
+        assert!((result.loss_quantity() - 0.5).abs() < f64::EPSILON);
+        assert!((result.percentage() - 150.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn production_yield_rejects_incompatible_units_without_conversion() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture_with_units("kg", "L");
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(ProductionOutputId::parse("OUT-1").unwrap(), ProductionOperationId::parse("OP-1").unwrap(), MaterialLotId::parse("LOT-OUT-1").unwrap(), 140)],
+            vec![], &operations, &lots, &allocations, &fulfillment, &stock,
+        ).unwrap();
+        let losses = ProductionLossRegister::new(vec![], &outputs, &operations, &allocations, &fulfillment, &lots, &stock).unwrap();
+
+        assert_eq!(
+            ProductionYield::calculate(&ProductionOperationId::parse("OP-1").unwrap(), &outputs, &losses, &allocations, &fulfillment, &stock, &lots),
+            Err(ProductionOutputError::IncompatibleProductionYieldUnits)
         );
     }
 
