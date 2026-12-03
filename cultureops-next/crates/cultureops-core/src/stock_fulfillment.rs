@@ -73,9 +73,7 @@ impl StockFulfillmentRegister {
                 .movements()
                 .iter()
                 .find(|movement| movement.id() == &link.movement_id)
-                .ok_or_else(|| {
-                    StockFulfillmentError::MovementNotFound(link.movement_id.clone())
-                })?;
+                .ok_or_else(|| StockFulfillmentError::MovementNotFound(link.movement_id.clone()))?;
             if movement.kind() != StockMovementKind::Consumed {
                 return Err(StockFulfillmentError::MovementMustBeConsumption);
             }
@@ -208,9 +206,7 @@ impl StockFulfillmentRegister {
                     .filter(|(active_lot, _)| active_lot == lot_id)
                     .map(|_| event.reservation_id().clone())
             })
-            .map(|reservation_id| {
-                self.remaining_reserved_quantity(&reservation_id, reservations)
-            })
+            .map(|reservation_id| self.remaining_reserved_quantity(&reservation_id, reservations))
             .sum()
     }
 
@@ -223,8 +219,7 @@ impl StockFulfillmentRegister {
         stock: &StockLedger,
         reservations: &StockReservationRegister,
     ) -> Result<f64, DomainError> {
-        Ok(stock.balance(lot_id, lots)?
-            - self.reserved_quantity_for_lot(lot_id, reservations))
+        Ok(stock.balance(lot_id, lots)? - self.reserved_quantity_for_lot(lot_id, reservations))
     }
 }
 
@@ -381,13 +376,14 @@ mod tests {
                 < f64::EPSILON
         );
         assert!(
-            (fulfillment.available_quantity(
-                &lot_id,
-                &fixture.lots,
-                &fixture.stock,
-                &fixture.reservations
-            )
-            .unwrap()
+            (fulfillment
+                .available_quantity(
+                    &lot_id,
+                    &fixture.lots,
+                    &fixture.stock,
+                    &fixture.reservations
+                )
+                .unwrap()
                 - 4.0)
                 .abs()
                 < f64::EPSILON
@@ -441,7 +437,10 @@ mod tests {
             &fixture.reservations,
             &fixture.allocations,
         );
-        assert_eq!(result, Err(StockFulfillmentError::MovementMustBeConsumption));
+        assert_eq!(
+            result,
+            Err(StockFulfillmentError::MovementMustBeConsumption)
+        );
     }
 
     #[test]
