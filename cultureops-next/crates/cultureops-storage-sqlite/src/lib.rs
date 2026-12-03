@@ -530,7 +530,11 @@ impl Drop for SqliteTransaction {
 #[cfg(test)]
 mod tests {
     use super::SqliteLocalStore;
-    use cultureops_core::{ApplicationTransaction, LocalStorageScope, OrganizationId, UserId};
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
+        LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
+        ObservationTarget, OrganizationId, RequestId, SampleId, UserId,
+    };
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT_DB: AtomicU64 = AtomicU64::new(0);
