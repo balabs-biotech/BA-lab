@@ -671,7 +671,7 @@ impl ProtocolExecutionRegister {
         let mut completed_steps = HashSet::with_capacity(outcomes.len());
         for outcome in &outcomes {
             if !ids.insert(outcome.id.clone()) {
-                return Err(DomainError::DuplicateProtocolStepOutcome);
+                return Err(DomainError::DuplicateProtocolStepOutcomeId);
             }
             let experiment = experiments.experiment(&outcome.experiment_id)
                 .map_err(|_| DomainError::ExecutionExperimentNotFound)?;
@@ -825,18 +825,13 @@ impl ExperimentStatusRegister {
 
     pub fn events(&self) -> &[ExperimentStatusEvent] { &self.events }
 
-    pub fn status(&self, experiment_id: &ExperimentId) -> Result<ExperimentStatus, DomainError> {
-        let mut status = ExperimentStatus::Planned;
-        let mut found = false;
-        for event in self.events.iter().filter(|event| &event.experiment_id == experiment_id) {
-            found = true;
-            status = event.status;
-        }
-        if found || !self.events.iter().any(|event| &event.experiment_id == experiment_id) {
-            Ok(status)
-        } else {
-            Err(DomainError::ExperimentStatusEventNotFound)
-        }
+    /// Returns Planned when no transition has yet been recorded for this identifier.
+    pub fn status(&self, experiment_id: &ExperimentId) -> ExperimentStatus {
+        self.events.iter()
+            .filter(|event| &event.experiment_id == experiment_id)
+            .last()
+            .map(|event| event.status)
+            .unwrap_or(ExperimentStatus::Planned)
     }
 }
 
@@ -2787,7 +2782,7 @@ mod experiment_lifecycle_tests {
     fn experiment_status_starts_as_planned_without_an_event() {
         let (_, experiments) = setup();
         let register = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
-        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), Ok(ExperimentStatus::Planned));
+        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), ExperimentStatus::Planned);
     }
 
     #[test]
@@ -2799,7 +2794,7 @@ mod experiment_lifecycle_tests {
             status_event("S3", ExperimentStatus::Running, 130),
             status_event("S4", ExperimentStatus::Completed, 140),
         ], &experiments).unwrap();
-        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), Ok(ExperimentStatus::Completed));
+        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), ExperimentStatus::Completed);
     }
 
     #[test]
