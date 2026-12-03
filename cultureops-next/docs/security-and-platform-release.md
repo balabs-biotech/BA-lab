@@ -10,7 +10,9 @@ Ce document fixe les contrôles qui doivent être intégrés pendant le dévelop
 
 - L'authentification est réalisée par l'adaptateur d'identité et le backend partagé. Le noyau Rust ne décode pas de jeton et ne traite pas un identifiant transmis par l'interface comme une preuve d'identité.
 - `ApplicationContext` est construit uniquement à partir d'une identité vérifiée. Il transporte utilisateur, organisation active et identifiant de requête, mais n'accorde aucun droit.
-- Toute lecture ou écriture protégée doit demander une décision d'autorisation explicite via le contrat Rust `AuthorizationPort`.
+- Toute lecture ou écriture protégée doit passer par `execute_authorized` dans le noyau Rust : cette fonction ouvre la transaction, appelle `AuthorizationPort`, n'exécute la commande qu'après un `Allowed` explicite et ne valide la transaction qu'après le succès de la commande.
+- Un refus ou une erreur d'autorisation empêche l'exécution de la commande et le commit. Une erreur métier empêche également le commit ; l'adaptateur doit annuler toute transaction non validée à sa fermeture.
+- Les ports métier et les adaptateurs distants doivent être appelés depuis ce parcours protégé, et non exposés directement à l'interface. L'ajout de cette garde ne dispense jamais les adaptateurs ni Supabase RLS de leurs propres contrôles.
 - Une réponse `Denied`, une erreur d'autorisation, une indisponibilité du service d'identité ou un contexte incomplet bloque l'opération : comportement fermé par défaut.
 - Les permissions effectives sont obtenues depuis les données d'appartenance et de rôle côté serveur. Aucun rôle ou booléen `is_admin` envoyé par le client n'est fiable.
 - Supabase RLS reste obligatoire pour toutes les tables exposées. Les politiques doivent vérifier l'utilisateur authentifié, l'appartenance à l'organisation et l'action permise. Les contrôles de l'application ne remplacent jamais RLS.
