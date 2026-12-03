@@ -12,6 +12,7 @@ const workflow = await read("../migrations/20261123120000_product_passport_workf
 const qrRecoveryMigration = await read("../migrations/20261202100000_recover_draft_passport_qr.sql");
 const alertApprovalMigration = await read("../migrations/20261203090000_enforce_alert_independent_approval.sql");
 const qualityReleaseMigration = await read("../migrations/20261203110000_enforce_quality_release_and_passport_revocation.sql");
+const snapshotSourceGuardMigration = await read("../migrations/20261203130000_guard_published_passport_source_mutation.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -129,4 +130,17 @@ test("leaving released status automatically revokes the published QR passport", 
   assert.match(qualityReleaseMigration, /'passport_revoked',v_revoked_passport_id IS NOT NULL/);
   assert.match(qualityReleaseMigration, /'passport\.revoked'/);
   assert.match(qualityReleaseMigration, /Lock the lot before the passport/);
+});
+
+
+test("published QR source fields cannot drift before explicit revocation", () => {
+  assert.match(snapshotSourceGuardMigration, /published_passport_source_immutable/);
+  assert.match(snapshotSourceGuardMigration, /old\.name_fr IS DISTINCT FROM new\.name_fr/);
+  assert.match(snapshotSourceGuardMigration, /old\.public_description_fr IS DISTINCT FROM new\.public_description_fr/);
+  assert.match(snapshotSourceGuardMigration, /old\.lot_code IS DISTINCT FROM new\.lot_code/);
+  assert.match(snapshotSourceGuardMigration, /old\.expires_on IS DISTINCT FROM new\.expires_on/);
+  assert.match(snapshotSourceGuardMigration, /old\.source_batch_id IS DISTINCT FROM new\.source_batch_id/);
+  assert.match(snapshotSourceGuardMigration, /lots_published_passport_source_guard/);
+  assert.match(snapshotSourceGuardMigration, /products_published_passport_source_guard/);
+  assert.match(snapshotSourceGuardMigration, /product_categories_published_passport_source_guard/);
 });
