@@ -6,11 +6,11 @@ Cette application React/Vite est la surface interne de gestion du passeport prod
 
 - `/` : page publique consultée par les clients après scan du QR.
 - `/admin/` : interface interne de gestion, avec connexion Supabase, références produits, lots, contrôles qualité, incidents, publication et génération des QR.
-- `/admin/#/demo` : démonstration ouverte, limitée à des données fictives et en lecture seule.
+- `/admin/?workspace=empty` : mode structure intégré à la véritable interface. Les listes sont vides, les formulaires sont consultables, aucune connexion Supabase n’est ouverte et toute écriture est neutralisée.
 
 ## Connexions
 
-L'administration est configurée sur le projet Supabase BA Labs actif :
+Le mode structure utilise la même interface sans appeler Supabase. Le mode normal est configuré sur le projet Supabase BA Labs actif :
 
 - URL : `https://axcouwiodqsauwnsiotn.supabase.co`
 - Edge Function administrative : `passport-admin` (JWT requis)
