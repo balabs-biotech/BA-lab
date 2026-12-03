@@ -334,8 +334,8 @@ begin
   perform public.transition_lot_with_audit(lot_id,'in_production',null,actor_id);
   perform public.transition_lot_with_audit(lot_id,'awaiting_checks',null,actor_id);
   check_id := public.record_quality_check_with_audit(lot_id,'Identité','pass',null,actor_id);
-  perform public.review_quality_check_with_audit(check_id,reviewer_id);
-  perform public.release_lot_with_audit(lot_id,reviewer_id);
+  perform public.review_quality_check_with_audit(check_id,actor_reviewer);
+  perform public.release_lot_with_audit(lot_id,actor_reviewer);
   v_passport_id := public.create_passport_draft_with_audit(lot_id,repeat('b',64),actor_id);
   version_no := public.publish_passport_with_audit(v_passport_id,actor_id);
   select pv.snapshot into v_snapshot
@@ -485,10 +485,10 @@ begin
 
   -- A quality record cannot be moved away from a released lot to evade its immutability guard.
   transfer_lot_id := public.create_lot_with_audit(
-    product_id,'LOT-QUALITY-TRANSFER',current_date,current_date+365,1,'unité',null,maker_id
+    product_id,'LOT-QUALITY-TRANSFER',current_date,current_date+365,1,'unité',null,actor_operator
   );
-  perform public.transition_lot_with_audit(transfer_lot_id,'in_production',null,maker_id);
-  perform public.transition_lot_with_audit(transfer_lot_id,'awaiting_checks',null,maker_id);
+  perform public.transition_lot_with_audit(transfer_lot_id,'in_production',null,actor_operator);
+  perform public.transition_lot_with_audit(transfer_lot_id,'awaiting_checks',null,actor_operator);
   begin
     update public.quality_checks set lot_id=transfer_lot_id where id=check_id;
     raise exception 'Quality check was moved away from its released source lot';
@@ -496,8 +496,8 @@ begin
     if sqlerrm <> 'quality_check_change_after_release' then raise; end if;
   end;
 
-  passport_id := public.create_passport_draft_with_audit(lot_id,repeat('d',64),maker_id);
-  perform public.publish_passport_with_audit(passport_id,reviewer_id);
+  v_passport_id := public.create_passport_draft_with_audit(lot_id,repeat('d',64),actor_operator);
+  perform public.publish_passport_with_audit(v_passport_id,actor_reviewer);
 
   perform public.transition_lot_with_audit(
     lot_id,'under_surveillance','Surveillance après signalement',reviewer_id
