@@ -25,6 +25,9 @@ pub use stock_fulfillment::*;
 mod sync;
 pub use sync::*;
 
+mod security;
+pub use security::*;
+
 /// Stable identifier for a biological culture inside the domain model.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct CultureId(String);
