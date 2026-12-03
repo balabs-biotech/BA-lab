@@ -151,6 +151,7 @@ declare
   check_id uuid;
   v_passport_id uuid;
   v_version_no integer;
+  v_expected_version integer;
   v_snapshot jsonb;
   incident_id uuid;
   alert_id uuid;
@@ -296,12 +297,13 @@ begin
   ) then
     raise exception 'Revocation or source correction changed the immutable published snapshot';
   end if;
+  v_expected_version := v_version_no + 1;
   perform public.rotate_passport_token_with_audit(v_passport_id,repeat('e',64),actor_operator);
-  if not exists(select 1 from public.passports where id=v_passport_id and status='draft' and qr_token_hash=repeat('e',64) and current_version=1) then
-    raise exception 'Revoked passport QR rotation did not reset to a new draft token';
+  if not exists(select 1 from public.passports where id=v_passport_id and status='draft' and qr_token_hash=repeat('e',64) and current_version=v_version_no) then
+    raise exception 'Revoked passport QR rotation did not preserve its version history';
   end if;
   v_version_no := public.publish_passport_with_audit(v_passport_id,actor_reviewer);
-  if v_version_no <> 2 then raise exception 'Expected corrected passport version 2 after QR recovery, got %',v_version_no; end if;
+  if v_version_no <> v_expected_version then raise exception 'Expected corrected passport version %, got %',v_expected_version,v_version_no; end if;
   select snapshot into v_snapshot from public.passport_versions
     where passport_id=v_passport_id and version=v_version_no;
   if v_snapshot #>> '{product,name}' <> 'Nom corrigé'
