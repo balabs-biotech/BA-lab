@@ -31,6 +31,7 @@ impl StockConsumptionLink {
 /// allocations and their parent reservations.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StockFulfillmentError {
+    Domain(DomainError),
     DuplicateMovementLink,
     MovementNotFound(StockMovementId),
     MovementMustBeConsumption,
@@ -221,6 +222,212 @@ impl StockFulfillmentRegister {
     ) -> Result<f64, DomainError> {
         Ok(stock.balance(lot_id, lots)? - self.reserved_quantity_for_lot(lot_id, reservations))
     }
+}
+
+impl From<DomainError> for StockFulfillmentError {
+    fn from(error: DomainError) -> Self {
+        Self::Domain(error)
+    }
+}
+
+/// A complete in-memory stock commitment view. It builds reservations and
+/// allocations first, then validates physical movements against the net
+/// outstanding holds after linked production consumption.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockFulfillmentLedger {
+    stock: StockLedger,
+    reservations: StockReservationRegister,
+    allocations: StockAllocationRegister,
+    fulfillment: StockFulfillmentRegister,
+}
+
+impl StockFulfillmentLedger {
+    pub fn new(
+        movements: Vec<StockMovement>,
+        reservation_events: Vec<StockReservationEvent>,
+        allocation_events: Vec<StockAllocationEvent>,
+        links: Vec<StockConsumptionLink>,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, StockFulfillmentError> {
+        let stock = StockLedger::new(movements, lots)?;
+        let reservations =
+            reservation_register_for_fulfillment(reservation_events, lots, &stock)?;
+        let allocations = StockAllocationRegister::new(allocation_events, &reservations)?;
+        let fulfillment =
+            StockFulfillmentRegister::new(links, lots, &stock, &reservations, &allocations)?;
+
+        let ledger = Self {
+            stock,
+            reservations,
+            allocations,
+            fulfillment,
+        };
+        ledger.validate_reserved_stock_coverage(lots)?;
+        Ok(ledger)
+    }
+
+    pub fn stock(&self) -> &StockLedger {
+        &self.stock
+    }
+
+    pub fn reservations(&self) -> &StockReservationRegister {
+        &self.reservations
+    }
+
+    pub fn allocations(&self) -> &StockAllocationRegister {
+        &self.allocations
+    }
+
+    pub fn fulfillment(&self) -> &StockFulfillmentRegister {
+        &self.fulfillment
+    }
+
+    pub fn available_quantity(
+        &self,
+        lot_id: &MaterialLotId,
+        lots: &MaterialLotRegister,
+    ) -> Result<f64, DomainError> {
+        self.fulfillment.available_quantity(
+            lot_id,
+            lots,
+            &self.stock,
+            &self.reservations,
+        )
+    }
+
+    fn validate_reserved_stock_coverage(
+        &self,
+        lots: &MaterialLotRegister,
+    ) -> Result<(), StockFulfillmentError> {
+        let mut reservation_ids = HashSet::new();
+        for event in self.reservations.events() {
+            reservation_ids.insert(event.reservation_id().clone());
+        }
+
+        let mut checkpoints: Vec<i64> = self
+            .stock
+            .movements()
+            .iter()
+            .map(StockMovement::occurred_at)
+            .collect();
+        checkpoints.extend(
+            self.reservations
+                .events()
+                .iter()
+                .map(StockReservationEvent::occurred_at),
+        );
+        checkpoints.extend(
+            self.allocations
+                .events()
+                .iter()
+                .map(StockAllocationEvent::occurred_at),
+        );
+        checkpoints.sort_unstable();
+        checkpoints.dedup();
+
+        for checkpoint in checkpoints {
+            let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
+            for reservation_id in &reservation_ids {
+                let Some((lot_id, reserved_quantity)) = self
+                    .reservations
+                    .active_reservation_at(reservation_id, checkpoint)
+                else {
+                    continue;
+                };
+
+                let consumed_by_checkpoint: f64 = self
+                    .fulfillment
+                    .links()
+                    .iter()
+                    .filter_map(|link| {
+                        let movement = self
+                            .stock
+                            .movements()
+                            .iter()
+                            .find(|movement| movement.id() == link.movement_id())?;
+                        if movement.occurred_at() > checkpoint {
+                            return None;
+                        }
+                        let allocation = self.allocations.events().iter().find(|event| {
+                            event.allocation_id() == link.allocation_id()
+                                && event.kind() == StockAllocationEventKind::Allocated
+                        })?;
+                        (allocation.reservation_id() == reservation_id)
+                            .then_some(-movement.quantity_delta())
+                    })
+                    .sum();
+
+                *held_by_lot.entry(lot_id).or_insert(0.0) +=
+                    (reserved_quantity - consumed_by_checkpoint).max(0.0);
+            }
+
+            for (lot_id, held_quantity) in held_by_lot {
+                if held_quantity
+                    > self.stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON
+                {
+                    return Err(StockFulfillmentError::Domain(
+                        DomainError::StockReservationExceedsAvailable,
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Constructs the reservation state after validating each reservation event
+/// at its own timestamp. The integrated ledger performs the later stock
+/// coverage check after fulfillment links are known.
+fn reservation_register_for_fulfillment(
+    mut events: Vec<StockReservationEvent>,
+    lots: &MaterialLotRegister,
+    stock: &StockLedger,
+) -> Result<StockReservationRegister, StockFulfillmentError> {
+    let mut event_ids = HashSet::with_capacity(events.len());
+    let mut seen_reservations = HashSet::new();
+    let mut active: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
+    events.sort_by_key(StockReservationEvent::occurred_at);
+
+    for event in &events {
+        if !event_ids.insert(event.id().clone()) {
+            return Err(DomainError::DuplicateStockReservationEventId.into());
+        }
+        let lot = lots.lot(event.lot_id())?;
+        if event.occurred_at() < lot.received_at() {
+            return Err(DomainError::StockMovementBeforeReceipt.into());
+        }
+
+        match event.kind() {
+            StockReservationEventKind::Reserved => {
+                if !seen_reservations.insert(event.reservation_id().clone()) {
+                    return Err(DomainError::DuplicateStockReservationId.into());
+                }
+                let already_reserved: f64 = active
+                    .values()
+                    .filter(|(lot_id, _)| lot_id == event.lot_id())
+                    .map(|(_, quantity)| *quantity)
+                    .sum();
+                let on_hand = stock.balance_at(event.lot_id(), lots, event.occurred_at())?;
+                if event.quantity() > on_hand - already_reserved + f64::EPSILON {
+                    return Err(DomainError::StockReservationExceedsAvailable.into());
+                }
+                active.insert(
+                    event.reservation_id().clone(),
+                    (event.lot_id().clone(), event.quantity()),
+                );
+            }
+            StockReservationEventKind::Released => {
+                let Some((reserved_lot, _)) = active.remove(event.reservation_id()) else {
+                    return Err(DomainError::StockReservationNotActive.into());
+                };
+                if reserved_lot != *event.lot_id() {
+                    return Err(DomainError::StockReservationLotMismatch.into());
+                }
+            }
+        }
+    }
+
+    Ok(StockReservationRegister { events, active })
 }
 
 #[cfg(test)]
@@ -523,30 +730,25 @@ mod tests {
         let reservation_id = StockReservationId::parse("RES-INT").unwrap();
         let allocation_id = StockAllocationId::parse("ALLOC-INT").unwrap();
         assert!(
-            (ledger.fulfillment().remaining_allocated_quantity(
-                &allocation_id,
-                ledger.allocations()
-            ) - 2.5)
-                .abs()
-                < f64::EPSILON
-        );
-        assert!(
-            (ledger.fulfillment().remaining_reserved_quantity(
-                &reservation_id,
-                ledger.reservations()
-            ) - 4.5)
+            (ledger
+                .fulfillment()
+                .remaining_allocated_quantity(&allocation_id, ledger.allocations())
+                - 2.5)
                 .abs()
                 < f64::EPSILON
         );
         assert!(
             (ledger
                 .fulfillment()
-                .available_quantity(
-                    &lot_id,
-                    &lots,
-                    ledger.stock(),
-                    ledger.reservations()
-                )
+                .remaining_reserved_quantity(&reservation_id, ledger.reservations())
+                - 4.5)
+                .abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (ledger
+                .fulfillment()
+                .available_quantity(&lot_id, &lots, ledger.stock(), ledger.reservations())
                 .unwrap())
                 .abs()
                 < f64::EPSILON
