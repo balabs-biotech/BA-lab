@@ -128,9 +128,9 @@ impl ProductionOutputRegister {
                 return Err(ProductionOutputError::OutputBeforeOperationCreation);
             }
 
-            let lot = lots.lot(&output.lot_id).map_err(|_| {
-                ProductionOutputError::OutputLotNotFound(output.lot_id.clone())
-            })?;
+            let lot = lots
+                .lot(&output.lot_id)
+                .map_err(|_| ProductionOutputError::OutputLotNotFound(output.lot_id.clone()))?;
             if lot.received_at() != output.produced_at {
                 return Err(ProductionOutputError::OutputLotTimestampMismatch);
             }
