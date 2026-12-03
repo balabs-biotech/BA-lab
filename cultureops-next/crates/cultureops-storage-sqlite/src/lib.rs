@@ -202,8 +202,7 @@ impl Drop for SqliteTransaction {
 mod tests {
     use super::SqliteLocalStore;
     use cultureops_core::{
-        ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork, OrganizationId,
-        RequestId, UserId,
+        ApplicationTransaction, LocalStorageScope, OrganizationId, UserId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -234,7 +233,7 @@ mod tests {
         transaction.commit().unwrap();
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
-        let mut read = reopened.begin_local(&scope("user-a", "org-a")).unwrap();
+        let read = reopened.begin_local(&scope("user-a", "org-a")).unwrap();
         assert_eq!(
             read.get_record("measurement", "measurement-1").unwrap(),
             Some(r#"{"value":24.5}"#.to_owned())
@@ -257,7 +256,7 @@ mod tests {
                 .unwrap();
         }
 
-        let mut read = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        let read = store.begin_local(&scope("user-a", "org-a")).unwrap();
         assert_eq!(
             read.get_record("measurement", "measurement-rollback")
                 .unwrap(),
@@ -279,14 +278,14 @@ mod tests {
             .unwrap();
         writer.commit().unwrap();
 
-        let mut other_user = store.begin_local(&scope("user-b", "org-a")).unwrap();
+        let other_user = store.begin_local(&scope("user-b", "org-a")).unwrap();
         assert_eq!(
             other_user.get_record("measurement", "same-id").unwrap(),
             None
         );
         other_user.commit().unwrap();
 
-        let mut other_org = store.begin_local(&scope("user-a", "org-b")).unwrap();
+        let other_org = store.begin_local(&scope("user-a", "org-b")).unwrap();
         assert_eq!(
             other_org.get_record("measurement", "same-id").unwrap(),
             None
