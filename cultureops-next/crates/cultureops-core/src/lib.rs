@@ -64,6 +64,7 @@ string_id!(StrainId);
 
 string_id!(MaterialId);
 string_id!(MaterialLotId);
+string_id!(StockMovementId);
 string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
@@ -1381,6 +1382,102 @@ impl CultureMaterialLotLinkRegister {
     }
 }
 
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockMovementKind {
+    Consumed,
+    Lost,
+    Adjustment,
+}
+
+/// Immutable quantity delta. Consumption and loss are negative; adjustments
+/// may be positive or negative and always require an audit reason.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockMovement {
+    id: StockMovementId,
+    lot_id: MaterialLotId,
+    kind: StockMovementKind,
+    quantity_delta: f64,
+    occurred_at: i64,
+    reason: Option<String>,
+}
+
+impl StockMovement {
+    pub fn new(
+        id: StockMovementId,
+        lot_id: MaterialLotId,
+        kind: StockMovementKind,
+        quantity_delta: f64,
+        occurred_at: i64,
+        reason: Option<String>,
+    ) -> Result<Self, DomainError> {
+        if !quantity_delta.is_finite() || quantity_delta == 0.0
+            || (kind != StockMovementKind::Adjustment && quantity_delta >= 0.0) {
+            return Err(DomainError::InvalidStockMovementDelta);
+        }
+        if kind == StockMovementKind::Adjustment
+            && reason.as_ref().is_none_or(|value| value.trim().is_empty()) {
+            return Err(DomainError::InvalidStockMovementReason);
+        }
+        Ok(Self { id, lot_id, kind, quantity_delta, occurred_at, reason })
+    }
+
+    pub fn id(&self) -> &StockMovementId { &self.id }
+    pub fn lot_id(&self) -> &MaterialLotId { &self.lot_id }
+    pub fn kind(&self) -> StockMovementKind { self.kind }
+    pub fn quantity_delta(&self) -> f64 { self.quantity_delta }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+    pub fn reason(&self) -> Option<&str> { self.reason.as_deref() }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockLedger {
+    movements: Vec<StockMovement>,
+}
+
+impl StockLedger {
+    pub fn new(
+        mut movements: Vec<StockMovement>,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(movements.len());
+        for movement in &movements {
+            if !unique.insert(movement.id.clone()) {
+                return Err(DomainError::DuplicateStockMovementId);
+            }
+            lots.lot(&movement.lot_id)
+                .map_err(|_| DomainError::LinkedMaterialLotNotFound(movement.lot_id.clone()))?;
+        }
+        movements.sort_by_key(|movement| movement.occurred_at);
+        let mut balances: HashMap<MaterialLotId, f64> = HashMap::new();
+        for movement in &movements {
+            let lot = lots.lot(&movement.lot_id)?;
+            if movement.occurred_at < lot.received_at {
+                return Err(DomainError::StockMovementBeforeReceipt);
+            }
+            let balance = balances.entry(movement.lot_id.clone()).or_insert(lot.quantity);
+            *balance += movement.quantity_delta;
+            if *balance < -f64::EPSILON {
+                return Err(DomainError::StockBalanceWouldBecomeNegative);
+            }
+        }
+        Ok(Self { movements })
+    }
+
+    pub fn movements(&self) -> &[StockMovement] { &self.movements }
+
+    pub fn movements_for_lot(&self, lot_id: &MaterialLotId) -> Vec<&StockMovement> {
+        self.movements.iter().filter(|movement| &movement.lot_id == lot_id).collect()
+    }
+
+    pub fn balance(&self, lot_id: &MaterialLotId, lots: &MaterialLotRegister) -> Result<f64, DomainError> {
+        let lot = lots.lot(lot_id)?;
+        Ok(self.movements.iter()
+            .filter(|movement| &movement.lot_id == lot_id)
+            .fold(lot.quantity, |balance, movement| balance + movement.quantity_delta))
+    }
+}
+
 pub enum DomainError {
     InvalidIdentifier,
     DuplicateCultureId,
@@ -1406,6 +1503,11 @@ pub enum DomainError {
     LinkedMaterialLotNotFound(MaterialLotId),
     CultureMaterialLotMismatch,
     DuplicateCultureMaterialLotLink,
+    InvalidStockMovementDelta,
+    InvalidStockMovementReason,
+    StockMovementBeforeReceipt,
+    StockBalanceWouldBecomeNegative,
+    DuplicateStockMovementId,
     MaterialNotFound,
     StrainNotFoundForCulture { culture: CultureId, strain: StrainId },
     MaterialNotFoundForCulture { culture: CultureId, material: MaterialId },
@@ -1515,6 +1617,11 @@ impl fmt::Display for DomainError {
             Self::LinkedMaterialLotNotFound(id) => write!(formatter, "material lot {id} referenced by culture link does not exist"),
             Self::CultureMaterialLotMismatch => write!(formatter, "culture and material lot must reference the same material definition"),
             Self::DuplicateCultureMaterialLotLink => write!(formatter, "culture-to-material-lot links must be unique"),
+            Self::InvalidStockMovementDelta => write!(formatter, "stock movement delta has an invalid sign or is not finite"),
+            Self::InvalidStockMovementReason => write!(formatter, "stock adjustments require a nonblank reason"),
+            Self::StockMovementBeforeReceipt => write!(formatter, "stock movement cannot precede lot receipt"),
+            Self::StockBalanceWouldBecomeNegative => write!(formatter, "stock movement would make the lot balance negative"),
+            Self::DuplicateStockMovementId => write!(formatter, "stock movement identifiers must be unique"),
             Self::MaterialNotFound => write!(formatter, "material was not found in this register"),
             Self::StrainNotFoundForCulture { culture, strain } => write!(formatter, "strain {strain} referenced by culture {culture} does not exist"),
             Self::MaterialNotFoundForCulture { culture, material } => write!(formatter, "material {material} referenced by culture {culture} does not exist"),
