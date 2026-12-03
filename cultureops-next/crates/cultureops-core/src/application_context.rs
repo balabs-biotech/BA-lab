@@ -103,7 +103,10 @@ mod tests {
 
     #[test]
     fn context_identifiers_reject_blank_values() {
-        assert_eq!(UserId::parse("  "), Err(ApplicationContextError::InvalidUserId));
+        assert_eq!(
+            UserId::parse("  "),
+            Err(ApplicationContextError::InvalidUserId)
+        );
         assert_eq!(
             OrganizationId::parse(""),
             Err(ApplicationContextError::InvalidOrganizationId)
