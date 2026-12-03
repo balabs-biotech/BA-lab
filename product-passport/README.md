@@ -20,6 +20,7 @@ Champs du snapshot consommés :
 - `lot.code`, `lot.manufactured_on`, `lot.expires_on`
 - `quality.status`, `quality.reviewed_passing_checks`
 - `alerts[]` : `title`, `summary`, `published_at`
+- La publication d'une alerte liée à un lot, un produit ou une famille crée automatiquement une nouvelle version des passeports déjà publiés concernés, sans rotation du jeton QR.
 
 ## Sécurité
 
