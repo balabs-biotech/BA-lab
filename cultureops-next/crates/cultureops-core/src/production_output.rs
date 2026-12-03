@@ -119,6 +119,7 @@ impl ProductionOutputRegister {
         operations: &ProductionOperationRegister,
         lots: &MaterialLotRegister,
         allocations: &StockAllocationRegister,
+        fulfillment: &StockFulfillmentRegister,
         stock: &StockLedger,
     ) -> Result<Self, ProductionOutputError> {
         let mut output_positions = HashMap::with_capacity(outputs.len());
@@ -231,7 +232,6 @@ impl ProductionOutputRegister {
     pub fn source_lots_for_output(
         &self,
         output_id: &ProductionOutputId,
-        fulfillment: &StockFulfillmentRegister,
         stock: &StockLedger,
     ) -> Result<Vec<MaterialLotId>, ProductionOutputError> {
         self.output(output_id)?;
@@ -430,25 +430,19 @@ mod tests {
         assert_eq!(register.outputs().len(), 2);
         assert_eq!(
             register
-                .source_lots_for_output(
-                    &ProductionOutputId::parse("OUT-1").unwrap(),
-                    &stock
-                )
+                .source_lots_for_output(&ProductionOutputId::parse("OUT-1").unwrap(), &stock)
                 .unwrap(),
             vec![MaterialLotId::parse("LOT-IN").unwrap()]
         );
         assert_eq!(
             register
-                 .source_lots_for_output(
-                    &ProductionOutputId::parse("OUT-2").unwrap(),
-                    &stock
-                )
+                 .source_lots_for_output(&ProductionOutputId::parse("OUT-2").unwrap(), &stock)
                 .unwrap(),
             vec![MaterialLotId::parse("LOT-IN").unwrap()]
         );
     }
 
-    
+
     #[test]
     fn production_outputs_reject_input_attribution_above_actual_consumption() {
         let (operations, lots, allocations, fulfillment, stock) = fixture();
@@ -497,7 +491,7 @@ mod tests {
     }
 
     #[test]
-    fn production_outputs_reject_unknown_allocations() {
+    fn production_outputs_reject_unknown_consumption_movements() {
         let (operations, lots, allocations, fulfillment, stock) = fixture();
         let result = ProductionOutputRegister::new(
             vec![ProductionOutputRecord::new(
