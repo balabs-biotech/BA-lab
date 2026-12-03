@@ -408,3 +408,50 @@ mod local_storage_scope_tests {
         assert_eq!(*unit.scopes.lock().unwrap(), vec![scope]);
     }
 }
+
+
+/// Stable partition key for records stored on one device.
+///
+/// Both identifiers are required: a user may belong to several organizations,
+/// and a device may be used by more than one authenticated user. Local storage
+/// adapters must namespace every record and index by this complete scope.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct LocalStorageScope {
+    user_id: crate::UserId,
+    organization_id: crate::OrganizationId,
+}
+
+impl LocalStorageScope {
+    /// Builds a local-data partition from an application context created by a
+    /// verified identity adapter. This scope is not an authorization grant.
+    pub fn from_context(context: &ApplicationContext) -> Self {
+        Self {
+            user_id: context.user_id().clone(),
+            organization_id: context.organization_id().clone(),
+        }
+    }
+
+    pub fn user_id(&self) -> &crate::UserId {
+        &self.user_id
+    }
+
+    pub fn organization_id(&self) -> &crate::OrganizationId {
+        &self.organization_id
+    }
+}
+
+/// Transaction boundary for device-local persistence.
+///
+/// SQLite on Android (and later desktop) and IndexedDB on the web implement
+/// this contract independently. Implementations must isolate records by the
+/// complete LocalStorageScope, roll back uncommitted writes on drop, and never
+/// treat possession of a local record as proof of server-side authorization.
+pub trait LocalStorageUnitOfWork {
+    type Error;
+    type Transaction: ApplicationTransaction<Error = Self::Error>;
+
+    fn begin_local(
+        &self,
+        scope: &LocalStorageScope,
+    ) -> Result<Self::Transaction, Self::Error>;
+}
