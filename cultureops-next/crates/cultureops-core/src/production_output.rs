@@ -1,5 +1,6 @@
 use crate::{
     MaterialLotId, MaterialLotRegister, ProductionOperationId, ProductionOperationRegister,
+    ProductionOutputId,
     StockAllocationId, StockAllocationRegister, StockConsumptionLink, StockFulfillmentRegister,
     StockLedger, StockMovementId,
 };
