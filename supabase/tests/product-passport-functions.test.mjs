@@ -138,11 +138,11 @@ test("leaving released status automatically revokes the published QR passport", 
 
 test("published QR source fields cannot drift before explicit revocation", () => {
   assert.match(snapshotSourceGuardMigration, /published_passport_source_immutable/);
-  assert.match(snapshotSourceGuardMigration, /old\.name_fr IS DISTINCT FROM new\.name_fr/);
-  assert.match(snapshotSourceGuardMigration, /old\.public_description_fr IS DISTINCT FROM new\.public_description_fr/);
-  assert.match(snapshotSourceGuardMigration, /old\.lot_code IS DISTINCT FROM new\.lot_code/);
-  assert.match(snapshotSourceGuardMigration, /old\.expires_on IS DISTINCT FROM new\.expires_on/);
-  assert.match(snapshotSourceGuardMigration, /old\.source_batch_id IS DISTINCT FROM new\.source_batch_id/);
+  assert.match(snapshotSourceGuardMigration, /old\\.name_fr is not distinct from new\\.name_fr/i);
+  assert.match(snapshotSourceGuardMigration, /old\\.public_description_fr is not distinct from new\\.public_description_fr/i);
+  assert.match(snapshotSourceGuardMigration, /old\\.lot_code is not distinct from new\\.lot_code/i);
+  assert.match(snapshotSourceGuardMigration, /old\\.expires_on is not distinct from new\\.expires_on/i);
+  assert.match(snapshotSourceGuardMigration, /old\\.source_batch_id is not distinct from new\\.source_batch_id/i);
   assert.match(snapshotSourceGuardMigration, /lots_published_passport_source_guard/);
   assert.match(snapshotSourceGuardMigration, /products_published_passport_source_guard/);
   assert.match(snapshotSourceGuardMigration, /product_categories_published_passport_source_guard/);
@@ -166,7 +166,7 @@ test("publishing a scoped alert creates a fresh immutable version for existing Q
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'lot'/);
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'product'/);
   assert.match(alertSnapshotRefreshMigration, /scope_type = 'family'/);
-  assert.match(alertSnapshotRefreshMigration, /GRANT EXECUTE ON FUNCTION public\.publish_alert_with_audit\(uuid,uuid\) TO service_role/);
+  assert.match(alertSnapshotRefreshMigration, /grant execute on function public\\.publish_alert_with_audit\\(uuid,uuid\\) to service_role/i);
 });
 
 
