@@ -357,7 +357,8 @@ impl StockFulfillmentLedger {
             }
 
             for (lot_id, held_quantity) in held_by_lot {
-                if held_quantity > self.stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON {
+                if held_quantity > self.stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON
+                {
                     return Err(StockFulfillmentError::Domain(
                         DomainError::StockReservationExceedsAvailable,
                     ));
