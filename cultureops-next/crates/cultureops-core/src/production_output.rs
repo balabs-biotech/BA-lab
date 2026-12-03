@@ -135,15 +135,39 @@ impl ProductionLossRecord {
         if reason.trim().is_empty() {
             return Err(ProductionOutputError::InvalidLossReason);
         }
-        Ok(Self { id, operation_id, movement_id, quantity, occurred_at, reason })
+        Ok(Self {
+            id,
+            operation_id,
+            movement_id,
+            quantity,
+            occurred_at,
+            reason,
+        })
     }
 
-    pub fn id(&self) -> &ProductionLossId { &self.id }
-    pub fn operation_id(&self) -> &ProductionOperationId { &self.operation_id }
-    pub fn movement_id(&self) -> &StockMovementId { &self.movement_id }
-    pub fn quantity(&self) -> f64 { self.quantity }
-    pub fn occurred_at(&self) -> i64 { self.occurred_at }
-    pub fn reason(&self) -> &str { &self.reason }
+    pub fn id(&self) -> &ProductionLossId {
+        &self.id
+    }
+
+    pub fn operation_id(&self) -> &ProductionOperationId {
+        &self.operation_id
+    }
+
+    pub fn movement_id(&self) -> &StockMovementId {
+        &self.movement_id
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
 }
 
 /// Validated loss records. Quantities use the source lot's unit and are never converted.
@@ -169,53 +193,79 @@ impl ProductionLossRegister {
             if !ids.insert(loss.id.clone()) {
                 return Err(ProductionOutputError::DuplicateLossId);
             }
-            operations.operation(&loss.operation_id).map_err(|_| {
-                ProductionOutputError::OperationNotFound(loss.operation_id.clone())
-            })?;
+            operations
+                .operation(&loss.operation_id)
+                .map_err(|_| ProductionOutputError::OperationNotFound(loss.operation_id.clone()))?;
 
-            let consumption = fulfillment.links().iter()
+            let consumption = fulfillment
+                .links()
+                .iter()
                 .find(|link| link.movement_id() == &loss.movement_id)
-                .ok_or_else(|| ProductionOutputError::ConsumptionNotFound(loss.movement_id.clone()))?;
-            let allocation = allocations.events().iter()
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(loss.movement_id.clone())
+                })?;
+            let allocation = allocations
+                .events()
+                .iter()
                 .find(|event| event.allocation_id() == consumption.allocation_id())
-                .ok_or_else(|| ProductionOutputError::AllocationNotFound(consumption.allocation_id().clone()))?;
+                .ok_or_else(|| {
+                    ProductionOutputError::AllocationNotFound(consumption.allocation_id().clone())
+                })?;
             if allocation.operation_id() != &loss.operation_id {
                 return Err(ProductionOutputError::AllocationOperationMismatch);
             }
 
-            let movement = stock.movements().iter()
+            let movement = stock
+                .movements()
+                .iter()
                 .find(|movement| movement.id() == &loss.movement_id)
                 .expect("fulfillment register only contains validated movement references");
             if loss.occurred_at < movement.occurred_at() {
                 return Err(ProductionOutputError::LossBeforeConsumption);
             }
-            // Resolve the source lot: the loss quantity is expressed in this lot's
-            // unit_code. No conversion or cross-unit aggregation is performed.
-            lots.lot(movement.lot_id()).map_err(|_| {
-                ProductionOutputError::OutputLotNotFound(movement.lot_id().clone())
-            })?;
+            // Loss quantities use the source lot's unit_code. No conversion or
+            // cross-unit aggregation is performed.
+            lots.lot(movement.lot_id())
+                .map_err(|_| ProductionOutputError::OutputLotNotFound(movement.lot_id().clone()))?;
 
-            let attributed_to_outputs: f64 = outputs.input_links().iter()
+            let attributed_to_outputs: f64 = outputs
+                .input_links()
+                .iter()
                 .filter(|link| link.movement_id() == &loss.movement_id)
                 .map(ProductionInputLink::quantity)
                 .sum();
-            let total_loss = losses_by_movement.entry(loss.movement_id.clone()).or_insert(0.0);
+            let total_loss = losses_by_movement
+                .entry(loss.movement_id.clone())
+                .or_insert(0.0);
             *total_loss += loss.quantity;
             if attributed_to_outputs + *total_loss > -movement.quantity_delta() + f64::EPSILON {
-                return Err(ProductionOutputError::LossAndOutputExceedConsumption(loss.movement_id.clone()));
+                return Err(ProductionOutputError::LossAndOutputExceedConsumption(
+                    loss.movement_id.clone(),
+                ));
             }
         }
         Ok(Self { losses })
     }
 
-    pub fn losses(&self) -> &[ProductionLossRecord] { &self.losses }
+    pub fn losses(&self) -> &[ProductionLossRecord] {
+        &self.losses
+    }
 
-    pub fn losses_for_operation(&self, operation_id: &ProductionOperationId) -> Vec<&ProductionLossRecord> {
-        self.losses.iter().filter(|loss| &loss.operation_id == operation_id).collect()
+    pub fn losses_for_operation(
+        &self,
+        operation_id: &ProductionOperationId,
+    ) -> Vec<&ProductionLossRecord> {
+        self.losses
+            .iter()
+            .filter(|loss| &loss.operation_id == operation_id)
+            .collect()
     }
 
     pub fn total_loss_for_operation(&self, operation_id: &ProductionOperationId) -> f64 {
-        self.losses_for_operation(operation_id).iter().map(|loss| loss.quantity).sum()
+        self.losses_for_operation(operation_id)
+            .iter()
+            .map(|loss| loss.quantity)
+            .sum()
     }
 }
 
@@ -567,9 +617,12 @@ mod tests {
             &outputs, &operations, &allocations, &fulfillment, &lots, &stock,
         );
 
-        assert_eq!(result, Err(ProductionOutputError::LossAndOutputExceedConsumption(
-            StockMovementId::parse("MOVE-IN").unwrap()
-        )));
+        assert_eq!(
+            result,
+            Err(ProductionOutputError::LossAndOutputExceedConsumption(
+                StockMovementId::parse("MOVE-IN").unwrap()
+            ))
+        );
     }
 
     #[test]
@@ -579,7 +632,9 @@ mod tests {
                 ProductionLossId::parse("LOSS-1").unwrap(),
                 ProductionOperationId::parse("OP-1").unwrap(),
                 StockMovementId::parse("MOVE-IN").unwrap(),
-                0.0, 135, "Spillage",
+                0.0,
+                135,
+                "Spillage",
             ),
             Err(ProductionOutputError::InvalidLossQuantity)
         );
@@ -588,7 +643,9 @@ mod tests {
                 ProductionLossId::parse("LOSS-1").unwrap(),
                 ProductionOperationId::parse("OP-1").unwrap(),
                 StockMovementId::parse("MOVE-IN").unwrap(),
-                0.5, 135, "  ",
+                0.5,
+                135,
+                "  ",
             ),
             Err(ProductionOutputError::InvalidLossReason)
         );
