@@ -210,7 +210,6 @@ impl SyncOperationLifecycle {
         self.phase == SyncOperationPhase::Pending
     }
 }
-
 /// Fixed-size SHA-256 digest of a canonical, versioned synchronization payload.
 ///
 /// The core deliberately does not hash transport bytes: adapters must
