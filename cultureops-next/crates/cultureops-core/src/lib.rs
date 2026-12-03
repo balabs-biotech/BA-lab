@@ -3454,6 +3454,19 @@ mod experiment_evidence_link_tests {
     }
 
     #[test]
+    fn execution_evidence_links_can_be_queried_back_from_evidence() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let links = ExecutionEvidenceLinkRegister::new(vec![
+            ExecutionEvidenceLink::observation(ProtocolStepExecutionId::parse("OUT-EV").unwrap(), ObservationId::parse("OBS-EV").unwrap()),
+            ExecutionEvidenceLink::measurement(ProtocolStepExecutionId::parse("OUT-EV").unwrap(), MeasurementId::parse("MEA-EV").unwrap()),
+        ], &outcomes, &experiments, &observations, &measurements).unwrap();
+        assert_eq!(links.for_evidence(&ExperimentEvidence::Observation(ObservationId::parse("OBS-EV").unwrap())).len(), 1);
+        assert_eq!(links.for_evidence(&ExperimentEvidence::Measurement(MeasurementId::parse("MEA-EV").unwrap())).len(), 1);
+        assert!(links.for_evidence(&ExperimentEvidence::Observation(ObservationId::parse("UNKNOWN").unwrap())).is_empty());
+    }
+
+    #[test]
     fn execution_evidence_links_reject_duplicate_pairs() {
         let (outcomes, _, experiments) = execution_setup();
         let (_, observations, measurements) = setup();
