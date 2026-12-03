@@ -277,7 +277,13 @@ impl<Payload> SyncApplyRequest<Payload> {
         &self.payload_digest
     }
 
-    pub fn into_parts(self) -> (ApplicationContext, SyncOperation<Payload>, SyncPayloadDigest) {
+    pub fn into_parts(
+        self,
+    ) -> (
+        ApplicationContext,
+        SyncOperation<Payload>,
+        SyncPayloadDigest,
+    ) {
         (self.context, self.operation, self.payload_digest)
     }
 }
