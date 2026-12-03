@@ -3434,7 +3434,7 @@ mod experiment_evidence_link_tests {
 
     #[test]
     fn execution_evidence_links_reject_unknown_outcomes() {
-        let (outcomes, _) = execution_setup();
+        let (outcomes, _, experiments) = execution_setup();
         let (_, observations, measurements) = setup();
         let result = ExecutionEvidenceLinkRegister::new(vec![
             ExecutionEvidenceLink::observation(ProtocolStepExecutionId::parse("MISSING").unwrap(), ObservationId::parse("OBS-EV").unwrap()),
