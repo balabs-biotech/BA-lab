@@ -4,9 +4,7 @@
 //! serialized payloads under a mandatory user + organization partition; domain
 //! serialization and validation remain the responsibility of higher adapters.
 
-use cultureops_core::{
-    ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
-};
+use cultureops_core::{ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -103,10 +101,7 @@ impl LocalStorageUnitOfWork for SqliteLocalStore {
     type Error = SqliteStorageError;
     type Transaction = SqliteTransaction;
 
-    fn begin_local(
-        &self,
-        scope: &LocalStorageScope,
-    ) -> Result<Self::Transaction, Self::Error> {
+    fn begin_local(&self, scope: &LocalStorageScope) -> Result<Self::Transaction, Self::Error> {
         SqliteLocalStore::begin_local(self, scope)
     }
 }
@@ -176,12 +171,7 @@ impl SqliteTransaction {
                   AND record_type = ?3
                   AND record_id = ?4
                 ",
-                params![
-                    self.user_id,
-                    self.organization_id,
-                    record_type,
-                    record_id
-                ],
+                params![self.user_id, self.organization_id, record_type, record_id],
                 |row| row.get(0),
             )
             .optional()
@@ -212,8 +202,8 @@ impl Drop for SqliteTransaction {
 mod tests {
     use super::SqliteLocalStore;
     use cultureops_core::{
-        ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
-        OrganizationId, RequestId, UserId,
+        ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork, OrganizationId,
+        RequestId, UserId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -221,17 +211,14 @@ mod tests {
 
     fn database_path() -> std::path::PathBuf {
         let id = NEXT_DB.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!(
-            "cultureops-sqlite-{}-{id}.db",
-            std::process::id()
-        ))
+        std::env::temp_dir().join(format!("cultureops-sqlite-{}-{id}.db", std::process::id()))
     }
 
     fn scope(user: &str, organization: &str) -> LocalStorageScope {
         LocalStorageScope::from_context(&cultureops_core::ApplicationContext::new(
             UserId::parse(user).unwrap(),
             OrganizationId::parse(organization).unwrap(),
-            RequestId::parse("sqlite-test-request").unwrap(),
+            cultureops_core::RequestId::parse("sqlite-test-request").unwrap(),
         ))
     }
 
@@ -272,7 +259,8 @@ mod tests {
 
         let mut read = store.begin_local(&scope("user-a", "org-a")).unwrap();
         assert_eq!(
-            read.get_record("measurement", "measurement-rollback").unwrap(),
+            read.get_record("measurement", "measurement-rollback")
+                .unwrap(),
             None
         );
         read.commit().unwrap();
@@ -292,11 +280,17 @@ mod tests {
         writer.commit().unwrap();
 
         let mut other_user = store.begin_local(&scope("user-b", "org-a")).unwrap();
-        assert_eq!(other_user.get_record("measurement", "same-id").unwrap(), None);
+        assert_eq!(
+            other_user.get_record("measurement", "same-id").unwrap(),
+            None
+        );
         other_user.commit().unwrap();
 
         let mut other_org = store.begin_local(&scope("user-a", "org-b")).unwrap();
-        assert_eq!(other_org.get_record("measurement", "same-id").unwrap(), None);
+        assert_eq!(
+            other_org.get_record("measurement", "same-id").unwrap(),
+            None
+        );
         other_org.commit().unwrap();
 
         drop(store);
@@ -308,8 +302,12 @@ mod tests {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let mut transaction = store.begin_local(&scope("user-a", "org-a")).unwrap();
-        transaction.put_record("measurement", "duplicate", "first").unwrap();
-        assert!(transaction.put_record("measurement", "duplicate", "second").is_err());
+        transaction
+            .put_record("measurement", "duplicate", "first")
+            .unwrap();
+        assert!(transaction
+            .put_record("measurement", "duplicate", "second")
+            .is_err());
         transaction.commit().unwrap();
 
         let mut read = store.begin_local(&scope("user-a", "org-a")).unwrap();
