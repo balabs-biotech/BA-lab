@@ -4250,6 +4250,7 @@ mod stock_reservation_tests {
         ).unwrap();
         let lots = MaterialLotRegister::new(vec![
             MaterialLot::new(MaterialLotId::parse("LOT-RES").unwrap(), MaterialId::parse("MAT-RES").unwrap(), "SUP-RES", 100, None, 10.0, "kg").unwrap(),
+            MaterialLot::new(MaterialLotId::parse("LOT-RES-2").unwrap(), MaterialId::parse("MAT-RES").unwrap(), "SUP-RES-2", 100, None, 5.0, "kg").unwrap(),
         ], &cultures).unwrap();
         let stock = StockLedger::new(vec![
             StockMovement::new(StockMovementId::parse("OUT-RES").unwrap(), MaterialLotId::parse("LOT-RES").unwrap(), StockMovementKind::Consumed, -2.0, 150, None).unwrap(),
@@ -4344,7 +4345,7 @@ mod stock_reservation_tests {
         let (lots, _, stock) = setup();
         let unknown = StockReservationEvent::new(StockReservationEventId::parse("UNK").unwrap(), StockReservationId::parse("R").unwrap(), MaterialLotId::parse("MISSING").unwrap(), StockReservationEventKind::Reserved, 1.0, 110).unwrap();
         assert_eq!(StockReservationRegister::new(vec![unknown], &lots, &stock), Err(DomainError::LinkedMaterialLotNotFound(MaterialLotId::parse("MISSING").unwrap())));
-        let wrong_lot = StockReservationEvent::new(StockReservationEventId::parse("WRONG").unwrap(), StockReservationId::parse("R").unwrap(), MaterialLotId::parse("OTHER").unwrap(), StockReservationEventKind::Released, 0.0, 120).unwrap();
+        let wrong_lot = StockReservationEvent::new(StockReservationEventId::parse("WRONG").unwrap(), StockReservationId::parse("R").unwrap(), MaterialLotId::parse("LOT-RES-2").unwrap(), StockReservationEventKind::Released, 0.0, 120).unwrap();
         let result = StockReservationRegister::new(vec![
             reservation_event("EV1", "R", StockReservationEventKind::Reserved, 1.0, 110),
             wrong_lot,
