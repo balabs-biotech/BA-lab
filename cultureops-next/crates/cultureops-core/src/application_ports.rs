@@ -5,7 +5,8 @@
 
 use crate::{
     ApplicationContext, ProductionOperation, ProductionOperationError, ProductionOperationEvent,
-    ProductionOperationId, ProductionOperationRegister,
+    ProductionOperationId, ProductionOperationRegister, StockAllocationEvent, StockConsumptionLink,
+    StockFulfillmentLedger, StockMovement, StockReservationEvent,
 };
 
 /// A transaction that makes its writes visible only when explicitly committed.
@@ -237,4 +238,110 @@ mod stock_fulfillment_port_tests {
 
         assert!(result.is_err());
     }
+}
+
+
+/// A validated view of the complete stock commitment ledger for one
+/// application scope. The revision is an adapter-managed concurrency token.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockFulfillmentSnapshot {
+    ledger: StockFulfillmentLedger,
+    revision: u64,
+}
+
+impl StockFulfillmentSnapshot {
+    pub fn new(ledger: StockFulfillmentLedger, revision: u64) -> Self {
+        Self { ledger, revision }
+    }
+
+    pub fn ledger(&self) -> &StockFulfillmentLedger {
+        &self.ledger
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+}
+
+/// One atomic batch of append-only stock ledger facts.
+///
+/// All four streams are grouped because a physical consumption can need its
+/// allocation link in the same transaction. Adapters must validate the
+/// resulting complete ledger before committing any part of the batch.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockFulfillmentAppend {
+    movements: Vec<StockMovement>,
+    reservation_events: Vec<StockReservationEvent>,
+    allocation_events: Vec<StockAllocationEvent>,
+    consumption_links: Vec<StockConsumptionLink>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockFulfillmentAppendError {
+    EmptyAppend,
+}
+
+impl StockFulfillmentAppend {
+    pub fn new(
+        movements: Vec<StockMovement>,
+        reservation_events: Vec<StockReservationEvent>,
+        allocation_events: Vec<StockAllocationEvent>,
+        consumption_links: Vec<StockConsumptionLink>,
+    ) -> Result<Self, StockFulfillmentAppendError> {
+        if movements.is_empty()
+            && reservation_events.is_empty()
+            && allocation_events.is_empty()
+            && consumption_links.is_empty()
+        {
+            return Err(StockFulfillmentAppendError::EmptyAppend);
+        }
+        Ok(Self {
+            movements,
+            reservation_events,
+            allocation_events,
+            consumption_links,
+        })
+    }
+
+    pub fn movements(&self) -> &[StockMovement] {
+        &self.movements
+    }
+
+    pub fn reservation_events(&self) -> &[StockReservationEvent] {
+        &self.reservation_events
+    }
+
+    pub fn allocation_events(&self) -> &[StockAllocationEvent] {
+        &self.allocation_events
+    }
+
+    pub fn consumption_links(&self) -> &[StockConsumptionLink] {
+        &self.consumption_links
+    }
+}
+
+/// Persistence boundary for stock, reservations, production allocations and
+/// physical fulfillment as one consistency aggregate.
+///
+/// Implementations must scope access to the supplied application context and
+/// independently enforce authorization and tenant isolation. Append must
+/// compare the stored revision with expected_revision, validate the complete
+/// resulting ledger, and append every supplied fact atomically. A stale
+/// revision or invalid resulting ledger must leave all four streams unchanged.
+pub trait StockFulfillmentPort<T: ApplicationTransaction> {
+    type Error;
+
+    fn load(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+    ) -> Result<Option<StockFulfillmentSnapshot>, Self::Error>;
+
+    fn append(
+        &self,
+        transaction: &mut T,
+        context: &ApplicationContext,
+        changes: StockFulfillmentAppend,
+        expected_revision: u64,
+    ) -> Result<u64, Self::Error>;
 }
