@@ -124,6 +124,9 @@ test("lot release and passport publication require current independently reviewe
   assert.match(qualityReleaseMigration, /SELECT count\(\*\) INTO v_checks[\s\S]*?DISTINCT ON \(check_type\)/);
   assert.match(qualityReleaseMigration, /FOR SHARE/);
   assert.match(qualityReleaseMigration, /record_quality_check_with_audit/);
+  assert.match(qualityReleaseMigration, /clock_timestamp\(\)/);
+  assert.match(qualityReleaseMigration, /max\(checked_at\) \+ interval '1 microsecond'/);
+  assert.match(qualityReleaseMigration, /checked_at,checked_by,internal_notes/);
   assert.match(qualityReleaseMigration, /REVOKE ALL ON FUNCTION public\.release_lot_with_audit\(uuid,uuid\) FROM PUBLIC,anon,authenticated/);
   assert.match(qualityReleaseMigration, /GRANT EXECUTE ON FUNCTION public\.release_lot_with_audit\(uuid,uuid\) TO service_role/);
 });
