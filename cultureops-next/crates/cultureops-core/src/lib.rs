@@ -3480,3 +3480,95 @@ mod experiment_evidence_link_tests {
     }
 
 }
+
+
+#[cfg(test)]
+mod experiment_origin_link_tests {
+    use super::*;
+
+    fn setup() -> (ExperimentRegister, EventLog, SampleRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-OR").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-OR").unwrap(), species_id: SpeciesId::parse("SP-OR").unwrap(), designation: "PO-OR".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-OR").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![
+                CultureRecord { id: CultureId::parse("CUL-OR1").unwrap(), strain_id: StrainId::parse("ST-OR").unwrap(), material_id: MaterialId::parse("MAT-OR").unwrap(), parent_id: None, generation: 0 },
+                CultureRecord { id: CultureId::parse("CUL-OR2").unwrap(), strain_id: StrainId::parse("ST-OR").unwrap(), material_id: MaterialId::parse("MAT-OR").unwrap(), parent_id: None, generation: 0 },
+            ],
+        ).unwrap();
+        let samples = SampleRegister::new(vec![
+            SampleRecord::new(SampleId::parse("S-OR").unwrap(), CultureId::parse("CUL-OR1").unwrap(), None, 100),
+        ], &cultures).unwrap();
+        let events = EventLog::new(vec![
+            CultureEvent::new(EventId::parse("E-OR1").unwrap(), CultureId::parse("CUL-OR1").unwrap(), CultureEventKind::SampleCollected, 100, None).unwrap(),
+            CultureEvent::new(EventId::parse("E-OR2").unwrap(), CultureId::parse("CUL-OR2").unwrap(), CultureEventKind::Created, 100, None).unwrap(),
+        ], &cultures).unwrap();
+        let protocols = ProtocolRegister::new(vec![
+            ProtocolDefinition::new(ProtocolId::parse("PR-OR").unwrap(), 1, "Origin protocol",
+                vec![ProtocolStep::new(1, "Inspect", "Inspect")]).unwrap(),
+        ]).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-OR").unwrap(), "Origin experiment",
+            ProtocolId::parse("PR-OR").unwrap(), 1, 100, None,
+            vec![
+                ExperimentalUnit::new(ExperimentalUnitId::parse("U-OR-C").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-OR1").unwrap()), 1),
+                ExperimentalUnit::new(ExperimentalUnitId::parse("U-OR-S").unwrap(), ObservationTarget::Sample(SampleId::parse("S-OR").unwrap()), 1),
+            ],
+        ).unwrap();
+        let experiments = ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        (experiments, events, samples)
+    }
+
+    #[test]
+    fn experiment_origin_links_accept_matching_culture_and_sample_targets() {
+        let (experiments, events, samples) = setup();
+        let links = ExperimentOriginLinkRegister::new(vec![
+            ExperimentOriginLink::new(ExperimentId::parse("EXP-OR").unwrap(), ExperimentalUnitId::parse("U-OR-C").unwrap(), EventId::parse("E-OR1").unwrap()),
+            ExperimentOriginLink::new(ExperimentId::parse("EXP-OR").unwrap(), ExperimentalUnitId::parse("U-OR-S").unwrap(), EventId::parse("E-OR1").unwrap()),
+        ], &experiments, &events, &samples).unwrap();
+        assert_eq!(links.links().len(), 2);
+        assert_eq!(links.for_event(&EventId::parse("E-OR1").unwrap()).len(), 2);
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_event_from_another_culture() {
+        let (experiments, events, samples) = setup();
+        let result = ExperimentOriginLinkRegister::new(vec![
+            ExperimentOriginLink::new(ExperimentId::parse("EXP-OR").unwrap(), ExperimentalUnitId::parse("U-OR-C").unwrap(), EventId::parse("E-OR2").unwrap()),
+        ], &experiments, &events, &samples);
+        assert_eq!(result, Err(DomainError::ExperimentOriginTargetMismatch));
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_unknown_event() {
+        let (experiments, events, samples) = setup();
+        let result = ExperimentOriginLinkRegister::new(vec![
+            ExperimentOriginLink::new(ExperimentId::parse("EXP-OR").unwrap(), ExperimentalUnitId::parse("U-OR-C").unwrap(), EventId::parse("MISSING").unwrap()),
+        ], &experiments, &events, &samples);
+        assert_eq!(result, Err(DomainError::LinkedEventNotFound(EventId::parse("MISSING").unwrap())));
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_unknown_experiment_or_unit() {
+        let (experiments, events, samples) = setup();
+        let missing_experiment = ExperimentOriginLinkRegister::new(vec![
+            ExperimentOriginLink::new(ExperimentId::parse("MISSING").unwrap(), ExperimentalUnitId::parse("U-OR-C").unwrap(), EventId::parse("E-OR1").unwrap()),
+        ], &experiments, &events, &samples);
+        assert_eq!(missing_experiment, Err(DomainError::ExperimentNotFound));
+        let missing_unit = ExperimentOriginLinkRegister::new(vec![
+            ExperimentOriginLink::new(ExperimentId::parse("EXP-OR").unwrap(), ExperimentalUnitId::parse("MISSING").unwrap(), EventId::parse("E-OR1").unwrap()),
+        ], &experiments, &events, &samples);
+        assert_eq!(missing_unit, Err(DomainError::ExperimentalUnitNotFound));
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_duplicate_pairs() {
+        let (experiments, events, samples) = setup();
+        let link = ExperimentOriginLink::new(ExperimentId::parse("EXP-OR").unwrap(), ExperimentalUnitId::parse("U-OR-C").unwrap(), EventId::parse("E-OR1").unwrap());
+        let result = ExperimentOriginLinkRegister::new(vec![link.clone(), link], &experiments, &events, &samples);
+        assert_eq!(result, Err(DomainError::DuplicateExperimentOriginLink));
+    }
+}
