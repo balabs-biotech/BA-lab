@@ -3057,6 +3057,25 @@ mod protocol_outcome_amendment_tests {
     }
 
     #[test]
+    fn amendment_register_rejects_duplicate_amendment_ids() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(vec![
+            amendment("AMD-1", "OUT-1", None, ProtocolStepStatus::Skipped, 130, "Correction A"),
+            amendment("AMD-1", "OUT-1", Some("AMD-1"), ProtocolStepStatus::Blocked, 140, "Correction B"),
+        ], &outcomes);
+        assert_eq!(result, Err(DomainError::DuplicateAmendmentId));
+    }
+
+    #[test]
+    fn amendment_register_rejects_missing_superseded_amendment() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(vec![
+            amendment("AMD-2", "OUT-1", Some("MISSING"), ProtocolStepStatus::Blocked, 140, "Correction"),
+        ], &outcomes);
+        assert_eq!(result, Err(DomainError::AmendmentParentNotFound));
+    }
+
+    #[test]
     fn amendment_register_rejects_two_competing_first_amendments() {
         let (_, _, outcomes) = setup();
         let result = ProtocolStepOutcomeAmendmentRegister::new(vec![
