@@ -150,6 +150,44 @@ mod request_tests {
         assert_eq!(context.user_id().as_str(), "user-2");
         assert_eq!(command, 42);
     }
+
+    struct EchoHandler;
+
+    impl ApplicationHandler<&'static str> for EchoHandler {
+        type Output = String;
+        type Error = &'static str;
+
+        fn handle(&self, request: ApplicationRequest<&'static str>) -> Result<Self::Output, Self::Error> {
+            if request.command().is_empty() {
+                return Err("empty command");
+            }
+            Ok(format!("{}:{}", request.context().request_id(), request.command()))
+        }
+    }
+
+    #[test]
+    fn application_handler_receives_context_and_returns_typed_result() {
+        let context = ApplicationContext::new(
+            UserId::parse("user-3").unwrap(),
+            OrganizationId::parse("org-3").unwrap(),
+            RequestId::parse("req-3").unwrap(),
+        );
+        let request = ApplicationRequest::new(context, "StartProduction");
+
+        assert_eq!(EchoHandler.handle(request), Ok("req-3:StartProduction".to_owned()));
+    }
+
+    #[test]
+    fn application_handler_preserves_typed_failures() {
+        let context = ApplicationContext::new(
+            UserId::parse("user-4").unwrap(),
+            OrganizationId::parse("org-4").unwrap(),
+            RequestId::parse("req-4").unwrap(),
+        );
+        let request = ApplicationRequest::new(context, "");
+
+        assert_eq!(EchoHandler.handle(request), Err("empty command"));
+    }
 }
 
 /// A command or query paired with the verified context of the request that
