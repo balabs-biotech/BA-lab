@@ -171,6 +171,10 @@ test("SQL reconstruction loads every hardening migration and covers published QR
     assert.ok(schemaReconstruction.includes(migration), `SQL reconstruction is missing ${migration}`);
   }
   assert.match(schemaReconstruction, /Publishing a related alert must refresh the immutable QR version/);
+  assert.match(schemaReconstruction, /Product- and family-scoped alerts must refresh every matching published passport too/);
+  assert.match(schemaReconstruction, /Alerte produit fixture/);
+  assert.match(schemaReconstruction, /Alerte famille fixture/);
+  assert.match(schemaReconstruction, /current version is %/);
   assert.match(schemaReconstruction, /Published lot source data unexpectedly changed/);
   assert.match(schemaReconstruction, /Expected corrected passport version 2 after QR recovery/);
   assert.match(schemaReconstruction, /Published alert missing from refreshed QR snapshot/);
