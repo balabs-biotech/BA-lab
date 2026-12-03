@@ -4296,7 +4296,7 @@ mod stock_reservation_tests {
     fn reservation_rejects_overbooking_at_the_event_timestamp() {
         let (lots, _, stock) = setup();
         let result = StockReservationRegister::new(vec![
-            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 7.0, 120),
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 11.0, 120),
         ], &lots, &stock);
         assert_eq!(result, Err(DomainError::StockReservationExceedsAvailable));
     }
@@ -4326,7 +4326,7 @@ mod stock_reservation_tests {
     fn later_consumption_cannot_spend_stock_already_reserved() {
         let (lots, _, stock) = setup();
         let result = StockReservationRegister::new(vec![
-            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 7.0, 120),
+            reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 9.0, 120),
         ], &lots, &stock);
         assert_eq!(result, Err(DomainError::StockReservationExceedsAvailable));
     }
