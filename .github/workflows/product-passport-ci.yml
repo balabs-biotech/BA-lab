@@ -1,0 +1,89 @@
+name: Product Passport CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "product-passport/**"
+      - "supabase/functions/passport-admin/**"
+      - "supabase/functions/public-passport/**"
+      - "supabase/migrations/*product_passport*"
+      - "supabase/migrations/*passport_schema*"
+      - "supabase/migrations/*cultureops*"
+      - "supabase/tests/product-passport-functions.test.mjs"
+      - "supabase/tests/product_passport_schema_reconstruction.test.sql"
+      - ".github/workflows/product-passport-ci.yml"
+  pull_request:
+    paths:
+      - "product-passport/**"
+      - "supabase/config.toml"
+      - "supabase/functions/passport-admin/**"
+      - "supabase/functions/public-passport/**"
+      - "supabase/migrations/*product_passport*"
+      - "supabase/migrations/*passport_schema*"
+      - "supabase/migrations/*cultureops*"
+      - "supabase/tests/product-passport-functions.test.mjs"
+      - "supabase/tests/product_passport_schema_reconstruction.test.sql"
+      - ".github/workflows/product-passport-ci.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  product-passport:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Edge Function TypeScript syntax
+        run: |
+          node --experimental-strip-types --check supabase/functions/passport-admin/index.ts
+          node --experimental-strip-types --check supabase/functions/public-passport/index.ts
+      - name: Test Edge Function authorization and public-token contract
+        run: node --test supabase/tests/product-passport-functions.test.mjs
+      - name: Check public QR page JavaScript
+        run: node --check product-passport/passport.js
+      - name: Test public QR token and snapshot rendering
+        run: node --test product-passport/tests/passport-contract.test.mjs
+      - name: Reconstruct and test Product Passport schema on PostgreSQL 17
+        run: psql -v ON_ERROR_STOP=1 -X -q -f supabase/tests/product_passport_schema_reconstruction.test.sql
+      - name: Install admin dependencies
+        working-directory: product-passport/admin
+        run: npm install --no-package-lock
+      - name: Build Product Passport administration
+        working-directory: product-passport/admin
+        run: npm run build
+      - name: Assemble and validate combined Cloudflare Pages artifact
+        run: |
+          set -eu
+          DEPLOY_DIR="$RUNNER_TEMP/ba-labs-product-passport"
+          mkdir -p "$DEPLOY_DIR/admin"
+          cp product-passport/index.html "$DEPLOY_DIR/index.html"
+          cp product-passport/passport.css "$DEPLOY_DIR/passport.css"
+          cp product-passport/passport.js "$DEPLOY_DIR/passport.js"
+          cp product-passport/_headers "$DEPLOY_DIR/_headers"
+          cp -R product-passport/admin/dist/. "$DEPLOY_DIR/admin/"
+          test -s "$DEPLOY_DIR/index.html"
+          test -s "$DEPLOY_DIR/_headers"
+          test -s "$DEPLOY_DIR/admin/index.html"
+          grep -q 'src="/admin/' "$DEPLOY_DIR/admin/index.html"
+          echo "Public passport and admin artifact assembled."

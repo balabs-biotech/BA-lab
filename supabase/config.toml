@@ -1,4 +1,4 @@
-project_id = "cultureops-authenticated-e2e"
+project_id = "axcouwiodqsauwnsiotn"
 
 [api]
 enabled = true
@@ -20,6 +20,8 @@ enable_signup = true
 enable_signup = true
 enable_confirmations = false
 
-[functions.bal-json-ingest]
-enabled = true
+[functions.passport-admin]
 verify_jwt = true
+
+[functions.public-passport]
+verify_jwt = false
