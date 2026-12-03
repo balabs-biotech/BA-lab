@@ -1163,6 +1163,8 @@ pub struct ProtocolStepOutcome {
 }
 
 impl ProtocolStepOutcome {
+    // This constructor mirrors the complete immutable domain record.
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: ProtocolStepExecutionId,
         experiment_id: ExperimentId,
@@ -1470,7 +1472,7 @@ impl ProtocolStepOutcomeAmendmentRegister {
         self.amendments
             .iter()
             .filter(|item| item.outcome_id == outcome.id)
-            .last()
+            .next_back()
             .map(|item| item.status)
             .unwrap_or(outcome.status)
     }
@@ -1619,7 +1621,7 @@ impl ExperimentStatusRegister {
             .events
             .iter()
             .filter(|event| &event.experiment_id == experiment_id)
-            .last()
+            .next_back()
             .map(|event| event.status)
             .unwrap_or(ExperimentStatus::Planned))
     }
@@ -4002,6 +4004,7 @@ fn culture_record(
     }
 }
 
+#[cfg(test)]
 fn culture_register_with_two_cultures() -> CultureRegister {
     let catalog = BiologicalCatalog::new(
         vec![species("SP-001", "Trichoderma harzianum")],
