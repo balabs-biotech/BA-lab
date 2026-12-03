@@ -10,6 +10,9 @@ use std::fmt;
 mod application_context;
 pub use application_context::*;
 
+mod application_ports;
+pub use application_ports::*;
+
 mod production;
 pub use production::*;
 
