@@ -322,7 +322,7 @@ end $$;
 
 -- Current quality results gate release; a later reviewed pass supersedes an earlier failure.
 -- Leaving released status revokes the public QR passport in the same transaction.
-do $
+do $quality_test$
 declare
   maker_id uuid := '00000000-0000-4000-8000-000000000051';
   reviewer_id uuid := '00000000-0000-4000-8000-000000000052';
@@ -370,6 +370,5 @@ begin
   if passport_status <> 'revoked' then
     raise exception 'Published QR passport was not revoked when lot left released status';
   end if;
-end $;
-
+end $quality_test$;
 rollback;
