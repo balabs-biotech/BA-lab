@@ -1018,14 +1018,19 @@ mod in_memory_measurement_history_adapter_tests {
         let selected_target = target();
         let snapshot = MeasurementHistorySnapshot::new(
             selected_target.clone(),
-            vec![measurement("measurement-memory-max-revision", selected_target.clone(), 100)],
+            vec![measurement(
+                "measurement-memory-max-revision",
+                selected_target.clone(),
+                100,
+            )],
             u64::MAX,
         )
         .unwrap();
-        store.histories.lock().unwrap().push((
-            LocalStorageScope::from_context(&context),
-            snapshot,
-        ));
+        store
+            .histories
+            .lock()
+            .unwrap()
+            .push((LocalStorageScope::from_context(&context), snapshot));
 
         let mut transaction = store.begin();
         assert_eq!(
