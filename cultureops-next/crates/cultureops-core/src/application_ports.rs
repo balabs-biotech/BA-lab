@@ -3,7 +3,10 @@
 //! These ports are implemented by infrastructure adapters. The core defines
 //! when a transaction begins and commits, but does not know how data is stored.
 
-use crate::ApplicationContext;
+use crate::{
+    ApplicationContext, ProductionOperation, ProductionOperationError, ProductionOperationEvent,
+    ProductionOperationId, ProductionOperationRegister,
+};
 
 /// A transaction that makes its writes visible only when explicitly committed.
 ///
