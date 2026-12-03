@@ -645,6 +645,175 @@ mod tests {
     }
 
     #[test]
+    fn integrated_ledger_rejects_unlinked_consumption_of_reserved_stock() {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-UNL").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-UNL").unwrap(),
+                species_id: SpeciesId::parse("SP-UNL").unwrap(),
+                designation: "PO-UNL".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-UNL").unwrap(),
+                name: "Grain".into(),
+                category: MaterialCategory::Substrate,
+            }],
+            vec![],
+        )
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![MaterialLot::new(
+                MaterialLotId::parse("LOT-UNL").unwrap(),
+                MaterialId::parse("MAT-UNL").unwrap(),
+                "SUP-UNL",
+                100,
+                None,
+                6.0,
+                "kg",
+            )
+            .unwrap()],
+            &cultures,
+        )
+        .unwrap();
+
+        let result = StockFulfillmentLedger::new(
+            vec![StockMovement::new(
+                StockMovementId::parse("MOVE-UNL").unwrap(),
+                MaterialLotId::parse("LOT-UNL").unwrap(),
+                StockMovementKind::Consumed,
+                -1.0,
+                130,
+                None,
+            )
+            .unwrap()],
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RE-UNL").unwrap(),
+                StockReservationId::parse("RES-UNL").unwrap(),
+                MaterialLotId::parse("LOT-UNL").unwrap(),
+                StockReservationEventKind::Reserved,
+                6.0,
+                110,
+            )
+            .unwrap()],
+            vec![],
+            vec![],
+            &lots,
+        );
+
+        assert_eq!(
+            result,
+            Err(StockFulfillmentError::Domain(
+                DomainError::StockReservationExceedsAvailable
+            ))
+        );
+    }
+
+    #[test]
+    fn integrated_ledger_rejects_consumption_beyond_the_allocation_total() {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-OVER").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-OVER").unwrap(),
+                species_id: SpeciesId::parse("SP-OVER").unwrap(),
+                designation: "PO-OVER".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-OVER").unwrap(),
+                name: "Grain".into(),
+                category: MaterialCategory::Substrate,
+            }],
+            vec![],
+        )
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![MaterialLot::new(
+                MaterialLotId::parse("LOT-OVER").unwrap(),
+                MaterialId::parse("MAT-OVER").unwrap(),
+                "SUP-OVER",
+                100,
+                None,
+                20.0,
+                "kg",
+            )
+            .unwrap()],
+            &cultures,
+        )
+        .unwrap();
+
+        let result = StockFulfillmentLedger::new(
+            vec![
+                StockMovement::new(
+                    StockMovementId::parse("MOVE-OVER-1").unwrap(),
+                    MaterialLotId::parse("LOT-OVER").unwrap(),
+                    StockMovementKind::Consumed,
+                    -3.0,
+                    130,
+                    None,
+                )
+                .unwrap(),
+                StockMovement::new(
+                    StockMovementId::parse("MOVE-OVER-2").unwrap(),
+                    MaterialLotId::parse("LOT-OVER").unwrap(),
+                    StockMovementKind::Consumed,
+                    -2.0,
+                    140,
+                    None,
+                )
+                .unwrap(),
+            ],
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RE-OVER").unwrap(),
+                StockReservationId::parse("RES-OVER").unwrap(),
+                MaterialLotId::parse("LOT-OVER").unwrap(),
+                StockReservationEventKind::Reserved,
+                6.0,
+                110,
+            )
+            .unwrap()],
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("AE-OVER").unwrap(),
+                StockAllocationId::parse("ALLOC-OVER").unwrap(),
+                StockReservationId::parse("RES-OVER").unwrap(),
+                ProductionOperationId::parse("OP-OVER").unwrap(),
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )
+            .unwrap()],
+            vec![
+                StockConsumptionLink::new(
+                    StockAllocationId::parse("ALLOC-OVER").unwrap(),
+                    StockMovementId::parse("MOVE-OVER-1").unwrap(),
+                ),
+                StockConsumptionLink::new(
+                    StockAllocationId::parse("ALLOC-OVER").unwrap(),
+                    StockMovementId::parse("MOVE-OVER-2").unwrap(),
+                ),
+            ],
+            &lots,
+        );
+
+        assert_eq!(
+            result,
+            Err(StockFulfillmentError::ConsumptionExceedsAllocation)
+        );
+    }
+
+    #[test]
     fn integrated_fulfillment_can_consume_stock_held_by_its_reservation() {
         let catalog = BiologicalCatalog::new(
             vec![Species {
