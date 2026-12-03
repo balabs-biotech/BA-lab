@@ -16,6 +16,7 @@ const schemaReconstruction = await read("./product_passport_schema_reconstructio
 const snapshotSourceGuardMigration = await read("../migrations/20261203130000_guard_published_passport_source_mutation.sql");
 const alertSnapshotRefreshMigration = await read("../migrations/20261203140000_refresh_passports_on_alert_publication.sql");
 const releasedQualityOwnershipMigration = await read("../migrations/20261203150000_protect_released_quality_check_ownership.sql");
+const cultureOpsLinkMigration = await read("../migrations/20261202090000_link_product_lots_to_cultureops.sql");
 
 test("admin Edge Function verifies the Supabase user and resolves roles server-side", () => {
   assert.match(admin, /\/auth\/v1\/user/);
@@ -182,7 +183,7 @@ test("SQL reconstruction loads every hardening migration and covers published QR
     assert.ok(schemaReconstruction.includes(migration), `SQL reconstruction is missing ${migration}`);
   }
   assert.match(schemaReconstruction, /Publishing a related alert must refresh the immutable QR version/);
-  assert.match(schemaReconstruction, /passport_snapshot_is_safe/);
+  assert.match(cultureOpsLinkMigration, /passport_snapshot_is_safe/);
   assert.match(schemaReconstruction, /Product- and family-scoped alerts must refresh every matching published passport too/);
   assert.match(schemaReconstruction, /Alerte produit fixture/);
   assert.match(schemaReconstruction, /Alerte famille fixture/);
