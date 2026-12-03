@@ -29,9 +29,11 @@ Ce document fixe les contrôles qui doivent être intégrés pendant le dévelop
 
 ### Synchronisation et intégrité
 
-- Les opérations de synchronisation ont un identifiant stable, un scope utilisateur + organisation, une empreinte de contenu déterministe et une clé d'idempotence vérifiée côté serveur.
-- Même identifiant + même contenu : retourner le reçu existant sans réappliquer l'opération.
-- Même identifiant + contenu différent : rejeter et journaliser comme conflit de sécurité/intégrité ; ne jamais écraser l'opération initiale.
+- Le contrat Rust `IdempotentSyncApplyPort` lie chaque opération à un scope utilisateur + organisation, un identifiant stable et une empreinte SHA-256 du payload canonique/versionné.
+- Le calcul de l'empreinte relève de l'adaptateur à partir d'une représentation canonique déterministe ; le digest n'est ni un jeton d'authentification ni une preuve d'autorisation.
+- Même scope + même identifiant + même digest : retourner le reçu existant sans réappliquer l'opération.
+- Même scope + même identifiant + digest différent : retourner `PayloadMismatch`, sans écraser le reçu initial ni appliquer de changement.
+- L'adaptateur doit appliquer autorisation, vérification du doublon, écritures métier et enregistrement du reçu dans une transaction atomique. Une contrainte d'unicité ou primitive sérialisable doit protéger les livraisons concurrentes.
 - L'autorisation et le scope sont vérifiés côté serveur à chaque réception, même si l'opération vient d'un outbox local auparavant autorisé.
 - Les conflits, révocations et suppressions ne doivent pas être relancés automatiquement sans règle explicite.
 - Les écritures multi-objets doivent être atomiques. Les transitions de stock et de production doivent préserver les invariants du noyau Rust.
