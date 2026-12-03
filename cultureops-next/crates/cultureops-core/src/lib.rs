@@ -70,6 +70,7 @@ string_id!(ProtocolId);
 string_id!(ExperimentId);
 string_id!(ExperimentalUnitId);
 string_id!(ProtocolStepExecutionId);
+string_id!(ExperimentStatusEventId);
 
 /// Broad functional class of a material used to create or maintain a culture.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -696,6 +697,147 @@ impl ProtocolExecutionRegister {
         result.sort_by_key(|item| item.step_number);
         result
     }
+
+    /// Derives progress from recorded outcomes across every unit and pinned protocol step.
+    pub fn progress_for_experiment(
+        &self,
+        experiment_id: &ExperimentId,
+        experiments: &ExperimentRegister,
+        protocols: &ProtocolRegister,
+    ) -> Result<ExperimentProgress, DomainError> {
+        let experiment = experiments.experiment(experiment_id)?;
+        let protocol = protocols.version(&experiment.protocol_id, experiment.protocol_version)?;
+        let total_steps = experiment.units.len() * protocol.steps.len();
+        let mut completed = 0;
+        let mut skipped = 0;
+        let mut blocked = 0;
+        for outcome in self.outcomes.iter().filter(|item| &item.experiment_id == experiment_id) {
+            match outcome.status {
+                ProtocolStepStatus::Completed => completed += 1,
+                ProtocolStepStatus::Skipped => skipped += 1,
+                ProtocolStepStatus::Blocked => blocked += 1,
+            }
+        }
+        let recorded = completed + skipped + blocked;
+        Ok(ExperimentProgress {
+            total_steps,
+            completed_steps: completed,
+            skipped_steps: skipped,
+            blocked_steps: blocked,
+            pending_steps: total_steps - recorded,
+        })
+    }
+}
+
+/// A deterministic summary; pending steps are derived, never persisted.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ExperimentProgress {
+    pub total_steps: usize,
+    pub completed_steps: usize,
+    pub skipped_steps: usize,
+    pub blocked_steps: usize,
+    pub pending_steps: usize,
+}
+
+/// Current lifecycle state of an experiment.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExperimentStatus {
+    Planned,
+    Running,
+    Suspended,
+    Completed,
+    Cancelled,
+}
+
+/// Append-only status transition. The initial Planned state is implicit.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentStatusEvent {
+    id: ExperimentStatusEventId,
+    experiment_id: ExperimentId,
+    status: ExperimentStatus,
+    occurred_at: i64,
+    actor_id: Option<String>,
+}
+
+impl ExperimentStatusEvent {
+    pub fn new(
+        id: ExperimentStatusEventId,
+        experiment_id: ExperimentId,
+        status: ExperimentStatus,
+        occurred_at: i64,
+        actor_id: Option<String>,
+    ) -> Result<Self, DomainError> {
+        if actor_id.as_ref().is_some_and(|actor| actor.trim().is_empty()) {
+            return Err(DomainError::InvalidActorIdentifier);
+        }
+        if status == ExperimentStatus::Planned {
+            return Err(DomainError::InvalidExperimentStatusTransition);
+        }
+        Ok(Self { id, experiment_id, status, occurred_at, actor_id })
+    }
+
+    pub fn id(&self) -> &ExperimentStatusEventId { &self.id }
+    pub fn experiment_id(&self) -> &ExperimentId { &self.experiment_id }
+    pub fn status(&self) -> ExperimentStatus { self.status }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+}
+
+/// Validates append-only lifecycle transitions and derives the current status.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentStatusRegister {
+    events: Vec<ExperimentStatusEvent>,
+}
+
+impl ExperimentStatusRegister {
+    pub fn new(
+        events: Vec<ExperimentStatusEvent>,
+        experiments: &ExperimentRegister,
+    ) -> Result<Self, DomainError> {
+        let mut ids = HashSet::with_capacity(events.len());
+        let mut states: HashMap<ExperimentId, ExperimentStatus> = HashMap::new();
+        let mut timestamps: HashMap<ExperimentId, i64> = HashMap::new();
+        for event in &events {
+            if !ids.insert(event.id.clone()) {
+                return Err(DomainError::DuplicateExperimentStatusEventId);
+            }
+            if experiments.experiment(&event.experiment_id).is_err() {
+                return Err(DomainError::ExperimentNotFound);
+            }
+            if timestamps.get(&event.experiment_id).is_some_and(|last| event.occurred_at < *last) {
+                return Err(DomainError::ExperimentStatusTimestampRegression);
+            }
+            let previous = states.get(&event.experiment_id).copied().unwrap_or(ExperimentStatus::Planned);
+            let allowed = matches!(
+                (previous, event.status),
+                (ExperimentStatus::Planned, ExperimentStatus::Running | ExperimentStatus::Cancelled)
+                    | (ExperimentStatus::Running, ExperimentStatus::Suspended | ExperimentStatus::Completed | ExperimentStatus::Cancelled)
+                    | (ExperimentStatus::Suspended, ExperimentStatus::Running | ExperimentStatus::Cancelled)
+            );
+            if !allowed {
+                return Err(DomainError::InvalidExperimentStatusTransition);
+            }
+            states.insert(event.experiment_id.clone(), event.status);
+            timestamps.insert(event.experiment_id.clone(), event.occurred_at);
+        }
+        Ok(Self { events })
+    }
+
+    pub fn events(&self) -> &[ExperimentStatusEvent] { &self.events }
+
+    pub fn status(&self, experiment_id: &ExperimentId) -> Result<ExperimentStatus, DomainError> {
+        let mut status = ExperimentStatus::Planned;
+        let mut found = false;
+        for event in self.events.iter().filter(|event| &event.experiment_id == experiment_id) {
+            found = true;
+            status = event.status;
+        }
+        if found || !self.events.iter().any(|event| &event.experiment_id == experiment_id) {
+            Ok(status)
+        } else {
+            Err(DomainError::ExperimentStatusEventNotFound)
+        }
+    }
 }
 
 /// Taxonomic identity used by the biological material catalogue.
@@ -867,6 +1009,11 @@ pub enum DomainError {
     ExecutionUnitNotFound,
     ExecutionStepNotFound,
     DuplicateProtocolStepOutcome,
+    DuplicateExperimentStatusEventId,
+    ExperimentStatusEventNotFound,
+    InvalidExperimentStatusTransition,
+    ExperimentStatusTimestampRegression,
+    DuplicateProtocolStepOutcomeId,
 }
 
 impl fmt::Display for DomainError {
@@ -948,6 +1095,11 @@ impl fmt::Display for DomainError {
             Self::ExecutionUnitNotFound => write!(formatter, "experimental unit referenced by protocol execution does not belong to the experiment"),
             Self::ExecutionStepNotFound => write!(formatter, "step number does not exist in the experiment pinned protocol revision"),
             Self::DuplicateProtocolStepOutcome => write!(formatter, "an experimental unit can have only one recorded outcome per protocol step"),
+            Self::DuplicateExperimentStatusEventId => write!(formatter, "experiment status event identifiers must be unique"),
+            Self::ExperimentStatusEventNotFound => write!(formatter, "experiment status event was not found"),
+            Self::InvalidExperimentStatusTransition => write!(formatter, "experiment status transition is not allowed"),
+            Self::ExperimentStatusTimestampRegression => write!(formatter, "experiment status timestamps must not move backwards"),
+            Self::DuplicateProtocolStepOutcomeId => write!(formatter, "protocol step outcome identifiers must be unique"),
         }
     }
 }
@@ -2588,5 +2740,117 @@ mod protocol_execution_tests {
         ).unwrap();
         assert_eq!(register.outcomes().len(), 2);
         assert_eq!(register.outcomes()[1].status(), ProtocolStepStatus::Blocked);
+    }
+}
+
+
+#[cfg(test)]
+mod experiment_lifecycle_tests {
+    use super::*;
+
+    fn setup() -> (ProtocolRegister, ExperimentRegister) {
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-LIFE").unwrap(), 1, "Lifecycle protocol",
+            vec![ProtocolStep::new(1, "Prepare", "Prepare"), ProtocolStep::new(2, "Run", "Run")],
+        ).unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: SpeciesId::parse("SP-LIFE").unwrap(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: StrainId::parse("ST-LIFE").unwrap(), species_id: SpeciesId::parse("SP-LIFE").unwrap(), designation: "PO-L".into() }],
+        ).unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material { id: MaterialId::parse("MAT-LIFE").unwrap(), name: "Agar".into(), category: MaterialCategory::CultureMedium }],
+            vec![CultureRecord { id: CultureId::parse("CUL-LIFE").unwrap(), strain_id: StrainId::parse("ST-LIFE").unwrap(), material_id: MaterialId::parse("MAT-LIFE").unwrap(), parent_id: None, generation: 0 }],
+        ).unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-LIFE").unwrap(), "Lifecycle test",
+            ProtocolId::parse("PR-LIFE").unwrap(), 1, 100, None,
+            vec![
+                ExperimentalUnit::new(ExperimentalUnitId::parse("U-L1").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-LIFE").unwrap()), 1),
+                ExperimentalUnit::new(ExperimentalUnitId::parse("U-L2").unwrap(), ObservationTarget::Culture(CultureId::parse("CUL-LIFE").unwrap()), 2),
+            ],
+        ).unwrap();
+        let experiments = ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        (protocols, experiments)
+    }
+
+    fn status_event(id: &str, status: ExperimentStatus, at: i64) -> ExperimentStatusEvent {
+        ExperimentStatusEvent::new(
+            ExperimentStatusEventId::parse(id).unwrap(),
+            ExperimentId::parse("EXP-LIFE").unwrap(), status, at, Some("operator".into()),
+        ).unwrap()
+    }
+
+    #[test]
+    fn experiment_status_starts_as_planned_without_an_event() {
+        let (_, experiments) = setup();
+        let register = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
+        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), Ok(ExperimentStatus::Planned));
+    }
+
+    #[test]
+    fn experiment_status_allows_run_suspend_resume_and_complete() {
+        let (_, experiments) = setup();
+        let register = ExperimentStatusRegister::new(vec![
+            status_event("S1", ExperimentStatus::Running, 110),
+            status_event("S2", ExperimentStatus::Suspended, 120),
+            status_event("S3", ExperimentStatus::Running, 130),
+            status_event("S4", ExperimentStatus::Completed, 140),
+        ], &experiments).unwrap();
+        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), Ok(ExperimentStatus::Completed));
+    }
+
+    #[test]
+    fn experiment_status_rejects_resuming_after_completion() {
+        let (_, experiments) = setup();
+        let result = ExperimentStatusRegister::new(vec![
+            status_event("S1", ExperimentStatus::Running, 110),
+            status_event("S2", ExperimentStatus::Completed, 120),
+            status_event("S3", ExperimentStatus::Running, 130),
+        ], &experiments);
+        assert_eq!(result, Err(DomainError::InvalidExperimentStatusTransition));
+    }
+
+    #[test]
+    fn experiment_status_rejects_timestamp_regression() {
+        let (_, experiments) = setup();
+        let result = ExperimentStatusRegister::new(vec![
+            status_event("S1", ExperimentStatus::Running, 120),
+            status_event("S2", ExperimentStatus::Suspended, 110),
+        ], &experiments);
+        assert_eq!(result, Err(DomainError::ExperimentStatusTimestampRegression));
+    }
+
+    #[test]
+    fn experiment_status_rejects_duplicate_event_ids() {
+        let (_, experiments) = setup();
+        let result = ExperimentStatusRegister::new(vec![
+            status_event("S1", ExperimentStatus::Running, 110),
+            status_event("S1", ExperimentStatus::Suspended, 120),
+        ], &experiments);
+        assert_eq!(result, Err(DomainError::DuplicateExperimentStatusEventId));
+    }
+
+    #[test]
+    fn experiment_progress_is_derived_across_all_units_and_steps() {
+        let (protocols, experiments) = setup();
+        let outcomes = vec![
+            ProtocolStepOutcome::new(ProtocolStepExecutionId::parse("O1").unwrap(), ExperimentId::parse("EXP-LIFE").unwrap(), ExperimentalUnitId::parse("U-L1").unwrap(), 1, ProtocolStepStatus::Completed, 110, None, None).unwrap(),
+            ProtocolStepOutcome::new(ProtocolStepExecutionId::parse("O2").unwrap(), ExperimentId::parse("EXP-LIFE").unwrap(), ExperimentalUnitId::parse("U-L1").unwrap(), 2, ProtocolStepStatus::Skipped, 120, None, None).unwrap(),
+            ProtocolStepOutcome::new(ProtocolStepExecutionId::parse("O3").unwrap(), ExperimentId::parse("EXP-LIFE").unwrap(), ExperimentalUnitId::parse("U-L2").unwrap(), 1, ProtocolStepStatus::Blocked, 130, None, None).unwrap(),
+        ];
+        let executions = ProtocolExecutionRegister::new(outcomes, &experiments, &protocols).unwrap();
+        assert_eq!(executions.progress_for_experiment(&ExperimentId::parse("EXP-LIFE").unwrap(), &experiments, &protocols), Ok(ExperimentProgress {
+            total_steps: 4, completed_steps: 1, skipped_steps: 1, blocked_steps: 1, pending_steps: 1,
+        }));
+    }
+
+    #[test]
+    fn experiment_progress_rejects_unknown_experiment() {
+        let (protocols, experiments) = setup();
+        let executions = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
+        assert_eq!(executions.progress_for_experiment(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments, &protocols), Err(DomainError::ExperimentNotFound));
     }
 }
