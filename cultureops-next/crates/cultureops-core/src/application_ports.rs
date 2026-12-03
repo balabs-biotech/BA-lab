@@ -680,7 +680,7 @@ mod in_memory_measurement_history_adapter_tests {
     struct StagedMeasurementHistory {
         scope: LocalStorageScope,
         snapshot: MeasurementHistorySnapshot,
-        expected_revision: u64,
+        base_revision: u64,
     }
 
     struct MemoryMeasurementTransaction {
@@ -702,7 +702,7 @@ mod in_memory_measurement_history_adapter_tests {
             let actual_revision = existing_index
                 .map(|index| histories[index].1.revision())
                 .unwrap_or(0);
-            if actual_revision != staged.expected_revision {
+            if actual_revision != staged.base_revision {
                 return Err(MemoryMeasurementHistoryError::RevisionConflict);
             }
             if let Some(index) = existing_index {
@@ -785,10 +785,14 @@ mod in_memory_measurement_history_adapter_tests {
                         MemoryMeasurementHistoryError::TargetMismatch
                     }
                 })?;
+            let base_revision = transaction
+                .staged
+                .as_ref()
+                .map_or(expected_revision, |staged| staged.base_revision);
             transaction.staged = Some(StagedMeasurementHistory {
                 scope,
                 snapshot,
-                expected_revision,
+                base_revision,
             });
             Ok(next_revision)
         }
