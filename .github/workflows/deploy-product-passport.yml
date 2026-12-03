@@ -2,6 +2,12 @@ name: Deploy product passport to Cloudflare Pages
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "product-passport/**"
+      - ".github/workflows/deploy-product-passport.yml"
 
 permissions:
   contents: read
