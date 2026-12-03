@@ -946,6 +946,42 @@ mod in_memory_measurement_history_adapter_tests {
     }
 
     #[test]
+    fn memory_adapter_commits_multiple_appends_in_one_transaction() {
+        let store = MemoryMeasurementHistoryStore::default();
+        let context = context("user-memory-batch", "org-memory-batch");
+        let mut transaction = store.begin();
+
+        assert_eq!(
+            store.append(
+                &mut transaction,
+                &context,
+                measurement("measurement-memory-batch-1", target(), 100),
+                0,
+            ),
+            Ok(1)
+        );
+        assert_eq!(
+            store.append(
+                &mut transaction,
+                &context,
+                measurement("measurement-memory-batch-2", target(), 200),
+                1,
+            ),
+            Ok(2)
+        );
+
+        transaction.commit().unwrap();
+
+        let mut read = store.begin();
+        let snapshot = store
+            .load_for_target(&mut read, &context, &target())
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot.revision(), 2);
+        assert_eq!(snapshot.measurements().len(), 2);
+    }
+
+    #[test]
     fn memory_adapter_commit_detects_a_concurrent_revision_change_atomically() {
         let store = MemoryMeasurementHistoryStore::default();
         let context = context("user-memory-race", "org-memory-race");
