@@ -15,25 +15,57 @@ create index lots_source_batch_idx
   on public.lots(source_organization_id, source_batch_id)
   where source_batch_id is not null;
 
+create or replace function public.passport_snapshot_is_safe(p_snapshot jsonb)
+returns boolean
+language plpgsql
+immutable
+set search_path to ''
+as $function$
+declare
+  v_key text;
+  v_traceability jsonb;
+begin
+  if p_snapshot is null or pg_catalog.jsonb_typeof(p_snapshot) <> 'object' then
+    return false;
+  end if;
+
+  for v_key in select pg_catalog.jsonb_object_keys(p_snapshot) loop
+    if not (v_key = any(array[
+      'schema_version','passport_code','product','lot','quality','status',
+      'published_at','alerts','documents','traceability'
+    ]::text[])) then
+      return false;
+    end if;
+  end loop;
+
+  v_traceability := pg_catalog.jsonb_extract_path(p_snapshot,'traceability');
+  if v_traceability is null or pg_catalog.jsonb_typeof(v_traceability) = 'null' then
+    return true;
+  end if;
+  if pg_catalog.jsonb_typeof(v_traceability) <> 'object' then
+    return false;
+  end if;
+
+  for v_key in select pg_catalog.jsonb_object_keys(v_traceability) loop
+    if not (v_key = any(array[
+      'source_batch_type','culture_type','organism','strain','generation','produced_on'
+    ]::text[])) then
+      return false;
+    end if;
+  end loop;
+
+  return true;
+end;
+$function$;
+
+revoke all on function public.passport_snapshot_is_safe(jsonb) from public, anon, authenticated;
+grant execute on function public.passport_snapshot_is_safe(jsonb) to service_role;
+
 alter table public.passport_versions
   drop constraint if exists passport_versions_snapshot_check;
 alter table public.passport_versions
-  add constraint passport_versions_snapshot_check check (
-    jsonb_typeof(snapshot) = 'object'
-    and (snapshot - array[
-      'schema_version','passport_code','product','lot','quality','status',
-      'published_at','alerts','documents','traceability'
-    ]::text[]) = '{}'::jsonb
-    and (
-      snapshot->'traceability' = 'null'::jsonb
-      or (
-        jsonb_typeof(snapshot->'traceability') = 'object'
-        and (snapshot->'traceability' - array[
-          'source_batch_type','culture_type','organism','strain','generation','produced_on'
-        ]::text[]) = '{}'::jsonb
-      )
-    )
-  );
+  add constraint passport_versions_snapshot_check
+  check (public.passport_snapshot_is_safe(snapshot));
 
 create or replace function public.create_lot_with_audit(
   p_product_id uuid, p_lot_code text, p_manufactured_on date, p_expires_on date,
