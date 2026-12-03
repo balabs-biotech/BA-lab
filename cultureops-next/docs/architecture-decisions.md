@@ -76,3 +76,34 @@ Ces frontières sont des modules logiques, pas une obligation de créer immédia
 8. Tests d'intégration, sécurité, synchronisation et parcours utilisateurs.
 
 Un module n'est pas terminé parce que ses types compilent : il doit avoir ses invariants, ses tests, ses erreurs et des contrats documentés.
+
+
+## ADR-005 — Plateformes de lancement : Android natif et web
+
+**Décision**
+
+Le lancement vise deux versions utilisables :
+
+1. **Android natif**, distribuée via Google Play.
+2. **Web**, accessible directement dans un navigateur sur ordinateur.
+
+Une application PC native est reportée à une phase ultérieure, après stabilisation et validation des deux premières versions.
+
+**Stockage local par plateforme**
+
+- Android : SQLite dans le répertoire privé de l'application.
+- Web : IndexedDB dans le stockage de l'origine CultureOps du navigateur.
+- PC natif ultérieur : SQLite dans le répertoire privé de l'application.
+
+Ces stockages sont des adaptateurs d'infrastructure distincts. Ils ne doivent contenir aucune règle métier propre à leur plateforme. Les mêmes invariants et cas d'utilisation sont portés par le noyau Rust.
+
+**Conséquences techniques**
+
+- Le choix du runtime doit permettre d'appeler le noyau Rust depuis Android natif et depuis le navigateur. La stratégie de compilation et de liaison (bibliothèque native Android et WebAssembly ou autre passerelle web) reste à comparer avant de choisir un framework.
+- Le modèle de données et les contrats applicatifs ne doivent pas dépendre d'Android, d'IndexedDB, de SQLite ou d'un framework d'interface.
+- Le PC natif ne doit pas imposer de travail de lancement supplémentaire maintenant ; il devra pouvoir réutiliser le noyau et, autant que possible, l'adaptateur SQLite Android.
+- La distribution Play Store est un choix de distribution et d'adoption ; elle ne modifie ni l'identité métier ni les règles de facturation. Les abonnements et achats intégrés nécessiteront une décision dédiée, notamment sur la validation serveur des achats Google Play et les droits d'accès.
+
+**Hors décision**
+
+Le framework mobile, le framework web, le mécanisme exact de pont Rust ↔ Android, le mécanisme Rust ↔ navigateur, les règles de synchronisation et le fournisseur de paiement ne sont pas choisis par cet ADR.
