@@ -381,16 +381,15 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        let local_records_table: Option<String> = connection
+        let local_records_table_count: i64 = connection
             .query_row(
-                "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'local_records'",
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'local_records'",
                 [],
                 |row| row.get(0),
             )
-            .optional()
             .unwrap();
         assert_eq!(version, 999);
-        assert_eq!(local_records_table, None);
+        assert_eq!(local_records_table_count, 0);
         drop(connection);
 
         let _ = std::fs::remove_file(path);
