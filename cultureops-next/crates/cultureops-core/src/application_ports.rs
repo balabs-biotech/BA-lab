@@ -408,7 +408,6 @@ mod local_storage_scope_tests {
     }
 }
 
-
 /// Stable partition key for records stored on one device.
 ///
 /// Both identifiers are required: a user may belong to several organizations,
@@ -449,8 +448,5 @@ pub trait LocalStorageUnitOfWork {
     type Error;
     type Transaction: ApplicationTransaction<Error = Self::Error>;
 
-    fn begin_local(
-        &self,
-        scope: &LocalStorageScope,
-    ) -> Result<Self::Transaction, Self::Error>;
+    fn begin_local(&self, scope: &LocalStorageScope) -> Result<Self::Transaction, Self::Error>;
 }
