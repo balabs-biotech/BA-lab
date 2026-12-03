@@ -121,11 +121,9 @@ impl ProductionOutputRegister {
                 return Err(ProductionOutputError::DuplicateOutputLot);
             }
 
-            let operation = operations
-                .operation(&output.operation_id)
-                .map_err(|_| {
-                    ProductionOutputError::OperationNotFound(output.operation_id.clone())
-                })?;
+            let operation = operations.operation(&output.operation_id).map_err(|_| {
+                ProductionOutputError::OperationNotFound(output.operation_id.clone())
+            })?;
             if output.produced_at < operation.created_at() {
                 return Err(ProductionOutputError::OutputBeforeOperationCreation);
             }
@@ -321,49 +319,43 @@ mod tests {
         .unwrap();
         let operations = ProductionOperationRegister::new(vec![operation], vec![]).unwrap();
         let stock = StockLedger::new(
-            vec![
-                StockMovement::new(
-                    StockMovementId::parse("MOVE-IN").unwrap(),
-                    MaterialLotId::parse("LOT-IN").unwrap(),
-                    StockMovementKind::Consumed,
-                    -2.0,
-                    130,
-                    None,
-                )
-                .unwrap(),
-            ],
+            vec![StockMovement::new(
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                MaterialLotId::parse("LOT-IN").unwrap(),
+                StockMovementKind::Consumed,
+                -2.0,
+                130,
+                None,
+            )
+            .unwrap()],
             &lots,
         )
         .unwrap();
         let reservations = StockReservationRegister::new(
-            vec![
-                StockReservationEvent::new(
-                    StockReservationEventId::parse("RES-EV").unwrap(),
-                    StockReservationId::parse("RES-1").unwrap(),
-                    MaterialLotId::parse("LOT-IN").unwrap(),
-                    StockReservationEventKind::Reserved,
-                    4.0,
-                    110,
-                )
-                .unwrap(),
-            ],
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RES-EV").unwrap(),
+                StockReservationId::parse("RES-1").unwrap(),
+                MaterialLotId::parse("LOT-IN").unwrap(),
+                StockReservationEventKind::Reserved,
+                4.0,
+                110,
+            )
+            .unwrap()],
             &lots,
             &stock,
         )
         .unwrap();
         let allocations = StockAllocationRegister::new(
-            vec![
-                StockAllocationEvent::new(
-                    StockAllocationEventId::parse("ALLOC-EV").unwrap(),
-                    StockAllocationId::parse("ALLOC-1").unwrap(),
-                    StockReservationId::parse("RES-1").unwrap(),
-                    ProductionOperationId::parse("OP-1").unwrap(),
-                    StockAllocationEventKind::Allocated,
-                    4.0,
-                    120,
-                )
-                .unwrap(),
-            ],
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("ALLOC-EV").unwrap(),
+                StockAllocationId::parse("ALLOC-1").unwrap(),
+                StockReservationId::parse("RES-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )
+            .unwrap()],
             &reservations,
         )
         .unwrap();
