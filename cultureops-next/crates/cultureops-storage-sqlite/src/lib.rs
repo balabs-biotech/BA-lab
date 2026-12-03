@@ -974,4 +974,85 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn opening_a_version_one_database_migrates_measurement_tables_atomically() {
+        let path = database_path();
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection
+            .execute_batch(
+                "
+                CREATE TABLE local_storage_metadata (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value TEXT NOT NULL
+                ) WITHOUT ROWID;
+                CREATE TABLE local_records (
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    record_type TEXT NOT NULL,
+                    record_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY (user_id, organization_id, record_type, record_id)
+                ) WITHOUT ROWID;
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '1');
+                PRAGMA user_version = 1;
+                ",
+            )
+            .unwrap();
+        drop(connection);
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let history_table_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
+                 WHERE type = 'table' AND name = 'measurement_histories'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(version, 2);
+        assert_eq!(history_table_count, 1);
+
+        drop(connection);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn measurement_histories_are_isolated_by_organization() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let first_context = context("history-user", "history-org-one");
+        let second_context = context("history-user", "history-org-two");
+        let target = history_target("culture-history-org-isolation");
+
+        let first_scope = LocalStorageScope::from_context(&first_context);
+        let mut first_write = store.begin_local(&first_scope).unwrap();
+        store
+            .append(
+                &mut first_write,
+                &first_context,
+                history_measurement("measurement-org-one", target.clone(), 100, 22.0),
+                0,
+            )
+            .unwrap();
+        first_write.commit().unwrap();
+
+        let second_scope = LocalStorageScope::from_context(&second_context);
+        let mut second_read = store.begin_local(&second_scope).unwrap();
+        assert!(store
+            .load_for_target(&mut second_read, &second_context, &target)
+            .unwrap()
+            .is_none());
+        second_read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
