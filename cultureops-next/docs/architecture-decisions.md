@@ -50,7 +50,7 @@ La base locale sert à accélérer l'affichage, permettre une partie du travail 
 
 ## ADR-004 — Autorisation et isolation organisationnelle
 
-Le noyau Rust valide la cohérence métier ; il ne remplace pas l'autorisation serveur. Supabase Auth et RLS restent responsables de l'accès aux données partagées. Un identifiant d'organisation fourni par l'interface n'est jamais une preuve d'autorisation.
+Le noyau Rust valide la cohérence métier ; il ne remplace pas l'autorisation serveur. Le contrat `AuthorizationPort` exige une décision explicite pour les opérations protégées. Une décision de refus ou une erreur d'autorisation bloque l'opération. Supabase Auth et RLS restent responsables de l'accès aux données partagées et constituent une défense obligatoire côté serveur. Un identifiant d'organisation fourni par l'interface n'est jamais une preuve d'autorisation.
 
 Le contrat `ApplicationContext` transporte trois identifiants opaques validés : utilisateur, organisation active et requête. Il sert à contextualiser et corréler un appel applicatif. Il doit être construit à partir d'une identité vérifiée par l'adaptateur ; sa présence ne prouve ni l'appartenance à l'organisation ni les permissions. Le noyau ne réalise aucune vérification d'accès et ne fait confiance à aucun identifiant d'organisation fourni directement par l'interface.
 
