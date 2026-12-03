@@ -11,7 +11,10 @@ mod tests {
         allocations: StockAllocationRegister,
     }
 
-    fn fixture(movements: Vec<StockMovement>, allocation_events: Vec<StockAllocationEvent>) -> Fixture {
+    fn fixture(
+        movements: Vec<StockMovement>,
+        allocation_events: Vec<StockAllocationEvent>,
+    ) -> Fixture {
         let catalog = BiologicalCatalog::new(
             vec![Species {
                 id: SpeciesId::parse("SP-FUL").unwrap(),
@@ -110,7 +113,12 @@ mod tests {
     fn partial_consumption_reduces_allocation_and_reservation_commitments_once() {
         let fixture = fixture(
             vec![movement("MOVE-1", StockMovementKind::Consumed, -1.5, 130)],
-            vec![allocation_event("AE-1", StockAllocationEventKind::Allocated, 4.0, 120)],
+            vec![allocation_event(
+                "AE-1",
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )],
         );
 
         let fulfillment = StockFulfillmentRegister::new(
@@ -130,10 +138,30 @@ mod tests {
         let reservation_id = StockReservationId::parse("RES-FUL").unwrap();
         let allocation_id = StockAllocationId::parse("ALLOC-FUL").unwrap();
 
-        assert!((fulfillment.consumed_quantity_for_allocation(&allocation_id) - 1.5).abs() < f64::EPSILON);
-        assert!((fulfillment.remaining_allocated_quantity(&allocation_id, &fixture.allocations) - 2.5).abs() < f64::EPSILON);
-        assert!((fulfillment.remaining_reserved_quantity(&reservation_id, &fixture.reservations) - 4.5).abs() < f64::EPSILON);
-        assert!((fulfillment.available_quantity(&lot_id, &fixture.lots, &fixture.stock, &fixture.reservations) - 4.0).abs() < f64::EPSILON);
+        assert!(
+            (fulfillment.consumed_quantity_for_allocation(&allocation_id) - 1.5).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (fulfillment.remaining_allocated_quantity(&allocation_id, &fixture.allocations) - 2.5)
+                .abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (fulfillment.remaining_reserved_quantity(&reservation_id, &fixture.reservations) - 4.5)
+                .abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (fulfillment.available_quantity(
+                &lot_id,
+                &fixture.lots,
+                &fixture.stock,
+                &fixture.reservations
+            ) - 4.0)
+                .abs()
+                < f64::EPSILON
+        );
         assert!((fixture.allocations.allocated_quantity(&operation_id) - 4.0).abs() < f64::EPSILON);
     }
 }
