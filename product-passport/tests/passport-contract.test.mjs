@@ -180,3 +180,10 @@ test("ships restrictive response headers for both public and admin surfaces", as
   assert.match(headers, /frame-ancestors 'none'/);
   assert.match(headers, /object-src 'none'/);
 });
+
+
+test("admin confirmation explains that publishing an alert refreshes existing QR passports", async () => {
+  const app = await readFile(new URL("../admin/src/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /Les passeports déjà publiés concernés reçoivent automatiquement une nouvelle version QR/);
+  assert.doesNotMatch(app, /lors de leur prochaine publication/);
+});
