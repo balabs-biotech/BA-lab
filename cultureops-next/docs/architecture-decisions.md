@@ -15,11 +15,13 @@ Les règles métier déterministes appartiennent aux crates Rust de CultureOps. 
 - Les erreurs du domaine sont typées ; chaque adaptateur décide comment les présenter ou les transporter.
 - Les règles métier sont testées en Rust avant la construction des écrans qui les utilisent.
 
-## ADR-002 — Ne pas choisir prématurément le mode d'exécution Rust
+## ADR-002 — Séparer le noyau Rust des runtimes
 
-Le crate commence comme bibliothèque Rust pure, testable nativement. Le choix entre compilation WebAssembly, intégration native mobile, service serveur ou combinaison de ces modes sera pris après avoir figé les plateformes cibles et les contraintes de fonctionnement hors ligne.
+Le crate commence comme bibliothèque Rust pure, testable nativement. Les plateformes de lancement sont désormais fixées par ADR-005 : Android natif et web dans un navigateur.
 
-Aucun framework d'interface ni runtime n'est imposé par le noyau.
+Les modes d'intégration restent à choisir et à prototyper : liaison de la bibliothèque Rust dans Android, compilation WebAssembly ou autre passerelle pour le navigateur, et éventuel service serveur si un besoin le justifie. Le noyau ne doit pas dépendre de ces choix.
+
+Aucun framework d'interface ni runtime n'est imposé par le noyau. Le PC natif est reporté à une phase ultérieure.
 
 ## ADR-003 — Séparer vérité métier, cache local et archives
 
