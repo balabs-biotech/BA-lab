@@ -215,3 +215,13 @@ impl<C> ApplicationRequest<C> {
         (self.context, self.command)
     }
 }
+
+
+/// Synchronous, transport-neutral contract for handling one application command
+/// or query. Implementations own domain orchestration; adapters own I/O.
+pub trait ApplicationHandler<C> {
+    type Output;
+    type Error;
+
+    fn handle(&self, request: ApplicationRequest<C>) -> Result<Self::Output, Self::Error>;
+}
