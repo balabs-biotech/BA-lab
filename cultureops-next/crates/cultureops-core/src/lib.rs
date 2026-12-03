@@ -3296,4 +3296,22 @@ mod experiment_evidence_link_tests {
         let result = ExperimentEvidenceLinkRegister::new(vec![link.clone(), link], &experiments, &observations, &measurements);
         assert_eq!(result, Err(DomainError::DuplicateExperimentEvidenceLink));
     }
+    #[test]
+    fn experiment_evidence_links_reject_unknown_observation() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(vec![
+            ExperimentEvidenceLink::observation(ExperimentId::parse("EXP-EV").unwrap(), ExperimentalUnitId::parse("UNIT-EV").unwrap(), ObservationId::parse("MISSING").unwrap()),
+        ], &experiments, &observations, &measurements);
+        assert_eq!(result, Err(DomainError::LinkedObservationNotFound(ObservationId::parse("MISSING").unwrap())));
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_unknown_experiment() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(vec![
+            ExperimentEvidenceLink::observation(ExperimentId::parse("MISSING").unwrap(), ExperimentalUnitId::parse("UNIT-EV").unwrap(), ObservationId::parse("OBS-EV").unwrap()),
+        ], &experiments, &observations, &measurements);
+        assert_eq!(result, Err(DomainError::ExperimentNotFound));
+    }
+
 }
