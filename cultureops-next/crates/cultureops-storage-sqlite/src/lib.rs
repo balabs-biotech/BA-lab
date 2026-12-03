@@ -317,4 +317,23 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-}
+
+    #[test]
+    fn opening_a_database_with_a_newer_schema_version_is_rejected() {
+        let path = database_path();
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection.pragma_update(None, "user_version", 999).unwrap();
+        drop(connection);
+
+        let result = SqliteLocalStore::open(&path);
+        assert!(matches!(
+            result,
+            Err(super::SqliteStorageError::UnsupportedSchemaVersion {
+                found: 999,
+                supported: 1
+            })
+        ));
+
+        let _ = std::fs::remove_file(path);
+    }
+}\n
