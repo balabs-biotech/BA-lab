@@ -1416,7 +1416,7 @@ impl StockMovement {
             return Err(DomainError::InvalidStockMovementDelta);
         }
         if kind == StockMovementKind::Adjustment
-            && reason.as_ref().is_none_or(|value| value.trim().is_empty()) {
+            && reason.as_ref().map_or(true, |value| value.trim().is_empty()) {
             return Err(DomainError::InvalidStockMovementReason);
         }
         Ok(Self { id, lot_id, kind, quantity_delta, occurred_at, reason })
