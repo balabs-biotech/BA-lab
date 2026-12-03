@@ -307,7 +307,7 @@ mod tests {
             .is_err());
         transaction.commit().unwrap();
 
-        let mut read = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        let read = store.begin_local(&scope("user-a", "org-a")).unwrap();
         assert_eq!(
             read.get_record("measurement", "duplicate").unwrap(),
             Some("first".to_owned())
