@@ -49,7 +49,7 @@ impl ProductionOutputRecord {
 
 /// Attributes a produced batch to a precise physical consumption movement.
 /// This preserves exact source-lot genealogy when an allocation spans lots.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ProductionInputLink {
     output_id: ProductionOutputId,
     movement_id: StockMovementId,
@@ -104,7 +104,7 @@ pub enum ProductionOutputError {
 }
 
 /// Validated production outputs and their input-allocation genealogy.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ProductionOutputRegister {
     outputs: Vec<ProductionOutputRecord>,
     input_links: Vec<ProductionInputLink>,
@@ -154,7 +154,7 @@ impl ProductionOutputRegister {
         let mut unique_links = HashSet::with_capacity(input_links.len());
         let mut attributed_by_movement: HashMap<StockMovementId, f64> = HashMap::new();
         for link in &input_links {
-            if !unique_links.insert(link.clone()) {
+            if !unique_links.insert((link.output_id.clone(), link.movement_id.clone())) {
                 return Err(ProductionOutputError::DuplicateInputLink);
             }
 
