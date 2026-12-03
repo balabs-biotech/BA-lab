@@ -826,12 +826,17 @@ impl ExperimentStatusRegister {
     pub fn events(&self) -> &[ExperimentStatusEvent] { &self.events }
 
     /// Returns Planned when no transition has yet been recorded for this identifier.
-    pub fn status(&self, experiment_id: &ExperimentId) -> ExperimentStatus {
-        self.events.iter()
+    pub fn status(
+        &self,
+        experiment_id: &ExperimentId,
+        experiments: &ExperimentRegister,
+    ) -> Result<ExperimentStatus, DomainError> {
+        experiments.experiment(experiment_id)?;
+        Ok(self.events.iter()
             .filter(|event| &event.experiment_id == experiment_id)
             .last()
             .map(|event| event.status)
-            .unwrap_or(ExperimentStatus::Planned)
+            .unwrap_or(ExperimentStatus::Planned))
     }
 }
 
@@ -1005,7 +1010,6 @@ pub enum DomainError {
     ExecutionStepNotFound,
     DuplicateProtocolStepOutcome,
     DuplicateExperimentStatusEventId,
-    ExperimentStatusEventNotFound,
     InvalidExperimentStatusTransition,
     ExperimentStatusTimestampRegression,
     DuplicateProtocolStepOutcomeId,
@@ -1091,7 +1095,6 @@ impl fmt::Display for DomainError {
             Self::ExecutionStepNotFound => write!(formatter, "step number does not exist in the experiment pinned protocol revision"),
             Self::DuplicateProtocolStepOutcome => write!(formatter, "an experimental unit can have only one recorded outcome per protocol step"),
             Self::DuplicateExperimentStatusEventId => write!(formatter, "experiment status event identifiers must be unique"),
-            Self::ExperimentStatusEventNotFound => write!(formatter, "experiment status event was not found"),
             Self::InvalidExperimentStatusTransition => write!(formatter, "experiment status transition is not allowed"),
             Self::ExperimentStatusTimestampRegression => write!(formatter, "experiment status timestamps must not move backwards"),
             Self::DuplicateProtocolStepOutcomeId => write!(formatter, "protocol step outcome identifiers must be unique"),
@@ -2782,7 +2785,7 @@ mod experiment_lifecycle_tests {
     fn experiment_status_starts_as_planned_without_an_event() {
         let (_, experiments) = setup();
         let register = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
-        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), ExperimentStatus::Planned);
+        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap(), &experiments), Ok(ExperimentStatus::Planned));
     }
 
     #[test]
@@ -2794,7 +2797,7 @@ mod experiment_lifecycle_tests {
             status_event("S3", ExperimentStatus::Running, 130),
             status_event("S4", ExperimentStatus::Completed, 140),
         ], &experiments).unwrap();
-        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap()), ExperimentStatus::Completed);
+        assert_eq!(register.status(&ExperimentId::parse("EXP-LIFE").unwrap(), &experiments), Ok(ExperimentStatus::Completed));
     }
 
     #[test]
@@ -2847,5 +2850,12 @@ mod experiment_lifecycle_tests {
         let (protocols, experiments) = setup();
         let executions = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
         assert_eq!(executions.progress_for_experiment(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments, &protocols), Err(DomainError::ExperimentNotFound));
+    }
+
+    #[test]
+    fn experiment_status_lookup_rejects_unknown_experiment() {
+        let (_, experiments) = setup();
+        let register = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
+        assert_eq!(register.status(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments), Err(DomainError::ExperimentNotFound));
     }
 }
