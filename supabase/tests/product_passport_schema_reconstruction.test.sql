@@ -209,6 +209,15 @@ begin
   if not exists(select 1 from public.passports where id=v_passport_id and status='draft' and qr_token_hash=repeat('e',64) and current_version=1) then
     raise exception 'Revoked passport QR rotation did not reset to a new draft token';
   end if;
+  v_version_no := public.publish_passport_with_audit(v_passport_id,actor_reviewer);
+  if v_version_no <> 2 then raise exception 'Expected corrected passport version 2, got %',v_version_no; end if;
+  select snapshot into v_snapshot from public.passport_versions
+    where passport_id=v_passport_id and version=v_version_no;
+  if v_snapshot #>> '{product,name}' <> 'Nom corrigé'
+     or v_snapshot #>> '{product,category}' <> 'Catégorie corrigée'
+     or v_snapshot #>> '{lot,expires_on}' <> (current_date + 366)::text then
+    raise exception 'Republished QR snapshot does not contain corrected source fields';
+  end if;
 end $$;
 
 -- CultureOps batch linkage is tenant-scoped and public biological details are opt-in.
