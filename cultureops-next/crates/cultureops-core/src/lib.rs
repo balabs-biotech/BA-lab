@@ -685,6 +685,77 @@ impl ExperimentEvidenceLinkRegister {
 
 
 
+/// Associates a scientific record with the exact protocol-step execution that produced it.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ExecutionEvidenceLink {
+    outcome_id: ProtocolStepExecutionId,
+    evidence: ExperimentEvidence,
+}
+
+impl ExecutionEvidenceLink {
+    pub fn observation(outcome_id: ProtocolStepExecutionId, observation_id: ObservationId) -> Self {
+        Self { outcome_id, evidence: ExperimentEvidence::Observation(observation_id) }
+    }
+
+    pub fn measurement(outcome_id: ProtocolStepExecutionId, measurement_id: MeasurementId) -> Self {
+        Self { outcome_id, evidence: ExperimentEvidence::Measurement(measurement_id) }
+    }
+
+    pub fn outcome_id(&self) -> &ProtocolStepExecutionId { &self.outcome_id }
+    pub fn evidence(&self) -> &ExperimentEvidence { &self.evidence }
+}
+
+/// Validated links from an exact protocol-step outcome to its scientific evidence.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExecutionEvidenceLinkRegister {
+    links: Vec<ExecutionEvidenceLink>,
+}
+
+impl ExecutionEvidenceLinkRegister {
+    pub fn new(
+        links: Vec<ExecutionEvidenceLink>,
+        outcomes: &ProtocolExecutionRegister,
+        experiments: &ExperimentRegister,
+        observations: &ObservationRegister,
+        measurements: &MeasurementRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) {
+                return Err(DomainError::DuplicateExecutionEvidenceLink);
+            }
+            let outcome = outcomes.outcomes().iter()
+                .find(|item| item.id() == &link.outcome_id)
+                .ok_or(DomainError::ExecutionOutcomeNotFound)?;
+            let experiment = experiments.experiment(outcome.experiment_id())?;
+            let unit = experiment.units().iter()
+                .find(|item| item.id() == outcome.unit_id())
+                .ok_or(DomainError::ExecutionUnitNotFound)?;
+            let evidence_target = match &link.evidence {
+                ExperimentEvidence::Observation(id) => observations.observation(id)
+                    .map_err(|_| DomainError::LinkedObservationNotFound(id.clone()))?
+                    .target(),
+                ExperimentEvidence::Measurement(id) => measurements.measurements().iter()
+                    .find(|item| item.id() == id)
+                    .ok_or_else(|| DomainError::LinkedMeasurementNotFound(id.clone()))?
+                    .target(),
+            };
+            if unit.target() != evidence_target {
+                return Err(DomainError::ExecutionEvidenceTargetMismatch);
+            }
+        }
+        Ok(Self { links })
+    }
+
+    pub fn links(&self) -> &[ExecutionEvidenceLink] { &self.links }
+
+    pub fn for_outcome(&self, outcome_id: &ProtocolStepExecutionId) -> Vec<&ExecutionEvidenceLink> {
+        self.links.iter().filter(|link| &link.outcome_id == outcome_id).collect()
+    }
+}
+
+
+
 /// Final recorded outcome for one step of one experimental unit.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ProtocolStepStatus {
@@ -1216,6 +1287,9 @@ pub enum DomainError {
     ExperimentalUnitNotFound,
     ExperimentEvidenceTargetMismatch,
     DuplicateExperimentEvidenceLink,
+    ExecutionOutcomeNotFound,
+    ExecutionEvidenceTargetMismatch,
+    DuplicateExecutionEvidenceLink,
 }
 
 impl fmt::Display for DomainError {
@@ -1311,6 +1385,9 @@ impl fmt::Display for DomainError {
             Self::ExperimentalUnitNotFound => write!(formatter, "experimental unit does not belong to the referenced experiment"),
             Self::ExperimentEvidenceTargetMismatch => write!(formatter, "evidence and experimental unit must refer to the same biological target"),
             Self::DuplicateExperimentEvidenceLink => write!(formatter, "experiment-to-evidence links must be unique"),
+            Self::ExecutionOutcomeNotFound => write!(formatter, "protocol step outcome referenced by evidence link does not exist"),
+            Self::ExecutionEvidenceTargetMismatch => write!(formatter, "execution outcome and evidence must refer to the same biological target"),
+            Self::DuplicateExecutionEvidenceLink => write!(formatter, "execution-to-evidence links must be unique"),
         }
     }
 }
