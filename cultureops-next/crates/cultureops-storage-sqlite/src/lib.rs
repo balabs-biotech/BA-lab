@@ -343,6 +343,24 @@ mod tests {
     }
 
     #[test]
+    fn opening_a_new_database_applies_schema_version_one() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 1);
+        drop(connection);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn opening_a_database_with_a_newer_schema_version_is_rejected() {
         let path = database_path();
         let connection = rusqlite::Connection::open(&path).unwrap();
