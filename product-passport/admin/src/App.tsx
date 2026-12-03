@@ -992,7 +992,7 @@ export default function App() {
     await act(async () => {
       await admin({ action, alert_id: item.id });
       await refresh();
-      setNotice(action === 'approve_alert' ? 'Alerte approuvée.' : 'Alerte publiée. Elle pourra apparaître sur les passeports concernés lors de leur prochaine publication.');
+      setNotice(action === 'approve_alert' ? 'Alerte approuvée.' : 'Alerte publiée. Les passeports déjà publiés concernés reçoivent automatiquement une nouvelle version QR avec cette information.');
     });
   };
 
