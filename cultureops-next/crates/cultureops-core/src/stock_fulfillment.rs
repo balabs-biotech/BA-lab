@@ -250,8 +250,7 @@ impl StockFulfillmentLedger {
         lots: &MaterialLotRegister,
     ) -> Result<Self, StockFulfillmentError> {
         let stock = StockLedger::new(movements, lots)?;
-        let reservations =
-            reservation_register_for_fulfillment(reservation_events, lots, &stock)?;
+        let reservations = reservation_register_for_fulfillment(reservation_events, lots, &stock)?;
         let allocations = StockAllocationRegister::new(allocation_events, &reservations)?;
         let fulfillment =
             StockFulfillmentRegister::new(links, lots, &stock, &reservations, &allocations)?;
@@ -287,12 +286,8 @@ impl StockFulfillmentLedger {
         lot_id: &MaterialLotId,
         lots: &MaterialLotRegister,
     ) -> Result<f64, DomainError> {
-        self.fulfillment.available_quantity(
-            lot_id,
-            lots,
-            &self.stock,
-            &self.reservations,
-        )
+        self.fulfillment
+            .available_quantity(lot_id, lots, &self.stock, &self.reservations)
     }
 
     fn validate_reserved_stock_coverage(
@@ -362,9 +357,7 @@ impl StockFulfillmentLedger {
             }
 
             for (lot_id, held_quantity) in held_by_lot {
-                if held_quantity
-                    > self.stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON
-                {
+                if held_quantity > self.stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON {
                     return Err(StockFulfillmentError::Domain(
                         DomainError::StockReservationExceedsAvailable,
                     ));
@@ -750,7 +743,7 @@ mod tests {
                 .fulfillment()
                 .available_quantity(&lot_id, &lots, ledger.stock(), ledger.reservations())
                 .unwrap())
-                .abs()
+            .abs()
                 < f64::EPSILON
         );
     }
