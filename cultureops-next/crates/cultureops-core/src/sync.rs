@@ -2196,3 +2196,77 @@ mod sync_server_response_tests {
         assert_eq!(rejected.field(), Some("payload_schema_version"));
     }
 }
+
+
+#[cfg(test)]
+mod delivery_scheduler_tests {
+    use super::*;
+    use crate::{ApplicationContext, OrganizationId, RequestId, UserId};
+
+    fn scope() -> LocalStorageScope {
+        let context = ApplicationContext::new(
+            UserId::parse("scheduler-user").unwrap(),
+            OrganizationId::parse("scheduler-org").unwrap(),
+            RequestId::parse("scheduler-request").unwrap(),
+        );
+        LocalStorageScope::from_context(&context)
+    }
+
+    fn entry(id: &str, attempts: u32, last_attempt_at: Option<i64>) -> SyncQueueEntry<&'static str> {
+        SyncQueueEntry::new(
+            SyncOperation::new(
+                SyncOperationId::parse(id).unwrap(),
+                scope(),
+                "payload",
+            ),
+            attempts,
+            last_attempt_at,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn scheduler_waits_for_the_oldest_pending_entry_instead_of_skipping_a_later_due_entry() {
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+        let entries = [entry("oldest", 1, Some(100)), entry("later", 0, None)];
+
+        assert_eq!(
+            decide_next_sync_delivery(&entries, 105, &policy, None),
+            Ok(SyncDeliveryDecision::WaitUntil(110))
+        );
+    }
+
+    #[test]
+    fn scheduler_dispatches_only_the_first_pending_entry_when_it_is_due() {
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+        let entries = [entry("oldest", 1, Some(100)), entry("later", 0, None)];
+
+        assert_eq!(
+            decide_next_sync_delivery(&entries, 110, &policy, None),
+            Ok(SyncDeliveryDecision::Dispatch(
+                SyncOperationId::parse("oldest").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn scheduler_uses_server_retry_after_as_a_minimum_for_the_head_entry() {
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+        let entries = [entry("oldest", 1, Some(100))];
+
+        assert_eq!(
+            decide_next_sync_delivery(&entries, 110, &policy, Some(30)),
+            Ok(SyncDeliveryDecision::WaitUntil(130))
+        );
+    }
+
+    #[test]
+    fn scheduler_reports_idle_for_an_empty_pending_queue() {
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+
+        assert_eq!(
+            decide_next_sync_delivery::<&str>(&[], 110, &policy, None),
+            Ok(SyncDeliveryDecision::Idle)
+        );
+    }
+}
