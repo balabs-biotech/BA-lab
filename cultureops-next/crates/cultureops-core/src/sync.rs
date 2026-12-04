@@ -465,6 +465,7 @@ pub struct SyncPayloadMetadata {
     digest_algorithm: String,
     canonicalization: String,
     digest: SyncPayloadDigest,
+    canonical_bytes_verified: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -492,13 +493,15 @@ impl SyncPayloadMetadata {
         if digest_algorithm != "sha256" {
             return Err(SyncPayloadMetadataError::InvalidDigestAlgorithm);
         }
-        Self::new(
+        let mut metadata = Self::new(
             payload_kind,
             schema_version,
             digest_algorithm,
             canonicalization,
             SyncPayloadDigest::sha256(canonical_payload_bytes),
-        )
+        )?;
+        metadata.canonical_bytes_verified = true;
+        Ok(metadata)
     }
 
     pub fn new(
@@ -515,8 +518,11 @@ impl SyncPayloadMetadata {
         if schema_version == 0 { return Err(SyncPayloadMetadataError::InvalidSchemaVersion); }
         if digest_algorithm.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidDigestAlgorithm); }
         if canonicalization.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidCanonicalization); }
-        Ok(Self { payload_kind, schema_version, digest_algorithm, canonicalization, digest })
+        Ok(Self { payload_kind, schema_version, digest_algorithm, canonicalization, digest, canonical_bytes_verified: false })
     }
+    /// True only when this metadata was built by hashing canonical bytes in this process.
+    /// Rehydrating a stored digest without the original canonical bytes is not verification.
+    pub fn canonical_bytes_verified(&self) -> bool { self.canonical_bytes_verified }
     pub fn payload_kind(&self) -> &str { &self.payload_kind }
     pub fn schema_version(&self) -> u16 { self.schema_version }
     pub fn digest_algorithm(&self) -> &str { &self.digest_algorithm }
@@ -577,6 +583,7 @@ pub struct SyncTransportEnvelope<Payload> {
 pub enum SyncTransportEnvelopeError {
     InvalidPayloadSchemaVersion,
     MissingPinnedPayloadMetadata,
+    UnverifiedCanonicalPayload,
     PinnedPayloadMetadataMismatch,
 }
 
@@ -595,6 +602,9 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         let metadata = operation
             .payload_metadata()
             .ok_or(SyncTransportEnvelopeError::MissingPinnedPayloadMetadata)?;
+        if !metadata.canonical_bytes_verified() {
+            return Err(SyncTransportEnvelopeError::UnverifiedCanonicalPayload);
+        }
         if metadata.schema_version() != payload_schema_version
             || metadata.digest() != &payload_digest
         {
@@ -1541,6 +1551,37 @@ mod sync_transport_envelope_tests {
             .unwrap()
             .payload_schema_version(),
             3
+        );
+    }
+
+    #[test]
+    fn transport_envelope_rejects_metadata_without_verified_canonical_bytes() {
+        let context = context();
+        let digest = SyncPayloadDigest::sha256(b"measurement:temperature=22.5");
+        let metadata = SyncPayloadMetadata::new(
+            "measurement",
+            1,
+            "sha256",
+            "measurement-utf8-v1",
+            digest,
+        )
+        .unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("unverified-canonical-op").unwrap(),
+            LocalStorageScope::from_context(&context),
+            "measurement:temperature=22.5",
+            metadata,
+        );
+        let request = SyncApplyRequest::new(context, operation, digest).unwrap();
+
+        assert_eq!(
+            SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                1,
+                None,
+            ),
+            Err(SyncTransportEnvelopeError::UnverifiedCanonicalPayload)
         );
     }
 
