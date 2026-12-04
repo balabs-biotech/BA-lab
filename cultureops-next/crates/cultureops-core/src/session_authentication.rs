@@ -172,3 +172,118 @@ where
     crate::apply_sync_operation(unit_of_work, authorization, apply_port, request)
         .map_err(AuthenticatedSyncApplyError::Apply)
 }
+
+
+#[cfg(test)]
+mod authenticated_sync_tests {
+    use super::*;
+    use crate::{
+        ApplicationTransaction, ApplicationUnitOfWork, AuthorizationDecision,
+        AuthorizationPort, AuthorizationRequest, IdempotentSyncApplyPort, SyncApplyRequest,
+        SyncOperation, SyncOperationId, SyncPayloadDigest,
+    };
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
+
+    struct TestTransaction;
+
+    impl ApplicationTransaction for TestTransaction {
+        type Error = &'static str;
+
+        fn commit(self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+    }
+
+    struct TestUnitOfWork(Arc<AtomicUsize>);
+
+    impl ApplicationUnitOfWork for TestUnitOfWork {
+        type Error = &'static str;
+        type Transaction = TestTransaction;
+
+        fn begin(
+            &self,
+            _context: &ApplicationContext,
+        ) -> Result<Self::Transaction, Self::Error> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(TestTransaction)
+        }
+    }
+
+    struct TestAuthorization;
+
+    impl AuthorizationPort<TestTransaction> for TestAuthorization {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _transaction: &mut TestTransaction,
+            _request: &AuthorizationRequest,
+        ) -> Result<AuthorizationDecision, Self::Error> {
+            Ok(AuthorizationDecision::Allowed)
+        }
+    }
+
+    struct TestApply;
+
+    impl IdempotentSyncApplyPort<TestTransaction, String> for TestApply {
+        type Error = &'static str;
+
+        fn apply_once(
+            &self,
+            _transaction: &mut TestTransaction,
+            _request: SyncApplyRequest<String>,
+        ) -> Result<crate::SyncApplyOutcome, Self::Error> {
+            Ok(crate::SyncApplyOutcome::Applied(crate::SyncApplyReceipt::new(
+                crate::LocalStorageScope::new("user", "org").unwrap(),
+                SyncOperationId::parse("operation-1").unwrap(),
+                SyncPayloadDigest::from_bytes([7; 32]),
+                1,
+                100,
+            )))
+        }
+    }
+
+    struct RejectingSessionAdapter;
+
+    impl SessionAuthenticationPort for RejectingSessionAdapter {
+        type Error = &'static str;
+
+        fn authenticate(
+            &self,
+            _credential: &SessionCredential,
+        ) -> Result<ApplicationContext, Self::Error> {
+            Err("session expired")
+        }
+    }
+
+    #[test]
+    fn rejected_session_stops_before_opening_application_transaction() {
+        let begins = Arc::new(AtomicUsize::new(0));
+        let unit = TestUnitOfWork(Arc::clone(&begins));
+        let scope = crate::LocalStorageScope::new("user", "org").unwrap();
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("operation-1").unwrap(),
+            scope,
+            "payload".to_owned(),
+        );
+
+        let result = apply_sync_operation_with_session(
+            &unit,
+            &RejectingSessionAdapter,
+            &TestAuthorization,
+            &TestApply,
+            &SessionCredential::new("expired"),
+            operation,
+            SyncPayloadDigest::from_bytes([7; 32]),
+        );
+
+        assert_eq!(
+            result,
+            Err(AuthenticatedSyncApplyError::Authentication("session expired"))
+        );
+        assert_eq!(begins.load(Ordering::SeqCst), 0);
+    }
+}
