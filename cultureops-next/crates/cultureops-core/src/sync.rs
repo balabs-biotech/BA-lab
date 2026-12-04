@@ -1464,13 +1464,13 @@ mod sync_transport_envelope_tests {
     fn apply_request() -> SyncApplyRequest<&'static str> {
         let context = context();
         let scope = LocalStorageScope::from_context(&context);
-        let digest = SyncPayloadDigest::new([9; 32]);
-        let metadata = SyncPayloadMetadata::new(
+        let digest = SyncPayloadDigest::sha256(b"measurement:temperature=22.5");
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
             "measurement",
             1,
             "sha256",
-            "json-c14n-v1",
-            digest,
+            "measurement-utf8-v1",
+            b"measurement:temperature=22.5",
         )
         .unwrap();
         let operation = SyncOperation::new_versioned(
@@ -1496,7 +1496,7 @@ mod sync_transport_envelope_tests {
         assert_eq!(envelope.operation_id().as_str(), "transport-op-1");
         assert_eq!(envelope.payload_schema_version(), 1);
         assert_eq!(envelope.expected_revision(), Some(17));
-        assert_eq!(envelope.payload_digest().as_bytes(), &[9; 32]);
+        assert_eq!(envelope.payload_digest(), &SyncPayloadDigest::sha256(b"measurement:temperature=22.5"));
         assert_eq!(envelope.payload(), &"measurement:temperature=22.5");
     }
 
@@ -1515,13 +1515,13 @@ mod sync_transport_envelope_tests {
             OrganizationId::parse("transport-org").unwrap(),
             RequestId::parse("transport-request").unwrap(),
         );
-        let digest = SyncPayloadDigest::new([9; 32]);
-        let metadata = SyncPayloadMetadata::new(
+        let digest = SyncPayloadDigest::sha256(b"measurement:temperature=22.5");
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
             "measurement",
             3,
             "sha256",
-            "json-c14n-v1",
-            digest,
+            "measurement-utf8-v1",
+            b"measurement:temperature=22.5",
         )
         .unwrap();
         let operation = SyncOperation::new_versioned(
