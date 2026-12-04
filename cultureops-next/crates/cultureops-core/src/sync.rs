@@ -1043,6 +1043,11 @@ mod tests {
             operation.payload_metadata().unwrap().digest(),
             &SyncPayloadDigest::sha256(b"abc")
         );
+        assert_eq!(
+            operation.payload_metadata().unwrap().canonical_payload_bytes(),
+            Some(b"abc".as_slice())
+        );
+        assert!(operation.payload_metadata().unwrap().canonical_bytes_verified());
     }
 
     #[test]
