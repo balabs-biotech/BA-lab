@@ -291,17 +291,6 @@ fn encode_target(target: &ObservationTarget) -> (&'static str, &str) {
     }
 }
 
-fn decode_target(kind: &str, id: &str) -> Result<ObservationTarget, SqliteStorageError> {
-    match kind {
-        "culture" => CultureId::parse(id)
-            .map(ObservationTarget::Culture)
-            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement),
-        "sample" => SampleId::parse(id)
-            .map(ObservationTarget::Sample)
-            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement),
-        _ => Err(SqliteStorageError::InvalidStoredMeasurement),
-    }
-}
 
 impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
     type Error = SqliteStorageError;
@@ -499,7 +488,7 @@ impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
                 actual
             ],
         )?;
-        Ok(u64::try_from(next_revision).map_err(|_| SqliteStorageError::RevisionExhausted)?)
+        u64::try_from(next_revision).map_err(|_| SqliteStorageError::RevisionExhausted)
     }
 }
 
