@@ -27,7 +27,7 @@ fn digest_to_hex(digest: &SyncPayloadDigest) -> String {
 }
 
 fn digest_from_hex(value: &str) -> Option<[u8; 32]> {
-    if value.len() != 64 {
+    if value.len() != 64 || !value.is_ascii() {
         return None;
     }
     let mut bytes = [0_u8; 32];
@@ -166,7 +166,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 5;
+const CURRENT_SCHEMA_VERSION: i64 = 6;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
