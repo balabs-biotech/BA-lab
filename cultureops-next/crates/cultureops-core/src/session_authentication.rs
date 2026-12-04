@@ -131,6 +131,7 @@ pub enum AuthenticatedSyncApplyError<
     AuthorizationError,
     ApplyError,
 > {
+    MissingCredential,
     Authentication(AuthenticationError),
     RequestScopeMismatch,
     Apply(crate::SyncApplyServiceError<UnitOfWorkError, AuthorizationError, ApplyError>),
@@ -162,6 +163,10 @@ where
     A: crate::AuthorizationPort<U::Transaction>,
     P: crate::IdempotentSyncApplyPort<U::Transaction, Payload>,
 {
+    if credential.is_empty() {
+        return Err(AuthenticatedSyncApplyError::MissingCredential);
+    }
+
     let context = sessions
         .authenticate(credential)
         .map_err(AuthenticatedSyncApplyError::Authentication)?;
@@ -375,6 +380,30 @@ mod authenticated_sync_tests {
             result,
             Err(AuthenticatedSyncApplyError::RequestScopeMismatch)
         );
+        assert_eq!(begins.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn empty_credential_is_rejected_without_calling_authenticator_or_opening_transaction() {
+        let begins = Arc::new(AtomicUsize::new(0));
+        let unit = TestUnitOfWork(Arc::clone(&begins));
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("operation-1").unwrap(),
+            test_scope(),
+            "payload".to_owned(),
+        );
+
+        let result = apply_sync_operation_with_session(
+            &unit,
+            &AcceptedSessionAdapter,
+            &TestAuthorization,
+            &TestApply,
+            &SessionCredential::new(""),
+            operation,
+            SyncPayloadDigest::new([7; 32]),
+        );
+
+        assert_eq!(result, Err(AuthenticatedSyncApplyError::MissingCredential));
         assert_eq!(begins.load(Ordering::SeqCst), 0);
     }
 
