@@ -318,7 +318,7 @@ mod tests {
             fail: false,
         };
         assert_eq!(
-            apply_sync_operation(&uow, &port, request()),
+            apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
             Ok(SyncApplyOutcome::PayloadMismatch)
         );
         assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
@@ -333,7 +333,7 @@ mod tests {
             fail: true,
         };
         assert_eq!(
-            apply_sync_operation(&uow, &port, request()),
+            apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
             Err(SyncApplyServiceError::Apply("apply failed"))
         );
         assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
@@ -351,7 +351,7 @@ mod tests {
             fail: false,
         };
         assert_eq!(
-            apply_sync_operation(&uow, &port, request()),
+            apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
             Err(SyncApplyServiceError::Commit("commit failed"))
         );
         assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
@@ -369,7 +369,7 @@ mod tests {
             fail: false,
         };
         assert_eq!(
-            apply_sync_operation(&uow, &port, request()),
+            apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
             Err(SyncApplyServiceError::Begin("begin failed"))
         );
     }
