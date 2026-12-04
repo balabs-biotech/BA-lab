@@ -9,7 +9,7 @@ use cultureops_core::{
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-    SyncQueueEntry,
+    SyncConflictResolution, SyncConflictResolutionOutcome, SyncQueueEntry,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -33,6 +33,7 @@ pub enum SqliteStorageError {
     SyncAttemptTimestampRegression,
     InvalidSyncAttemptTimestamp,
     SyncAttemptCounterOverflow,
+    SyncConflictAlreadyResolved,
 }
 
 impl std::fmt::Display for SqliteStorageError {
@@ -78,6 +79,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::SyncAttemptCounterOverflow => {
                 formatter.write_str("synchronization attempt counter is exhausted")
             }
+            Self::SyncConflictAlreadyResolved => {
+                formatter.write_str("synchronization conflict already has a different resolution")
+            }
         }
     }
 }
@@ -98,7 +102,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 4;
+const CURRENT_SCHEMA_VERSION: i64 = 5;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -240,7 +244,44 @@ impl SqliteLocalStore {
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value;
                 ",
             )?;
-            migration.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+            migration.pragma_update(None, "user_version", 4)?;
+            migration.commit()?;
+        }
+
+        if schema_version < 5 {
+            let migration =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            migration.execute_batch(
+                "
+                CREATE TABLE IF NOT EXISTS sync_conflict_resolutions (
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    conflicted_operation_id TEXT NOT NULL,
+                    resolution_kind TEXT NOT NULL CHECK(
+                        resolution_kind IN ('retry_with_replacement', 'discard_local')
+                    ),
+                    replacement_operation_id TEXT,
+                    resolved_at INTEGER NOT NULL CHECK(resolved_at >= 0),
+                    PRIMARY KEY (user_id, organization_id, conflicted_operation_id),
+                    FOREIGN KEY (user_id, organization_id, conflicted_operation_id)
+                        REFERENCES sync_outbox(user_id, organization_id, operation_id),
+                    FOREIGN KEY (user_id, organization_id, replacement_operation_id)
+                        REFERENCES sync_outbox(user_id, organization_id, operation_id),
+                    CHECK (
+                        (resolution_kind = 'retry_with_replacement' AND replacement_operation_id IS NOT NULL)
+                        OR (resolution_kind = 'discard_local' AND replacement_operation_id IS NULL)
+                    ),
+                    CHECK (
+                        replacement_operation_id IS NULL
+                        OR replacement_operation_id <> conflicted_operation_id
+                    )
+                ) WITHOUT ROWID;
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '5')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", 5)?;
             migration.commit()?;
         }
 
@@ -867,6 +908,111 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Err(SqliteStorageError::SyncOperationNotFound);
         }
         Ok(())
+    }
+
+    fn resolve_conflict(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        resolution: SyncConflictResolution<String>,
+        resolved_at: i64,
+    ) -> Result<SyncConflictResolutionOutcome, Self::Error> {
+        ensure_sync_scope(transaction, scope)?;
+        if resolved_at < 0 {
+            return Err(SqliteStorageError::InvalidSyncAttemptTimestamp);
+        }
+
+        let original_id = resolution.conflicted_operation_id().as_str();
+        let existing: Option<(String, Option<String>, i64)> = transaction.connection
+            .query_row(
+                "SELECT resolution_kind, replacement_operation_id, resolved_at
+                 FROM sync_conflict_resolutions
+                 WHERE user_id = ?1 AND organization_id = ?2
+                   AND conflicted_operation_id = ?3",
+                params![transaction.user_id, transaction.organization_id, original_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?;
+
+        let (kind, replacement) = match &resolution {
+            SyncConflictResolution::RetryWithReplacement { replacement, .. } => {
+                if replacement.scope() != scope {
+                    return Err(SqliteStorageError::ContextScopeMismatch);
+                }
+                ("retry_with_replacement", Some(replacement))
+            }
+            SyncConflictResolution::DiscardLocal { .. } => ("discard_local", None),
+        };
+        let replacement_id = replacement.map(|operation| operation.id().as_str().to_owned());
+
+        if let Some((existing_kind, existing_replacement, existing_at)) = existing {
+            if existing_kind == kind
+                && existing_replacement == replacement_id
+                && existing_at == resolved_at
+            {
+                return Ok(SyncConflictResolutionOutcome::AlreadyResolved);
+            }
+            return Err(SqliteStorageError::SyncConflictAlreadyResolved);
+        }
+
+        let state: Option<String> = transaction.connection
+            .query_row(
+                "SELECT state FROM sync_outbox
+                 WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
+                params![transaction.user_id, transaction.organization_id, original_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+        if state.as_deref() != Some("conflicted") {
+            return Err(SqliteStorageError::SyncOperationNotFound);
+        }
+
+        transaction.connection.execute_batch("SAVEPOINT resolve_sync_conflict")?;
+        let result = (|| {
+            if let Some(replacement) = replacement {
+                transaction.connection.execute(
+                    "INSERT INTO sync_outbox
+                        (user_id, organization_id, operation_id, payload, state, conflict_kind)
+                     VALUES (?1, ?2, ?3, ?4, 'pending', NULL)",
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        replacement.id().as_str(),
+                        replacement.payload()
+                    ],
+                )?;
+            }
+
+            transaction.connection.execute(
+                "INSERT INTO sync_conflict_resolutions
+                    (user_id, organization_id, conflicted_operation_id,
+                     resolution_kind, replacement_operation_id, resolved_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    original_id,
+                    kind,
+                    replacement_id,
+                    resolved_at
+                ],
+            )?;
+            Ok::<(), SqliteStorageError>(())
+        })();
+
+        match result {
+            Ok(()) => {
+                transaction.connection.execute_batch("RELEASE SAVEPOINT resolve_sync_conflict")?;
+                Ok(SyncConflictResolutionOutcome::Resolved)
+            }
+            Err(error) => {
+                transaction.connection.execute_batch(
+                    "ROLLBACK TO SAVEPOINT resolve_sync_conflict;
+                     RELEASE SAVEPOINT resolve_sync_conflict",
+                )?;
+                Err(error)
+            }
+        }
     }
 }
 
