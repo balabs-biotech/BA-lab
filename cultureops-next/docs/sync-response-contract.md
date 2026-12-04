@@ -75,6 +75,71 @@ The server hint is a lower bound, not a replacement for client backoff. The clie
 7. A response whose operation ID or digest does not match the request is a protocol-integrity failure. It must not acknowledge the operation.
 8. Client clocks do not define server acknowledgement time or authoritative revisions.
 
+## Batch delivery protocol (version 1)
+
+A batch is a transport envelope for several independently identified operations. It is **not** a shared database transaction: each operation has its own authorization decision, idempotency key, domain transaction and durable receipt. A batch can therefore be partially applied.
+
+### Ordering and scheduling
+
+- The client selects a contiguous prefix of the pending outbox for exactly one authenticated (user_id, organization_id) scope, preserving the durable queue order.
+- Version 1 sends at most one operation at a time within a scope. The next operation is eligible only after the previous operation has a validated terminal success receipt and the local acknowledgement is committed.
+- On any non-success outcome (conflict, unauthorized, retryable_failure, rejected) or protocol-integrity failure, stop that scope's current batch/run. Do not skip the failed head operation and send later operations in that scope.
+- Independent scopes may be scheduled separately, but each run captures one immutable scope and credential context. A worker must never mix users or organizations in one batch.
+- There is no implicit dependency inference from timestamps, record IDs, payload contents, or arrival order. The FIFO rule is the conservative v1 ordering guarantee. If later requirements need parallelism or dependency graphs, add explicit dependency metadata and a new protocol decision first.
+
+This deliberately accepts head-of-line blocking in v1 to preserve causality without inventing a dependency model.
+
+### Batch envelope and limits
+
+A batch request contains protocol_version; the requested organization_id (the user identity is derived from the verified session); and a non-empty ordered list of operation envelopes, each with its own operation_id, payload schema version, payload and canonical digest.
+
+The server must:
+- reject an empty batch and reject duplicate operation IDs within the same batch before applying any operation;
+- enforce configured maximum operation count and maximum encoded request size before domain writes;
+- validate each operation envelope and digest independently;
+- authorize every operation independently; authorization for one item does not authorize another;
+- process operations in the supplied order and return an item result for every item it has processed;
+- never treat the batch as all-or-nothing unless a future, separately versioned contract explicitly defines that behavior.
+
+The initial numeric limits are deployment configuration, not hard-coded protocol constants. They must be published by the server capability/configuration endpoint before clients rely on them. A server must return a stable rejected outcome for an oversized/unsupported batch without partially applying it. If the transport cannot safely return a complete item-level result, the client treats every unconfirmed item as unknown and replays it using its original operation ID and identical payload.
+
+### Per-operation results and partial completion
+
+- Every item result is correlated by exact operation_id; result order alone is not sufficient for acknowledgement.
+- Only a validated applied or already_applied receipt acknowledges that exact local operation.
+- The client commits each acknowledgement locally as it validates it. It must not wait for the entire batch to finish before persisting earlier confirmed successes.
+- If the response is truncated, missing an item, contains duplicate/unknown IDs, or has a mismatched digest/scope, do not acknowledge the affected or unaccounted operations. Treat their outcome as unknown and replay the same operation identity.
+- After the first non-success item, the server must not apply later items in that batch. It returns the stopping item's outcome and marks later items as not_processed (or omits them only if the protocol version explicitly defines omission as not processed). The client leaves them pending and retries only after the blocking item is resolved.
+- A not_processed marker is not an operation outcome and never acknowledges, rejects, or increments the attempt count for that later operation.
+- If the server commits an item but the response is lost, replay of that item returns its original receipt. The client can then continue with the next item in queue order.
+
+### Failure and retry behavior
+
+| Condition | Batch behavior | Local outbox behavior |
+|---|---|---|
+| All items succeed | Complete the batch | Acknowledge each item with its own validated receipt |
+| Item conflict | Stop at that item | Persist conflict; keep later items pending |
+| Session expired / authorization denied | Stop at that item | Pause the scope; do not try later items with another identity |
+| Transient server or transport failure | Stop; unconfirmed items have unknown outcome | Keep unconfirmed items pending; retry same IDs/payloads with bounded backoff |
+| Invalid payload / unsupported schema | Stop at that item | Preserve diagnostic payload; require correction/upgrade; later items remain pending |
+| Oversized batch rejected before processing | No item is applied | Split the same ordered queue prefix into smaller batches without changing operation IDs or payloads |
+| Client crashes after some acknowledgements | Resume from first still-pending item | Already acknowledged items stay acknowledged; replay ambiguity is resolved by idempotency |
+
+Batch splitting is a transport operation only. It must preserve item order, scope, operation IDs and payload bytes/canonical content. It must not manufacture replacement IDs.
+
+### Batch protocol acceptance tests
+
+Before enabling batch delivery, the client/server contract suite must prove:
+1. Empty batches and duplicate operation IDs are rejected before any write.
+2. Maximum count and encoded-size checks happen before the first domain write.
+3. Two or more successful items produce distinct durable receipts and independently committed outcomes.
+4. A failure at item N prevents application of items N+1 onward.
+5. A lost response after item N commits is safely replayed with the same ID and returns the original receipt.
+6. Client acknowledgement of item 1 remains durable if item 2 fails or the process crashes.
+7. Truncated, duplicated, unknown, missing and out-of-order response item IDs cannot cause incorrect acknowledgements.
+8. A scope or identity change stops the run and cannot route remaining items under a different session.
+9. Splitting an oversized batch preserves exact queue order and operation identity.
+10. No item after a conflict, authorization failure, transient failure or rejection is sent until the blocking item is resolved.
 ## Security and privacy
 
 - The server derives user identity from the authenticated session.
