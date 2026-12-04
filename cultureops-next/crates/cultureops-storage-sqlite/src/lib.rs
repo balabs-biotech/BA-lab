@@ -926,16 +926,28 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         }
 
         let original_id = resolution.conflicted_operation_id().as_str();
-        let existing: Option<(String, Option<String>, i64)> = transaction.connection
-            .query_row(
-                "SELECT resolution_kind, replacement_operation_id, resolved_at
-                 FROM sync_conflict_resolutions
-                 WHERE user_id = ?1 AND organization_id = ?2
-                   AND conflicted_operation_id = ?3",
-                params![transaction.user_id, transaction.organization_id, original_id],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-            )
-            .optional()?;
+        let existing: Option<(String, Option<String>, i64, Option<String>)> =
+            transaction.connection
+                .query_row(
+                    "SELECT resolution_kind, replacement_operation_id, resolved_at,
+                            (SELECT payload FROM sync_outbox
+                             WHERE user_id = sync_conflict_resolutions.user_id
+                               AND organization_id = sync_conflict_resolutions.organization_id
+                               AND operation_id = sync_conflict_resolutions.replacement_operation_id)
+                     FROM sync_conflict_resolutions
+                     WHERE user_id = ?1 AND organization_id = ?2
+                       AND conflicted_operation_id = ?3",
+                    params![transaction.user_id, transaction.organization_id, original_id],
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                        ))
+                    },
+                )
+                .optional()?;
 
         let (kind, replacement) = match &resolution {
             SyncConflictResolution::RetryWithReplacement { replacement, .. } => {
@@ -948,10 +960,14 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         };
         let replacement_id = replacement.map(|operation| operation.id().as_str().to_owned());
 
-        if let Some((existing_kind, existing_replacement, existing_at)) = existing {
+        if let Some((existing_kind, existing_replacement, existing_at, existing_payload)) =
+            existing
+        {
+            let requested_payload = replacement.map(|operation| operation.payload());
             if existing_kind == kind
                 && existing_replacement == replacement_id
                 && existing_at == resolved_at
+                && existing_payload.as_deref() == requested_payload.map(String::as_str)
             {
                 return Ok(SyncConflictResolutionOutcome::AlreadyResolved);
             }
