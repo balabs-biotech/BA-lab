@@ -1164,8 +1164,27 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
 
         let mut entries = Vec::new();
         for row in rows {
-            let (id, payload, attempts, last_attempt_at, kind, version, algorithm, canonicalization, digest, canonical_payload, lease_expires_at) = row?;
-            let metadata = decode_payload_metadata(kind, version, algorithm, canonicalization, digest, canonical_payload)?;
+            let (
+                id,
+                payload,
+                attempts,
+                last_attempt_at,
+                kind,
+                version,
+                algorithm,
+                canonicalization,
+                digest,
+                canonical_payload,
+                lease_expires_at,
+            ) = row?;
+            let metadata = decode_payload_metadata(
+                kind,
+                version,
+                algorithm,
+                canonicalization,
+                digest,
+                canonical_payload,
+            )?;
             let operation = build_sync_operation(id, payload, scope, metadata)?;
             let attempt_count = u32::try_from(attempts)
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
