@@ -108,6 +108,34 @@ The runtime must never clear retry metadata, change payload identity, generate a
 replacement ID for an ambiguous outcome, or acknowledge based on an uncommitted
 local transition.
 
+### Resolving an ambiguous claim commit
+
+A claim transaction contains both the ownership fields and the attempt metadata.
+They must be treated as one atomic state transition. If `commit()` returns an
+error, the worker must not send the request, even if the adapter cannot tell
+whether SQLite made the commit durable. The transaction object is consumed by
+the commit API; cleanup/rollback after an error is not proof that the claim was
+not committed.
+
+Recovery must use a fresh transaction/connection and the same scope:
+
+- If the row has a persisted lease expiry, do not send. Wait until that expiry
+  and then reload and claim again. The pending snapshot intentionally does not
+  reveal the owner token.
+- If there is no persisted lease and the attempt count is unchanged from the
+  pre-claim snapshot, the claim did not become durable; after reloading and
+  re-running the scheduler, a fresh claim may be attempted.
+- If attempt metadata changed but no lease is visible, or the row cannot be
+  read consistently, stop the scope and emit a diagnostic. Do not guess, reset
+  counters, or bypass the queue through a direct transport call.
+- If the fresh read itself fails, remain paused and retry the read later. A
+  storage error is not evidence that the claim was rolled back.
+
+The same conservative rule applies to an ambiguous outcome commit: reload the
+row before deciding whether it is still pending or already acknowledged. Server
+idempotency remains necessary because a committed server operation may be
+replayed when local acknowledgement was not durably observed.
+
 ## Lease timing and clock rules
 
 - The configured request deadline must be strictly shorter than the lease
@@ -159,7 +187,10 @@ single head lease authorizes later rows.
 10. Crash injection at every boundary in the crash table preserves operation
     identity and does not skip the FIFO head.
 11. An ambiguous claim/outcome commit never triggers network dispatch or a
-    legacy outcome fallback.
+    legacy outcome fallback. Runtime recovery reads durable state through a fresh
+    transaction; a live persisted lease blocks dispatch, an unchanged attempt
+    count with no lease permits a new claim, and inconsistent/unreadable state
+    pauses the scope.
 12. A request deadline that is not shorter than the configured lease is
     rejected before claim.
 13. A SQLite writer-lock timeout is classified as retryable contention, does
