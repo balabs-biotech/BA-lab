@@ -314,32 +314,35 @@ current in-memory scheduling decision.
 
 ## Concurrent local worker ownership
 
-The SQLite adapter now provides a durable, scope-bound lease in schema
-version 8. `claim_delivery` conditionally claims only the oldest pending
-operation in the scope, and only when no live owner exists (or the previous
-lease has expired). This storage-level guard preserves FIFO even if a runtime
-mistakenly asks to claim a later operation. It stores the
-opaque owner token, expiry timestamp, attempt increment and attempt timestamp
-in one SQLite write transaction. The caller must commit that transaction before
-starting network I/O.
+The core now defines `SyncDeliveryOwnerToken` and
+`SyncDeliveryLease`, and extends `OfflineSyncQueuePort` with
+`claim_delivery`, `acknowledge_claimed` and `mark_conflict_claimed`.
+The token is opaque and redacted in Debug output. The core validates that it
+is non-empty but does not generate it; each runtime must supply a fresh,
+unpredictable token for each claim attempt.
 
-A worker must use a fresh, unpredictable owner token for each claim attempt.
-The storage adapter does not generate tokens. Lease duration must be positive
-and bounded by runtime policy; the current adapter does not renew leases. The
-runtime must keep its request deadline shorter than the lease or treat a late
-response as unknown and replay under a newly acquired lease.
+The SQLite adapter implements this shared port on schema version 8.
+`claim_delivery` conditionally claims only the oldest pending operation in
+the scope, and only when no live owner exists (or the previous lease has
+expired). This storage-level guard preserves FIFO even if a runtime mistakenly
+asks to claim a later operation. It stores the opaque owner token, expiry
+timestamp, attempt increment and attempt timestamp in one SQLite write
+transaction. The caller must commit that transaction before starting network
+I/O.
 
-Claimed outcomes must use `acknowledge_claimed` or
-`mark_conflict_claimed`. Both require the matching token and a still-live
-lease, and clear the lease in the same update as the terminal state. The
-legacy `acknowledge` and `mark_conflict` methods are restricted to rows
-without a claim, so they cannot bypass an active or expired-but-unreclaimed
-lease. A stale owner is rejected after lease expiry or replacement.
+Lease duration must be positive and bounded by runtime policy; the current
+adapter does not renew leases. The runtime must keep its request deadline
+shorter than the lease or treat a late response as unknown and replay under a
+newly acquired lease. Claimed outcomes require the matching token and a
+still-live database lease, and clear the lease in the same update as the
+terminal state. The legacy `acknowledge` and `mark_conflict` methods are
+restricted to rows without a claim, so they cannot bypass an active or
+expired-but-unreclaimed lease.
 
 A process restart does not erase the lease. A later worker can reclaim the row
 at or after its stored expiry; the stable operation ID, payload and digest do
-not change. The SQLite implementation is present, but runtime worker wiring,
-cryptographically strong token generation, lease-duration policy and a true
-multi-process claim race test remain release gates. Other storage adapters
-must implement equivalent atomic claim and owner-checked outcome semantics
-before they can run overlapping workers.
+not change. The shared contract and SQLite implementation are present, but
+runtime worker wiring, cryptographically strong token generation,
+lease-duration policy, renewal policy and a true multi-process claim race
+test remain release gates. IndexedDB must implement the same port semantics
+before Web workers can overlap.
