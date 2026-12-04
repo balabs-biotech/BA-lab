@@ -141,7 +141,7 @@ Si le serveur ne prend plus en charge le schéma historique, l'opération reste 
 
 **État de l'implémentation**
 
-Le modèle Rust actuel et la table SQLite `sync_outbox` ne stockent pas encore tous les métadonnées nécessaires pour garantir cette décision. Il s'agit d'un écart connu, à corriger avant d'activer la négociation multi-version ou une migration de payload. Les lignes historiques sans métadonnées prouvables doivent être classées legacy/unknown et bloquées, jamais étiquetées arbitrairement avec la version courante.
+Le noyau Rust et SQLite v6 prennent désormais en charge les métadonnées immuables pour les opérations créées explicitement comme versionnées ; les lignes historiques de v5 sont conservées avec des métadonnées NULL et restent legacy/unknown. Les appels utilisant le constructeur historique restent non versionnés et l'outbox IndexedDB ainsi que la vérification du digest par rapport aux octets canoniques restent à réaliser. La négociation multi-version ne doit pas être activée avant la fermeture de ces écarts.
 
 **Contrat détaillé**
 
