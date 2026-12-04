@@ -30,6 +30,7 @@ pub enum SqliteStorageError {
     SyncOperationPayloadMismatch,
     SyncOperationNotFound,
     SyncAttemptTimestampRegression,
+    InvalidSyncAttemptTimestamp,
     SyncAttemptCounterOverflow,
 }
 
@@ -69,6 +70,9 @@ impl std::fmt::Display for SqliteStorageError {
             }
             Self::SyncAttemptTimestampRegression => {
                 formatter.write_str("synchronization attempt timestamp cannot move backwards")
+            }
+            Self::InvalidSyncAttemptTimestamp => {
+                formatter.write_str("synchronization attempt timestamp must be a non-negative Unix timestamp")
             }
             Self::SyncAttemptCounterOverflow => {
                 formatter.write_str("synchronization attempt counter is exhausted")
@@ -680,7 +684,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
     ) -> Result<u32, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
         if attempted_at < 0 {
-            return Err(SqliteStorageError::SyncAttemptTimestampRegression);
+            return Err(SqliteStorageError::InvalidSyncAttemptTimestamp);
         }
 
         let changed = transaction.connection.execute(
