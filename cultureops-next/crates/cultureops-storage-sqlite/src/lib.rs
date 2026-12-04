@@ -3208,6 +3208,10 @@ mod tests {
         fixture
             .execute_batch(
                 "
+                DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
+                DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
+                ALTER TABLE sync_outbox DROP COLUMN claim_token;
+                ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
                 UPDATE local_storage_metadata SET value = '6'
                     WHERE key = 'schema_version';
@@ -3405,24 +3409,24 @@ mod tests {
         // durable outbox and reclaims only after the lease deadline.
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let mut recovered = reopened.begin_local(&partition).unwrap();
-        assert!(store.claim_delivery(
+        assert!(reopened.claim_delivery(
             &mut recovered, &partition, &operation_id, "new-owner", 120, 20,
         ).unwrap());
         assert!(matches!(
             reopened.acknowledge_claimed(
-                &mut recovered, &partition, &operation_id, "old-owner",
+                &mut recovered, &partition, &operation_id, "old-owner", 120,
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
         reopened.acknowledge_claimed(
-            &mut recovered, &partition, &operation_id, "new-owner",
+            &mut recovered, &partition, &operation_id, "new-owner", 120,
         ).unwrap();
         recovered.commit().unwrap();
 
         let mut inspect = reopened.begin_local(&partition).unwrap();
         assert!(reopened.pending(&mut inspect, &partition, 10).unwrap().is_empty());
         inspect.commit().unwrap();
-        drop(store);
+        drop(reopened);
         let _ = std::fs::remove_file(path);
     }
 
