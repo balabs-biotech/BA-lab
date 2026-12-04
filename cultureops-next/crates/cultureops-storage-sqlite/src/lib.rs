@@ -732,11 +732,7 @@ mod tests {
         std::env::temp_dir().join(format!("cultureops-sqlite-{}-{id}.db", std::process::id()))
     }
 
-    fn sync_operation(
-        id: &str,
-        scope: LocalStorageScope,
-        payload: &str,
-    ) -> SyncOperation<String> {
+    fn sync_operation(id: &str, scope: LocalStorageScope, payload: &str) -> SyncOperation<String> {
         SyncOperation::new(
             SyncOperationId::parse(id).unwrap(),
             scope,
