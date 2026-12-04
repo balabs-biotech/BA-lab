@@ -2612,4 +2612,60 @@ mod delivery_scheduler_tests {
         );
     }
 
+
+    #[test]
+    fn delivery_lease_can_be_created_from_a_positive_bounded_duration() {
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("duration-lease").unwrap(),
+            SyncDeliveryOwnerToken::parse("runtime-generated-random-token").unwrap(),
+            100,
+            30,
+        ).unwrap();
+
+        assert_eq!(lease.expires_at(), 130);
+        assert!(lease.is_live_at(129));
+        assert!(!lease.is_live_at(130));
+    }
+
+    #[test]
+    fn delivery_lease_rejects_zero_or_negative_duration() {
+        let operation_id = SyncOperationId::parse("invalid-duration-lease").unwrap();
+        let owner = SyncDeliveryOwnerToken::parse("runtime-generated-random-token").unwrap();
+
+        assert_eq!(
+            SyncDeliveryLease::from_duration(operation_id.clone(), owner.clone(), 100, 0),
+            Err(SyncDeliveryLeaseError::InvalidDuration)
+        );
+        assert_eq!(
+            SyncDeliveryLease::from_duration(operation_id, owner, 100, -1),
+            Err(SyncDeliveryLeaseError::InvalidDuration)
+        );
+    }
+
+    #[test]
+    fn delivery_lease_rejects_expiration_overflow() {
+        assert_eq!(
+            SyncDeliveryLease::from_duration(
+                SyncOperationId::parse("overflow-lease").unwrap(),
+                SyncDeliveryOwnerToken::parse("runtime-generated-random-token").unwrap(),
+                i64::MAX - 1,
+                2,
+            ),
+            Err(SyncDeliveryLeaseError::ExpirationOverflow)
+        );
+    }
+
+    #[test]
+    fn delivery_lease_rejects_negative_start_timestamp() {
+        assert_eq!(
+            SyncDeliveryLease::from_duration(
+                SyncOperationId::parse("negative-start-lease").unwrap(),
+                SyncDeliveryOwnerToken::parse("runtime-generated-random-token").unwrap(),
+                -1,
+                10,
+            ),
+            Err(SyncDeliveryLeaseError::InvalidExpiration)
+        );
+    }
+
 }
