@@ -9,56 +9,85 @@ use crate::{
 
 /// Failure boundary for one server-side synchronization application.
 #[derive(Debug, PartialEq)]
-pub enum SyncApplyServiceError<UnitOfWorkError, PortError> {
+pub enum SyncApplyServiceError<UnitOfWorkError, AuthorizationError, PortError> {
     Begin(UnitOfWorkError),
+    AuthorizationService(AuthorizationError),
+    Authorization(crate::AuthorizationDenialReason),
+    InvalidTarget(crate::AuthorizationTargetError),
     Apply(PortError),
     Commit(UnitOfWorkError),
 }
 
-/// Applies one operation through the server's idempotency port.
+#[derive(Debug, PartialEq)]
+enum SyncApplyOperationError<PortError> {
+    PayloadMismatch,
+    Apply(PortError),
+}
+
+/// Applies one synchronization operation after an explicit authorization check.
 ///
-/// The adapter's `apply_once` implementation remains responsible for
-/// authorization, digest verification, idempotency, domain writes and receipt
-/// persistence inside this transaction. This orchestration commits only
-/// successful first deliveries and safe replays. A payload/operation mismatch
-/// or adapter error drops the transaction, requiring rollback by the adapter.
-pub fn apply_sync_operation<U, P, Payload>(
+/// The verified context is taken from the request. The authorization adapter
+/// must derive membership and effective permissions from trusted server-side
+/// state. The operation ID is the protected resource identifier. The
+/// idempotency adapter remains responsible for digest verification and atomic
+/// domain-write/receipt persistence.
+pub fn apply_sync_operation<U, A, P, Payload>(
     unit_of_work: &U,
+    authorization: &A,
     apply_port: &P,
     request: SyncApplyRequest<Payload>,
 ) -> Result<
     SyncApplyOutcome,
-    SyncApplyServiceError<U::Error, P::Error>,
+    SyncApplyServiceError<U::Error, A::Error, P::Error>,
 >
 where
     U: ApplicationUnitOfWork,
+    A: crate::AuthorizationPort<U::Transaction>,
     P: IdempotentSyncApplyPort<U::Transaction, Payload>,
 {
     let context = request.context().clone();
-    let mut transaction = unit_of_work
-        .begin(&context)
-        .map_err(SyncApplyServiceError::Begin)?;
+    let target = crate::AuthorizationTarget::new(
+        crate::ProtectedResourceKind::SyncOperation,
+        request.operation().id().as_str(),
+    )
+    .map_err(SyncApplyServiceError::InvalidTarget)?;
 
-    let outcome = apply_port
-        .apply_once(&mut transaction, request)
-        .map_err(SyncApplyServiceError::Apply)?;
-
-    match outcome {
-        SyncApplyOutcome::PayloadMismatch => {
-            drop(transaction);
-            Ok(SyncApplyOutcome::PayloadMismatch)
+    match crate::execute_authorized(
+        unit_of_work,
+        authorization,
+        &context,
+        crate::ApplicationPermission::Update,
+        target,
+        |transaction| {
+            let outcome = apply_port
+                .apply_once(transaction, request)
+                .map_err(SyncApplyOperationError::Apply)?;
+            match outcome {
+                SyncApplyOutcome::PayloadMismatch => {
+                    Err(SyncApplyOperationError::PayloadMismatch)
+                }
+                successful => Ok(successful),
+            }
+        },
+    ) {
+        Ok(outcome) => Ok(outcome),
+        Err(crate::ProtectedExecutionError::BeginTransaction(error)) => {
+            Err(SyncApplyServiceError::Begin(error))
         }
-        SyncApplyOutcome::Applied(receipt) => {
-            transaction
-                .commit()
-                .map_err(SyncApplyServiceError::Commit)?;
-            Ok(SyncApplyOutcome::Applied(receipt))
+        Err(crate::ProtectedExecutionError::AuthorizationService(error)) => {
+            Err(SyncApplyServiceError::AuthorizationService(error))
         }
-        SyncApplyOutcome::AlreadyApplied(receipt) => {
-            transaction
-                .commit()
-                .map_err(SyncApplyServiceError::Commit)?;
-            Ok(SyncApplyOutcome::AlreadyApplied(receipt))
+        Err(crate::ProtectedExecutionError::AccessDenied(reason)) => {
+            Err(SyncApplyServiceError::Authorization(reason))
+        }
+        Err(crate::ProtectedExecutionError::Operation(
+            SyncApplyOperationError::PayloadMismatch,
+        )) => Ok(SyncApplyOutcome::PayloadMismatch),
+        Err(crate::ProtectedExecutionError::Operation(
+            SyncApplyOperationError::Apply(error),
+        )) => Err(SyncApplyServiceError::Apply(error)),
+        Err(crate::ProtectedExecutionError::Commit(error)) => {
+            Err(SyncApplyServiceError::Commit(error))
         }
     }
 }
@@ -259,7 +288,7 @@ mod tests {
             fail: false,
         };
         assert!(matches!(
-            apply_sync_operation(&uow, &port, request()),
+            apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
             Ok(SyncApplyOutcome::Applied(_))
         ));
         assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 1);
@@ -274,7 +303,7 @@ mod tests {
             fail: false,
         };
         assert!(matches!(
-            apply_sync_operation(&uow, &port, request()),
+            apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
             Ok(SyncApplyOutcome::AlreadyApplied(_))
         ));
         assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 1);
