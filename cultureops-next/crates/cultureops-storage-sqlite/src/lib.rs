@@ -1173,6 +1173,7 @@ mod tests {
         MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
         OfflineSyncQueuePort, OrganizationId, RequestId, SampleId, SyncAcknowledgement,
         SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId, UserId,
+        SyncPayloadDigest, SyncPayloadMetadata,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -1188,6 +1189,28 @@ mod tests {
             SyncOperationId::parse(id).unwrap(),
             scope,
             payload.to_owned(),
+        )
+    }
+
+    fn versioned_sync_operation(
+        id: &str,
+        scope: LocalStorageScope,
+        payload: &str,
+        digest_byte: u8,
+    ) -> SyncOperation<String> {
+        let metadata = SyncPayloadMetadata::new(
+            "measurement",
+            2,
+            "sha256",
+            "json-c14n-v1",
+            SyncPayloadDigest::new([digest_byte; 32]),
+        )
+        .unwrap();
+        SyncOperation::new_versioned(
+            SyncOperationId::parse(id).unwrap(),
+            scope,
+            payload.to_owned(),
+            metadata,
         )
     }
 
@@ -1823,6 +1846,120 @@ mod tests {
         assert_eq!(pending[1].id().as_str(), "op-2");
         assert_eq!(pending[0].payload(), "payload-1");
         read.commit().unwrap();
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_outbox_round_trips_pinned_payload_metadata_and_rejects_identity_rewrites() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("versioned-user", "versioned-org");
+        let original = versioned_sync_operation(
+            "versioned-op",
+            partition.clone(),
+            r#"{ "temperature": 22.5 }"#,
+            0x5a,
+        );
+        let mut transaction = store.begin_local(&partition).unwrap();
+        assert_eq!(
+            store.enqueue(&mut transaction, &partition, original.clone()).unwrap(),
+            SyncEnqueueOutcome::Queued
+        );
+        assert_eq!(
+            store.enqueue(&mut transaction, &partition, original.clone()).unwrap(),
+            SyncEnqueueOutcome::AlreadyQueued
+        );
+        assert!(matches!(
+            store.enqueue(
+                &mut transaction,
+                &partition,
+                versioned_sync_operation(
+                    "versioned-op",
+                    partition.clone(),
+                    r#"{ "temperature": 22.5 }"#,
+                    0x6b,
+                )
+            ),
+            Err(SqliteStorageError::SyncOperationPayloadMismatch)
+        ));
+        transaction.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let pending = reopened.pending(&mut read, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].id().as_str(), "versioned-op");
+        assert_eq!(pending[0].payload(), original.payload());
+        let metadata = pending[0].payload_metadata().unwrap();
+        assert_eq!(metadata.payload_kind(), "measurement");
+        assert_eq!(metadata.schema_version(), 2);
+        assert_eq!(metadata.digest_algorithm(), "sha256");
+        assert_eq!(metadata.canonicalization(), "json-c14n-v1");
+        assert_eq!(metadata.digest().as_bytes(), &[0x5a; 32]);
+
+        let entries = reopened.pending_entries(&mut read, &partition, 10).unwrap();
+        assert_eq!(entries[0].operation().payload_metadata(), Some(metadata));
+        read.commit().unwrap();
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sqlite_v5_migration_preserves_legacy_outbox_rows_as_unversioned() {
+        let path = database_path();
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection.execute_batch(
+                "
+                CREATE TABLE local_storage_metadata (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value TEXT NOT NULL
+                ) WITHOUT ROWID;
+                CREATE TABLE sync_outbox (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    operation_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    conflict_kind TEXT,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    last_attempt_at INTEGER,
+                    UNIQUE (user_id, organization_id, operation_id)
+                );
+                INSERT INTO local_storage_metadata (key, value) VALUES ('schema_version', '5');
+                INSERT INTO sync_outbox
+                    (user_id, organization_id, operation_id, payload, state, conflict_kind)
+                VALUES ('legacy-user', 'legacy-org', 'legacy-op', 'original-payload', 'pending', NULL);
+                PRAGMA user_version = 5;
+                ",
+            ).unwrap();
+        }
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("legacy-user", "legacy-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        let pending = store.pending(&mut transaction, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].id().as_str(), "legacy-op");
+        assert_eq!(pending[0].payload(), "original-payload");
+        assert_eq!(pending[0].payload_metadata(), None);
+        transaction.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut verify = reopened.begin_local(&partition).unwrap();
+        let rows: (Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>) =
+            verify.connection.query_row(
+                "SELECT payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest
+                 FROM sync_outbox WHERE operation_id = 'legacy-op'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+            ).unwrap();
+        assert_eq!(rows, (None, None, None, None, None));
+        verify.commit().unwrap();
         drop(reopened);
         let _ = std::fs::remove_file(path);
     }
