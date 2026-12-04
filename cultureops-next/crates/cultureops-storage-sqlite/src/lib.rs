@@ -3854,4 +3854,50 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn shared_sync_queue_port_marks_conflict_only_for_the_matching_live_lease() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("shared-conflict-user", "shared-conflict-org");
+        let operation_id = SyncOperationId::parse("shared-conflict-op").unwrap();
+        let lease = SyncDeliveryLease::new(
+            operation_id.clone(),
+            SyncDeliveryOwnerToken::parse("conflict-runtime-token").unwrap(),
+            130,
+        ).unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("shared-conflict-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+            &store, &mut transaction, &partition, &lease, 100,
+        ).unwrap());
+
+        let wrong_conflict = SyncConflict::new(
+            SyncOperationId::parse("different-operation").unwrap(),
+            SyncConflictKind::PermissionRevoked,
+        );
+        assert!(matches!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::mark_conflict_claimed(
+                &store, &mut transaction, &partition, wrong_conflict, &lease, 110,
+            ),
+            Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
+        ));
+
+        OfflineSyncQueuePort::<SqliteTransaction, String>::mark_conflict_claimed(
+            &store,
+            &mut transaction,
+            &partition,
+            SyncConflict::new(operation_id, SyncConflictKind::PermissionRevoked),
+            &lease,
+            110,
+        ).unwrap();
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
