@@ -457,6 +457,52 @@ mod tests {
     }
 
     #[test]
+    fn success_receipts_with_invalid_server_metadata_roll_back() {
+        for (server_revision, acknowledged_at, expected_error) in [
+            (
+                0,
+                1_800_000_200,
+                crate::SyncServerResponseIntegrityError::InvalidServerRevision,
+            ),
+            (
+                1,
+                -1,
+                crate::SyncServerResponseIntegrityError::InvalidAcknowledgementTimestamp,
+            ),
+        ] {
+            for already_applied in [false, true] {
+                let invalid_receipt = crate::SyncApplyReceipt::new(
+                    request().operation().scope().clone(),
+                    SyncOperationId::parse("service-operation").unwrap(),
+                    SyncPayloadDigest::new([4; 32]),
+                    server_revision,
+                    acknowledged_at,
+                );
+                let outcome = if already_applied {
+                    SyncApplyOutcome::AlreadyApplied(invalid_receipt)
+                } else {
+                    SyncApplyOutcome::Applied(invalid_receipt)
+                };
+                let uow = FakeUnitOfWork::default();
+                let port = FakeApplyPort { outcome, fail: false };
+
+                assert_eq!(
+                    apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
+                    Err(SyncApplyServiceError::InvalidReceipt(expected_error))
+                );
+                assert_eq!(
+                    uow.committed.load(std::sync::atomic::Ordering::SeqCst),
+                    0
+                );
+                assert_eq!(
+                    uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst),
+                    1
+                );
+            }
+        }
+    }
+
+    #[test]
     fn begin_failure_is_reported_before_the_port_is_called() {
         let uow = FakeUnitOfWork {
             fail_begin: true,
