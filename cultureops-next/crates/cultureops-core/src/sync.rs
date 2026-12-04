@@ -605,6 +605,44 @@ mod tests {
         ));
     }
     #[test]
+    fn sync_queue_entry_calculates_retry_deadline_from_persisted_metadata() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("retry-deadline").unwrap(),
+            scope(),
+            "payload",
+        );
+        let policy = SyncRetryPolicy::new(5, 30).unwrap();
+
+        let fresh = SyncQueueEntry::new(operation.clone(), 0, None).unwrap();
+        assert_eq!(fresh.next_retry_at(&policy), Ok(None));
+
+        let first_retry = SyncQueueEntry::new(operation.clone(), 1, Some(100)).unwrap();
+        assert_eq!(first_retry.next_retry_at(&policy), Ok(Some(105)));
+
+        let second_retry = SyncQueueEntry::new(operation.clone(), 2, Some(100)).unwrap();
+        assert_eq!(second_retry.next_retry_at(&policy), Ok(Some(110)));
+
+        let capped_retry = SyncQueueEntry::new(operation, 5, Some(100)).unwrap();
+        assert_eq!(capped_retry.next_retry_at(&policy), Ok(Some(130)));
+    }
+
+    #[test]
+    fn sync_queue_entry_rejects_retry_deadline_timestamp_overflow() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("retry-overflow").unwrap(),
+            scope(),
+            "payload",
+        );
+        let entry = SyncQueueEntry::new(operation, 1, Some(i64::MAX - 2)).unwrap();
+        let policy = SyncRetryPolicy::new(5, 30).unwrap();
+
+        assert_eq!(
+            entry.next_retry_at(&policy),
+            Err(SyncQueueEntryError::RetryDeadlineOverflow)
+        );
+    }
+
+    #[test]
     fn acknowledgement_identifies_exactly_one_operation() {
         let acknowledgement = SyncAcknowledgement::new(SyncOperationId::parse("op-002").unwrap());
         assert_eq!(acknowledgement.operation_id().as_str(), "op-002");
