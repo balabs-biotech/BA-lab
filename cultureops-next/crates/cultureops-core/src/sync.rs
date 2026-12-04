@@ -737,7 +737,7 @@ impl SyncProtocolVersion {
 /// proven metadata are rejected; callers must not infer a schema from the
 /// current app version.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SyncTransportEnvelope<Payload> {
+pub struct SyncTransportEnvelope {
     protocol_version: SyncProtocolVersion,
     organization_id: crate::OrganizationId,
     operation_id: SyncOperationId,
@@ -748,7 +748,6 @@ pub struct SyncTransportEnvelope<Payload> {
     expected_revision: Option<u64>,
     payload_digest: SyncPayloadDigest,
     canonical_payload_bytes: Vec<u8>,
-    payload: Payload,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -766,8 +765,8 @@ pub enum SyncTransportEnvelopeIntegrityError {
     PayloadDigestMismatch,
 }
 
-impl<Payload> SyncTransportEnvelope<Payload> {
-    pub fn from_apply_request(
+impl SyncTransportEnvelope {
+    pub fn from_apply_request<Payload>(
         request: SyncApplyRequest<Payload>,
         protocol_version: SyncProtocolVersion,
         payload_schema_version: u16,
@@ -803,7 +802,7 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         let SyncOperation {
             id: operation_id,
             scope: _,
-            payload,
+            payload: _,
             payload_metadata: _,
         } = operation;
 
@@ -818,7 +817,6 @@ impl<Payload> SyncTransportEnvelope<Payload> {
             expected_revision,
             payload_digest,
             canonical_payload_bytes,
-            payload,
         })
     }
 
@@ -879,13 +877,6 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         &self.canonical_payload_bytes
     }
 
-    pub fn payload(&self) -> &Payload {
-        &self.payload
-    }
-
-    pub fn into_payload(self) -> Payload {
-        self.payload
-    }
 }
 
 /// A synchronization request bound to the verified user and organization.
