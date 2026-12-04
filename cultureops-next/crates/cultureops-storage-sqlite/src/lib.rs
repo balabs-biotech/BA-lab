@@ -2883,4 +2883,60 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn failed_v6_to_v7_migration_rolls_back_schema_and_version_markers() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection
+            .execute_batch(
+                "
+                ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
+                UPDATE local_storage_metadata SET value = '6'
+                    WHERE key = 'schema_version';
+                CREATE TRIGGER reject_schema_version_seven
+                BEFORE UPDATE OF value ON local_storage_metadata
+                WHEN OLD.key = 'schema_version' AND NEW.value = '7'
+                BEGIN
+                    SELECT RAISE(ABORT, 'forced migration metadata failure');
+                END;
+                ",
+            )
+            .unwrap();
+        connection.pragma_update(None, "user_version", 6).unwrap();
+        drop(connection);
+
+        assert!(SqliteLocalStore::open(&path).is_err());
+
+        let verification = rusqlite::Connection::open(&path).unwrap();
+        let user_version: i64 = verification
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let metadata_version: String = verification
+            .query_row(
+                "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let canonical_payload_column_count: i64 = verification
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('sync_outbox')
+                 WHERE name = 'canonical_payload'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+
+        assert_eq!(user_version, 6);
+        assert_eq!(metadata_version, "6");
+        assert_eq!(canonical_payload_column_count, 0);
+
+        drop(verification);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
