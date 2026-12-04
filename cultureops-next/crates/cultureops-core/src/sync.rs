@@ -2597,4 +2597,23 @@ mod delivery_scheduler_tests {
         );
     }
 
+
+    #[test]
+    fn scheduler_keeps_retry_backoff_when_it_outlasts_the_delivery_lease() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("retry-outlasts-lease").unwrap(),
+            scope(),
+            "payload",
+        );
+        let entry = SyncQueueEntry::new_with_delivery_lease(
+            operation, 1, Some(100), Some(120),
+        ).unwrap();
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+
+        assert_eq!(
+            decide_next_sync_delivery(&scope(), &[entry], 120, &policy, Some(40)),
+            Ok(SyncDeliveryDecision::WaitUntil(140))
+        );
+    }
+
 }
