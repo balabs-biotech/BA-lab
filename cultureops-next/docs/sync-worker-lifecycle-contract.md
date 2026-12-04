@@ -162,6 +162,12 @@ single head lease authorizes later rows.
     legacy outcome fallback.
 12. A request deadline that is not shorter than the configured lease is
     rejected before claim.
+13. A SQLite writer-lock timeout is classified as retryable contention, does
+    not consume a sync attempt or mutate the FIFO head, and permits a later
+    claim after the competing transaction releases the lock. The storage test
+    `writer_lock_timeout_is_retryable_and_does_not_consume_a_sync_attempt`
+    exercises the configured busy timeout and verifies the recovered row's
+    attempt count, timestamp and lease.
 
 These tests must be implemented at the correct boundary. Core unit tests can
 verify pure state decisions and receipt validation. Claim exclusivity and
