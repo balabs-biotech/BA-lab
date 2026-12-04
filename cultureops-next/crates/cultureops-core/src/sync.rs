@@ -1017,6 +1017,63 @@ pub enum SyncDeliveryDecision {
     WaitUntil(i64),
 }
 
+/// Recovery action after the local claim transaction returned an ambiguous
+/// commit result. This decision never authorizes network dispatch by itself.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncClaimRecoveryDecision {
+    /// Reload/schedule the queue again; a new claim may be attempted only if
+    /// the normal scheduler selects this operation as due.
+    ReevaluateQueue,
+    /// A durable claim is visible. Do not send until its expiry, then reload.
+    WaitUntil(i64),
+    /// The refreshed state is inconsistent or the operation is no longer
+    /// pending. Pause this scope and require a later reconciliation.
+    Pause,
+}
+
+/// Interprets a fresh pending-row snapshot after an ambiguous claim commit.
+///
+/// The caller supplies the attempt count observed before the claim began.
+/// A live persisted lease blocks dispatch regardless of its hidden owner token.
+/// An expired lease is passed back through the normal scheduler so retry
+/// backoff is still honored. Without a lease, only an unchanged attempt count
+/// is evidence that the claim did not become durable. Missing/replaced rows or
+/// changed attempt metadata without a lease fail closed.
+pub fn decide_ambiguous_sync_claim_recovery<Payload>(
+    scope: &LocalStorageScope,
+    expected_operation_id: &SyncOperationId,
+    previous_attempt_count: u32,
+    refreshed_entry: Option<&SyncQueueEntry<Payload>>,
+    now: i64,
+) -> Result<SyncClaimRecoveryDecision, SyncQueueEntryError> {
+    if now < 0 {
+        return Err(SyncQueueEntryError::InvalidCurrentTimestamp);
+    }
+
+    let Some(entry) = refreshed_entry else {
+        return Ok(SyncClaimRecoveryDecision::Pause);
+    };
+    if entry.operation().scope() != scope {
+        return Err(SyncQueueEntryError::ScopeMismatch);
+    }
+    if entry.operation().id() != expected_operation_id
+        || entry.attempt_count() < previous_attempt_count
+    {
+        return Ok(SyncClaimRecoveryDecision::Pause);
+    }
+
+    match entry.delivery_lease_expires_at() {
+        Some(expires_at) if expires_at > now => {
+            Ok(SyncClaimRecoveryDecision::WaitUntil(expires_at))
+        }
+        Some(_) => Ok(SyncClaimRecoveryDecision::ReevaluateQueue),
+        None if entry.attempt_count() == previous_attempt_count => {
+            Ok(SyncClaimRecoveryDecision::ReevaluateQueue)
+        }
+        None => Ok(SyncClaimRecoveryDecision::Pause),
+    }
+}
+
 /// Selects at most one operation for delivery without performing I/O.
 ///
 /// A timeout or lost response is represented by leaving the operation pending;
