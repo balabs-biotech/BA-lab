@@ -146,7 +146,10 @@ impl<Payload> SyncQueueEntry<Payload> {
         if now < 0 {
             return Err(SyncQueueEntryError::InvalidCurrentTimestamp);
         }
-        Ok(self.next_retry_at(policy)?.is_none_or(|deadline| deadline <= now))
+        match self.next_retry_at(policy)? {
+            None => Ok(true),
+            Some(deadline) => Ok(deadline <= now),
+        }
     }
 }
 
