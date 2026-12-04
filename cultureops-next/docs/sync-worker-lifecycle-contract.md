@@ -163,12 +163,16 @@ phase read to three conservative decisions:
 - `Conflicted`, missing, or unreadable state means `Pause`: do not infer
   acknowledgement and do not silently replace or discard the operation.
 
-The current SQLite adapter exposes pending snapshots and owner-checked terminal
-writes, but no dedicated durable phase-read method for one operation. Therefore
-this recovery decision is a core contract only; a runtime cannot claim complete
-ambiguous-ack recovery until the adapter can read and distinguish all durable
-phases in a fresh transaction and integration tests cover restart after both
-committed and rolled-back acknowledgement transactions.
+The SQLite adapter now exposes `sync_operation_phase` for a scope-bound read
+inside a caller-owned fresh transaction. It distinguishes `Pending`,
+`Acknowledged`, `Conflicted` (including its conflict kind), and a missing row.
+The method intentionally returns a phase *kind*, not a terminal timestamp:
+schema v8 did not persist acknowledgement/conflict timestamps, and this read
+must not fabricate them. The SQLite tests cover pending-to-acknowledged across
+reopen, conflict versus missing, and foreign-scope rejection. They are written
+but remain unexecuted until a Rust toolchain is available. Runtime recovery is
+still not implemented; the worker must use this read after an ambiguous commit,
+then follow the core decision and reload the complete FIFO before any retry.
 
 ## Lease timing and clock rules
 
