@@ -7,8 +7,7 @@
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
     LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementHistorySnapshot,
-    MeasurementHistorySnapshotError, MeasurementId, MeasurementRecord, ObservationTarget,
-    SampleId,
+    MeasurementHistorySnapshotError, MeasurementId, MeasurementRecord, ObservationTarget, SampleId,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -39,7 +38,7 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidRecordType => formatter.write_str("record type must not be blank"),
             Self::InvalidRecordId => formatter.write_str("record ID must not be blank"),
             Self::ContextScopeMismatch => formatter.write_str(
-                "application context does not match the transaction's local storage scope"
+                "application context does not match the transaction's local storage scope",
             ),
             Self::RevisionConflict { expected, actual } => write!(
                 formatter,
