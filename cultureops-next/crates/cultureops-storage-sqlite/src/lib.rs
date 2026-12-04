@@ -10,7 +10,7 @@ use cultureops_core::{
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncQueueEntry,
-    SyncPayloadDigest, SyncPayloadMetadata,
+    SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
