@@ -1311,6 +1311,13 @@ mod authorized_sync_apply_tests {
     }
 }
 
+/// Failures returned by the idempotent apply port or detected while validating its outcome.
+#[derive(Debug, Eq, PartialEq)]
+pub enum AuthorizedSyncApplyOperationError<ApplyError> {
+    Apply(ApplyError),
+    InvalidOutcome(SyncServerResponseIntegrityError),
+}
+
 /// Failures while running the authenticated, authorized atomic sync-apply path.
 #[derive(Debug, Eq, PartialEq)]
 pub enum AuthorizedSyncApplyError<TransactionError, AuthorizationError, ApplyError> {
@@ -1318,7 +1325,7 @@ pub enum AuthorizedSyncApplyError<TransactionError, AuthorizationError, ApplyErr
     Execution(crate::security::ProtectedExecutionError<
         TransactionError,
         AuthorizationError,
-        ApplyError,
+        AuthorizedSyncApplyOperationError<ApplyError>,
     >),
 }
 
@@ -1344,7 +1351,10 @@ where
     P: IdempotentSyncApplyPort<U::Transaction, Payload>,
 {
     let context = request.context().clone();
-    let operation_identifier = request.operation().id().to_string();
+    let scope = LocalStorageScope::from_context(&context);
+    let operation_id = request.operation().id().clone();
+    let payload_digest = request.payload_digest().clone();
+    let operation_identifier = operation_id.to_string();
     let target = crate::security::AuthorizationTarget::new(
         crate::security::ProtectedResourceKind::SyncOperation,
         operation_identifier,
@@ -1357,7 +1367,17 @@ where
         &context,
         crate::security::ApplicationPermission::Synchronize,
         target,
-        |transaction| apply_port.apply_once(transaction, request),
+        |transaction| {
+            let outcome = apply_port
+                .apply_once(transaction, request)
+                .map_err(AuthorizedSyncApplyOperationError::Apply)?;
+            if let Some(receipt) = outcome.receipt() {
+                SyncServerResponse::Applied(receipt.clone())
+                    .validate_receipt_for(&scope, &operation_id, &payload_digest)
+                    .map_err(AuthorizedSyncApplyOperationError::InvalidOutcome)?;
+            }
+            Ok(outcome)
+        },
     )
     .map_err(AuthorizedSyncApplyError::Execution)
 }
