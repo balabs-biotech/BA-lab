@@ -2150,6 +2150,51 @@ mod tests {
     }
 
     #[test]
+    fn replaying_a_resolution_with_changed_replacement_payload_is_rejected() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("tampered-replay-user", "tampered-replay-org");
+        let original = sync_operation("tampered-original", partition.clone(), "old");
+        let replacement = sync_operation("tampered-replacement", partition.clone(), "new");
+        let changed_replacement =
+            sync_operation("tampered-replacement", partition.clone(), "tampered");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
+        store.mark_conflict(
+            &mut transaction,
+            &partition,
+            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
+        ).unwrap();
+
+        let first = SyncConflictResolution::retry_with_replacement(
+            &original,
+            replacement,
+        ).unwrap();
+        assert_eq!(
+            store
+                .resolve_conflict(&mut transaction, &partition, first, 321)
+                .unwrap(),
+            SyncConflictResolutionOutcome::Resolved
+        );
+
+        let replay = SyncConflictResolution::retry_with_replacement(
+            &original,
+            changed_replacement,
+        ).unwrap();
+        assert!(matches!(
+            store.resolve_conflict(&mut transaction, &partition, replay, 321),
+            Err(SqliteStorageError::SyncConflictAlreadyResolved)
+        ));
+        let pending = store.pending(&mut transaction, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].payload(), "new");
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn dropping_transaction_rolls_back_resolution_and_replacement_together() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
