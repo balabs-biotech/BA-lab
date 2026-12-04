@@ -3,7 +3,7 @@
 Status: normative application contract, version 1 proposal.
 
 This document defines how Android and Web discover server compatibility before sending synchronization operations. It is transport-neutral and does not define an HTTP route, Supabase RPC, database schema, or authentication SDK.
-The immutable payload metadata and safe evolution rules are defined in [the payload evolution contract](sync-payload-evolution-contract.md). That contract records a current implementation gap: the existing outbox does not yet durably pin all required payload metadata, so this capability algorithm is a target requirement until the Rust and local-storage models are upgraded.
+The immutable payload metadata and safe evolution rules are defined in [the payload evolution contract](sync-payload-evolution-contract.md). That contract records the current partial implementation: Rust and SQLite can persist metadata for explicitly versioned operations, while legacy rows remain unversioned, legacy callers still exist, and IndexedDB persistence plus digest-to-canonical-payload verification remain incomplete. Do not enable multi-version delivery until those gaps are closed.
 
 ## 1. Purpose and trust boundary
 
