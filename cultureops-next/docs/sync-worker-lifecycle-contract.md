@@ -168,9 +168,10 @@ inside a caller-owned fresh transaction. It distinguishes `Pending`,
 `Acknowledged`, `Conflicted` (including its conflict kind), and a missing row.
 The method intentionally returns a phase *kind*, not a terminal timestamp:
 schema v8 did not persist acknowledgement/conflict timestamps, and this read
-must not fabricate them. The SQLite tests cover pending-to-acknowledged across
-reopen, conflict versus missing, and foreign-scope rejection. They are written
-but remain unexecuted until a Rust toolchain is available. Runtime recovery is
+must not fabricate them. The SQLite tests cover a committed acknowledgement after restart, a rolled-back
+acknowledgement remaining pending after restart, conflict versus missing, and
+foreign-scope rejection. They are written but remain unexecuted until a Rust
+toolchain is available. Runtime recovery is
 still not implemented; the worker must use this read after an ambiguous commit,
 then follow the core decision and reload the complete FIFO before any retry.
 
