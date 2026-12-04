@@ -1897,6 +1897,10 @@ mod sync_transport_envelope_tests {
         assert_eq!(envelope.organization_id().as_str(), "transport-org");
         assert_eq!(envelope.operation_id().as_str(), "transport-op-1");
         assert_eq!(envelope.payload_schema_version(), 1);
+        assert_eq!(envelope.payload_kind(), "measurement");
+        assert_eq!(envelope.digest_algorithm(), "sha256");
+        assert_eq!(envelope.canonicalization(), "measurement-utf8-v1");
+        assert_eq!(envelope.validate_payload_digest(), Ok(()));
         assert_eq!(envelope.expected_revision(), Some(17));
         assert_eq!(envelope.payload_digest(), &SyncPayloadDigest::sha256(b"measurement:temperature=22.5"));
         assert_eq!(envelope.payload(), &"measurement:temperature=22.5");
@@ -1904,6 +1908,22 @@ mod sync_transport_envelope_tests {
             envelope.canonical_payload_bytes(),
             b"measurement:temperature=22.5",
             "the wire envelope must carry the exact bytes whose digest is pinned",
+        );
+    }
+
+    #[test]
+    fn transport_envelope_detects_received_canonical_bytes_changed_after_construction() {
+        let mut envelope = SyncTransportEnvelope::from_apply_request(
+            apply_request(),
+            SyncProtocolVersion::CURRENT,
+            1,
+            None,
+        ).unwrap();
+        envelope.canonical_payload_bytes[0] ^= 1;
+
+        assert_eq!(
+            envelope.validate_payload_digest(),
+            Err(SyncTransportEnvelopeIntegrityError::PayloadDigestMismatch),
         );
     }
 
