@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Install the workspace minimum Rust toolchain
-        uses: dtolnay/rust-toolchain@1.75.0
+        uses: dtolnay/rust-toolchain@1.77.0
         with:
           components: rustfmt, clippy
       - name: Cache Cargo dependencies and build artifacts
