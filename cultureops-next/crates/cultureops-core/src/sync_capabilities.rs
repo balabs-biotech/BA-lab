@@ -3,7 +3,6 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::SyncProtocolVersion;
 
     fn schema(kind: &str, versions: &[u16]) -> SyncPayloadSchemaCapability {
         SyncPayloadSchemaCapability::new(kind, versions.to_vec()).unwrap()
@@ -63,11 +62,8 @@ mod tests {
 
     #[test]
     fn selects_highest_exact_protocol_version_shared_with_client() {
-        let selected = document().negotiate_protocol(&[
-            SyncProtocolVersion::parse(1).unwrap(),
-            SyncProtocolVersion::parse(3).unwrap(),
-        ]).unwrap();
-        assert_eq!(selected.as_u16(), 3);
+        let selected = document().negotiate_protocol(&[1, 3]).unwrap();
+        assert_eq!(selected, 3);
     }
 
     #[test]
