@@ -76,6 +76,10 @@ The server hint is a lower bound, not a replacement for client backoff. The clie
 6. `rejected` leaves the payload available for diagnosis/export, but marks it as requiring correction or a protocol upgrade; it must not be silently discarded.
 7. A response whose operation ID or digest does not match the request is a protocol-integrity failure. It must not acknowledge the operation.
 8. Client clocks do not define server acknowledgement time or authoritative revisions.
+9. Before dispatching an operation over the network, the client durably increments its attempt counter and records the attempt timestamp in a committed local transaction. A process crash after this commit but before dispatch may conservatively consume an attempt; it must never reset the counter or timestamp on restart.
+10. On startup, the worker reconstructs retry eligibility from the persisted attempt count and timestamp. It does not infer a fresh operation from a timeout, process restart, or missing response.
+11. Every retry or replay of an uncertain outcome preserves the original operation ID, scope, payload schema version, canonical payload bytes and digest. A new ID is permitted only for an explicit conflict resolution that creates a replacement operation.
+12. If attempt metadata cannot be advanced safely (including counter overflow or timestamp regression), the worker pauses that operation and surfaces a diagnostic; it must not wrap, reset metadata, acknowledge, or silently discard the operation.
 
 ## Batch delivery protocol (version 1)
 
