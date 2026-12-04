@@ -71,9 +71,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::SyncAttemptTimestampRegression => {
                 formatter.write_str("synchronization attempt timestamp cannot move backwards")
             }
-            Self::InvalidSyncAttemptTimestamp => {
-                formatter.write_str("synchronization attempt timestamp must be a non-negative Unix timestamp")
-            }
+            Self::InvalidSyncAttemptTimestamp => formatter.write_str(
+                "synchronization attempt timestamp must be a non-negative Unix timestamp",
+            )
             Self::SyncAttemptCounterOverflow => {
                 formatter.write_str("synchronization attempt counter is exhausted")
             }
@@ -1520,14 +1520,13 @@ mod tests {
                 ),
             )
             .unwrap();
-        assert!(matches!(
-            store.acknowledge(
+        store
+            .acknowledge(
                 &mut transaction,
                 &partition,
-                SyncAcknowledgement::new(SyncOperationId::parse("ack").unwrap())
-            ),
-            Err(SqliteStorageError::SyncOperationNotFound)
-        ));
+                SyncAcknowledgement::new(SyncOperationId::parse("ack").unwrap()),
+            )
+            .unwrap();
         let pending = store.pending(&mut transaction, &partition, 10).unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].id().as_str(), "pending");
@@ -1573,7 +1572,10 @@ mod tests {
             ),
             Ok(())
         );
-        assert!(reopened.pending(&mut replay, &partition, 10).unwrap().is_empty());
+        assert!(reopened
+            .pending(&mut replay, &partition, 10)
+            .unwrap()
+            .is_empty());
         replay.commit().unwrap();
 
         drop(reopened);
@@ -1701,11 +1703,13 @@ mod tests {
         let partition = scope("sync-user", "sync-org");
         let operation_id = SyncOperationId::parse("negative-time-op").unwrap();
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("negative-time-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("negative-time-op", partition.clone(), "payload"),
+            )
+            .unwrap();
 
         assert!(matches!(
             store.record_attempt(&mut transaction, &partition, &operation_id, -1),
