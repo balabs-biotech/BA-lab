@@ -8,15 +8,14 @@ use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
-    SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-    SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease,
-    SyncDeliveryOwnerToken, SyncPayloadDigest, SyncPayloadMetadata, SyncOperationPhaseKind, SyncQueueEntry,
+    SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
+    SyncDeliveryLease, SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
+    SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
     SyncRetryPolicy,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
-
 
 fn digest_to_hex(digest: &SyncPayloadDigest) -> String {
     let mut encoded = String::with_capacity(64);
@@ -46,27 +45,51 @@ fn decode_payload_metadata(
     payload_digest: Option<String>,
     canonical_payload: Option<Vec<u8>>,
 ) -> Result<Option<SyncPayloadMetadata>, SqliteStorageError> {
-    match (payload_kind, schema_version, digest_algorithm, canonicalization, payload_digest, canonical_payload) {
+    match (
+        payload_kind,
+        schema_version,
+        digest_algorithm,
+        canonicalization,
+        payload_digest,
+        canonical_payload,
+    ) {
         (None, None, None, None, None, None) => Ok(None),
-        (Some(kind), Some(version), Some(algorithm), Some(canonicalization), Some(digest), canonical_payload) => {
+        (
+            Some(kind),
+            Some(version),
+            Some(algorithm),
+            Some(canonicalization),
+            Some(digest),
+            canonical_payload,
+        ) => {
             let version = u16::try_from(version)
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-            let digest = digest_from_hex(&digest)
-                .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+            let digest =
+                digest_from_hex(&digest).ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
             let stored_digest = SyncPayloadDigest::new(digest);
             let metadata = match canonical_payload {
                 Some(bytes) => {
                     let verified = SyncPayloadMetadata::from_canonical_bytes(
-                        kind, version, algorithm, canonicalization, &bytes,
-                    ).map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+                        kind,
+                        version,
+                        algorithm,
+                        canonicalization,
+                        &bytes,
+                    )
+                    .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
                     if verified.digest() != &stored_digest {
                         return Err(SqliteStorageError::InvalidStoredSyncOperation);
                     }
                     verified
                 }
                 None => SyncPayloadMetadata::new(
-                    kind, version, algorithm, canonicalization, stored_digest,
-                ).map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
+                    kind,
+                    version,
+                    algorithm,
+                    canonicalization,
+                    stored_digest,
+                )
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
             };
             Ok(Some(metadata))
         }
@@ -80,8 +103,8 @@ fn build_sync_operation(
     scope: &LocalStorageScope,
     metadata: Option<SyncPayloadMetadata>,
 ) -> Result<SyncOperation<String>, SqliteStorageError> {
-    let id = SyncOperationId::parse(id)
-        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+    let id =
+        SyncOperationId::parse(id).map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
     Ok(match metadata {
         Some(metadata) => SyncOperation::new_versioned(id, scope.clone(), payload, metadata),
         None => SyncOperation::new(id, scope.clone(), payload),
@@ -92,12 +115,21 @@ fn build_sync_operation(
 #[derive(Debug)]
 pub enum SqliteStorageError {
     Sqlite(rusqlite::Error),
-    UnsupportedSchemaVersion { found: i64, supported: i64 },
-    SchemaVersionMetadataMismatch { user_version: i64, metadata_version: Option<i64> },
+    UnsupportedSchemaVersion {
+        found: i64,
+        supported: i64,
+    },
+    SchemaVersionMetadataMismatch {
+        user_version: i64,
+        metadata_version: Option<i64>,
+    },
     InvalidRecordType,
     InvalidRecordId,
     ContextScopeMismatch,
-    RevisionConflict { expected: u64, actual: u64 },
+    RevisionConflict {
+        expected: u64,
+        actual: u64,
+    },
     DuplicateMeasurementId,
     RevisionExhausted,
     InvalidStoredMeasurement,
@@ -112,36 +144,35 @@ pub enum SqliteStorageError {
     SyncDeliveryClaimNotOwned,
 }
 
+#[test]
+fn sqlite_contention_errors_are_classified_as_retryable_only_for_busy_and_locked() {
+    let busy = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error {
+            code: rusqlite::ffi::ErrorCode::DatabaseBusy,
+            extended_code: rusqlite::ffi::SQLITE_BUSY,
+        },
+        None,
+    ));
+    let locked = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error {
+            code: rusqlite::ffi::ErrorCode::DatabaseLocked,
+            extended_code: rusqlite::ffi::SQLITE_LOCKED,
+        },
+        None,
+    ));
+    let constraint = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
+        rusqlite::ffi::Error {
+            code: rusqlite::ffi::ErrorCode::ConstraintViolation,
+            extended_code: rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE,
+        },
+        None,
+    ));
 
-    #[test]
-    fn sqlite_contention_errors_are_classified_as_retryable_only_for_busy_and_locked() {
-        let busy = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
-            rusqlite::ffi::Error {
-                code: rusqlite::ffi::ErrorCode::DatabaseBusy,
-                extended_code: rusqlite::ffi::SQLITE_BUSY,
-            },
-            None,
-        ));
-        let locked = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
-            rusqlite::ffi::Error {
-                code: rusqlite::ffi::ErrorCode::DatabaseLocked,
-                extended_code: rusqlite::ffi::SQLITE_LOCKED,
-            },
-            None,
-        ));
-        let constraint = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
-            rusqlite::ffi::Error {
-                code: rusqlite::ffi::ErrorCode::ConstraintViolation,
-                extended_code: rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE,
-            },
-            None,
-        ));
-
-        assert!(busy.is_retryable_contention());
-        assert!(locked.is_retryable_contention());
-        assert!(!constraint.is_retryable_contention());
-        assert!(!SqliteStorageError::InvalidRecordId.is_retryable_contention());
-    }
+    assert!(busy.is_retryable_contention());
+    assert!(locked.is_retryable_contention());
+    assert!(!constraint.is_retryable_contention());
+    assert!(!SqliteStorageError::InvalidRecordId.is_retryable_contention());
+}
 
 impl SqliteStorageError {
     /// Returns true only for SQLite lock-contention errors that may be retried
@@ -153,8 +184,7 @@ impl SqliteStorageError {
         match self {
             Self::Sqlite(rusqlite::Error::SqliteFailure(error, _)) => matches!(
                 error.code,
-                rusqlite::ffi::ErrorCode::DatabaseBusy
-                    | rusqlite::ffi::ErrorCode::DatabaseLocked
+                rusqlite::ffi::ErrorCode::DatabaseBusy | rusqlite::ffi::ErrorCode::DatabaseLocked
             ),
             _ => false,
         }
@@ -441,7 +471,6 @@ impl SqliteLocalStore {
             migration.pragma_update(None, "user_version", 5)?;
         }
 
-
         if schema_version < 6 {
             migration.execute_batch(
                 "
@@ -553,12 +582,19 @@ impl SqliteLocalStore {
         operation_id: &SyncOperationId,
     ) -> Result<Option<SyncOperationPhaseKind>, SqliteStorageError> {
         ensure_sync_scope(transaction, scope)?;
-        let row: Option<(String, Option<String>)> = transaction.connection.query_row(
-            "SELECT state, conflict_kind FROM sync_outbox
+        let row: Option<(String, Option<String>)> = transaction
+            .connection
+            .query_row(
+                "SELECT state, conflict_kind FROM sync_outbox
              WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
-            params![transaction.user_id, transaction.organization_id, operation_id.as_str()],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        ).optional()?;
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    operation_id.as_str()
+                ],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .optional()?;
 
         let Some((state, conflict_kind)) = row else {
             return Ok(None);
@@ -1095,21 +1131,38 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Ok(SyncEnqueueOutcome::Queued);
         }
 
-        let existing: (String, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<Vec<u8>>) =
-            transaction.connection.query_row(
-                "
+        let existing: (
+            String,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<Vec<u8>>,
+        ) = transaction.connection.query_row(
+            "
                 SELECT payload, payload_kind, payload_schema_version, digest_algorithm,
                        canonicalization, payload_digest, canonical_payload
                 FROM sync_outbox
                 WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3
                 ",
-                params![
-                    transaction.user_id,
-                    transaction.organization_id,
-                    operation.id().as_str()
-                ],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?, row.get(6)?)),
-            )?;
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                operation.id().as_str()
+            ],
+            |row| {
+                Ok((
+                    row.get(0)?,
+                    row.get(1)?,
+                    row.get(2)?,
+                    row.get(3)?,
+                    row.get(4)?,
+                    row.get(5)?,
+                    row.get(6)?,
+                ))
+            },
+        )?;
         let existing_metadata = decode_payload_metadata(
             existing.1, existing.2, existing.3, existing.4, existing.5, existing.6,
         )?;
@@ -1140,22 +1193,40 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         )?;
         let rows = statement.query_map(
             params![transaction.user_id, transaction.organization_id, limit],
-            |row| Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, Option<String>>(2)?,
-                row.get::<_, Option<i64>>(3)?,
-                row.get::<_, Option<String>>(4)?,
-                row.get::<_, Option<String>>(5)?,
-                row.get::<_, Option<String>>(6)?,
-                row.get::<_, Option<Vec<u8>>>(7)?,
-            )),
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, Option<String>>(2)?,
+                    row.get::<_, Option<i64>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, Option<String>>(5)?,
+                    row.get::<_, Option<String>>(6)?,
+                    row.get::<_, Option<Vec<u8>>>(7)?,
+                ))
+            },
         )?;
 
         let mut operations = Vec::new();
         for row in rows {
-            let (id, payload, kind, version, algorithm, canonicalization, digest, canonical_payload) = row?;
-            let metadata = decode_payload_metadata(kind, version, algorithm, canonicalization, digest, canonical_payload)?;
+            let (
+                id,
+                payload,
+                kind,
+                version,
+                algorithm,
+                canonicalization,
+                digest,
+                canonical_payload,
+            ) = row?;
+            let metadata = decode_payload_metadata(
+                kind,
+                version,
+                algorithm,
+                canonicalization,
+                digest,
+                canonical_payload,
+            )?;
             operations.push(build_sync_operation(id, payload, scope, metadata)?);
         }
         Ok(operations)
@@ -1290,9 +1361,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         lease: &SyncDeliveryLease,
         conflicted_at: i64,
     ) -> Result<(), Self::Error> {
-        if conflict.operation_id() != lease.operation_id()
-            || !lease.is_live_at(conflicted_at)
-        {
+        if conflict.operation_id() != lease.operation_id() || !lease.is_live_at(conflicted_at) {
             return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
         }
         SqliteLocalStore::mark_conflict_claimed(
@@ -1505,20 +1574,38 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         };
         let replacement_id = replacement.map(|operation| operation.id().as_str().to_owned());
 
-        if let Some((existing_kind, existing_replacement, existing_at, existing_payload)) =
-            existing
+        if let Some((existing_kind, existing_replacement, existing_at, existing_payload)) = existing
         {
             let requested_payload = replacement.map(|operation| operation.payload());
             let existing_metadata = if let Some(existing_id) = existing_replacement.as_deref() {
-                let stored: (Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<Vec<u8>>) =
-                    transaction.connection.query_row(
-                        "SELECT payload_kind, payload_schema_version, digest_algorithm,
+                let stored: (
+                    Option<String>,
+                    Option<i64>,
+                    Option<String>,
+                    Option<String>,
+                    Option<String>,
+                    Option<Vec<u8>>,
+                ) = transaction.connection.query_row(
+                    "SELECT payload_kind, payload_schema_version, digest_algorithm,
                                 canonicalization, payload_digest, canonical_payload
                          FROM sync_outbox
                          WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
-                        params![transaction.user_id, transaction.organization_id, existing_id],
-                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?)),
-                    )?;
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        existing_id
+                    ],
+                    |row| {
+                        Ok((
+                            row.get(0)?,
+                            row.get(1)?,
+                            row.get(2)?,
+                            row.get(3)?,
+                            row.get(4)?,
+                            row.get(5)?,
+                        ))
+                    },
+                )?;
                 decode_payload_metadata(stored.0, stored.1, stored.2, stored.3, stored.4, stored.5)?
             } else {
                 None
@@ -1535,11 +1622,16 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Err(SqliteStorageError::SyncConflictAlreadyResolved);
         }
 
-        let state: Option<String> = transaction.connection
+        let state: Option<String> = transaction
+            .connection
             .query_row(
                 "SELECT state FROM sync_outbox
                  WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
-                params![transaction.user_id, transaction.organization_id, original_id],
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    original_id
+                ],
                 |row| row.get(0),
             )
             .optional()?;
@@ -1547,7 +1639,9 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Err(SqliteStorageError::SyncOperationNotFound);
         }
 
-        transaction.connection.execute_batch("SAVEPOINT resolve_sync_conflict")?;
+        transaction
+            .connection
+            .execute_batch("SAVEPOINT resolve_sync_conflict")?;
         let result = (|| {
             if let Some(replacement) = replacement {
                 let metadata = replacement.payload_metadata();
@@ -1590,7 +1684,9 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
 
         match result {
             Ok(()) => {
-                transaction.connection.execute_batch("RELEASE SAVEPOINT resolve_sync_conflict")?;
+                transaction
+                    .connection
+                    .execute_batch("RELEASE SAVEPOINT resolve_sync_conflict")?;
                 Ok(SyncConflictResolutionOutcome::Resolved)
             }
             Err(error) => {
@@ -1623,8 +1719,8 @@ mod tests {
         ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
         MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
         OfflineSyncQueuePort, OrganizationId, RequestId, SampleId, SyncAcknowledgement,
-        SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId, UserId,
-        SyncPayloadDigest, SyncPayloadMetadata, SyncOperationPhaseKind,
+        SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
+        SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, UserId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -2316,11 +2412,15 @@ mod tests {
         );
         let mut transaction = store.begin_local(&partition).unwrap();
         assert_eq!(
-            store.enqueue(&mut transaction, &partition, original.clone()).unwrap(),
+            store
+                .enqueue(&mut transaction, &partition, original.clone())
+                .unwrap(),
             SyncEnqueueOutcome::Queued
         );
         assert_eq!(
-            store.enqueue(&mut transaction, &partition, original.clone()).unwrap(),
+            store
+                .enqueue(&mut transaction, &partition, original.clone())
+                .unwrap(),
             SyncEnqueueOutcome::AlreadyQueued
         );
         assert!(matches!(
@@ -2350,7 +2450,10 @@ mod tests {
         assert_eq!(metadata.schema_version(), 2);
         assert_eq!(metadata.digest_algorithm(), "sha256");
         assert_eq!(metadata.canonicalization(), "json-c14n-v1");
-        assert_eq!(metadata.canonical_payload_bytes(), Some([original.payload().as_bytes(), &[0x5a]].concat().as_slice()));
+        assert_eq!(
+            metadata.canonical_payload_bytes(),
+            Some([original.payload().as_bytes(), &[0x5a]].concat().as_slice())
+        );
         assert!(metadata.canonical_bytes_verified());
 
         let entries = reopened.pending_entries(&mut read, &partition, 10).unwrap();
@@ -2377,10 +2480,15 @@ mod tests {
         drop(store);
 
         let connection = rusqlite::Connection::open(&path).unwrap();
-        connection.execute(
-            "UPDATE sync_outbox SET canonical_payload = ?1 WHERE operation_id = ?2",
-            params![b"tampered-canonical-bytes".as_slice(), "tampered-canonical-op"],
-        ).unwrap();
+        connection
+            .execute(
+                "UPDATE sync_outbox SET canonical_payload = ?1 WHERE operation_id = ?2",
+                params![
+                    b"tampered-canonical-bytes".as_slice(),
+                    "tampered-canonical-op"
+                ],
+            )
+            .unwrap();
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -2401,10 +2509,12 @@ mod tests {
         drop(store);
 
         let connection = rusqlite::Connection::open(&path).unwrap();
-        connection.execute(
-            "UPDATE local_storage_metadata SET value = '6' WHERE key = 'schema_version'",
-            [],
-        ).unwrap();
+        connection
+            .execute(
+                "UPDATE local_storage_metadata SET value = '6' WHERE key = 'schema_version'",
+                [],
+            )
+            .unwrap();
         drop(connection);
 
         assert!(matches!(
@@ -2423,8 +2533,9 @@ mod tests {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
-            connection.execute_batch(
-                "
+            connection
+                .execute_batch(
+                    "
                 CREATE TABLE local_storage_metadata (
                     key TEXT PRIMARY KEY NOT NULL,
                     value TEXT NOT NULL
@@ -2444,30 +2555,37 @@ mod tests {
                 VALUES ('v1-user', 'v1-org', 'note', 'v1-record', 'preserve-this-payload');
                 PRAGMA user_version = 1;
                 ",
-            ).unwrap();
+                )
+                .unwrap();
         }
 
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("v1-user", "v1-org");
         let mut read = store.begin_local(&partition).unwrap();
-        let payload: String = read.connection.query_row(
-            "SELECT payload FROM local_records
+        let payload: String = read
+            .connection
+            .query_row(
+                "SELECT payload FROM local_records
              WHERE user_id = ?1 AND organization_id = ?2
                AND record_type = 'note' AND record_id = 'v1-record'",
-            params![read.user_id, read.organization_id],
-            |row| row.get(0),
-        ).unwrap();
+                params![read.user_id, read.organization_id],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(payload, "preserve-this-payload");
 
-        let tables: i64 = read.connection.query_row(
-            "SELECT COUNT(*) FROM sqlite_master
+        let tables: i64 = read
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
              WHERE type = 'table' AND name IN (
                 'measurement_histories', 'measurement_records', 'sync_outbox',
                 'sync_conflict_resolutions'
              )",
-            [],
-            |row| row.get(0),
-        ).unwrap();
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(tables, 4);
         read.commit().unwrap();
         drop(store);
@@ -2476,11 +2594,13 @@ mod tests {
         let user_version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        let metadata_version: String = connection.query_row(
-            "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
-            [],
-            |row| row.get(0),
-        ).unwrap();
+        let metadata_version: String = connection
+            .query_row(
+                "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(user_version, 8);
         assert_eq!(metadata_version, "8");
         drop(connection);
@@ -2551,17 +2671,33 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        let preserved: (String, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<Vec<u8>>) =
-            connection.query_row(
+        let preserved: (
+            String,
+            Option<String>,
+            Option<i64>,
+            Option<String>,
+            Option<String>,
+            Option<String>,
+            Option<Vec<u8>>,
+        ) = connection
+            .query_row(
                 "SELECT payload, payload_kind, payload_schema_version, digest_algorithm,
                         canonicalization, payload_digest, canonical_payload
                  FROM sync_outbox WHERE operation_id = 'v6-op'",
                 [],
-                |row| Ok((
-                    row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?,
-                    row.get(4)?, row.get(5)?, row.get(6)?,
-                )),
-            ).unwrap();
+                |row| {
+                    Ok((
+                        row.get(0)?,
+                        row.get(1)?,
+                        row.get(2)?,
+                        row.get(3)?,
+                        row.get(4)?,
+                        row.get(5)?,
+                        row.get(6)?,
+                    ))
+                },
+            )
+            .unwrap();
 
         assert_eq!(user_version, 8);
         assert_eq!(metadata_version, "8");
@@ -2880,7 +3016,10 @@ mod tests {
         let metadata = entries[0].operation().payload_metadata().unwrap();
         assert_eq!(metadata.payload_kind(), "measurement");
         assert_eq!(metadata.schema_version(), 2);
-        assert_eq!(metadata.canonical_payload_bytes(), Some(&b"payload\x2a"[..]));
+        assert_eq!(
+            metadata.canonical_payload_bytes(),
+            Some(&b"payload\x2a"[..])
+        );
         assert_eq!(
             metadata.digest(),
             &SyncPayloadDigest::sha256(b"payload\x2a")
@@ -2942,21 +3081,28 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn resolving_conflict_with_replacement_persists_a_new_pending_operation() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("resolve-user", "resolve-org");
         let original = sync_operation("conflicted-original", partition.clone(), "old");
-        let replacement = versioned_sync_operation("replacement-new-id", partition.clone(), "merged", 0x33);
+        let replacement =
+            versioned_sync_operation("replacement-new-id", partition.clone(), "merged", 0x33);
         let mut write = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut write, &partition, original.clone()).unwrap();
-        store.mark_conflict(
-            &mut write,
-            &partition,
-            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
-        ).unwrap();
+        store
+            .enqueue(&mut write, &partition, original.clone())
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut write,
+                &partition,
+                SyncConflict::new(
+                    original.id().clone(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
         let resolution =
             SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
 
@@ -2979,16 +3125,19 @@ mod tests {
             pending[0].payload_metadata().unwrap().digest().as_bytes(),
             &[0x33; 32]
         );
-        let resolution_count: i64 = read.connection.query_row(
-            "SELECT COUNT(*) FROM sync_conflict_resolutions
+        let resolution_count: i64 = read
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sync_conflict_resolutions
              WHERE user_id = ?1 AND organization_id = ?2
                AND conflicted_operation_id = 'conflicted-original'
                AND resolution_kind = 'retry_with_replacement'
                AND replacement_operation_id = 'replacement-new-id'
                AND resolved_at = 123",
-            params![read.user_id, read.organization_id],
-            |row| row.get(0),
-        ).unwrap();
+                params![read.user_id, read.organization_id],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(resolution_count, 1);
         read.commit().unwrap();
 
@@ -3003,12 +3152,16 @@ mod tests {
         let partition = scope("discard-user", "discard-org");
         let original = sync_operation("discard-original", partition.clone(), "local-change");
         let mut write = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut write, &partition, original.clone()).unwrap();
-        store.mark_conflict(
-            &mut write,
-            &partition,
-            SyncConflict::new(original.id().clone(), SyncConflictKind::DeletedRemotely),
-        ).unwrap();
+        store
+            .enqueue(&mut write, &partition, original.clone())
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut write,
+                &partition,
+                SyncConflict::new(original.id().clone(), SyncConflictKind::DeletedRemotely),
+            )
+            .unwrap();
 
         let resolution = SyncConflictResolution::<String>::discard_local(&original);
         assert_eq!(
@@ -3021,14 +3174,17 @@ mod tests {
 
         let mut read = store.begin_local(&partition).unwrap();
         assert!(store.pending(&mut read, &partition, 10).unwrap().is_empty());
-        let decision: (String, Option<String>, i64) = read.connection.query_row(
-            "SELECT resolution_kind, replacement_operation_id, resolved_at
+        let decision: (String, Option<String>, i64) = read
+            .connection
+            .query_row(
+                "SELECT resolution_kind, replacement_operation_id, resolved_at
              FROM sync_conflict_resolutions
              WHERE user_id = ?1 AND organization_id = ?2
                AND conflicted_operation_id = 'discard-original'",
-            params![read.user_id, read.organization_id],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
-        ).unwrap();
+                params![read.user_id, read.organization_id],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap();
         assert_eq!(decision, ("discard_local".to_owned(), None, 456));
         read.commit().unwrap();
 
@@ -3042,18 +3198,24 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("replay-user", "replay-org");
         let original = sync_operation("replay-original", partition.clone(), "old");
-        let replacement = versioned_sync_operation("replay-replacement", partition.clone(), "new", 0x44);
+        let replacement =
+            versioned_sync_operation("replay-replacement", partition.clone(), "new", 0x44);
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
-        store.mark_conflict(
-            &mut transaction,
-            &partition,
-            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
-        ).unwrap();
-        let first = SyncConflictResolution::retry_with_replacement(
-            &original,
-            replacement.clone(),
-        ).unwrap();
+        store
+            .enqueue(&mut transaction, &partition, original.clone())
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    original.id().clone(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
+        let first =
+            SyncConflictResolution::retry_with_replacement(&original, replacement.clone()).unwrap();
         assert_eq!(
             store
                 .resolve_conflict(&mut transaction, &partition, first, 321)
@@ -3068,21 +3230,21 @@ mod tests {
                 .unwrap(),
             SyncConflictResolutionOutcome::AlreadyResolved
         );
-        let changed_metadata = versioned_sync_operation(
-            "replay-replacement",
-            partition.clone(),
-            "new",
-            0x55,
-        );
-        let changed_replay = SyncConflictResolution::retry_with_replacement(
-            &original,
-            changed_metadata,
-        ).unwrap();
+        let changed_metadata =
+            versioned_sync_operation("replay-replacement", partition.clone(), "new", 0x55);
+        let changed_replay =
+            SyncConflictResolution::retry_with_replacement(&original, changed_metadata).unwrap();
         assert!(matches!(
             store.resolve_conflict(&mut transaction, &partition, changed_replay, 321),
             Err(SqliteStorageError::SyncConflictAlreadyResolved)
         ));
-        assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
+        assert_eq!(
+            store
+                .pending(&mut transaction, &partition, 10)
+                .unwrap()
+                .len(),
+            1
+        );
         transaction.commit().unwrap();
 
         drop(store);
@@ -3098,26 +3260,46 @@ mod tests {
         let existing = sync_operation("taken-id", partition.clone(), "already-used");
         let replacement = sync_operation("taken-id", partition.clone(), "new-payload");
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
-        store.enqueue(&mut transaction, &partition, existing).unwrap();
-        store.mark_conflict(
-            &mut transaction,
-            &partition,
-            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
-        ).unwrap();
+        store
+            .enqueue(&mut transaction, &partition, original.clone())
+            .unwrap();
+        store
+            .enqueue(&mut transaction, &partition, existing)
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    original.id().clone(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
 
         let resolution =
             SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
-        assert!(store.resolve_conflict(&mut transaction, &partition, resolution, 654).is_err());
-        let count: i64 = transaction.connection.query_row(
-            "SELECT COUNT(*) FROM sync_conflict_resolutions
+        assert!(store
+            .resolve_conflict(&mut transaction, &partition, resolution, 654)
+            .is_err());
+        let count: i64 = transaction
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sync_conflict_resolutions
              WHERE user_id = ?1 AND organization_id = ?2
                AND conflicted_operation_id = 'atomic-original'",
-            params![transaction.user_id, transaction.organization_id],
-            |row| row.get(0),
-        ).unwrap();
+                params![transaction.user_id, transaction.organization_id],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(count, 0);
-        assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
+        assert_eq!(
+            store
+                .pending(&mut transaction, &partition, 10)
+                .unwrap()
+                .len(),
+            1
+        );
         transaction.commit().unwrap();
 
         drop(store);
@@ -3134,17 +3316,21 @@ mod tests {
         let changed_replacement =
             sync_operation("tampered-replacement", partition.clone(), "tampered");
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
-        store.mark_conflict(
-            &mut transaction,
-            &partition,
-            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
-        ).unwrap();
+        store
+            .enqueue(&mut transaction, &partition, original.clone())
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    original.id().clone(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
 
-        let first = SyncConflictResolution::retry_with_replacement(
-            &original,
-            replacement,
-        ).unwrap();
+        let first = SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
         assert_eq!(
             store
                 .resolve_conflict(&mut transaction, &partition, first, 321)
@@ -3152,10 +3338,8 @@ mod tests {
             SyncConflictResolutionOutcome::Resolved
         );
 
-        let replay = SyncConflictResolution::retry_with_replacement(
-            &original,
-            changed_replacement,
-        ).unwrap();
+        let replay =
+            SyncConflictResolution::retry_with_replacement(&original, changed_replacement).unwrap();
         assert!(matches!(
             store.resolve_conflict(&mut transaction, &partition, replay, 321),
             Err(SqliteStorageError::SyncConflictAlreadyResolved)
@@ -3177,12 +3361,19 @@ mod tests {
         let original = sync_operation("outer-original", partition.clone(), "old");
         let replacement = sync_operation("outer-replacement", partition.clone(), "new");
         let mut seed = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut seed, &partition, original.clone()).unwrap();
-        store.mark_conflict(
-            &mut seed,
-            &partition,
-            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
-        ).unwrap();
+        store
+            .enqueue(&mut seed, &partition, original.clone())
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut seed,
+                &partition,
+                SyncConflict::new(
+                    original.id().clone(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
         seed.commit().unwrap();
 
         let mut decision = store.begin_local(&partition).unwrap();
@@ -3195,20 +3386,26 @@ mod tests {
 
         let mut read = store.begin_local(&partition).unwrap();
         assert!(store.pending(&mut read, &partition, 10).unwrap().is_empty());
-        let resolution_count: i64 = read.connection.query_row(
-            "SELECT COUNT(*) FROM sync_conflict_resolutions
+        let resolution_count: i64 = read
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sync_conflict_resolutions
              WHERE user_id = ?1 AND organization_id = ?2
                AND conflicted_operation_id = 'outer-original'",
-            params![read.user_id, read.organization_id],
-            |row| row.get(0),
-        ).unwrap();
-        let replacement_count: i64 = read.connection.query_row(
-            "SELECT COUNT(*) FROM sync_outbox
+                params![read.user_id, read.organization_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let replacement_count: i64 = read
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sync_outbox
              WHERE user_id = ?1 AND organization_id = ?2
                AND operation_id = 'outer-replacement'",
-            params![read.user_id, read.organization_id],
-            |row| row.get(0),
-        ).unwrap();
+                params![read.user_id, read.organization_id],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(resolution_count, 0);
         assert_eq!(replacement_count, 0);
         read.commit().unwrap();
@@ -3223,15 +3420,21 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("negative-time-user", "negative-time-org");
         let original = sync_operation("negative-time-original", partition.clone(), "old");
-        let replacement =
-            sync_operation("negative-time-replacement", partition.clone(), "new");
+        let replacement = sync_operation("negative-time-replacement", partition.clone(), "new");
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
-        store.mark_conflict(
-            &mut transaction,
-            &partition,
-            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
-        ).unwrap();
+        store
+            .enqueue(&mut transaction, &partition, original.clone())
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    original.id().clone(),
+                    SyncConflictKind::ConcurrentModification,
+                ),
+            )
+            .unwrap();
 
         let resolution =
             SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
@@ -3239,19 +3442,25 @@ mod tests {
             store.resolve_conflict(&mut transaction, &partition, resolution, -1),
             Err(SqliteStorageError::InvalidSyncAttemptTimestamp)
         ));
-        let resolution_count: i64 = transaction.connection.query_row(
-            "SELECT COUNT(*) FROM sync_conflict_resolutions
+        let resolution_count: i64 = transaction
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sync_conflict_resolutions
              WHERE user_id = ?1 AND organization_id = ?2",
-            params![transaction.user_id, transaction.organization_id],
-            |row| row.get(0),
-        ).unwrap();
-        let replacement_count: i64 = transaction.connection.query_row(
-            "SELECT COUNT(*) FROM sync_outbox
+                params![transaction.user_id, transaction.organization_id],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let replacement_count: i64 = transaction
+            .connection
+            .query_row(
+                "SELECT COUNT(*) FROM sync_outbox
              WHERE user_id = ?1 AND organization_id = ?2
                AND operation_id = 'negative-time-replacement'",
-            params![transaction.user_id, transaction.organization_id],
-            |row| row.get(0),
-        ).unwrap();
+                params![transaction.user_id, transaction.organization_id],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(resolution_count, 0);
         assert_eq!(replacement_count, 0);
         transaction.commit().unwrap();
@@ -3267,14 +3476,22 @@ mod tests {
         let partition = scope("reject-user", "reject-org");
         let original = sync_operation("still-pending", partition.clone(), "payload");
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
+        store
+            .enqueue(&mut transaction, &partition, original.clone())
+            .unwrap();
         let resolution = SyncConflictResolution::<String>::discard_local(&original);
 
         assert!(matches!(
             store.resolve_conflict(&mut transaction, &partition, resolution, 789),
             Err(SqliteStorageError::SyncOperationNotFound)
         ));
-        assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
+        assert_eq!(
+            store
+                .pending(&mut transaction, &partition, 10)
+                .unwrap()
+                .len(),
+            1
+        );
         transaction.commit().unwrap();
 
         drop(store);
@@ -3339,7 +3556,6 @@ mod tests {
         drop(verification);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn concurrent_openers_serialize_schema_migrations_and_all_succeed() {
@@ -3445,12 +3661,14 @@ mod tests {
         let reopened = SqliteLocalStore::open(&path);
         writer.execute_batch("ROLLBACK").unwrap();
 
-        assert!(reopened.is_ok(), "opening a current schema should not need a write lock");
+        assert!(
+            reopened.is_ok(),
+            "opening a current schema should not need a write lock"
+        );
         drop(reopened);
         drop(writer);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn failed_commit_rolls_back_and_releases_the_write_lock() {
@@ -3459,8 +3677,10 @@ mod tests {
         let partition = scope("commit-failure-user", "commit-failure-org");
         let transaction = store.begin_local(&partition).unwrap();
 
-        transaction.connection.execute_batch(
-            "
+        transaction
+            .connection
+            .execute_batch(
+                "
             CREATE TABLE deferred_parent (id INTEGER PRIMARY KEY);
             CREATE TABLE deferred_child (
                 parent_id INTEGER REFERENCES deferred_parent(id)
@@ -3468,7 +3688,8 @@ mod tests {
             );
             INSERT INTO deferred_child (parent_id) VALUES (404);
             ",
-        ).unwrap();
+            )
+            .unwrap();
 
         // The deferred foreign-key violation is checked at COMMIT, not INSERT.
         assert!(transaction.commit().is_err());
@@ -3477,20 +3698,24 @@ mod tests {
         contender.busy_timeout(std::time::Duration::ZERO).unwrap();
         contender.execute_batch("BEGIN IMMEDIATE").unwrap();
 
-        let child_table_count: i64 = contender.query_row(
-            "SELECT COUNT(*) FROM sqlite_master
+        let child_table_count: i64 = contender
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
              WHERE type = 'table' AND name = 'deferred_child'",
-            [],
-            |row| row.get(0),
-        ).unwrap();
-        assert_eq!(child_table_count, 0, "failed commit must roll back transactional DDL");
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(
+            child_table_count, 0,
+            "failed commit must roll back transactional DDL"
+        );
 
         contender.execute_batch("ROLLBACK").unwrap();
         drop(contender);
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn sync_delivery_claim_is_exclusive_and_records_attempt_metadata_atomically() {
@@ -3499,23 +3724,32 @@ mod tests {
         let partition = scope("lease-user", "lease-org");
         let operation_id = SyncOperationId::parse("lease-op").unwrap();
         let mut setup = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
 
         let mut first = store.begin_local(&partition).unwrap();
-        assert!(store.claim_delivery(
-            &mut first, &partition, &operation_id, "worker-a", 100, 30,
-        ).unwrap());
+        assert!(store
+            .claim_delivery(&mut first, &partition, &operation_id, "worker-a", 100, 30,)
+            .unwrap());
         first.commit().unwrap();
 
         let mut competing = store.begin_local(&partition).unwrap();
-        assert!(!store.claim_delivery(
-            &mut competing, &partition, &operation_id, "worker-b", 110, 30,
-        ).unwrap());
+        assert!(!store
+            .claim_delivery(
+                &mut competing,
+                &partition,
+                &operation_id,
+                "worker-b",
+                110,
+                30,
+            )
+            .unwrap());
         competing.commit().unwrap();
 
         let mut inspect = store.begin_local(&partition).unwrap();
@@ -3536,16 +3770,17 @@ mod tests {
 
         let setup_store = SqliteLocalStore::open(&path).unwrap();
         let mut setup = setup_store.begin_local(&partition).unwrap();
-        setup_store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-abort-race-op", partition.clone(), "payload"),
-        ).unwrap();
+        setup_store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-abort-race-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
         drop(setup_store);
 
-        let (owner_holds_tx_sender, owner_holds_tx_receiver) =
-            std::sync::mpsc::channel::<()>();
+        let (owner_holds_tx_sender, owner_holds_tx_receiver) = std::sync::mpsc::channel::<()>();
         let (contender_started_sender, contender_started_receiver) =
             std::sync::mpsc::channel::<()>();
         let (contender_acquired_sender, contender_acquired_receiver) =
@@ -3558,14 +3793,16 @@ mod tests {
             let store = SqliteLocalStore::open(owner_path).unwrap();
             let transaction = store.begin_local(&owner_partition).unwrap();
             let mut transaction = transaction;
-            assert!(store.claim_delivery(
-                &mut transaction,
-                &owner_partition,
-                &owner_operation_id,
-                "owner-that-aborts",
-                100,
-                60,
-            ).unwrap());
+            assert!(store
+                .claim_delivery(
+                    &mut transaction,
+                    &owner_partition,
+                    &owner_operation_id,
+                    "owner-that-aborts",
+                    100,
+                    60,
+                )
+                .unwrap());
             owner_holds_tx_sender.send(()).unwrap();
 
             // The contender announces immediately before attempting BEGIN
@@ -3596,14 +3833,16 @@ mod tests {
 
             let mut transaction = store.begin_local(&contender_partition).unwrap();
             contender_acquired_sender.send(()).unwrap();
-            let claimed = store.claim_delivery(
-                &mut transaction,
-                &contender_partition,
-                &contender_operation_id,
-                "worker-after-rollback",
-                101,
-                60,
-            ).unwrap();
+            let claimed = store
+                .claim_delivery(
+                    &mut transaction,
+                    &contender_partition,
+                    &contender_operation_id,
+                    "worker-after-rollback",
+                    101,
+                    60,
+                )
+                .unwrap();
             transaction.commit().unwrap();
             claimed
         });
@@ -3613,7 +3852,9 @@ mod tests {
 
         let verification = SqliteLocalStore::open(&path).unwrap();
         let mut inspect = verification.begin_local(&partition).unwrap();
-        let pending = verification.pending_entries(&mut inspect, &partition, 10).unwrap();
+        let pending = verification
+            .pending_entries(&mut inspect, &partition, 10)
+            .unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].attempt_count(), 1);
         assert_eq!(pending[0].last_attempt_at(), Some(101));
@@ -3632,11 +3873,13 @@ mod tests {
 
         let setup_store = SqliteLocalStore::open(&path).unwrap();
         let mut setup = setup_store.begin_local(&partition).unwrap();
-        setup_store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-timeout-op", partition.clone(), "payload"),
-        ).unwrap();
+        setup_store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-timeout-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
         drop(setup_store);
 
@@ -3659,18 +3902,22 @@ mod tests {
         drop(owner_store);
 
         let mut recovery = contender_store.begin_local(&partition).unwrap();
-        assert!(contender_store.claim_delivery(
-            &mut recovery,
-            &partition,
-            &operation_id,
-            "worker-after-timeout",
-            101,
-            60,
-        ).unwrap());
+        assert!(contender_store
+            .claim_delivery(
+                &mut recovery,
+                &partition,
+                &operation_id,
+                "worker-after-timeout",
+                101,
+                60,
+            )
+            .unwrap());
         recovery.commit().unwrap();
 
         let mut inspect = contender_store.begin_local(&partition).unwrap();
-        let pending = contender_store.pending_entries(&mut inspect, &partition, 10).unwrap();
+        let pending = contender_store
+            .pending_entries(&mut inspect, &partition, 10)
+            .unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].attempt_count(), 1);
         assert_eq!(pending[0].last_attempt_at(), Some(101));
@@ -3689,11 +3936,13 @@ mod tests {
 
         let setup_store = SqliteLocalStore::open(&path).unwrap();
         let mut setup = setup_store.begin_local(&partition).unwrap();
-        setup_store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-race-op", partition.clone(), "payload"),
-        ).unwrap();
+        setup_store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-race-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
         drop(setup_store);
 
@@ -3708,20 +3957,16 @@ mod tests {
                 let store = SqliteLocalStore::open(path).unwrap();
                 start.wait();
                 let mut transaction = store.begin_local(&partition).unwrap();
-                let claimed = store.claim_delivery(
-                    &mut transaction,
-                    &partition,
-                    &operation_id,
-                    owner,
-                    100,
-                    60,
-                ).unwrap();
+                let claimed = store
+                    .claim_delivery(&mut transaction, &partition, &operation_id, owner, 100, 60)
+                    .unwrap();
                 transaction.commit().unwrap();
                 claimed
             }));
         }
 
-        let results: Vec<bool> = workers.into_iter()
+        let results: Vec<bool> = workers
+            .into_iter()
             .map(|worker| worker.join().unwrap())
             .collect();
         assert_eq!(results.iter().filter(|claimed| **claimed).count(), 1);
@@ -3729,7 +3974,9 @@ mod tests {
 
         let verification = SqliteLocalStore::open(&path).unwrap();
         let mut inspect = verification.begin_local(&partition).unwrap();
-        let pending = verification.pending_entries(&mut inspect, &partition, 10).unwrap();
+        let pending = verification
+            .pending_entries(&mut inspect, &partition, 10)
+            .unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].attempt_count(), 1);
         assert_eq!(pending[0].delivery_lease_expires_at(), Some(160));
@@ -3746,17 +3993,19 @@ mod tests {
         let partition = scope("lease-recovery-user", "lease-recovery-org");
         let operation_id = SyncOperationId::parse("lease-recovery-op").unwrap();
         let mut setup = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-recovery-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-recovery-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
 
         let mut first = store.begin_local(&partition).unwrap();
-        assert!(store.claim_delivery(
-            &mut first, &partition, &operation_id, "old-owner", 100, 20,
-        ).unwrap());
+        assert!(store
+            .claim_delivery(&mut first, &partition, &operation_id, "old-owner", 100, 20,)
+            .unwrap());
         first.commit().unwrap();
         drop(store);
 
@@ -3764,22 +4013,36 @@ mod tests {
         // durable outbox and reclaims only after the lease deadline.
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let mut recovered = reopened.begin_local(&partition).unwrap();
-        assert!(reopened.claim_delivery(
-            &mut recovered, &partition, &operation_id, "new-owner", 120, 20,
-        ).unwrap());
+        assert!(reopened
+            .claim_delivery(
+                &mut recovered,
+                &partition,
+                &operation_id,
+                "new-owner",
+                120,
+                20,
+            )
+            .unwrap());
         assert!(matches!(
             reopened.acknowledge_claimed(
-                &mut recovered, &partition, &operation_id, "old-owner", 120,
+                &mut recovered,
+                &partition,
+                &operation_id,
+                "old-owner",
+                120,
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
-        reopened.acknowledge_claimed(
-            &mut recovered, &partition, &operation_id, "new-owner", 120,
-        ).unwrap();
+        reopened
+            .acknowledge_claimed(&mut recovered, &partition, &operation_id, "new-owner", 120)
+            .unwrap();
         recovered.commit().unwrap();
 
         let mut inspect = reopened.begin_local(&partition).unwrap();
-        assert!(reopened.pending(&mut inspect, &partition, 10).unwrap().is_empty());
+        assert!(reopened
+            .pending(&mut inspect, &partition, 10)
+            .unwrap()
+            .is_empty());
         inspect.commit().unwrap();
         drop(reopened);
         let _ = std::fs::remove_file(path);
@@ -3793,18 +4056,18 @@ mod tests {
         let foreign = scope("lease-other-user", "lease-scope-org");
         let operation_id = SyncOperationId::parse("lease-scope-op").unwrap();
         let mut setup = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-scope-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-scope-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
 
         let mut transaction = store.begin_local(&partition).unwrap();
         assert!(matches!(
-            store.claim_delivery(
-                &mut transaction, &foreign, &operation_id, "worker", 100, 30,
-            ),
+            store.claim_delivery(&mut transaction, &foreign, &operation_id, "worker", 100, 30,),
             Err(SqliteStorageError::ContextScopeMismatch)
         ));
         transaction.commit().unwrap();
@@ -3819,11 +4082,13 @@ mod tests {
         let partition = scope("lease-validation-user", "lease-validation-org");
         let operation_id = SyncOperationId::parse("lease-validation-op").unwrap();
         let mut setup = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-validation-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-validation-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         assert!(matches!(
             store.claim_delivery(&mut setup, &partition, &operation_id, "  ", 100, 30),
             Err(SqliteStorageError::InvalidSyncDeliveryClaim)
@@ -3837,7 +4102,6 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn legacy_outcome_methods_cannot_mutate_an_operation_held_by_a_lease() {
         let path = database_path();
@@ -3845,14 +4109,23 @@ mod tests {
         let partition = scope("lease-legacy-user", "lease-legacy-org");
         let operation_id = SyncOperationId::parse("lease-legacy-op").unwrap();
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("lease-legacy-op", partition.clone(), "payload"),
-        ).unwrap();
-        assert!(store.claim_delivery(
-            &mut transaction, &partition, &operation_id, "lease-owner", 100, 30,
-        ).unwrap());
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("lease-legacy-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        assert!(store
+            .claim_delivery(
+                &mut transaction,
+                &partition,
+                &operation_id,
+                "lease-owner",
+                100,
+                30,
+            )
+            .unwrap());
 
         assert!(matches!(
             store.acknowledge(
@@ -3870,9 +4143,15 @@ mod tests {
             ),
             Err(SqliteStorageError::SyncOperationNotFound)
         ));
-        store.acknowledge_claimed(
-            &mut transaction, &partition, &operation_id, "lease-owner", 110,
-        ).unwrap();
+        store
+            .acknowledge_claimed(
+                &mut transaction,
+                &partition,
+                &operation_id,
+                "lease-owner",
+                110,
+            )
+            .unwrap();
         transaction.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
@@ -3885,30 +4164,43 @@ mod tests {
         let partition = scope("lease-conflict-user", "lease-conflict-org");
         let operation_id = SyncOperationId::parse("lease-conflict-op").unwrap();
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("lease-conflict-op", partition.clone(), "payload"),
-        ).unwrap();
-        assert!(store.claim_delivery(
-            &mut transaction, &partition, &operation_id, "conflict-owner", 100, 30,
-        ).unwrap());
-        store.mark_conflict_claimed(
-            &mut transaction,
-            &partition,
-            SyncConflict::new(operation_id, SyncConflictKind::ConcurrentModification),
-            "conflict-owner",
-            110,
-        ).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("lease-conflict-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        assert!(store
+            .claim_delivery(
+                &mut transaction,
+                &partition,
+                &operation_id,
+                "conflict-owner",
+                100,
+                30,
+            )
+            .unwrap());
+        store
+            .mark_conflict_claimed(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(operation_id, SyncConflictKind::ConcurrentModification),
+                "conflict-owner",
+                110,
+            )
+            .unwrap();
         transaction.commit().unwrap();
 
         let mut inspect = store.begin_local(&partition).unwrap();
-        assert!(store.pending(&mut inspect, &partition, 10).unwrap().is_empty());
+        assert!(store
+            .pending(&mut inspect, &partition, 10)
+            .unwrap()
+            .is_empty());
         inspect.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn concurrent_sqlite_workers_cannot_claim_the_same_pending_operation() {
@@ -3917,11 +4209,13 @@ mod tests {
         let partition = scope("lease-race-user", "lease-race-org");
         let operation_id = SyncOperationId::parse("lease-race-op").unwrap();
         let mut setup = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("lease-race-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("lease-race-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
         drop(store);
 
@@ -3937,20 +4231,16 @@ mod tests {
                 let store = SqliteLocalStore::open(path).unwrap();
                 barrier.wait();
                 let mut transaction = store.begin_local(&partition).unwrap();
-                let claimed = store.claim_delivery(
-                    &mut transaction,
-                    &partition,
-                    &operation_id,
-                    worker,
-                    500,
-                    60,
-                ).unwrap();
+                let claimed = store
+                    .claim_delivery(&mut transaction, &partition, &operation_id, worker, 500, 60)
+                    .unwrap();
                 transaction.commit().unwrap();
                 claimed
             }));
         }
         barrier.wait();
-        let claims = handles.into_iter()
+        let claims = handles
+            .into_iter()
             .map(|handle| handle.join().unwrap())
             .filter(|claimed| *claimed)
             .count();
@@ -3959,25 +4249,27 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn sqlite_v7_to_v8_migration_adds_claim_columns_and_preserves_outbox_rows() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("v7-lease-user", "v7-lease-org");
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("v7-lease-op", partition.clone(), "preserved-v7-payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("v7-lease-op", partition.clone(), "preserved-v7-payload"),
+            )
+            .unwrap();
         transaction.commit().unwrap();
         drop(store);
 
         // Rewind this fixture to the exact v7 shape, preserving its row.
         let fixture = rusqlite::Connection::open(&path).unwrap();
-        fixture.execute_batch(
-            "
+        fixture
+            .execute_batch(
+                "
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
             ALTER TABLE sync_outbox DROP COLUMN claim_token;
@@ -3986,7 +4278,8 @@ mod tests {
                 WHERE key = 'schema_version';
             PRAGMA user_version = 7;
             ",
-        ).unwrap();
+            )
+            .unwrap();
         drop(fixture);
 
         let migrated = SqliteLocalStore::open(&path).unwrap();
@@ -4002,18 +4295,19 @@ mod tests {
         let version: i64 = verification
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        let columns: i64 = verification.query_row(
-            "SELECT COUNT(*) FROM pragma_table_info('sync_outbox')
+        let columns: i64 = verification
+            .query_row(
+                "SELECT COUNT(*) FROM pragma_table_info('sync_outbox')
              WHERE name IN ('claim_token', 'claim_expires_at')",
-            [],
-            |row| row.get(0),
-        ).unwrap();
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(version, 8);
         assert_eq!(columns, 2);
         drop(verification);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn sqlite_delivery_claim_cannot_skip_an_older_pending_operation() {
@@ -4023,38 +4317,69 @@ mod tests {
         let first_id = SyncOperationId::parse("fifo-first").unwrap();
         let second_id = SyncOperationId::parse("fifo-second").unwrap();
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("fifo-first", partition.clone(), "first"),
-        ).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("fifo-second", partition.clone(), "second"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("fifo-first", partition.clone(), "first"),
+            )
+            .unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("fifo-second", partition.clone(), "second"),
+            )
+            .unwrap();
 
-        assert!(!store.claim_delivery(
-            &mut transaction, &partition, &second_id, "second-worker", 100, 30,
-        ).unwrap());
-        assert!(store.claim_delivery(
-            &mut transaction, &partition, &first_id, "first-worker", 100, 30,
-        ).unwrap());
-        assert!(!store.claim_delivery(
-            &mut transaction, &partition, &second_id, "second-worker", 100, 30,
-        ).unwrap());
-        store.acknowledge_claimed(
-            &mut transaction, &partition, &first_id, "first-worker", 110,
-        ).unwrap();
-        assert!(store.claim_delivery(
-            &mut transaction, &partition, &second_id, "second-worker", 110, 30,
-        ).unwrap());
+        assert!(!store
+            .claim_delivery(
+                &mut transaction,
+                &partition,
+                &second_id,
+                "second-worker",
+                100,
+                30,
+            )
+            .unwrap());
+        assert!(store
+            .claim_delivery(
+                &mut transaction,
+                &partition,
+                &first_id,
+                "first-worker",
+                100,
+                30,
+            )
+            .unwrap());
+        assert!(!store
+            .claim_delivery(
+                &mut transaction,
+                &partition,
+                &second_id,
+                "second-worker",
+                100,
+                30,
+            )
+            .unwrap());
+        store
+            .acknowledge_claimed(&mut transaction, &partition, &first_id, "first-worker", 110)
+            .unwrap();
+        assert!(store
+            .claim_delivery(
+                &mut transaction,
+                &partition,
+                &second_id,
+                "second-worker",
+                110,
+                30,
+            )
+            .unwrap());
         transaction.commit().unwrap();
 
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn shared_sync_queue_port_claims_and_acknowledges_with_the_core_lease_contract() {
@@ -4066,41 +4391,69 @@ mod tests {
             operation_id.clone(),
             SyncDeliveryOwnerToken::parse("runtime-generated-opaque-token").unwrap(),
             130,
-        ).unwrap();
+        )
+        .unwrap();
 
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("shared-lease-op", partition.clone(), "payload"),
-        ).unwrap();
-        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
-            &store, &mut transaction, &partition, &lease, 100,
-        ).unwrap());
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("shared-lease-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        assert!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+                &store,
+                &mut transaction,
+                &partition,
+                &lease,
+                100,
+            )
+            .unwrap()
+        );
 
         let mut other_lease = SyncDeliveryLease::new(
             operation_id,
             SyncDeliveryOwnerToken::parse("other-runtime-token").unwrap(),
             140,
-        ).unwrap();
-        assert!(!OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
-            &store, &mut transaction, &partition, &other_lease, 110,
-        ).unwrap());
+        )
+        .unwrap();
+        assert!(
+            !OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+                &store,
+                &mut transaction,
+                &partition,
+                &other_lease,
+                110,
+            )
+            .unwrap()
+        );
         other_lease = SyncDeliveryLease::new(
             SyncOperationId::parse("unrelated-op").unwrap(),
             SyncDeliveryOwnerToken::parse("other-runtime-token").unwrap(),
             140,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(matches!(
             OfflineSyncQueuePort::<SqliteTransaction, String>::acknowledge_claimed(
-                &store, &mut transaction, &partition, &other_lease, 120,
+                &store,
+                &mut transaction,
+                &partition,
+                &other_lease,
+                120,
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
 
         OfflineSyncQueuePort::<SqliteTransaction, String>::acknowledge_claimed(
-            &store, &mut transaction, &partition, &lease, 120,
-        ).unwrap();
+            &store,
+            &mut transaction,
+            &partition,
+            &lease,
+            120,
+        )
+        .unwrap();
         transaction.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
@@ -4116,16 +4469,23 @@ mod tests {
             operation_id.clone(),
             SyncDeliveryOwnerToken::parse("expired-runtime-token").unwrap(),
             150,
-        ).unwrap();
+        )
+        .unwrap();
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("expired-core-lease-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("expired-core-lease-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         assert!(matches!(
             OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
-                &store, &mut transaction, &partition, &lease, 150,
+                &store,
+                &mut transaction,
+                &partition,
+                &lease,
+                150,
             ),
             Err(SqliteStorageError::InvalidSyncDeliveryClaim)
         ));
@@ -4133,7 +4493,6 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn shared_sync_queue_port_marks_conflict_only_for_the_matching_live_lease() {
@@ -4145,16 +4504,26 @@ mod tests {
             operation_id.clone(),
             SyncDeliveryOwnerToken::parse("conflict-runtime-token").unwrap(),
             130,
-        ).unwrap();
+        )
+        .unwrap();
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("shared-conflict-op", partition.clone(), "payload"),
-        ).unwrap();
-        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
-            &store, &mut transaction, &partition, &lease, 100,
-        ).unwrap());
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("shared-conflict-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        assert!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+                &store,
+                &mut transaction,
+                &partition,
+                &lease,
+                100,
+            )
+            .unwrap()
+        );
 
         let wrong_conflict = SyncConflict::new(
             SyncOperationId::parse("different-operation").unwrap(),
@@ -4162,7 +4531,12 @@ mod tests {
         );
         assert!(matches!(
             OfflineSyncQueuePort::<SqliteTransaction, String>::mark_conflict_claimed(
-                &store, &mut transaction, &partition, wrong_conflict, &lease, 110,
+                &store,
+                &mut transaction,
+                &partition,
+                wrong_conflict,
+                &lease,
+                110,
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
@@ -4174,12 +4548,12 @@ mod tests {
             SyncConflict::new(operation_id, SyncConflictKind::PermissionRevoked),
             &lease,
             110,
-        ).unwrap();
+        )
+        .unwrap();
         transaction.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn legacy_record_attempt_cannot_change_retry_metadata_while_a_lease_is_held() {
@@ -4191,19 +4565,33 @@ mod tests {
             operation_id.clone(),
             SyncDeliveryOwnerToken::parse("record-attempt-owner").unwrap(),
             130,
-        ).unwrap();
+        )
+        .unwrap();
         let mut transaction = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("lease-record-attempt-op", partition.clone(), "payload"),
-        ).unwrap();
-        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
-            &store, &mut transaction, &partition, &lease, 100,
-        ).unwrap());
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("lease-record-attempt-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        assert!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+                &store,
+                &mut transaction,
+                &partition,
+                &lease,
+                100,
+            )
+            .unwrap()
+        );
         assert!(matches!(
             OfflineSyncQueuePort::<SqliteTransaction, String>::record_attempt(
-                &store, &mut transaction, &partition, &operation_id, 105,
+                &store,
+                &mut transaction,
+                &partition,
+                &operation_id,
+                105,
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
@@ -4218,7 +4606,6 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn dropping_an_uncommitted_delivery_claim_leaves_the_operation_claimable() {
         let path = database_path();
@@ -4226,47 +4613,57 @@ mod tests {
         let operation_id = SyncOperationId::parse("claim-rollback-op").unwrap();
         let store = SqliteLocalStore::open(&path).unwrap();
         let mut setup = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("claim-rollback-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("claim-rollback-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
 
         {
             let mut uncommitted = store.begin_local(&partition).unwrap();
-            assert!(store.claim_delivery(
-                &mut uncommitted,
-                &partition,
-                &operation_id,
-                "worker-that-crashes",
-                100,
-                60,
-            ).unwrap());
+            assert!(store
+                .claim_delivery(
+                    &mut uncommitted,
+                    &partition,
+                    &operation_id,
+                    "worker-that-crashes",
+                    100,
+                    60,
+                )
+                .unwrap());
             // Dropping the transaction simulates a process failure before the
             // claim commit. No network dispatch is permitted in this state.
         }
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let mut recovery = reopened.begin_local(&partition).unwrap();
-        let entries = reopened.pending_entries(&mut recovery, &partition, 10).unwrap();
+        let entries = reopened
+            .pending_entries(&mut recovery, &partition, 10)
+            .unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].attempt_count(), 0);
         assert_eq!(entries[0].last_attempt_at(), None);
         assert_eq!(entries[0].delivery_lease_expires_at(), None);
 
-        assert!(reopened.claim_delivery(
-            &mut recovery,
-            &partition,
-            &operation_id,
-            "recovery-worker",
-            101,
-            60,
-        ).unwrap());
+        assert!(reopened
+            .claim_delivery(
+                &mut recovery,
+                &partition,
+                &operation_id,
+                "recovery-worker",
+                101,
+                60,
+            )
+            .unwrap());
         recovery.commit().unwrap();
 
         let mut verify = reopened.begin_local(&partition).unwrap();
-        let claimed = reopened.pending_entries(&mut verify, &partition, 10).unwrap();
+        let claimed = reopened
+            .pending_entries(&mut verify, &partition, 10)
+            .unwrap();
         assert_eq!(claimed.len(), 1);
         assert_eq!(claimed[0].attempt_count(), 1);
         assert_eq!(claimed[0].last_attempt_at(), Some(101));
@@ -4285,22 +4682,26 @@ mod tests {
         let operation_id = SyncOperationId::parse("claim-committed-op").unwrap();
         let store = SqliteLocalStore::open(&path).unwrap();
         let mut setup = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut setup,
-            &partition,
-            sync_operation("claim-committed-op", partition.clone(), "payload"),
-        ).unwrap();
+        store
+            .enqueue(
+                &mut setup,
+                &partition,
+                sync_operation("claim-committed-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         setup.commit().unwrap();
 
         let mut first_claim = store.begin_local(&partition).unwrap();
-        assert!(store.claim_delivery(
-            &mut first_claim,
-            &partition,
-            &operation_id,
-            "worker-that-crashes-after-claim-commit",
-            100,
-            60,
-        ).unwrap());
+        assert!(store
+            .claim_delivery(
+                &mut first_claim,
+                &partition,
+                &operation_id,
+                "worker-that-crashes-after-claim-commit",
+                100,
+                60,
+            )
+            .unwrap());
         first_claim.commit().unwrap();
 
         // Simulate process termination after the durable claim commit but
@@ -4309,34 +4710,42 @@ mod tests {
         let reopened = SqliteLocalStore::open(&path).unwrap();
 
         let mut before_expiry = reopened.begin_local(&partition).unwrap();
-        let persisted = reopened.pending_entries(&mut before_expiry, &partition, 10).unwrap();
+        let persisted = reopened
+            .pending_entries(&mut before_expiry, &partition, 10)
+            .unwrap();
         assert_eq!(persisted.len(), 1);
         assert_eq!(persisted[0].attempt_count(), 1);
         assert_eq!(persisted[0].last_attempt_at(), Some(100));
         assert_eq!(persisted[0].delivery_lease_expires_at(), Some(160));
-        assert!(!reopened.claim_delivery(
-            &mut before_expiry,
-            &partition,
-            &operation_id,
-            "recovery-worker-too-early",
-            159,
-            60,
-        ).unwrap());
+        assert!(!reopened
+            .claim_delivery(
+                &mut before_expiry,
+                &partition,
+                &operation_id,
+                "recovery-worker-too-early",
+                159,
+                60,
+            )
+            .unwrap());
         before_expiry.commit().unwrap();
 
         let mut at_expiry = reopened.begin_local(&partition).unwrap();
-        assert!(reopened.claim_delivery(
-            &mut at_expiry,
-            &partition,
-            &operation_id,
-            "recovery-worker-at-expiry",
-            160,
-            60,
-        ).unwrap());
+        assert!(reopened
+            .claim_delivery(
+                &mut at_expiry,
+                &partition,
+                &operation_id,
+                "recovery-worker-at-expiry",
+                160,
+                60,
+            )
+            .unwrap());
         at_expiry.commit().unwrap();
 
         let mut verify = reopened.begin_local(&partition).unwrap();
-        let reclaimed = reopened.pending_entries(&mut verify, &partition, 10).unwrap();
+        let reclaimed = reopened
+            .pending_entries(&mut verify, &partition, 10)
+            .unwrap();
         assert_eq!(reclaimed.len(), 1);
         assert_eq!(reclaimed[0].attempt_count(), 2);
         assert_eq!(reclaimed[0].last_attempt_at(), Some(160));
@@ -4357,23 +4766,31 @@ mod tests {
             operation_id,
             SyncDeliveryOwnerToken::parse("snapshot-owner-token").unwrap(),
             160,
-        ).unwrap();
+        )
+        .unwrap();
 
         let mut write = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut write,
-            &partition,
-            sync_operation("lease-snapshot-op", partition.clone(), "payload"),
-        ).unwrap();
-        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
-            &store, &mut write, &partition, &lease, 100,
-        ).unwrap());
+        store
+            .enqueue(
+                &mut write,
+                &partition,
+                sync_operation("lease-snapshot-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        assert!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+                &store, &mut write, &partition, &lease, 100,
+            )
+            .unwrap()
+        );
         write.commit().unwrap();
         drop(store);
 
         let reopened_store = SqliteLocalStore::open(&path).unwrap();
         let mut read = reopened_store.begin_local(&partition).unwrap();
-        let entries = reopened_store.pending_entries(&mut read, &partition, 10).unwrap();
+        let entries = reopened_store
+            .pending_entries(&mut read, &partition, 10)
+            .unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].delivery_lease_expires_at(), Some(160));
         assert_eq!(
@@ -4383,7 +4800,8 @@ mod tests {
                 120,
                 &SyncRetryPolicy::new(10, 60).unwrap(),
                 None,
-            ).unwrap(),
+            )
+            .unwrap(),
             SyncDeliveryDecision::WaitUntil(160)
         );
         read.commit().unwrap();
@@ -4400,12 +4818,17 @@ mod tests {
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let mut write = store.begin_local(&partition).unwrap();
-            store.enqueue(
-                &mut write, &partition,
-                sync_operation("phase-read-ack", partition.clone(), "payload"),
-            ).unwrap();
+            store
+                .enqueue(
+                    &mut write,
+                    &partition,
+                    sync_operation("phase-read-ack", partition.clone(), "payload"),
+                )
+                .unwrap();
             assert_eq!(
-                store.sync_operation_phase(&mut write, &partition, &operation_id).unwrap(),
+                store
+                    .sync_operation_phase(&mut write, &partition, &operation_id)
+                    .unwrap(),
                 Some(SyncOperationPhaseKind::Pending)
             );
             write.commit().unwrap();
@@ -4413,22 +4836,37 @@ mod tests {
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let mut claim = store.begin_local(&partition).unwrap();
-            assert!(store.claim_delivery(
-                &mut claim, &partition, &operation_id, "phase-read-owner", 100, 30,
-            ).unwrap());
+            assert!(store
+                .claim_delivery(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "phase-read-owner",
+                    100,
+                    30,
+                )
+                .unwrap());
             claim.commit().unwrap();
 
             let mut acknowledgement = store.begin_local(&partition).unwrap();
-            store.acknowledge_claimed(
-                &mut acknowledgement, &partition, &operation_id, "phase-read-owner", 110,
-            ).unwrap();
+            store
+                .acknowledge_claimed(
+                    &mut acknowledgement,
+                    &partition,
+                    &operation_id,
+                    "phase-read-owner",
+                    110,
+                )
+                .unwrap();
             acknowledgement.commit().unwrap();
         }
         {
             let reopened = SqliteLocalStore::open(&path).unwrap();
             let mut read = reopened.begin_local(&partition).unwrap();
             assert_eq!(
-                reopened.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
+                reopened
+                    .sync_operation_phase(&mut read, &partition, &operation_id)
+                    .unwrap(),
                 Some(SyncOperationPhaseKind::Acknowledged)
             );
             read.commit().unwrap();
@@ -4444,27 +4882,47 @@ mod tests {
         let missing_id = SyncOperationId::parse("phase-read-missing").unwrap();
         let store = SqliteLocalStore::open(&path).unwrap();
         let mut write = store.begin_local(&partition).unwrap();
-        store.enqueue(
-            &mut write, &partition,
-            sync_operation("phase-read-conflict", partition.clone(), "payload"),
-        ).unwrap();
-        assert!(store.claim_delivery(
-            &mut write, &partition, &operation_id, "phase-conflict-owner", 100, 30,
-        ).unwrap());
-        store.mark_conflict_claimed(
-            &mut write, &partition,
-            SyncConflict::new(operation_id.clone(), SyncConflictKind::PermissionRevoked),
-            "phase-conflict-owner", 110,
-        ).unwrap();
+        store
+            .enqueue(
+                &mut write,
+                &partition,
+                sync_operation("phase-read-conflict", partition.clone(), "payload"),
+            )
+            .unwrap();
+        assert!(store
+            .claim_delivery(
+                &mut write,
+                &partition,
+                &operation_id,
+                "phase-conflict-owner",
+                100,
+                30,
+            )
+            .unwrap());
+        store
+            .mark_conflict_claimed(
+                &mut write,
+                &partition,
+                SyncConflict::new(operation_id.clone(), SyncConflictKind::PermissionRevoked),
+                "phase-conflict-owner",
+                110,
+            )
+            .unwrap();
         write.commit().unwrap();
 
         let mut read = store.begin_local(&partition).unwrap();
         assert_eq!(
-            store.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
-            Some(SyncOperationPhaseKind::Conflicted { kind: SyncConflictKind::PermissionRevoked })
+            store
+                .sync_operation_phase(&mut read, &partition, &operation_id)
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Conflicted {
+                kind: SyncConflictKind::PermissionRevoked
+            })
         );
         assert_eq!(
-            store.sync_operation_phase(&mut read, &partition, &missing_id).unwrap(),
+            store
+                .sync_operation_phase(&mut read, &partition, &missing_id)
+                .unwrap(),
             None
         );
         read.commit().unwrap();
@@ -4489,7 +4947,6 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn rolled_back_acknowledgement_remains_pending_after_reopening_the_store() {
         let path = database_path();
@@ -4498,28 +4955,46 @@ mod tests {
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let mut write = store.begin_local(&partition).unwrap();
-            store.enqueue(
-                &mut write, &partition,
-                sync_operation("phase-rollback-op", partition.clone(), "payload"),
-            ).unwrap();
+            store
+                .enqueue(
+                    &mut write,
+                    &partition,
+                    sync_operation("phase-rollback-op", partition.clone(), "payload"),
+                )
+                .unwrap();
             write.commit().unwrap();
 
             let mut claim = store.begin_local(&partition).unwrap();
-            assert!(store.claim_delivery(
-                &mut claim, &partition, &operation_id, "phase-rollback-owner", 100, 30,
-            ).unwrap());
+            assert!(store
+                .claim_delivery(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "phase-rollback-owner",
+                    100,
+                    30,
+                )
+                .unwrap());
             claim.commit().unwrap();
 
             let mut ambiguous_ack = store.begin_local(&partition).unwrap();
-            store.acknowledge_claimed(
-                &mut ambiguous_ack, &partition, &operation_id, "phase-rollback-owner", 110,
-            ).unwrap();
+            store
+                .acknowledge_claimed(
+                    &mut ambiguous_ack,
+                    &partition,
+                    &operation_id,
+                    "phase-rollback-owner",
+                    110,
+                )
+                .unwrap();
             drop(ambiguous_ack);
         }
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let mut read = reopened.begin_local(&partition).unwrap();
         assert_eq!(
-            reopened.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
+            reopened
+                .sync_operation_phase(&mut read, &partition, &operation_id)
+                .unwrap(),
             Some(SyncOperationPhaseKind::Pending)
         );
         read.commit().unwrap();
@@ -4527,9 +5002,9 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
-    fn ambiguous_acknowledgement_rollback_preserves_exact_pending_identity_and_digest_after_restart() {
+    fn ambiguous_acknowledgement_rollback_preserves_exact_pending_identity_and_digest_after_restart(
+    ) {
         let path = database_path();
         let partition = scope("ambiguous-ack-payload-user", "ambiguous-ack-payload-org");
         let operation_id = SyncOperationId::parse("ambiguous-ack-payload-op").unwrap();
@@ -4538,39 +5013,45 @@ mod tests {
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let mut enqueue = store.begin_local(&partition).unwrap();
-            store.enqueue(
-                &mut enqueue,
-                &partition,
-                versioned_sync_operation(
-                    "ambiguous-ack-payload-op",
-                    partition.clone(),
-                    "payload",
-                    0x2a,
-                ),
-            ).unwrap();
+            store
+                .enqueue(
+                    &mut enqueue,
+                    &partition,
+                    versioned_sync_operation(
+                        "ambiguous-ack-payload-op",
+                        partition.clone(),
+                        "payload",
+                        0x2a,
+                    ),
+                )
+                .unwrap();
             enqueue.commit().unwrap();
 
             let mut claim = store.begin_local(&partition).unwrap();
-            assert!(store.claim_delivery(
-                &mut claim,
-                &partition,
-                &operation_id,
-                "ambiguous-ack-payload-owner",
-                100,
-                30,
-            ).unwrap());
+            assert!(store
+                .claim_delivery(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "ambiguous-ack-payload-owner",
+                    100,
+                    30,
+                )
+                .unwrap());
             claim.commit().unwrap();
 
             // Simulate an acknowledgement transaction whose commit outcome is
             // unknown to the caller: the transaction is dropped and rolled back.
             let mut ambiguous_ack = store.begin_local(&partition).unwrap();
-            store.acknowledge_claimed(
-                &mut ambiguous_ack,
-                &partition,
-                &operation_id,
-                "ambiguous-ack-payload-owner",
-                110,
-            ).unwrap();
+            store
+                .acknowledge_claimed(
+                    &mut ambiguous_ack,
+                    &partition,
+                    &operation_id,
+                    "ambiguous-ack-payload-owner",
+                    110,
+                )
+                .unwrap();
             drop(ambiguous_ack);
         }
 
@@ -4582,11 +5063,16 @@ mod tests {
         assert_eq!(operation.id(), &operation_id);
         assert_eq!(operation.payload(), "payload");
         let metadata = operation.payload_metadata().unwrap();
-        assert_eq!(metadata.canonical_payload_bytes(), Some(&expected_bytes[..]));
+        assert_eq!(
+            metadata.canonical_payload_bytes(),
+            Some(&expected_bytes[..])
+        );
         assert_eq!(metadata.digest(), &expected_digest);
         assert_eq!(entries[0].delivery_lease_expires_at(), Some(130));
         assert_eq!(
-            reopened.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
+            reopened
+                .sync_operation_phase(&mut read, &partition, &operation_id)
+                .unwrap(),
             Some(SyncOperationPhaseKind::Pending),
         );
         read.commit().unwrap();
@@ -4594,7 +5080,6 @@ mod tests {
         drop(reopened);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn committed_acknowledgement_with_lost_confirmation_is_not_redelivered_after_restart() {
@@ -4604,56 +5089,69 @@ mod tests {
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let mut enqueue = store.begin_local(&partition).unwrap();
-            store.enqueue(
-                &mut enqueue,
-                &partition,
-                sync_operation("lost-ack-confirm-op", partition.clone(), "payload"),
-            ).unwrap();
+            store
+                .enqueue(
+                    &mut enqueue,
+                    &partition,
+                    sync_operation("lost-ack-confirm-op", partition.clone(), "payload"),
+                )
+                .unwrap();
             enqueue.commit().unwrap();
 
             let mut claim = store.begin_local(&partition).unwrap();
-            assert!(store.claim_delivery(
-                &mut claim,
-                &partition,
-                &operation_id,
-                "lost-ack-confirm-owner",
-                100,
-                30,
-            ).unwrap());
+            assert!(store
+                .claim_delivery(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "lost-ack-confirm-owner",
+                    100,
+                    30,
+                )
+                .unwrap());
             claim.commit().unwrap();
 
             // The durable commit succeeds, but the worker loses confirmation
             // and must recover from persisted state after restarting.
             let mut acknowledgement = store.begin_local(&partition).unwrap();
-            store.acknowledge_claimed(
-                &mut acknowledgement,
-                &partition,
-                &operation_id,
-                "lost-ack-confirm-owner",
-                110,
-            ).unwrap();
+            store
+                .acknowledge_claimed(
+                    &mut acknowledgement,
+                    &partition,
+                    &operation_id,
+                    "lost-ack-confirm-owner",
+                    110,
+                )
+                .unwrap();
             acknowledgement.commit().unwrap();
         }
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let mut recovery = reopened.begin_local(&partition).unwrap();
         assert_eq!(
-            reopened.sync_operation_phase(&mut recovery, &partition, &operation_id).unwrap(),
+            reopened
+                .sync_operation_phase(&mut recovery, &partition, &operation_id)
+                .unwrap(),
             Some(SyncOperationPhaseKind::Acknowledged),
         );
         assert!(
-            reopened.pending_entries(&mut recovery, &partition, 10).unwrap().is_empty(),
+            reopened
+                .pending_entries(&mut recovery, &partition, 10)
+                .unwrap()
+                .is_empty(),
             "an acknowledged operation must not return to the pending delivery queue",
         );
         assert!(
-            !reopened.claim_delivery(
-                &mut recovery,
-                &partition,
-                &operation_id,
-                "lost-ack-confirm-recovery-owner",
-                120,
-                30,
-            ).unwrap(),
+            !reopened
+                .claim_delivery(
+                    &mut recovery,
+                    &partition,
+                    &operation_id,
+                    "lost-ack-confirm-recovery-owner",
+                    120,
+                    30,
+                )
+                .unwrap(),
             "an acknowledged operation must not be claimable again",
         );
         recovery.commit().unwrap();
@@ -4661,6 +5159,4 @@ mod tests {
         drop(reopened);
         let _ = std::fs::remove_file(path);
     }
-
-
 }
