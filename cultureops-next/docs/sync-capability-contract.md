@@ -96,6 +96,10 @@ A capability response never guarantees that the session remains valid until the 
 - Publish only capabilities implemented by the currently serving deployment.
 - Validate the capability document against the same configuration used by request validators and batch limits.
 - Validate every request independently; do not trust the client's selected version or declared digest.
+- Treat the declared payload kind, schema version, digest algorithm, canonicalization identifier, exact canonical bytes, and digest as one immutable payload identity. Validate that the exact received bytes hash to the declared digest before decoding or applying them.
+- Reject unsupported digest algorithms, canonicalization identifiers, payload kinds, and schema versions before domain writes. The server must decode the domain payload from the validated canonical bytes; a separately serialized logical payload must never override or disagree with those bytes.
+- Bind idempotency to the verified user, requested organization, operation ID, and verified digest. A repeated key with the same digest returns the original durable receipt without repeating writes; the same key with a different digest is rejected without overwriting the receipt or applying any writes.
+- Commit the domain change and the durable idempotency receipt in one transaction protected by a database uniqueness/serialization primitive. A read-then-write absence check outside that transaction is insufficient.
 - Return a stable typed incompatibility response when a request uses an unsupported protocol, schema, digest, or batch feature.
 - Do not partially apply a batch rejected by preflight checks such as unsupported protocol, invalid envelope, duplicate operation IDs, or size/count limit violations.
 - During rolling deployments, every server instance behind the endpoint must honor the advertised compatibility set. If that cannot be guaranteed, the capability endpoint must advertise only the safe intersection across active instances.
