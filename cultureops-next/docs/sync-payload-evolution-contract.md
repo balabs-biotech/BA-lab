@@ -35,9 +35,9 @@ A server retry must submit the same operation ID, schema version, canonical payl
 
 The Rust core now supports an explicitly versioned operation constructor. A versioned operation carries payload kind, schema version, digest algorithm, canonicalization identifier and digest. The transport-envelope constructor rejects a schema version or digest that differs from the operation's pinned metadata.
 
-SQLite schema version 6 now has nullable columns for those fields. New versioned operations persist and reload their metadata through both pending-operation read paths. Enqueue idempotency compares the complete metadata tuple as well as the original payload; reusing an operation ID with changed metadata is rejected. Conflict replacements also persist the replacement's metadata.
+SQLite schema version 6 introduced nullable columns for payload kind, schema version, digest algorithm, canonicalization identifier and digest. Schema version 7 added the nullable `canonical_payload BLOB`. New versioned operations persist and reload metadata and canonical bytes through both pending-operation read paths. Enqueue idempotency compares the complete metadata tuple, canonical bytes and original payload; reusing an operation ID with changed content is rejected. Conflict replacements also persist the replacement's metadata and canonical bytes.
 
-Rows created before schema version 6 are migrated with all new metadata columns NULL. They remain readable as legacy/unversioned operations; no historical version or digest is invented.
+Rows created before schema version 6 are migrated with the metadata columns NULL. Rows migrated from v6 to v7 receive a NULL canonical-byte BLOB. These rows remain readable as legacy or unverified operations; no historical version, canonical representation or digest is invented. A row with metadata but no canonical-byte BLOB is not transport-eligible.
 
 This is a partial implementation, not permission to enable multi-version delivery globally. Existing callers using the legacy constructor still create unversioned operations. The Rust core now exposes SHA-256 calculation over caller-produced canonical bytes and a versioned-operation constructor that calculates and pins that digest in the same call. The core intentionally does not serialize arbitrary payload types: the caller must produce the canonical bytes from the exact payload and schema version named by the metadata. The lower-level metadata constructor that accepts a precomputed digest remains available for persistence rehydration and compatibility paths, but metadata created through it is explicitly marked unverified. The transport-envelope constructor now fails closed for such metadata. Only metadata built by hashing caller-produced canonical bytes in the current process is transport-eligible. SQLite schema v7 persists the exact canonical byte sequence in a BLOB alongside the digest. On reload, the adapter recomputes SHA-256 and rejects rows whose bytes do not match the pinned digest. Rows migrated from v5/v6 have no canonical-byte BLOB and remain explicitly unverified; they cannot be delivered without a separately approved, schema-specific re-canonicalization. The original payload text remains unchanged and is stored separately from the canonical bytes. IndexedDB has not yet implemented the equivalent persistence contract. Capability negotiation and delivery must remain blocked for operations that have not passed through a verified canonicalization path.
 
@@ -46,6 +46,23 @@ This is a partial implementation, not permission to enable multi-version deliver
 ### Canonical digest construction
 
 New versioned-operation callers should use the Rust core constructor that accepts canonical payload bytes. It currently supports SHA-256 only and rejects other algorithm identifiers rather than silently substituting an algorithm. The transport boundary rejects metadata reconstructed from a stored digest unless its canonical bytes have been re-hashed. Canonicalization remains payload-schema-specific and is performed by the caller; the canonicalization identifier records which deterministic procedure produced the bytes. A caller must not pass bytes from a different payload, schema version or canonicalization procedure. The constructor proves the digest matches the bytes it receives, not that an arbitrary caller serialized the logical payload correctly. Existing constructors accepting a precomputed digest remain a compatibility surface and must not be treated as proof of canonicalization.
+
+### Canonicalization identifier registry and release gate
+
+A canonicalization identifier is a protocol-level promise, not a descriptive label. Before a payload schema can use an identifier for production delivery, its specification must define all of the following:
+
+- the exact input domain and schema version to which it applies;
+- the byte encoding, including UTF-8 and any byte-order or framing rules;
+- field ordering and treatment of omitted, null and default-valued fields;
+- string escaping and Unicode normalization policy (including an explicit statement when no normalization is performed);
+- numeric representation, precision, negative zero, exponent notation and rejection rules for non-finite values;
+- array ordering and duplicate-field handling;
+- deterministic test vectors, including expected canonical bytes and SHA-256 digests;
+- compatibility rules for future changes. A behavior change requires a new identifier, not an in-place reinterpretation.
+
+The current Rust constructor only proves that SHA-256 matches the caller-supplied bytes. It does not implement or validate any canonicalization algorithm. In particular, the identifier string `json-c14n-v1` must not be assumed to mean RFC 8785/JCS or any other published standard unless the implementation and test vectors explicitly establish that equivalence.
+
+**Release gate:** no measurement payload schema may be marked transport-ready merely because it has a non-empty canonicalization identifier or verified digest. It must have a schema-specific canonicalizer, deterministic vectors, and tests proving that logically equivalent supported inputs produce identical bytes and that invalid inputs are rejected. Until then, keep measurement payload delivery disabled; retain queued operations unchanged.
 
 ## 4. Read compatibility versus rewrite
 
