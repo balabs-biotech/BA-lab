@@ -1521,6 +1521,50 @@ mod tests {
     }
 
     #[test]
+    fn repeated_acknowledgement_is_idempotent_after_reopening_the_store() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("sync-ack-user", "sync-ack-org");
+        let operation_id = SyncOperationId::parse("ack-replay-op").unwrap();
+        let mut write = store.begin_local(&partition).unwrap();
+        store
+            .enqueue(
+                &mut write,
+                &partition,
+                sync_operation("ack-replay-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        write.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut first_ack = reopened.begin_local(&partition).unwrap();
+        reopened
+            .acknowledge(
+                &mut first_ack,
+                &partition,
+                SyncAcknowledgement::new(operation_id.clone()),
+            )
+            .unwrap();
+        first_ack.commit().unwrap();
+
+        let mut replay = reopened.begin_local(&partition).unwrap();
+        assert_eq!(
+            reopened.acknowledge(
+                &mut replay,
+                &partition,
+                SyncAcknowledgement::new(operation_id),
+            ),
+            Ok(())
+        );
+        assert!(reopened.pending(&mut replay, &partition, 10).unwrap().is_empty());
+        replay.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sync_outbox_isolated_by_user_and_organization() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
