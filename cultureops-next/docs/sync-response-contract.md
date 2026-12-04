@@ -69,6 +69,7 @@ The server hint is a lower bound, not a replacement for client backoff. The clie
 2. A timeout or lost connection is an unknown outcome, not a rejection. The client retries the same operation ID and identical payload; server idempotency resolves ambiguity.
 3. `conflict` moves the local operation out of automatic retry. A retry after user/application resolution uses a new operation ID linked to the original.
 4. `unauthorized` never deletes the local operation. It pauses delivery until authentication/authorization is resolved.
+   The operation remains bound to its original authenticated user and organization; a later session for another user or organization must never be used to deliver it.
 5. `retryable_failure` leaves the operation pending and increments durable attempt metadata.
 6. `rejected` leaves the payload available for diagnosis/export, but marks it as requiring correction or a protocol upgrade; it must not be silently discarded.
 7. A response whose operation ID or digest does not match the request is a protocol-integrity failure. It must not acknowledge the operation.
@@ -82,6 +83,19 @@ The server hint is a lower bound, not a replacement for client backoff. The clie
 - The server recomputes the canonical payload digest; a client-provided digest is not trusted.
 - Authorization, idempotency lookup, domain writes and receipt persistence must share one atomic server-side boundary.
 - Error details must not disclose whether unrelated users, organizations, or records exist.
+
+## Identity changes and local outbox isolation
+
+The local outbox is partitioned by the authenticated user and the active organization. This partition is an ownership boundary, not a mutable routing hint.
+
+- Logout pauses delivery and invalidates the in-memory identity context. Pending operations are retained in their original partition unless a separately approved retention action deletes or exports them.
+- Account switch and organization switch create a new authenticated context and select a different partition. They do not rewrite, re-sign, or reassign pending operations from the previous partition.
+- A sync worker captures one immutable `(user_id, organization_id)` scope for its run. It must not continue a run with a newly refreshed credential belonging to a different user or organization.
+- On reconnect, the client may resume only the partition whose user and organization exactly match the verified session context. The server independently revalidates membership and permission on every operation.
+- If membership is revoked, the partition remains paused. Do not silently delete pending work or move it to another organization. Export, deletion, and retention are explicit product/data-lifecycle decisions.
+- A new action intentionally performed in another organization is a new operation with a new operation ID and a newly authorized payload; it is never a retry or retargeting of the old operation.
+
+These rules apply equally to SQLite on Android and IndexedDB on Web. Local partitioning prevents accidental cross-context delivery but does not replace server authorization.
 
 ## HTTP mapping (adapter guidance only)
 
