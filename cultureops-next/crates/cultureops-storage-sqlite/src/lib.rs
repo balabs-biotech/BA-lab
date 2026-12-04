@@ -1135,7 +1135,8 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         let mut statement = transaction.connection.prepare(
             "
             SELECT operation_id, payload, attempt_count, last_attempt_at,
-                   payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest, canonical_payload
+                   payload_kind, payload_schema_version, digest_algorithm, canonicalization,
+                   payload_digest, canonical_payload, claim_expires_at
             FROM sync_outbox
             WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
             ORDER BY sequence ASC
@@ -1156,19 +1157,25 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                     row.get::<_, Option<String>>(7)?,
                     row.get::<_, Option<String>>(8)?,
                     row.get::<_, Option<Vec<u8>>>(9)?,
+                    row.get::<_, Option<i64>>(10)?,
                 ))
             },
         )?;
 
         let mut entries = Vec::new();
         for row in rows {
-            let (id, payload, attempts, last_attempt_at, kind, version, algorithm, canonicalization, digest, canonical_payload) = row?;
+            let (id, payload, attempts, last_attempt_at, kind, version, algorithm, canonicalization, digest, canonical_payload, lease_expires_at) = row?;
             let metadata = decode_payload_metadata(kind, version, algorithm, canonicalization, digest, canonical_payload)?;
             let operation = build_sync_operation(id, payload, scope, metadata)?;
             let attempt_count = u32::try_from(attempts)
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-            let entry = SyncQueueEntry::new(operation, attempt_count, last_attempt_at)
-                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            let entry = SyncQueueEntry::new_with_delivery_lease(
+                operation,
+                attempt_count,
+                last_attempt_at,
+                lease_expires_at,
+            )
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
             entries.push(entry);
         }
         Ok(entries)
