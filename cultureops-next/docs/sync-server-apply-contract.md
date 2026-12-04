@@ -10,9 +10,10 @@ The shared Rust core exposes `apply_sync_once_authorized`. Given a verified `Syn
 2. Opens one application transaction for that context.
 3. Requests `ApplicationPermission::Synchronize` for the exact `SyncOperation` identifier.
 4. Calls `IdempotentSyncApplyPort::apply_once` only after explicit authorization.
-5. Commits only after the apply port returns a successful `Result`.
+5. Validates any `Applied` or `AlreadyApplied` receipt against the exact request scope, operation ID and payload digest, including a nonzero server revision and nonnegative acknowledgement timestamp.
+6. Commits only after the apply port succeeds and its receipt passes validation.
 
-Authorization and idempotent apply receive the same transaction. Authorization denial, authorization-service failure, apply-port failure, or commit failure is returned as a typed error. No successful outcome may be synthesized from an authorization or persistence error.
+Authorization and idempotent apply receive the same transaction. Authorization denial, authorization-service failure, apply-port failure, malformed receipt, or commit failure is returned as a typed error. A malformed success receipt aborts the transaction rather than allowing the client to acknowledge an unrelated operation. `PayloadMismatch` remains an explicit non-success outcome and must not produce a receipt.
 
 ## Adapter obligations
 
