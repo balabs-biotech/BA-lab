@@ -1,0 +1,163 @@
+# Sync worker lifecycle contract (version 1)
+
+This document defines the runtime boundary for delivering one FIFO outbox operation.
+It is a release contract, not evidence that an Android, Web, or Supabase worker exists.
+The Rust core remains independent of network clients, clocks, randomness providers,
+and platform background schedulers.
+
+## Required inputs captured for one run
+
+Before touching the queue, a worker captures one immutable authenticated
+`ApplicationContext` and its complete `LocalStorageScope` (user and organization).
+The run must not replace either identity during credential refresh, app resume,
+or account/organization switching. A changed or invalid session stops the run;
+it never retargets pending work.
+
+The runtime supplies:
+- a non-negative wall-clock Unix timestamp, with regression detection;
+- a cryptographically strong, fresh owner token for each claim attempt;
+- a positive lease duration subject to a runtime-enforced upper bound;
+- a request deadline strictly shorter than the lease duration;
+- a transport implementation and the server capability snapshot for this run.
+
+The core does not generate randomness, choose lease duration, refresh credentials,
+or perform network I/O.
+
+## Single-operation state machine
+
+The v1 worker processes one operation at a time per scope. It must not send a
+later operation while the FIFO head is unresolved.
+
+1. **Read.** Load pending entries from the exact authenticated local partition
+   in stable enqueue order. Reject a scope mismatch. The snapshot must include
+   retry metadata and any persisted lease expiry, but never expose owner tokens.
+2. **Decide.** Call `decide_next_sync_delivery`. `Idle` ends the run.
+   `WaitUntil(t)` schedules a wake-up no earlier than `t` and ends the run.
+   `Dispatch(id)` identifies only the current FIFO head.
+3. **Prepare claim.** Generate a fresh unpredictable owner token and build a
+   `SyncDeliveryLease` from the current timestamp and bounded duration.
+   The lease operation ID must equal the selected head ID.
+4. **Claim.** In one local transaction, call `claim_delivery` with the exact
+   scope, lease, and claim timestamp. The adapter atomically verifies that the
+   row is pending, is still the FIFO head, and has no unexpired owner; it stores
+   the claim and increments durable attempt metadata. Commit this transaction
+   before any network activity.
+5. **Handle a declined claim.** If the adapter returns `false`, send nothing.
+   Reload the queue and make a new scheduling decision. Do not spin; if the
+   snapshot still reports a live lease, wait until its expiry.
+6. **Send.** Only after a confirmed successful claim commit may the worker send
+   the exact operation ID, scope, schema identity, canonical payload bytes and
+   digest captured from the claimed row. It must not serialize a different
+   payload, regenerate the operation ID, or mix another scope into the request.
+7. **Validate.** Correlate the response to the exact operation. A success is
+   valid only after the core receipt validator confirms scope, operation ID,
+   digest, positive server revision and valid acknowledgement timestamp.
+   A conflict must correlate to the same operation ID. Unknown response codes,
+   malformed envelopes, mismatched IDs/digests/scopes, truncated responses and
+   missing item results are not success.
+8. **Persist outcome.** In a new local transaction, use only the owner-checked
+   outcome method for this lease. A validated success uses
+   `acknowledge_claimed`; a validated conflict uses `mark_conflict_claimed`.
+   The adapter must atomically verify the same owner token and that the lease
+   is still live at the outcome timestamp, then persist the terminal state and
+   clear the claim. Commit before reporting completion to the runtime.
+9. **Stop or continue.** Continue to the next FIFO head only after the previous
+   outcome commit is confirmed. Any ambiguous local commit result stops the
+   run; reload state rather than assuming either success or failure.
+
+## Outcome handling
+
+| Observation | Required local behavior | Worker behavior |
+|---|---|---|
+| Valid applied/already-applied receipt | Owner-checked acknowledgement | Continue only after commit |
+| Valid conflict for this operation | Owner-checked conflict transition | Stop this scope for explicit resolution |
+| Unauthorized/session invalid | Preserve pending operation and claim until expiry | Pause this scope; do not refresh into another identity |
+| Retryable server response | Preserve pending operation and retry metadata; do not acknowledge | Stop; retry after retry deadline and lease expiry |
+| Timeout, disconnect, truncated or otherwise unknown response | Preserve exact operation identity and payload; do not acknowledge or mark conflict | Stop; replay later with same ID and digest |
+| Permanent rejection or unsupported payload | Preserve the operation and diagnostic evidence; do not silently discard or acknowledge | Pause this scope pending an explicit correction/replacement policy |
+| Claim returns false | No network request and no attempt-side action by the worker | Reload and reschedule |
+| Owner-checked outcome rejected because lease expired/replaced | Do not fall back to legacy acknowledge/conflict methods | Stop; a later owner replays the same operation |
+
+A transport-level HTTP success is not an application acknowledgement. Only a
+validated typed success receipt followed by a committed owner-checked local
+transition completes delivery.
+
+The current core lifecycle has terminal acknowledgement and conflict states,
+but no general permanent-rejection terminal state or lease-release operation.
+Therefore unauthorized, retryable, unknown, and permanent-rejection outcomes
+must remain pending under the existing contract; the lease is allowed to expire.
+Adding a release/pause state or a rejected terminal state requires a separate
+explicit domain/API decision and tests. A runtime must not emulate either by
+calling legacy methods against a claimed row.
+
+## Crash and ambiguity rules
+
+| Crash/failure boundary | Recovery rule |
+|---|---|
+| Before claim transaction begins | No attempt was claimed; normal scheduling resumes |
+| During claim transaction before commit | No request may be sent; transaction rollback is expected |
+| Claim commit result is ambiguous | Do not send; reload conservatively and wait for any persisted lease to expire |
+| After claim commit, before network send | Attempt remains durably consumed; lease expires and the same operation is retried |
+| During request / response lost | Outcome is unknown; keep the same ID, bytes and digest and replay after lease expiry |
+| Server commits, client crashes before local acknowledgement | Replay the same idempotency key; server returns the original durable receipt |
+| Response arrives after lease expiry or replacement | Owner-checked local outcome must fail; do not use an unclaimed legacy outcome |
+| Local outcome commit is ambiguous | Stop and reload; server idempotency makes replay safe |
+| After acknowledgement commit | Operation is terminal locally and must not be sent again |
+
+The runtime must never clear retry metadata, change payload identity, generate a
+replacement ID for an ambiguous outcome, or acknowledge based on an uncommitted
+local transition.
+
+## Lease timing and clock rules
+
+- The configured request deadline must be strictly shorter than the lease
+  duration, with a safety margin for response validation and local commit.
+- If the request may outlive the lease, the runtime must treat a late response
+  as unknown; it cannot extend ownership retroactively.
+- No lease renewal exists in the current adapter contract. Do not simulate one
+  by writing the claim columns outside the shared port.
+- A wall-clock regression, negative timestamp, duration overflow, or invalid
+  lease configuration pauses delivery and emits a diagnostic. Never wrap,
+  reset the attempt count, or shorten an existing lease.
+- The scheduler's next wake-up is the maximum of the local/server retry
+  deadline and persisted lease expiry. FIFO order remains strict.
+
+## Batch transport
+
+Batching is not enabled by this single-operation lifecycle definition. If a
+future runtime batches operations, it must preserve a contiguous FIFO prefix,
+process and commit item outcomes in order, stop at the first non-success, and
+keep per-operation claims and receipts independently correlated. A batch-level
+HTTP success cannot acknowledge every item. The batch transport must first
+satisfy the separate batch contract and claim semantics; do not infer that a
+single head lease authorizes later rows.
+
+## Acceptance tests required before a production worker
+
+1. No transport call occurs before the claim transaction commit succeeds.
+2. A declined claim never sends and causes a reload/reschedule.
+3. Two workers racing for one scope produce at most one live owner and one
+   network dispatch for the operation.
+4. A worker cannot send an operation other than the FIFO head.
+5. A scope change during credential refresh stops the run without retargeting.
+6. A mismatched success receipt (scope, operation ID, digest, revision or
+   timestamp) never acknowledges the row.
+7. A stale/expired owner cannot acknowledge or mark conflict, including after
+   another worker reclaims the row.
+8. Retryable, unauthorized, permanent-rejection and unknown outcomes never
+   become successful acknowledgements.
+9. A lost response after server commit replays the same operation ID and
+   digest and accepts only the original validated receipt.
+10. Crash injection at every boundary in the crash table preserves operation
+    identity and does not skip the FIFO head.
+11. An ambiguous claim/outcome commit never triggers network dispatch or a
+    legacy outcome fallback.
+12. A request deadline that is not shorter than the configured lease is
+    rejected before claim.
+
+These tests must be implemented at the correct boundary. Core unit tests can
+verify pure state decisions and receipt validation. Claim exclusivity and
+commit/crash guarantees require SQLite integration tests with independent
+connections. Server replay guarantees require integration tests against the
+actual server database adapter. Runtime ordering and request-deadline checks
+require adapter tests. None of these layers can substitute for another.
