@@ -197,6 +197,8 @@ mod tests {
             apply_sync_operation(&uow, &port, request()),
             Ok(SyncApplyOutcome::Applied(_))
         ));
+        assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     #[test]
@@ -210,6 +212,8 @@ mod tests {
             apply_sync_operation(&uow, &port, request()),
             Ok(SyncApplyOutcome::AlreadyApplied(_))
         ));
+        assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 1);
+        assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 0);
     }
 
     #[test]
@@ -223,6 +227,8 @@ mod tests {
             apply_sync_operation(&uow, &port, request()),
             Ok(SyncApplyOutcome::PayloadMismatch)
         );
+        assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[test]
@@ -236,6 +242,26 @@ mod tests {
             apply_sync_operation(&uow, &port, request()),
             Err(SyncApplyServiceError::Apply("apply failed"))
         );
+        assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn commit_failure_is_reported() {
+        let uow = FakeUnitOfWork {
+            fail_commit: true,
+            ..FakeUnitOfWork::default()
+        };
+        let port = FakeApplyPort {
+            outcome: SyncApplyOutcome::Applied(receipt()),
+            fail: false,
+        };
+        assert_eq!(
+            apply_sync_operation(&uow, &port, request()),
+            Err(SyncApplyServiceError::Commit("commit failed"))
+        );
+        assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 1);
     }
 
     #[test]
