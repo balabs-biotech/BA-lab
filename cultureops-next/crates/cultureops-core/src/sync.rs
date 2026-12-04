@@ -59,6 +59,44 @@ impl<Payload> SyncOperation<Payload> {
     }
 }
 
+/// A pending outbox operation together with its durable retry metadata.
+///
+/// This is a recovery snapshot, not a mutable lifecycle. Runtime schedulers use
+/// the attempt count and timestamp to reconstruct the next retry deadline after
+/// process restart.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncQueueEntry<Payload> {
+    operation: SyncOperation<Payload>,
+    attempt_count: u32,
+    last_attempt_at: Option<i64>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncQueueEntryError {
+    InvalidAttemptMetadata,
+}
+
+impl<Payload> SyncQueueEntry<Payload> {
+    pub fn new(
+        operation: SyncOperation<Payload>,
+        attempt_count: u32,
+        last_attempt_at: Option<i64>,
+    ) -> Result<Self, SyncQueueEntryError> {
+        let metadata_is_consistent = match (attempt_count, last_attempt_at) {
+            (0, None) => true,
+            (0, Some(_)) | (_, None) => false,
+            (_, Some(timestamp)) => timestamp >= 0,
+        };
+        if !metadata_is_consistent {
+            return Err(SyncQueueEntryError::InvalidAttemptMetadata);
+        }
+        Ok(Self { operation, attempt_count, last_attempt_at })
+    }
+
+    pub fn operation(&self) -> &SyncOperation<Payload> { &self.operation }
+    pub fn attempt_count(&self) -> u32 { self.attempt_count }
+    pub fn last_attempt_at(&self) -> Option<i64> { self.last_attempt_at }
+}
 /// Result of inserting an operation into the durable local outbox.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncEnqueueOutcome {
@@ -463,6 +501,15 @@ pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
         limit: usize,
     ) -> Result<Vec<SyncOperation<Payload>>, Self::Error>;
 
+    /// Loads pending operations with their persisted retry metadata.
+    /// Entries retain the same stable enqueue order as pending.
+    fn pending_entries(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncQueueEntry<Payload>>, Self::Error>;
+
     /// Durably records one delivery attempt for a pending operation.
     ///
     /// Attempt timestamps are Unix seconds and must never move backwards for
@@ -521,6 +568,29 @@ mod tests {
         assert_eq!(operation.payload(), &"measurement:temperature=22.5");
     }
 
+    #[test]
+    fn sync_queue_entry_requires_consistent_retry_metadata() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("entry-1").unwrap(),
+            scope(),
+            "payload",
+        );
+        let fresh = SyncQueueEntry::new(operation.clone(), 0, None).unwrap();
+        assert_eq!(fresh.attempt_count(), 0);
+        assert_eq!(fresh.last_attempt_at(), None);
+        assert!(matches!(
+            SyncQueueEntry::new(operation.clone(), 0, Some(10)),
+            Err(SyncQueueEntryError::InvalidAttemptMetadata)
+        ));
+        assert!(matches!(
+            SyncQueueEntry::new(operation.clone(), 2, None),
+            Err(SyncQueueEntryError::InvalidAttemptMetadata)
+        ));
+        assert!(matches!(
+            SyncQueueEntry::new(operation, 1, Some(-1)),
+            Err(SyncQueueEntryError::InvalidAttemptMetadata)
+        ));
+    }
     #[test]
     fn acknowledgement_identifies_exactly_one_operation() {
         let acknowledgement = SyncAcknowledgement::new(SyncOperationId::parse("op-002").unwrap());
