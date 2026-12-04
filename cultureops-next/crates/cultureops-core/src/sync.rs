@@ -1373,6 +1373,11 @@ mod tests {
             Ok(Some(120)),
             "a longer server hint must be respected"
         );
+        assert_eq!(
+            entry.next_retry_at_with_minimum_delay(&policy, Some(u64::MAX)),
+            Err(SyncQueueEntryError::RetryDeadlineOverflow),
+            "an unrepresentable server hint must fail closed"
+        );
     }
 
     #[test]
