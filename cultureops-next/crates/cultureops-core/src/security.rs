@@ -96,6 +96,7 @@ pub enum ApplicationPermission {
     Export,
     ManageMembers,
     ManageOrganization,
+    Synchronize,
 }
 
 /// Reasons why an otherwise authenticated request is not authorized.
