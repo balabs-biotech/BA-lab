@@ -5,6 +5,7 @@ const migration = readFileSync("supabase/migrations/20261120000100_store_order_n
 const worker = readFileSync("supabase/functions/store-order-sync/index.ts", "utf8");
 const intake = readFileSync("supabase/functions/create-store-order/index.ts", "utf8");
 const readme = readFileSync("store/README.md", "utf8");
+const notionCreateProperties = worker.slice(worker.indexOf("const properties: Record"), worker.indexOf("const created = await notionRequest"));
 
 for (const column of ["notion_sync_next_attempt_at", "notion_sync_locked_until", "notion_sync_lock_token"]) {
   assert.ok(migration.includes(column), "Retry migration must include " + column);
