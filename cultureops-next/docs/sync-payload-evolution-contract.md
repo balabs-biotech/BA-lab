@@ -1,0 +1,115 @@
+# CultureOps synchronization payload evolution contract
+
+Status: normative design contract; implementation is not yet complete.
+
+This contract separates local database migrations from synchronization payload evolution. It applies to the Android SQLite store, the Web IndexedDB store, the Rust core and the server's payload validators.
+
+## 1. Three different version domains
+
+These version domains must never be conflated:
+
+1. **Local storage schema version** — version of SQLite/IndexedDB tables and indexes. It may change during an application upgrade through a transactional storage migration.
+2. **Synchronization payload schema version** — version of the immutable logical payload attached to one outbox operation. It is pinned when that operation is created and remains unchanged for its entire lifecycle.
+3. **Synchronization protocol version** — version of the transport envelope and request/response semantics. It is negotiated independently for each online run.
+
+Changing one version does not automatically change either of the others. A local database migration must not silently upgrade queued payload schemas or recompute their digests.
+
+## 2. Immutable outbox identity
+
+Each queued operation must durably retain, at minimum:
+
+- authenticated user and organization scope;
+- operation ID;
+- stable payload kind;
+- payload schema version;
+- exact canonical payload representation (or an equivalently lossless representation from which the same canonical bytes are guaranteed);
+- digest algorithm and canonicalization identifier;
+- payload digest;
+- enqueue order and existing retry/lifecycle metadata.
+
+The operation ID, scope, payload kind, payload schema version, canonical payload and digest form one immutable identity tuple. Normal application upgrades, storage migrations, capability negotiation and retries must not rewrite any member of this tuple.
+
+A server retry must submit the same operation ID, schema version, canonical payload and digest. The server's idempotency key remains scoped to the authenticated user, organization and operation ID; a different digest for that key is a payload mismatch, not an update.
+
+## 3. Current implementation gap
+
+The current Rust `SyncOperation<Payload>` stores ID, scope and generic payload but does not carry payload kind, payload schema version or canonicalization metadata. `SyncTransportEnvelope::from_apply_request` currently receives the payload schema version at envelope construction time.
+
+The current SQLite `sync_outbox` stores the payload text and operation identity, but has no durable payload-schema-version, payload-kind, canonicalization or digest columns.
+
+Therefore, the immutability rules in this document are target requirements, not claims about current runtime guarantees. Until the Rust operation model and local adapters persist this metadata, capability negotiation must not claim that an old queued operation's schema is pinned. Do not enable automatic payload migration or multi-version delivery on the basis of the current schema.
+
+## 4. Read compatibility versus rewrite
+
+A version-specific decoder may read an old payload into a current in-memory domain representation for display, validation or business logic. That read projection is not the queued operation and must not replace its stored canonical payload.
+
+For delivery:
+- if the server advertises support for the operation's original payload schema and digest/canonicalization pair, send the original operation unchanged;
+- if it does not, retain and block the operation with a typed compatibility diagnostic;
+- never decode an old payload, serialize the current in-memory model and send those new bytes under the old operation ID or digest;
+- never change the schema version merely because the current application understands a newer model.
+
+This allows old data to remain readable without corrupting the historical command that produced it.
+
+## 5. Explicit replacement when translation is unavoidable
+
+If the product decides that an old queued operation must be translated because the server no longer accepts its schema, translation is a new logical operation, not an in-place migration.
+
+The replacement must:
+- receive a new operation ID;
+- use the target payload schema and its own canonical bytes and digest;
+- remain in the original user/organization scope;
+- record a durable relation to the original operation and the migration policy/version used;
+- preserve the original operation and payload as immutable evidence until an explicit retention policy permits deletion;
+- be created atomically with the resolution record, so a crash cannot lose both the old operation and its replacement or create an untraceable replacement;
+- be delivered only after the original has been explicitly marked as superseded/resolved under a defined lifecycle transition.
+
+This is distinct from conflict replacement. Reuse the existing conflict-resolution relationship only if the original operation is actually in the conflict lifecycle; do not disguise schema incompatibility as a data conflict.
+
+No automatic replacement policy is authorized by this contract. User-visible review, automatic deterministic migration, or administrative remediation requires a separate product decision and acceptance tests.
+
+## 6. Local storage schema migrations
+
+SQLite and IndexedDB schema migrations must be transactional and preserve every pending operation's immutable identity tuple.
+
+A migration that adds payload metadata to an existing outbox must not invent historical facts. Existing rows that lack a known schema version, payload kind, canonicalization identifier or digest must be marked as legacy/unknown and blocked from delivery until one of these safe paths is selected:
+
+- a verified, version-specific legacy decoder and canonicalizer can prove the exact original schema and digest from the stored representation; or
+- an explicit migration/replacement operation is created under section 5.
+
+Do not assign the current schema version to old rows by default. Do not compute a new digest from a reserialized in-memory object and treat it as the original digest. Do not delete or rewrite legacy rows to make a migration appear complete.
+
+Storage migration acceptance requires:
+- migration from every supported prior SQLite schema version;
+- preservation of row count, scope, operation IDs, original payload text/bytes, queue sequence, retry state, conflict state and conflict-resolution links;
+- deterministic handling of rows whose historical payload schema cannot be proven;
+- rollback on any failed migration step;
+- idempotent reopen after successful migration;
+- equivalent IndexedDB upgrade/abort tests before Web delivery is enabled.
+
+## 7. Capability negotiation interaction
+
+The client checks the payload kind, pinned schema version and digest/canonicalization pair stored on each operation against the server capability document.
+
+A capability document cannot upgrade an operation. If the metadata is missing or unknown, negotiation cannot infer it from the current application version. Such an operation remains blocked until a verified legacy interpretation or explicit replacement is available.
+
+The server validates the exact schema and digest on every request. Capability discovery is advisory compatibility metadata, never authorization.
+
+## 8. Acceptance tests
+
+Before enabling payload evolution in production, tests must prove:
+
+1. A queued operation retains the same schema version, canonical bytes and digest after application upgrade.
+2. A read projection of an old payload does not rewrite the stored payload.
+3. Delivery uses the operation's pinned schema, never a schema selected from the current app version.
+4. Unsupported or unknown legacy metadata blocks delivery without deleting or mutating the operation.
+5. A local storage migration preserves all immutable identity fields and queue ordering.
+6. A migration failure rolls back completely and a subsequent open sees the original schema and rows.
+7. Reopening an already migrated store does not re-run destructive work.
+8. An explicit replacement has a new operation ID and a durable relation to the original.
+9. Replacement creation and superseding the original are atomic.
+10. A crash at every replacement boundary leaves either the original intact or a traceable replacement, never neither.
+11. A replacement remains in the original user/organization scope.
+12. SQLite and IndexedDB implementations satisfy the same behavioral contract.
+
+The Rust core, SQLite adapter and IndexedDB adapter need separate tests. Passing pure Rust tests does not prove transactional correctness of either storage engine.
