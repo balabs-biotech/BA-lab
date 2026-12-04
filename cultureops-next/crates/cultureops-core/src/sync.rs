@@ -438,7 +438,10 @@ impl SyncRetryPolicy {
 ///   order, each carrying exactly the requested scope. An operation remains
 ///   pending after interruption until acknowledged or explicitly conflicted.
 /// - acknowledge affects only the matching operation in the supplied scope.
-///   Unknown or foreign-scope operations must not mutate data.
+///   Repeating an acknowledgement for an already acknowledged operation is an
+///   idempotent success: it must not change the stored terminal state. Unknown,
+///   foreign-scope, or conflicted operations must not mutate data and are
+///   rejected.
 /// - mark_conflict durably records the conflict and removes the operation from
 ///   automatic retry. Conflict resolution is a separate explicit action.
 /// - Every method isolates data by the complete user + organization scope; a
