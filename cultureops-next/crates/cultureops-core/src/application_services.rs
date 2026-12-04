@@ -3,9 +3,7 @@
 //! These services coordinate transactions without depending on a database,
 //! HTTP framework, UI runtime or identity provider.
 
-use crate::{
-    ApplicationUnitOfWork, IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest,
-};
+use crate::{ApplicationUnitOfWork, IdempotentSyncApplyPort, SyncApplyOutcome, SyncApplyRequest};
 
 /// Failure boundary for one server-side synchronization application.
 #[derive(Debug, PartialEq)]
@@ -39,10 +37,7 @@ pub fn apply_sync_operation<U, A, P, Payload>(
     authorization: &A,
     apply_port: &P,
     request: SyncApplyRequest<Payload>,
-) -> Result<
-    SyncApplyOutcome,
-    SyncApplyServiceError<U::Error, A::Error, P::Error>,
->
+) -> Result<SyncApplyOutcome, SyncApplyServiceError<U::Error, A::Error, P::Error>>
 where
     U: ApplicationUnitOfWork,
     A: crate::AuthorizationPort<U::Transaction>,
@@ -69,9 +64,7 @@ where
                 .apply_once(transaction, request)
                 .map_err(SyncApplyOperationError::Apply)?;
             match &outcome {
-                SyncApplyOutcome::PayloadMismatch => {
-                    Err(SyncApplyOperationError::PayloadMismatch)
-                }
+                SyncApplyOutcome::PayloadMismatch => Err(SyncApplyOperationError::PayloadMismatch),
                 SyncApplyOutcome::Applied(receipt) => {
                     let response = crate::SyncServerResponse::Applied(receipt.clone());
                     response
@@ -113,9 +106,9 @@ where
         Err(crate::ProtectedExecutionError::Operation(
             SyncApplyOperationError::InvalidReceipt(error),
         )) => Err(SyncApplyServiceError::InvalidReceipt(error)),
-        Err(crate::ProtectedExecutionError::Operation(
-            SyncApplyOperationError::Apply(error),
-        )) => Err(SyncApplyServiceError::Apply(error)),
+        Err(crate::ProtectedExecutionError::Operation(SyncApplyOperationError::Apply(error))) => {
+            Err(SyncApplyServiceError::Apply(error))
+        }
         Err(crate::ProtectedExecutionError::Commit(error)) => {
             Err(SyncApplyServiceError::Commit(error))
         }
@@ -126,8 +119,8 @@ where
 mod tests {
     use super::*;
     use crate::{
-        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId,
-        RequestId, SyncOperation, SyncOperationId, SyncPayloadDigest, UserId,
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+        SyncOperation, SyncOperationId, SyncPayloadDigest, UserId,
     };
 
     #[derive(Default)]
@@ -172,10 +165,7 @@ mod tests {
         type Error = &'static str;
         type Transaction = FakeTransaction;
 
-        fn begin(
-            &self,
-            _context: &ApplicationContext,
-        ) -> Result<Self::Transaction, Self::Error> {
+        fn begin(&self, _context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
             if self.fail_begin {
                 return Err("begin failed");
             }
@@ -438,20 +428,17 @@ mod tests {
                     SyncApplyOutcome::Applied(malformed_receipt)
                 };
                 let uow = FakeUnitOfWork::default();
-                let port = FakeApplyPort { outcome, fail: false };
+                let port = FakeApplyPort {
+                    outcome,
+                    fail: false,
+                };
 
                 assert_eq!(
                     apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
                     Err(SyncApplyServiceError::InvalidReceipt(expected_error))
                 );
-                assert_eq!(
-                    uow.committed.load(std::sync::atomic::Ordering::SeqCst),
-                    0
-                );
-                assert_eq!(
-                    uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst),
-                    1
-                );
+                assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
+                assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 1);
             }
         }
     }
@@ -484,20 +471,17 @@ mod tests {
                     SyncApplyOutcome::Applied(invalid_receipt)
                 };
                 let uow = FakeUnitOfWork::default();
-                let port = FakeApplyPort { outcome, fail: false };
+                let port = FakeApplyPort {
+                    outcome,
+                    fail: false,
+                };
 
                 assert_eq!(
                     apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
                     Err(SyncApplyServiceError::InvalidReceipt(expected_error))
                 );
-                assert_eq!(
-                    uow.committed.load(std::sync::atomic::Ordering::SeqCst),
-                    0
-                );
-                assert_eq!(
-                    uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst),
-                    1
-                );
+                assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
+                assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 1);
             }
         }
     }
