@@ -3944,4 +3944,48 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn pending_entries_restore_the_persisted_delivery_lease_expiration() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-snapshot-user", "lease-snapshot-org");
+        let operation_id = SyncOperationId::parse("lease-snapshot-op").unwrap();
+        let lease = SyncDeliveryLease::new(
+            operation_id,
+            SyncDeliveryOwnerToken::parse("snapshot-owner-token").unwrap(),
+            160,
+        ).unwrap();
+
+        let mut write = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut write,
+            &partition,
+            sync_operation("lease-snapshot-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+            &store, &mut write, &partition, &lease, 100,
+        ).unwrap());
+        write.commit().unwrap();
+
+        let mut read = store.begin_local(&partition).unwrap();
+        let entries = store.pending_entries(&mut read, &partition, 10).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].delivery_lease_expires_at(), Some(160));
+        assert_eq!(
+            decide_next_sync_delivery(
+                &partition,
+                &entries,
+                120,
+                &SyncRetryPolicy::new(10, 60).unwrap(),
+                None,
+            ).unwrap(),
+            SyncDeliveryDecision::WaitUntil(160)
+        );
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
