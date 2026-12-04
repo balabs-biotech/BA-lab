@@ -1199,6 +1199,57 @@ mod authorized_sync_apply_tests {
     }
 }
 
+/// Failures while running the authenticated, authorized atomic sync-apply path.
+#[derive(Debug, Eq, PartialEq)]
+pub enum AuthorizedSyncApplyError<TransactionError, AuthorizationError, ApplyError> {
+    InvalidAuthorizationTarget(crate::security::AuthorizationTargetError),
+    Execution(crate::security::ProtectedExecutionError<
+        TransactionError,
+        AuthorizationError,
+        ApplyError,
+    >),
+}
+
+/// Runs one idempotent sync apply only after explicit Synchronize authorization.
+///
+/// The verified context embedded in the request determines both the transaction
+/// scope and authorization scope. Authorization and the idempotent apply port
+/// receive the same transaction; commit occurs only after apply_once succeeds.
+/// Infrastructure adapters remain responsible for atomic uniqueness, receipt
+/// persistence, tenant isolation, and database-level authorization guarantees.
+pub fn apply_sync_once_authorized<U, A, P, Payload>(
+    unit_of_work: &U,
+    authorization: &A,
+    apply_port: &P,
+    request: SyncApplyRequest<Payload>,
+) -> Result<
+    SyncApplyOutcome,
+    AuthorizedSyncApplyError<U::Error, A::Error, P::Error>,
+>
+where
+    U: crate::ApplicationUnitOfWork,
+    A: crate::security::AuthorizationPort<U::Transaction>,
+    P: IdempotentSyncApplyPort<U::Transaction, Payload>,
+{
+    let context = request.context().clone();
+    let operation_identifier = request.operation().id().to_string();
+    let target = crate::security::AuthorizationTarget::new(
+        crate::security::ProtectedResourceKind::SyncOperation,
+        operation_identifier,
+    )
+    .map_err(AuthorizedSyncApplyError::InvalidAuthorizationTarget)?;
+
+    crate::security::execute_authorized(
+        unit_of_work,
+        authorization,
+        &context,
+        crate::security::ApplicationPermission::Synchronize,
+        target,
+        |transaction| apply_port.apply_once(transaction, request),
+    )
+    .map_err(AuthorizedSyncApplyError::Execution)
+}
+
 /// Configuration error for bounded exponential retry delays.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncRetryPolicyError {
