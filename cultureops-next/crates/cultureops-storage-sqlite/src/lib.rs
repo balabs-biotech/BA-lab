@@ -1233,12 +1233,14 @@ mod tests {
         payload: &str,
         digest_byte: u8,
     ) -> SyncOperation<String> {
-        let metadata = SyncPayloadMetadata::new(
+        let mut canonical_bytes = payload.as_bytes().to_vec();
+        canonical_bytes.push(digest_byte);
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
             "measurement",
             2,
             "sha256",
             "json-c14n-v1",
-            SyncPayloadDigest::new([digest_byte; 32]),
+            &canonical_bytes,
         )
         .unwrap();
         SyncOperation::new_versioned(
@@ -1932,7 +1934,8 @@ mod tests {
         assert_eq!(metadata.schema_version(), 2);
         assert_eq!(metadata.digest_algorithm(), "sha256");
         assert_eq!(metadata.canonicalization(), "json-c14n-v1");
-        assert_eq!(metadata.digest().as_bytes(), &[0x5a; 32]);
+        assert_eq!(metadata.canonical_payload_bytes(), Some([original.payload().as_bytes(), &[0x5a]].concat().as_slice()));
+        assert!(metadata.canonical_bytes_verified());
 
         let entries = reopened.pending_entries(&mut read, &partition, 10).unwrap();
         assert_eq!(entries[0].operation().payload_metadata(), Some(metadata));
