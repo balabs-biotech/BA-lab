@@ -274,10 +274,7 @@ impl SqliteTransaction {
 }
 
 impl SqliteTransaction {
-    fn ensure_context_scope(
-        &self,
-        context: &ApplicationContext,
-    ) -> Result<(), SqliteStorageError> {
+    fn ensure_context_scope(&self, context: &ApplicationContext) -> Result<(), SqliteStorageError> {
         if self.user_id != context.user_id().as_str()
             || self.organization_id != context.organization_id().as_str()
         {
@@ -336,8 +333,8 @@ impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
         let Some(revision) = revision else {
             return Ok(None);
         };
-        let revision = u64::try_from(revision)
-            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
+        let revision =
+            u64::try_from(revision).map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
 
         let records = {
             let mut statement = transaction.connection.prepare(
@@ -406,8 +403,8 @@ impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
     ) -> Result<u64, Self::Error> {
         transaction.ensure_context_scope(context)?;
         let (target_type, target_id) = encode_target(measurement.target());
-        let expected = i64::try_from(expected_revision)
-            .map_err(|_| SqliteStorageError::RevisionExhausted)?;
+        let expected =
+            i64::try_from(expected_revision).map_err(|_| SqliteStorageError::RevisionExhausted)?;
 
         let current: Option<i64> = transaction
             .connection
@@ -425,8 +422,8 @@ impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
             )
             .optional()?;
         let actual = current.unwrap_or(0);
-        let actual_revision = u64::try_from(actual)
-            .map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
+        let actual_revision =
+            u64::try_from(actual).map_err(|_| SqliteStorageError::InvalidStoredMeasurement)?;
         if actual != expected {
             return Err(SqliteStorageError::RevisionConflict {
                 expected: expected_revision,
@@ -788,7 +785,10 @@ mod tests {
         );
         assert_eq!(snapshot.measurements()[0].value(), 25.0);
         assert_eq!(snapshot.measurements()[0].method_code(), Some("probe"));
-        assert_eq!(snapshot.measurements()[0].instrument_id(), Some("sensor-01"));
+        assert_eq!(
+            snapshot.measurements()[0].instrument_id(),
+            Some("sensor-01")
+        );
         assert_eq!(
             snapshot
                 .chronological_measurements()
@@ -869,7 +869,11 @@ mod tests {
         let mut transaction = store.begin_local(&scope).unwrap();
 
         assert!(matches!(
-            store.load_for_target(&mut transaction, &other, &history_target("culture-history-3")),
+            store.load_for_target(
+                &mut transaction,
+                &other,
+                &history_target("culture-history-3")
+            ),
             Err(SqliteStorageError::ContextScopeMismatch)
         ));
         transaction.commit().unwrap();
@@ -939,7 +943,6 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn stale_first_append_does_not_create_an_empty_history() {
         let path = database_path();
@@ -973,7 +976,6 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 
     #[test]
     fn opening_a_version_one_database_migrates_measurement_tables_atomically() {
@@ -1054,5 +1056,4 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
