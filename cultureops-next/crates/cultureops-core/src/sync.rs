@@ -1543,6 +1543,31 @@ impl SyncServerResponse {
 
         Ok(receipt)
     }
+
+    /// Validates that a conflict response refers to the operation that was
+    /// actually submitted. A mismatched conflict must never stop another
+    /// local outbox entry.
+    pub fn validate_conflict_for(
+        &self,
+        operation_id: &SyncOperationId,
+    ) -> Result<&SyncServerConflict, SyncServerResponseIntegrityError> {
+        let conflict = match self {
+            Self::Conflict(conflict) => conflict,
+            Self::Applied(_)
+            | Self::AlreadyApplied(_)
+            | Self::Unauthorized(_)
+            | Self::RetryableFailure(_)
+            | Self::Rejected(_) => {
+                return Err(SyncServerResponseIntegrityError::NotSuccessful);
+            }
+        };
+
+        if conflict.operation_id() != operation_id {
+            return Err(SyncServerResponseIntegrityError::OperationIdMismatch);
+        }
+
+        Ok(conflict)
+    }
 }
 
 #[cfg(test)]
@@ -1638,6 +1663,27 @@ mod sync_server_response_tests {
                 &SyncPayloadDigest::new([7; 32]),
             ),
             Err(SyncServerResponseIntegrityError::NotSuccessful)
+        );
+    }
+
+    #[test]
+    fn conflict_response_must_reference_the_submitted_operation() {
+        let response = SyncServerResponse::Conflict(SyncServerConflict::new(
+            SyncOperationId::parse("response-operation").unwrap(),
+            SyncServerConflictCode::ConcurrentModification,
+            Some(20),
+            None,
+        ));
+        assert!(response
+            .validate_conflict_for(
+                &SyncOperationId::parse("response-operation").unwrap()
+            )
+            .is_ok());
+        assert_eq!(
+            response.validate_conflict_for(
+                &SyncOperationId::parse("different-operation").unwrap()
+            ),
+            Err(SyncServerResponseIntegrityError::OperationIdMismatch)
         );
     }
 
