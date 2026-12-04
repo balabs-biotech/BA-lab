@@ -51,7 +51,7 @@ A permission failure that is an authorization decision must be returned as `unau
 - `retry_after_seconds`: optional server hint, non-negative.
 - `request_id`: optional diagnostic correlation identifier.
 
-The server hint is a lower bound, not a replacement for client backoff. The client must still apply its bounded retry policy and may add jitter. No retry hint may cause an immediate retry loop.
+The server hint is a lower bound, not a replacement for client backoff. The client computes the effective delay as the maximum of its local exponential-backoff delay and `retry_after_seconds`; a server hint must never shorten local backoff. The duration is measured from the timestamp of the recorded attempt, not from receipt parsing time. Runtime adapters may add bounded non-negative jitter after this minimum, but must not subtract from it. A value that cannot be represented safely as a retry deadline is treated as a scheduling error and must not wrap or become an immediate retry. No retry hint may cause an immediate retry loop.
 
 ### unauthorized
 
