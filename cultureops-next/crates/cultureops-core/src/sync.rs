@@ -1054,7 +1054,12 @@ mod conflict_resolution_contract_tests {
         LocalStorageScope::from_context(&context)
     }
 
-    fn operation(id: &str, user: &str, organization: &str, payload: &'static str) -> SyncOperation<&'static str> {
+    fn operation(
+        id: &str,
+        user: &str,
+        organization: &str,
+        payload: &'static str,
+    ) -> SyncOperation<&'static str> {
         SyncOperation::new(
             SyncOperationId::parse(id).unwrap(),
             scope(user, organization),
