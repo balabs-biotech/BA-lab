@@ -128,11 +128,13 @@ pub struct SyncQueueEntry<Payload> {
     operation: SyncOperation<Payload>,
     attempt_count: u32,
     last_attempt_at: Option<i64>,
+    delivery_lease_expires_at: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncQueueEntryError {
     InvalidAttemptMetadata,
+    InvalidDeliveryLeaseMetadata,
     InvalidCurrentTimestamp,
     RetryDeadlineOverflow,
     ScopeMismatch,
@@ -144,6 +146,17 @@ impl<Payload> SyncQueueEntry<Payload> {
         attempt_count: u32,
         last_attempt_at: Option<i64>,
     ) -> Result<Self, SyncQueueEntryError> {
+        Self::new_with_delivery_lease(operation, attempt_count, last_attempt_at, None)
+    }
+
+    /// Constructs a recovery snapshot including a persisted lease expiry.
+    /// The owner token is deliberately not exposed through queue snapshots.
+    pub fn new_with_delivery_lease(
+        operation: SyncOperation<Payload>,
+        attempt_count: u32,
+        last_attempt_at: Option<i64>,
+        delivery_lease_expires_at: Option<i64>,
+    ) -> Result<Self, SyncQueueEntryError> {
         let metadata_is_consistent = match (attempt_count, last_attempt_at) {
             (0, None) => true,
             (0, Some(_)) | (_, None) => false,
@@ -152,10 +165,14 @@ impl<Payload> SyncQueueEntry<Payload> {
         if !metadata_is_consistent {
             return Err(SyncQueueEntryError::InvalidAttemptMetadata);
         }
+        if delivery_lease_expires_at.is_some_and(|expires_at| expires_at < 0) {
+            return Err(SyncQueueEntryError::InvalidDeliveryLeaseMetadata);
+        }
         Ok(Self {
             operation,
             attempt_count,
             last_attempt_at,
+            delivery_lease_expires_at,
         })
     }
 
@@ -169,6 +186,11 @@ impl<Payload> SyncQueueEntry<Payload> {
 
     pub fn last_attempt_at(&self) -> Option<i64> {
         self.last_attempt_at
+    }
+
+    /// Returns the durable lease expiry, without exposing its owner token.
+    pub fn delivery_lease_expires_at(&self) -> Option<i64> {
+        self.delivery_lease_expires_at
     }
 
     /// Computes the earliest retry deadline from durable attempt metadata.
@@ -986,10 +1008,18 @@ pub fn decide_next_sync_delivery<Payload>(
         return Ok(SyncDeliveryDecision::Idle);
     };
 
-    match head.next_retry_at_with_minimum_delay(
+    let retry_deadline = head.next_retry_at_with_minimum_delay(
         retry_policy,
         server_minimum_delay_seconds,
-    )? {
+    )?;
+    let next_eligible_at = match (retry_deadline, head.delivery_lease_expires_at()) {
+        (Some(retry), Some(lease)) => Some(retry.max(lease)),
+        (Some(retry), None) => Some(retry),
+        (None, Some(lease)) => Some(lease),
+        (None, None) => None,
+    };
+
+    match next_eligible_at {
         None => Ok(SyncDeliveryDecision::Dispatch(head.operation().id().clone())),
         Some(deadline) if deadline <= now => {
             Ok(SyncDeliveryDecision::Dispatch(head.operation().id().clone()))
