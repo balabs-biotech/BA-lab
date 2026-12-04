@@ -743,23 +743,25 @@ mod tests {
         let mut transaction = store.begin_local(&scope).unwrap();
 
         assert_eq!(
-            store.append(
-                &mut transaction,
-                &context,
-                history_measurement("measurement-later", target.clone(), 200, 25.0),
-                0,
-            )
-            .unwrap(),
+            store
+                .append(
+                    &mut transaction,
+                    &context,
+                    history_measurement("measurement-later", target.clone(), 200, 25.0),
+                    0,
+                )
+                .unwrap(),
             1
         );
         assert_eq!(
-            store.append(
-                &mut transaction,
-                &context,
-                history_measurement("measurement-earlier", target.clone(), 100, 23.5),
-                1,
-            )
-            .unwrap(),
+            store
+                .append(
+                    &mut transaction,
+                    &context,
+                    history_measurement("measurement-earlier", target.clone(), 100, 23.5),
+                    1,
+                )
+                .unwrap(),
             2
         );
         transaction.commit().unwrap();
