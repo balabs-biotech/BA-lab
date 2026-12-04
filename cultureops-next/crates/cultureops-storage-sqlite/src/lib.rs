@@ -7,7 +7,9 @@
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
-    MeasurementId, MeasurementRecord, ObservationTarget,
+    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort,
+    SyncAcknowledgement, SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation,
+    SyncOperationId,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -25,6 +27,9 @@ pub enum SqliteStorageError {
     DuplicateMeasurementId,
     RevisionExhausted,
     InvalidStoredMeasurement,
+    InvalidStoredSyncOperation,
+    SyncOperationPayloadMismatch,
+    SyncOperationNotFound,
 }
 
 impl std::fmt::Display for SqliteStorageError {
@@ -53,6 +58,15 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidStoredMeasurement => {
                 formatter.write_str("stored measurement data failed domain validation")
             }
+            Self::InvalidStoredSyncOperation => {
+                formatter.write_str("stored synchronization operation is invalid")
+            }
+            Self::SyncOperationPayloadMismatch => formatter.write_str(
+                "synchronization operation ID already exists with a different payload",
+            ),
+            Self::SyncOperationNotFound => {
+                formatter.write_str("synchronization operation does not exist in this scope")
+            }
         }
     }
 }
@@ -73,7 +87,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 2;
+const CURRENT_SCHEMA_VERSION: i64 = 3;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -158,6 +172,40 @@ impl SqliteLocalStore {
 
                 INSERT INTO local_storage_metadata (key, value)
                 VALUES ('schema_version', '2')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+            migration.commit()?;
+        }
+
+        if schema_version < 3 {
+            let migration =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            migration.execute_batch(
+                "
+                CREATE TABLE IF NOT EXISTS sync_outbox (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    operation_id TEXT NOT NULL CHECK(length(trim(operation_id)) > 0),
+                    payload TEXT NOT NULL,
+                    state TEXT NOT NULL CHECK(state IN ('pending', 'acknowledged', 'conflicted')),
+                    conflict_kind TEXT CHECK(
+                        conflict_kind IS NULL OR conflict_kind IN (
+                            'concurrent_modification', 'deleted_remotely', 'permission_revoked'
+                        )
+                    ),
+                    UNIQUE (user_id, organization_id, operation_id),
+                    CHECK (
+                        (state = 'conflicted' AND conflict_kind IS NOT NULL)
+                        OR (state <> 'conflicted' AND conflict_kind IS NULL)
+                    )
+                );
+                CREATE INDEX IF NOT EXISTS sync_outbox_pending_order
+                    ON sync_outbox(user_id, organization_id, state, sequence);
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '3')
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value;
                 ",
             )?;
@@ -510,13 +558,173 @@ impl Drop for SqliteTransaction {
     }
 }
 
+impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
+    type Error = SqliteStorageError;
+
+    fn enqueue(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation: SyncOperation<String>,
+    ) -> Result<SyncEnqueueOutcome, Self::Error> {
+        ensure_sync_scope(transaction, scope)?;
+        if operation.scope() != scope {
+            return Err(SqliteStorageError::ContextScopeMismatch);
+        }
+
+        let inserted = transaction.connection.execute(
+            "
+            INSERT OR IGNORE INTO sync_outbox
+                (user_id, organization_id, operation_id, payload, state, conflict_kind)
+            VALUES (?1, ?2, ?3, ?4, 'pending', NULL)
+            ",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                operation.id().as_str(),
+                operation.payload()
+            ],
+        )?;
+
+        if inserted == 1 {
+            return Ok(SyncEnqueueOutcome::Queued);
+        }
+
+        let existing: String = transaction.connection.query_row(
+            "
+            SELECT payload FROM sync_outbox
+            WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3
+            ",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                operation.id().as_str()
+            ],
+            |row| row.get(0),
+        )?;
+
+        if existing == *operation.payload() {
+            Ok(SyncEnqueueOutcome::AlreadyQueued)
+        } else {
+            Err(SqliteStorageError::SyncOperationPayloadMismatch)
+        }
+    }
+
+    fn pending(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncOperation<String>>, Self::Error> {
+        ensure_sync_scope(transaction, scope)?;
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let mut statement = transaction.connection.prepare(
+            "
+            SELECT operation_id, payload
+            FROM sync_outbox
+            WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
+            ORDER BY sequence ASC
+            LIMIT ?3
+            ",
+        )?;
+        let rows = statement.query_map(
+            params![transaction.user_id, transaction.organization_id, limit],
+            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+        )?;
+
+        let mut operations = Vec::new();
+        for row in rows {
+            let (id, payload) = row?;
+            operations.push(SyncOperation::new(
+                SyncOperationId::parse(id)
+                    .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
+                scope.clone(),
+                payload,
+            ));
+        }
+        Ok(operations)
+    }
+
+    fn acknowledge(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        acknowledgement: SyncAcknowledgement,
+    ) -> Result<(), Self::Error> {
+        ensure_sync_scope(transaction, scope)?;
+        let changed = transaction.connection.execute(
+            "
+            UPDATE sync_outbox
+            SET state = 'acknowledged'
+            WHERE user_id = ?1 AND organization_id = ?2
+              AND operation_id = ?3 AND state = 'pending'
+            ",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                acknowledgement.operation_id().as_str()
+            ],
+        )?;
+        if changed == 0 {
+            return Err(SqliteStorageError::SyncOperationNotFound);
+        }
+        Ok(())
+    }
+
+    fn mark_conflict(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        conflict: SyncConflict,
+    ) -> Result<(), Self::Error> {
+        ensure_sync_scope(transaction, scope)?;
+        let kind = match conflict.kind() {
+            SyncConflictKind::ConcurrentModification => "concurrent_modification",
+            SyncConflictKind::DeletedRemotely => "deleted_remotely",
+            SyncConflictKind::PermissionRevoked => "permission_revoked",
+        };
+        let changed = transaction.connection.execute(
+            "
+            UPDATE sync_outbox
+            SET state = 'conflicted', conflict_kind = ?4
+            WHERE user_id = ?1 AND organization_id = ?2
+              AND operation_id = ?3 AND state = 'pending'
+            ",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                conflict.operation_id().as_str(),
+                kind
+            ],
+        )?;
+        if changed == 0 {
+            return Err(SqliteStorageError::SyncOperationNotFound);
+        }
+        Ok(())
+    }
+}
+
+fn ensure_sync_scope(
+    transaction: &SqliteTransaction,
+    scope: &LocalStorageScope,
+) -> Result<(), SqliteStorageError> {
+    if transaction.user_id != scope.user_id().as_str()
+        || transaction.organization_id != scope.organization_id().as_str()
+    {
+        return Err(SqliteStorageError::ContextScopeMismatch);
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::{SqliteLocalStore, SqliteStorageError};
     use cultureops_core::{
         ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
         MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
-        OrganizationId, RequestId, SampleId, UserId,
+        OfflineSyncQueuePort, OrganizationId, RequestId, SampleId, SyncAcknowledgement,
+        SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
+        UserId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -525,6 +733,10 @@ mod tests {
     fn database_path() -> std::path::PathBuf {
         let id = NEXT_DB.fetch_add(1, Ordering::Relaxed);
         std::env::temp_dir().join(format!("cultureops-sqlite-{}-{id}.db", std::process::id()))
+    }
+
+    fn sync_operation(id: &str, scope: LocalStorageScope, payload: &str) -> SyncOperation<String> {
+        SyncOperation::new(SyncOperationId::parse(id).unwrap(), scope, payload.to_owned())
     }
 
     fn scope(user: &str, organization: &str) -> LocalStorageScope {
@@ -635,7 +847,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_new_database_applies_schema_version_two() {
+    fn opening_a_new_database_applies_schema_version_three() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
@@ -644,7 +856,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 2);
+        assert_eq!(version, 3);
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -1088,4 +1300,171 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn sync_outbox_is_durable_idempotent_and_preserves_enqueue_order() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("sync-user", "sync-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+
+        assert_eq!(
+            store.enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("op-1", partition.clone(), "payload-1")
+            ).unwrap(),
+            SyncEnqueueOutcome::Queued
+        );
+        assert_eq!(
+            store.enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("op-1", partition.clone(), "payload-1")
+            ).unwrap(),
+            SyncEnqueueOutcome::AlreadyQueued
+        );
+        assert!(matches!(
+            store.enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("op-1", partition.clone(), "changed-payload")
+            ),
+            Err(SqliteStorageError::SyncOperationPayloadMismatch)
+        ));
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("op-2", partition.clone(), "payload-2")
+        ).unwrap();
+        transaction.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let pending = reopened.pending(&mut read, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 2);
+        assert_eq!(pending[0].id().as_str(), "op-1");
+        assert_eq!(pending[1].id().as_str(), "op-2");
+        assert_eq!(pending[0].payload(), "payload-1");
+        read.commit().unwrap();
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_outbox_acknowledgements_and_conflicts_are_terminal() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("sync-user", "sync-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        for id in ["ack", "conflict", "pending"] {
+            store.enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation(id, partition.clone(), id)
+            ).unwrap();
+        }
+        store.acknowledge(
+            &mut transaction,
+            &partition,
+            SyncAcknowledgement::new(SyncOperationId::parse("ack").unwrap())
+        ).unwrap();
+        store.mark_conflict(
+            &mut transaction,
+            &partition,
+            SyncConflict::new(
+                SyncOperationId::parse("conflict").unwrap(),
+                SyncConflictKind::PermissionRevoked
+            )
+        ).unwrap();
+        assert!(matches!(
+            store.acknowledge(
+                &mut transaction,
+                &partition,
+                SyncAcknowledgement::new(SyncOperationId::parse("ack").unwrap())
+            ),
+            Err(SqliteStorageError::SyncOperationNotFound)
+        ));
+        let pending = store.pending(&mut transaction, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].id().as_str(), "pending");
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_outbox_isolated_by_user_and_organization() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let first = scope("user-a", "org-a");
+        let mut writer = store.begin_local(&first).unwrap();
+        store.enqueue(
+            &mut writer,
+            &first,
+            sync_operation("same-id", first.clone(), "payload")
+        ).unwrap();
+        writer.commit().unwrap();
+
+        for other in [scope("user-b", "org-a"), scope("user-a", "org-b")] {
+            let mut reader = store.begin_local(&other).unwrap();
+            assert!(store.pending(&mut reader, &other, 10).unwrap().is_empty());
+            reader.commit().unwrap();
+        }
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_outbox_rejects_transaction_scope_mismatch_and_rolls_back() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("user-a", "org-a");
+        let foreign = scope("user-b", "org-a");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        assert!(matches!(
+            store.enqueue(
+                &mut transaction,
+                &foreign,
+                sync_operation("foreign-op", foreign.clone(), "payload")
+            ),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("rollback-op", partition.clone(), "payload")
+        ).unwrap();
+        drop(transaction);
+
+        let mut read = store.begin_local(&partition).unwrap();
+        assert!(store.pending(&mut read, &partition, 10).unwrap().is_empty());
+        read.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_outbox_pending_limit_is_respected() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("sync-user", "sync-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        for id in ["first", "second", "third"] {
+            store.enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation(id, partition.clone(), id)
+            ).unwrap();
+        }
+        let pending = store.pending(&mut transaction, &partition, 2).unwrap();
+        assert_eq!(pending.len(), 2);
+        assert_eq!(pending[0].id().as_str(), "first");
+        assert_eq!(pending[1].id().as_str(), "second");
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+
 }
