@@ -1096,5 +1096,4 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
