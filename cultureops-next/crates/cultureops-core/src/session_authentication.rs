@@ -9,6 +9,19 @@
 //!
 //! This port is the authentication boundary; AuthorizationPort remains a
 //! separate mandatory membership/permission check for protected operations.
+//!
+//! Session validity is evaluated when `authenticate` succeeds for the
+//! request. Unless an adapter explicitly provides transaction-bound session
+//! validation, this is a request-boundary snapshot: expiry or revocation after
+//! that point does not retroactively cancel work already admitted. Strict
+//! revocation during an in-flight operation requires a database guarantee
+//! coordinated with the protected transaction (for example, locking the
+//! session/version row or checking a session epoch under serializable
+//! isolation). Do not claim that behavior from this trait alone.
+//!
+//! The adapter must derive the active organization on every request from
+//! trusted session/membership state. A client-side organization switch or
+//! cached ApplicationContext is never authority for a later request.
 
 use crate::ApplicationContext;
 use std::fmt;
@@ -47,6 +60,12 @@ impl fmt::Debug for SessionCredential {
 /// sessions. The organization in the returned context must be selected from
 /// verified membership/session state. Client-provided user and organization
 /// identifiers must not be treated as proof of identity or membership.
+///
+/// Successful authentication is the request's session-validity checkpoint.
+/// The trait does not itself keep the session locked or revalidate it at the
+/// eventual database commit. An adapter requiring strict in-flight
+/// revocation must coordinate session state with the protected transaction;
+/// otherwise it must document request-boundary snapshot semantics.
 ///
 /// This port does not replace AuthorizationPort or database RLS.
 pub trait SessionAuthenticationPort {
@@ -145,6 +164,14 @@ pub enum AuthenticatedSyncApplyError<
 /// comes exclusively from SessionAuthenticationPort. A mismatch between the
 /// authenticated user/org and the operation's local scope is rejected before
 /// the unit of work begins.
+///
+/// Session expiry/revocation is evaluated by `authenticate` before the
+/// application transaction starts. This function does not promise to cancel
+/// an operation if the session changes immediately afterward; strict
+/// in-flight revocation requires an adapter-level transaction-bound
+/// guarantee. If the commit result becomes unknown to the client, the client
+/// must replay the identical operation ID and payload digest so the server
+/// can return the original durable receipt.
 pub fn apply_sync_operation_with_session<U, S, A, P, Payload>(
     unit_of_work: &U,
     sessions: &S,
