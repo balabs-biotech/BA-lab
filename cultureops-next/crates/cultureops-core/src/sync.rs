@@ -1884,6 +1884,11 @@ mod sync_transport_envelope_tests {
         assert_eq!(envelope.expected_revision(), Some(17));
         assert_eq!(envelope.payload_digest(), &SyncPayloadDigest::sha256(b"measurement:temperature=22.5"));
         assert_eq!(envelope.payload(), &"measurement:temperature=22.5");
+        assert_eq!(
+            envelope.canonical_payload_bytes(),
+            b"measurement:temperature=22.5",
+            "the wire envelope must carry the exact bytes whose digest is pinned",
+        );
     }
 
     #[test]
