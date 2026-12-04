@@ -727,12 +727,15 @@ impl SyncProtocolVersion {
 ///
 /// The authenticated user identity is deliberately absent: the server derives
 /// it from the verified session/token. The organization is a requested scope,
-/// not an authorization grant. Adapters must canonicalize the logical payload
-/// using its schema version and verify the supplied digest before applying it.
+/// not an authorization grant. The envelope carries the exact canonical bytes
+/// and digest pinned by the local operation; transports must send those bytes
+/// unchanged. The server adapter verifies the digest and interprets the bytes
+/// according to the declared payload schema/canonicalization.
 ///
-/// Versioned operations must supply the exact schema version and digest pinned
-/// in their immutable metadata. Legacy operations without proven metadata are
-/// rejected; callers must not infer a schema from the current app version.
+/// Versioned operations must supply the exact schema version, canonical bytes
+/// and digest pinned in their immutable metadata. Legacy operations without
+/// proven metadata are rejected; callers must not infer a schema from the
+/// current app version.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SyncTransportEnvelope<Payload> {
     protocol_version: SyncProtocolVersion,
