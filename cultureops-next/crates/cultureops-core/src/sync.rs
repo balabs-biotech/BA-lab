@@ -1284,6 +1284,48 @@ mod authorized_sync_apply_tests {
         assert_eq!(*events.lock().unwrap(), vec!["begin", "authorize", "apply"]);
     }
 
+    struct PayloadMismatchApply;
+    impl IdempotentSyncApplyPort<Tx, String> for PayloadMismatchApply {
+        type Error = &'static str;
+        fn apply_once(
+            &self,
+            transaction: &mut Tx,
+            _request: SyncApplyRequest<String>,
+        ) -> Result<SyncApplyOutcome, Self::Error> {
+            transaction.0.lock().unwrap().push("apply");
+            Ok(SyncApplyOutcome::PayloadMismatch)
+        }
+    }
+
+    #[test]
+    fn payload_mismatch_remains_an_explicit_non_success_outcome_without_receipt() {
+        let context = ApplicationContext::new(
+            UserId::parse("sync-mismatch-user").unwrap(),
+            OrganizationId::parse("sync-mismatch-org").unwrap(),
+            RequestId::parse("sync-mismatch-request").unwrap(),
+        );
+        let digest = SyncPayloadDigest::sha256(b"payload");
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
+            "measurement", 1, "sha256", "measurement-utf8-v1", b"payload",
+        ).unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("sync-mismatch-operation").unwrap(),
+            LocalStorageScope::from_context(&context),
+            "logical payload".to_owned(),
+            metadata,
+        );
+        let request = SyncApplyRequest::new(context, operation, digest).unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+
+        let result = apply_sync_once_authorized(
+            &Unit(Arc::clone(&events)), &Auth, &PayloadMismatchApply, request,
+        );
+
+        assert_eq!(result, Ok(SyncApplyOutcome::PayloadMismatch));
+        assert!(result.unwrap().receipt().is_none());
+        assert_eq!(*events.lock().unwrap(), vec!["begin", "authorize", "apply", "commit"]);
+    }
+
     #[test]
     fn authorized_sync_apply_authorizes_and_applies_before_committing_one_transaction() {
         let context = ApplicationContext::new(
