@@ -5,6 +5,7 @@ const migration = readFileSync("supabase/migrations/20261120000100_store_order_n
 const worker = readFileSync("supabase/functions/store-order-sync/index.ts", "utf8");
 const intake = readFileSync("supabase/functions/create-store-order/index.ts", "utf8");
 const readme = readFileSync("store/README.md", "utf8");
+const notionCreateProperties = worker.slice(worker.indexOf("const properties: Record"), worker.indexOf("const created = await notionRequest"));
 
 for (const column of ["notion_sync_next_attempt_at", "notion_sync_locked_until", "notion_sync_lock_token"]) {
   assert.ok(migration.includes(column), "Retry migration must include " + column);
@@ -36,4 +37,14 @@ const immediateMigration = readFileSync("supabase/migrations/20261120002000_stor
 assert.ok(/alter column notion_sync_next_attempt_at set default pg_catalog\.now\(\)/.test(immediateMigration), "New requests must be eligible for the next worker cycle immediately");
 assert.ok(immediateMigration.includes("notion_sync_attempts = 0") && immediateMigration.includes("notion_sync_status = 'pending'"), "Only never-attempted pending requests may be accelerated");
 
-console.log("Store Notion retry contract checks passed: service-role-only worker, atomic claims, duplicate lookup, bounded backoff and PII-safe responses.");
+
+assert.ok(!/["'](?:Nom|Téléphone|Wilaya|Email|Organisation)["']\s*:/.test(notionCreateProperties), "Notion order mirror must not create customer identity, contact or location properties");
+assert.ok(!/order\.customer_(?:name|phone|email|organization|wilaya|message)/.test(worker), "Notion sync must not read customer personal fields");
+assert.ok(!worker.includes("order.id"), "Notion mirror must not expose internal Supabase row identifiers");
+assert.ok(worker.includes('const message = [') && worker.includes('Les coordonnées et précisions client restent dans Supabase.'), "Notion message field must contain only a fixed operational notice, never user-submitted free text");
+assert.ok(worker.includes("async function sanitizeExistingNotionPage"), "Existing Notion order pages must be sanitized when encountered by the retry worker");
+assert.ok(worker.includes('method: "PATCH"') || worker.includes('notionRequest("/pages/"'), "Existing Notion pages must be updated to remove legacy personal fields");
+assert.ok(worker.includes('"Nom": { rich_text: [] }') && worker.includes('"Email": { email: null }') && worker.includes('"Téléphone": { phone_number: null }') && worker.includes('"Organisation": { rich_text: [] }') && worker.includes('"Wilaya": { rich_text: [] }'), "All legacy identity, contact and location properties must be explicitly cleared");
+assert.ok(worker.includes('await sanitizeExistingNotionPage(String(existing.id), token)'), "Legacy personal fields must be cleared before an existing Notion page is considered synchronized");
+
+console.log("Store Notion retry contract checks passed: private worker, retries, duplicate handling and customer-data minimization.");

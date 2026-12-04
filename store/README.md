@@ -112,7 +112,9 @@ Source: `supabase/functions/store-order-sync/index.ts`.
 - Claims at most three requests per run (`MAX_BATCH = 3`) using `FOR UPDATE SKIP LOCKED`; a five-minute lease prevents concurrent workers from processing the same row.
 - Checks the exact commercial request title in Notion before creating a page, so a timeout after page creation can be safely retried without intentionally creating a duplicate.
 - Uses bounded retries (maximum eight attempts) with increasing delays from one minute to 24 hours. Exhausted records move to `failed` for manual review.
-- Sends only aggregate counts in its HTTP response. Customer contact fields are used only server-side and are never logged or returned.
+- Sends only aggregate counts in its HTTP response. Customer contact fields are never logged or returned.
+- Notion receives no customer name, email, phone, organization, wilaya or free-text customer message. These remain exclusively in Supabase; the Notion message field contains only a fixed operational notice.
+- When a matching legacy Notion order page is found, the worker clears those six personal fields before marking synchronization complete. A failed cleanup enters the existing retry path.
 - The function is deployed with JWT verification enabled. A five-minute `pg_cron` schedule is installed but remains dormant until the service-role JWT is stored in Supabase Vault. Before activating it, configure `NOTION_STORE_API_KEY` under Supabase Edge Function secrets, then add the legacy `service_role` JWT to Vault under the name `store_sync_service_role_jwt`. The cron job reads that secret only at execution time; no credential is stored in the repository.
 
 ## Activate the private retry schedule
