@@ -121,8 +121,9 @@ impl<Payload> SyncOperation<Payload> {
 /// A pending outbox operation together with its durable retry metadata.
 ///
 /// This is a recovery snapshot, not a mutable lifecycle. Runtime schedulers use
-/// the attempt count and timestamp to reconstruct the next retry deadline after
-/// process restart.
+/// the attempt count, timestamp and optional persisted lease expiry to reconstruct
+/// when the FIFO head may next be claimed after process restart. Owner tokens are
+/// intentionally excluded from snapshots.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SyncQueueEntry<Payload> {
     operation: SyncOperation<Payload>,
@@ -165,7 +166,7 @@ impl<Payload> SyncQueueEntry<Payload> {
         if !metadata_is_consistent {
             return Err(SyncQueueEntryError::InvalidAttemptMetadata);
         }
-        if delivery_lease_expires_at.is_some_and(|expires_at| expires_at < 0) {
+        if matches!(delivery_lease_expires_at, Some(expires_at) if expires_at < 0) {
             return Err(SyncQueueEntryError::InvalidDeliveryLeaseMetadata);
         }
         Ok(Self {
@@ -1094,7 +1095,8 @@ pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
         limit: usize,
     ) -> Result<Vec<SyncOperation<Payload>>, Self::Error>;
 
-    /// Loads pending operations with their persisted retry metadata.
+    /// Loads pending operations with their persisted retry metadata and optional
+    /// delivery-lease expiry. Owner tokens must never be exposed in queue snapshots.
     /// Entries retain the same stable enqueue order as pending.
     fn pending_entries(
         &self,
