@@ -3492,6 +3492,99 @@ mod tests {
     }
 
     #[test]
+    fn waiting_worker_claims_fifo_head_after_uncommitted_owner_rolls_back() {
+        let path = database_path();
+        let partition = scope("lease-abort-race-user", "lease-abort-race-org");
+        let operation_id = SyncOperationId::parse("lease-abort-race-op").unwrap();
+
+        let setup_store = SqliteLocalStore::open(&path).unwrap();
+        let mut setup = setup_store.begin_local(&partition).unwrap();
+        setup_store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-abort-race-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+        drop(setup_store);
+
+        let (owner_holds_tx_sender, owner_holds_tx_receiver) =
+            std::sync::mpsc::channel::<()>();
+        let (contender_started_sender, contender_started_receiver) =
+            std::sync::mpsc::channel::<()>();
+        let (contender_acquired_sender, contender_acquired_receiver) =
+            std::sync::mpsc::channel::<()>();
+
+        let owner_path = path.clone();
+        let owner_partition = partition.clone();
+        let owner_operation_id = operation_id.clone();
+        let owner = std::thread::spawn(move || {
+            let store = SqliteLocalStore::open(owner_path).unwrap();
+            let transaction = store.begin_local(&owner_partition).unwrap();
+            let mut transaction = transaction;
+            assert!(store.claim_delivery(
+                &mut transaction,
+                &owner_partition,
+                &owner_operation_id,
+                "owner-that-aborts",
+                100,
+                60,
+            ).unwrap());
+            owner_holds_tx_sender.send(()).unwrap();
+
+            // The contender announces immediately before attempting BEGIN
+            // IMMEDIATE. It must not acquire the writer lock while this
+            // uncommitted claim is held.
+            contender_started_receiver.recv().unwrap();
+            assert!(matches!(
+                contender_acquired_receiver.recv_timeout(Duration::from_millis(50)),
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+            ));
+
+            // Dropping this transaction rolls back the claim and its attempt
+            // metadata, allowing the waiting worker to acquire the same head.
+            drop(transaction);
+            drop(store);
+        });
+
+        let contender_path = path.clone();
+        let contender_partition = partition.clone();
+        let contender_operation_id = operation_id.clone();
+        let contender = std::thread::spawn(move || {
+            let store = SqliteLocalStore::open(contender_path).unwrap();
+            owner_holds_tx_receiver.recv().unwrap();
+            contender_started_sender.send(()).unwrap();
+
+            let mut transaction = store.begin_local(&contender_partition).unwrap();
+            contender_acquired_sender.send(()).unwrap();
+            let claimed = store.claim_delivery(
+                &mut transaction,
+                &contender_partition,
+                &contender_operation_id,
+                "worker-after-rollback",
+                101,
+                60,
+            ).unwrap();
+            transaction.commit().unwrap();
+            claimed
+        });
+
+        owner.join().unwrap();
+        assert!(contender.join().unwrap());
+
+        let verification = SqliteLocalStore::open(&path).unwrap();
+        let mut inspect = verification.begin_local(&partition).unwrap();
+        let pending = verification.pending_entries(&mut inspect, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].attempt_count(), 1);
+        assert_eq!(pending[0].last_attempt_at(), Some(101));
+        assert_eq!(pending[0].delivery_lease_expires_at(), Some(161));
+        inspect.commit().unwrap();
+
+        drop(verification);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn simultaneous_workers_on_independent_connections_cannot_both_claim_the_fifo_head() {
         let path = database_path();
         let partition = scope("lease-race-user", "lease-race-org");
