@@ -143,6 +143,33 @@ snapshot decision without exposing owner tokens: a live lease yields
 lease yield `Pause`. `ReevaluateQueue` is not permission to send directly: the
 runtime must reload the complete FIFO snapshot and run the normal scheduler.
 
+### Resolving an ambiguous acknowledgement commit
+
+A successful server receipt does not prove that the local acknowledgement
+transaction committed. If the local commit result is ambiguous, stop the worker
+and inspect the durable lifecycle phase using a fresh transaction/connection.
+The read must distinguish an acknowledged row, a still-pending row, a conflict,
+and a missing/unreadable row; an empty pending-list result alone is insufficient
+because it cannot distinguish acknowledgement from conflict or deletion.
+
+The core helper `decide_ambiguous_sync_acknowledgement_recovery` maps that
+phase read to three conservative decisions:
+
+- `Acknowledged` means `CompleteLocally`: do not send this operation again.
+- `Pending` means `ReevaluateQueue`: reload the complete FIFO and use normal
+  retry/lease scheduling. If it is dispatched again, preserve the exact
+  operation ID, canonical payload bytes, schema identity and digest. Server
+  idempotency must return the original receipt rather than apply the change twice.
+- `Conflicted`, missing, or unreadable state means `Pause`: do not infer
+  acknowledgement and do not silently replace or discard the operation.
+
+The current SQLite adapter exposes pending snapshots and owner-checked terminal
+writes, but no dedicated durable phase-read method for one operation. Therefore
+this recovery decision is a core contract only; a runtime cannot claim complete
+ambiguous-ack recovery until the adapter can read and distinguish all durable
+phases in a fresh transaction and integration tests cover restart after both
+committed and rolled-back acknowledgement transactions.
+
 ## Lease timing and clock rules
 
 - The configured request deadline must be strictly shorter than the lease
