@@ -134,7 +134,7 @@ single head lease authorizes later rows.
 
 ## Acceptance tests required before a production worker
 
-1. No transport call occurs before the claim transaction commit succeeds. The SQLite regression test `dropping_an_uncommitted_delivery_claim_leaves_the_operation_claimable` proves that dropping an uncommitted claim transaction rolls back both ownership and attempt metadata; a recovery worker can then claim the same operation.
+1. No transport call occurs before the claim transaction commit succeeds. The SQLite regression test `dropping_an_uncommitted_delivery_claim_leaves_the_operation_claimable` proves that dropping an uncommitted claim transaction rolls back both ownership and attempt metadata; a recovery worker can then claim the same operation. The test `committed_delivery_claim_survives_restart_until_its_exact_expiration` covers the complementary crash boundary: a committed claim and attempt count survive restart, a second worker is denied at t=159, and reclaim succeeds at the exact expiry t=160.
 2. A declined claim never sends and causes a reload/reschedule.
 3. Two workers racing for one scope produce at most one live owner and one
    network dispatch for the operation.
