@@ -2974,4 +2974,44 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    #[test]
+    fn dropping_local_transaction_releases_its_write_lock() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lock-drop-user", "lock-drop-org");
+        let transaction = store.begin_local(&partition).unwrap();
+
+        let contender = rusqlite::Connection::open(&path).unwrap();
+        contender.busy_timeout(std::time::Duration::ZERO).unwrap();
+        assert!(contender.execute_batch("BEGIN IMMEDIATE").is_err());
+
+        drop(transaction);
+        contender.execute_batch("BEGIN IMMEDIATE").unwrap();
+        contender.execute_batch("ROLLBACK").unwrap();
+
+        drop(contender);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn committing_local_transaction_releases_its_write_lock() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lock-commit-user", "lock-commit-org");
+        let transaction = store.begin_local(&partition).unwrap();
+
+        let contender = rusqlite::Connection::open(&path).unwrap();
+        contender.busy_timeout(std::time::Duration::ZERO).unwrap();
+        assert!(contender.execute_batch("BEGIN IMMEDIATE").is_err());
+
+        transaction.commit().unwrap();
+        contender.execute_batch("BEGIN IMMEDIATE").unwrap();
+        contender.execute_batch("ROLLBACK").unwrap();
+
+        drop(contender);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
