@@ -2939,4 +2939,39 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn concurrent_openers_serialize_schema_migrations_and_all_succeed() {
+        let path = database_path();
+        let initial = SqliteLocalStore::open(&path).unwrap();
+        drop(initial);
+
+        let workers = 8;
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(workers));
+        let mut handles = Vec::with_capacity(workers);
+        for _ in 0..workers {
+            let path = path.clone();
+            let barrier = barrier.clone();
+            handles.push(std::thread::spawn(move || {
+                barrier.wait();
+                SqliteLocalStore::open(path)
+            }));
+        }
+
+        for handle in handles {
+            assert!(
+                handle.join().unwrap().is_ok(),
+                "every concurrent opener must observe the completed schema"
+            );
+        }
+
+        let verification = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = verification
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 7);
+        drop(verification);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
