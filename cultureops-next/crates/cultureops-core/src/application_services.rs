@@ -16,11 +16,13 @@ pub enum SyncApplyServiceError<UnitOfWorkError, AuthorizationError, PortError> {
     InvalidTarget(crate::AuthorizationTargetError),
     Apply(PortError),
     Commit(UnitOfWorkError),
+    InvalidReceipt(crate::SyncServerResponseIntegrityError),
 }
 
 #[derive(Debug, PartialEq)]
 enum SyncApplyOperationError<PortError> {
     PayloadMismatch,
+    InvalidReceipt(crate::SyncServerResponseIntegrityError),
     Apply(PortError),
 }
 
@@ -46,6 +48,9 @@ where
     P: IdempotentSyncApplyPort<U::Transaction, Payload>,
 {
     let context = request.context().clone();
+    let expected_scope = request.operation().scope().clone();
+    let expected_operation_id = request.operation().id().clone();
+    let expected_payload_digest = request.payload_digest().clone();
     let target = crate::AuthorizationTarget::new(
         crate::ProtectedResourceKind::SyncOperation,
         request.operation().id().as_str(),
@@ -62,11 +67,32 @@ where
             let outcome = apply_port
                 .apply_once(transaction, request)
                 .map_err(SyncApplyOperationError::Apply)?;
-            match outcome {
+            match &outcome {
                 SyncApplyOutcome::PayloadMismatch => {
                     Err(SyncApplyOperationError::PayloadMismatch)
                 }
-                successful => Ok(successful),
+                SyncApplyOutcome::Applied(receipt) => {
+                    let response = crate::SyncServerResponse::Applied(receipt.clone());
+                    response
+                        .validate_receipt_for(
+                            &expected_scope,
+                            &expected_operation_id,
+                            &expected_payload_digest,
+                        )
+                        .map_err(SyncApplyOperationError::InvalidReceipt)?;
+                    Ok(outcome)
+                }
+                SyncApplyOutcome::AlreadyApplied(receipt) => {
+                    let response = crate::SyncServerResponse::AlreadyApplied(receipt.clone());
+                    response
+                        .validate_receipt_for(
+                            &expected_scope,
+                            &expected_operation_id,
+                            &expected_payload_digest,
+                        )
+                        .map_err(SyncApplyOperationError::InvalidReceipt)?;
+                    Ok(outcome)
+                }
             }
         },
     ) {
@@ -83,6 +109,9 @@ where
         Err(crate::ProtectedExecutionError::Operation(
             SyncApplyOperationError::PayloadMismatch,
         )) => Ok(SyncApplyOutcome::PayloadMismatch),
+        Err(crate::ProtectedExecutionError::Operation(
+            SyncApplyOperationError::InvalidReceipt(error),
+        )) => Err(SyncApplyServiceError::InvalidReceipt(error)),
         Err(crate::ProtectedExecutionError::Operation(
             SyncApplyOperationError::Apply(error),
         )) => Err(SyncApplyServiceError::Apply(error)),
