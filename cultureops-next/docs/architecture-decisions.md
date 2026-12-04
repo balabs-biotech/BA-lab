@@ -110,3 +110,23 @@ Ces stockages sont des adaptateurs d'infrastructure distincts. Ils ne doivent co
 **Hors décision**
 
 Le framework mobile, le framework web, le mécanisme exact de pont Rust ↔ Android, le mécanisme Rust ↔ navigateur, les règles de synchronisation et le fournisseur de paiement ne sont pas choisis par cet ADR.
+
+## ADR-006 — Négociation explicite des capacités de synchronisation
+
+**Décision**
+
+Avant chaque session de synchronisation en ligne, le client découvre les capacités du serveur et sélectionne une version exacte commune du protocole, un schéma de payload déjà associé à chaque opération en attente et un couple digest/canonicalisation pris en charge. La négociation ne constitue jamais une autorisation d'accès.
+
+**Conséquences**
+
+- Le serveur publie uniquement les versions, schémas, algorithmes et limites réellement supportés par le déploiement actif.
+- Les limites de taille et de nombre d'opérations sont de la configuration serveur publiée, pas des constantes universelles du noyau Rust.
+- Une opération de l'outbox conserve son schéma, son contenu, son digest et son identifiant d'origine après une mise à jour de l'application.
+- Une opération dont le schéma n'est plus accepté reste conservée et bloquée jusqu'à une politique explicite de migration ou de remplacement ; aucune conversion silencieuse n'est permise.
+- En absence de version commune ou de document de capacité valide, le client suspend la livraison sans supprimer le travail local. La création locale peut continuer si les validations métier locales sont satisfaites.
+- Après négociation, le serveur authentifie, autorise et valide chaque opération indépendamment. Les capacités annoncées ne sont ni un jeton ni une réservation de permission.
+- Pendant un déploiement progressif, le document de capacité expose l'intersection sûre des capacités de toutes les instances pouvant recevoir les requêtes.
+
+**Contrat détaillé**
+
+Les champs, l'algorithme de sélection, les règles de limites et les tests d'acceptation sont définis dans [le contrat de capacités de synchronisation](sync-capability-contract.md). Les résultats métier, reçus et règles de livraison partielle restent définis dans [le contrat de réponse de synchronisation](sync-response-contract.md).
