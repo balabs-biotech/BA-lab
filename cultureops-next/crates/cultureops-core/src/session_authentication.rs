@@ -141,7 +141,6 @@ mod tests {
     }
 }
 
-
 /// Failure boundary for a sync operation submitted with a session credential.
 #[derive(Debug, PartialEq)]
 pub enum AuthenticatedSyncApplyError<
@@ -205,14 +204,13 @@ where
         .map_err(AuthenticatedSyncApplyError::Apply)
 }
 
-
 #[cfg(test)]
 mod authenticated_sync_tests {
     use super::*;
     use crate::{
-        ApplicationTransaction, ApplicationUnitOfWork, AuthorizationDecision,
-        AuthorizationPort, AuthorizationRequest, IdempotentSyncApplyPort, SyncApplyRequest,
-        SyncOperation, SyncOperationId, SyncPayloadDigest,
+        ApplicationTransaction, ApplicationUnitOfWork, AuthorizationDecision, AuthorizationPort,
+        AuthorizationRequest, IdempotentSyncApplyPort, SyncApplyRequest, SyncOperation,
+        SyncOperationId, SyncPayloadDigest,
     };
     use std::sync::{
         atomic::{AtomicUsize, Ordering},
@@ -244,10 +242,7 @@ mod authenticated_sync_tests {
         type Error = &'static str;
         type Transaction = TestTransaction;
 
-        fn begin(
-            &self,
-            _context: &ApplicationContext,
-        ) -> Result<Self::Transaction, Self::Error> {
+        fn begin(&self, _context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
             self.0.fetch_add(1, Ordering::SeqCst);
             Ok(TestTransaction)
         }
@@ -299,13 +294,15 @@ mod authenticated_sync_tests {
             _transaction: &mut TestTransaction,
             _request: SyncApplyRequest<String>,
         ) -> Result<crate::SyncApplyOutcome, Self::Error> {
-            Ok(crate::SyncApplyOutcome::Applied(crate::SyncApplyReceipt::new(
-                test_scope(),
-                SyncOperationId::parse("operation-1").unwrap(),
-                SyncPayloadDigest::new([7; 32]),
-                1,
-                100,
-            )))
+            Ok(crate::SyncApplyOutcome::Applied(
+                crate::SyncApplyReceipt::new(
+                    test_scope(),
+                    SyncOperationId::parse("operation-1").unwrap(),
+                    SyncPayloadDigest::new([7; 32]),
+                    1,
+                    100,
+                ),
+            ))
         }
     }
 
@@ -457,7 +454,9 @@ mod authenticated_sync_tests {
 
         assert_eq!(
             result,
-            Err(AuthenticatedSyncApplyError::Authentication("session expired"))
+            Err(AuthenticatedSyncApplyError::Authentication(
+                "session expired"
+            ))
         );
         assert_eq!(begins.load(Ordering::SeqCst), 0);
     }
