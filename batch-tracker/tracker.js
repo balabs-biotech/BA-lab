@@ -1136,6 +1136,10 @@ async function initializeAuthenticatedTracker(
       );
     }
 
+    // Manual writes are synchronized in the background; startup must not wait
+    // for an offline queue or a slow RPC before the workspace becomes usable.
+    void syncPendingManualWrites(session, true);
+
   }
 
   catch (error) {
@@ -4700,6 +4704,10 @@ signOutButton.addEventListener(
    CHANGEMENT DE SESSION
    ============================================================ */
 
+window.addEventListener("online", () => {
+  void syncPendingManualWrites(null, false);
+});
+
 supabaseClient.auth.onAuthStateChange(
   (
     event,
@@ -5145,12 +5153,52 @@ function updateMeasurementUnits() {
 function cultureWorkflowText(key) {
   const lang = window.BALabsI18n?.language || "fr";
   const messages = {
-    fr: { organization:"Organisation absente. Reconnectez-vous.", target:"Choisissez une culture ou un lot, un paramètre, une valeur numérique et une unité.", incompatible:"L’unité choisie n’est pas compatible avec la dimension du paramètre.", expired:"Votre session a expiré. Reconnectez-vous.", saving:"Enregistrement…", cultureMissing:"La culture sélectionnée n’est plus disponible.", batchMissing:"Le lot sélectionné n’est plus disponible.", eventError:"Création de l’événement de traçabilité impossible : ", invalidTarget:"Cible de mesure invalide.", measureError:"Enregistrement de la mesure impossible : ", measureSaved:"Mesure enregistrée dans Supabase avec sa provenance.", measureRefresh:"La mesure a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez « Actualiser » pour recharger les données.", measureFailed:"L’enregistrement de la mesure a échoué.", saveMeasure:"Enregistrer la mesure", observationTarget:"Choisissez une cible, une catégorie et décrivez l’observation.", observationInvalid:"Cible d’observation invalide.", observationError:"Enregistrement de l’observation impossible : ", observationSaved:"Observation enregistrée dans Supabase avec sa provenance.", observationRefresh:"L’observation a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez Actualiser pour recharger les données.", observationFailed:"L’enregistrement de l’observation a échoué.", saveObservation:"Enregistrer l’observation", measurementHistoryCapped:"Historique limité aux 1 000 mesures les plus récentes de l’organisation ; des mesures plus anciennes peuvent ne pas apparaître." },
-    en: { organization:"Organization missing. Please sign in again.", target:"Choose a culture or batch, a parameter, a numeric value, and a unit.", incompatible:"The selected unit is incompatible with the parameter dimension.", expired:"Your session has expired. Sign in again.", saving:"Saving…", cultureMissing:"The selected culture is no longer available.", batchMissing:"The selected batch is no longer available.", eventError:"Could not create the traceability event: ", invalidTarget:"Invalid measurement target.", measureError:"Could not save the measurement: ", measureSaved:"Measurement saved to Supabase with its provenance.", measureRefresh:"The measurement was saved, but its history could not be refreshed. Use Refresh to reload the data.", measureFailed:"The measurement could not be saved.", saveMeasure:"Save measurement", observationTarget:"Choose a target and category, then describe the observation.", observationInvalid:"Invalid observation target.", observationError:"Could not save the observation: ", observationSaved:"Observation saved to Supabase with its provenance.", observationRefresh:"The observation was saved, but its history could not be refreshed. Use Refresh to reload the data.", observationFailed:"The observation could not be saved.", saveObservation:"Save observation", measurementHistoryCapped:"History is limited to the 1,000 most recent measurements in the organization; older measurements may not be shown." },
-    pt: { organization:"Organização ausente. Inicie sessão novamente.", target:"Escolha uma cultura ou lote, um parâmetro, um valor numérico e uma unidade.", incompatible:"A unidade escolhida não é compatível com a dimensão do parâmetro.", expired:"A sua sessão expirou. Inicie sessão novamente.", saving:"A guardar…", cultureMissing:"A cultura selecionada já não está disponível.", batchMissing:"O lote selecionado já não está disponível.", eventError:"Não foi possível criar o evento de rastreabilidade: ", invalidTarget:"Alvo de medição inválido.", measureError:"Não foi possível guardar a medição: ", measureSaved:"Medição guardada no Supabase com a respetiva proveniência.", measureRefresh:"A medição foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", measureFailed:"Não foi possível guardar a medição.", saveMeasure:"Guardar medição", observationTarget:"Escolha um alvo e uma categoria e descreva a observação.", observationInvalid:"Alvo de observação inválido.", observationError:"Não foi possível guardar a observação: ", observationSaved:"Observação guardada no Supabase com a respetiva proveniência.", observationRefresh:"A observação foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", observationFailed:"Não foi possível guardar a observação.", saveObservation:"Guardar observação", measurementHistoryCapped:"O histórico está limitado às 1.000 medições mais recentes da organização; medições mais antigas podem não aparecer." },
-    ar: { organization:"المنظمة غير محددة. سجّل الدخول مجددًا.", target:"اختر مزرعة أو دفعة، ومعيارًا، وقيمة رقمية، ووحدة قياس.", incompatible:"وحدة القياس المختارة غير متوافقة مع بُعد المعيار.", expired:"انتهت جلستك. سجّل الدخول مجددًا.", saving:"جارٍ الحفظ…", cultureMissing:"لم تعد المزرعة المحددة متاحة.", batchMissing:"لم تعد الدفعة المحددة متاحة.", eventError:"تعذّر إنشاء حدث التتبّع: ", invalidTarget:"هدف القياس غير صالح.", measureError:"تعذّر حفظ القياس: ", measureSaved:"تم حفظ القياس في Supabase مع مصدره.", measureRefresh:"تم حفظ القياس، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", measureFailed:"تعذّر حفظ القياس.", saveMeasure:"حفظ القياس", observationTarget:"اختر هدفًا وفئة، ثم صِف الملاحظة.", observationInvalid:"هدف الملاحظة غير صالح.", observationError:"تعذّر حفظ الملاحظة: ", observationSaved:"تم حفظ الملاحظة في Supabase مع مصدرها.", observationRefresh:"تم حفظ الملاحظة، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", observationFailed:"تعذّر حفظ الملاحظة.", saveObservation:"حفظ الملاحظة", measurementHistoryCapped:"يقتصر السجل على أحدث ١٬٠٠٠ قياس في المؤسسة؛ وقد لا تظهر القياسات الأقدم." }
+    fr: { organization:"Organisation absente. Reconnectez-vous.", target:"Choisissez une culture ou un lot, un paramètre, une valeur numérique et une unité.", incompatible:"L’unité choisie n’est pas compatible avec la dimension du paramètre.", expired:"Votre session a expiré. Reconnectez-vous.", saving:"Enregistrement…", cultureMissing:"La culture sélectionnée n’est plus disponible.", batchMissing:"Le lot sélectionné n’est plus disponible.", eventError:"Création de l’événement de traçabilité impossible : ", invalidTarget:"Cible de mesure invalide.", measureError:"Enregistrement de la mesure impossible : ", measureSaved:"Mesure enregistrée dans Supabase avec sa provenance.", measureRefresh:"La mesure a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez « Actualiser » pour recharger les données.", measureFailed:"L’enregistrement de la mesure a échoué.", saveMeasure:"Enregistrer la mesure", observationTarget:"Choisissez une cible, une catégorie et décrivez l’observation.", observationInvalid:"Cible d’observation invalide.", observationError:"Enregistrement de l’observation impossible : ", observationSaved:"Observation enregistrée dans Supabase avec sa provenance.", observationRefresh:"L’observation a été enregistrée, mais l’actualisation de l’historique a échoué. Utilisez Actualiser pour recharger les données.", observationFailed:"L’enregistrement de l’observation a échoué.", saveObservation:"Enregistrer l’observation", measurementHistoryCapped:"Historique limité aux 1 000 mesures les plus récentes de l’organisation ; des mesures plus anciennes peuvent ne pas apparaître.", measureQueued:"Saisie conservée sur cet appareil ; synchronisation en attente du réseau.", syncManualSuccess:"%s saisie(s) CultureOps synchronisée(s).", syncManualPending:"%s saisie(s) locale(s) restent en attente de synchronisation.", syncManualFailed:"%s saisie(s) locale(s) nécessitent une vérification.", observationQueued:"Observation conservée sur cet appareil ; synchronisation en attente du réseau." },
+    en: { organization:"Organization missing. Please sign in again.", target:"Choose a culture or batch, a parameter, a numeric value, and a unit.", incompatible:"The selected unit is incompatible with the parameter dimension.", expired:"Your session has expired. Sign in again.", saving:"Saving…", cultureMissing:"The selected culture is no longer available.", batchMissing:"The selected batch is no longer available.", eventError:"Could not create the traceability event: ", invalidTarget:"Invalid measurement target.", measureError:"Could not save the measurement: ", measureSaved:"Measurement saved to Supabase with its provenance.", measureRefresh:"The measurement was saved, but its history could not be refreshed. Use Refresh to reload the data.", measureFailed:"The measurement could not be saved.", saveMeasure:"Save measurement", observationTarget:"Choose a target and category, then describe the observation.", observationInvalid:"Invalid observation target.", observationError:"Could not save the observation: ", observationSaved:"Observation saved to Supabase with its provenance.", observationRefresh:"The observation was saved, but its history could not be refreshed. Use Refresh to reload the data.", observationFailed:"The observation could not be saved.", saveObservation:"Save observation", measurementHistoryCapped:"History is limited to the 1,000 most recent measurements in the organization; older measurements may not be shown.", measureQueued:"Saved on this device; waiting for a network connection to sync.", syncManualSuccess:"%s CultureOps write(s) synchronized.", syncManualPending:"%s locally stored write(s) are still waiting to sync.", syncManualFailed:"%s locally stored write(s) need review.", observationQueued:"Observation saved on this device; waiting for a network connection to sync." },
+    pt: { organization:"Organização ausente. Inicie sessão novamente.", target:"Escolha uma cultura ou lote, um parâmetro, um valor numérico e uma unidade.", incompatible:"A unidade escolhida não é compatível com a dimensão do parâmetro.", expired:"A sua sessão expirou. Inicie sessão novamente.", saving:"A guardar…", cultureMissing:"A cultura selecionada já não está disponível.", batchMissing:"O lote selecionado já não está disponível.", eventError:"Não foi possível criar o evento de rastreabilidade: ", invalidTarget:"Alvo de medição inválido.", measureError:"Não foi possível guardar a medição: ", measureSaved:"Medição guardada no Supabase com a respetiva proveniência.", measureRefresh:"A medição foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", measureFailed:"Não foi possível guardar a medição.", saveMeasure:"Guardar medição", observationTarget:"Escolha um alvo e uma categoria e descreva a observação.", observationInvalid:"Alvo de observação inválido.", observationError:"Não foi possível guardar a observação: ", observationSaved:"Observação guardada no Supabase com a respetiva proveniência.", observationRefresh:"A observação foi guardada, mas não foi possível atualizar o histórico. Use Atualizar para recarregar os dados.", observationFailed:"Não foi possível guardar a observação.", saveObservation:"Guardar observação", measurementHistoryCapped:"O histórico está limitado às 1.000 medições mais recentes da organização; medições mais antigas podem não aparecer.", measureQueued:"Guardado neste dispositivo; a aguardar ligação à rede para sincronizar.", syncManualSuccess:"%s registo(s) do CultureOps sincronizado(s).", syncManualPending:"%s registo(s) local(is) ainda aguardam sincronização.", syncManualFailed:"%s registo(s) local(is) precisam de revisão.", observationQueued:"Observação guardada neste dispositivo; a aguardar ligação à rede para sincronizar." },
+    ar: { organization:"المنظمة غير محددة. سجّل الدخول مجددًا.", target:"اختر مزرعة أو دفعة، ومعيارًا، وقيمة رقمية، ووحدة قياس.", incompatible:"وحدة القياس المختارة غير متوافقة مع بُعد المعيار.", expired:"انتهت جلستك. سجّل الدخول مجددًا.", saving:"جارٍ الحفظ…", cultureMissing:"لم تعد المزرعة المحددة متاحة.", batchMissing:"لم تعد الدفعة المحددة متاحة.", eventError:"تعذّر إنشاء حدث التتبّع: ", invalidTarget:"هدف القياس غير صالح.", measureError:"تعذّر حفظ القياس: ", measureSaved:"تم حفظ القياس في Supabase مع مصدره.", measureRefresh:"تم حفظ القياس، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", measureFailed:"تعذّر حفظ القياس.", saveMeasure:"حفظ القياس", observationTarget:"اختر هدفًا وفئة، ثم صِف الملاحظة.", observationInvalid:"هدف الملاحظة غير صالح.", observationError:"تعذّر حفظ الملاحظة: ", observationSaved:"تم حفظ الملاحظة في Supabase مع مصدرها.", observationRefresh:"تم حفظ الملاحظة، لكن تعذّر تحديث السجل. استخدم «تحديث» لإعادة تحميل البيانات.", observationFailed:"تعذّر حفظ الملاحظة.", saveObservation:"حفظ الملاحظة", measurementHistoryCapped:"يقتصر السجل على أحدث ١٬٠٠٠ قياس في المؤسسة؛ وقد لا تظهر القياسات الأقدم.", measureQueued:"تم حفظ الإدخال على هذا الجهاز؛ بانتظار الاتصال بالشبكة للمزامنة.", syncManualSuccess:"تمت مزامنة %s من إدخالات CultureOps.", syncManualPending:"لا تزال %s من الإدخالات المحلية بانتظار المزامنة.", syncManualFailed:"تحتاج %s من الإدخالات المحلية إلى المراجعة.", observationQueued:"تم حفظ الملاحظة على هذا الجهاز؛ بانتظار الاتصال بالشبكة للمزامنة." }
   };
   return (messages[lang] || messages.fr)[key] || messages.fr[key] || key;
+}
+
+async function syncPendingManualWrites(session = null, quiet = true) {
+  const expectedOrganizationId = organizationId;
+  const expectedRevision = authStateRevision;
+  if (!expectedOrganizationId || !window.BALabsManualWriteOutbox) return null;
+  try {
+    const activeSession = session || await getCurrentSession();
+    if (!activeSession?.user?.id ||
+        !isCurrentWorkspaceRevision(expectedRevision, expectedOrganizationId)) return null;
+    const result = await window.BALabsManualWriteOutbox.flush({
+      userId: activeSession.user.id,
+      organizationId: expectedOrganizationId,
+      rpc: (name, args) => supabaseClient.rpc(name, args),
+      isCurrent: () => isCurrentWorkspaceRevision(expectedRevision, expectedOrganizationId)
+    });
+    if (!isCurrentWorkspaceRevision(expectedRevision, expectedOrganizationId)) return result;
+    const failedEntries = await window.BALabsManualWriteOutbox.listFailed(
+      activeSession.user.id, expectedOrganizationId
+    );
+    if (failedEntries.length > 0) {
+      showMessage(
+        cultureWorkflowText("syncManualFailed").replace("%s", String(failedEntries.length)),
+        "warning"
+      );
+    } else if (result.pending > 0) {
+      showMessage(
+        cultureWorkflowText("syncManualPending").replace("%s", String(result.pending)),
+        "warning"
+      );
+    } else if (!quiet && result.synced > 0) {
+      showMessage(cultureWorkflowText("syncManualSuccess").replace("%s", String(result.synced)), "success");
+    }
+    return result;
+  } catch (error) {
+    if (isCurrentWorkspaceRevision(expectedRevision, expectedOrganizationId)) {
+      console.warn("Synchronisation des saisies manuelles en attente :", error);
+    }
+    return null;
+  }
 }
 
 async function saveMeasurement() {
@@ -5179,22 +5227,30 @@ async function saveMeasurement() {
     return;
   }
 
+  if (saveMeasurementButton.disabled) return;
+  saveMeasurementButton.disabled = true;
   let session;
   try {
     session = await getCurrentSession();
   } catch (error) {
-    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+      saveMeasurementButton.disabled = false;
+      return;
+    }
     console.error("Vérification de session avant mesure impossible :", error);
     showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune mesure n’a été enregistrée.", "error");
+    saveMeasurementButton.disabled = false;
     return;
   }
-  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+    saveMeasurementButton.disabled = false;
+    return;
+  }
   if (!session) {
     showMessage(cultureWorkflowText("expired"), "error");
+    saveMeasurementButton.disabled = false;
     return;
   }
-
-  saveMeasurementButton.disabled = true;
   saveMeasurementButton.textContent = cultureWorkflowText("saving");
   let measurementSaved = false;
 
@@ -5244,11 +5300,26 @@ async function saveMeasurement() {
       }
     };
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
-    const { error: recordError } = await supabaseClient.rpc("record_manual_measurement", {
-      p_event: eventPayload,
-      p_measurement: measurementPayload
+    const outbox = window.BALabsManualWriteOutbox;
+    if (!outbox) throw new Error("La file locale de saisie CultureOps n’est pas disponible.");
+    const queued = await outbox.enqueue({
+      organizationId: operationOrganizationId,
+      userId: session.user.id,
+      recordType: "measurement",
+      event: eventPayload,
+      data: measurementPayload
     });
-    if (recordError) throw new Error(cultureWorkflowText("measureError") + recordError.message);
+    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+    const sync = await outbox.flush({
+      userId: session.user.id,
+      organizationId: operationOrganizationId,
+      rpc: (name, args) => supabaseClient.rpc(name, args),
+      isCurrent: () => isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)
+    });
+    const writeResult = sync.results.find(item => item.operation_id === queued.operation_id);
+    if (writeResult?.status === "failed") {
+      throw new Error(cultureWorkflowText("measureError") + writeResult.error);
+    }
     measurementSaved = true;
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
 
@@ -5257,8 +5328,15 @@ async function saveMeasurement() {
     measurementMethodInput.value = "";
     measurementNoteInput.value = "";
 
-    showMessage(cultureWorkflowText("measureSaved"), "success");
-    await loadRecentMeasurements();
+    showMessage(
+      writeResult && ["inserted", "duplicate"].includes(writeResult.status)
+        ? cultureWorkflowText("measureSaved")
+        : cultureWorkflowText("measureQueued"),
+      writeResult && ["inserted", "duplicate"].includes(writeResult.status) ? "success" : "warning"
+    );
+    if (writeResult && ["inserted", "duplicate"].includes(writeResult.status)) {
+      await loadRecentMeasurements();
+    }
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     console.error("Enregistrement mesure :", error);
@@ -5473,22 +5551,30 @@ async function saveObservation() {
     return;
   }
 
+  if (saveObservationButton.disabled) return;
+  saveObservationButton.disabled = true;
   let session;
   try {
     session = await getCurrentSession();
   } catch (error) {
-    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+      saveObservationButton.disabled = false;
+      return;
+    }
     console.error("Vérification de session avant observation impossible :", error);
     showMessage("Impossible de vérifier votre session. Vérifiez la connexion puis réessayez. Aucune observation n’a été enregistrée.", "error");
+    saveObservationButton.disabled = false;
     return;
   }
-  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+  if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) {
+    saveObservationButton.disabled = false;
+    return;
+  }
   if (!session) {
     showMessage(cultureWorkflowText("expired"), "error");
+    saveObservationButton.disabled = false;
     return;
   }
-
-  saveObservationButton.disabled = true;
   saveObservationButton.textContent = cultureWorkflowText("saving");
   let observationSaved = false;
 
@@ -5532,19 +5618,41 @@ async function saveObservation() {
       }
     };
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) throw new Error("Session ou espace de travail modifié pendant l’opération. Recommencez.");
-    const { error: recordError } = await supabaseClient.rpc("record_manual_observation", {
-      p_event: eventPayload,
-      p_observation: observationPayload
+    const outbox = window.BALabsManualWriteOutbox;
+    if (!outbox) throw new Error("La file locale de saisie CultureOps n’est pas disponible.");
+    const queued = await outbox.enqueue({
+      organizationId: operationOrganizationId,
+      userId: session.user.id,
+      recordType: "observation",
+      event: eventPayload,
+      data: observationPayload
     });
-    if (recordError) throw new Error(cultureWorkflowText("observationError") + recordError.message);
+    if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
+    const sync = await outbox.flush({
+      userId: session.user.id,
+      organizationId: operationOrganizationId,
+      rpc: (name, args) => supabaseClient.rpc(name, args),
+      isCurrent: () => isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)
+    });
+    const writeResult = sync.results.find(item => item.operation_id === queued.operation_id);
+    if (writeResult?.status === "failed") {
+      throw new Error(cultureWorkflowText("observationError") + writeResult.error);
+    }
     observationSaved = true;
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     observationValueInput.value = "";
     observationMethodInput.value = "";
     observationInstrumentInput.value = "";
     observationNoteInput.value = "";
-    showMessage(cultureWorkflowText("observationSaved"), "success");
-    await loadRecentObservations();
+    showMessage(
+      writeResult && ["inserted", "duplicate"].includes(writeResult.status)
+        ? cultureWorkflowText("observationSaved")
+        : cultureWorkflowText("observationQueued"),
+      writeResult && ["inserted", "duplicate"].includes(writeResult.status) ? "success" : "warning"
+    );
+    if (writeResult && ["inserted", "duplicate"].includes(writeResult.status)) {
+      await loadRecentObservations();
+    }
   } catch (error) {
     if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;
     console.error("Enregistrement observation :", error);

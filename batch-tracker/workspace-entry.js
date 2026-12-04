@@ -40,7 +40,8 @@
         await load("../i18n.js?v=20261126-bal-json-i18n-1");
       } catch (error) { showError("language"); return; }
       try {
-        await load("../tracker.js?v=20261130-cultureops-domain-scope-3");
+        await load("../manual-write-outbox.js?v=20261202-manual-outbox-1");
+        await load("../tracker.js?v=20261202-manual-outbox-1");
       } catch (error) { showError("engine"); return; }
       const bridge = () => optional("../bal-json-import.js?v=20261130-domain-admin-panel-2", "La passerelle BAL-JSON n’a pas pu être chargée.");
       if (domain === "mycology") {
