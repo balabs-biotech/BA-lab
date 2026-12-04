@@ -393,6 +393,118 @@ impl SyncPayloadDigest {
     }
 }
 
+/// Wire-protocol version for synchronization requests.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SyncProtocolVersion(u16);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncProtocolVersionError {
+    InvalidVersion,
+    UnsupportedVersion,
+}
+
+impl SyncProtocolVersion {
+    pub const CURRENT: Self = Self(1);
+
+    pub fn parse(value: u16) -> Result<Self, SyncProtocolVersionError> {
+        if value == 0 {
+            return Err(SyncProtocolVersionError::InvalidVersion);
+        }
+        if value != Self::CURRENT.0 {
+            return Err(SyncProtocolVersionError::UnsupportedVersion);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_u16(self) -> u16 {
+        self.0
+    }
+}
+
+/// Transport-safe synchronization envelope.
+///
+/// The authenticated user identity is deliberately absent: the server derives
+/// it from the verified session/token. The organization is a requested scope,
+/// not an authorization grant. Adapters must canonicalize the logical payload
+/// using its schema version and verify the supplied digest before applying it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncTransportEnvelope<Payload> {
+    protocol_version: SyncProtocolVersion,
+    organization_id: crate::OrganizationId,
+    operation_id: SyncOperationId,
+    payload_schema_version: u16,
+    expected_revision: Option<u64>,
+    payload_digest: SyncPayloadDigest,
+    payload: Payload,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncTransportEnvelopeError {
+    InvalidPayloadSchemaVersion,
+}
+
+impl<Payload> SyncTransportEnvelope<Payload> {
+    pub fn from_apply_request(
+        request: SyncApplyRequest<Payload>,
+        protocol_version: SyncProtocolVersion,
+        payload_schema_version: u16,
+        expected_revision: Option<u64>,
+    ) -> Result<Self, SyncTransportEnvelopeError> {
+        if payload_schema_version == 0 {
+            return Err(SyncTransportEnvelopeError::InvalidPayloadSchemaVersion);
+        }
+
+        let (context, operation, payload_digest) = request.into_parts();
+        let SyncOperation {
+            id: operation_id,
+            scope: _,
+            payload,
+        } = operation;
+
+        Ok(Self {
+            protocol_version,
+            organization_id: context.organization_id().clone(),
+            operation_id,
+            payload_schema_version,
+            expected_revision,
+            payload_digest,
+            payload,
+        })
+    }
+
+    pub fn protocol_version(&self) -> SyncProtocolVersion {
+        self.protocol_version
+    }
+
+    pub fn organization_id(&self) -> &crate::OrganizationId {
+        &self.organization_id
+    }
+
+    pub fn operation_id(&self) -> &SyncOperationId {
+        &self.operation_id
+    }
+
+    pub fn payload_schema_version(&self) -> u16 {
+        self.payload_schema_version
+    }
+
+    pub fn expected_revision(&self) -> Option<u64> {
+        self.expected_revision
+    }
+
+    pub fn payload_digest(&self) -> &SyncPayloadDigest {
+        &self.payload_digest
+    }
+
+    pub fn payload(&self) -> &Payload {
+        &self.payload
+    }
+
+    pub fn into_payload(self) -> Payload {
+        self.payload
+    }
+}
+
 /// A synchronization request bound to the verified user and organization.
 ///
 /// Construction rejects an operation whose local scope differs from the
