@@ -3972,6 +3972,65 @@ mod tests {
 
 
     #[test]
+    fn dropping_an_uncommitted_delivery_claim_leaves_the_operation_claimable() {
+        let path = database_path();
+        let partition = scope("claim-rollback-user", "claim-rollback-org");
+        let operation_id = SyncOperationId::parse("claim-rollback-op").unwrap();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let mut setup = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("claim-rollback-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+
+        {
+            let mut uncommitted = store.begin_local(&partition).unwrap();
+            assert!(store.claim_delivery(
+                &mut uncommitted,
+                &partition,
+                &operation_id,
+                "worker-that-crashes",
+                100,
+                60,
+            ).unwrap());
+            // Dropping the transaction simulates a process failure before the
+            // claim commit. No network dispatch is permitted in this state.
+        }
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut recovery = reopened.begin_local(&partition).unwrap();
+        let entries = reopened.pending_entries(&mut recovery, &partition, 10).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].attempt_count(), 0);
+        assert_eq!(entries[0].last_attempt_at(), None);
+        assert_eq!(entries[0].delivery_lease_expires_at(), None);
+
+        assert!(reopened.claim_delivery(
+            &mut recovery,
+            &partition,
+            &operation_id,
+            "recovery-worker",
+            101,
+            60,
+        ).unwrap());
+        recovery.commit().unwrap();
+
+        let mut verify = reopened.begin_local(&partition).unwrap();
+        let claimed = reopened.pending_entries(&mut verify, &partition, 10).unwrap();
+        assert_eq!(claimed.len(), 1);
+        assert_eq!(claimed[0].attempt_count(), 1);
+        assert_eq!(claimed[0].last_attempt_at(), Some(101));
+        assert_eq!(claimed[0].delivery_lease_expires_at(), Some(161));
+        verify.commit().unwrap();
+
+        drop(reopened);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn pending_entries_restore_the_persisted_delivery_lease_expiration() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
