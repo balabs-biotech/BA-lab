@@ -769,6 +769,22 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             ],
         )?;
         if changed == 0 {
+            let state: Option<String> = transaction
+                .connection
+                .query_row(
+                    "SELECT state FROM sync_outbox
+                     WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        acknowledgement.operation_id().as_str()
+                    ],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            if state.as_deref() == Some("acknowledged") {
+                return Ok(());
+            }
             return Err(SqliteStorageError::SyncOperationNotFound);
         }
         Ok(())
