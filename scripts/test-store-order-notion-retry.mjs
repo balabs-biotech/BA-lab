@@ -43,6 +43,7 @@ assert.ok(!/order\.customer_(?:name|phone|email|organization|wilaya|message)/.te
 assert.ok(worker.includes('const message = [') && worker.includes('Les coordonnées et précisions client restent dans Supabase.'), "Notion message field must contain only a fixed operational notice, never user-submitted free text");
 assert.ok(worker.includes("async function sanitizeExistingNotionPage"), "Existing Notion order pages must be sanitized when encountered by the retry worker");
 assert.ok(worker.includes('method: "PATCH"') || worker.includes('notionRequest("/pages/"'), "Existing Notion pages must be updated to remove legacy personal fields");
-assert.ok(worker.includes('"Email": { email: null }') && worker.includes('"Téléphone": { phone_number: null }'), "Legacy email and phone properties must be explicitly cleared");
+assert.ok(worker.includes('"Nom": { rich_text: [] }') && worker.includes('"Email": { email: null }') && worker.includes('"Téléphone": { phone_number: null }') && worker.includes('"Organisation": { rich_text: [] }') && worker.includes('"Wilaya": { rich_text: [] }'), "All legacy identity, contact and location properties must be explicitly cleared");
+assert.ok(worker.includes('await sanitizeExistingNotionPage(String(existing.id), token)'), "Legacy personal fields must be cleared before an existing Notion page is considered synchronized");
 
 console.log("Store Notion retry contract checks passed: private worker, retries, duplicate handling and customer-data minimization.");
