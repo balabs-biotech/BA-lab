@@ -4412,14 +4412,17 @@ mod tests {
         }
         {
             let store = SqliteLocalStore::open(&path).unwrap();
-            let mut write = store.begin_local(&partition).unwrap();
+            let mut claim = store.begin_local(&partition).unwrap();
             assert!(store.claim_delivery(
-                &mut write, &partition, &operation_id, "phase-read-owner", 100, 30,
+                &mut claim, &partition, &operation_id, "phase-read-owner", 100, 30,
             ).unwrap());
+            claim.commit().unwrap();
+
+            let mut acknowledgement = store.begin_local(&partition).unwrap();
             store.acknowledge_claimed(
-                &mut write, &partition, &operation_id, "phase-read-owner", 110,
+                &mut acknowledgement, &partition, &operation_id, "phase-read-owner", 110,
             ).unwrap();
-            write.commit().unwrap();
+            acknowledgement.commit().unwrap();
         }
         {
             let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -4483,6 +4486,44 @@ mod tests {
         ));
         transaction.commit().unwrap();
         drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn rolled_back_acknowledgement_remains_pending_after_reopening_the_store() {
+        let path = database_path();
+        let partition = scope("phase-rollback-user", "phase-rollback-org");
+        let operation_id = SyncOperationId::parse("phase-rollback-op").unwrap();
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut write = store.begin_local(&partition).unwrap();
+            store.enqueue(
+                &mut write, &partition,
+                sync_operation("phase-rollback-op", partition.clone(), "payload"),
+            ).unwrap();
+            write.commit().unwrap();
+
+            let mut claim = store.begin_local(&partition).unwrap();
+            assert!(store.claim_delivery(
+                &mut claim, &partition, &operation_id, "phase-rollback-owner", 100, 30,
+            ).unwrap());
+            claim.commit().unwrap();
+
+            let mut ambiguous_ack = store.begin_local(&partition).unwrap();
+            store.acknowledge_claimed(
+                &mut ambiguous_ack, &partition, &operation_id, "phase-rollback-owner", 110,
+            ).unwrap();
+            drop(ambiguous_ack);
+        }
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        assert_eq!(
+            reopened.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
+            Some(SyncOperationPhaseKind::Pending)
+        );
+        read.commit().unwrap();
+        drop(reopened);
         let _ = std::fs::remove_file(path);
     }
 
