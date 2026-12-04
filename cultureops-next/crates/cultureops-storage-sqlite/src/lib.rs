@@ -1826,4 +1826,111 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
+
+    #[test]
+    fn resolving_conflict_with_replacement_persists_a_new_pending_operation() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("resolve-user", "resolve-org");
+        let original = sync_operation("conflicted-original", partition.clone(), "old");
+        let replacement = sync_operation("replacement-new-id", partition.clone(), "merged");
+        let mut write = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut write, &partition, original.clone()).unwrap();
+        store.mark_conflict(
+            &mut write,
+            &partition,
+            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
+        ).unwrap();
+        let resolution =
+            SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
+
+        assert_eq!(
+            store.resolve_conflict(&mut write, &partition, resolution, 123),
+            Ok(SyncConflictResolutionOutcome::Resolved)
+        );
+        write.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let pending = reopened.pending(&mut read, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].id().as_str(), "replacement-new-id");
+        assert_eq!(pending[0].payload(), "merged");
+        let resolution_count: i64 = read.connection.query_row(
+            "SELECT COUNT(*) FROM sync_conflict_resolutions
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND conflicted_operation_id = 'conflicted-original'
+               AND resolution_kind = 'retry_with_replacement'
+               AND replacement_operation_id = 'replacement-new-id'
+               AND resolved_at = 123",
+            params![read.user_id, read.organization_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(resolution_count, 1);
+        read.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn discarding_conflict_is_persisted_without_requeueing_the_original() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("discard-user", "discard-org");
+        let original = sync_operation("discard-original", partition.clone(), "local-change");
+        let mut write = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut write, &partition, original.clone()).unwrap();
+        store.mark_conflict(
+            &mut write,
+            &partition,
+            SyncConflict::new(original.id().clone(), SyncConflictKind::DeletedRemotely),
+        ).unwrap();
+
+        let resolution = SyncConflictResolution::<String>::discard_local(&original);
+        assert_eq!(
+            store.resolve_conflict(&mut write, &partition, resolution, 456),
+            Ok(SyncConflictResolutionOutcome::Resolved)
+        );
+        write.commit().unwrap();
+
+        let mut read = store.begin_local(&partition).unwrap();
+        assert!(store.pending(&mut read, &partition, 10).unwrap().is_empty());
+        let decision: (String, Option<String>, i64) = read.connection.query_row(
+            "SELECT resolution_kind, replacement_operation_id, resolved_at
+             FROM sync_conflict_resolutions
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND conflicted_operation_id = 'discard-original'",
+            params![read.user_id, read.organization_id],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        ).unwrap();
+        assert_eq!(decision, ("discard_local".to_owned(), None, 456));
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn conflict_resolution_rejects_pending_operations_without_mutation() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("reject-user", "reject-org");
+        let original = sync_operation("still-pending", partition.clone(), "payload");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
+        let resolution = SyncConflictResolution::<String>::discard_local(&original);
+
+        assert!(matches!(
+            store.resolve_conflict(&mut transaction, &partition, resolution, 789),
+            Err(SqliteStorageError::SyncOperationNotFound)
+        ));
+        assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
 }
