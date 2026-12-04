@@ -10,10 +10,74 @@ use cultureops_core::{
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncQueueEntry,
+    SyncPayloadDigest, SyncPayloadMetadata,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+
+fn digest_to_hex(digest: &SyncPayloadDigest) -> String {
+    let mut encoded = String::with_capacity(64);
+    for byte in digest.as_bytes() {
+        use std::fmt::Write as _;
+        let _ = write!(&mut encoded, "{byte:02x}");
+    }
+    encoded
+}
+
+fn digest_from_hex(value: &str) -> Option<[u8; 32]> {
+    if value.len() != 64 {
+        return None;
+    }
+    let mut bytes = [0_u8; 32];
+    for (index, byte) in bytes.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&value[index * 2..index * 2 + 2], 16).ok()?;
+    }
+    Some(bytes)
+}
+
+fn decode_payload_metadata(
+    payload_kind: Option<String>,
+    schema_version: Option<i64>,
+    digest_algorithm: Option<String>,
+    canonicalization: Option<String>,
+    payload_digest: Option<String>,
+) -> Result<Option<SyncPayloadMetadata>, SqliteStorageError> {
+    match (payload_kind, schema_version, digest_algorithm, canonicalization, payload_digest) {
+        (None, None, None, None, None) => Ok(None),
+        (Some(kind), Some(version), Some(algorithm), Some(canonicalization), Some(digest)) => {
+            let version = u16::try_from(version)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            let digest = digest_from_hex(&digest)
+                .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+            SyncPayloadMetadata::new(
+                kind,
+                version,
+                algorithm,
+                canonicalization,
+                SyncPayloadDigest::new(digest),
+            )
+            .map(Some)
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)
+        }
+        _ => Err(SqliteStorageError::InvalidStoredSyncOperation),
+    }
+}
+
+fn build_sync_operation(
+    id: String,
+    payload: String,
+    scope: &LocalStorageScope,
+    metadata: Option<SyncPayloadMetadata>,
+) -> Result<SyncOperation<String>, SqliteStorageError> {
+    let id = SyncOperationId::parse(id)
+        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+    Ok(match metadata {
+        Some(metadata) => SyncOperation::new_versioned(id, scope.clone(), payload, metadata),
+        None => SyncOperation::new(id, scope.clone(), payload),
+    })
+}
 
 /// Errors returned by the SQLite local-storage adapter.
 #[derive(Debug)]
@@ -285,6 +349,28 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 5)?;
+            migration.commit()?;
+        }
+
+
+        if schema_version < 6 {
+            let migration =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            migration.execute_batch(
+                "
+                ALTER TABLE sync_outbox ADD COLUMN payload_kind TEXT;
+                ALTER TABLE sync_outbox ADD COLUMN payload_schema_version INTEGER
+                    CHECK(payload_schema_version IS NULL OR payload_schema_version > 0);
+                ALTER TABLE sync_outbox ADD COLUMN digest_algorithm TEXT;
+                ALTER TABLE sync_outbox ADD COLUMN canonicalization TEXT;
+                ALTER TABLE sync_outbox ADD COLUMN payload_digest TEXT
+                    CHECK(payload_digest IS NULL OR length(payload_digest) = 64);
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '6')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", 6)?;
             migration.commit()?;
         }
 
@@ -647,17 +733,30 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Err(SqliteStorageError::ContextScopeMismatch);
         }
 
+        let metadata = operation.payload_metadata();
+        let payload_kind = metadata.map(|value| value.payload_kind());
+        let payload_schema_version = metadata.map(|value| i64::from(value.schema_version()));
+        let digest_algorithm = metadata.map(|value| value.digest_algorithm());
+        let canonicalization = metadata.map(|value| value.canonicalization());
+        let payload_digest = metadata.map(|value| digest_to_hex(value.digest()));
+
         let inserted = transaction.connection.execute(
             "
             INSERT OR IGNORE INTO sync_outbox
-                (user_id, organization_id, operation_id, payload, state, conflict_kind)
-            VALUES (?1, ?2, ?3, ?4, 'pending', NULL)
+                (user_id, organization_id, operation_id, payload, state, conflict_kind,
+                 payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest)
+            VALUES (?1, ?2, ?3, ?4, 'pending', NULL, ?5, ?6, ?7, ?8, ?9)
             ",
             params![
                 transaction.user_id,
                 transaction.organization_id,
                 operation.id().as_str(),
-                operation.payload()
+                operation.payload(),
+                payload_kind,
+                payload_schema_version,
+                digest_algorithm,
+                canonicalization,
+                payload_digest
             ],
         )?;
 
@@ -665,20 +764,25 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Ok(SyncEnqueueOutcome::Queued);
         }
 
-        let existing: String = transaction.connection.query_row(
-            "
-            SELECT payload FROM sync_outbox
-            WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3
-            ",
-            params![
-                transaction.user_id,
-                transaction.organization_id,
-                operation.id().as_str()
-            ],
-            |row| row.get(0),
+        let existing: (String, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>) =
+            transaction.connection.query_row(
+                "
+                SELECT payload, payload_kind, payload_schema_version, digest_algorithm,
+                       canonicalization, payload_digest
+                FROM sync_outbox
+                WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3
+                ",
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    operation.id().as_str()
+                ],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?)),
+            )?;
+        let existing_metadata = decode_payload_metadata(
+            existing.1, existing.2, existing.3, existing.4, existing.5,
         )?;
-
-        if existing == *operation.payload() {
+        if existing.0 == *operation.payload() && existing_metadata.as_ref() == metadata {
             Ok(SyncEnqueueOutcome::AlreadyQueued)
         } else {
             Err(SqliteStorageError::SyncOperationPayloadMismatch)
@@ -695,7 +799,8 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let mut statement = transaction.connection.prepare(
             "
-            SELECT operation_id, payload
+            SELECT operation_id, payload, payload_kind, payload_schema_version,
+                   digest_algorithm, canonicalization, payload_digest
             FROM sync_outbox
             WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
             ORDER BY sequence ASC
@@ -704,18 +809,22 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         )?;
         let rows = statement.query_map(
             params![transaction.user_id, transaction.organization_id, limit],
-            |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+            |row| Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<i64>>(3)?,
+                row.get::<_, Option<String>>(4)?,
+                row.get::<_, Option<String>>(5)?,
+                row.get::<_, Option<String>>(6)?,
+            )),
         )?;
 
         let mut operations = Vec::new();
         for row in rows {
-            let (id, payload) = row?;
-            operations.push(SyncOperation::new(
-                SyncOperationId::parse(id)
-                    .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
-                scope.clone(),
-                payload,
-            ));
+            let (id, payload, kind, version, algorithm, canonicalization, digest) = row?;
+            let metadata = decode_payload_metadata(kind, version, algorithm, canonicalization, digest)?;
+            operations.push(build_sync_operation(id, payload, scope, metadata)?);
         }
         Ok(operations)
     }
@@ -730,7 +839,8 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let mut statement = transaction.connection.prepare(
             "
-            SELECT operation_id, payload, attempt_count, last_attempt_at
+            SELECT operation_id, payload, attempt_count, last_attempt_at,
+                   payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest
             FROM sync_outbox
             WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
             ORDER BY sequence ASC
@@ -745,19 +855,20 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                     row.get::<_, String>(1)?,
                     row.get::<_, i64>(2)?,
                     row.get::<_, Option<i64>>(3)?,
+                    row.get::<_, Option<String>>(4)?,
+                    row.get::<_, Option<i64>>(5)?,
+                    row.get::<_, Option<String>>(6)?,
+                    row.get::<_, Option<String>>(7)?,
+                    row.get::<_, Option<String>>(8)?,
                 ))
             },
         )?;
 
         let mut entries = Vec::new();
         for row in rows {
-            let (id, payload, attempts, last_attempt_at) = row?;
-            let operation = SyncOperation::new(
-                SyncOperationId::parse(id)
-                    .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
-                scope.clone(),
-                payload,
-            );
+            let (id, payload, attempts, last_attempt_at, kind, version, algorithm, canonicalization, digest) = row?;
+            let metadata = decode_payload_metadata(kind, version, algorithm, canonicalization, digest)?;
+            let operation = build_sync_operation(id, payload, scope, metadata)?;
             let attempt_count = u32::try_from(attempts)
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
             let entry = SyncQueueEntry::new(operation, attempt_count, last_attempt_at)
@@ -989,15 +1100,22 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         transaction.connection.execute_batch("SAVEPOINT resolve_sync_conflict")?;
         let result = (|| {
             if let Some(replacement) = replacement {
+                let metadata = replacement.payload_metadata();
                 transaction.connection.execute(
                     "INSERT INTO sync_outbox
-                        (user_id, organization_id, operation_id, payload, state, conflict_kind)
-                     VALUES (?1, ?2, ?3, ?4, 'pending', NULL)",
+                        (user_id, organization_id, operation_id, payload, state, conflict_kind,
+                         payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest)
+                     VALUES (?1, ?2, ?3, ?4, 'pending', NULL, ?5, ?6, ?7, ?8, ?9)",
                     params![
                         transaction.user_id,
                         transaction.organization_id,
                         replacement.id().as_str(),
-                        replacement.payload()
+                        replacement.payload(),
+                        metadata.map(|value| value.payload_kind()),
+                        metadata.map(|value| i64::from(value.schema_version())),
+                        metadata.map(|value| value.digest_algorithm()),
+                        metadata.map(|value| value.canonicalization()),
+                        metadata.map(|value| digest_to_hex(value.digest()))
                     ],
                 )?;
             }
