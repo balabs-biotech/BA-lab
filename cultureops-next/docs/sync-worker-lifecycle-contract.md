@@ -45,10 +45,18 @@ later operation while the FIFO head is unresolved.
 5. **Handle a declined claim.** If the adapter returns `false`, send nothing.
    Reload the queue and make a new scheduling decision. Do not spin; if the
    snapshot still reports a live lease, wait until its expiry.
-6. **Send.** Only after a confirmed successful claim commit may the worker send
-   the exact operation ID, scope, schema identity, canonical payload bytes and
-   digest captured from the claimed row. It must not serialize a different
-   payload, regenerate the operation ID, or mix another scope into the request.
+6. **Prepare and send.** Before network dispatch, construct the transport
+   envelope from the claimed operation and validate it against the capability
+   snapshot captured for this run. The exact protocol version, payload kind and
+   schema version, digest algorithm/canonicalization pair, and payload byte limit
+   must all be advertised. Recompute/verify the digest over the exact canonical
+   bytes before sending. Unsupported capability or integrity mismatch pauses
+   the scope without sending. Only after a confirmed successful claim commit
+   may the worker send the exact operation ID, scope, schema identity, canonical
+   payload bytes and digest captured from the claimed row. It must not serialize
+   a different payload, regenerate the operation ID, or mix another scope into
+   the request. The server repeats capability/schema/digest checks; client-side
+   negotiation is not a trust boundary.
 7. **Validate.** Correlate the response to the exact operation. A success is
    valid only after the core receipt validator confirms scope, operation ID,
    digest, positive server revision and valid acknowledgement timestamp.
