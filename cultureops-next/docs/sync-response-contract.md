@@ -111,6 +111,7 @@ The initial numeric limits are deployment configuration, not hard-coded protocol
 - If the response is truncated, missing an item, contains duplicate/unknown IDs, or has a mismatched digest/scope, do not acknowledge the affected or unaccounted operations. Treat their outcome as unknown and replay the same operation identity.
 - After the first non-success item, the server must not apply later items in that batch. It returns the stopping item's outcome and marks later items as not_processed (or omits them only if the protocol version explicitly defines omission as not processed). The client leaves them pending and retries only after the blocking item is resolved.
 - A not_processed marker is not an operation outcome and never acknowledges, rejects, or increments the attempt count for that later operation.
+- not_processed is a batch-envelope scheduling marker, not a seventh SyncServerResponse outcome. The eventual batch transport DTO must represent it separately from the per-operation core response enum; do not add it to the domain outcome enum or treat it as a terminal operation state.
 - If the server commits an item but the response is lost, replay of that item returns its original receipt. The client can then continue with the next item in queue order.
 
 ### Failure and retry behavior
