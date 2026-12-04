@@ -10,7 +10,7 @@ use cultureops_core::{
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease,
-    SyncDeliveryOwnerToken, SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
+    SyncDeliveryOwnerToken, SyncPayloadDigest, SyncPayloadMetadata, SyncOperationPhaseKind, SyncQueueEntry,
     SyncRetryPolicy,
 };
 use rusqlite::{params, Connection, OptionalExtension};
@@ -4354,5 +4354,100 @@ mod tests {
         drop(reopened_store);
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn durable_phase_read_distinguishes_pending_and_acknowledged_after_restart() {
+        let path = database_path();
+        let partition = scope("phase-read-user", "phase-read-org");
+        let operation_id = SyncOperationId::parse("phase-read-ack").unwrap();
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut write = store.begin_local(&partition).unwrap();
+            store.enqueue(
+                &mut write, &partition,
+                sync_operation("phase-read-ack", partition.clone(), "payload"),
+            ).unwrap();
+            assert_eq!(
+                store.sync_operation_phase(&mut write, &partition, &operation_id).unwrap(),
+                Some(SyncOperationPhaseKind::Pending)
+            );
+            write.commit().unwrap();
+        }
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut write = store.begin_local(&partition).unwrap();
+            assert!(store.claim_delivery(
+                &mut write, &partition, &operation_id, "phase-read-owner", 100, 30,
+            ).unwrap());
+            store.acknowledge_claimed(
+                &mut write, &partition, &operation_id, "phase-read-owner", 110,
+            ).unwrap();
+            write.commit().unwrap();
+        }
+        {
+            let reopened = SqliteLocalStore::open(&path).unwrap();
+            let mut read = reopened.begin_local(&partition).unwrap();
+            assert_eq!(
+                reopened.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
+                Some(SyncOperationPhaseKind::Acknowledged)
+            );
+            read.commit().unwrap();
+        }
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn durable_phase_read_distinguishes_conflicted_from_missing_operation() {
+        let path = database_path();
+        let partition = scope("phase-conflict-user", "phase-conflict-org");
+        let operation_id = SyncOperationId::parse("phase-read-conflict").unwrap();
+        let missing_id = SyncOperationId::parse("phase-read-missing").unwrap();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let mut write = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut write, &partition,
+            sync_operation("phase-read-conflict", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(store.claim_delivery(
+            &mut write, &partition, &operation_id, "phase-conflict-owner", 100, 30,
+        ).unwrap());
+        store.mark_conflict_claimed(
+            &mut write, &partition,
+            SyncConflict::new(operation_id.clone(), SyncConflictKind::PermissionRevoked),
+            "phase-conflict-owner", 110,
+        ).unwrap();
+        write.commit().unwrap();
+
+        let mut read = store.begin_local(&partition).unwrap();
+        assert_eq!(
+            store.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
+            Some(SyncOperationPhaseKind::Conflicted { kind: SyncConflictKind::PermissionRevoked })
+        );
+        assert_eq!(
+            store.sync_operation_phase(&mut read, &partition, &missing_id).unwrap(),
+            None
+        );
+        read.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn durable_phase_read_rejects_a_foreign_scope() {
+        let path = database_path();
+        let partition = scope("phase-scope-user", "phase-scope-org");
+        let foreign = scope("phase-other-user", "phase-scope-org");
+        let operation_id = SyncOperationId::parse("phase-scope-op").unwrap();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        assert!(matches!(
+            store.sync_operation_phase(&mut transaction, &foreign, &operation_id),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 
 }
