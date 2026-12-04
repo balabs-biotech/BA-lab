@@ -1110,6 +1110,95 @@ pub trait IdempotentSyncApplyPort<T: ApplicationTransaction, Payload> {
     ) -> Result<SyncApplyOutcome, Self::Error>;
 }
 
+#[cfg(test)]
+mod authorized_sync_apply_tests {
+    use super::*;
+    use crate::{
+        ApplicationContext, ApplicationUnitOfWork, OrganizationId, RequestId, UserId,
+    };
+    use std::sync::{Arc, Mutex};
+
+    struct Tx(Arc<Mutex<Vec<&'static str>>>);
+    impl ApplicationTransaction for Tx {
+        type Error = &'static str;
+        fn commit(self) -> Result<(), Self::Error> {
+            self.0.lock().unwrap().push("commit");
+            Ok(())
+        }
+    }
+
+    struct Unit(Arc<Mutex<Vec<&'static str>>>);
+    impl ApplicationUnitOfWork for Unit {
+        type Error = &'static str;
+        type Transaction = Tx;
+        fn begin(&self, _context: &ApplicationContext) -> Result<Tx, Self::Error> {
+            self.0.lock().unwrap().push("begin");
+            Ok(Tx(Arc::clone(&self.0)))
+        }
+    }
+
+    struct Auth;
+    impl crate::security::AuthorizationPort<Tx> for Auth {
+        type Error = &'static str;
+        fn authorize(
+            &self,
+            transaction: &mut Tx,
+            request: &crate::security::AuthorizationRequest,
+        ) -> Result<crate::security::AuthorizationDecision, Self::Error> {
+            assert_eq!(request.permission(), crate::security::ApplicationPermission::Synchronize);
+            assert_eq!(request.target().kind(), crate::security::ProtectedResourceKind::SyncOperation);
+            transaction.0.lock().unwrap().push("authorize");
+            Ok(crate::security::AuthorizationDecision::Allowed)
+        }
+    }
+
+    struct Apply;
+    impl IdempotentSyncApplyPort<Tx, String> for Apply {
+        type Error = &'static str;
+        fn apply_once(
+            &self,
+            transaction: &mut Tx,
+            request: SyncApplyRequest<String>,
+        ) -> Result<SyncApplyOutcome, Self::Error> {
+            transaction.0.lock().unwrap().push("apply");
+            let (context, operation, digest) = request.into_parts();
+            Ok(SyncApplyOutcome::Applied(SyncApplyReceipt::new(
+                LocalStorageScope::from_context(&context),
+                operation.id().clone(),
+                digest,
+                1,
+                100,
+            )))
+        }
+    }
+
+    #[test]
+    fn authorized_sync_apply_authorizes_and_applies_before_committing_one_transaction() {
+        let context = ApplicationContext::new(
+            UserId::parse("sync-auth-user").unwrap(),
+            OrganizationId::parse("sync-auth-org").unwrap(),
+            RequestId::parse("sync-auth-request").unwrap(),
+        );
+        let digest = SyncPayloadDigest::sha256(b"payload");
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
+            "measurement", 1, "sha256", "measurement-utf8-v1", b"payload",
+        ).unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("sync-auth-operation").unwrap(),
+            LocalStorageScope::from_context(&context),
+            "logical payload".to_owned(),
+            metadata,
+        );
+        let request = SyncApplyRequest::new(context, operation, digest).unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+
+        let result = apply_sync_once_authorized(&Unit(Arc::clone(&events)), &Auth, &Apply, request);
+
+        assert!(matches!(result, Ok(SyncApplyOutcome::Applied(_))));
+        assert_eq!(*events.lock().unwrap(), vec!["begin", "authorize", "apply", "commit"]);
+    }
+}
+
 /// Configuration error for bounded exponential retry delays.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncRetryPolicyError {
