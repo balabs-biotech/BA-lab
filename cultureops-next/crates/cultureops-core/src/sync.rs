@@ -303,7 +303,34 @@ impl SyncDeliveryLease {
         if expires_at < 0 {
             return Err(SyncDeliveryLeaseError::InvalidExpiration);
         }
-        Ok(Self { operation_id, owner_token, expires_at })
+        Ok(Self {
+            operation_id,
+            owner_token,
+            expires_at,
+        })
+    }
+
+    /// Builds a lease from a runtime-selected positive duration.
+    ///
+    /// The runtime remains responsible for generating a fresh unpredictable
+    /// owner token and for enforcing its maximum lease-duration policy.
+    pub fn from_duration(
+        operation_id: SyncOperationId,
+        owner_token: SyncDeliveryOwnerToken,
+        now: i64,
+        lease_duration_seconds: i64,
+    ) -> Result<Self, SyncDeliveryLeaseError> {
+        if now < 0 {
+            return Err(SyncDeliveryLeaseError::InvalidExpiration);
+        }
+        if lease_duration_seconds <= 0 {
+            return Err(SyncDeliveryLeaseError::InvalidDuration);
+        }
+        let expires_at = now
+            .checked_add(lease_duration_seconds)
+            .filter(|expires_at| *expires_at > now)
+            .ok_or(SyncDeliveryLeaseError::ExpirationOverflow)?;
+        Self::new(operation_id, owner_token, expires_at)
     }
 
     pub fn operation_id(&self) -> &SyncOperationId { &self.operation_id }
@@ -320,6 +347,8 @@ impl SyncDeliveryLease {
 pub enum SyncDeliveryLeaseError {
     InvalidOwnerToken,
     InvalidExpiration,
+    InvalidDuration,
+    ExpirationOverflow,
 }
 
 impl fmt::Display for SyncDeliveryLeaseError {
@@ -330,6 +359,12 @@ impl fmt::Display for SyncDeliveryLeaseError {
             }
             Self::InvalidExpiration => {
                 formatter.write_str("delivery lease expiration must be a non-negative Unix timestamp")
+            }
+            Self::InvalidDuration => {
+                formatter.write_str("delivery lease duration must be positive")
+            }
+            Self::ExpirationOverflow => {
+                formatter.write_str("delivery lease expiration exceeds the supported timestamp range")
             }
         }
     }
