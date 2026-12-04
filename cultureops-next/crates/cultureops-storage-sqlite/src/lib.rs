@@ -3588,6 +3588,60 @@ mod tests {
     }
 
     #[test]
+    fn writer_lock_timeout_is_retryable_and_does_not_consume_a_sync_attempt() {
+        let path = database_path();
+        let partition = scope("lease-timeout-user", "lease-timeout-org");
+        let operation_id = SyncOperationId::parse("lease-timeout-op").unwrap();
+
+        let setup_store = SqliteLocalStore::open(&path).unwrap();
+        let mut setup = setup_store.begin_local(&partition).unwrap();
+        setup_store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-timeout-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+        drop(setup_store);
+
+        let owner_store = SqliteLocalStore::open(&path).unwrap();
+        let owner_transaction = owner_store.begin_local(&partition).unwrap();
+
+        let contender_store = SqliteLocalStore::open(&path).unwrap();
+        let timeout_error = contender_store.begin_local(&partition).unwrap_err();
+        assert!(
+            timeout_error.is_retryable_contention(),
+            "SQLite writer-lock timeout must be classified as retryable contention"
+        );
+
+        // A failed attempt to acquire the write transaction must not mutate
+        // the outbox or consume a delivery attempt.
+        drop(owner_transaction);
+        drop(owner_store);
+
+        let mut recovery = contender_store.begin_local(&partition).unwrap();
+        assert!(contender_store.claim_delivery(
+            &mut recovery,
+            &partition,
+            &operation_id,
+            "worker-after-timeout",
+            101,
+            60,
+        ).unwrap());
+        recovery.commit().unwrap();
+
+        let mut inspect = contender_store.begin_local(&partition).unwrap();
+        let pending = contender_store.pending_entries(&mut inspect, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].attempt_count(), 1);
+        assert_eq!(pending[0].last_attempt_at(), Some(101));
+        assert_eq!(pending[0].delivery_lease_expires_at(), Some(161));
+        inspect.commit().unwrap();
+
+        drop(contender_store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn simultaneous_workers_on_independent_connections_cannot_both_claim_the_fifo_head() {
         let path = database_path();
         let partition = scope("lease-race-user", "lease-race-org");
