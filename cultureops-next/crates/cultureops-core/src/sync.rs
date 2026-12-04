@@ -1314,3 +1314,373 @@ mod conflict_resolution_contract_tests {
         assert!(resolution.discards_local_change());
     }
 }
+
+
+/// Stable conflict codes returned by the synchronization server.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncServerConflictCode {
+    ConcurrentModification,
+    DeletedRemotely,
+    PermissionRevoked,
+}
+
+/// Conflict details returned when the server cannot apply an operation safely.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncServerConflict {
+    operation_id: SyncOperationId,
+    code: SyncServerConflictCode,
+    current_revision: Option<u64>,
+    conflict_reference: Option<String>,
+}
+
+impl SyncServerConflict {
+    pub fn new(
+        operation_id: SyncOperationId,
+        code: SyncServerConflictCode,
+        current_revision: Option<u64>,
+        conflict_reference: Option<String>,
+    ) -> Self {
+        Self {
+            operation_id,
+            code,
+            current_revision,
+            conflict_reference,
+        }
+    }
+
+    pub fn operation_id(&self) -> &SyncOperationId {
+        &self.operation_id
+    }
+
+    pub fn code(&self) -> SyncServerConflictCode {
+        self.code
+    }
+
+    pub fn current_revision(&self) -> Option<u64> {
+        self.current_revision
+    }
+
+    pub fn conflict_reference(&self) -> Option<&str> {
+        self.conflict_reference.as_deref()
+    }
+}
+
+/// Stable machine-readable authorization failure codes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncServerAuthorizationCode {
+    SessionExpired,
+    ScopeForbidden,
+    ActionForbidden,
+}
+
+/// Authorization failure; credentials and authorization internals are never exposed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SyncServerUnauthorized {
+    code: SyncServerAuthorizationCode,
+    reauthentication_required: bool,
+}
+
+impl SyncServerUnauthorized {
+    pub fn new(
+        code: SyncServerAuthorizationCode,
+        reauthentication_required: bool,
+    ) -> Self {
+        Self {
+            code,
+            reauthentication_required,
+        }
+    }
+
+    pub fn code(&self) -> SyncServerAuthorizationCode {
+        self.code
+    }
+
+    pub fn reauthentication_required(&self) -> bool {
+        self.reauthentication_required
+    }
+}
+
+/// Stable transient server failure codes.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncServerTransientCode {
+    TemporarilyUnavailable,
+    RateLimited,
+    TransactionAborted,
+}
+
+/// A transient failure preserves the pending operation for bounded retry.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncServerRetryableFailure {
+    code: SyncServerTransientCode,
+    retry_after_seconds: Option<u64>,
+    request_id: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncServerRetryableFailureError {
+    NegativeRetryDelay,
+}
+
+impl SyncServerRetryableFailure {
+    pub fn new(
+        code: SyncServerTransientCode,
+        retry_after_seconds: Option<i64>,
+        request_id: Option<String>,
+    ) -> Result<Self, SyncServerRetryableFailureError> {
+        let retry_after_seconds = match retry_after_seconds {
+            Some(value) if value < 0 => {
+                return Err(SyncServerRetryableFailureError::NegativeRetryDelay);
+            }
+            Some(value) => Some(value as u64),
+            None => None,
+        };
+
+        Ok(Self {
+            code,
+            retry_after_seconds,
+            request_id,
+        })
+    }
+
+    pub fn code(&self) -> SyncServerTransientCode {
+        self.code
+    }
+
+    pub fn retry_after_seconds(&self) -> Option<u64> {
+        self.retry_after_seconds
+    }
+
+    pub fn request_id(&self) -> Option<&str> {
+        self.request_id.as_deref()
+    }
+}
+
+/// Stable permanent rejection codes; unchanged requests must not be retried.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncServerRejectionCode {
+    UnsupportedProtocolVersion,
+    UnsupportedPayloadSchema,
+    InvalidEnvelope,
+    PayloadDigestMismatch,
+    OperationIdPayloadMismatch,
+}
+
+/// The server rejected the request before accepting a domain change.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncServerRejected {
+    code: SyncServerRejectionCode,
+    field: Option<String>,
+}
+
+impl SyncServerRejected {
+    pub fn new(code: SyncServerRejectionCode, field: Option<String>) -> Self {
+        Self { code, field }
+    }
+
+    pub fn code(&self) -> SyncServerRejectionCode {
+        self.code
+    }
+
+    pub fn field(&self) -> Option<&str> {
+        self.field.as_deref()
+    }
+}
+
+/// Typed application result shared by Android, Web and future desktop transports.
+///
+/// A successful receipt is not sufficient by itself to acknowledge a local
+/// operation: the client must also verify its scope, operation ID and digest.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SyncServerResponse {
+    Applied(SyncApplyReceipt),
+    AlreadyApplied(SyncApplyReceipt),
+    Conflict(SyncServerConflict),
+    Unauthorized(SyncServerUnauthorized),
+    RetryableFailure(SyncServerRetryableFailure),
+    Rejected(SyncServerRejected),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncServerResponseIntegrityError {
+    NotSuccessful,
+    ScopeMismatch,
+    OperationIdMismatch,
+    PayloadDigestMismatch,
+}
+
+impl SyncServerResponse {
+    pub fn receipt(&self) -> Option<&SyncApplyReceipt> {
+        match self {
+            Self::Applied(receipt) | Self::AlreadyApplied(receipt) => Some(receipt),
+            Self::Conflict(_)
+            | Self::Unauthorized(_)
+            | Self::RetryableFailure(_)
+            | Self::Rejected(_) => None,
+        }
+    }
+
+    /// Validates a success receipt against the exact local operation before
+    /// allowing an adapter to acknowledge its outbox entry.
+    pub fn validate_receipt_for(
+        &self,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        payload_digest: &SyncPayloadDigest,
+    ) -> Result<&SyncApplyReceipt, SyncServerResponseIntegrityError> {
+        let receipt = self
+            .receipt()
+            .ok_or(SyncServerResponseIntegrityError::NotSuccessful)?;
+
+        if receipt.scope() != scope {
+            return Err(SyncServerResponseIntegrityError::ScopeMismatch);
+        }
+        if receipt.operation_id() != operation_id {
+            return Err(SyncServerResponseIntegrityError::OperationIdMismatch);
+        }
+        if receipt.payload_digest() != payload_digest {
+            return Err(SyncServerResponseIntegrityError::PayloadDigestMismatch);
+        }
+
+        Ok(receipt)
+    }
+}
+
+#[cfg(test)]
+mod sync_server_response_tests {
+    use super::*;
+    use crate::{ApplicationContext, OrganizationId, RequestId, UserId};
+
+    fn scope() -> LocalStorageScope {
+        let context = ApplicationContext::new(
+            UserId::parse("response-user").unwrap(),
+            OrganizationId::parse("response-org").unwrap(),
+            RequestId::parse("response-request").unwrap(),
+        );
+        LocalStorageScope::from_context(&context)
+    }
+
+    fn receipt() -> SyncApplyReceipt {
+        SyncApplyReceipt::new(
+            scope(),
+            SyncOperationId::parse("response-operation").unwrap(),
+            SyncPayloadDigest::new([7; 32]),
+            19,
+            1_800_000_100,
+        )
+    }
+
+    #[test]
+    fn applied_and_replayed_responses_validate_the_exact_local_receipt() {
+        let operation_id = SyncOperationId::parse("response-operation").unwrap();
+        let digest = SyncPayloadDigest::new([7; 32]);
+
+        for response in [
+            SyncServerResponse::Applied(receipt()),
+            SyncServerResponse::AlreadyApplied(receipt()),
+        ] {
+            let validated = response
+                .validate_receipt_for(&scope(), &operation_id, &digest)
+                .unwrap();
+            assert_eq!(validated.server_revision(), 19);
+            assert_eq!(validated.acknowledged_at(), 1_800_000_100);
+        }
+    }
+
+    #[test]
+    fn success_receipt_rejects_a_foreign_scope() {
+        let foreign = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("other-user").unwrap(),
+            OrganizationId::parse("response-org").unwrap(),
+            RequestId::parse("response-request").unwrap(),
+        ));
+        assert_eq!(
+            SyncServerResponse::Applied(receipt()).validate_receipt_for(
+                &foreign,
+                &SyncOperationId::parse("response-operation").unwrap(),
+                &SyncPayloadDigest::new([7; 32]),
+            ),
+            Err(SyncServerResponseIntegrityError::ScopeMismatch)
+        );
+    }
+
+    #[test]
+    fn success_receipt_rejects_wrong_operation_id_or_digest() {
+        let response = SyncServerResponse::Applied(receipt());
+        assert_eq!(
+            response.validate_receipt_for(
+                &scope(),
+                &SyncOperationId::parse("other-operation").unwrap(),
+                &SyncPayloadDigest::new([7; 32]),
+            ),
+            Err(SyncServerResponseIntegrityError::OperationIdMismatch)
+        );
+        assert_eq!(
+            response.validate_receipt_for(
+                &scope(),
+                &SyncOperationId::parse("response-operation").unwrap(),
+                &SyncPayloadDigest::new([8; 32]),
+            ),
+            Err(SyncServerResponseIntegrityError::PayloadDigestMismatch)
+        );
+    }
+
+    #[test]
+    fn unsuccessful_responses_never_provide_an_acknowledgement_receipt() {
+        let response = SyncServerResponse::Unauthorized(SyncServerUnauthorized::new(
+            SyncServerAuthorizationCode::SessionExpired,
+            true,
+        ));
+        assert_eq!(response.receipt(), None);
+        assert_eq!(
+            response.validate_receipt_for(
+                &scope(),
+                &SyncOperationId::parse("response-operation").unwrap(),
+                &SyncPayloadDigest::new([7; 32]),
+            ),
+            Err(SyncServerResponseIntegrityError::NotSuccessful)
+        );
+    }
+
+    #[test]
+    fn retryable_failure_rejects_negative_retry_after_values() {
+        assert_eq!(
+            SyncServerRetryableFailure::new(
+                SyncServerTransientCode::RateLimited,
+                Some(-1),
+                None,
+            ),
+            Err(SyncServerRetryableFailureError::NegativeRetryDelay)
+        );
+        let valid = SyncServerRetryableFailure::new(
+            SyncServerTransientCode::RateLimited,
+            Some(30),
+            Some("request-123".into()),
+        )
+        .unwrap();
+        assert_eq!(valid.retry_after_seconds(), Some(30));
+        assert_eq!(valid.request_id(), Some("request-123"));
+    }
+
+    #[test]
+    fn conflict_and_rejection_responses_keep_machine_readable_codes() {
+        let conflict = SyncServerConflict::new(
+            SyncOperationId::parse("response-operation").unwrap(),
+            SyncServerConflictCode::ConcurrentModification,
+            Some(20),
+            Some("conflict-abc".into()),
+        );
+        assert_eq!(conflict.code(), SyncServerConflictCode::ConcurrentModification);
+        assert_eq!(conflict.current_revision(), Some(20));
+        assert_eq!(conflict.conflict_reference(), Some("conflict-abc"));
+
+        let rejected = SyncServerRejected::new(
+            SyncServerRejectionCode::UnsupportedPayloadSchema,
+            Some("payload_schema_version".into()),
+        );
+        assert_eq!(
+            rejected.code(),
+            SyncServerRejectionCode::UnsupportedPayloadSchema
+        );
+        assert_eq!(rejected.field(), Some("payload_schema_version"));
+    }
+}
