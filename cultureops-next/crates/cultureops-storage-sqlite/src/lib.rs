@@ -2032,6 +2032,75 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_v1_to_v7_migration_applies_every_intermediate_step_and_preserves_records() {
+        let path = database_path();
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection.execute_batch(
+                "
+                CREATE TABLE local_storage_metadata (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value TEXT NOT NULL
+                ) WITHOUT ROWID;
+                CREATE TABLE local_records (
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    record_type TEXT NOT NULL,
+                    record_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    PRIMARY KEY (user_id, organization_id, record_type, record_id)
+                ) WITHOUT ROWID;
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '1');
+                INSERT INTO local_records
+                    (user_id, organization_id, record_type, record_id, payload)
+                VALUES ('v1-user', 'v1-org', 'note', 'v1-record', 'preserve-this-payload');
+                PRAGMA user_version = 1;
+                ",
+            ).unwrap();
+        }
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("v1-user", "v1-org");
+        let mut read = store.begin_local(&partition).unwrap();
+        let payload: String = read.connection.query_row(
+            "SELECT payload FROM local_records
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND record_type = 'note' AND record_id = 'v1-record'",
+            params![read.user_id, read.organization_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(payload, "preserve-this-payload");
+
+        let tables: i64 = read.connection.query_row(
+            "SELECT COUNT(*) FROM sqlite_master
+             WHERE type = 'table' AND name IN (
+                'measurement_histories', 'measurement_records', 'sync_outbox',
+                'sync_conflict_resolutions'
+             )",
+            [],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(tables, 4);
+        read.commit().unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let user_version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let metadata_version: String = connection.query_row(
+            "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
+            [],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(user_version, 7);
+        assert_eq!(metadata_version, "7");
+        drop(connection);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sqlite_v6_to_v7_migration_updates_both_schema_version_markers_and_preserves_rows() {
         let path = database_path();
         {
