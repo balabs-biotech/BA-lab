@@ -3,6 +3,7 @@
 Status: normative application contract, version 1 proposal.
 
 This document defines how Android and Web discover server compatibility before sending synchronization operations. It is transport-neutral and does not define an HTTP route, Supabase RPC, database schema, or authentication SDK.
+The immutable payload metadata and safe evolution rules are defined in [the payload evolution contract](sync-payload-evolution-contract.md). That contract records a current implementation gap: the existing outbox does not yet durably pin all required payload metadata, so this capability algorithm is a target requirement until the Rust and local-storage models are upgraded.
 
 ## 1. Purpose and trust boundary
 
@@ -46,8 +47,8 @@ At the start of each online synchronization run, the client must:
 2. Fetch the capability document from the intended server environment.
 3. Validate the document version, required fields, uniqueness, positive limits, and internal consistency.
 4. Select the highest protocol version in the intersection of the client's implemented versions and the server's exact advertised list. Do not infer support for intermediate versions from a range.
-5. For each pending operation, select only the payload schema version already recorded in that operation and advertised for its stable payload kind. The client must not silently rewrite queued payloads to a newer schema.
-6. Verify that the selected digest/canonicalization identifier is supported for that operation's schema.
+5. For each pending operation, select only the payload kind, schema version and digest/canonicalization pair durably pinned to that operation and advertised by the server. The client must not silently rewrite queued payloads to a newer schema.
+6. If an operation lacks proven historical schema/digest metadata, pause it; do not infer metadata from the current app version or compute a replacement digest from a reserialized object.
 7. If batch support is advertised, construct only batches within both published limits and the ordered partial-delivery rules in the synchronization response contract. Otherwise send one operation per request.
 8. Begin delivery only after all applicable checks succeed. The server repeats protocol, schema, digest, scope, and authorization checks on every request.
 
