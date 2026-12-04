@@ -3014,4 +3014,22 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    #[test]
+    fn opening_current_schema_does_not_wait_for_an_unrelated_writer_lock() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        drop(store);
+
+        let writer = rusqlite::Connection::open(&path).unwrap();
+        writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+
+        let reopened = SqliteLocalStore::open(&path);
+        writer.execute_batch("ROLLBACK").unwrap();
+
+        assert!(reopened.is_ok(), "opening a current schema should not need a write lock");
+        drop(reopened);
+        drop(writer);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
