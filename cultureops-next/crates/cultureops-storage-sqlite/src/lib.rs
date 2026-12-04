@@ -3543,6 +3543,9 @@ mod tests {
             // Dropping this transaction rolls back the claim and its attempt
             // metadata, allowing the waiting worker to acquire the same head.
             drop(transaction);
+            contender_acquired_receiver
+                .recv_timeout(Duration::from_secs(5))
+                .expect("waiting worker should acquire the lock after rollback");
             drop(store);
         });
 
