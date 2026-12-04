@@ -255,6 +255,27 @@ mod authenticated_sync_tests {
         }
     }
 
+    struct AcceptedSessionAdapter;
+
+    impl SessionAuthenticationPort for AcceptedSessionAdapter {
+        type Error = &'static str;
+
+        fn authenticate(
+            &self,
+            credential: &SessionCredential,
+        ) -> Result<ApplicationContext, Self::Error> {
+            if credential.expose_to_authenticator() != "valid-session" {
+                return Err("invalid session");
+            }
+
+            Ok(ApplicationContext::new(
+                crate::UserId::parse("user").unwrap(),
+                crate::OrganizationId::parse("org").unwrap(),
+                crate::RequestId::parse("trusted-request").unwrap(),
+            ))
+        }
+    }
+
     struct RejectingSessionAdapter;
 
     impl SessionAuthenticationPort for RejectingSessionAdapter {
@@ -266,6 +287,62 @@ mod authenticated_sync_tests {
         ) -> Result<ApplicationContext, Self::Error> {
             Err("session expired")
         }
+    }
+
+    #[test]
+    fn authenticated_session_opens_transaction_and_applies_scoped_operation() {
+        let begins = Arc::new(AtomicUsize::new(0));
+        let unit = TestUnitOfWork(Arc::clone(&begins));
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("operation-1").unwrap(),
+            test_scope(),
+            "payload".to_owned(),
+        );
+
+        let result = apply_sync_operation_with_session(
+            &unit,
+            &AcceptedSessionAdapter,
+            &TestAuthorization,
+            &TestApply,
+            &SessionCredential::new("valid-session"),
+            operation,
+            SyncPayloadDigest::new([7; 32]),
+        );
+
+        assert!(matches!(result, Ok(crate::SyncApplyOutcome::Applied(_))));
+        assert_eq!(begins.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn operation_outside_authenticated_scope_is_rejected_before_transaction() {
+        let begins = Arc::new(AtomicUsize::new(0));
+        let unit = TestUnitOfWork(Arc::clone(&begins));
+        let foreign_context = ApplicationContext::new(
+            crate::UserId::parse("another-user").unwrap(),
+            crate::OrganizationId::parse("another-org").unwrap(),
+            crate::RequestId::parse("foreign-request").unwrap(),
+        );
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("operation-1").unwrap(),
+            crate::LocalStorageScope::from_context(&foreign_context),
+            "payload".to_owned(),
+        );
+
+        let result = apply_sync_operation_with_session(
+            &unit,
+            &AcceptedSessionAdapter,
+            &TestAuthorization,
+            &TestApply,
+            &SessionCredential::new("valid-session"),
+            operation,
+            SyncPayloadDigest::new([7; 32]),
+        );
+
+        assert_eq!(
+            result,
+            Err(AuthenticatedSyncApplyError::RequestScopeMismatch)
+        );
+        assert_eq!(begins.load(Ordering::SeqCst), 0);
     }
 
     #[test]
