@@ -528,8 +528,8 @@ mod tests {
     use super::SqliteLocalStore;
     use cultureops_core::{
         ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
-        LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
-        ObservationTarget, OrganizationId, RequestId, SampleId, UserId,
+        MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
+        OrganizationId, RequestId, SampleId, UserId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
