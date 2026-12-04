@@ -2881,4 +2881,42 @@ mod delivery_scheduler_tests {
         );
     }
 
+
+    #[test]
+    fn ambiguous_acknowledgement_recovery_treats_acknowledged_phase_as_complete() {
+        assert_eq!(
+            decide_ambiguous_sync_acknowledgement_recovery(Some(
+                SyncOperationPhase::Acknowledged { at: 120 },
+            )),
+            SyncAcknowledgementRecoveryDecision::CompleteLocally
+        );
+    }
+
+    #[test]
+    fn ambiguous_acknowledgement_recovery_requeues_pending_operation_for_same_identity() {
+        assert_eq!(
+            decide_ambiguous_sync_acknowledgement_recovery(Some(
+                SyncOperationPhase::Pending,
+            )),
+            SyncAcknowledgementRecoveryDecision::ReevaluateQueue
+        );
+    }
+
+    #[test]
+    fn ambiguous_acknowledgement_recovery_pauses_for_conflict_or_missing_row() {
+        assert_eq!(
+            decide_ambiguous_sync_acknowledgement_recovery(Some(
+                SyncOperationPhase::Conflicted {
+                    kind: SyncConflictKind::ConcurrentModification,
+                    at: 120,
+                },
+            )),
+            SyncAcknowledgementRecoveryDecision::Pause
+        );
+        assert_eq!(
+            decide_ambiguous_sync_acknowledgement_recovery(None),
+            SyncAcknowledgementRecoveryDecision::Pause
+        );
+    }
+
 }
