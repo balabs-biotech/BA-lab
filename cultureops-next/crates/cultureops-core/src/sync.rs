@@ -1069,10 +1069,12 @@ pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
         limit: usize,
     ) -> Result<Vec<SyncQueueEntry<Payload>>, Self::Error>;
 
-    /// Durably records one delivery attempt for a pending operation.
+    /// Durably records one delivery attempt for an unclaimed pending operation.
     ///
     /// Attempt timestamps are Unix seconds and must never move backwards for
-    /// one operation. The increment and timestamp update are atomic.
+    /// one operation. The increment and timestamp update are atomic. This
+    /// legacy operation must reject rows currently held by a delivery lease;
+    /// lease-aware workers use claim_delivery instead.
     fn record_attempt(
         &self,
         transaction: &mut T,
