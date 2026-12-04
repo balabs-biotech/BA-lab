@@ -2259,6 +2259,49 @@ mod tests {
     }
 
     #[test]
+    fn conflict_resolution_rejects_negative_timestamp_without_mutation() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("negative-time-user", "negative-time-org");
+        let original = sync_operation("negative-time-original", partition.clone(), "old");
+        let replacement =
+            sync_operation("negative-time-replacement", partition.clone(), "new");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
+        store.mark_conflict(
+            &mut transaction,
+            &partition,
+            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
+        ).unwrap();
+
+        let resolution =
+            SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
+        assert!(matches!(
+            store.resolve_conflict(&mut transaction, &partition, resolution, -1),
+            Err(SqliteStorageError::InvalidSyncAttemptTimestamp)
+        ));
+        let resolution_count: i64 = transaction.connection.query_row(
+            "SELECT COUNT(*) FROM sync_conflict_resolutions
+             WHERE user_id = ?1 AND organization_id = ?2",
+            params![transaction.user_id, transaction.organization_id],
+            |row| row.get(0),
+        ).unwrap();
+        let replacement_count: i64 = transaction.connection.query_row(
+            "SELECT COUNT(*) FROM sync_outbox
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND operation_id = 'negative-time-replacement'",
+            params![transaction.user_id, transaction.organization_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(resolution_count, 0);
+        assert_eq!(replacement_count, 0);
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn conflict_resolution_rejects_pending_operations_without_mutation() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
