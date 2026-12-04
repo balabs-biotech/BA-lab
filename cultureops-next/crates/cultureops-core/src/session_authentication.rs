@@ -286,7 +286,7 @@ mod authenticated_sync_tests {
             &TestApply,
             &SessionCredential::new("expired"),
             operation,
-            SyncPayloadDigest::from_bytes([7; 32]),
+            SyncPayloadDigest::new([7; 32]),
         );
 
         assert_eq!(
