@@ -4,6 +4,7 @@
 //! transport adapters implement delivery, persistence and retry mechanics.
 
 use crate::{ApplicationContext, ApplicationTransaction, LocalStorageScope};
+use sha2::{Digest, Sha256};
 use std::fmt;
 
 /// Stable idempotency key for one logical local change.
@@ -50,6 +51,37 @@ impl<Payload> SyncOperation<Payload> {
             payload,
             payload_metadata: None,
         }
+    }
+
+    /// Creates a versioned operation and calculates SHA-256 from caller-produced
+    /// canonical bytes in the same construction step.
+    ///
+    /// The caller must obtain canonical_payload_bytes by applying the
+    /// canonicalization identified by canonicalization to this exact payload
+    /// and schema version. The core hashes those bytes but deliberately does
+    /// not invent a serializer for arbitrary payload types.
+    pub fn new_versioned_from_canonical_bytes(
+        id: SyncOperationId,
+        scope: LocalStorageScope,
+        payload: Payload,
+        payload_kind: impl Into<String>,
+        schema_version: u16,
+        canonicalization: impl Into<String>,
+        canonical_payload_bytes: &[u8],
+    ) -> Result<Self, SyncPayloadMetadataError> {
+        let payload_metadata = SyncPayloadMetadata::from_canonical_bytes(
+            payload_kind,
+            schema_version,
+            "sha256",
+            canonicalization,
+            canonical_payload_bytes,
+        )?;
+        Ok(Self {
+            id,
+            scope,
+            payload,
+            payload_metadata: Some(payload_metadata),
+        })
     }
 
     /// Creates an operation with schema and digest identity pinned at enqueue time.
@@ -415,6 +447,12 @@ impl SyncPayloadDigest {
         Self(bytes)
     }
 
+    /// Calculates SHA-256 over the exact canonical payload bytes supplied.
+    pub fn sha256(canonical_payload_bytes: &[u8]) -> Self {
+        let digest: [u8; 32] = Sha256::digest(canonical_payload_bytes).into();
+        Self(digest)
+    }
+
     pub fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
@@ -438,6 +476,31 @@ pub enum SyncPayloadMetadataError {
 }
 
 impl SyncPayloadMetadata {
+    /// Builds metadata by hashing caller-produced canonical bytes with SHA-256.
+    ///
+    /// This guarantees that the stored digest matches the bytes supplied here.
+    /// The caller remains responsible for deriving those bytes from the
+    /// operation payload using the declared canonicalization.
+    pub fn from_canonical_bytes(
+        payload_kind: impl Into<String>,
+        schema_version: u16,
+        digest_algorithm: impl Into<String>,
+        canonicalization: impl Into<String>,
+        canonical_payload_bytes: &[u8],
+    ) -> Result<Self, SyncPayloadMetadataError> {
+        let digest_algorithm = digest_algorithm.into();
+        if digest_algorithm != "sha256" {
+            return Err(SyncPayloadMetadataError::InvalidDigestAlgorithm);
+        }
+        Self::new(
+            payload_kind,
+            schema_version,
+            digest_algorithm,
+            canonicalization,
+            SyncPayloadDigest::sha256(canonical_payload_bytes),
+        )
+    }
+
     pub fn new(
         payload_kind: impl Into<String>,
         schema_version: u16,
@@ -924,6 +987,64 @@ mod tests {
         assert_eq!(operation.id().as_str(), "op-001");
         assert_eq!(operation.scope(), &scope());
         assert_eq!(operation.payload(), &"measurement:temperature=22.5");
+    }
+
+    #[test]
+    fn canonical_payload_metadata_calculates_sha256_from_supplied_bytes() {
+        let digest = SyncPayloadDigest::sha256(b"abc");
+        assert_eq!(
+            digest.as_bytes(),
+            &[
+                0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea,
+                0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
+                0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c,
+                0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad,
+            ]
+        );
+
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
+            "measurement",
+            1,
+            "sha256",
+            "measurement-utf8-v1",
+            b"abc",
+        )
+        .unwrap();
+        assert_eq!(metadata.digest(), &digest);
+        assert_eq!(metadata.canonicalization(), "measurement-utf8-v1");
+    }
+
+    #[test]
+    fn versioned_operation_can_pin_digest_calculated_from_canonical_bytes() {
+        let operation = SyncOperation::new_versioned_from_canonical_bytes(
+            SyncOperationId::parse("canonical-op-1").unwrap(),
+            scope(),
+            "abc",
+            "measurement",
+            1,
+            "measurement-utf8-v1",
+            b"abc",
+        )
+        .unwrap();
+
+        assert_eq!(
+            operation.payload_metadata().unwrap().digest(),
+            &SyncPayloadDigest::sha256(b"abc")
+        );
+    }
+
+    #[test]
+    fn canonical_payload_metadata_rejects_unimplemented_digest_algorithms() {
+        assert_eq!(
+            SyncPayloadMetadata::from_canonical_bytes(
+                "measurement",
+                1,
+                "blake3",
+                "measurement-utf8-v1",
+                b"abc",
+            ),
+            Err(SyncPayloadMetadataError::InvalidDigestAlgorithm)
+        );
     }
 
     #[test]
