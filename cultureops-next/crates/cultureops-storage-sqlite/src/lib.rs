@@ -4533,7 +4533,7 @@ mod tests {
         let path = database_path();
         let partition = scope("ambiguous-ack-payload-user", "ambiguous-ack-payload-org");
         let operation_id = SyncOperationId::parse("ambiguous-ack-payload-op").unwrap();
-        let expected_bytes = b"payload\\x2a";
+        let expected_bytes = b"payload\x2a";
         let expected_digest = SyncPayloadDigest::sha256(expected_bytes);
         {
             let store = SqliteLocalStore::open(&path).unwrap();
