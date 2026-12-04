@@ -226,8 +226,7 @@ impl<Payload> SyncQueueEntry<Payload> {
             .delay_seconds_for_attempt(self.attempt_count)
             .ok_or(SyncQueueEntryError::InvalidAttemptMetadata)?;
         let delay = local_delay.max(server_minimum_delay_seconds.unwrap_or(0));
-        let delay = i64::try_from(delay)
-            .map_err(|_| SyncQueueEntryError::RetryDeadlineOverflow)?;
+        let delay = i64::try_from(delay).map_err(|_| SyncQueueEntryError::RetryDeadlineOverflow)?;
         let deadline = last_attempt_at
             .checked_add(delay)
             .ok_or(SyncQueueEntryError::RetryDeadlineOverflow)?;
@@ -277,7 +276,9 @@ impl SyncDeliveryOwnerToken {
     }
 
     /// Exposes the opaque token only for storage-adapter comparison/persistence.
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl fmt::Debug for SyncDeliveryOwnerToken {
@@ -333,9 +334,15 @@ impl SyncDeliveryLease {
         Self::new(operation_id, owner_token, expires_at)
     }
 
-    pub fn operation_id(&self) -> &SyncOperationId { &self.operation_id }
-    pub fn owner_token(&self) -> &SyncDeliveryOwnerToken { &self.owner_token }
-    pub fn expires_at(&self) -> i64 { self.expires_at }
+    pub fn operation_id(&self) -> &SyncOperationId {
+        &self.operation_id
+    }
+    pub fn owner_token(&self) -> &SyncDeliveryOwnerToken {
+        &self.owner_token
+    }
+    pub fn expires_at(&self) -> i64 {
+        self.expires_at
+    }
 
     /// A lease is live strictly before its expiry, never at the expiry second.
     pub fn is_live_at(&self, now: i64) -> bool {
@@ -357,15 +364,13 @@ impl fmt::Display for SyncDeliveryLeaseError {
             Self::InvalidOwnerToken => {
                 formatter.write_str("delivery owner token must not be blank")
             }
-            Self::InvalidExpiration => {
-                formatter.write_str("delivery lease expiration must be a non-negative Unix timestamp")
-            }
+            Self::InvalidExpiration => formatter
+                .write_str("delivery lease expiration must be a non-negative Unix timestamp"),
             Self::InvalidDuration => {
                 formatter.write_str("delivery lease duration must be positive")
             }
-            Self::ExpirationOverflow => {
-                formatter.write_str("delivery lease expiration exceeds the supported timestamp range")
-            }
+            Self::ExpirationOverflow => formatter
+                .write_str("delivery lease expiration exceeds the supported timestamp range"),
         }
     }
 }
@@ -416,7 +421,6 @@ impl SyncConflict {
         self.kind
     }
 }
-
 
 /// A deliberate user/application decision for a retained synchronization conflict.
 ///
@@ -677,22 +681,51 @@ impl SyncPayloadMetadata {
         let payload_kind = payload_kind.into();
         let digest_algorithm = digest_algorithm.into();
         let canonicalization = canonicalization.into();
-        if payload_kind.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidPayloadKind); }
-        if schema_version == 0 { return Err(SyncPayloadMetadataError::InvalidSchemaVersion); }
-        if digest_algorithm.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidDigestAlgorithm); }
-        if canonicalization.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidCanonicalization); }
-        Ok(Self { payload_kind, schema_version, digest_algorithm, canonicalization, digest, canonical_payload_bytes: None })
+        if payload_kind.trim().is_empty() {
+            return Err(SyncPayloadMetadataError::InvalidPayloadKind);
+        }
+        if schema_version == 0 {
+            return Err(SyncPayloadMetadataError::InvalidSchemaVersion);
+        }
+        if digest_algorithm.trim().is_empty() {
+            return Err(SyncPayloadMetadataError::InvalidDigestAlgorithm);
+        }
+        if canonicalization.trim().is_empty() {
+            return Err(SyncPayloadMetadataError::InvalidCanonicalization);
+        }
+        Ok(Self {
+            payload_kind,
+            schema_version,
+            digest_algorithm,
+            canonicalization,
+            digest,
+            canonical_payload_bytes: None,
+        })
     }
     /// True only when this metadata was built by hashing canonical bytes in this process.
     /// Rehydrating a stored digest without the original canonical bytes is not verification.
-    pub fn canonical_bytes_verified(&self) -> bool { self.canonical_payload_bytes.is_some() }
+    pub fn canonical_bytes_verified(&self) -> bool {
+        self.canonical_payload_bytes.is_some()
+    }
     /// Returns the exact canonical bytes hashed when this metadata was created.
-    pub fn canonical_payload_bytes(&self) -> Option<&[u8]> { self.canonical_payload_bytes.as_deref() }
-    pub fn payload_kind(&self) -> &str { &self.payload_kind }
-    pub fn schema_version(&self) -> u16 { self.schema_version }
-    pub fn digest_algorithm(&self) -> &str { &self.digest_algorithm }
-    pub fn canonicalization(&self) -> &str { &self.canonicalization }
-    pub fn digest(&self) -> &SyncPayloadDigest { &self.digest }
+    pub fn canonical_payload_bytes(&self) -> Option<&[u8]> {
+        self.canonical_payload_bytes.as_deref()
+    }
+    pub fn payload_kind(&self) -> &str {
+        &self.payload_kind
+    }
+    pub fn schema_version(&self) -> u16 {
+        self.schema_version
+    }
+    pub fn digest_algorithm(&self) -> &str {
+        &self.digest_algorithm
+    }
+    pub fn canonicalization(&self) -> &str {
+        &self.canonicalization
+    }
+    pub fn digest(&self) -> &SyncPayloadDigest {
+        &self.digest
+    }
 }
 
 /// Wire-protocol version for synchronization requests.
@@ -876,10 +909,7 @@ impl SyncTransportEnvelope {
         {
             return Err(SyncTransportEnvelopeCapabilityError::UnsupportedProtocolVersion);
         }
-        if !capabilities.supports_payload_schema(
-            &self.payload_kind,
-            self.payload_schema_version,
-        ) {
+        if !capabilities.supports_payload_schema(&self.payload_kind, self.payload_schema_version) {
             return Err(SyncTransportEnvelopeCapabilityError::UnsupportedPayloadSchema);
         }
         let digest_capability = crate::sync_capabilities::SyncDigestCapability::new(
@@ -911,9 +941,7 @@ impl SyncTransportEnvelope {
 
     /// Recomputes the digest from the exact received bytes. A server adapter
     /// must call this before decoding or applying the payload.
-    pub fn validate_payload_digest(
-        &self,
-    ) -> Result<(), SyncTransportEnvelopeIntegrityError> {
+    pub fn validate_payload_digest(&self) -> Result<(), SyncTransportEnvelopeIntegrityError> {
         if self.digest_algorithm != "sha256" {
             return Err(SyncTransportEnvelopeIntegrityError::UnsupportedDigestAlgorithm);
         }
@@ -937,7 +965,6 @@ impl SyncTransportEnvelope {
     pub fn canonical_payload_bytes(&self) -> &[u8] {
         &self.canonical_payload_bytes
     }
-
 }
 
 /// A synchronization request bound to the verified user and organization.
@@ -1113,9 +1140,7 @@ pub trait IdempotentSyncApplyPort<T: ApplicationTransaction, Payload> {
 #[cfg(test)]
 mod authorized_sync_apply_tests {
     use super::*;
-    use crate::{
-        ApplicationContext, ApplicationUnitOfWork, OrganizationId, RequestId, UserId,
-    };
+    use crate::{ApplicationContext, ApplicationUnitOfWork, OrganizationId, RequestId, UserId};
     use std::sync::{Arc, Mutex};
 
     struct Tx(Arc<Mutex<Vec<&'static str>>>);
@@ -1145,8 +1170,14 @@ mod authorized_sync_apply_tests {
             transaction: &mut Tx,
             request: &crate::security::AuthorizationRequest,
         ) -> Result<crate::security::AuthorizationDecision, Self::Error> {
-            assert_eq!(request.permission(), crate::security::ApplicationPermission::Synchronize);
-            assert_eq!(request.target().kind(), crate::security::ProtectedResourceKind::SyncOperation);
+            assert_eq!(
+                request.permission(),
+                crate::security::ApplicationPermission::Synchronize
+            );
+            assert_eq!(
+                request.target().kind(),
+                crate::security::ProtectedResourceKind::SyncOperation
+            );
             transaction.0.lock().unwrap().push("authorize");
             Ok(crate::security::AuthorizationDecision::Allowed)
         }
@@ -1196,8 +1227,13 @@ mod authorized_sync_apply_tests {
         );
         let digest = SyncPayloadDigest::sha256(b"payload");
         let metadata = SyncPayloadMetadata::from_canonical_bytes(
-            "measurement", 1, "sha256", "measurement-utf8-v1", b"payload",
-        ).unwrap();
+            "measurement",
+            1,
+            "sha256",
+            "measurement-utf8-v1",
+            b"payload",
+        )
+        .unwrap();
         let operation = SyncOperation::new_versioned(
             SyncOperationId::parse("sync-denied-operation").unwrap(),
             LocalStorageScope::from_context(&context),
@@ -1207,9 +1243,8 @@ mod authorized_sync_apply_tests {
         let request = SyncApplyRequest::new(context, operation, digest).unwrap();
         let events = Arc::new(Mutex::new(Vec::new()));
 
-        let result = apply_sync_once_authorized(
-            &Unit(Arc::clone(&events)), &DenyAuth, &Apply, request,
-        );
+        let result =
+            apply_sync_once_authorized(&Unit(Arc::clone(&events)), &DenyAuth, &Apply, request);
 
         assert!(matches!(
             result,
@@ -1256,8 +1291,13 @@ mod authorized_sync_apply_tests {
         );
         let digest = SyncPayloadDigest::sha256(b"payload");
         let metadata = SyncPayloadMetadata::from_canonical_bytes(
-            "measurement", 1, "sha256", "measurement-utf8-v1", b"payload",
-        ).unwrap();
+            "measurement",
+            1,
+            "sha256",
+            "measurement-utf8-v1",
+            b"payload",
+        )
+        .unwrap();
         let operation = SyncOperation::new_versioned(
             SyncOperationId::parse("sync-invalid-operation").unwrap(),
             LocalStorageScope::from_context(&context),
@@ -1268,7 +1308,10 @@ mod authorized_sync_apply_tests {
         let events = Arc::new(Mutex::new(Vec::new()));
 
         let result = apply_sync_once_authorized(
-            &Unit(Arc::clone(&events)), &Auth, &InvalidReceiptApply, request,
+            &Unit(Arc::clone(&events)),
+            &Auth,
+            &InvalidReceiptApply,
+            request,
         );
 
         assert!(matches!(
@@ -1306,8 +1349,13 @@ mod authorized_sync_apply_tests {
         );
         let digest = SyncPayloadDigest::sha256(b"payload");
         let metadata = SyncPayloadMetadata::from_canonical_bytes(
-            "measurement", 1, "sha256", "measurement-utf8-v1", b"payload",
-        ).unwrap();
+            "measurement",
+            1,
+            "sha256",
+            "measurement-utf8-v1",
+            b"payload",
+        )
+        .unwrap();
         let operation = SyncOperation::new_versioned(
             SyncOperationId::parse("sync-mismatch-operation").unwrap(),
             LocalStorageScope::from_context(&context),
@@ -1318,12 +1366,18 @@ mod authorized_sync_apply_tests {
         let events = Arc::new(Mutex::new(Vec::new()));
 
         let result = apply_sync_once_authorized(
-            &Unit(Arc::clone(&events)), &Auth, &PayloadMismatchApply, request,
+            &Unit(Arc::clone(&events)),
+            &Auth,
+            &PayloadMismatchApply,
+            request,
         );
 
         assert_eq!(result, Ok(SyncApplyOutcome::PayloadMismatch));
         assert!(result.unwrap().receipt().is_none());
-        assert_eq!(*events.lock().unwrap(), vec!["begin", "authorize", "apply", "commit"]);
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec!["begin", "authorize", "apply", "commit"]
+        );
     }
 
     #[test]
@@ -1335,8 +1389,13 @@ mod authorized_sync_apply_tests {
         );
         let digest = SyncPayloadDigest::sha256(b"payload");
         let metadata = SyncPayloadMetadata::from_canonical_bytes(
-            "measurement", 1, "sha256", "measurement-utf8-v1", b"payload",
-        ).unwrap();
+            "measurement",
+            1,
+            "sha256",
+            "measurement-utf8-v1",
+            b"payload",
+        )
+        .unwrap();
         let operation = SyncOperation::new_versioned(
             SyncOperationId::parse("sync-auth-operation").unwrap(),
             LocalStorageScope::from_context(&context),
@@ -1349,7 +1408,10 @@ mod authorized_sync_apply_tests {
         let result = apply_sync_once_authorized(&Unit(Arc::clone(&events)), &Auth, &Apply, request);
 
         assert!(matches!(result, Ok(SyncApplyOutcome::Applied(_))));
-        assert_eq!(*events.lock().unwrap(), vec!["begin", "authorize", "apply", "commit"]);
+        assert_eq!(
+            *events.lock().unwrap(),
+            vec!["begin", "authorize", "apply", "commit"]
+        );
     }
 }
 
@@ -1364,11 +1426,13 @@ pub enum AuthorizedSyncApplyOperationError<ApplyError> {
 #[derive(Debug, Eq, PartialEq)]
 pub enum AuthorizedSyncApplyError<TransactionError, AuthorizationError, ApplyError> {
     InvalidAuthorizationTarget(crate::security::AuthorizationTargetError),
-    Execution(crate::security::ProtectedExecutionError<
-        TransactionError,
-        AuthorizationError,
-        AuthorizedSyncApplyOperationError<ApplyError>,
-    >),
+    Execution(
+        crate::security::ProtectedExecutionError<
+            TransactionError,
+            AuthorizationError,
+            AuthorizedSyncApplyOperationError<ApplyError>,
+        >,
+    ),
 }
 
 /// Runs one idempotent sync apply only after explicit Synchronize authorization.
@@ -1383,10 +1447,7 @@ pub fn apply_sync_once_authorized<U, A, P, Payload>(
     authorization: &A,
     apply_port: &P,
     request: SyncApplyRequest<Payload>,
-) -> Result<
-    SyncApplyOutcome,
-    AuthorizedSyncApplyError<U::Error, A::Error, P::Error>,
->
+) -> Result<SyncApplyOutcome, AuthorizedSyncApplyError<U::Error, A::Error, P::Error>>
 where
     U: crate::ApplicationUnitOfWork,
     A: crate::security::AuthorizationPort<U::Transaction>,
@@ -1570,10 +1631,8 @@ pub fn decide_next_sync_delivery<Payload>(
         return Ok(SyncDeliveryDecision::Idle);
     };
 
-    let retry_deadline = head.next_retry_at_with_minimum_delay(
-        retry_policy,
-        server_minimum_delay_seconds,
-    )?;
+    let retry_deadline =
+        head.next_retry_at_with_minimum_delay(retry_policy, server_minimum_delay_seconds)?;
     let next_eligible_at = match (retry_deadline, head.delivery_lease_expires_at()) {
         (Some(retry), Some(lease)) => Some(retry.max(lease)),
         (Some(retry), None) => Some(retry),
@@ -1582,10 +1641,12 @@ pub fn decide_next_sync_delivery<Payload>(
     };
 
     match next_eligible_at {
-        None => Ok(SyncDeliveryDecision::Dispatch(head.operation().id().clone())),
-        Some(deadline) if deadline <= now => {
-            Ok(SyncDeliveryDecision::Dispatch(head.operation().id().clone()))
-        }
+        None => Ok(SyncDeliveryDecision::Dispatch(
+            head.operation().id().clone(),
+        )),
+        Some(deadline) if deadline <= now => Ok(SyncDeliveryDecision::Dispatch(
+            head.operation().id().clone(),
+        )),
         Some(deadline) => Ok(SyncDeliveryDecision::WaitUntil(deadline)),
     }
 }
@@ -1782,10 +1843,9 @@ mod tests {
         assert_eq!(
             digest.as_bytes(),
             &[
-                0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea,
-                0x41, 0x41, 0x40, 0xde, 0x5d, 0xae, 0x22, 0x23,
-                0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c,
-                0xb4, 0x10, 0xff, 0x61, 0xf2, 0x00, 0x15, 0xad,
+                0xba, 0x78, 0x16, 0xbf, 0x8f, 0x01, 0xcf, 0xea, 0x41, 0x41, 0x40, 0xde, 0x5d, 0xae,
+                0x22, 0x23, 0xb0, 0x03, 0x61, 0xa3, 0x96, 0x17, 0x7a, 0x9c, 0xb4, 0x10, 0xff, 0x61,
+                0xf2, 0x00, 0x15, 0xad,
             ]
         );
 
@@ -1819,10 +1879,16 @@ mod tests {
             &SyncPayloadDigest::sha256(b"abc")
         );
         assert_eq!(
-            operation.payload_metadata().unwrap().canonical_payload_bytes(),
+            operation
+                .payload_metadata()
+                .unwrap()
+                .canonical_payload_bytes(),
             Some(b"abc".as_slice())
         );
-        assert!(operation.payload_metadata().unwrap().canonical_bytes_verified());
+        assert!(operation
+            .payload_metadata()
+            .unwrap()
+            .canonical_bytes_verified());
     }
 
     #[test]
@@ -1842,14 +1908,8 @@ mod tests {
     #[test]
     fn versioned_sync_operation_pins_payload_schema_and_digest_metadata() {
         let digest = SyncPayloadDigest::new([7; 32]);
-        let metadata = SyncPayloadMetadata::new(
-            "measurement",
-            3,
-            "sha256",
-            "json-c14n-v1",
-            digest,
-        )
-        .unwrap();
+        let metadata =
+            SyncPayloadMetadata::new("measurement", 3, "sha256", "json-c14n-v1", digest).unwrap();
         let operation = SyncOperation::new_versioned(
             SyncOperationId::parse("versioned-op-1").unwrap(),
             scope(),
@@ -1859,26 +1919,53 @@ mod tests {
 
         assert_eq!(operation.payload_metadata(), Some(&metadata));
         assert_eq!(operation.payload_metadata().unwrap().schema_version(), 3);
-        assert_eq!(operation.payload_metadata().unwrap().payload_kind(), "measurement");
+        assert_eq!(
+            operation.payload_metadata().unwrap().payload_kind(),
+            "measurement"
+        );
         assert_eq!(operation.payload_metadata().unwrap().digest(), &digest);
     }
 
     #[test]
     fn versioned_sync_operation_rejects_missing_or_invalid_schema_metadata() {
         assert_eq!(
-            SyncPayloadMetadata::new("", 1, "sha256", "json-c14n-v1", SyncPayloadDigest::new([1; 32])),
+            SyncPayloadMetadata::new(
+                "",
+                1,
+                "sha256",
+                "json-c14n-v1",
+                SyncPayloadDigest::new([1; 32])
+            ),
             Err(SyncPayloadMetadataError::InvalidPayloadKind)
         );
         assert_eq!(
-            SyncPayloadMetadata::new("measurement", 0, "sha256", "json-c14n-v1", SyncPayloadDigest::new([1; 32])),
+            SyncPayloadMetadata::new(
+                "measurement",
+                0,
+                "sha256",
+                "json-c14n-v1",
+                SyncPayloadDigest::new([1; 32])
+            ),
             Err(SyncPayloadMetadataError::InvalidSchemaVersion)
         );
         assert_eq!(
-            SyncPayloadMetadata::new("measurement", 1, "", "json-c14n-v1", SyncPayloadDigest::new([1; 32])),
+            SyncPayloadMetadata::new(
+                "measurement",
+                1,
+                "",
+                "json-c14n-v1",
+                SyncPayloadDigest::new([1; 32])
+            ),
             Err(SyncPayloadMetadataError::InvalidDigestAlgorithm)
         );
         assert_eq!(
-            SyncPayloadMetadata::new("measurement", 1, "sha256", " ", SyncPayloadDigest::new([1; 32])),
+            SyncPayloadMetadata::new(
+                "measurement",
+                1,
+                "sha256",
+                " ",
+                SyncPayloadDigest::new([1; 32])
+            ),
             Err(SyncPayloadMetadataError::InvalidCanonicalization)
         );
     }
@@ -2259,8 +2346,6 @@ mod idempotent_apply_contract_tests {
     }
 }
 
-
-
 #[cfg(test)]
 mod sync_transport_envelope_tests {
     use super::*;
@@ -2302,7 +2387,8 @@ mod sync_transport_envelope_tests {
             SyncProtocolVersion::CURRENT,
             1,
             Some(17),
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(envelope.protocol_version(), SyncProtocolVersion::CURRENT);
         assert_eq!(envelope.organization_id().as_str(), "transport-org");
@@ -2313,7 +2399,10 @@ mod sync_transport_envelope_tests {
         assert_eq!(envelope.canonicalization(), "measurement-utf8-v1");
         assert_eq!(envelope.validate_payload_digest(), Ok(()));
         assert_eq!(envelope.expected_revision(), Some(17));
-        assert_eq!(envelope.payload_digest(), &SyncPayloadDigest::sha256(b"measurement:temperature=22.5"));
+        assert_eq!(
+            envelope.payload_digest(),
+            &SyncPayloadDigest::sha256(b"measurement:temperature=22.5")
+        );
         assert_eq!(
             envelope.canonical_payload_bytes(),
             b"measurement:temperature=22.5",
@@ -2332,7 +2421,8 @@ mod sync_transport_envelope_tests {
             SyncProtocolVersion::CURRENT,
             1,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         let capabilities = SyncCapabilityDocument::new(
             1,
             vec![1],
@@ -2343,9 +2433,13 @@ mod sync_transport_envelope_tests {
             128,
             vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
             vec!["per-item-results".into()],
-        ).unwrap();
+        )
+        .unwrap();
 
-        assert_eq!(envelope.validate_against_capabilities(&capabilities), Ok(()));
+        assert_eq!(
+            envelope.validate_against_capabilities(&capabilities),
+            Ok(())
+        );
     }
 
     #[test]
@@ -2359,7 +2453,8 @@ mod sync_transport_envelope_tests {
             SyncProtocolVersion::CURRENT,
             1,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         let capabilities = SyncCapabilityDocument::new(
             1,
             vec![1],
@@ -2370,7 +2465,8 @@ mod sync_transport_envelope_tests {
             128,
             vec![SyncDigestCapability::new("sha256", "other-canonicalization").unwrap()],
             vec!["per-item-results".into()],
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(
             envelope.validate_against_capabilities(&capabilities),
@@ -2389,24 +2485,39 @@ mod sync_transport_envelope_tests {
             SyncProtocolVersion::CURRENT,
             1,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         let schema = || SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap();
         let features = || vec!["per-item-results".into()];
         let wrong_digest = SyncCapabilityDocument::new(
-            1, vec![1], vec![schema()], false, 1, 1024, 128,
+            1,
+            vec![1],
+            vec![schema()],
+            false,
+            1,
+            1024,
+            128,
             vec![SyncDigestCapability::new("sha256", "other-canonicalization").unwrap()],
             features(),
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(
             envelope.validate_against_capabilities(&wrong_digest),
             Err(SyncTransportEnvelopeCapabilityError::UnsupportedDigestCanonicalization)
         );
 
         let too_small = SyncCapabilityDocument::new(
-            1, vec![1], vec![schema()], false, 1, 1024, 1,
+            1,
+            vec![1],
+            vec![schema()],
+            false,
+            1,
+            1024,
+            1,
             vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
             features(),
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(
             envelope.validate_against_capabilities(&too_small),
             Err(SyncTransportEnvelopeCapabilityError::PayloadTooLarge)
@@ -2429,13 +2540,15 @@ mod sync_transport_envelope_tests {
             128,
             vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
             vec!["per-item-results".into()],
-        ).unwrap();
+        )
+        .unwrap();
         let mut envelope = SyncTransportEnvelope::from_apply_request(
             apply_request(),
             SyncProtocolVersion::CURRENT,
             1,
             None,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(envelope.validate_for_dispatch(&capabilities), Ok(()));
 
@@ -2455,7 +2568,8 @@ mod sync_transport_envelope_tests {
             SyncProtocolVersion::CURRENT,
             1,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         envelope.canonical_payload_bytes[0] ^= 1;
 
         assert_eq!(
@@ -2522,14 +2636,9 @@ mod sync_transport_envelope_tests {
     fn transport_envelope_rejects_metadata_without_verified_canonical_bytes() {
         let context = context();
         let digest = SyncPayloadDigest::sha256(b"measurement:temperature=22.5");
-        let metadata = SyncPayloadMetadata::new(
-            "measurement",
-            1,
-            "sha256",
-            "measurement-utf8-v1",
-            digest,
-        )
-        .unwrap();
+        let metadata =
+            SyncPayloadMetadata::new("measurement", 1, "sha256", "measurement-utf8-v1", digest)
+                .unwrap();
         let operation = SyncOperation::new_versioned(
             SyncOperationId::parse("unverified-canonical-op").unwrap(),
             LocalStorageScope::from_context(&context),
@@ -2557,12 +2666,8 @@ mod sync_transport_envelope_tests {
             LocalStorageScope::from_context(&context),
             "legacy-payload",
         );
-        let request = SyncApplyRequest::new(
-            context,
-            operation,
-            SyncPayloadDigest::new([4; 32]),
-        )
-        .unwrap();
+        let request =
+            SyncApplyRequest::new(context, operation, SyncPayloadDigest::new([4; 32])).unwrap();
 
         assert_eq!(
             SyncTransportEnvelope::from_apply_request(
@@ -2633,7 +2738,10 @@ mod conflict_resolution_contract_tests {
             SyncConflictResolution::retry_with_replacement(&conflicted, replacement).unwrap();
 
         assert_eq!(resolution.conflicted_operation_id(), conflicted.id());
-        assert_eq!(resolution.replacement().unwrap().id().as_str(), "replacement-1");
+        assert_eq!(
+            resolution.replacement().unwrap().id().as_str(),
+            "replacement-1"
+        );
         assert_eq!(resolution.replacement().unwrap().payload(), &"merged-value");
     }
 
@@ -2669,7 +2777,6 @@ mod conflict_resolution_contract_tests {
         assert!(resolution.discards_local_change());
     }
 }
-
 
 /// Stable conflict codes returned by the synchronization server.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -2736,10 +2843,7 @@ pub struct SyncServerUnauthorized {
 }
 
 impl SyncServerUnauthorized {
-    pub fn new(
-        code: SyncServerAuthorizationCode,
-        reauthentication_required: bool,
-    ) -> Self {
+    pub fn new(code: SyncServerAuthorizationCode, reauthentication_required: bool) -> Self {
         Self {
             code,
             reauthentication_required,
@@ -2902,9 +3006,7 @@ impl SyncServerResponse {
             return Err(SyncServerResponseIntegrityError::InvalidServerRevision);
         }
         if receipt.acknowledged_at() < 0 {
-            return Err(
-                SyncServerResponseIntegrityError::InvalidAcknowledgementTimestamp,
-            );
+            return Err(SyncServerResponseIntegrityError::InvalidAcknowledgementTimestamp);
         }
 
         Ok(receipt)
@@ -3041,24 +3143,18 @@ mod sync_server_response_tests {
             None,
         ));
         assert!(response
-            .validate_conflict_for(
-                &SyncOperationId::parse("response-operation").unwrap()
-            )
+            .validate_conflict_for(&SyncOperationId::parse("response-operation").unwrap())
             .is_ok());
         assert_eq!(
             SyncServerResponse::Unauthorized(SyncServerUnauthorized::new(
                 SyncServerAuthorizationCode::SessionExpired,
                 true,
             ))
-            .validate_conflict_for(
-                &SyncOperationId::parse("response-operation").unwrap()
-            ),
+            .validate_conflict_for(&SyncOperationId::parse("response-operation").unwrap()),
             Err(SyncServerResponseIntegrityError::NotConflictResponse)
         );
         assert_eq!(
-            response.validate_conflict_for(
-                &SyncOperationId::parse("different-operation").unwrap()
-            ),
+            response.validate_conflict_for(&SyncOperationId::parse("different-operation").unwrap()),
             Err(SyncServerResponseIntegrityError::OperationIdMismatch)
         );
     }
@@ -3066,11 +3162,7 @@ mod sync_server_response_tests {
     #[test]
     fn retryable_failure_rejects_negative_retry_after_values() {
         assert_eq!(
-            SyncServerRetryableFailure::new(
-                SyncServerTransientCode::RateLimited,
-                Some(-1),
-                None,
-            ),
+            SyncServerRetryableFailure::new(SyncServerTransientCode::RateLimited, Some(-1), None,),
             Err(SyncServerRetryableFailureError::NegativeRetryDelay)
         );
         let valid = SyncServerRetryableFailure::new(
@@ -3091,7 +3183,10 @@ mod sync_server_response_tests {
             Some(20),
             Some("conflict-abc".into()),
         );
-        assert_eq!(conflict.code(), SyncServerConflictCode::ConcurrentModification);
+        assert_eq!(
+            conflict.code(),
+            SyncServerConflictCode::ConcurrentModification
+        );
         assert_eq!(conflict.current_revision(), Some(20));
         assert_eq!(conflict.conflict_reference(), Some("conflict-abc"));
 
@@ -3106,7 +3201,6 @@ mod sync_server_response_tests {
         assert_eq!(rejected.field(), Some("payload_schema_version"));
     }
 }
-
 
 #[cfg(test)]
 mod delivery_scheduler_tests {
@@ -3240,13 +3334,13 @@ mod delivery_scheduler_tests {
             SyncOperationId::parse("lease-expiry-op").unwrap(),
             SyncDeliveryOwnerToken::parse("opaque-token").unwrap(),
             150,
-        ).unwrap();
+        )
+        .unwrap();
         assert!(lease.is_live_at(149));
         assert!(!lease.is_live_at(150));
         assert!(!lease.is_live_at(151));
         assert!(!lease.is_live_at(-1));
     }
-
 
     #[test]
     fn scheduler_waits_until_a_live_delivery_lease_expires() {
@@ -3314,7 +3408,6 @@ mod delivery_scheduler_tests {
         );
     }
 
-
     #[test]
     fn scheduler_keeps_retry_backoff_when_it_outlasts_the_delivery_lease() {
         let operation = SyncOperation::new(
@@ -3332,7 +3425,6 @@ mod delivery_scheduler_tests {
         );
     }
 
-
     #[test]
     fn delivery_lease_can_be_created_from_a_positive_bounded_duration() {
         let lease = SyncDeliveryLease::from_duration(
@@ -3340,7 +3432,8 @@ mod delivery_scheduler_tests {
             SyncDeliveryOwnerToken::parse("runtime-generated-random-token").unwrap(),
             100,
             30,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(lease.expires_at(), 130);
         assert!(lease.is_live_at(129));
@@ -3388,7 +3481,6 @@ mod delivery_scheduler_tests {
         );
     }
 
-
     #[test]
     fn ambiguous_claim_recovery_waits_for_a_persisted_live_lease() {
         let refreshed = SyncQueueEntry::new_with_delivery_lease(
@@ -3400,7 +3492,8 @@ mod delivery_scheduler_tests {
             1,
             Some(100),
             Some(160),
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(
             decide_ambiguous_sync_claim_recovery(
@@ -3441,7 +3534,8 @@ mod delivery_scheduler_tests {
             1,
             Some(100),
             Some(110),
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(
             decide_ambiguous_sync_claim_recovery(
@@ -3477,14 +3571,16 @@ mod delivery_scheduler_tests {
         let expected_id = SyncOperationId::parse("ambiguous-claim").unwrap();
 
         assert_eq!(
-            decide_ambiguous_sync_claim_recovery::<&str>(
-                &scope(), &expected_id, 0, None, 120,
-            ),
+            decide_ambiguous_sync_claim_recovery::<&str>(&scope(), &expected_id, 0, None, 120,),
             Ok(SyncClaimRecoveryDecision::Pause)
         );
         assert_eq!(
             decide_ambiguous_sync_claim_recovery(
-                &scope(), &expected_id, 0, Some(&replacement), 120,
+                &scope(),
+                &expected_id,
+                0,
+                Some(&replacement),
+                120,
             ),
             Ok(SyncClaimRecoveryDecision::Pause)
         );
@@ -3496,19 +3592,14 @@ mod delivery_scheduler_tests {
         let expected_id = SyncOperationId::parse("ambiguous-claim").unwrap();
 
         assert_eq!(
-            decide_ambiguous_sync_claim_recovery(
-                &scope(), &expected_id, 0, Some(&foreign), 120,
-            ),
+            decide_ambiguous_sync_claim_recovery(&scope(), &expected_id, 0, Some(&foreign), 120,),
             Err(SyncQueueEntryError::ScopeMismatch)
         );
         assert_eq!(
-            decide_ambiguous_sync_claim_recovery::<&str>(
-                &scope(), &expected_id, 0, None, -1,
-            ),
+            decide_ambiguous_sync_claim_recovery::<&str>(&scope(), &expected_id, 0, None, -1,),
             Err(SyncQueueEntryError::InvalidCurrentTimestamp)
         );
     }
-
 
     #[test]
     fn ambiguous_acknowledgement_recovery_treats_acknowledged_phase_as_complete() {
@@ -3523,9 +3614,7 @@ mod delivery_scheduler_tests {
     #[test]
     fn ambiguous_acknowledgement_recovery_requeues_pending_operation_for_same_identity() {
         assert_eq!(
-            decide_ambiguous_sync_acknowledgement_recovery(Some(
-                SyncOperationPhaseKind::Pending,
-            )),
+            decide_ambiguous_sync_acknowledgement_recovery(Some(SyncOperationPhaseKind::Pending,)),
             SyncAcknowledgementRecoveryDecision::ReevaluateQueue
         );
     }
@@ -3545,5 +3634,4 @@ mod delivery_scheduler_tests {
             SyncAcknowledgementRecoveryDecision::Pause
         );
     }
-
 }
