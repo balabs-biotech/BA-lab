@@ -8,7 +8,7 @@ use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
-    SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
+    SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncQueueEntry,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -675,6 +675,52 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         Ok(operations)
     }
 
+    fn pending_entries(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncQueueEntry<String>>, Self::Error> {
+        ensure_sync_scope(transaction, scope)?;
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let mut statement = transaction.connection.prepare(
+            "
+            SELECT operation_id, payload, attempt_count, last_attempt_at
+            FROM sync_outbox
+            WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
+            ORDER BY sequence ASC
+            LIMIT ?3
+            ",
+        )?;
+        let rows = statement.query_map(
+            params![transaction.user_id, transaction.organization_id, limit],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, Option<i64>>(3)?,
+                ))
+            },
+        )?;
+
+        let mut entries = Vec::new();
+        for row in rows {
+            let (id, payload, attempts, last_attempt_at) = row?;
+            let operation = SyncOperation::new(
+                SyncOperationId::parse(id)
+                    .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
+                scope.clone(),
+                payload,
+            );
+            let attempt_count = u32::try_from(attempts)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            let entry = SyncQueueEntry::new(operation, attempt_count, last_attempt_at)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+            entries.push(entry);
+        }
+        Ok(entries)
+    }
     fn record_attempt(
         &self,
         transaction: &mut SqliteTransaction,
@@ -1696,6 +1742,42 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    #[test]
+    fn pending_entries_restore_retry_metadata_after_reopening_the_store() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("sync-recovery-user", "sync-recovery-org");
+        let operation_id = SyncOperationId::parse("recoverable-op").unwrap();
+        let mut write = store.begin_local(&partition).unwrap();
+        store
+            .enqueue(
+                &mut write,
+                &partition,
+                sync_operation("recoverable-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        store
+            .record_attempt(&mut write, &partition, &operation_id, 1_000)
+            .unwrap();
+        store
+            .record_attempt(&mut write, &partition, &operation_id, 1_030)
+            .unwrap();
+        write.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let entries = reopened.pending_entries(&mut read, &partition, 10).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].operation().id().as_str(), "recoverable-op");
+        assert_eq!(entries[0].operation().payload(), "payload");
+        assert_eq!(entries[0].attempt_count(), 2);
+        assert_eq!(entries[0].last_attempt_at(), Some(1_030));
+        read.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
     #[test]
     fn sync_attempt_rejects_negative_unix_timestamp_as_invalid_input() {
         let path = database_path();
