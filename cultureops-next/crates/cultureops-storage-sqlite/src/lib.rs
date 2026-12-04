@@ -2279,7 +2279,7 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("resolve-user", "resolve-org");
         let original = sync_operation("conflicted-original", partition.clone(), "old");
-        let replacement = sync_operation("replacement-new-id", partition.clone(), "merged");
+        let replacement = versioned_sync_operation("replacement-new-id", partition.clone(), "merged", 0x33);
         let mut write = store.begin_local(&partition).unwrap();
         store.enqueue(&mut write, &partition, original.clone()).unwrap();
         store.mark_conflict(
@@ -2305,6 +2305,10 @@ mod tests {
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].id().as_str(), "replacement-new-id");
         assert_eq!(pending[0].payload(), "merged");
+        assert_eq!(
+            pending[0].payload_metadata().unwrap().digest().as_bytes(),
+            &[0x33; 32]
+        );
         let resolution_count: i64 = read.connection.query_row(
             "SELECT COUNT(*) FROM sync_conflict_resolutions
              WHERE user_id = ?1 AND organization_id = ?2
@@ -2368,7 +2372,7 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("replay-user", "replay-org");
         let original = sync_operation("replay-original", partition.clone(), "old");
-        let replacement = sync_operation("replay-replacement", partition.clone(), "new");
+        let replacement = versioned_sync_operation("replay-replacement", partition.clone(), "new", 0x44);
         let mut transaction = store.begin_local(&partition).unwrap();
         store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
         store.mark_conflict(
@@ -2394,6 +2398,20 @@ mod tests {
                 .unwrap(),
             SyncConflictResolutionOutcome::AlreadyResolved
         );
+        let changed_metadata = versioned_sync_operation(
+            "replay-replacement",
+            partition.clone(),
+            "new",
+            0x55,
+        );
+        let changed_replay = SyncConflictResolution::retry_with_replacement(
+            &original,
+            changed_metadata,
+        ).unwrap();
+        assert!(matches!(
+            store.resolve_conflict(&mut transaction, &partition, changed_replay, 321),
+            Err(SqliteStorageError::SyncConflictAlreadyResolved)
+        ));
         assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
         transaction.commit().unwrap();
 
