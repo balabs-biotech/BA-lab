@@ -465,7 +465,7 @@ pub struct SyncPayloadMetadata {
     digest_algorithm: String,
     canonicalization: String,
     digest: SyncPayloadDigest,
-    canonical_bytes_verified: bool,
+    canonical_payload_bytes: Option<Vec<u8>>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -500,7 +500,7 @@ impl SyncPayloadMetadata {
             canonicalization,
             SyncPayloadDigest::sha256(canonical_payload_bytes),
         )?;
-        metadata.canonical_bytes_verified = true;
+        metadata.canonical_payload_bytes = Some(canonical_payload_bytes.to_vec());
         Ok(metadata)
     }
 
@@ -518,11 +518,13 @@ impl SyncPayloadMetadata {
         if schema_version == 0 { return Err(SyncPayloadMetadataError::InvalidSchemaVersion); }
         if digest_algorithm.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidDigestAlgorithm); }
         if canonicalization.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidCanonicalization); }
-        Ok(Self { payload_kind, schema_version, digest_algorithm, canonicalization, digest, canonical_bytes_verified: false })
+        Ok(Self { payload_kind, schema_version, digest_algorithm, canonicalization, digest, canonical_payload_bytes: None })
     }
     /// True only when this metadata was built by hashing canonical bytes in this process.
     /// Rehydrating a stored digest without the original canonical bytes is not verification.
-    pub fn canonical_bytes_verified(&self) -> bool { self.canonical_bytes_verified }
+    pub fn canonical_bytes_verified(&self) -> bool { self.canonical_payload_bytes.is_some() }
+    /// Returns the exact canonical bytes hashed when this metadata was created.
+    pub fn canonical_payload_bytes(&self) -> Option<&[u8]> { self.canonical_payload_bytes.as_deref() }
     pub fn payload_kind(&self) -> &str { &self.payload_kind }
     pub fn schema_version(&self) -> u16 { self.schema_version }
     pub fn digest_algorithm(&self) -> &str { &self.digest_algorithm }
