@@ -2932,6 +2932,20 @@ mod tests {
         let initial = SqliteLocalStore::open(&path).unwrap();
         drop(initial);
 
+        // Rewind only the test fixture to v6 so all workers race to apply v7.
+        let fixture = rusqlite::Connection::open(&path).unwrap();
+        fixture
+            .execute_batch(
+                "
+                ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
+                UPDATE local_storage_metadata SET value = '6'
+                    WHERE key = 'schema_version';
+                ",
+            )
+            .unwrap();
+        fixture.pragma_update(None, "user_version", 6).unwrap();
+        drop(fixture);
+
         let workers = 8;
         let barrier = std::sync::Arc::new(std::sync::Barrier::new(workers));
         let mut handles = Vec::with_capacity(workers);
