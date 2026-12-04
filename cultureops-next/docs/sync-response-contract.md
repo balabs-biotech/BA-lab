@@ -77,7 +77,7 @@ The server hint is a lower bound, not a replacement for client backoff. The clie
 7. A response whose operation ID or digest does not match the request is a protocol-integrity failure. It must not acknowledge the operation.
 8. Client clocks do not define server acknowledgement time or authoritative revisions.
 9. Before dispatching an operation over the network, the SQLite client must acquire a scope-bound delivery lease and durably update its attempt counter and timestamp in the same local transaction. The transaction must be committed before network dispatch. A process crash after this commit but before dispatch may conservatively consume an attempt; it must never reset the counter or timestamp on restart.
-10. On startup, the worker reconstructs retry eligibility from the persisted attempt count, timestamp and lease expiry. It may reclaim an expired lease, but must not infer a fresh operation from a timeout, process restart, or missing response.
+10. `pending_entries` returns the persisted lease expiry (never the owner token) alongside attempt metadata. The scheduler waits until the later of the retry deadline and lease expiry; after expiry it may attempt to claim the same FIFO head. On startup, the worker reconstructs this decision from durable state, and must not infer a fresh operation from a timeout, process restart, or missing response.
 11. Every retry or replay of an uncertain outcome preserves the original operation ID, scope, payload schema version, canonical payload bytes and digest. A new ID is permitted only for an explicit conflict resolution that creates a replacement operation.
 12. If attempt metadata cannot be advanced safely (including counter overflow or timestamp regression), the worker pauses that operation and surfaces a diagnostic; it must not wrap, reset metadata, acknowledge, or silently discard the operation.
 
@@ -316,7 +316,9 @@ current in-memory scheduling decision.
 
 The core now defines `SyncDeliveryOwnerToken` and
 `SyncDeliveryLease`, and extends `OfflineSyncQueuePort` with
-`claim_delivery`, `acknowledge_claimed` and `mark_conflict_claimed`.
+`claim_delivery`, `acknowledge_claimed` and `mark_conflict_claimed`. Its
+`SyncQueueEntry` recovery snapshot also carries an optional lease expiry
+without exposing the owner token.
 The token is opaque and redacted in Debug output. The core validates that it
 is non-empty but does not generate it; each runtime must supply a fresh,
 unpredictable token for each claim attempt.
@@ -331,9 +333,10 @@ transaction. The caller must commit that transaction before starting network
 I/O.
 
 Lease duration must be positive and bounded by runtime policy; the current
-adapter does not renew leases. The runtime must keep its request deadline
-shorter than the lease or treat a late response as unknown and replay under a
-newly acquired lease. Claimed outcomes require the matching token and a
+adapter does not renew leases. The scheduler waits until the later of the retry deadline and persisted
+lease expiry, so it does not poll or dispatch while another worker's lease is
+still live. The runtime must keep its request deadline shorter than the lease
+or treat a late response as unknown and replay under a newly acquired lease. Claimed outcomes require the matching token and a
 still-live database lease, and clear the lease in the same update as the
 terminal state. The legacy `acknowledge`, `mark_conflict` and `record_attempt` methods are
 restricted to rows without a claim, so they cannot bypass an active or
