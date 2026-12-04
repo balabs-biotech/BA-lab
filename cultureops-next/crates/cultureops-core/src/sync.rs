@@ -2293,6 +2293,17 @@ mod delivery_scheduler_tests {
     }
 
     #[test]
+    fn scheduler_rejects_entries_from_a_different_user_or_organization_scope() {
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+        let entries = [entry_in_scope("foreign", other_scope(), 0, None)];
+
+        assert_eq!(
+            decide_next_sync_delivery(&scope(), &entries, 100, &policy, None),
+            Err(SyncQueueEntryError::ScopeMismatch)
+        );
+    }
+
+    #[test]
     fn scheduler_waits_for_the_oldest_pending_entry_instead_of_skipping_a_later_due_entry() {
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
         let entries = [entry("oldest", 1, Some(100)), entry("later", 0, None)];
@@ -2309,7 +2320,7 @@ mod delivery_scheduler_tests {
         let entries = [entry("oldest", 1, Some(100)), entry("later", 0, None)];
 
         assert_eq!(
-            decide_next_sync_delivery(&entries, 110, &policy, None),
+            decide_next_sync_delivery(&scope(), &entries, 110, &policy, None),
             Ok(SyncDeliveryDecision::Dispatch(
                 SyncOperationId::parse("oldest").unwrap()
             ))
@@ -2322,7 +2333,7 @@ mod delivery_scheduler_tests {
         let entries = [entry("oldest", 1, Some(100))];
 
         assert_eq!(
-            decide_next_sync_delivery(&entries, 110, &policy, Some(30)),
+            decide_next_sync_delivery(&scope(), &entries, 110, &policy, Some(30)),
             Ok(SyncDeliveryDecision::WaitUntil(130))
         );
     }
