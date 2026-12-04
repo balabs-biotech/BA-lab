@@ -3509,7 +3509,7 @@ mod tests {
 
         let start = std::sync::Arc::new(std::sync::Barrier::new(2));
         let mut workers = Vec::new();
-        for (owner, claimed_at) in [("racing-worker-a", 100), ("racing-worker-b", 101)] {
+        for owner in ["racing-worker-a", "racing-worker-b"] {
             let path = path.clone();
             let partition = partition.clone();
             let operation_id = operation_id.clone();
@@ -3523,7 +3523,7 @@ mod tests {
                     &partition,
                     &operation_id,
                     owner,
-                    claimed_at,
+                    100,
                     60,
                 ).unwrap();
                 transaction.commit().unwrap();
@@ -3542,7 +3542,7 @@ mod tests {
         let pending = verification.pending_entries(&mut inspect, &partition, 10).unwrap();
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].attempt_count(), 1);
-        assert!(matches!(pending[0].delivery_lease_expires_at(), Some(160 | 161)));
+        assert_eq!(pending[0].delivery_lease_expires_at(), Some(160));
         inspect.commit().unwrap();
 
         drop(verification);
