@@ -352,7 +352,7 @@ mod tests {
     #[test]
     fn fails_negotiation_when_no_exact_protocol_version_is_shared() {
         assert_eq!(
-            document().negotiate_protocol(&[]),
+            document().negotiate_protocol(&[99]),
             Err(SyncCapabilityNegotiationError::NoCommonProtocolVersion)
         );
     }
@@ -383,6 +383,44 @@ mod tests {
         assert_eq!(capabilities.max_operation_payload_bytes(), 65_536);
         assert!(capabilities.supports_response_feature("per-item-results"));
         assert!(!capabilities.supports_response_feature("future-feature"));
+    }
+
+    #[test]
+    fn rejects_invalid_payload_schema_and_digest_identifiers() {
+        assert_eq!(
+            SyncPayloadSchemaCapability::new("measurement", vec![0]),
+            Err(SyncCapabilityValidationError::InvalidPayloadSchema)
+        );
+        assert_eq!(
+            SyncPayloadSchemaCapability::new("measurement", vec![1, 1]),
+            Err(SyncCapabilityValidationError::InvalidPayloadSchema)
+        );
+        assert_eq!(
+            SyncPayloadSchemaCapability::new("   ", vec![1]),
+            Err(SyncCapabilityValidationError::InvalidPayloadSchema)
+        );
+        assert_eq!(
+            SyncDigestCapability::new("", "canonical-v1"),
+            Err(SyncCapabilityValidationError::InvalidDigestCapability)
+        );
+    }
+
+    #[test]
+    fn operation_payload_limit_cannot_exceed_complete_batch_limit() {
+        assert_eq!(
+            SyncCapabilityDocument::new(
+                1,
+                vec![1],
+                vec![schema("measurement", &[1])],
+                true,
+                2,
+                1024,
+                2048,
+                vec![digest("sha-256", "canonical-v1")],
+                vec!["per-item-results".into()],
+            ),
+            Err(SyncCapabilityValidationError::InvalidBatchLimits)
+        );
     }
 
     #[test]
