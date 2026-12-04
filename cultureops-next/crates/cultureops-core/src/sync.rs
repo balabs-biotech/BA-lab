@@ -90,13 +90,26 @@ impl<Payload> SyncQueueEntry<Payload> {
         if !metadata_is_consistent {
             return Err(SyncQueueEntryError::InvalidAttemptMetadata);
         }
-        Ok(Self { operation, attempt_count, last_attempt_at })
+        Ok(Self {
+            operation,
+            attempt_count,
+            last_attempt_at,
+        })
     }
 
-    pub fn operation(&self) -> &SyncOperation<Payload> { &self.operation }
-    pub fn attempt_count(&self) -> u32 { self.attempt_count }
-    pub fn last_attempt_at(&self) -> Option<i64> { self.last_attempt_at }
+    pub fn operation(&self) -> &SyncOperation<Payload> {
+        &self.operation
+    }
+
+    pub fn attempt_count(&self) -> u32 {
+        self.attempt_count
+    }
+
+    pub fn last_attempt_at(&self) -> Option<i64> {
+        self.last_attempt_at
+    }
 }
+
 /// Result of inserting an operation into the durable local outbox.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncEnqueueOutcome {
