@@ -74,6 +74,7 @@ pub struct SyncQueueEntry<Payload> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncQueueEntryError {
     InvalidAttemptMetadata,
+    InvalidCurrentTimestamp,
     RetryDeadlineOverflow,
 }
 
@@ -132,6 +133,20 @@ impl<Payload> SyncQueueEntry<Payload> {
             .checked_add(delay)
             .ok_or(SyncQueueEntryError::RetryDeadlineOverflow)?;
         Ok(Some(deadline))
+    }
+
+    /// Reports whether a pending entry may be attempted at the supplied Unix
+    /// timestamp. Fresh entries are immediately due; retried entries become
+    /// due exactly at their computed deadline.
+    pub fn is_due_at(
+        &self,
+        now: i64,
+        policy: &SyncRetryPolicy,
+    ) -> Result<bool, SyncQueueEntryError> {
+        if now < 0 {
+            return Err(SyncQueueEntryError::InvalidCurrentTimestamp);
+        }
+        Ok(self.next_retry_at(policy)?.is_none_or(|deadline| deadline <= now))
     }
 }
 
