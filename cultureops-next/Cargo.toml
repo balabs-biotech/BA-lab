@@ -5,4 +5,4 @@ members = ["crates/cultureops-core", "crates/cultureops-storage-sqlite"]
 [workspace.package]
 edition = "2021"
 license = "MIT"
-rust-version = "1.75"
+rust-version = "1.77"
