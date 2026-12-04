@@ -2419,8 +2419,8 @@ mod tests {
                 )),
             ).unwrap();
 
-        assert_eq!(user_version, 7);
-        assert_eq!(metadata_version, "7");
+        assert_eq!(user_version, 8);
+        assert_eq!(metadata_version, "8");
         assert_eq!(
             preserved,
             (
@@ -3240,7 +3240,7 @@ mod tests {
         let version: i64 = verification
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 7);
+        assert_eq!(version, 8);
         drop(verification);
         let _ = std::fs::remove_file(path);
     }
@@ -3597,6 +3597,61 @@ mod tests {
             .count();
         assert_eq!(claims, 1);
 
+        let _ = std::fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn sqlite_v7_to_v8_migration_adds_claim_columns_and_preserves_outbox_rows() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("v7-lease-user", "v7-lease-org");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("v7-lease-op", partition.clone(), "preserved-v7-payload"),
+        ).unwrap();
+        transaction.commit().unwrap();
+        drop(store);
+
+        // Rewind this fixture to the exact v7 shape, preserving its row.
+        let fixture = rusqlite::Connection::open(&path).unwrap();
+        fixture.execute_batch(
+            "
+            DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
+            DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
+            ALTER TABLE sync_outbox DROP COLUMN claim_token;
+            ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
+            UPDATE local_storage_metadata SET value = '7'
+                WHERE key = 'schema_version';
+            PRAGMA user_version = 7;
+            ",
+        ).unwrap();
+        drop(fixture);
+
+        let migrated = SqliteLocalStore::open(&path).unwrap();
+        let mut read = migrated.begin_local(&partition).unwrap();
+        let pending = migrated.pending(&mut read, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].id().as_str(), "v7-lease-op");
+        assert_eq!(pending[0].payload(), "preserved-v7-payload");
+        read.commit().unwrap();
+        drop(migrated);
+
+        let verification = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = verification
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let columns: i64 = verification.query_row(
+            "SELECT COUNT(*) FROM pragma_table_info('sync_outbox')
+             WHERE name IN ('claim_token', 'claim_expires_at')",
+            [],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(version, 8);
+        assert_eq!(columns, 2);
+        drop(verification);
         let _ = std::fs::remove_file(path);
     }
 
