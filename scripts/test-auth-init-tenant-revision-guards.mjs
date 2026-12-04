@@ -21,12 +21,14 @@ assert.match(init, /await claimBALabs\(session\);\s*if \(initRevision !== authSt
 assert.match(init, /organization = claim\.organization;\s*organizationId = claim\.organization\.id;/, "tenant state must be committed only by the current initialization");
 for (const loader of [
   "loadStrainOptions", "loadReferenceData", "loadCultureOptions",
-  "loadQuantityUnitOptions", "loadBatchPlaceOptions", "syncPendingCultures",
+  "loadQuantityUnitOptions", "loadBatchPlaceOptions",
   "loadLatestBatches", "loadMeasurementReferences", "loadWorkspaceHistories"
 ]) {
   assert.match(init, new RegExp(`await ${loader}\\(\\);\\s*if \\(initRevision !== authStateRevision\\) return;`),
     `${loader} must be followed by an auth-revision check`);
 }
+assert.match(init, /updateOverview\(\);\s*void syncPendingCultures\(\);/,
+  "Notion reconciliation must start after the workspace is visible without blocking initialization");
 assert.match(init, /if \(initRevision !== authStateRevision\) return;[\s\S]*?applyWorkspaceDomainVisibility\(\);/,
   "an obsolete initialization must not reveal the authenticated workspace before its domain-specific modules are selected");
 assert.match(tracker, /function applyWorkspaceDomainVisibility\(domain = document\.body\.dataset\.domain\)/,

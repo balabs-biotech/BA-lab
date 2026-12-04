@@ -343,22 +343,17 @@ console.log("✓ Culture creation: stale session lookup failures do not leak fee
 
 
 
-// A tenant switch during the optional Notion sync must not render old-tenant data.
-const cultureSyncCallIndex = createCultureSource.indexOf('"sync-culture-to-notion"');
-const cultureSyncGuardIndex = createCultureSource.indexOf(
-  'if (!isCurrentWorkspaceRevision(operationRevision, operationOrganizationId)) return;',
-  cultureSyncCallIndex
-);
+// Notion is reconciled asynchronously; its network response must not gate the culture write.
+const cultureSyncCallIndex = createCultureSource.indexOf("void syncPendingCultures()");
 const cultureSuccessRenderIndex = createCultureSource.indexOf(
-  'showElement(\n      resultCard',
-  cultureSyncCallIndex
+  'showElement(\n      resultCard'
 );
-assert.ok(cultureSyncCallIndex >= 0, "culture Notion sync call must remain present");
-assert.ok(cultureSyncGuardIndex > cultureSyncCallIndex,
-  "culture creation must re-check workspace revision after Notion sync");
-assert.ok(cultureSuccessRenderIndex > cultureSyncGuardIndex,
-  "stale culture result must be discarded before success UI is rendered");
-console.log("✓ Culture creation: stale Notion sync results cannot render in another workspace");
+assert.ok(cultureSyncCallIndex >= 0, "culture creation must trigger background Notion reconciliation");
+assert.ok(!createCultureSource.includes('"sync-culture-to-notion"'),
+  "culture creation must not invoke the Notion Edge Function inline");
+assert.ok(cultureSuccessRenderIndex >= 0 && cultureSyncCallIndex > cultureSuccessRenderIndex,
+  "culture success UI must be rendered before background Notion reconciliation is triggered");
+console.log("✓ Culture creation: Supabase success is independent of Notion latency and failure");
 
 
 // A session resolved after an authentication/workspace change must not start writes.
