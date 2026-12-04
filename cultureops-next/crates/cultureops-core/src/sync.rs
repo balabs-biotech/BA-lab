@@ -1948,6 +1948,63 @@ mod sync_transport_envelope_tests {
     }
 
     #[test]
+    fn transport_envelope_must_match_the_server_capability_document_before_dispatch() {
+        use crate::sync_capabilities::{
+            SyncCapabilityDocument, SyncDigestCapability, SyncPayloadSchemaCapability,
+        };
+
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            apply_request(),
+            SyncProtocolVersion::CURRENT,
+            1,
+            None,
+        ).unwrap();
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            vec!["per-item-results".into()],
+        ).unwrap();
+
+        assert_eq!(envelope.validate_against_capabilities(&capabilities), Ok(()));
+    }
+
+    #[test]
+    fn transport_envelope_rejects_unadvertised_schema_and_digest_pair() {
+        use crate::sync_capabilities::{
+            SyncCapabilityDocument, SyncDigestCapability, SyncPayloadSchemaCapability,
+        };
+
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            apply_request(),
+            SyncProtocolVersion::CURRENT,
+            1,
+            None,
+        ).unwrap();
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![2]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "other-canonicalization").unwrap()],
+            vec!["per-item-results".into()],
+        ).unwrap();
+
+        assert_eq!(
+            envelope.validate_against_capabilities(&capabilities),
+            Err(SyncTransportEnvelopeCapabilityError::UnsupportedPayloadSchema)
+        );
+    }
+
+    #[test]
     fn transport_envelope_detects_received_canonical_bytes_changed_after_construction() {
         let mut envelope = SyncTransportEnvelope::from_apply_request(
             apply_request(),
