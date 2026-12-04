@@ -31,8 +31,9 @@ enum SyncApplyOperationError<PortError> {
 /// The verified context is taken from the request. The authorization adapter
 /// must derive membership and effective permissions from trusted server-side
 /// state. The operation ID is the protected resource identifier. The
-/// idempotency adapter remains responsible for digest verification and atomic
-/// domain-write/receipt persistence.
+/// idempotency adapter remains responsible for atomic domain-write/receipt
+/// persistence. This service independently verifies every success receipt
+/// against the submitted scope, operation ID and payload digest before commit.
 pub fn apply_sync_operation<U, A, P, Payload>(
     unit_of_work: &U,
     authorization: &A,
@@ -403,7 +404,7 @@ mod tests {
         let valid_digest = SyncPayloadDigest::new([4; 32]);
         let malformed_receipts = [
             (
-                LocalStorageScope::clone(&other_scope),
+                other_scope.clone(),
                 valid_operation.clone(),
                 valid_digest.clone(),
                 crate::SyncServerResponseIntegrityError::ScopeMismatch,
