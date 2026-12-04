@@ -31,13 +31,15 @@ The operation ID, scope, payload kind, payload schema version, canonical payload
 
 A server retry must submit the same operation ID, schema version, canonical payload and digest. The server's idempotency key remains scoped to the authenticated user, organization and operation ID; a different digest for that key is a payload mismatch, not an update.
 
-## 3. Current implementation gap
+## 3. Current implementation status
 
-The current Rust `SyncOperation<Payload>` stores ID, scope and generic payload but does not carry payload kind, payload schema version or canonicalization metadata. `SyncTransportEnvelope::from_apply_request` currently receives the payload schema version at envelope construction time.
+The Rust core now supports an explicitly versioned operation constructor. A versioned operation carries payload kind, schema version, digest algorithm, canonicalization identifier and digest. The transport-envelope constructor rejects a schema version or digest that differs from the operation's pinned metadata.
 
-The current SQLite `sync_outbox` stores the payload text and operation identity, but has no durable payload-schema-version, payload-kind, canonicalization or digest columns.
+SQLite schema version 6 now has nullable columns for those fields. New versioned operations persist and reload their metadata through both pending-operation read paths. Enqueue idempotency compares the complete metadata tuple as well as the original payload; reusing an operation ID with changed metadata is rejected. Conflict replacements also persist the replacement's metadata.
 
-Therefore, the immutability rules in this document are target requirements, not claims about current runtime guarantees. Until the Rust operation model and local adapters persist this metadata, capability negotiation must not claim that an old queued operation's schema is pinned. Do not enable automatic payload migration or multi-version delivery on the basis of the current schema.
+Rows created before schema version 6 are migrated with all new metadata columns NULL. They remain readable as legacy/unversioned operations; no historical version or digest is invented.
+
+This is a partial implementation, not permission to enable multi-version delivery globally. Existing callers using the legacy constructor still create unversioned operations. The adapter does not independently calculate or prove that the supplied digest matches the payload's canonical bytes, and IndexedDB has not yet implemented the equivalent persistence contract. Capability negotiation and delivery must remain blocked for operations without proven metadata until those remaining boundaries are completed.
 
 ## 4. Read compatibility versus rewrite
 
