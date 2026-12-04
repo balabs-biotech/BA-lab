@@ -780,11 +780,11 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Ok(SyncEnqueueOutcome::Queued);
         }
 
-        let existing: (String, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>) =
+        let existing: (String, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<Vec<u8>>) =
             transaction.connection.query_row(
                 "
                 SELECT payload, payload_kind, payload_schema_version, digest_algorithm,
-                       canonicalization, payload_digest
+                       canonicalization, payload_digest, canonical_payload
                 FROM sync_outbox
                 WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3
                 ",
@@ -1097,7 +1097,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                 let stored: (Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<Vec<u8>>) =
                     transaction.connection.query_row(
                         "SELECT payload_kind, payload_schema_version, digest_algorithm,
-                                canonicalization, payload_digest
+                                canonicalization, payload_digest, canonical_payload
                          FROM sync_outbox
                          WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
                         params![transaction.user_id, transaction.organization_id, existing_id],
