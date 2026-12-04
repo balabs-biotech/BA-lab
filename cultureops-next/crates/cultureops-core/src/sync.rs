@@ -727,10 +727,11 @@ impl SyncProtocolVersion {
 ///
 /// The authenticated user identity is deliberately absent: the server derives
 /// it from the verified session/token. The organization is a requested scope,
-/// not an authorization grant. The envelope carries the exact canonical bytes
-/// and digest pinned by the local operation; transports must send those bytes
-/// unchanged. The server adapter verifies the digest and interprets the bytes
-/// according to the declared payload schema/canonicalization.
+/// not an authorization grant. The envelope carries only the exact canonical
+/// bytes and digest pinned by the local operation; it intentionally omits the
+/// separate logical payload to prevent transport adapters from applying a
+/// reserialized or divergent representation. The server verifies the digest
+/// and decodes these bytes according to the declared schema/canonicalization.
 ///
 /// Versioned operations must supply the exact schema version, canonical bytes
 /// and digest pinned in their immutable metadata. Legacy operations without
