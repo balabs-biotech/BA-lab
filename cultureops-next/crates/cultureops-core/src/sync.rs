@@ -205,6 +205,76 @@ impl SyncConflict {
     }
 }
 
+
+/// A deliberate user/application decision for a retained synchronization conflict.
+///
+/// Retrying never reopens the original idempotency key: the replacement must
+/// use a new operation ID and remain inside the original user/organization
+/// scope. Discarding records the decision against the original operation.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SyncConflictResolution<Payload> {
+    RetryWithReplacement {
+        conflicted_operation_id: SyncOperationId,
+        replacement: SyncOperation<Payload>,
+    },
+    DiscardLocal {
+        conflicted_operation_id: SyncOperationId,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncConflictResolutionError {
+    ReusedOperationId,
+    ScopeMismatch,
+}
+
+impl<Payload> SyncConflictResolution<Payload> {
+    pub fn retry_with_replacement(
+        conflicted: &SyncOperation<Payload>,
+        replacement: SyncOperation<Payload>,
+    ) -> Result<Self, SyncConflictResolutionError> {
+        if replacement.id() == conflicted.id() {
+            return Err(SyncConflictResolutionError::ReusedOperationId);
+        }
+        if replacement.scope() != conflicted.scope() {
+            return Err(SyncConflictResolutionError::ScopeMismatch);
+        }
+        Ok(Self::RetryWithReplacement {
+            conflicted_operation_id: conflicted.id().clone(),
+            replacement,
+        })
+    }
+
+    pub fn discard_local(conflicted: &SyncOperation<Payload>) -> Self {
+        Self::DiscardLocal {
+            conflicted_operation_id: conflicted.id().clone(),
+        }
+    }
+
+    pub fn conflicted_operation_id(&self) -> &SyncOperationId {
+        match self {
+            Self::RetryWithReplacement {
+                conflicted_operation_id,
+                ..
+            }
+            | Self::DiscardLocal {
+                conflicted_operation_id,
+            } => conflicted_operation_id,
+        }
+    }
+
+    pub fn replacement(&self) -> Option<&SyncOperation<Payload>> {
+        match self {
+            Self::RetryWithReplacement { replacement, .. } => Some(replacement),
+            Self::DiscardLocal { .. } => None,
+        }
+    }
+
+    pub fn discards_local_change(&self) -> bool {
+        matches!(self, Self::DiscardLocal { .. })
+    }
+}
+
 /// Durable lifecycle state of one queued synchronization operation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncOperationPhase {
