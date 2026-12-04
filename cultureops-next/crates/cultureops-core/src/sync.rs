@@ -661,6 +661,23 @@ pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
         scope: &LocalStorageScope,
         conflict: SyncConflict,
     ) -> Result<(), Self::Error>;
+
+    /// Persists an explicit conflict decision. A replacement operation and its
+    /// resolution record must be committed atomically by the adapter.
+    fn resolve_conflict(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        resolution: SyncConflictResolution<Payload>,
+        resolved_at: i64,
+    ) -> Result<SyncConflictResolutionOutcome, Self::Error>;
+}
+
+/// Result of recording a conflict resolution decision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncConflictResolutionOutcome {
+    Resolved,
+    AlreadyResolved,
 }
 
 #[cfg(test)]
