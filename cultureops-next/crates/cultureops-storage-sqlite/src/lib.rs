@@ -1471,6 +1471,65 @@ mod tests {
     }
 
     #[test]
+    fn sync_attempts_are_durable_monotonic_and_only_recorded_while_pending() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("sync-user", "sync-org");
+        let operation_id = SyncOperationId::parse("attempted-op").unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("attempted-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+
+        assert_eq!(
+            store
+                .record_attempt(&mut transaction, &partition, &operation_id, 100)
+                .unwrap(),
+            1
+        );
+        assert_eq!(
+            store
+                .record_attempt(&mut transaction, &partition, &operation_id, 110)
+                .unwrap(),
+            2
+        );
+        transaction.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut retry = reopened.begin_local(&partition).unwrap();
+        assert_eq!(
+            reopened
+                .record_attempt(&mut retry, &partition, &operation_id, 120)
+                .unwrap(),
+            3
+        );
+        assert!(matches!(
+            reopened.record_attempt(&mut retry, &partition, &operation_id, 119),
+            Err(SqliteStorageError::SyncAttemptTimestampRegression)
+        ));
+        reopened
+            .acknowledge(
+                &mut retry,
+                &partition,
+                SyncAcknowledgement::new(operation_id.clone()),
+            )
+            .unwrap();
+        assert!(matches!(
+            reopened.record_attempt(&mut retry, &partition, &operation_id, 130),
+            Err(SqliteStorageError::SyncOperationNotFound)
+        ));
+        retry.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sync_outbox_pending_limit_is_respected() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
