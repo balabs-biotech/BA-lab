@@ -70,7 +70,6 @@ mod tests {
         ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId,
         RequestId, SyncOperation, SyncOperationId, SyncPayloadDigest, UserId,
     };
-    use std::cell::RefCell;
 
     #[derive(Default)]
     struct FakeUnitOfWork {
@@ -135,9 +134,7 @@ mod tests {
         fail: bool,
     }
 
-    impl crate::IdempotentSyncApplyPort<FakeTransaction, &'static str>
-        for FakeApplyPort
-    {
+    impl crate::IdempotentSyncApplyPort<FakeTransaction, &'static str> for FakeApplyPort {
         type Error = &'static str;
 
         fn apply_once(
