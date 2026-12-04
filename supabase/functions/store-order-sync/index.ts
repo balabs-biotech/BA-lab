@@ -63,6 +63,23 @@ async function notionRequest(path: string, token: string, method: string, body?:
   return { response, data };
 }
 
+async function sanitizeExistingNotionPage(pageId: string, token: string) {
+  const response = await notionRequest("/pages/" + pageId, token, "PATCH", {
+    properties: {
+      "Nom": { rich_text: [] },
+      "Email": { email: null },
+      "Téléphone": { phone_number: null },
+      "Organisation": { rich_text: [] },
+      "Wilaya": { rich_text: [] },
+      "Message": rich("Demande reçue via la boutique. Les coordonnées et précisions client restent dans Supabase.")
+    }
+  });
+  if (!response.response.ok) {
+    const code = typeof response.data?.code === "string" ? response.data.code : "sanitize_failed";
+    throw new Error("notion_sanitize_" + response.response.status + "_" + code);
+  }
+}
+
 async function syncToNotion(order: Record<string, any>, items: Array<Record<string, any>>, token: string) {
   const title = "Boutique BA Labs — " + order.order_ref;
   const lookup = await notionRequest("/data_sources/" + DATA_SOURCE_ID + "/query", token, "POST", {
@@ -74,7 +91,10 @@ async function syncToNotion(order: Record<string, any>, items: Array<Record<stri
     throw new Error("notion_lookup_" + lookup.response.status + "_" + code);
   }
   const existing = Array.isArray(lookup.data?.results) ? lookup.data.results[0] : null;
-  if (existing?.id) return String(existing.id);
+  if (existing?.id) {
+    await sanitizeExistingNotionPage(String(existing.id), token);
+    return String(existing.id);
+  }
 
   const families = new Set(items.map(item => String(item.product_family)));
   const allCultureFamilies = [...families].every(family => family === "liquid" || family === "spawn");
@@ -86,18 +106,15 @@ async function syncToNotion(order: Record<string, any>, items: Array<Record<stri
     String(item.product_code) + " : " + Number(item.quantity) + " unité(s) — conditionnement à confirmer"
   ).join("\n");
   const message = [
-    order.customer_message ? String(order.customer_message) : "",
-    "Référence : " + String(order.order_ref),
+    "Demande reçue via la boutique BA Labs.",
+    "Les coordonnées et précisions client restent dans Supabase.",
     "Prix, disponibilité, conditionnement et modalités à confirmer par BA Labs.",
     "Aucun paiement effectué à ce stade."
-  ].filter(Boolean).join("\n");
+  ].join("\n");
 
   const properties: Record<string, unknown> = {
     "Demande": { title: [{ type: "text", text: { content: title } }] },
     "Statut": { select: { name: "🆕 Nouvelle" } },
-    "Nom": rich(String(order.customer_name)),
-    "Téléphone": { phone_number: String(order.customer_phone) },
-    "Wilaya": rich(String(order.customer_wilaya ?? "")),
     "Produit": rich(productText),
     "Format": rich(formatText),
     "Quantité": { number: Number(order.total_quantity) },
@@ -111,8 +128,6 @@ async function syncToNotion(order: Record<string, any>, items: Array<Record<stri
       "ID Supabase : " + String(order.id)
     ].join("\n"))
   };
-  if (order.customer_email) properties["Email"] = { email: String(order.customer_email) };
-  if (order.customer_organization) properties["Organisation"] = rich(String(order.customer_organization));
   if (order.estimated_total_dzd !== null && order.estimated_total_dzd !== undefined) {
     properties["Prix estimé"] = { number: Number(order.estimated_total_dzd) };
   }
