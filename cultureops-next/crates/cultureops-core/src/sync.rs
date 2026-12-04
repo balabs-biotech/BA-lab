@@ -1503,6 +1503,7 @@ pub enum SyncServerResponse {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncServerResponseIntegrityError {
     NotSuccessful,
+    NotConflictResponse,
     ScopeMismatch,
     OperationIdMismatch,
     PayloadDigestMismatch,
@@ -1558,7 +1559,7 @@ impl SyncServerResponse {
             | Self::Unauthorized(_)
             | Self::RetryableFailure(_)
             | Self::Rejected(_) => {
-                return Err(SyncServerResponseIntegrityError::NotSuccessful);
+                return Err(SyncServerResponseIntegrityError::NotConflictResponse);
             }
         };
 
@@ -1679,6 +1680,16 @@ mod sync_server_response_tests {
                 &SyncOperationId::parse("response-operation").unwrap()
             )
             .is_ok());
+        assert_eq!(
+            SyncServerResponse::Unauthorized(SyncServerUnauthorized::new(
+                SyncServerAuthorizationCode::SessionExpired,
+                true,
+            ))
+            .validate_conflict_for(
+                &SyncOperationId::parse("response-operation").unwrap()
+            ),
+            Err(SyncServerResponseIntegrityError::NotConflictResponse)
+        );
         assert_eq!(
             response.validate_conflict_for(
                 &SyncOperationId::parse("different-operation").unwrap()
