@@ -10,7 +10,7 @@ use cultureops_core::{
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncQueueEntry,
-    SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy,
+    SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, SyncDeliveryLease, SyncDeliveryOwnerToken,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -1172,6 +1172,74 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         }
         Ok(entries)
     }
+    fn claim_delivery(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        claimed_at: i64,
+    ) -> Result<bool, Self::Error> {
+        if !lease.is_live_at(claimed_at) {
+            return Err(SqliteStorageError::InvalidSyncDeliveryClaim);
+        }
+        let duration = lease.expires_at()
+            .checked_sub(claimed_at)
+            .filter(|duration| *duration > 0)
+            .ok_or(SqliteStorageError::InvalidSyncDeliveryClaim)?;
+        SqliteLocalStore::claim_delivery(
+            self,
+            transaction,
+            scope,
+            lease.operation_id(),
+            lease.owner_token().as_str(),
+            claimed_at,
+            duration,
+        )
+    }
+
+    fn acknowledge_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        acknowledged_at: i64,
+    ) -> Result<(), Self::Error> {
+        if !lease.is_live_at(acknowledged_at) {
+            return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
+        }
+        SqliteLocalStore::acknowledge_claimed(
+            self,
+            transaction,
+            scope,
+            lease.operation_id(),
+            lease.owner_token().as_str(),
+            acknowledged_at,
+        )
+    }
+
+    fn mark_conflict_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        conflict: SyncConflict,
+        lease: &SyncDeliveryLease,
+        conflicted_at: i64,
+    ) -> Result<(), Self::Error> {
+        if conflict.operation_id() != lease.operation_id()
+            || !lease.is_live_at(conflicted_at)
+        {
+            return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
+        }
+        SqliteLocalStore::mark_conflict_claimed(
+            self,
+            transaction,
+            scope,
+            conflict,
+            lease.owner_token().as_str(),
+            conflicted_at,
+        )
+    }
+
     fn record_attempt(
         &self,
         transaction: &mut SqliteTransaction,
