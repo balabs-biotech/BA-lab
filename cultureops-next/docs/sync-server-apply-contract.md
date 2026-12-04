@@ -15,6 +15,18 @@ The shared Rust core exposes `apply_sync_once_authorized`. Given a verified `Syn
 
 Authorization and idempotent apply receive the same transaction. Authorization denial, authorization-service failure, apply-port failure, malformed receipt, or commit failure is returned as a typed error. A malformed success receipt aborts the transaction rather than allowing the client to acknowledge an unrelated operation. `PayloadMismatch` remains an explicit non-success outcome and must not produce a receipt.
 
+## Outcome classification and recovery
+
+These outcomes are not interchangeable:
+
+- **Applied / AlreadyApplied with a valid receipt:** the transaction committed successfully; the client may acknowledge only after validating the receipt against its original scope, operation ID and digest.
+- **PayloadMismatch:** a permanent idempotency-key collision or payload-integrity rejection, not a transient transport failure. Do not retry the unchanged request automatically and do not replace the stored receipt. Surface the rejection for reconciliation. If the user explicitly chooses to replace the local operation, create a new operation ID and preserve a link to the original conflict.
+- **Authorization denial or permanent rejection:** do not retry automatically until authorization or the underlying request has been corrected.
+- **Apply-port failure before commit:** the transaction must roll back. The caller may retry only under the adapter's classified retry policy, preserving the same operation ID and digest.
+- **Commit error / lost commit confirmation:** treat the outcome as **unknown**, not as proof of rollback or success. The transaction adapter may have committed before the connection failed. Do not acknowledge locally, generate a new operation ID, or alter the payload. Reconcile by submitting the exact same operation ID and digest again; the server's durable idempotency record must return the original receipt if the first transaction committed, or safely apply it once if it did not. If the adapter cannot safely determine the outcome, pause and return a retryable/unknown result rather than claiming success.
+
+The generic transaction error type does not itself prove whether a failed commit rolled back or committed. Production adapters must document their database driver's commit-error semantics and demonstrate recovery with integration tests.
+
 ## Adapter obligations
 
 The server adapter implementing `IdempotentSyncApplyPort` must perform all of the following within that transaction:
