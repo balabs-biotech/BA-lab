@@ -171,6 +171,7 @@ impl SyncCapabilityDocument {
         if max_batch_operations == 0
             || max_batch_encoded_bytes == 0
             || max_operation_payload_bytes == 0
+            || max_operation_payload_bytes > max_batch_encoded_bytes
             || (!batch_supported && max_batch_operations != 1)
         {
             return Err(SyncCapabilityValidationError::InvalidBatchLimits);
