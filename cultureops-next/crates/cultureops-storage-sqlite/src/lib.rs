@@ -2150,6 +2150,54 @@ mod tests {
     }
 
     #[test]
+    fn dropping_transaction_rolls_back_resolution_and_replacement_together() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("outer-rollback-user", "outer-rollback-org");
+        let original = sync_operation("outer-original", partition.clone(), "old");
+        let replacement = sync_operation("outer-replacement", partition.clone(), "new");
+        let mut seed = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut seed, &partition, original.clone()).unwrap();
+        store.mark_conflict(
+            &mut seed,
+            &partition,
+            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
+        ).unwrap();
+        seed.commit().unwrap();
+
+        let mut decision = store.begin_local(&partition).unwrap();
+        let resolution =
+            SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
+        store
+            .resolve_conflict(&mut decision, &partition, resolution, 987)
+            .unwrap();
+        drop(decision);
+
+        let mut read = store.begin_local(&partition).unwrap();
+        assert!(store.pending(&mut read, &partition, 10).unwrap().is_empty());
+        let resolution_count: i64 = read.connection.query_row(
+            "SELECT COUNT(*) FROM sync_conflict_resolutions
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND conflicted_operation_id = 'outer-original'",
+            params![read.user_id, read.organization_id],
+            |row| row.get(0),
+        ).unwrap();
+        let replacement_count: i64 = read.connection.query_row(
+            "SELECT COUNT(*) FROM sync_outbox
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND operation_id = 'outer-replacement'",
+            params![read.user_id, read.organization_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(resolution_count, 0);
+        assert_eq!(replacement_count, 0);
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn conflict_resolution_rejects_pending_operations_without_mutation() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
