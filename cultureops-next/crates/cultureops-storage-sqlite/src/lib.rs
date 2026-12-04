@@ -4596,4 +4596,71 @@ mod tests {
     }
 
 
+    #[test]
+    fn committed_acknowledgement_with_lost_confirmation_is_not_redelivered_after_restart() {
+        let path = database_path();
+        let partition = scope("lost-ack-confirm-user", "lost-ack-confirm-org");
+        let operation_id = SyncOperationId::parse("lost-ack-confirm-op").unwrap();
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut enqueue = store.begin_local(&partition).unwrap();
+            store.enqueue(
+                &mut enqueue,
+                &partition,
+                sync_operation("lost-ack-confirm-op", partition.clone(), "payload"),
+            ).unwrap();
+            enqueue.commit().unwrap();
+
+            let mut claim = store.begin_local(&partition).unwrap();
+            assert!(store.claim_delivery(
+                &mut claim,
+                &partition,
+                &operation_id,
+                "lost-ack-confirm-owner",
+                100,
+                30,
+            ).unwrap());
+            claim.commit().unwrap();
+
+            // The durable commit succeeds, but the worker loses confirmation
+            // and must recover from persisted state after restarting.
+            let mut acknowledgement = store.begin_local(&partition).unwrap();
+            store.acknowledge_claimed(
+                &mut acknowledgement,
+                &partition,
+                &operation_id,
+                "lost-ack-confirm-owner",
+                110,
+            ).unwrap();
+            acknowledgement.commit().unwrap();
+        }
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut recovery = reopened.begin_local(&partition).unwrap();
+        assert_eq!(
+            reopened.sync_operation_phase(&mut recovery, &partition, &operation_id).unwrap(),
+            Some(SyncOperationPhaseKind::Acknowledged),
+        );
+        assert!(
+            reopened.pending_entries(&mut recovery, &partition, 10).unwrap().is_empty(),
+            "an acknowledged operation must not return to the pending delivery queue",
+        );
+        assert!(
+            !reopened.claim_delivery(
+                &mut recovery,
+                &partition,
+                &operation_id,
+                "lost-ack-confirm-recovery-owner",
+                120,
+                30,
+            ).unwrap(),
+            "an acknowledged operation must not be claimable again",
+        );
+        recovery.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+
 }
