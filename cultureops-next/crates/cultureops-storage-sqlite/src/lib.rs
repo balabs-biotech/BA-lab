@@ -1714,15 +1714,19 @@ fn ensure_sync_scope(
 
 #[cfg(test)]
 mod tests {
-    use super::{SqliteLocalStore, SqliteStorageError};
+    use super::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
     use cultureops_core::{
-        ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
-        MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
-        OfflineSyncQueuePort, OrganizationId, RequestId, SampleId, SyncAcknowledgement,
-        SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-        SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, UserId,
+        decide_next_sync_delivery, ApplicationContext, ApplicationTransaction, CultureId,
+        LocalStorageScope, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
+        ObservationTarget, OfflineSyncQueuePort, OrganizationId, RequestId, SampleId,
+        SyncAcknowledgement, SyncConflict, SyncConflictKind, SyncConflictResolution,
+        SyncConflictResolutionOutcome, SyncDeliveryDecision, SyncDeliveryLease,
+        SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
+        SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, UserId,
     };
+    use rusqlite::params;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Duration;
 
     static NEXT_DB: AtomicU64 = AtomicU64::new(0);
 
@@ -2497,7 +2501,7 @@ mod tests {
             reopened.pending(&mut read, &partition, 10),
             Err(SqliteStorageError::InvalidStoredSyncOperation)
         ));
-        read.rollback().unwrap();
+        drop(read);
         drop(reopened);
         let _ = std::fs::remove_file(path);
     }
@@ -2852,14 +2856,13 @@ mod tests {
         first_ack.commit().unwrap();
 
         let mut replay = reopened.begin_local(&partition).unwrap();
-        assert_eq!(
-            reopened.acknowledge(
+        reopened
+            .acknowledge(
                 &mut replay,
                 &partition,
                 SyncAcknowledgement::new(operation_id),
-            ),
-            Ok(())
-        );
+            )
+            .unwrap();
         assert!(reopened
             .pending(&mut replay, &partition, 10)
             .unwrap()
