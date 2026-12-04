@@ -3775,4 +3775,83 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn shared_sync_queue_port_claims_and_acknowledges_with_the_core_lease_contract() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("shared-lease-user", "shared-lease-org");
+        let operation_id = SyncOperationId::parse("shared-lease-op").unwrap();
+        let lease = SyncDeliveryLease::new(
+            operation_id.clone(),
+            SyncDeliveryOwnerToken::parse("runtime-generated-opaque-token").unwrap(),
+            130,
+        ).unwrap();
+
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("shared-lease-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+            &store, &mut transaction, &partition, &lease, 100,
+        ).unwrap());
+
+        let mut other_lease = SyncDeliveryLease::new(
+            operation_id,
+            SyncDeliveryOwnerToken::parse("other-runtime-token").unwrap(),
+            140,
+        ).unwrap();
+        assert!(!OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+            &store, &mut transaction, &partition, &other_lease, 110,
+        ).unwrap());
+        other_lease = SyncDeliveryLease::new(
+            SyncOperationId::parse("unrelated-op").unwrap(),
+            SyncDeliveryOwnerToken::parse("other-runtime-token").unwrap(),
+            140,
+        ).unwrap();
+        assert!(matches!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::acknowledge_claimed(
+                &store, &mut transaction, &partition, &other_lease, 120,
+            ),
+            Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
+        ));
+
+        OfflineSyncQueuePort::<SqliteTransaction, String>::acknowledge_claimed(
+            &store, &mut transaction, &partition, &lease, 120,
+        ).unwrap();
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn shared_sync_queue_port_rejects_a_lease_used_at_or_after_expiration() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("expired-core-lease-user", "expired-core-lease-org");
+        let operation_id = SyncOperationId::parse("expired-core-lease-op").unwrap();
+        let lease = SyncDeliveryLease::new(
+            operation_id.clone(),
+            SyncDeliveryOwnerToken::parse("expired-runtime-token").unwrap(),
+            150,
+        ).unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("expired-core-lease-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(matches!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+                &store, &mut transaction, &partition, &lease, 150,
+            ),
+            Err(SqliteStorageError::InvalidSyncDeliveryClaim)
+        ));
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
