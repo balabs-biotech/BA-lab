@@ -741,6 +741,7 @@ pub struct SyncTransportEnvelope<Payload> {
     payload_schema_version: u16,
     expected_revision: Option<u64>,
     payload_digest: SyncPayloadDigest,
+    canonical_payload_bytes: Vec<u8>,
     payload: Payload,
 }
 
@@ -775,6 +776,10 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         {
             return Err(SyncTransportEnvelopeError::PinnedPayloadMetadataMismatch);
         }
+        let canonical_payload_bytes = metadata
+            .canonical_payload_bytes()
+            .ok_or(SyncTransportEnvelopeError::UnverifiedCanonicalPayload)?
+            .to_vec();
 
         let SyncOperation {
             id: operation_id,
@@ -790,6 +795,7 @@ impl<Payload> SyncTransportEnvelope<Payload> {
             payload_schema_version,
             expected_revision,
             payload_digest,
+            canonical_payload_bytes,
             payload,
         })
     }
@@ -816,6 +822,13 @@ impl<Payload> SyncTransportEnvelope<Payload> {
 
     pub fn payload_digest(&self) -> &SyncPayloadDigest {
         &self.payload_digest
+    }
+
+    /// Returns the exact canonical byte sequence covered by the payload digest.
+    /// Transports must send these bytes unchanged rather than reserializing the
+    /// logical payload with a platform-specific encoder.
+    pub fn canonical_payload_bytes(&self) -> &[u8] {
+        &self.canonical_payload_bytes
     }
 
     pub fn payload(&self) -> &Payload {
