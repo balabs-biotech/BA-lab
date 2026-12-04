@@ -291,7 +291,6 @@ fn encode_target(target: &ObservationTarget) -> (&'static str, &str) {
     }
 }
 
-
 impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
     type Error = SqliteStorageError;
 
