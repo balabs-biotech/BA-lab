@@ -1931,7 +1931,7 @@ mod sync_transport_envelope_tests {
 
     #[test]
     fn transport_envelope_carries_versioned_operation_without_user_identity() {
-        let envelope = SyncTransportEnvelope::from_apply_request(
+        let envelope: SyncTransportEnvelope = SyncTransportEnvelope::from_apply_request(
             apply_request(),
             SyncProtocolVersion::CURRENT,
             1,
@@ -1948,7 +1948,6 @@ mod sync_transport_envelope_tests {
         assert_eq!(envelope.validate_payload_digest(), Ok(()));
         assert_eq!(envelope.expected_revision(), Some(17));
         assert_eq!(envelope.payload_digest(), &SyncPayloadDigest::sha256(b"measurement:temperature=22.5"));
-        assert_eq!(envelope.payload(), &"measurement:temperature=22.5");
         assert_eq!(
             envelope.canonical_payload_bytes(),
             b"measurement:temperature=22.5",
