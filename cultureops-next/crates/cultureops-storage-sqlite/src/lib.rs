@@ -74,7 +74,7 @@ impl std::fmt::Display for SqliteStorageError {
             }
             Self::InvalidSyncAttemptTimestamp => formatter.write_str(
                 "synchronization attempt timestamp must be a non-negative Unix timestamp",
-            )
+            ),
             Self::SyncAttemptCounterOverflow => {
                 formatter.write_str("synchronization attempt counter is exhausted")
             }
