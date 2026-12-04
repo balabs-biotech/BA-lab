@@ -2004,8 +2004,10 @@ mod tests {
             SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
 
         assert_eq!(
-            store.resolve_conflict(&mut write, &partition, resolution, 123),
-            Ok(SyncConflictResolutionOutcome::Resolved)
+            store
+                .resolve_conflict(&mut write, &partition, resolution, 123)
+                .unwrap(),
+            SyncConflictResolutionOutcome::Resolved
         );
         write.commit().unwrap();
         drop(store);
@@ -2049,8 +2051,10 @@ mod tests {
 
         let resolution = SyncConflictResolution::<String>::discard_local(&original);
         assert_eq!(
-            store.resolve_conflict(&mut write, &partition, resolution, 456),
-            Ok(SyncConflictResolutionOutcome::Resolved)
+            store
+                .resolve_conflict(&mut write, &partition, resolution, 456)
+                .unwrap(),
+            SyncConflictResolutionOutcome::Resolved
         );
         write.commit().unwrap();
 
@@ -2090,14 +2094,18 @@ mod tests {
             replacement.clone(),
         ).unwrap();
         assert_eq!(
-            store.resolve_conflict(&mut transaction, &partition, first, 321),
-            Ok(SyncConflictResolutionOutcome::Resolved)
+            store
+                .resolve_conflict(&mut transaction, &partition, first, 321)
+                .unwrap(),
+            SyncConflictResolutionOutcome::Resolved
         );
         let replay =
             SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
         assert_eq!(
-            store.resolve_conflict(&mut transaction, &partition, replay, 321),
-            Ok(SyncConflictResolutionOutcome::AlreadyResolved)
+            store
+                .resolve_conflict(&mut transaction, &partition, replay, 321)
+                .unwrap(),
+            SyncConflictResolutionOutcome::AlreadyResolved
         );
         assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
         transaction.commit().unwrap();
