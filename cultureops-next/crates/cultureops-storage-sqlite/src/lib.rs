@@ -29,6 +29,8 @@ pub enum SqliteStorageError {
     InvalidStoredSyncOperation,
     SyncOperationPayloadMismatch,
     SyncOperationNotFound,
+    SyncAttemptTimestampRegression,
+    SyncAttemptCounterOverflow,
 }
 
 impl std::fmt::Display for SqliteStorageError {
@@ -65,6 +67,12 @@ impl std::fmt::Display for SqliteStorageError {
             Self::SyncOperationNotFound => {
                 formatter.write_str("synchronization operation does not exist in this scope")
             }
+            Self::SyncAttemptTimestampRegression => {
+                formatter.write_str("synchronization attempt timestamp cannot move backwards")
+            }
+            Self::SyncAttemptCounterOverflow => {
+                formatter.write_str("synchronization attempt counter is exhausted")
+            }
         }
     }
 }
@@ -85,7 +93,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 3;
+const CURRENT_SCHEMA_VERSION: i64 = 4;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -204,6 +212,26 @@ impl SqliteLocalStore {
                     ON sync_outbox(user_id, organization_id, state, sequence);
                 INSERT INTO local_storage_metadata (key, value)
                 VALUES ('schema_version', '3')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", 3)?;
+            migration.commit()?;
+        }
+
+        if schema_version < 4 {
+            let migration =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            migration.execute_batch(
+                "
+                ALTER TABLE sync_outbox
+                    ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0
+                    CHECK(attempt_count >= 0 AND attempt_count <= 4294967295);
+                ALTER TABLE sync_outbox
+                    ADD COLUMN last_attempt_at INTEGER
+                    CHECK(last_attempt_at IS NULL OR last_attempt_at >= 0);
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '4')
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value;
                 ",
             )?;
@@ -641,6 +669,79 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             ));
         }
         Ok(operations)
+    }
+
+    fn record_attempt(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        attempted_at: i64,
+    ) -> Result<u32, Self::Error> {
+        ensure_sync_scope(transaction, scope)?;
+        if attempted_at < 0 {
+            return Err(SqliteStorageError::SyncAttemptTimestampRegression);
+        }
+
+        let changed = transaction.connection.execute(
+            "
+            UPDATE sync_outbox
+            SET attempt_count = attempt_count + 1, last_attempt_at = ?4
+            WHERE user_id = ?1 AND organization_id = ?2
+              AND operation_id = ?3 AND state = 'pending'
+              AND attempt_count < 4294967295
+              AND (last_attempt_at IS NULL OR last_attempt_at <= ?4)
+            ",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                operation_id.as_str(),
+                attempted_at
+            ],
+        )?;
+
+        if changed == 1 {
+            let attempts: i64 = transaction.connection.query_row(
+                "SELECT attempt_count FROM sync_outbox
+                 WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    operation_id.as_str()
+                ],
+                |row| row.get(0),
+            )?;
+            return u32::try_from(attempts)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation);
+        }
+
+        let current: Option<(String, i64, Option<i64>)> = transaction
+            .connection
+            .query_row(
+                "SELECT state, attempt_count, last_attempt_at FROM sync_outbox
+                 WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
+                params![
+                    transaction.user_id,
+                    transaction.organization_id,
+                    operation_id.as_str()
+                ],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .optional()?;
+
+        let Some((state, attempts, last_attempt_at)) = current else {
+            return Err(SqliteStorageError::SyncOperationNotFound);
+        };
+        if state != "pending" {
+            return Err(SqliteStorageError::SyncOperationNotFound);
+        }
+        if attempts >= i64::from(u32::MAX) {
+            return Err(SqliteStorageError::SyncAttemptCounterOverflow);
+        }
+        if last_attempt_at.is_some_and(|last| attempted_at < last) {
+            return Err(SqliteStorageError::SyncAttemptTimestampRegression);
+        }
+        Err(SqliteStorageError::InvalidStoredSyncOperation)
     }
 
     fn acknowledge(
