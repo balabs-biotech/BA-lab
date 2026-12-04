@@ -2028,6 +2028,15 @@ mod tests {
         }
 
         let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("v6-user", "v6-org");
+        let mut read = store.begin_local(&partition).unwrap();
+        let pending = store.pending(&mut read, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].payload(), "legacy-v6-payload");
+        let metadata = pending[0].payload_metadata().unwrap();
+        assert!(!metadata.canonical_bytes_verified());
+        assert_eq!(metadata.canonical_payload_bytes(), None);
+        read.commit().unwrap();
         drop(store);
 
         let connection = rusqlite::Connection::open(&path).unwrap();
