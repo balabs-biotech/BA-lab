@@ -121,3 +121,54 @@ mod tests {
         );
     }
 }
+
+
+/// Failure boundary for a sync operation submitted with a session credential.
+#[derive(Debug, PartialEq)]
+pub enum AuthenticatedSyncApplyError<
+    AuthenticationError,
+    UnitOfWorkError,
+    AuthorizationError,
+    ApplyError,
+> {
+    Authentication(AuthenticationError),
+    RequestScopeMismatch,
+    Apply(crate::SyncApplyServiceError<UnitOfWorkError, AuthorizationError, ApplyError>),
+}
+
+/// Authenticates the session before constructing the sync request or opening
+/// the application transaction.
+///
+/// Unlike `apply_sync_operation`, this entry point accepts no caller-built
+/// ApplicationContext. The context used for scope binding and authorization
+/// comes exclusively from SessionAuthenticationPort. A mismatch between the
+/// authenticated user/org and the operation's local scope is rejected before
+/// the unit of work begins.
+pub fn apply_sync_operation_with_session<U, S, A, P, Payload>(
+    unit_of_work: &U,
+    sessions: &S,
+    authorization: &A,
+    apply_port: &P,
+    credential: &SessionCredential,
+    operation: crate::SyncOperation<Payload>,
+    payload_digest: crate::SyncPayloadDigest,
+) -> Result<
+    crate::SyncApplyOutcome,
+    AuthenticatedSyncApplyError<S::Error, U::Error, A::Error, P::Error>,
+>
+where
+    U: crate::ApplicationUnitOfWork,
+    S: SessionAuthenticationPort,
+    A: crate::AuthorizationPort<U::Transaction>,
+    P: crate::IdempotentSyncApplyPort<U::Transaction, Payload>,
+{
+    let context = sessions
+        .authenticate(credential)
+        .map_err(AuthenticatedSyncApplyError::Authentication)?;
+
+    let request = crate::SyncApplyRequest::new(context, operation, payload_digest)
+        .map_err(|_| AuthenticatedSyncApplyError::RequestScopeMismatch)?;
+
+    crate::apply_sync_operation(unit_of_work, authorization, apply_port, request)
+        .map_err(AuthenticatedSyncApplyError::Apply)
+}
