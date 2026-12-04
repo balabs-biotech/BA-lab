@@ -1987,6 +1987,30 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_rejects_mismatched_schema_version_markers() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection.execute(
+            "UPDATE local_storage_metadata SET value = '6' WHERE key = 'schema_version'",
+            [],
+        ).unwrap();
+        drop(connection);
+
+        assert!(matches!(
+            SqliteLocalStore::open(&path),
+            Err(SqliteStorageError::SchemaVersionMetadataMismatch {
+                user_version: 7,
+                metadata_version: 6,
+            })
+        ));
+
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sqlite_v6_to_v7_migration_updates_both_schema_version_markers_and_preserves_rows() {
         let path = database_path();
         {
