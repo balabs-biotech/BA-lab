@@ -1624,7 +1624,7 @@ mod tests {
         MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
         OfflineSyncQueuePort, OrganizationId, RequestId, SampleId, SyncAcknowledgement,
         SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId, UserId,
-        SyncPayloadDigest, SyncPayloadMetadata,
+        SyncPayloadDigest, SyncPayloadMetadata, SyncOperationPhaseKind,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
