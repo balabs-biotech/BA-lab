@@ -1507,6 +1507,8 @@ pub enum SyncServerResponseIntegrityError {
     ScopeMismatch,
     OperationIdMismatch,
     PayloadDigestMismatch,
+    InvalidServerRevision,
+    InvalidAcknowledgementTimestamp,
 }
 
 impl SyncServerResponse {
@@ -1540,6 +1542,14 @@ impl SyncServerResponse {
         }
         if receipt.payload_digest() != payload_digest {
             return Err(SyncServerResponseIntegrityError::PayloadDigestMismatch);
+        }
+        if receipt.server_revision() == 0 {
+            return Err(SyncServerResponseIntegrityError::InvalidServerRevision);
+        }
+        if receipt.acknowledged_at() < 0 {
+            return Err(
+                SyncServerResponseIntegrityError::InvalidAcknowledgementTimestamp,
+            );
         }
 
         Ok(receipt)
