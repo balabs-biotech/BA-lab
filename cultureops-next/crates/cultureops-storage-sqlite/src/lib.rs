@@ -190,9 +190,37 @@ impl SqliteLocalStore {
 
         connection.pragma_update(None, "journal_mode", "WAL")?;
 
-        // Acquire the migration write lock before reading the schema version.
-        // Otherwise two openers can both observe an old version, serialize only
-        // at the individual DDL statements, and let the second replay stale steps.
+        // The common case must remain read-only: opening an already-current
+        // database must not contend with an unrelated writer.
+        let observed_version: i64 =
+            connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+        if observed_version > CURRENT_SCHEMA_VERSION {
+            return Err(SqliteStorageError::UnsupportedSchemaVersion {
+                found: observed_version,
+                supported: CURRENT_SCHEMA_VERSION,
+            });
+        }
+        if observed_version == CURRENT_SCHEMA_VERSION {
+            let metadata_version: Option<String> = connection
+                .query_row(
+                    "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let metadata_version = metadata_version.and_then(|value| value.parse::<i64>().ok());
+            if metadata_version != Some(CURRENT_SCHEMA_VERSION) {
+                return Err(SqliteStorageError::SchemaVersionMetadataMismatch {
+                    user_version: observed_version,
+                    metadata_version,
+                });
+            }
+            return Ok(Self { path });
+        }
+
+        // For migrations, acquire the write lock first and re-read the version
+        // under that lock. Another opener may have completed migration since
+        // the preliminary read above.
         let migration =
             connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let schema_version: i64 =
