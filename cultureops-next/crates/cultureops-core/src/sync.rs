@@ -741,7 +741,10 @@ pub struct SyncTransportEnvelope<Payload> {
     protocol_version: SyncProtocolVersion,
     organization_id: crate::OrganizationId,
     operation_id: SyncOperationId,
+    payload_kind: String,
     payload_schema_version: u16,
+    digest_algorithm: String,
+    canonicalization: String,
     expected_revision: Option<u64>,
     payload_digest: SyncPayloadDigest,
     canonical_payload_bytes: Vec<u8>,
@@ -753,7 +756,14 @@ pub enum SyncTransportEnvelopeError {
     InvalidPayloadSchemaVersion,
     MissingPinnedPayloadMetadata,
     UnverifiedCanonicalPayload,
+    UnsupportedDigestAlgorithm,
     PinnedPayloadMetadataMismatch,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncTransportEnvelopeIntegrityError {
+    UnsupportedDigestAlgorithm,
+    PayloadDigestMismatch,
 }
 
 impl<Payload> SyncTransportEnvelope<Payload> {
@@ -774,11 +784,17 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         if !metadata.canonical_bytes_verified() {
             return Err(SyncTransportEnvelopeError::UnverifiedCanonicalPayload);
         }
+        if metadata.digest_algorithm() != "sha256" {
+            return Err(SyncTransportEnvelopeError::UnsupportedDigestAlgorithm);
+        }
         if metadata.schema_version() != payload_schema_version
             || metadata.digest() != &payload_digest
         {
             return Err(SyncTransportEnvelopeError::PinnedPayloadMetadataMismatch);
         }
+        let payload_kind = metadata.payload_kind().to_owned();
+        let digest_algorithm = metadata.digest_algorithm().to_owned();
+        let canonicalization = metadata.canonicalization().to_owned();
         let canonical_payload_bytes = metadata
             .canonical_payload_bytes()
             .ok_or(SyncTransportEnvelopeError::UnverifiedCanonicalPayload)?
@@ -795,7 +811,10 @@ impl<Payload> SyncTransportEnvelope<Payload> {
             protocol_version,
             organization_id: context.organization_id().clone(),
             operation_id,
+            payload_kind,
             payload_schema_version,
+            digest_algorithm,
+            canonicalization,
             expected_revision,
             payload_digest,
             canonical_payload_bytes,
@@ -815,8 +834,34 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         &self.operation_id
     }
 
+    pub fn payload_kind(&self) -> &str {
+        &self.payload_kind
+    }
+
     pub fn payload_schema_version(&self) -> u16 {
         self.payload_schema_version
+    }
+
+    pub fn digest_algorithm(&self) -> &str {
+        &self.digest_algorithm
+    }
+
+    pub fn canonicalization(&self) -> &str {
+        &self.canonicalization
+    }
+
+    /// Recomputes the digest from the exact received bytes. A server adapter
+    /// must call this before decoding or applying the payload.
+    pub fn validate_payload_digest(
+        &self,
+    ) -> Result<(), SyncTransportEnvelopeIntegrityError> {
+        if self.digest_algorithm != "sha256" {
+            return Err(SyncTransportEnvelopeIntegrityError::UnsupportedDigestAlgorithm);
+        }
+        if SyncPayloadDigest::sha256(&self.canonical_payload_bytes) != self.payload_digest {
+            return Err(SyncTransportEnvelopeIntegrityError::PayloadDigestMismatch);
+        }
+        Ok(())
     }
 
     pub fn expected_revision(&self) -> Option<u64> {
