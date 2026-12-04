@@ -2347,4 +2347,39 @@ mod delivery_scheduler_tests {
             Ok(SyncDeliveryDecision::Idle)
         );
     }
+
+    #[test]
+    fn sync_delivery_owner_token_rejects_blank_values_and_redacts_debug_output() {
+        assert!(SyncDeliveryOwnerToken::parse(" ").is_err());
+        let token = SyncDeliveryOwnerToken::parse("runtime-secret-token").unwrap();
+        assert_eq!(format!("{token:?}"), "SyncDeliveryOwnerToken([REDACTED])");
+        assert!(!format!("{token:?}").contains("runtime-secret-token"));
+    }
+
+    #[test]
+    fn sync_delivery_lease_requires_a_non_negative_expiration_and_keeps_identity() {
+        let operation_id = SyncOperationId::parse("lease-core-op").unwrap();
+        let owner = SyncDeliveryOwnerToken::parse("opaque-owner-token").unwrap();
+        assert!(SyncDeliveryLease::new(operation_id.clone(), owner.clone(), -1).is_err());
+
+        let lease = SyncDeliveryLease::new(operation_id.clone(), owner, 150).unwrap();
+        assert_eq!(lease.operation_id(), &operation_id);
+        assert_eq!(lease.expires_at(), 150);
+        assert_eq!(lease.owner_token().as_str(), "opaque-owner-token");
+        assert!(!format!("{lease:?}").contains("opaque-owner-token"));
+    }
+
+    #[test]
+    fn sync_delivery_lease_is_valid_only_strictly_before_its_expiration() {
+        let lease = SyncDeliveryLease::new(
+            SyncOperationId::parse("lease-expiry-op").unwrap(),
+            SyncDeliveryOwnerToken::parse("opaque-token").unwrap(),
+            150,
+        ).unwrap();
+        assert!(lease.is_live_at(149));
+        assert!(!lease.is_live_at(150));
+        assert!(!lease.is_live_at(151));
+        assert!(!lease.is_live_at(-1));
+    }
+
 }
