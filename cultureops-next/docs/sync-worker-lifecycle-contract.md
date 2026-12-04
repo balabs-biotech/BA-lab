@@ -140,7 +140,12 @@ single head lease authorizes later rows.
    network dispatch for the operation. The SQLite integration test
    `simultaneous_workers_on_independent_connections_cannot_both_claim_the_fifo_head`
    starts two independent store connections behind a barrier and asserts exactly
-   one successful claim and one durable attempt.
+   one successful claim and one durable attempt. The test
+   `waiting_worker_claims_fifo_head_after_uncommitted_owner_rolls_back`
+   additionally holds an uncommitted claim while a second connection waits for
+   SQLite's writer lock; after the first transaction is dropped, the waiting
+   worker acquires the lock and claims the same FIFO head. The final row must
+   contain only the second worker's attempt metadata.
 4. A worker cannot send an operation other than the FIFO head.
 5. A scope change during credential refresh stops the run without retargeting.
 6. A mismatched success receipt (scope, operation ID, digest, revision or
