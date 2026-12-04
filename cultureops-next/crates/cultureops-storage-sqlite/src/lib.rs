@@ -1258,6 +1258,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             SET attempt_count = attempt_count + 1, last_attempt_at = ?4
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
+              AND claim_token IS NULL
               AND attempt_count < 4294967295
               AND (last_attempt_at IS NULL OR last_attempt_at <= ?4)
             ",
@@ -1284,25 +1285,28 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation);
         }
 
-        let current: Option<(String, i64, Option<i64>)> = transaction
+        let current: Option<(String, i64, Option<i64>, Option<String>)> = transaction
             .connection
             .query_row(
-                "SELECT state, attempt_count, last_attempt_at FROM sync_outbox
+                "SELECT state, attempt_count, last_attempt_at, claim_token FROM sync_outbox
                  WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
                 params![
                     transaction.user_id,
                     transaction.organization_id,
                     operation_id.as_str()
                 ],
-                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
             )
             .optional()?;
 
-        let Some((state, attempts, last_attempt_at)) = current else {
+        let Some((state, attempts, last_attempt_at, claim_token)) = current else {
             return Err(SqliteStorageError::SyncOperationNotFound);
         };
         if state != "pending" {
             return Err(SqliteStorageError::SyncOperationNotFound);
+        }
+        if claim_token.is_some() {
+            return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
         }
         if attempts >= i64::from(u32::MAX) {
             return Err(SqliteStorageError::SyncAttemptCounterOverflow);
