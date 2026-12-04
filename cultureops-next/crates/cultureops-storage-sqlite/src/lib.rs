@@ -3492,6 +3492,64 @@ mod tests {
     }
 
     #[test]
+    fn simultaneous_workers_on_independent_connections_cannot_both_claim_the_fifo_head() {
+        let path = database_path();
+        let partition = scope("lease-race-user", "lease-race-org");
+        let operation_id = SyncOperationId::parse("lease-race-op").unwrap();
+
+        let setup_store = SqliteLocalStore::open(&path).unwrap();
+        let mut setup = setup_store.begin_local(&partition).unwrap();
+        setup_store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-race-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+        drop(setup_store);
+
+        let start = std::sync::Arc::new(std::sync::Barrier::new(2));
+        let mut workers = Vec::new();
+        for (owner, claimed_at) in [("racing-worker-a", 100), ("racing-worker-b", 101)] {
+            let path = path.clone();
+            let partition = partition.clone();
+            let operation_id = operation_id.clone();
+            let start = start.clone();
+            workers.push(std::thread::spawn(move || {
+                let store = SqliteLocalStore::open(path).unwrap();
+                start.wait();
+                let mut transaction = store.begin_local(&partition).unwrap();
+                let claimed = store.claim_delivery(
+                    &mut transaction,
+                    &partition,
+                    &operation_id,
+                    owner,
+                    claimed_at,
+                    60,
+                ).unwrap();
+                transaction.commit().unwrap();
+                claimed
+            }));
+        }
+
+        let results: Vec<bool> = workers.into_iter()
+            .map(|worker| worker.join().unwrap())
+            .collect();
+        assert_eq!(results.iter().filter(|claimed| **claimed).count(), 1);
+        assert_eq!(results.iter().filter(|claimed| !**claimed).count(), 1);
+
+        let verification = SqliteLocalStore::open(&path).unwrap();
+        let mut inspect = verification.begin_local(&partition).unwrap();
+        let pending = verification.pending_entries(&mut inspect, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].attempt_count(), 1);
+        assert!(matches!(pending[0].delivery_lease_expires_at(), Some(160 | 161)));
+        inspect.commit().unwrap();
+
+        drop(verification);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn expired_sync_delivery_claim_can_be_recovered_and_rejects_stale_owner_outcomes() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
