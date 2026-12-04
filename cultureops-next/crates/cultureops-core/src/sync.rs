@@ -180,12 +180,28 @@ impl<Payload> SyncQueueEntry<Payload> {
         &self,
         policy: &SyncRetryPolicy,
     ) -> Result<Option<i64>, SyncQueueEntryError> {
+        self.next_retry_at_with_minimum_delay(policy, None)
+    }
+
+    /// Computes a retry deadline while honoring an optional server-provided
+    /// minimum delay (for example, HTTP Retry-After). The server hint may
+    /// lengthen local exponential backoff but can never shorten it.
+    ///
+    /// The hint is a duration in seconds from the recorded attempt timestamp,
+    /// not an absolute timestamp. A fresh entry has no attempt timestamp and
+    /// remains immediately eligible.
+    pub fn next_retry_at_with_minimum_delay(
+        &self,
+        policy: &SyncRetryPolicy,
+        server_minimum_delay_seconds: Option<u64>,
+    ) -> Result<Option<i64>, SyncQueueEntryError> {
         let Some(last_attempt_at) = self.last_attempt_at else {
             return Ok(None);
         };
-        let delay = policy
+        let local_delay = policy
             .delay_seconds_for_attempt(self.attempt_count)
             .ok_or(SyncQueueEntryError::InvalidAttemptMetadata)?;
+        let delay = local_delay.max(server_minimum_delay_seconds.unwrap_or(0));
         let delay = i64::try_from(delay)
             .map_err(|_| SyncQueueEntryError::RetryDeadlineOverflow)?;
         let deadline = last_attempt_at
