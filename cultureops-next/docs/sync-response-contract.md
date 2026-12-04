@@ -269,7 +269,11 @@ not evidence for any of these database-level properties.
 ## FIFO delivery scheduler contract
 
 The core scheduler is a pure decision function over one scope's ordered pending
-entries. It considers only the oldest pending entry and returns exactly one of:
+entries. The caller supplies the expected complete user/organization scope;
+the scheduler rejects the input if **any** entry belongs to another scope,
+including entries after the head. The runtime must still load the queue from the
+matching authenticated partition; this check is a second defensive boundary.
+It considers only the oldest pending entry and returns exactly one of:
 
 - `idle`: the scope has no pending entries.
 - `dispatch(operation_id)`: the head entry is due; persist its attempt metadata
@@ -306,3 +310,28 @@ combined as `max(local_backoff, server_retry_after)`. It is not a reason to
 reorder the queue. The adapter must persist any server hint it intends to
 honor across process restarts; otherwise it may only apply the hint to the
 current in-memory scheduling decision.
+
+
+## Concurrent local worker ownership
+
+The current outbox contract's `record_attempt` operation is a durable counter
+update, not an exclusive delivery claim. It does not by itself prevent two
+independent worker processes from reading the same head entry and both
+starting network requests. Server idempotency prevents duplicate domain writes,
+but it does not prevent duplicate client traffic or conflicting local outcome
+handling.
+
+Until a durable claim/lease primitive is implemented, each runtime must enforce
+single-flight delivery per complete user/organization scope and must not run
+multiple workers against the same partition (including foreground/background
+worker overlap). A process-local mutex is insufficient when multiple
+processes or independently scheduled runtimes can access the same local store.
+
+Before enabling overlapping workers, the storage adapter needs an atomic,
+scope-bound claim with an owner token and bounded lease expiry. Claim acquisition
+and attempt metadata update must be one local transaction; only the owner may
+record the outcome. Expired claims may be reclaimed after restart, but the
+operation identity and digest remain unchanged. A stale owner must be unable to
+acknowledge or overwrite the result after another worker has reclaimed the
+lease. This is a release gate, not a guarantee provided by the current SQLite
+adapter.
