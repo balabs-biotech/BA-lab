@@ -867,6 +867,51 @@ pub struct SyncRetryPolicy {
     maximum_delay_seconds: u64,
 }
 
+/// Pure scheduling decision for the head of a scope's pending outbox.
+///
+/// The queue adapter must supply entries in stable enqueue order and isolate
+/// them to one complete user/organization scope. The scheduler intentionally
+/// considers only the first entry: a delayed head blocks later entries so a
+/// transient failure cannot reorder dependent local changes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SyncDeliveryDecision {
+    Idle,
+    Dispatch(SyncOperationId),
+    WaitUntil(i64),
+}
+
+/// Selects at most one operation for delivery without performing I/O.
+///
+/// A timeout or lost response is represented by leaving the operation pending;
+/// the caller retries the same operation ID after this decision becomes due.
+/// The server minimum delay applies only to the head entry and can only
+/// extend the local exponential backoff.
+pub fn decide_next_sync_delivery<Payload>(
+    pending_entries: &[SyncQueueEntry<Payload>],
+    now: i64,
+    retry_policy: &SyncRetryPolicy,
+    server_minimum_delay_seconds: Option<u64>,
+) -> Result<SyncDeliveryDecision, SyncQueueEntryError> {
+    if now < 0 {
+        return Err(SyncQueueEntryError::InvalidCurrentTimestamp);
+    }
+
+    let Some(head) = pending_entries.first() else {
+        return Ok(SyncDeliveryDecision::Idle);
+    };
+
+    match head.next_retry_at_with_minimum_delay(
+        retry_policy,
+        server_minimum_delay_seconds,
+    )? {
+        None => Ok(SyncDeliveryDecision::Dispatch(head.operation().id().clone())),
+        Some(deadline) if deadline <= now => {
+            Ok(SyncDeliveryDecision::Dispatch(head.operation().id().clone()))
+        }
+        Some(deadline) => Ok(SyncDeliveryDecision::WaitUntil(deadline)),
+    }
+}
+
 impl SyncRetryPolicy {
     pub fn new(
         base_delay_seconds: u64,
