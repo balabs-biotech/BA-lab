@@ -3550,4 +3550,54 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn concurrent_sqlite_workers_cannot_claim_the_same_pending_operation() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-race-user", "lease-race-org");
+        let operation_id = SyncOperationId::parse("lease-race-op").unwrap();
+        let mut setup = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-race-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+        drop(store);
+
+        let workers = 2;
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(workers + 1));
+        let mut handles = Vec::new();
+        for worker in ["race-owner-a", "race-owner-b"] {
+            let path = path.clone();
+            let barrier = barrier.clone();
+            let partition = partition.clone();
+            let operation_id = operation_id.clone();
+            handles.push(std::thread::spawn(move || {
+                let store = SqliteLocalStore::open(path).unwrap();
+                barrier.wait();
+                let mut transaction = store.begin_local(&partition).unwrap();
+                let claimed = store.claim_delivery(
+                    &mut transaction,
+                    &partition,
+                    &operation_id,
+                    worker,
+                    500,
+                    60,
+                ).unwrap();
+                transaction.commit().unwrap();
+                claimed
+            }));
+        }
+        barrier.wait();
+        let claims = handles.into_iter()
+            .map(|handle| handle.join().unwrap())
+            .filter(|claimed| *claimed)
+            .count();
+        assert_eq!(claims, 1);
+
+        let _ = std::fs::remove_file(path);
+    }
+
 }
