@@ -10,6 +10,28 @@ permissions:
   contents: read
 
 jobs:
+  cultureops-rust:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cultureops-next
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the workspace minimum Rust toolchain
+        uses: dtolnay/rust-toolchain@1.75.0
+        with:
+          components: rustfmt, clippy
+      - name: Cache Cargo dependencies and build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: cultureops-next
+      - name: Run all Rust workspace tests
+        run: cargo test --workspace
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+      - name: Run Clippy with warnings denied
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
   secrets-check:
     runs-on: ubuntu-latest
     steps:
