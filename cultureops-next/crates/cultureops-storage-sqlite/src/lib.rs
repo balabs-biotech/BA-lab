@@ -3974,9 +3974,11 @@ mod tests {
             &store, &mut write, &partition, &lease, 100,
         ).unwrap());
         write.commit().unwrap();
+        drop(store);
 
-        let mut read = store.begin_local(&partition).unwrap();
-        let entries = store.pending_entries(&mut read, &partition, 10).unwrap();
+        let reopened_store = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened_store.begin_local(&partition).unwrap();
+        let entries = reopened_store.pending_entries(&mut read, &partition, 10).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].delivery_lease_expires_at(), Some(160));
         assert_eq!(
@@ -3991,7 +3993,7 @@ mod tests {
         );
         read.commit().unwrap();
 
-        drop(store);
+        drop(reopened_store);
         let _ = std::fs::remove_file(path);
     }
 
