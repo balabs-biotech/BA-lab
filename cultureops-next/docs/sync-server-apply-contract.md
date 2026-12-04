@@ -52,6 +52,48 @@ The server adapter implementing `IdempotentSyncApplyPort` must perform all of th
 
 A read-then-write deduplication check outside the transaction is insufficient. Concurrent duplicate requests must serialize through the unique key; a losing transaction must read the committed receipt for that exact key. If no receipt exists because the competing transaction rolled back or its result is ambiguous, the adapter must retry safely or return a retryable error, never report a fabricated success.
 
+## Required adapter conformance tests
+
+The first production adapter is not complete until these tests run against its real transactional database engine. In-memory fakes can verify core orchestration, but they cannot prove unique-index behavior, transaction isolation, rollback, or driver commit semantics.
+
+### Concurrent duplicate delivery
+
+Run two independent database connections and transactions against the same complete idempotency key:
+
+1. **Same key, same digest, overlapping requests:** exactly one domain mutation and one immutable receipt may commit. Both callers must eventually observe the same receipt; the losing caller must not manufacture a second revision or timestamp.
+2. **Same key, different digest, overlapping requests:** at most one digest may own the key. The other request must receive `PayloadMismatch`; its domain mutation must not commit.
+3. **Winner rolls back while duplicate waits:** the waiting request must be able to become the sole successful applier, or return a classified retryable/unknown result. It must never return a success receipt for the rolled-back transaction.
+4. **Three or more simultaneous same-key requests:** the invariant remains one committed mutation and one receipt, independent of request scheduling.
+5. **Different organizations with the same operation ID:** they must remain independent because organization and user are part of the unique key; no cross-tenant receipt or data may leak.
+
+Tests must assert durable database state after all transactions finish, not only the values returned by mocked port methods. Where possible, coordinate the overlap with explicit barriers rather than sleeps so the race is reproducible.
+
+### Lost commit confirmation
+
+Use a fault-injection boundary around the database driver's commit call:
+
+1. Allow the database to commit domain writes and the idempotency receipt.
+2. Simulate loss of the connection/confirmation before the application receives the successful commit result.
+3. Assert the application reports an unknown outcome, not confirmed rollback and not confirmed success.
+4. Re-submit the exact same user, organization, operation ID and digest.
+5. Assert the original immutable receipt is returned and the domain mutation count remains exactly one.
+
+Add the complementary case where the first transaction is confirmed rolled back before replay: the replay may apply once and must create exactly one receipt. Also test an interruption where the adapter cannot establish whether the first transaction committed; it must remain unknown until replay/reconciliation resolves it.
+
+The fault injector must be placed at a boundary that accurately represents the selected driver's behavior. A test that merely makes a fake `commit()` return an error without first committing the database does not simulate lost commit confirmation.
+
+### Required assertions for every case
+
+- Complete unique key is `(user_id, organization_id, operation_id)`.
+- Receipt digest equals the digest of the committed canonical payload.
+- A replay returns the original receipt byte-for-byte / field-for-field, including original revision and timestamp.
+- Domain mutation count and receipt count agree with the expected single-apply outcome.
+- No failed or mismatched transaction leaves partial domain writes.
+- No query or returned value crosses the authenticated organization scope.
+- The tests run repeatedly under the database's supported isolation level and with the actual production driver version.
+
+Record database engine/version, driver/version, isolation level, unique constraint definition, and the observed commit-error classification with the test results. These are adapter evidence, not assumptions the shared core can make.
+
 ## Receipt invariants
 
 A committed receipt is immutable and binds the complete user/organization scope, operation ID and payload digest. Its server revision and acknowledgement timestamp are assigned by the transaction that first commits the operation. Replays return that same receipt, not a newly generated revision or timestamp.
