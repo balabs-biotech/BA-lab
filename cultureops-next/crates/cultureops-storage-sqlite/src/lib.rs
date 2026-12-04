@@ -175,7 +175,7 @@ impl SqliteLocalStore {
                 ON CONFLICT(key) DO UPDATE SET value = excluded.value;
                 ",
             )?;
-            migration.pragma_update(None, "user_version", CURRENT_SCHEMA_VERSION)?;
+            migration.pragma_update(None, "user_version", 2)?;
             migration.commit()?;
         }
 
