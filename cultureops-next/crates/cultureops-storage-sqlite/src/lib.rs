@@ -525,7 +525,7 @@ impl Drop for SqliteTransaction {
 
 #[cfg(test)]
 mod tests {
-    use super::SqliteLocalStore;
+    use super::{SqliteLocalStore, SqliteStorageError};
     use cultureops_core::{
         ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
         MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
@@ -702,11 +702,6 @@ mod tests {
 
         let _ = std::fs::remove_file(path);
     }
-
-    use cultureops_core::{
-        ApplicationContext, CultureId, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
-        ObservationTarget, RequestId, SampleId,
-    };
 
     fn context(user: &str, organization: &str) -> ApplicationContext {
         ApplicationContext::new(
