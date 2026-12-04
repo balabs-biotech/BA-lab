@@ -8,3 +8,6 @@ description = "Pure domain core for CultureOps Next"
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+sha2 = "0.10"
