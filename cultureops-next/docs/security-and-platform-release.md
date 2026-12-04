@@ -14,6 +14,10 @@ Ce document fixe les contrôles qui doivent être intégrés pendant le dévelop
 - Un refus ou une erreur d'autorisation empêche l'exécution de la commande et le commit. Une erreur métier empêche également le commit ; l'adaptateur doit annuler toute transaction non validée à sa fermeture.
 - Les ports métier et les adaptateurs distants doivent être appelés depuis ce parcours protégé, et non exposés directement à l'interface. L'ajout de cette garde ne dispense jamais les adaptateurs ni Supabase RLS de leurs propres contrôles.
 - Une réponse `Denied`, une erreur d'autorisation, une indisponibilité du service d'identité ou un contexte incomplet bloque l'opération : comportement fermé par défaut.
+- `SessionAuthenticationPort::authenticate` définit le point de validation de session au début de chaque requête. Par défaut, expiration ou révocation après ce point ne rétroagit pas sur une opération déjà admise ; le port actuel ne maintient pas de verrou de session jusqu'au commit.
+- Une révocation stricte en cours de requête exige une garantie propre à l'adaptateur, coordonnée avec la transaction protégée (par exemple verrouillage de la ligne de session/version ou vérification d'un epoch sous isolation sérialisable). Sans cette garantie, annoncer explicitement la sémantique de snapshot au début de requête.
+- L'organisation active est redérivée depuis l'état vérifié de session/appartenance à chaque requête. Un changement d'organisation côté client impose un nouveau contexte authentifié ; un ancien `ApplicationContext` ou le scope local ne donne aucun droit.
+- Une session expirée/révoquée avant le point de validation bloque la requête. Si la révocation et l'opération sont concurrentes après ce point, appliquer l'ordre transactionnel documenté pour les permissions ; ne pas prétendre annuler rétroactivement une opération déjà sérialisée.
 - Les permissions effectives sont obtenues depuis les données d'appartenance et de rôle côté serveur. Aucun rôle ou booléen `is_admin` envoyé par le client n'est fiable.
 - Supabase RLS reste obligatoire pour toutes les tables exposées. Les politiques doivent vérifier l'utilisateur authentifié, l'appartenance à l'organisation et l'action permise. Les contrôles de l'application ne remplacent jamais RLS.
 - Les opérations sensibles vérifient l'autorisation au plus près de la lecture/écriture et, lorsque possible, dans la même transaction afin de réduire les fenêtres TOCTOU.
@@ -42,6 +46,8 @@ Ce document fixe les contrôles qui doivent être intégrés pendant le dévelop
 - L'adaptateur doit appliquer autorisation, vérification du doublon, écritures métier et enregistrement du reçu dans une transaction atomique. Une contrainte d'unicité ou primitive sérialisable doit protéger les livraisons concurrentes.
 - L'autorisation et le scope sont vérifiés côté serveur à chaque réception, même si l'opération vient d'un outbox local auparavant autorisé.
 - Les conflits, révocations et suppressions ne doivent pas être relancés automatiquement sans règle explicite.
+- Une réponse réseau perdue ou un timeout après l'envoi ne prouve ni commit ni rollback. Le client conserve l'opération et rejoue strictement le même `operation_id`, le même scope et le même payload/digest ; le serveur doit retourner le reçu original si le commit a eu lieu.
+- Un retry après résultat de commit incertain ne crée jamais un nouvel identifiant d'opération. Un nouvel identifiant est réservé à une nouvelle commande ou à une résolution explicite de conflit, pas à la répétition d'un transport incertain.
 - Les écritures multi-objets doivent être atomiques. Les transitions de stock et de production doivent préserver les invariants du noyau Rust.
 
 ## 2. Android natif — publication Google Play
