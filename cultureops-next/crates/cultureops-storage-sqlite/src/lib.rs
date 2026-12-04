@@ -748,8 +748,9 @@ mod tests {
                 &context,
                 history_measurement("measurement-later", target.clone(), 200, 25.0),
                 0,
-            ),
-            Ok(1)
+            )
+            .unwrap(),
+            1
         );
         assert_eq!(
             store.append(
@@ -757,8 +758,9 @@ mod tests {
                 &context,
                 history_measurement("measurement-earlier", target.clone(), 100, 23.5),
                 1,
-            ),
-            Ok(2)
+            )
+            .unwrap(),
+            2
         );
         transaction.commit().unwrap();
 
