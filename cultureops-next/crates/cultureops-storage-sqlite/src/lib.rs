@@ -877,7 +877,7 @@ mod tests {
             result,
             Err(super::SqliteStorageError::UnsupportedSchemaVersion {
                 found: 999,
-                supported: 2
+                supported: 3
             })
         ));
 
@@ -1215,8 +1215,17 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 2);
+        let sync_outbox_table_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
+                 WHERE type = 'table' AND name = 'sync_outbox'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(version, 3);
         assert_eq!(history_table_count, 1);
+        assert_eq!(sync_outbox_table_count, 1);
 
         drop(connection);
         drop(store);
