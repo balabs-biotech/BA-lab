@@ -2938,7 +2938,7 @@ mod delivery_scheduler_tests {
     fn ambiguous_acknowledgement_recovery_requeues_pending_operation_for_same_identity() {
         assert_eq!(
             decide_ambiguous_sync_acknowledgement_recovery(Some(
-                SyncOperationPhase::Pending,
+                SyncOperationPhaseKind::Pending,
             )),
             SyncAcknowledgementRecoveryDecision::ReevaluateQueue
         );
