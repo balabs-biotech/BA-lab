@@ -183,6 +183,74 @@ mod tests {
         )
     }
 
+    struct FakeAuthorization {
+        decision: Result<crate::AuthorizationDecision, &'static str>,
+    }
+
+    impl crate::AuthorizationPort<FakeTransaction> for FakeAuthorization {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _transaction: &mut FakeTransaction,
+            _request: &crate::AuthorizationRequest,
+        ) -> Result<crate::AuthorizationDecision, Self::Error> {
+            self.decision
+        }
+    }
+
+    fn authorization_allowed() -> FakeAuthorization {
+        FakeAuthorization {
+            decision: Ok(crate::AuthorizationDecision::Allowed),
+        }
+    }
+
+    #[test]
+    fn denied_sync_application_never_calls_the_idempotency_port() {
+        let uow = FakeUnitOfWork::default();
+        let port = FakeApplyPort {
+            outcome: SyncApplyOutcome::Applied(receipt()),
+            fail: false,
+        };
+        let authorization = FakeAuthorization {
+            decision: Ok(crate::AuthorizationDecision::Denied(
+                crate::AuthorizationDenialReason::PermissionMissing,
+            )),
+        };
+
+        let result = apply_sync_operation(&uow, &authorization, &port, request());
+
+        assert!(matches!(
+            result,
+            Err(SyncApplyServiceError::Authorization(
+                crate::AuthorizationDenialReason::PermissionMissing
+            ))
+        ));
+        assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn authorization_service_failure_stops_sync_application() {
+        let uow = FakeUnitOfWork::default();
+        let port = FakeApplyPort {
+            outcome: SyncApplyOutcome::Applied(receipt()),
+            fail: false,
+        };
+        let authorization = FakeAuthorization {
+            decision: Err("authorization unavailable"),
+        };
+
+        assert_eq!(
+            apply_sync_operation(&uow, &authorization, &port, request()),
+            Err(SyncApplyServiceError::AuthorizationService(
+                "authorization unavailable"
+            ))
+        );
+        assert_eq!(uow.committed.load(std::sync::atomic::Ordering::SeqCst), 0);
+        assert_eq!(uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst), 1);
+    }
+
     #[test]
     fn commits_a_newly_applied_operation() {
         let uow = FakeUnitOfWork::default();
