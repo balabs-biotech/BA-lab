@@ -849,6 +849,50 @@ mod tests {
     }
 
     #[test]
+    fn versioned_sync_operation_pins_payload_schema_and_digest_metadata() {
+        let digest = SyncPayloadDigest::new([7; 32]);
+        let metadata = SyncPayloadMetadata::new(
+            "measurement",
+            3,
+            "sha256",
+            "json-c14n-v1",
+            digest,
+        )
+        .unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("versioned-op-1").unwrap(),
+            scope(),
+            "measurement:temperature=22.5",
+            metadata.clone(),
+        );
+
+        assert_eq!(operation.payload_metadata(), Some(&metadata));
+        assert_eq!(operation.payload_metadata().unwrap().schema_version(), 3);
+        assert_eq!(operation.payload_metadata().unwrap().payload_kind(), "measurement");
+        assert_eq!(operation.payload_metadata().unwrap().digest(), &digest);
+    }
+
+    #[test]
+    fn versioned_sync_operation_rejects_missing_or_invalid_schema_metadata() {
+        assert_eq!(
+            SyncPayloadMetadata::new("", 1, "sha256", "json-c14n-v1", SyncPayloadDigest::new([1; 32])),
+            Err(SyncPayloadMetadataError::InvalidPayloadKind)
+        );
+        assert_eq!(
+            SyncPayloadMetadata::new("measurement", 0, "sha256", "json-c14n-v1", SyncPayloadDigest::new([1; 32])),
+            Err(SyncPayloadMetadataError::InvalidSchemaVersion)
+        );
+        assert_eq!(
+            SyncPayloadMetadata::new("measurement", 1, "", "json-c14n-v1", SyncPayloadDigest::new([1; 32])),
+            Err(SyncPayloadMetadataError::InvalidDigestAlgorithm)
+        );
+        assert_eq!(
+            SyncPayloadMetadata::new("measurement", 1, "sha256", " ", SyncPayloadDigest::new([1; 32])),
+            Err(SyncPayloadMetadataError::InvalidCanonicalization)
+        );
+    }
+
+    #[test]
     fn sync_queue_entry_requires_consistent_retry_metadata() {
         let operation = SyncOperation::new(
             SyncOperationId::parse("entry-1").unwrap(),
@@ -1242,6 +1286,52 @@ mod sync_transport_envelope_tests {
         assert_eq!(
             SyncProtocolVersion::parse(2),
             Err(SyncProtocolVersionError::UnsupportedVersion)
+        );
+    }
+
+    #[test]
+    fn transport_envelope_rejects_schema_or_digest_that_differs_from_pinned_operation() {
+        let context = ApplicationContext::new(
+            UserId::parse("transport-user").unwrap(),
+            OrganizationId::parse("transport-org").unwrap(),
+            RequestId::parse("transport-request").unwrap(),
+        );
+        let digest = SyncPayloadDigest::new([9; 32]);
+        let metadata = SyncPayloadMetadata::new(
+            "measurement",
+            3,
+            "sha256",
+            "json-c14n-v1",
+            digest,
+        )
+        .unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("transport-op-pinned").unwrap(),
+            LocalStorageScope::from_context(&context),
+            "measurement:temperature=22.5",
+            metadata,
+        );
+        let request = SyncApplyRequest::new(context, operation, digest).unwrap();
+
+        assert_eq!(
+            SyncTransportEnvelope::from_apply_request(
+                request.clone(),
+                SyncProtocolVersion::CURRENT,
+                2,
+                None,
+            ),
+            Err(SyncTransportEnvelopeError::PinnedPayloadMetadataMismatch)
+        );
+        assert_eq!(
+            SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                3,
+                None,
+            )
+            .unwrap()
+            .payload_schema_version(),
+            3
         );
     }
 
