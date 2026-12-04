@@ -39,11 +39,33 @@ pub struct SyncOperation<Payload> {
     id: SyncOperationId,
     scope: LocalStorageScope,
     payload: Payload,
+    payload_metadata: Option<SyncPayloadMetadata>,
 }
 
 impl<Payload> SyncOperation<Payload> {
     pub fn new(id: SyncOperationId, scope: LocalStorageScope, payload: Payload) -> Self {
-        Self { id, scope, payload }
+        Self {
+            id,
+            scope,
+            payload,
+            payload_metadata: None,
+        }
+    }
+
+    /// Creates an operation with schema and digest identity pinned at enqueue time.
+    /// Legacy operations remain explicitly unversioned.
+    pub fn new_versioned(
+        id: SyncOperationId,
+        scope: LocalStorageScope,
+        payload: Payload,
+        payload_metadata: SyncPayloadMetadata,
+    ) -> Self {
+        Self {
+            id,
+            scope,
+            payload,
+            payload_metadata: Some(payload_metadata),
+        }
     }
 
     pub fn id(&self) -> &SyncOperationId {
@@ -56,6 +78,11 @@ impl<Payload> SyncOperation<Payload> {
 
     pub fn payload(&self) -> &Payload {
         &self.payload
+    }
+
+    /// Returns immutable schema/digest metadata. None identifies a legacy operation.
+    pub fn payload_metadata(&self) -> Option<&SyncPayloadMetadata> {
+        self.payload_metadata.as_ref()
     }
 }
 
@@ -392,6 +419,47 @@ impl SyncPayloadDigest {
         &self.0
     }
 }
+/// Immutable payload identity metadata captured when a versioned operation is created.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SyncPayloadMetadata {
+    payload_kind: String,
+    schema_version: u16,
+    digest_algorithm: String,
+    canonicalization: String,
+    digest: SyncPayloadDigest,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncPayloadMetadataError {
+    InvalidPayloadKind,
+    InvalidSchemaVersion,
+    InvalidDigestAlgorithm,
+    InvalidCanonicalization,
+}
+
+impl SyncPayloadMetadata {
+    pub fn new(
+        payload_kind: impl Into<String>,
+        schema_version: u16,
+        digest_algorithm: impl Into<String>,
+        canonicalization: impl Into<String>,
+        digest: SyncPayloadDigest,
+    ) -> Result<Self, SyncPayloadMetadataError> {
+        let payload_kind = payload_kind.into();
+        let digest_algorithm = digest_algorithm.into();
+        let canonicalization = canonicalization.into();
+        if payload_kind.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidPayloadKind); }
+        if schema_version == 0 { return Err(SyncPayloadMetadataError::InvalidSchemaVersion); }
+        if digest_algorithm.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidDigestAlgorithm); }
+        if canonicalization.trim().is_empty() { return Err(SyncPayloadMetadataError::InvalidCanonicalization); }
+        Ok(Self { payload_kind, schema_version, digest_algorithm, canonicalization, digest })
+    }
+    pub fn payload_kind(&self) -> &str { &self.payload_kind }
+    pub fn schema_version(&self) -> u16 { self.schema_version }
+    pub fn digest_algorithm(&self) -> &str { &self.digest_algorithm }
+    pub fn canonicalization(&self) -> &str { &self.canonicalization }
+    pub fn digest(&self) -> &SyncPayloadDigest { &self.digest }
+}
 
 /// Wire-protocol version for synchronization requests.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -447,6 +515,7 @@ pub struct SyncTransportEnvelope<Payload> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncTransportEnvelopeError {
     InvalidPayloadSchemaVersion,
+    PinnedPayloadMetadataMismatch,
 }
 
 impl<Payload> SyncTransportEnvelope<Payload> {
@@ -461,10 +530,19 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         }
 
         let (context, operation, payload_digest) = request.into_parts();
+        if let Some(metadata) = operation.payload_metadata() {
+            if metadata.schema_version() != payload_schema_version
+                || metadata.digest() != &payload_digest
+            {
+                return Err(SyncTransportEnvelopeError::PinnedPayloadMetadataMismatch);
+            }
+        }
+
         let SyncOperation {
             id: operation_id,
             scope: _,
             payload,
+            payload_metadata: _,
         } = operation;
 
         Ok(Self {
