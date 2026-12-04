@@ -140,6 +140,24 @@ pub enum SqliteStorageError {
         assert!(!SqliteStorageError::InvalidRecordId.is_retryable_contention());
     }
 
+impl SqliteStorageError {
+    /// Returns true only for SQLite lock-contention errors that may be retried
+    /// after the competing transaction releases its lock.
+    ///
+    /// Constraint violations, malformed data, I/O failures, and domain errors
+    /// are not transient contention and must not be retried automatically.
+    pub fn is_retryable_contention(&self) -> bool {
+        match self {
+            Self::Sqlite(rusqlite::Error::SqliteFailure(error, _)) => matches!(
+                error.code,
+                rusqlite::ffi::ErrorCode::DatabaseBusy
+                    | rusqlite::ffi::ErrorCode::DatabaseLocked
+            ),
+            _ => false,
+        }
+    }
+}
+
 impl std::fmt::Display for SqliteStorageError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
