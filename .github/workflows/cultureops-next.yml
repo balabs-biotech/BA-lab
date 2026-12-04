@@ -1,0 +1,101 @@
+name: CultureOps Next
+
+on:
+  push:
+    branches:
+      - feat/cultureops-next-foundation
+    paths:
+      - "cultureops-next/**"
+      - "scripts/test-cultureops-next-*.mjs"
+      - ".github/workflows/cultureops-next.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cultureops-next-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate independent application
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cultureops-next
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install exact dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --no-audit --no-fund
+          else
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Verify generated npm lockfile
+        run: test -s package-lock.json
+
+      - name: Upload generated npm lockfile for version-controlled review
+        uses: actions/upload-artifact@v4
+        with:
+          name: cultureops-next-package-lock
+          path: cultureops-next/package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+
+      - name: Run unit and contract tests
+        run: npm test
+
+      - name: Validate interface direction prototype
+        run: node ../scripts/test-cultureops-next-prototype.mjs
+
+      - name: Enforce application architecture boundaries
+        run: node ../scripts/test-cultureops-next-architecture.mjs
+
+      - name: Check TypeScript
+        run: npm run typecheck
+
+      - name: Build static application
+        run: npm run build
+
+      - name: Verify static build entry
+        run: test -s dist/index.html
+
+  commit-lockfile:
+    name: Commit initial npm lockfile
+    needs: validate
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/cultureops-next-foundation'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download validated lockfile
+        uses: actions/download-artifact@v4
+        with:
+          name: cultureops-next-package-lock
+          path: cultureops-next
+
+      - name: Commit lockfile once
+        run: |
+          if git ls-files --error-unmatch cultureops-next/package-lock.json >/dev/null 2>&1; then
+            echo "package-lock.json is already version-controlled."
+            exit 0
+          fi
+          test -s cultureops-next/package-lock.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cultureops-next/package-lock.json
+          git commit -m "build(cultureops-next): lock validated dependency graph"
+          git push
+
