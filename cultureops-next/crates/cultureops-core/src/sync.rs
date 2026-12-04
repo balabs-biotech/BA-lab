@@ -2081,6 +2081,41 @@ mod sync_transport_envelope_tests {
     }
 
     #[test]
+    fn transport_envelope_dispatch_validation_checks_capabilities_and_received_digest_together() {
+        use crate::sync_capabilities::{
+            SyncCapabilityDocument, SyncDigestCapability, SyncPayloadSchemaCapability,
+        };
+
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            vec!["per-item-results".into()],
+        ).unwrap();
+        let mut envelope = SyncTransportEnvelope::from_apply_request(
+            apply_request(),
+            SyncProtocolVersion::CURRENT,
+            1,
+            None,
+        ).unwrap();
+
+        assert_eq!(envelope.validate_for_dispatch(&capabilities), Ok(()));
+
+        envelope.canonical_payload_bytes[0] ^= 1;
+        assert_eq!(
+            envelope.validate_for_dispatch(&capabilities),
+            Err(SyncTransportEnvelopeValidationError::Integrity(
+                SyncTransportEnvelopeIntegrityError::PayloadDigestMismatch
+            ))
+        );
+    }
+
+    #[test]
     fn transport_envelope_detects_received_canonical_bytes_changed_after_construction() {
         let mut envelope = SyncTransportEnvelope::from_apply_request(
             apply_request(),
