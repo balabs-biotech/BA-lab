@@ -132,6 +132,42 @@ run against the actual database engine and isolation strategy selected for the
 server adapter. The current SQLite local outbox tests do not prove this
 server-side race behavior.
 
+## Minimum server-adapter concurrency test harness
+
+The adapter test suite must use the production database engine (or the same
+engine, version family, transaction isolation, and constraint definitions used
+in production). An in-memory fake, SQLite local-store test, or mocked repository
+is not an acceptable substitute.
+
+For each race test, use two independent database connections and independent
+transactions. Coordinate the workers with barriers/latches so the test can
+force overlap at the idempotency-claim boundary; do not depend on sleeps or
+scheduler timing. Observe committed domain state and receipt rows from a third
+connection after both workers have completed.
+
+Required assertions:
+
+- **Same key, same digest:** one domain application, one durable receipt, two
+  successful responses, and byte-for-byte/equality-identical receipt fields.
+- **Same key, different digests:** one domain application and one receipt;
+  the other request is a payload mismatch, never a second write.
+- **Claimant rollback:** inject a failure after claiming the key and before
+  commit; assert no domain write and no receipt survive, then prove a later
+  request can claim and apply the key.
+- **Lost response replay:** commit the first request but suppress its response;
+  replay it and assert the original receipt and unchanged domain revision.
+- **Scope isolation:** reuse the same operation ID under another authenticated
+  user and under another organization; assert independent keys and no
+  cross-scope receipt visibility.
+- **Concurrent authorization change:** if membership/permission state can
+  change concurrently, verify the adapter's transaction/isolation strategy
+  cannot apply an operation using stale authorization.
+
+The test report must record database engine/version, isolation level, unique
+constraint definition, conflict/claim SQL strategy, and whether a retry opens a
+new transaction or safely reuses the current one. A passing core unit test is
+not evidence for any of these database-level properties.
+
 ## Acceptance criteria before adapter implementation
 
 - Every outcome has a stable Rust representation and explicit serialization name.
