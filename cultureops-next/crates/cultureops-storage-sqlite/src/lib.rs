@@ -7,9 +7,8 @@
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
-    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort,
-    SyncAcknowledgement, SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation,
-    SyncOperationId,
+    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
+    SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -61,9 +60,8 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidStoredSyncOperation => {
                 formatter.write_str("stored synchronization operation is invalid")
             }
-            Self::SyncOperationPayloadMismatch => formatter.write_str(
-                "synchronization operation ID already exists with a different payload",
-            ),
+            Self::SyncOperationPayloadMismatch => formatter
+                .write_str("synchronization operation ID already exists with a different payload"),
             Self::SyncOperationNotFound => {
                 formatter.write_str("synchronization operation does not exist in this scope")
             }
@@ -723,8 +721,7 @@ mod tests {
         ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
         MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
         OfflineSyncQueuePort, OrganizationId, RequestId, SampleId, SyncAcknowledgement,
-        SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-        UserId,
+        SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId, UserId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -735,8 +732,16 @@ mod tests {
         std::env::temp_dir().join(format!("cultureops-sqlite-{}-{id}.db", std::process::id()))
     }
 
-    fn sync_operation(id: &str, scope: LocalStorageScope, payload: &str) -> SyncOperation<String> {
-        SyncOperation::new(SyncOperationId::parse(id).unwrap(), scope, payload.to_owned())
+    fn sync_operation(
+        id: &str,
+        scope: LocalStorageScope,
+        payload: &str,
+    ) -> SyncOperation<String> {
+        SyncOperation::new(
+            SyncOperationId::parse(id).unwrap(),
+            scope,
+            payload.to_owned(),
+        )
     }
 
     fn scope(user: &str, organization: &str) -> LocalStorageScope {
@@ -1308,19 +1313,23 @@ mod tests {
         let mut transaction = store.begin_local(&partition).unwrap();
 
         assert_eq!(
-            store.enqueue(
-                &mut transaction,
-                &partition,
-                sync_operation("op-1", partition.clone(), "payload-1")
-            ).unwrap(),
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation("op-1", partition.clone(), "payload-1"),
+                )
+                .unwrap(),
             SyncEnqueueOutcome::Queued
         );
         assert_eq!(
-            store.enqueue(
-                &mut transaction,
-                &partition,
-                sync_operation("op-1", partition.clone(), "payload-1")
-            ).unwrap(),
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation("op-1", partition.clone(), "payload-1"),
+                )
+                .unwrap(),
             SyncEnqueueOutcome::AlreadyQueued
         );
         assert!(matches!(
@@ -1331,11 +1340,13 @@ mod tests {
             ),
             Err(SqliteStorageError::SyncOperationPayloadMismatch)
         ));
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("op-2", partition.clone(), "payload-2")
-        ).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("op-2", partition.clone(), "payload-2"),
+            )
+            .unwrap();
         transaction.commit().unwrap();
         drop(store);
 
@@ -1358,25 +1369,31 @@ mod tests {
         let partition = scope("sync-user", "sync-org");
         let mut transaction = store.begin_local(&partition).unwrap();
         for id in ["ack", "conflict", "pending"] {
-            store.enqueue(
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation(id, partition.clone(), id),
+                )
+                .unwrap();
+        }
+        store
+            .acknowledge(
                 &mut transaction,
                 &partition,
-                sync_operation(id, partition.clone(), id)
-            ).unwrap();
-        }
-        store.acknowledge(
-            &mut transaction,
-            &partition,
-            SyncAcknowledgement::new(SyncOperationId::parse("ack").unwrap())
-        ).unwrap();
-        store.mark_conflict(
-            &mut transaction,
-            &partition,
-            SyncConflict::new(
-                SyncOperationId::parse("conflict").unwrap(),
-                SyncConflictKind::PermissionRevoked
+                SyncAcknowledgement::new(SyncOperationId::parse("ack").unwrap()),
             )
-        ).unwrap();
+            .unwrap();
+        store
+            .mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(
+                    SyncOperationId::parse("conflict").unwrap(),
+                    SyncConflictKind::PermissionRevoked,
+                ),
+            )
+            .unwrap();
         assert!(matches!(
             store.acknowledge(
                 &mut transaction,
@@ -1399,11 +1416,13 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let first = scope("user-a", "org-a");
         let mut writer = store.begin_local(&first).unwrap();
-        store.enqueue(
-            &mut writer,
-            &first,
-            sync_operation("same-id", first.clone(), "payload")
-        ).unwrap();
+        store
+            .enqueue(
+                &mut writer,
+                &first,
+                sync_operation("same-id", first.clone(), "payload"),
+            )
+            .unwrap();
         writer.commit().unwrap();
 
         for other in [scope("user-b", "org-a"), scope("user-a", "org-b")] {
@@ -1430,11 +1449,13 @@ mod tests {
             ),
             Err(SqliteStorageError::ContextScopeMismatch)
         ));
-        store.enqueue(
-            &mut transaction,
-            &partition,
-            sync_operation("rollback-op", partition.clone(), "payload")
-        ).unwrap();
+        store
+            .enqueue(
+                &mut transaction,
+                &partition,
+                sync_operation("rollback-op", partition.clone(), "payload"),
+            )
+            .unwrap();
         drop(transaction);
 
         let mut read = store.begin_local(&partition).unwrap();
@@ -1451,11 +1472,13 @@ mod tests {
         let partition = scope("sync-user", "sync-org");
         let mut transaction = store.begin_local(&partition).unwrap();
         for id in ["first", "second", "third"] {
-            store.enqueue(
-                &mut transaction,
-                &partition,
-                sync_operation(id, partition.clone(), id)
-            ).unwrap();
+            store
+                .enqueue(
+                    &mut transaction,
+                    &partition,
+                    sync_operation(id, partition.clone(), id),
+                )
+                .unwrap();
         }
         let pending = store.pending(&mut transaction, &partition, 2).unwrap();
         assert_eq!(pending.len(), 2);
@@ -1465,6 +1488,4 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
-
 }
