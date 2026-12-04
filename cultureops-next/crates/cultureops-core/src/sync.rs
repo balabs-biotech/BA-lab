@@ -3477,7 +3477,7 @@ mod delivery_scheduler_tests {
         let expected_id = SyncOperationId::parse("ambiguous-claim").unwrap();
 
         assert_eq!(
-            decide_ambiguous_sync_claim_recovery(
+            decide_ambiguous_sync_claim_recovery::<&str>(
                 &scope(), &expected_id, 0, None, 120,
             ),
             Ok(SyncClaimRecoveryDecision::Pause)
