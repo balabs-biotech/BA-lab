@@ -10,7 +10,7 @@ use cultureops_core::{
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease,
-    SyncDeliveryOwnerToken, SyncPayloadDigest, SyncPayloadMetadata, SyncOperationPhaseKind, SyncQueueEntry,
+    SyncDeliveryOwnerToken, SyncPayloadDigest, SyncPayloadMetadata, SyncOperationPhaseKind, SyncOperationPhaseKind, SyncQueueEntry,
     SyncRetryPolicy,
 };
 use rusqlite::{params, Connection, OptionalExtension};
@@ -543,6 +543,43 @@ impl SqliteLocalStore {
 }
 
 impl SqliteLocalStore {
+    /// Reads the durable phase of one operation inside the caller's fresh transaction.
+    /// The result distinguishes an acknowledged row from a conflict or a missing row;
+    /// terminal timestamps are not fabricated because schema v8 does not persist them.
+    pub fn sync_operation_phase(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+    ) -> Result<Option<SyncOperationPhaseKind>, SqliteStorageError> {
+        ensure_sync_scope(transaction, scope)?;
+        let row: Option<(String, Option<String>)> = transaction.connection.query_row(
+            "SELECT state, conflict_kind FROM sync_outbox
+             WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
+            params![transaction.user_id, transaction.organization_id, operation_id.as_str()],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        ).optional()?;
+
+        let Some((state, conflict_kind)) = row else {
+            return Ok(None);
+        };
+        let phase = match state.as_str() {
+            "pending" if conflict_kind.is_none() => SyncOperationPhaseKind::Pending,
+            "acknowledged" if conflict_kind.is_none() => SyncOperationPhaseKind::Acknowledged,
+            "conflicted" => {
+                let kind = match conflict_kind.as_deref() {
+                    Some("concurrent_modification") => SyncConflictKind::ConcurrentModification,
+                    Some("deleted_remotely") => SyncConflictKind::DeletedRemotely,
+                    Some("permission_revoked") => SyncConflictKind::PermissionRevoked,
+                    _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
+                };
+                SyncOperationPhaseKind::Conflicted { kind }
+            }
+            _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
+        };
+        Ok(Some(phase))
+    }
+
     /// Atomically reserves one pending outbox operation for a worker.
     ///
     /// The claim and retry-attempt metadata are committed by the caller's
