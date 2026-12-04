@@ -315,8 +315,10 @@ current in-memory scheduling decision.
 ## Concurrent local worker ownership
 
 The SQLite adapter now provides a durable, scope-bound lease in schema
-version 8. `claim_delivery` conditionally claims one pending operation only
-when no live owner exists (or the previous lease has expired). It stores the
+version 8. `claim_delivery` conditionally claims only the oldest pending
+operation in the scope, and only when no live owner exists (or the previous
+lease has expired). This storage-level guard preserves FIFO even if a runtime
+mistakenly asks to claim a later operation. It stores the
 opaque owner token, expiry timestamp, attempt increment and attempt timestamp
 in one SQLite write transaction. The caller must commit that transaction before
 starting network I/O.
