@@ -1537,9 +1537,18 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 4);
+        let conflict_resolution_table_count: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
+                 WHERE type = 'table' AND name = 'sync_conflict_resolutions'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(version, 5);
         assert_eq!(history_table_count, 1);
         assert_eq!(sync_outbox_table_count, 1);
+        assert_eq!(conflict_resolution_table_count, 1);
 
         drop(connection);
         drop(store);
@@ -2054,6 +2063,75 @@ mod tests {
         ).unwrap();
         assert_eq!(decision, ("discard_local".to_owned(), None, 456));
         read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn replaying_the_same_conflict_resolution_is_idempotent() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("replay-user", "replay-org");
+        let original = sync_operation("replay-original", partition.clone(), "old");
+        let replacement = sync_operation("replay-replacement", partition.clone(), "new");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
+        store.mark_conflict(
+            &mut transaction,
+            &partition,
+            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
+        ).unwrap();
+        let first = SyncConflictResolution::retry_with_replacement(
+            &original,
+            replacement.clone(),
+        ).unwrap();
+        assert_eq!(
+            store.resolve_conflict(&mut transaction, &partition, first, 321),
+            Ok(SyncConflictResolutionOutcome::Resolved)
+        );
+        let replay = SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
+        assert_eq!(
+            store.resolve_conflict(&mut transaction, &partition, replay, 321),
+            Ok(SyncConflictResolutionOutcome::AlreadyResolved)
+        );
+        assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn failed_replacement_insert_does_not_leave_a_resolution_record() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("atomic-user", "atomic-org");
+        let original = sync_operation("atomic-original", partition.clone(), "old");
+        let existing = sync_operation("taken-id", partition.clone(), "already-used");
+        let replacement = sync_operation("taken-id", partition.clone(), "new-payload");
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut transaction, &partition, original.clone()).unwrap();
+        store.enqueue(&mut transaction, &partition, existing).unwrap();
+        store.mark_conflict(
+            &mut transaction,
+            &partition,
+            SyncConflict::new(original.id().clone(), SyncConflictKind::ConcurrentModification),
+        ).unwrap();
+
+        let resolution =
+            SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
+        assert!(store.resolve_conflict(&mut transaction, &partition, resolution, 654).is_err());
+        let count: i64 = transaction.connection.query_row(
+            "SELECT COUNT(*) FROM sync_conflict_resolutions
+             WHERE user_id = ?1 AND organization_id = ?2
+               AND conflicted_operation_id = 'atomic-original'",
+            params![transaction.user_id, transaction.organization_id],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(count, 0);
+        assert_eq!(store.pending(&mut transaction, &partition, 10).unwrap().len(), 1);
+        transaction.commit().unwrap();
 
         drop(store);
         let _ = std::fs::remove_file(path);
