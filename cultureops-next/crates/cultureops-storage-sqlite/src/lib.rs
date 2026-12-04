@@ -109,6 +109,37 @@ pub enum SqliteStorageError {
     SyncConflictAlreadyResolved,
 }
 
+
+    #[test]
+    fn sqlite_contention_errors_are_classified_as_retryable_only_for_busy_and_locked() {
+        let busy = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error {
+                code: rusqlite::ffi::ErrorCode::DatabaseBusy,
+                extended_code: rusqlite::ffi::SQLITE_BUSY,
+            },
+            None,
+        ));
+        let locked = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error {
+                code: rusqlite::ffi::ErrorCode::DatabaseLocked,
+                extended_code: rusqlite::ffi::SQLITE_LOCKED,
+            },
+            None,
+        ));
+        let constraint = SqliteStorageError::Sqlite(rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error {
+                code: rusqlite::ffi::ErrorCode::ConstraintViolation,
+                extended_code: rusqlite::ffi::SQLITE_CONSTRAINT_UNIQUE,
+            },
+            None,
+        ));
+
+        assert!(busy.is_retryable_contention());
+        assert!(locked.is_retryable_contention());
+        assert!(!constraint.is_retryable_contention());
+        assert!(!SqliteStorageError::InvalidRecordId.is_retryable_contention());
+    }
+
 impl std::fmt::Display for SqliteStorageError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
