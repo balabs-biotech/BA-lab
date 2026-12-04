@@ -130,3 +130,19 @@ Avant chaque session de synchronisation en ligne, le client découvre les capaci
 **Contrat détaillé**
 
 Les champs, l'algorithme de sélection, les règles de limites et les tests d'acceptation sont définis dans [le contrat de capacités de synchronisation](sync-capability-contract.md). Les résultats métier, reçus et règles de livraison partielle restent définis dans [le contrat de réponse de synchronisation](sync-response-contract.md).
+
+## ADR-007 — Identité immuable des payloads de synchronisation
+
+**Décision**
+
+Une opération d'outbox conserve de sa création jusqu'à sa résolution son scope, son identifiant, son type de payload, sa version de schéma, sa représentation canonique et son digest. Une migration de stockage local ne modifie pas cette identité. Une lecture compatible peut produire une projection mémoire actuelle, mais ne réécrit jamais le payload historique.
+
+Si le serveur ne prend plus en charge le schéma historique, l'opération reste conservée et bloquée. Toute traduction nécessaire crée une nouvelle opération, avec un nouvel identifiant, une relation durable vers l'original et une transaction atomique de remplacement/résolution. Aucune migration automatique n'est autorisée par cet ADR.
+
+**État de l'implémentation**
+
+Le modèle Rust actuel et la table SQLite `sync_outbox` ne stockent pas encore tous les métadonnées nécessaires pour garantir cette décision. Il s'agit d'un écart connu, à corriger avant d'activer la négociation multi-version ou une migration de payload. Les lignes historiques sans métadonnées prouvables doivent être classées legacy/unknown et bloquées, jamais étiquetées arbitrairement avec la version courante.
+
+**Contrat détaillé**
+
+Les trois domaines de version, les règles de lecture, de remplacement et les critères de migration SQLite/IndexedDB sont définis dans [le contrat d'évolution des payloads](sync-payload-evolution-contract.md).
