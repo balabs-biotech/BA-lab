@@ -2703,4 +2703,125 @@ mod delivery_scheduler_tests {
         );
     }
 
+
+    #[test]
+    fn ambiguous_claim_recovery_waits_for_a_persisted_live_lease() {
+        let refreshed = SyncQueueEntry::new_with_delivery_lease(
+            SyncOperation::new(
+                SyncOperationId::parse("ambiguous-claim").unwrap(),
+                scope(),
+                "payload",
+            ),
+            1,
+            Some(100),
+            Some(160),
+        ).unwrap();
+
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery(
+                &scope(),
+                &SyncOperationId::parse("ambiguous-claim").unwrap(),
+                0,
+                Some(&refreshed),
+                120,
+            ),
+            Ok(SyncClaimRecoveryDecision::WaitUntil(160))
+        );
+    }
+
+    #[test]
+    fn ambiguous_claim_recovery_rechecks_an_unchanged_unclaimed_operation() {
+        let refreshed = entry("ambiguous-claim", 0, None);
+
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery(
+                &scope(),
+                &SyncOperationId::parse("ambiguous-claim").unwrap(),
+                0,
+                Some(&refreshed),
+                120,
+            ),
+            Ok(SyncClaimRecoveryDecision::ReevaluateQueue)
+        );
+    }
+
+    #[test]
+    fn ambiguous_claim_recovery_rechecks_an_expired_persisted_lease() {
+        let refreshed = SyncQueueEntry::new_with_delivery_lease(
+            SyncOperation::new(
+                SyncOperationId::parse("ambiguous-claim").unwrap(),
+                scope(),
+                "payload",
+            ),
+            1,
+            Some(100),
+            Some(110),
+        ).unwrap();
+
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery(
+                &scope(),
+                &SyncOperationId::parse("ambiguous-claim").unwrap(),
+                0,
+                Some(&refreshed),
+                110,
+            ),
+            Ok(SyncClaimRecoveryDecision::ReevaluateQueue)
+        );
+    }
+
+    #[test]
+    fn ambiguous_claim_recovery_pauses_when_attempt_changed_without_a_lease() {
+        let refreshed = entry("ambiguous-claim", 1, Some(100));
+
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery(
+                &scope(),
+                &SyncOperationId::parse("ambiguous-claim").unwrap(),
+                0,
+                Some(&refreshed),
+                120,
+            ),
+            Ok(SyncClaimRecoveryDecision::Pause)
+        );
+    }
+
+    #[test]
+    fn ambiguous_claim_recovery_pauses_when_operation_is_missing_or_replaced() {
+        let replacement = entry("different-operation", 0, None);
+        let expected_id = SyncOperationId::parse("ambiguous-claim").unwrap();
+
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery(
+                &scope(), &expected_id, 0, None, 120,
+            ),
+            Ok(SyncClaimRecoveryDecision::Pause)
+        );
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery(
+                &scope(), &expected_id, 0, Some(&replacement), 120,
+            ),
+            Ok(SyncClaimRecoveryDecision::Pause)
+        );
+    }
+
+    #[test]
+    fn ambiguous_claim_recovery_rejects_a_foreign_scope_and_negative_time() {
+        let foreign = entry_in_scope("ambiguous-claim", other_scope(), 0, None);
+        let expected_id = SyncOperationId::parse("ambiguous-claim").unwrap();
+
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery(
+                &scope(), &expected_id, 0, Some(&foreign), 120,
+            ),
+            Err(SyncQueueEntryError::ScopeMismatch)
+        );
+        assert_eq!(
+            decide_ambiguous_sync_claim_recovery::<&str>(
+                &scope(), &expected_id, 0, None, -1,
+            ),
+            Err(SyncQueueEntryError::InvalidCurrentTimestamp)
+        );
+    }
+
 }
