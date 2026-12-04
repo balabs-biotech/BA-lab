@@ -17,6 +17,10 @@ Ce document fixe les contrôles qui doivent être intégrés pendant le dévelop
 - Les permissions effectives sont obtenues depuis les données d'appartenance et de rôle côté serveur. Aucun rôle ou booléen `is_admin` envoyé par le client n'est fiable.
 - Supabase RLS reste obligatoire pour toutes les tables exposées. Les politiques doivent vérifier l'utilisateur authentifié, l'appartenance à l'organisation et l'action permise. Les contrôles de l'application ne remplacent jamais RLS.
 - Les opérations sensibles vérifient l'autorisation au plus près de la lecture/écriture et, lorsque possible, dans la même transaction afin de réduire les fenêtres TOCTOU.
+- Une transaction commune ne suffit pas à elle seule contre une révocation concurrente : l'adaptateur doit garantir que la décision reste valide jusqu'au commit, par verrouillage des lignes d'appartenance/permissions pertinentes ou par une stratégie sérialisable qui détecte et annule les courses. Le choix doit être vérifié sur le moteur réel.
+- L'ordre de concurrence est explicite : si la révocation est sérialisée avant l'opération, celle-ci est refusée ; si l'opération obtient le verrou ou gagne la sérialisation en premier, elle peut terminer avant la révocation. Ne pas promettre une révocation instantanée sans garantie transactionnelle correspondante.
+- Le contrôle d'autorisation doit aussi s'appliquer aux relectures idempotentes : un reçu déjà existant ne contourne jamais une permission actuellement révoquée. L'identité et l'organisation du reçu doivent correspondre au contexte authentifié avant de le retourner.
+- Les tests d'intégration doivent faire courir une écriture protégée et une révocation concurrente dans des transactions séparées, dans les deux ordres. Ils vérifient qu'aucune opération ne passe après une révocation qui a gagné l'ordre de sérialisation, et qu'aucune lecture de reçu ne traverse le périmètre utilisateur/organisation.
 
 ### Protection des données et sessions
 
