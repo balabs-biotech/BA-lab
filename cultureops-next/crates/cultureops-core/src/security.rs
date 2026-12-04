@@ -160,6 +160,22 @@ impl AuthorizationRequest {
 /// Implementations must derive effective permissions from verified identity
 /// and server-side membership data, not from client-supplied role flags.
 /// Errors are not grants: callers must abort when this method returns Err.
+///
+/// The decision protects the operation only if the adapter preserves its
+/// validity until the transaction commits. A shared transaction by itself does
+/// not prevent a concurrent membership or role revocation from becoming
+/// visible between authorization and the protected write. Adapters must use a
+/// database-specific concurrency guarantee: for example, lock every
+/// membership/permission row whose state authorizes the operation so a
+/// conflicting revocation waits, or use a serializable strategy that detects
+/// the race and aborts one transaction. The protected mutation must also remain
+/// scoped to the verified user and organization.
+///
+/// Define the ordering explicitly: if revocation wins the serialization/lock
+/// order, the protected operation is denied; if the operation wins, it may
+/// commit before the revocation. Never claim immediate revocation while using
+/// an isolation strategy that permits a stale authorization decision.
+///
 /// Supabase adapters must still rely on RLS as defense in depth; this port is
 /// not a replacement for database policies.
 pub trait AuthorizationPort<T: ApplicationTransaction> {
