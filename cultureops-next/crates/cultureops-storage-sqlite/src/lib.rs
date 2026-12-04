@@ -949,7 +949,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_new_database_applies_schema_version_three() {
+    fn opening_a_new_database_applies_schema_version_four() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
@@ -958,7 +958,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -978,7 +978,7 @@ mod tests {
             result,
             Err(super::SqliteStorageError::UnsupportedSchemaVersion {
                 found: 999,
-                supported: 3
+                supported: 4
             })
         ));
 
