@@ -3,6 +3,7 @@
 Status: normative application contract, version 1 proposal.
 
 This document defines the response semantics shared by Android, Web and future desktop clients. It does not define an HTTP framework, Supabase RPC, or database schema.
+Capability discovery, exact version selection, payload-schema compatibility and published size limits are defined separately in [the synchronization capability contract](sync-capability-contract.md). Clients must complete that negotiation before online delivery.
 
 ## Envelope
 
