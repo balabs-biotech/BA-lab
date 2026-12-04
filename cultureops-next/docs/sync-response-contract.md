@@ -264,3 +264,45 @@ not evidence for any of these database-level properties.
 - Authorization failures never trigger blind retry loops.
 - Transient failures preserve the local outbox entry and retry metadata.
 - Contract tests cover every outcome, unknown codes, mismatched operation IDs/digests, and replay after an ambiguous network timeout.
+
+
+## FIFO delivery scheduler contract
+
+The core scheduler is a pure decision function over one scope's ordered pending
+entries. It considers only the oldest pending entry and returns exactly one of:
+
+- `idle`: the scope has no pending entries.
+- `dispatch(operation_id)`: the head entry is due; persist its attempt metadata
+  before starting network I/O, then send that exact operation.
+- `wait_until(timestamp)`: the head entry is not due; do not skip it to send a
+  later entry, even if a later entry has no retry delay.
+
+This strict head-of-line rule preserves enqueue order for operations whose
+meaning may depend on earlier local changes. A conflict is removed from the
+automatic pending sequence only after it is durably marked conflicted; its
+explicit replacement is a new operation and enters the queue at its own
+durable enqueue position.
+
+A timeout, connection loss, or unknown delivery outcome does not acknowledge,
+conflict, or discard the head entry. It remains pending with the same scope,
+operation ID, schema identity, canonical bytes, and digest. Once due, the
+worker replays that same operation; server idempotency resolves whether the
+first request committed.
+
+The scheduler performs no storage or network I/O and does not own worker
+lifecycle, authentication refresh, jitter, or background execution. Runtime
+adapters must:
+- load pending entries in stable enqueue order for exactly one immutable scope;
+- persist the attempt increment and timestamp before dispatch;
+- stop the current scope's run on unauthorized, conflict, permanent rejection,
+  or any ambiguous local persistence result;
+- acknowledge only after validating the exact success receipt;
+- retain pending state after retryable failures and ambiguous transport errors;
+- apply positive bounded jitter only in the runtime, never shortening the
+  computed local/server minimum deadline.
+
+A server-provided retry delay is a minimum for the head operation and is
+combined as `max(local_backoff, server_retry_after)`. It is not a reason to
+reorder the queue. The adapter must persist any server hint it intends to
+honor across process restarts; otherwise it may only apply the hint to the
+current in-memory scheduling decision.
