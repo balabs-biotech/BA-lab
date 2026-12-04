@@ -149,6 +149,7 @@ impl SqliteLocalStore {
                     UNIQUE (
                         user_id, organization_id, target_type, target_id, append_order
                     ),
+                    UNIQUE (user_id, organization_id, measurement_id),
                     FOREIGN KEY (user_id, organization_id, target_type, target_id)
                         REFERENCES measurement_histories (
                             user_id, organization_id, target_type, target_id
@@ -437,13 +438,11 @@ impl MeasurementHistoryPort<SqliteTransaction> for SqliteLocalStore {
             "SELECT EXISTS(
                 SELECT 1 FROM measurement_records
                 WHERE user_id = ?1 AND organization_id = ?2
-                  AND target_type = ?3 AND target_id = ?4 AND measurement_id = ?5
+                  AND measurement_id = ?3
              )",
             params![
                 transaction.user_id,
                 transaction.organization_id,
-                target_type,
-                target_id,
                 measurement.id().as_str()
             ],
             |row| row.get(0),
@@ -1050,4 +1049,52 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn measurement_ids_are_unique_across_targets_in_one_scope() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = context("history-user", "history-org");
+        let first_target = history_target("culture-history-global-id");
+        let second_target =
+            ObservationTarget::Sample(SampleId::parse("sample-history-global-id").unwrap());
+        let scope = LocalStorageScope::from_context(&context);
+        let mut transaction = store.begin_local(&scope).unwrap();
+
+        store
+            .append(
+                &mut transaction,
+                &context,
+                history_measurement("measurement-global-id", first_target.clone(), 100, 24.0),
+                0,
+            )
+            .unwrap();
+        assert!(matches!(
+            store.append(
+                &mut transaction,
+                &context,
+                history_measurement("measurement-global-id", second_target.clone(), 200, 25.0),
+                0,
+            ),
+            Err(SqliteStorageError::DuplicateMeasurementId)
+        ));
+        transaction.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        assert!(store
+            .load_for_target(&mut read, &context, &second_target)
+            .unwrap()
+            .is_none());
+        let first = store
+            .load_for_target(&mut read, &context, &first_target)
+            .unwrap()
+            .unwrap();
+        assert_eq!(first.revision(), 1);
+        assert_eq!(first.measurements().len(), 1);
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
