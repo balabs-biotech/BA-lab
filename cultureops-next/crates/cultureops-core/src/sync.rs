@@ -74,6 +74,7 @@ pub struct SyncQueueEntry<Payload> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncQueueEntryError {
     InvalidAttemptMetadata,
+    RetryDeadlineOverflow,
 }
 
 impl<Payload> SyncQueueEntry<Payload> {
@@ -107,6 +108,30 @@ impl<Payload> SyncQueueEntry<Payload> {
 
     pub fn last_attempt_at(&self) -> Option<i64> {
         self.last_attempt_at
+    }
+
+    /// Computes the earliest retry deadline from durable attempt metadata.
+    ///
+    /// A never-attempted entry is immediately eligible and therefore has no
+    /// retry deadline. For attempted entries, the policy delay is added to the
+    /// last attempt timestamp. Overflow is reported rather than wrapping or
+    /// silently scheduling an incorrect time.
+    pub fn next_retry_at(
+        &self,
+        policy: &SyncRetryPolicy,
+    ) -> Result<Option<i64>, SyncQueueEntryError> {
+        let Some(last_attempt_at) = self.last_attempt_at else {
+            return Ok(None);
+        };
+        let delay = policy
+            .delay_seconds_for_attempt(self.attempt_count)
+            .ok_or(SyncQueueEntryError::InvalidAttemptMetadata)?;
+        let delay = i64::try_from(delay)
+            .map_err(|_| SyncQueueEntryError::RetryDeadlineOverflow)?;
+        let deadline = last_attempt_at
+            .checked_add(delay)
+            .ok_or(SyncQueueEntryError::RetryDeadlineOverflow)?;
+        Ok(Some(deadline))
     }
 }
 
