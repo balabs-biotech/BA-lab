@@ -39,7 +39,13 @@ SQLite schema version 6 now has nullable columns for those fields. New versioned
 
 Rows created before schema version 6 are migrated with all new metadata columns NULL. They remain readable as legacy/unversioned operations; no historical version or digest is invented.
 
-This is a partial implementation, not permission to enable multi-version delivery globally. Existing callers using the legacy constructor still create unversioned operations. The adapter does not independently calculate or prove that the supplied digest matches the payload's canonical bytes, and IndexedDB has not yet implemented the equivalent persistence contract. Capability negotiation and delivery must remain blocked for operations without proven metadata until those remaining boundaries are completed.
+This is a partial implementation, not permission to enable multi-version delivery globally. Existing callers using the legacy constructor still create unversioned operations. The Rust core now exposes SHA-256 calculation over caller-produced canonical bytes and a versioned-operation constructor that calculates and pins that digest in the same call. The core intentionally does not serialize arbitrary payload types: the caller must produce the canonical bytes from the exact payload and schema version named by the metadata. The lower-level metadata constructor that accepts a precomputed digest remains available for trusted persistence rehydration and compatibility paths; it does not itself prove the digest-to-payload relationship. The current SQLite schema persists the digest metadata but does not persist a separate canonical-byte representation or independently re-hash payloads when rows are reloaded. Therefore this closes the unchecked-digest calculation gap for new callers that use the canonical-bytes constructor, but it does not yet prove every existing enqueue/rehydration path. IndexedDB has not yet implemented the equivalent persistence contract. Capability negotiation and delivery must remain blocked for operations that have not passed through a verified canonicalization path.
+
+
+
+### Canonical digest construction
+
+New versioned-operation callers should use the Rust core constructor that accepts canonical payload bytes. It currently supports SHA-256 only and rejects other algorithm identifiers rather than silently substituting an algorithm. Canonicalization remains payload-schema-specific and is performed by the caller; the canonicalization identifier records which deterministic procedure produced the bytes. A caller must not pass bytes from a different payload, schema version or canonicalization procedure. The constructor proves the digest matches the bytes it receives, not that an arbitrary caller serialized the logical payload correctly. Existing constructors accepting a precomputed digest remain a compatibility surface and must not be treated as proof of canonicalization.
 
 ## 4. Read compatibility versus rewrite
 
