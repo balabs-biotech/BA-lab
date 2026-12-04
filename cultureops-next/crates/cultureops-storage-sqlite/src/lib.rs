@@ -4528,4 +4528,72 @@ mod tests {
     }
 
 
+    #[test]
+    fn ambiguous_acknowledgement_rollback_preserves_exact_pending_identity_and_digest_after_restart() {
+        let path = database_path();
+        let partition = scope("ambiguous-ack-payload-user", "ambiguous-ack-payload-org");
+        let operation_id = SyncOperationId::parse("ambiguous-ack-payload-op").unwrap();
+        let expected_bytes = b"payload\\x2a";
+        let expected_digest = SyncPayloadDigest::sha256(expected_bytes);
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut enqueue = store.begin_local(&partition).unwrap();
+            store.enqueue(
+                &mut enqueue,
+                &partition,
+                versioned_sync_operation(
+                    "ambiguous-ack-payload-op",
+                    partition.clone(),
+                    "payload",
+                    0x2a,
+                ),
+            ).unwrap();
+            enqueue.commit().unwrap();
+
+            let mut claim = store.begin_local(&partition).unwrap();
+            assert!(store.claim_delivery(
+                &mut claim,
+                &partition,
+                &operation_id,
+                "ambiguous-ack-payload-owner",
+                100,
+                30,
+            ).unwrap());
+            claim.commit().unwrap();
+
+            // Simulate an acknowledgement transaction whose commit outcome is
+            // unknown to the caller: the transaction is dropped and rolled back.
+            let mut ambiguous_ack = store.begin_local(&partition).unwrap();
+            store.acknowledge_claimed(
+                &mut ambiguous_ack,
+                &partition,
+                &operation_id,
+                "ambiguous-ack-payload-owner",
+                110,
+            ).unwrap();
+            drop(ambiguous_ack);
+        }
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let entries = reopened.pending_entries(&mut read, &partition, 10).unwrap();
+        assert_eq!(entries.len(), 1);
+        let operation = entries[0].operation();
+        assert_eq!(operation.id(), &operation_id);
+        assert_eq!(operation.payload(), "payload");
+        let metadata = operation.payload_metadata().unwrap();
+        assert_eq!(metadata.canonical_payload_bytes(), Some(&expected_bytes[..]));
+        assert_eq!(metadata.digest(), &expected_digest);
+        assert_eq!(entries[0].delivery_lease_expires_at(), Some(130));
+        assert_eq!(
+            reopened.sync_operation_phase(&mut read, &partition, &operation_id).unwrap(),
+            Some(SyncOperationPhaseKind::Pending),
+        );
+        read.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+
 }
