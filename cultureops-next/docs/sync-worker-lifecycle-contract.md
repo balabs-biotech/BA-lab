@@ -136,6 +136,13 @@ row before deciding whether it is still pending or already acknowledged. Server
 idempotency remains necessary because a committed server operation may be
 replayed when local acknowledgement was not durably observed.
 
+The core helper `decide_ambiguous_sync_claim_recovery` encodes the local
+snapshot decision without exposing owner tokens: a live lease yields
+`WaitUntil`; an expired lease or unchanged attempt count with no lease yields
+`ReevaluateQueue`; missing/replaced rows or changed attempt metadata without a
+lease yield `Pause`. `ReevaluateQueue` is not permission to send directly: the
+runtime must reload the complete FIFO snapshot and run the normal scheduler.
+
 ## Lease timing and clock rules
 
 - The configured request deadline must be strictly shorter than the lease
