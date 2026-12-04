@@ -644,8 +644,27 @@ impl SyncApplyOutcome {
 ///
 /// A unique database constraint or equivalent serializable primitive is
 /// required to make concurrent duplicate deliveries safe. A read-then-write
-/// check outside one atomic server transaction is not sufficient. The
-/// acknowledgement timestamp and revision are assigned by the server.
+/// check outside one atomic server transaction is not sufficient.
+///
+/// Concurrent-delivery algorithm required of adapters:
+/// 1. Begin the transaction and authorize the verified user against the
+///    requested organization and synchronization action.
+/// 2. Attempt to claim the complete idempotency key using a database-enforced
+///    uniqueness primitive. Do not rely on an earlier absence check.
+/// 3. The transaction that owns a new key applies domain writes and inserts its
+///    receipt before commit. Both must succeed or both must roll back.
+/// 4. A transaction that loses the uniqueness race must not apply domain writes.
+///    It must obtain the committed receipt for that exact user/org/key, then
+///    compare the canonical payload digest: equal means AlreadyApplied with
+///    the original receipt; different means PayloadMismatch.
+/// 5. If the competing transaction rolls back and no receipt exists, the
+///    adapter may retry the claim within a bounded transaction policy. It must
+///    not manufacture AlreadyApplied from a failed or ambiguous lookup.
+///
+/// Database-specific conflict behavior and isolation rules differ. An adapter
+/// must prove that its chosen constraint/upsert/locking strategy cannot expose
+/// an uncommitted or missing receipt as success. The acknowledgement timestamp
+/// and revision are assigned by the transaction that first commits the key.
 pub trait IdempotentSyncApplyPort<T: ApplicationTransaction, Payload> {
     type Error;
 
