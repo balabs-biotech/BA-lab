@@ -1094,16 +1094,16 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         {
             let requested_payload = replacement.map(|operation| operation.payload());
             let existing_metadata = if let Some(existing_id) = existing_replacement.as_deref() {
-                let stored: (Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>) =
+                let stored: (Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<Vec<u8>>) =
                     transaction.connection.query_row(
                         "SELECT payload_kind, payload_schema_version, digest_algorithm,
                                 canonicalization, payload_digest
                          FROM sync_outbox
                          WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
                         params![transaction.user_id, transaction.organization_id, existing_id],
-                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?)),
+                        |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?, row.get(4)?, row.get(5)?)),
                     )?;
-                decode_payload_metadata(stored.0, stored.1, stored.2, stored.3, stored.4)?
+                decode_payload_metadata(stored.0, stored.1, stored.2, stored.3, stored.4, stored.5)?
             } else {
                 None
             };
@@ -1138,8 +1138,8 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                 transaction.connection.execute(
                     "INSERT INTO sync_outbox
                         (user_id, organization_id, operation_id, payload, state, conflict_kind,
-                         payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest)
-                     VALUES (?1, ?2, ?3, ?4, 'pending', NULL, ?5, ?6, ?7, ?8, ?9)",
+                         payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest, canonical_payload)
+                     VALUES (?1, ?2, ?3, ?4, 'pending', NULL, ?5, ?6, ?7, ?8, ?9, ?10)",
                     params![
                         transaction.user_id,
                         transaction.organization_id,
@@ -1149,7 +1149,8 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                         metadata.map(|value| i64::from(value.schema_version())),
                         metadata.map(|value| value.digest_algorithm()),
                         metadata.map(|value| value.canonicalization()),
-                        metadata.map(|value| digest_to_hex(value.digest()))
+                        metadata.map(|value| digest_to_hex(value.digest())),
+                        metadata.and_then(|value| value.canonical_payload_bytes())
                     ],
                 )?;
             }
