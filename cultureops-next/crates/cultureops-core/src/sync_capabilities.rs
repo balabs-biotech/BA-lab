@@ -192,14 +192,13 @@ impl SyncCapabilityDocument {
             return Err(SyncCapabilityValidationError::MissingResponseFeatures);
         }
         let mut features = HashSet::with_capacity(response_features.len());
-        if response_features.iter().any(|feature| {
-            feature.trim().is_empty() || !features.insert(feature.as_str())
-        }) {
-            return Err(if response_features.iter().any(|feature| feature.trim().is_empty()) {
-                SyncCapabilityValidationError::InvalidResponseFeature
-            } else {
-                SyncCapabilityValidationError::DuplicateResponseFeature
-            });
+        for feature in &response_features {
+            if feature.trim().is_empty() {
+                return Err(SyncCapabilityValidationError::InvalidResponseFeature);
+            }
+            if !features.insert(feature.as_str()) {
+                return Err(SyncCapabilityValidationError::DuplicateResponseFeature);
+            }
         }
 
         Ok(Self {
@@ -327,6 +326,10 @@ mod tests {
         assert_eq!(
             SyncCapabilityDocument::new(1, vec![1, 1], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
             Err(SyncCapabilityValidationError::DuplicateProtocolVersion)
+        );
+        assert_eq!(
+            SyncCapabilityDocument::new(1, vec![0], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
+            Err(SyncCapabilityValidationError::InvalidProtocolVersion)
         );
     }
 
