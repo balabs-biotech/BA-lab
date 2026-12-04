@@ -332,8 +332,11 @@ timestamp, attempt increment and attempt timestamp in one SQLite write
 transaction. The caller must commit that transaction before starting network
 I/O.
 
-Lease duration must be positive and bounded by runtime policy; the current
-adapter does not renew leases. The scheduler waits until the later of the
+The core provides `SyncDeliveryLease::from_duration` to calculate an expiry
+with checked arithmetic from a non-negative current timestamp and a strictly
+positive duration. The runtime still owns token generation and must enforce a
+maximum duration policy; the core does not generate randomness or choose a
+lease length. The current adapter does not renew leases. The scheduler waits until the later of the
 retry deadline and persisted lease expiry, so it does not poll or dispatch
 while another worker's lease is still live. The runtime must keep its request
 deadline shorter than the lease or treat a late response as unknown and replay
