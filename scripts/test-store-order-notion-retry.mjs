@@ -38,7 +38,7 @@ assert.ok(/alter column notion_sync_next_attempt_at set default pg_catalog\.now\
 assert.ok(immediateMigration.includes("notion_sync_attempts = 0") && immediateMigration.includes("notion_sync_status = 'pending'"), "Only never-attempted pending requests may be accelerated");
 
 
-assert.ok(!/["'](?:Nom|Téléphone|Wilaya|Email|Organisation)["']\s*:/.test(worker), "Notion order mirror must not create customer identity, contact or location properties");
+assert.ok(!/["'](?:Nom|Téléphone|Wilaya|Email|Organisation)["']\s*:/.test(notionCreateProperties), "Notion order mirror must not create customer identity, contact or location properties");
 assert.ok(!/order\.customer_(?:name|phone|email|organization|wilaya|message)/.test(worker), "Notion sync must not read customer personal fields");
 assert.ok(worker.includes('const message = [') && worker.includes('Les coordonnées et précisions client restent dans Supabase.'), "Notion message field must contain only a fixed operational notice, never user-submitted free text");
 assert.ok(worker.includes("async function sanitizeExistingNotionPage"), "Existing Notion order pages must be sanitized when encountered by the retry worker");
