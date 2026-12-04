@@ -427,6 +427,12 @@ impl SyncProtocolVersion {
 /// it from the verified session/token. The organization is a requested scope,
 /// not an authorization grant. Adapters must canonicalize the logical payload
 /// using its schema version and verify the supplied digest before applying it.
+///
+/// Compatibility limitation: this transitional constructor accepts the
+/// payload schema version separately from `SyncOperation`. The current queued
+/// operation model does not yet pin that version or the canonicalization
+/// metadata. Callers must not infer it from the current application version;
+/// durable version pinning is a prerequisite for multi-version delivery.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SyncTransportEnvelope<Payload> {
     protocol_version: SyncProtocolVersion,
