@@ -3159,4 +3159,135 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn sync_delivery_claim_is_exclusive_and_records_attempt_metadata_atomically() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-user", "lease-org");
+        let operation_id = SyncOperationId::parse("lease-op").unwrap();
+        let mut setup = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+
+        let mut first = store.begin_local(&partition).unwrap();
+        assert!(store.claim_delivery(
+            &mut first, &partition, &operation_id, "worker-a", 100, 30,
+        ).unwrap());
+        first.commit().unwrap();
+
+        let mut competing = store.begin_local(&partition).unwrap();
+        assert!(!store.claim_delivery(
+            &mut competing, &partition, &operation_id, "worker-b", 110, 30,
+        ).unwrap());
+        competing.commit().unwrap();
+
+        let mut inspect = store.begin_local(&partition).unwrap();
+        let entries = store.pending_entries(&mut inspect, &partition, 10).unwrap();
+        assert_eq!(entries[0].attempt_count(), 1);
+        assert_eq!(entries[0].last_attempt_at(), Some(100));
+        inspect.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn expired_sync_delivery_claim_can_be_recovered_and_rejects_stale_owner_outcomes() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-recovery-user", "lease-recovery-org");
+        let operation_id = SyncOperationId::parse("lease-recovery-op").unwrap();
+        let mut setup = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-recovery-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+
+        let mut first = store.begin_local(&partition).unwrap();
+        assert!(store.claim_delivery(
+            &mut first, &partition, &operation_id, "old-owner", 100, 20,
+        ).unwrap());
+        first.commit().unwrap();
+
+        let mut recovered = store.begin_local(&partition).unwrap();
+        assert!(store.claim_delivery(
+            &mut recovered, &partition, &operation_id, "new-owner", 120, 20,
+        ).unwrap());
+        assert!(matches!(
+            store.acknowledge_claimed(
+                &mut recovered, &partition, &operation_id, "old-owner",
+            ),
+            Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
+        ));
+        store.acknowledge_claimed(
+            &mut recovered, &partition, &operation_id, "new-owner",
+        ).unwrap();
+        recovered.commit().unwrap();
+
+        let mut inspect = store.begin_local(&partition).unwrap();
+        assert!(store.pending(&mut inspect, &partition, 10).unwrap().is_empty());
+        inspect.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_delivery_claim_is_bound_to_the_transaction_scope() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-scope-user", "lease-scope-org");
+        let foreign = scope("lease-other-user", "lease-scope-org");
+        let operation_id = SyncOperationId::parse("lease-scope-op").unwrap();
+        let mut setup = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-scope-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+
+        let mut transaction = store.begin_local(&partition).unwrap();
+        assert!(matches!(
+            store.claim_delivery(
+                &mut transaction, &foreign, &operation_id, "worker", 100, 30,
+            ),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sync_delivery_claim_rejects_blank_owner_and_invalid_lease_duration() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-validation-user", "lease-validation-org");
+        let operation_id = SyncOperationId::parse("lease-validation-op").unwrap();
+        let mut setup = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("lease-validation-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(matches!(
+            store.claim_delivery(&mut setup, &partition, &operation_id, "  ", 100, 30),
+            Err(SqliteStorageError::InvalidSyncDeliveryClaim)
+        ));
+        assert!(matches!(
+            store.claim_delivery(&mut setup, &partition, &operation_id, "worker", 100, 0),
+            Err(SqliteStorageError::InvalidSyncDeliveryClaim)
+        ));
+        setup.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
