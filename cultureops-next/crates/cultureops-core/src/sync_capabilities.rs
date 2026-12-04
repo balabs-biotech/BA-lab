@@ -28,7 +28,10 @@ impl SyncPayloadSchemaCapability {
             return Err(SyncCapabilityValidationError::InvalidPayloadSchema);
         }
         let mut seen = HashSet::with_capacity(supported_versions.len());
-        if supported_versions.iter().any(|version| !seen.insert(*version)) {
+        if supported_versions
+            .iter()
+            .any(|version| !seen.insert(*version))
+        {
             return Err(SyncCapabilityValidationError::InvalidPayloadSchema);
         }
         Ok(Self {
@@ -146,7 +149,10 @@ impl SyncCapabilityDocument {
         if supported_protocol_versions.is_empty() {
             return Err(SyncCapabilityValidationError::MissingProtocolVersions);
         }
-        if supported_protocol_versions.iter().any(|version| *version == 0) {
+        if supported_protocol_versions
+            .iter()
+            .any(|version| *version == 0)
+        {
             return Err(SyncCapabilityValidationError::InvalidProtocolVersion);
         }
         let mut protocol_versions = HashSet::with_capacity(supported_protocol_versions.len());
@@ -274,7 +280,9 @@ impl SyncCapabilityDocument {
     }
 
     pub fn supports_response_feature(&self, feature: &str) -> bool {
-        self.response_features.iter().any(|supported| supported == feature)
+        self.response_features
+            .iter()
+            .any(|supported| supported == feature)
     }
 
     pub fn response_features(&self) -> &[String] {
@@ -312,7 +320,17 @@ mod tests {
     #[test]
     fn rejects_unknown_capability_document_version() {
         assert_eq!(
-            SyncCapabilityDocument::new(2, vec![1], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                2,
+                vec![1],
+                vec![schema("measurement", &[1])],
+                false,
+                1,
+                1024,
+                512,
+                vec![digest("sha-256", "canonical-v1")],
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::UnsupportedDocumentVersion)
         );
     }
@@ -320,15 +338,45 @@ mod tests {
     #[test]
     fn rejects_empty_or_duplicate_protocol_versions() {
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![],
+                vec![schema("measurement", &[1])],
+                false,
+                1,
+                1024,
+                512,
+                vec![digest("sha-256", "canonical-v1")],
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::MissingProtocolVersions)
         );
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![1, 1], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![1, 1],
+                vec![schema("measurement", &[1])],
+                false,
+                1,
+                1024,
+                512,
+                vec![digest("sha-256", "canonical-v1")],
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::DuplicateProtocolVersion)
         );
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![0], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![0],
+                vec![schema("measurement", &[1])],
+                false,
+                1,
+                1024,
+                512,
+                vec![digest("sha-256", "canonical-v1")],
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::InvalidProtocolVersion)
         );
     }
@@ -338,11 +386,31 @@ mod tests {
         let args = vec![schema("measurement", &[1])];
         let digests = vec![digest("sha-256", "canonical-v1")];
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![1], args.clone(), false, 0, 1024, 512, digests.clone(), vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![1],
+                args.clone(),
+                false,
+                0,
+                1024,
+                512,
+                digests.clone(),
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::InvalidBatchLimits)
         );
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![1], args, false, 2, 1024, 512, digests, vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![1],
+                args,
+                false,
+                2,
+                1024,
+                512,
+                digests,
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::InvalidBatchLimits)
         );
     }
@@ -430,15 +498,48 @@ mod tests {
     #[test]
     fn rejects_duplicate_payload_kinds_digest_pairs_and_features() {
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![1], vec![schema("measurement", &[1]), schema("measurement", &[2])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![1],
+                vec![schema("measurement", &[1]), schema("measurement", &[2])],
+                false,
+                1,
+                1024,
+                512,
+                vec![digest("sha-256", "canonical-v1")],
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::DuplicatePayloadKind)
         );
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![1], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1"), digest("sha-256", "canonical-v1")], vec!["per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![1],
+                vec![schema("measurement", &[1])],
+                false,
+                1,
+                1024,
+                512,
+                vec![
+                    digest("sha-256", "canonical-v1"),
+                    digest("sha-256", "canonical-v1")
+                ],
+                vec!["per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::DuplicateDigestCapability)
         );
         assert_eq!(
-            SyncCapabilityDocument::new(1, vec![1], vec![schema("measurement", &[1])], false, 1, 1024, 512, vec![digest("sha-256", "canonical-v1")], vec!["per-item-results".into(), "per-item-results".into()]),
+            SyncCapabilityDocument::new(
+                1,
+                vec![1],
+                vec![schema("measurement", &[1])],
+                false,
+                1,
+                1024,
+                512,
+                vec![digest("sha-256", "canonical-v1")],
+                vec!["per-item-results".into(), "per-item-results".into()]
+            ),
             Err(SyncCapabilityValidationError::DuplicateResponseFeature)
         );
     }
