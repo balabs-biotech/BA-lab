@@ -1631,6 +1631,28 @@ mod tests {
     }
 
     #[test]
+    fn sync_attempt_rejects_negative_unix_timestamp_as_invalid_input() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("sync-user", "sync-org");
+        let operation_id = SyncOperationId::parse("negative-time-op").unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("negative-time-op", partition.clone(), "payload"),
+        ).unwrap();
+
+        assert!(matches!(
+            store.record_attempt(&mut transaction, &partition, &operation_id, -1),
+            Err(SqliteStorageError::InvalidSyncAttemptTimestamp)
+        ));
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sync_outbox_pending_limit_is_respected() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
