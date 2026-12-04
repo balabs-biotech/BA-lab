@@ -1057,6 +1057,79 @@ mod idempotent_apply_contract_tests {
 }
 
 
+
+#[cfg(test)]
+mod sync_transport_envelope_tests {
+    use super::*;
+    use crate::{OrganizationId, RequestId, UserId};
+
+    fn context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("transport-user").unwrap(),
+            OrganizationId::parse("transport-org").unwrap(),
+            RequestId::parse("transport-request").unwrap(),
+        )
+    }
+
+    fn apply_request() -> SyncApplyRequest<&'static str> {
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("transport-op-1").unwrap(),
+            scope,
+            "measurement:temperature=22.5",
+        );
+        SyncApplyRequest::new(context, operation, SyncPayloadDigest::new([9; 32])).unwrap()
+    }
+
+    #[test]
+    fn transport_envelope_carries_versioned_operation_without_user_identity() {
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            apply_request(),
+            SyncProtocolVersion::CURRENT,
+            1,
+            Some(17),
+        ).unwrap();
+
+        assert_eq!(envelope.protocol_version(), SyncProtocolVersion::CURRENT);
+        assert_eq!(envelope.organization_id().as_str(), "transport-org");
+        assert_eq!(envelope.operation_id().as_str(), "transport-op-1");
+        assert_eq!(envelope.payload_schema_version(), 1);
+        assert_eq!(envelope.expected_revision(), Some(17));
+        assert_eq!(envelope.payload_digest().as_bytes(), &[9; 32]);
+        assert_eq!(envelope.payload(), &"measurement:temperature=22.5");
+    }
+
+    #[test]
+    fn transport_envelope_rejects_unsupported_protocol_version() {
+        assert_eq!(
+            SyncProtocolVersion::parse(2),
+            Err(SyncProtocolVersionError::UnsupportedVersion)
+        );
+    }
+
+    #[test]
+    fn transport_envelope_rejects_zero_payload_schema_version() {
+        assert_eq!(
+            SyncTransportEnvelope::from_apply_request(
+                apply_request(),
+                SyncProtocolVersion::CURRENT,
+                0,
+                None,
+            ),
+            Err(SyncTransportEnvelopeError::InvalidPayloadSchemaVersion)
+        );
+    }
+
+    #[test]
+    fn transport_envelope_rejects_zero_protocol_version() {
+        assert_eq!(
+            SyncProtocolVersion::parse(0),
+            Err(SyncProtocolVersionError::InvalidVersion)
+        );
+    }
+}
+
 #[cfg(test)]
 mod conflict_resolution_contract_tests {
     use super::*;
