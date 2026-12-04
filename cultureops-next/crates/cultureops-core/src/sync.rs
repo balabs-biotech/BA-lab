@@ -532,7 +532,7 @@ impl SyncOperationLifecycle {
         Self {
             attempts: 0,
             last_attempt_at: None,
-            phase: SyncOperationPhaseKind::Pending,
+            phase: SyncOperationPhase::Pending,
         }
     }
 
@@ -3147,6 +3147,14 @@ mod delivery_scheduler_tests {
             last_attempt_at,
         )
         .unwrap()
+    }
+
+    fn entry(
+        id: &str,
+        attempts: u32,
+        last_attempt_at: Option<i64>,
+    ) -> SyncQueueEntry<&'static str> {
+        entry_in_scope(id, scope(), attempts, last_attempt_at)
     }
 
     #[test]
