@@ -124,8 +124,7 @@ async function syncToNotion(order: Record<string, any>, items: Array<Record<stri
     "Notes internes": rich([
       "Origine : Boutique publique BA Labs",
       "Référence : " + String(order.order_ref),
-      "Synchronisation : Supabase → Notion",
-      "ID Supabase : " + String(order.id)
+      "Synchronisation : Supabase → Notion"
     ].join("\n"))
   };
   if (order.estimated_total_dzd !== null && order.estimated_total_dzd !== undefined) {
