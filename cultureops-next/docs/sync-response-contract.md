@@ -83,8 +83,9 @@ A batch is a transport envelope for several independently identified operations.
 ### Ordering and scheduling
 
 - The client selects a contiguous prefix of the pending outbox for exactly one authenticated (user_id, organization_id) scope, preserving the durable queue order.
-- Version 1 sends at most one operation at a time within a scope. The next operation is eligible only after the previous operation has a validated terminal success receipt and the local acknowledgement is committed.
-- On any non-success outcome (conflict, unauthorized, retryable_failure, rejected) or protocol-integrity failure, stop that scope's current batch/run. Do not skip the failed head operation and send later operations in that scope.
+- The server processes a submitted batch sequentially: it commits one operation's independent transaction before beginning the next operation in that batch. It never runs two operations from the same scope concurrently in version 1.
+- The client may submit a contiguous queue prefix as one batch, but it acknowledges each successful item locally in queue order as it validates the item results. It does not submit a later batch for that scope until the current batch response has been handled.
+- On any non-success outcome (conflict, unauthorized, retryable_failure, rejected) or protocol-integrity failure, the server stops processing that batch at the first failing item. The client does not skip the failed head operation or send later operations in a subsequent batch.
 - Independent scopes may be scheduled separately, but each run captures one immutable scope and credential context. A worker must never mix users or organizations in one batch.
 - There is no implicit dependency inference from timestamps, record IDs, payload contents, or arrival order. The FIFO rule is the conservative v1 ordering guarantee. If later requirements need parallelism or dependency graphs, add explicit dependency metadata and a new protocol decision first.
 
