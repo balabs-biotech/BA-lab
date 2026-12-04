@@ -359,6 +359,74 @@ mod tests {
     }
 
     #[test]
+    fn malformed_success_receipts_roll_back_for_both_success_outcomes() {
+        let other_scope = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("foreign-user").unwrap(),
+            OrganizationId::parse("service-org").unwrap(),
+            RequestId::parse("service-request").unwrap(),
+        ));
+        let valid_scope = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("service-user").unwrap(),
+            OrganizationId::parse("service-org").unwrap(),
+            RequestId::parse("service-request").unwrap(),
+        ));
+        let valid_operation = SyncOperationId::parse("service-operation").unwrap();
+        let valid_digest = SyncPayloadDigest::new([4; 32]);
+        let malformed_receipts = [
+            (
+                LocalStorageScope::clone(&other_scope),
+                valid_operation.clone(),
+                valid_digest.clone(),
+                crate::SyncServerResponseIntegrityError::ScopeMismatch,
+            ),
+            (
+                valid_scope.clone(),
+                SyncOperationId::parse("foreign-operation").unwrap(),
+                valid_digest.clone(),
+                crate::SyncServerResponseIntegrityError::OperationIdMismatch,
+            ),
+            (
+                valid_scope,
+                valid_operation,
+                SyncPayloadDigest::new([5; 32]),
+                crate::SyncServerResponseIntegrityError::PayloadDigestMismatch,
+            ),
+        ];
+
+        for (scope, operation_id, digest, expected_error) in malformed_receipts {
+            for already_applied in [false, true] {
+                let malformed_receipt = crate::SyncApplyReceipt::new(
+                    scope.clone(),
+                    operation_id.clone(),
+                    digest.clone(),
+                    1,
+                    1_800_000_200,
+                );
+                let outcome = if already_applied {
+                    SyncApplyOutcome::AlreadyApplied(malformed_receipt)
+                } else {
+                    SyncApplyOutcome::Applied(malformed_receipt)
+                };
+                let uow = FakeUnitOfWork::default();
+                let port = FakeApplyPort { outcome, fail: false };
+
+                assert_eq!(
+                    apply_sync_operation(&uow, &authorization_allowed(), &port, request()),
+                    Err(SyncApplyServiceError::InvalidReceipt(expected_error))
+                );
+                assert_eq!(
+                    uow.committed.load(std::sync::atomic::Ordering::SeqCst),
+                    0
+                );
+                assert_eq!(
+                    uow.rolled_back.load(std::sync::atomic::Ordering::SeqCst),
+                    1
+                );
+            }
+        }
+    }
+
+    #[test]
     fn begin_failure_is_reported_before_the_port_is_called() {
         let uow = FakeUnitOfWork {
             fail_begin: true,
