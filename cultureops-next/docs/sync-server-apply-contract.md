@@ -25,7 +25,17 @@ These outcomes are not interchangeable:
 - **Apply-port failure before commit:** the transaction must roll back. The caller may retry only under the adapter's classified retry policy, preserving the same operation ID and digest.
 - **Commit error / lost commit confirmation:** treat the outcome as **unknown**, not as proof of rollback or success. The transaction adapter may have committed before the connection failed. Do not acknowledge locally, generate a new operation ID, or alter the payload. Reconcile by submitting the exact same operation ID and digest again; the server's durable idempotency record must return the original receipt if the first transaction committed, or safely apply it once if it did not. If the adapter cannot safely determine the outcome, pause and return a retryable/unknown result rather than claiming success.
 
-The generic transaction error type does not itself prove whether a failed commit rolled back or committed. Production adapters must document their database driver's commit-error semantics and demonstrate recovery with integration tests.
+The generic transaction error type does not itself prove whether a failed commit rolled back or committed. The shared `ApplicationTransaction::commit` contract returns only `Result<(), Error>`; `ProtectedExecutionError::Commit` preserves the adapter error but does not classify its durability outcome. Core callers must therefore treat every commit error as unknown unless the concrete adapter supplies stronger, driver-backed evidence.
+
+A production adapter must keep this distinction at its infrastructure boundary:
+
+- **Confirmed committed:** the driver/database confirms the transaction committed. The application may return the validated success outcome.
+- **Confirmed aborted:** the driver/database provides reliable evidence that the transaction did not commit. The adapter may classify this as a definite failure; retry still uses the same operation ID and digest.
+- **Unknown:** connection loss, timeout, protocol interruption, or any driver error for which commit durability cannot be established. The adapter must not relabel this as rollback. The caller reconciles using the same idempotency key and digest.
+
+Do not infer these categories from generic error names or broad classes such as “network error” without checking the database driver's documented semantics. Some commit failures are definitive; others leave the outcome indeterminate. The adapter's classification must be database- and driver-specific, documented, and covered by integration tests that simulate lost commit confirmation and then query/replay the idempotency record.
+
+The core currently has no typed commit-outcome classifier and no production database adapter. Adding a generic classifier to the core before a concrete adapter can provide trustworthy evidence would create false certainty. Until such an adapter exists, `ProtectedExecutionError::Commit` is an opaque failure and the safe recovery policy is unknown-outcome reconciliation.
 
 ## Adapter obligations
 
