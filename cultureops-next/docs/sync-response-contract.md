@@ -96,6 +96,42 @@ HTTP status is a transport mapping, not the application contract:
 
 The same typed outcomes must be preserved if a future transport does not use HTTP.
 
+## Concurrent duplicate-delivery requirements
+
+The idempotency key is the complete tuple `(authenticated_user_id,
+authorized_organization_id, operation_id)`. The database must enforce its
+uniqueness; an application-level read followed by an insert is not sufficient.
+
+The adapter's transaction strategy must satisfy all of these cases:
+
+1. **Two identical requests race:** exactly one transaction applies domain
+   writes. The other returns `already_applied` with the first transaction's
+   exact receipt after that receipt is committed and visible.
+2. **Two requests race with different digests:** at most one payload is applied.
+   The loser returns `rejected` / `operation_id_payload_mismatch` (or the
+   equivalent typed core outcome) and cannot overwrite the winner's receipt.
+3. **The first claimant rolls back:** neither domain writes nor a receipt remain.
+   A waiting/retrying claimant may then acquire the key and apply its own
+   request once.
+4. **The winner commits but the response is lost:** a retry with the same key
+   and digest returns the original receipt; it does not repeat domain writes,
+   increment the authoritative revision, or replace the acknowledgement time.
+5. **Different users or organizations use the same operation ID:** their keys
+   remain isolated, and no receipt lookup may cross the authenticated scope.
+
+A database adapter must verify its actual unique-constraint and transaction
+semantics, including how it handles a uniqueness violation while another
+transaction is still uncommitted. A failed insert alone is not proof that a
+committed receipt can already be read. If the competing transaction rolls back
+or the receipt is not yet visible, the adapter must retry safely or return a
+retryable outcome; it must never report success without a validated durable
+receipt.
+
+These are server-adapter integration tests, not core-only unit tests. They must
+run against the actual database engine and isolation strategy selected for the
+server adapter. The current SQLite local outbox tests do not prove this
+server-side race behavior.
+
 ## Acceptance criteria before adapter implementation
 
 - Every outcome has a stable Rust representation and explicit serialization name.
