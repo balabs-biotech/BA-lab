@@ -36,6 +36,7 @@ Les moteurs locaux sont décidés par plateforme dans l'ADR-005 :
 
 - **Android natif :** SQLite, dans le répertoire privé de données de l'application, géré par le système d'exploitation.
 - **Application web dans un navigateur :** IndexedDB, dans l'espace de stockage du navigateur pour l'origine du site CultureOps. Les données restent sur cet appareil et dans ce profil de navigateur ; elles ne sont pas placées dans le simple localStorage, qui n'est pas adapté à une base métier.
+- **Isolation des files locales :** chaque opération en attente reste liée au couple utilisateur + organisation qui l'a créée. Un changement de compte ou d'organisation sélectionne un autre scope ; il ne réécrit jamais les opérations existantes. La reconnexion ne reprend une file que si l'identité authentifiée correspond exactement au scope de cette file et si le serveur autorise encore l'action.
 - **PC natif ultérieur :** SQLite, dans le répertoire privé de données de l'application.
 
 Le choix des moteurs est donc arrêté pour les plateformes cibles. En revanche, leurs adaptateurs ne sont pas encore implémentés. Le noyau Rust ne dépend d'aucun de ces moteurs ; des adaptateurs d'infrastructure distincts les implémenteront.
