@@ -2556,10 +2556,10 @@ mod tests {
         let metadata = entries[0].operation().payload_metadata().unwrap();
         assert_eq!(metadata.payload_kind(), "measurement");
         assert_eq!(metadata.schema_version(), 2);
-        assert_eq!(metadata.canonical_payload_bytes(), Some(&b"payload\\x2a"[..]));
+        assert_eq!(metadata.canonical_payload_bytes(), Some(&b"payload\x2a"[..]));
         assert_eq!(
             metadata.digest(),
-            &SyncPayloadDigest::sha256(b"payload\\x2a")
+            &SyncPayloadDigest::sha256(b"payload\x2a")
         );
         assert_eq!(entries[0].attempt_count(), 2);
         assert_eq!(entries[0].last_attempt_at(), Some(1_030));
