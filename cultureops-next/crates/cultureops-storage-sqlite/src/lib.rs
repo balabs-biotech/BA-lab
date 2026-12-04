@@ -2535,7 +2535,7 @@ mod tests {
             .enqueue(
                 &mut write,
                 &partition,
-                sync_operation("recoverable-op", partition.clone(), "payload"),
+                versioned_sync_operation("recoverable-op", partition.clone(), "payload", 0x2a),
             )
             .unwrap();
         store
@@ -2553,8 +2553,18 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].operation().id().as_str(), "recoverable-op");
         assert_eq!(entries[0].operation().payload(), "payload");
+        let metadata = entries[0].operation().payload_metadata().unwrap();
+        assert_eq!(metadata.payload_kind(), "measurement");
+        assert_eq!(metadata.schema_version(), 2);
+        assert_eq!(metadata.canonical_payload_bytes(), Some(&b"payload\\x2a"[..]));
+        assert_eq!(
+            metadata.digest(),
+            &SyncPayloadDigest::sha256(b"payload\\x2a")
+        );
         assert_eq!(entries[0].attempt_count(), 2);
         assert_eq!(entries[0].last_attempt_at(), Some(1_030));
+        let policy = SyncRetryPolicy::new(5, 60).unwrap();
+        assert_eq!(entries[0].next_retry_at(&policy), Ok(Some(1_040)));
         read.commit().unwrap();
 
         drop(reopened);
