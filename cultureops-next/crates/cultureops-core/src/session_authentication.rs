@@ -187,6 +187,15 @@ mod authenticated_sync_tests {
         Arc,
     };
 
+    fn test_scope() -> crate::LocalStorageScope {
+        let context = ApplicationContext::new(
+            crate::UserId::parse("user").unwrap(),
+            crate::OrganizationId::parse("org").unwrap(),
+            crate::RequestId::parse("request").unwrap(),
+        );
+        crate::LocalStorageScope::from_context(&context)
+    }
+
     struct TestTransaction;
 
     impl ApplicationTransaction for TestTransaction {
@@ -237,9 +246,9 @@ mod authenticated_sync_tests {
             _request: SyncApplyRequest<String>,
         ) -> Result<crate::SyncApplyOutcome, Self::Error> {
             Ok(crate::SyncApplyOutcome::Applied(crate::SyncApplyReceipt::new(
-                crate::LocalStorageScope::new("user", "org").unwrap(),
+                test_scope(),
                 SyncOperationId::parse("operation-1").unwrap(),
-                SyncPayloadDigest::from_bytes([7; 32]),
+                SyncPayloadDigest::new([7; 32]),
                 1,
                 100,
             )))
@@ -263,7 +272,7 @@ mod authenticated_sync_tests {
     fn rejected_session_stops_before_opening_application_transaction() {
         let begins = Arc::new(AtomicUsize::new(0));
         let unit = TestUnitOfWork(Arc::clone(&begins));
-        let scope = crate::LocalStorageScope::new("user", "org").unwrap();
+        let scope = test_scope();
         let operation = SyncOperation::new(
             SyncOperationId::parse("operation-1").unwrap(),
             scope,
