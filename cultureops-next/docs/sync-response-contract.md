@@ -314,24 +314,30 @@ current in-memory scheduling decision.
 
 ## Concurrent local worker ownership
 
-The current outbox contract's `record_attempt` operation is a durable counter
-update, not an exclusive delivery claim. It does not by itself prevent two
-independent worker processes from reading the same head entry and both
-starting network requests. Server idempotency prevents duplicate domain writes,
-but it does not prevent duplicate client traffic or conflicting local outcome
-handling.
+The SQLite adapter now provides a durable, scope-bound lease in schema
+version 8. `claim_delivery` conditionally claims one pending operation only
+when no live owner exists (or the previous lease has expired). It stores the
+opaque owner token, expiry timestamp, attempt increment and attempt timestamp
+in one SQLite write transaction. The caller must commit that transaction before
+starting network I/O.
 
-Until a durable claim/lease primitive is implemented, each runtime must enforce
-single-flight delivery per complete user/organization scope and must not run
-multiple workers against the same partition (including foreground/background
-worker overlap). A process-local mutex is insufficient when multiple
-processes or independently scheduled runtimes can access the same local store.
+A worker must use a fresh, unpredictable owner token for each claim attempt.
+The storage adapter does not generate tokens. Lease duration must be positive
+and bounded by runtime policy; the current adapter does not renew leases. The
+runtime must keep its request deadline shorter than the lease or treat a late
+response as unknown and replay under a newly acquired lease.
 
-Before enabling overlapping workers, the storage adapter needs an atomic,
-scope-bound claim with an owner token and bounded lease expiry. Claim acquisition
-and attempt metadata update must be one local transaction; only the owner may
-record the outcome. Expired claims may be reclaimed after restart, but the
-operation identity and digest remain unchanged. A stale owner must be unable to
-acknowledge or overwrite the result after another worker has reclaimed the
-lease. This is a release gate, not a guarantee provided by the current SQLite
-adapter.
+Claimed outcomes must use `acknowledge_claimed` or
+`mark_conflict_claimed`. Both require the matching token and a still-live
+lease, and clear the lease in the same update as the terminal state. The
+legacy `acknowledge` and `mark_conflict` methods are restricted to rows
+without a claim, so they cannot bypass an active or expired-but-unreclaimed
+lease. A stale owner is rejected after lease expiry or replacement.
+
+A process restart does not erase the lease. A later worker can reclaim the row
+at or after its stored expiry; the stable operation ID, payload and digest do
+not change. The SQLite implementation is present, but runtime worker wiring,
+cryptographically strong token generation, lease-duration policy and a true
+multi-process claim race test remain release gates. Other storage adapters
+must implement equivalent atomic claim and owner-checked outcome semantics
+before they can run overlapping workers.
