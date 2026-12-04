@@ -1979,6 +1979,92 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_v6_to_v7_migration_updates_both_schema_version_markers_and_preserves_rows() {
+        let path = database_path();
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection.execute_batch(
+                "
+                CREATE TABLE local_storage_metadata (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value TEXT NOT NULL
+                ) WITHOUT ROWID;
+                CREATE TABLE sync_outbox (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    operation_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    conflict_kind TEXT,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    last_attempt_at INTEGER,
+                    payload_kind TEXT,
+                    payload_schema_version INTEGER,
+                    digest_algorithm TEXT,
+                    canonicalization TEXT,
+                    payload_digest TEXT,
+                    UNIQUE (user_id, organization_id, operation_id)
+                );
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '6');
+                INSERT INTO sync_outbox
+                    (user_id, organization_id, operation_id, payload, state, conflict_kind,
+                     payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest)
+                VALUES ('v6-user', 'v6-org', 'v6-op', 'legacy-v6-payload', 'pending', NULL,
+                        'measurement', 2, 'sha256', 'json-c14n-v1',
+                        'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
+                PRAGMA user_version = 6;
+                ",
+            ).unwrap();
+        }
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let user_version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let metadata_version: String = connection
+            .query_row(
+                "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let preserved: (String, Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>, Option<Vec<u8>>) =
+            connection.query_row(
+                "SELECT payload, payload_kind, payload_schema_version, digest_algorithm,
+                        canonicalization, payload_digest, canonical_payload
+                 FROM sync_outbox WHERE operation_id = 'v6-op'",
+                [],
+                |row| Ok((
+                    row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?,
+                    row.get(4)?, row.get(5)?, row.get(6)?,
+                )),
+            ).unwrap();
+
+        assert_eq!(user_version, 7);
+        assert_eq!(metadata_version, "7");
+        assert_eq!(
+            preserved,
+            (
+                "legacy-v6-payload".to_owned(),
+                Some("measurement".to_owned()),
+                Some(2),
+                Some("sha256".to_owned()),
+                Some("json-c14n-v1".to_owned()),
+                Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_owned()),
+                None,
+            )
+        );
+
+        drop(connection);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sqlite_v5_migration_preserves_legacy_outbox_rows_as_unversioned() {
         let path = database_path();
         {
