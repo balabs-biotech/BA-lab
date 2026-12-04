@@ -333,14 +333,15 @@ transaction. The caller must commit that transaction before starting network
 I/O.
 
 Lease duration must be positive and bounded by runtime policy; the current
-adapter does not renew leases. The scheduler waits until the later of the retry deadline and persisted
-lease expiry, so it does not poll or dispatch while another worker's lease is
-still live. The runtime must keep its request deadline shorter than the lease
-or treat a late response as unknown and replay under a newly acquired lease. Claimed outcomes require the matching token and a
-still-live database lease, and clear the lease in the same update as the
-terminal state. The legacy `acknowledge`, `mark_conflict` and `record_attempt` methods are
-restricted to rows without a claim, so they cannot bypass an active or
-expired-but-unreclaimed lease. Lease-aware workers must use the owner-checked
+adapter does not renew leases. The scheduler waits until the later of the
+retry deadline and persisted lease expiry, so it does not poll or dispatch
+while another worker's lease is still live. The runtime must keep its request
+deadline shorter than the lease or treat a late response as unknown and replay
+under a newly acquired lease. Claimed outcomes require the matching token and
+a still-live database lease, and clear the lease in the same update as the
+terminal state. The legacy `acknowledge`, `mark_conflict` and `record_attempt`
+methods are restricted to rows without a claim, so they cannot bypass an
+active or expired-but-unreclaimed lease. Lease-aware workers must use the owner-checked
 methods on the shared port.
 
 A process restart does not erase the lease. A later worker can reclaim the row
