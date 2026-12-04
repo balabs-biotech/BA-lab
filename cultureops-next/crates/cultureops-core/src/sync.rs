@@ -766,6 +766,14 @@ pub enum SyncTransportEnvelopeIntegrityError {
     PayloadDigestMismatch,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncTransportEnvelopeCapabilityError {
+    UnsupportedProtocolVersion,
+    UnsupportedPayloadSchema,
+    UnsupportedDigestCanonicalization,
+    PayloadTooLarge,
+}
+
 impl SyncTransportEnvelope {
     pub fn from_apply_request<Payload>(
         request: SyncApplyRequest<Payload>,
@@ -847,6 +855,39 @@ impl SyncTransportEnvelope {
 
     pub fn canonicalization(&self) -> &str {
         &self.canonicalization
+    }
+
+    /// Checks that the server explicitly advertises every protocol and
+    /// payload capability required by this envelope. This does not replace
+    /// digest verification, authentication, authorization, or server decoding.
+    pub fn validate_against_capabilities(
+        &self,
+        capabilities: &crate::sync_capabilities::SyncCapabilityDocument,
+    ) -> Result<(), SyncTransportEnvelopeCapabilityError> {
+        if !capabilities
+            .supported_protocol_versions()
+            .contains(&self.protocol_version.as_u16())
+        {
+            return Err(SyncTransportEnvelopeCapabilityError::UnsupportedProtocolVersion);
+        }
+        if !capabilities.supports_payload_schema(
+            &self.payload_kind,
+            self.payload_schema_version,
+        ) {
+            return Err(SyncTransportEnvelopeCapabilityError::UnsupportedPayloadSchema);
+        }
+        let digest_capability = crate::sync_capabilities::SyncDigestCapability::new(
+            self.digest_algorithm.clone(),
+            self.canonicalization.clone(),
+        )
+        .map_err(|_| SyncTransportEnvelopeCapabilityError::UnsupportedDigestCanonicalization)?;
+        if !capabilities.supports_digest(&digest_capability) {
+            return Err(SyncTransportEnvelopeCapabilityError::UnsupportedDigestCanonicalization);
+        }
+        if self.canonical_payload_bytes.len() > capabilities.max_operation_payload_bytes() {
+            return Err(SyncTransportEnvelopeCapabilityError::PayloadTooLarge);
+        }
+        Ok(())
     }
 
     /// Recomputes the digest from the exact received bytes. A server adapter
