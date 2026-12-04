@@ -302,8 +302,12 @@ pub enum SyncDeliveryLeaseError {
 impl fmt::Display for SyncDeliveryLeaseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidOwnerToken => formatter.write_str("delivery owner token must not be blank"),
-            Self::InvalidExpiration => formatter.write_str("delivery lease expiration must be a non-negative Unix timestamp"),
+            Self::InvalidOwnerToken => {
+                formatter.write_str("delivery owner token must not be blank")
+            }
+            Self::InvalidExpiration => {
+                formatter.write_str("delivery lease expiration must be a non-negative Unix timestamp")
+            }
         }
     }
 }
