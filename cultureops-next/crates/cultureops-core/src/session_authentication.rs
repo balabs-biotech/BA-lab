@@ -235,6 +235,28 @@ mod authenticated_sync_tests {
         }
     }
 
+    struct RecordingAuthorization(
+        Arc<std::sync::Mutex<Option<(String, String, String, crate::ApplicationPermission)>>>,
+    );
+
+    impl AuthorizationPort<TestTransaction> for RecordingAuthorization {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _transaction: &mut TestTransaction,
+            request: &AuthorizationRequest,
+        ) -> Result<AuthorizationDecision, Self::Error> {
+            *self.0.lock().unwrap() = Some((
+                request.context().user_id().as_str().to_owned(),
+                request.context().organization_id().as_str().to_owned(),
+                request.context().request_id().as_str().to_owned(),
+                request.permission(),
+            ));
+            Ok(AuthorizationDecision::Allowed)
+        }
+    }
+
     struct TestApply;
 
     impl IdempotentSyncApplyPort<TestTransaction, String> for TestApply {
@@ -293,6 +315,8 @@ mod authenticated_sync_tests {
     fn authenticated_session_opens_transaction_and_applies_scoped_operation() {
         let begins = Arc::new(AtomicUsize::new(0));
         let unit = TestUnitOfWork(Arc::clone(&begins));
+        let authorization_context = Arc::new(std::sync::Mutex::new(None));
+        let authorization = RecordingAuthorization(Arc::clone(&authorization_context));
         let operation = SyncOperation::new(
             SyncOperationId::parse("operation-1").unwrap(),
             test_scope(),
@@ -302,7 +326,7 @@ mod authenticated_sync_tests {
         let result = apply_sync_operation_with_session(
             &unit,
             &AcceptedSessionAdapter,
-            &TestAuthorization,
+            &authorization,
             &TestApply,
             &SessionCredential::new("valid-session"),
             operation,
@@ -311,6 +335,15 @@ mod authenticated_sync_tests {
 
         assert!(matches!(result, Ok(crate::SyncApplyOutcome::Applied(_))));
         assert_eq!(begins.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            *authorization_context.lock().unwrap(),
+            Some((
+                "user".to_owned(),
+                "org".to_owned(),
+                "trusted-request".to_owned(),
+                crate::ApplicationPermission::Synchronize,
+            ))
+        );
     }
 
     #[test]
