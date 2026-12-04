@@ -4031,6 +4031,75 @@ mod tests {
     }
 
     #[test]
+    fn committed_delivery_claim_survives_restart_until_its_exact_expiration() {
+        let path = database_path();
+        let partition = scope("claim-committed-user", "claim-committed-org");
+        let operation_id = SyncOperationId::parse("claim-committed-op").unwrap();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let mut setup = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut setup,
+            &partition,
+            sync_operation("claim-committed-op", partition.clone(), "payload"),
+        ).unwrap();
+        setup.commit().unwrap();
+
+        let mut first_claim = store.begin_local(&partition).unwrap();
+        assert!(store.claim_delivery(
+            &mut first_claim,
+            &partition,
+            &operation_id,
+            "worker-that-crashes-after-claim-commit",
+            100,
+            60,
+        ).unwrap());
+        first_claim.commit().unwrap();
+
+        // Simulate process termination after the durable claim commit but
+        // before any network request is started.
+        drop(store);
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+
+        let mut before_expiry = reopened.begin_local(&partition).unwrap();
+        let persisted = reopened.pending_entries(&mut before_expiry, &partition, 10).unwrap();
+        assert_eq!(persisted.len(), 1);
+        assert_eq!(persisted[0].attempt_count(), 1);
+        assert_eq!(persisted[0].last_attempt_at(), Some(100));
+        assert_eq!(persisted[0].delivery_lease_expires_at(), Some(160));
+        assert!(!reopened.claim_delivery(
+            &mut before_expiry,
+            &partition,
+            &operation_id,
+            "recovery-worker-too-early",
+            159,
+            60,
+        ).unwrap());
+        before_expiry.commit().unwrap();
+
+        let mut at_expiry = reopened.begin_local(&partition).unwrap();
+        assert!(reopened.claim_delivery(
+            &mut at_expiry,
+            &partition,
+            &operation_id,
+            "recovery-worker-at-expiry",
+            160,
+            60,
+        ).unwrap());
+        at_expiry.commit().unwrap();
+
+        let mut verify = reopened.begin_local(&partition).unwrap();
+        let reclaimed = reopened.pending_entries(&mut verify, &partition, 10).unwrap();
+        assert_eq!(reclaimed.len(), 1);
+        assert_eq!(reclaimed[0].attempt_count(), 2);
+        assert_eq!(reclaimed[0].last_attempt_at(), Some(160));
+        assert_eq!(reclaimed[0].delivery_lease_expires_at(), Some(220));
+        verify.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn pending_entries_restore_the_persisted_delivery_lease_expiration() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
