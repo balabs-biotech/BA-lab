@@ -56,7 +56,7 @@ where
         unit_of_work,
         authorization,
         &context,
-        crate::ApplicationPermission::Update,
+        crate::ApplicationPermission::Synchronize,
         target,
         |transaction| {
             let outcome = apply_port
