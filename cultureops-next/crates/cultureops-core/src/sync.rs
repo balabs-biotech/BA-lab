@@ -2257,11 +2257,25 @@ mod delivery_scheduler_tests {
         LocalStorageScope::from_context(&context)
     }
 
-    fn entry(id: &str, attempts: u32, last_attempt_at: Option<i64>) -> SyncQueueEntry<&'static str> {
+    fn other_scope() -> LocalStorageScope {
+        let context = ApplicationContext::new(
+            UserId::parse("another-user").unwrap(),
+            OrganizationId::parse("scheduler-org").unwrap(),
+            RequestId::parse("scheduler-request").unwrap(),
+        );
+        LocalStorageScope::from_context(&context)
+    }
+
+    fn entry_in_scope(
+        id: &str,
+        operation_scope: LocalStorageScope,
+        attempts: u32,
+        last_attempt_at: Option<i64>,
+    ) -> SyncQueueEntry<&'static str> {
         SyncQueueEntry::new(
             SyncOperation::new(
                 SyncOperationId::parse(id).unwrap(),
-                scope(),
+                operation_scope,
                 "payload",
             ),
             attempts,
@@ -2276,7 +2290,7 @@ mod delivery_scheduler_tests {
         let entries = [entry("oldest", 1, Some(100)), entry("later", 0, None)];
 
         assert_eq!(
-            decide_next_sync_delivery(&entries, 105, &policy, None),
+            decide_next_sync_delivery(&scope(), &entries, 105, &policy, None),
             Ok(SyncDeliveryDecision::WaitUntil(110))
         );
     }
@@ -2310,7 +2324,7 @@ mod delivery_scheduler_tests {
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
 
         assert_eq!(
-            decide_next_sync_delivery::<&str>(&[], 110, &policy, None),
+            decide_next_sync_delivery::<&str>(&scope(), &[], 110, &policy, None),
             Ok(SyncDeliveryDecision::Idle)
         );
     }
