@@ -29,6 +29,7 @@ pub enum ProtectedResourceKind {
     Inventory,
     ProductionOperation,
     OrganizationSettings,
+    SyncOperation,
 }
 
 /// A resource reference paired with its domain category.
