@@ -135,6 +135,7 @@ pub enum SyncQueueEntryError {
     InvalidAttemptMetadata,
     InvalidCurrentTimestamp,
     RetryDeadlineOverflow,
+    ScopeMismatch,
 }
 
 impl<Payload> SyncQueueEntry<Payload> {
@@ -887,6 +888,7 @@ pub enum SyncDeliveryDecision {
 /// The server minimum delay applies only to the head entry and can only
 /// extend the local exponential backoff.
 pub fn decide_next_sync_delivery<Payload>(
+    scope: &LocalStorageScope,
     pending_entries: &[SyncQueueEntry<Payload>],
     now: i64,
     retry_policy: &SyncRetryPolicy,
@@ -894,6 +896,12 @@ pub fn decide_next_sync_delivery<Payload>(
 ) -> Result<SyncDeliveryDecision, SyncQueueEntryError> {
     if now < 0 {
         return Err(SyncQueueEntryError::InvalidCurrentTimestamp);
+    }
+    if pending_entries
+        .iter()
+        .any(|entry| entry.operation().scope() != scope)
+    {
+        return Err(SyncQueueEntryError::ScopeMismatch);
     }
 
     let Some(head) = pending_entries.first() else {
