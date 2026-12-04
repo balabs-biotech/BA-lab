@@ -619,6 +619,7 @@ impl SqliteLocalStore {
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
               AND claim_token = ?4 AND claim_expires_at > ?5
+              AND last_attempt_at <= ?5
             ",
             params![
                 transaction.user_id,
@@ -664,6 +665,7 @@ impl SqliteLocalStore {
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
               AND claim_token = ?4 AND claim_expires_at > ?6
+              AND last_attempt_at <= ?6
             ",
             params![
                 transaction.user_id,
@@ -3397,24 +3399,28 @@ mod tests {
             &mut first, &partition, &operation_id, "old-owner", 100, 20,
         ).unwrap());
         first.commit().unwrap();
+        drop(store);
 
-        let mut recovered = store.begin_local(&partition).unwrap();
+        // Simulate process termination: the next process reopens the same
+        // durable outbox and reclaims only after the lease deadline.
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut recovered = reopened.begin_local(&partition).unwrap();
         assert!(store.claim_delivery(
             &mut recovered, &partition, &operation_id, "new-owner", 120, 20,
         ).unwrap());
         assert!(matches!(
-            store.acknowledge_claimed(
+            reopened.acknowledge_claimed(
                 &mut recovered, &partition, &operation_id, "old-owner",
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
-        store.acknowledge_claimed(
+        reopened.acknowledge_claimed(
             &mut recovered, &partition, &operation_id, "new-owner",
         ).unwrap();
         recovered.commit().unwrap();
 
-        let mut inspect = store.begin_local(&partition).unwrap();
-        assert!(store.pending(&mut inspect, &partition, 10).unwrap().is_empty());
+        let mut inspect = reopened.begin_local(&partition).unwrap();
+        assert!(reopened.pending(&mut inspect, &partition, 10).unwrap().is_empty());
         inspect.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
@@ -3468,6 +3474,78 @@ mod tests {
             Err(SqliteStorageError::InvalidSyncDeliveryClaim)
         ));
         setup.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn legacy_outcome_methods_cannot_mutate_an_operation_held_by_a_lease() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-legacy-user", "lease-legacy-org");
+        let operation_id = SyncOperationId::parse("lease-legacy-op").unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("lease-legacy-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(store.claim_delivery(
+            &mut transaction, &partition, &operation_id, "lease-owner", 100, 30,
+        ).unwrap());
+
+        assert!(matches!(
+            store.acknowledge(
+                &mut transaction,
+                &partition,
+                SyncAcknowledgement::new(operation_id.clone()),
+            ),
+            Err(SqliteStorageError::SyncOperationNotFound)
+        ));
+        assert!(matches!(
+            store.mark_conflict(
+                &mut transaction,
+                &partition,
+                SyncConflict::new(operation_id.clone(), SyncConflictKind::PermissionRevoked),
+            ),
+            Err(SqliteStorageError::SyncOperationNotFound)
+        ));
+        store.acknowledge_claimed(
+            &mut transaction, &partition, &operation_id, "lease-owner", 110,
+        ).unwrap();
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn current_lease_owner_can_mark_a_conflict_and_release_its_claim() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-conflict-user", "lease-conflict-org");
+        let operation_id = SyncOperationId::parse("lease-conflict-op").unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("lease-conflict-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(store.claim_delivery(
+            &mut transaction, &partition, &operation_id, "conflict-owner", 100, 30,
+        ).unwrap());
+        store.mark_conflict_claimed(
+            &mut transaction,
+            &partition,
+            SyncConflict::new(operation_id, SyncConflictKind::ConcurrentModification),
+            "conflict-owner",
+            110,
+        ).unwrap();
+        transaction.commit().unwrap();
+
+        let mut inspect = store.begin_local(&partition).unwrap();
+        assert!(store.pending(&mut inspect, &partition, 10).unwrap().is_empty());
+        inspect.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
     }
