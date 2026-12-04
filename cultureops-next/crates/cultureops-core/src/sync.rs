@@ -2495,4 +2495,74 @@ mod delivery_scheduler_tests {
         assert!(!lease.is_live_at(-1));
     }
 
+
+    #[test]
+    fn scheduler_waits_until_a_live_delivery_lease_expires() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("leased-head").unwrap(),
+            scope(),
+            "payload",
+        );
+        let entry = SyncQueueEntry::new_with_delivery_lease(
+            operation, 1, Some(100), Some(160),
+        ).unwrap();
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+
+        assert_eq!(
+            decide_next_sync_delivery(&scope(), &[entry], 120, &policy, None),
+            Ok(SyncDeliveryDecision::WaitUntil(160))
+        );
+    }
+
+    #[test]
+    fn scheduler_waits_for_the_later_of_retry_deadline_and_lease_expiry() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("leased-retry-head").unwrap(),
+            scope(),
+            "payload",
+        );
+        let entry = SyncQueueEntry::new_with_delivery_lease(
+            operation, 1, Some(100), Some(180),
+        ).unwrap();
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+
+        assert_eq!(
+            decide_next_sync_delivery(&scope(), &[entry], 120, &policy, Some(40)),
+            Ok(SyncDeliveryDecision::WaitUntil(180))
+        );
+    }
+
+    #[test]
+    fn scheduler_dispatches_after_a_persisted_delivery_lease_has_expired() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("expired-lease-head").unwrap(),
+            scope(),
+            "payload",
+        );
+        let entry = SyncQueueEntry::new_with_delivery_lease(
+            operation, 1, Some(100), Some(110),
+        ).unwrap();
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+
+        assert_eq!(
+            decide_next_sync_delivery(&scope(), &[entry], 110, &policy, None),
+            Ok(SyncDeliveryDecision::Dispatch(
+                SyncOperationId::parse("expired-lease-head").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn queue_entry_rejects_a_negative_persisted_delivery_lease_expiration() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("invalid-lease-expiry").unwrap(),
+            scope(),
+            "payload",
+        );
+        assert_eq!(
+            SyncQueueEntry::new_with_delivery_lease(operation, 0, None, Some(-1)),
+            Err(SyncQueueEntryError::InvalidDeliveryLeaseMetadata)
+        );
+    }
+
 }
