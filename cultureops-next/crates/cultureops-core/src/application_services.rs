@@ -235,7 +235,7 @@ mod tests {
     }
 
     #[test]
-    fn denied_sync_application_never_calls_the_idempotency_port() {
+    fn denied_sync_application_rolls_back_without_commit() {
         let uow = FakeUnitOfWork::default();
         let port = FakeApplyPort {
             outcome: SyncApplyOutcome::Applied(receipt()),
