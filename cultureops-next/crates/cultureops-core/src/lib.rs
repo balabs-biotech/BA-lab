@@ -31,6 +31,9 @@ pub use stock_fulfillment::*;
 mod sync;
 pub use sync::*;
 
+mod sync_capabilities;
+pub use sync_capabilities::*;
+
 mod security;
 pub use security::*;
 
