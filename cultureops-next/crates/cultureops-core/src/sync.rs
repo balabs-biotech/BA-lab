@@ -668,6 +668,40 @@ mod tests {
     }
 
     #[test]
+    fn sync_queue_entry_is_due_only_when_retry_deadline_has_arrived() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("due-check").unwrap(),
+            scope(),
+            "payload",
+        );
+        let policy = SyncRetryPolicy::new(5, 30).unwrap();
+
+        let fresh = SyncQueueEntry::new(operation.clone(), 0, None).unwrap();
+        assert_eq!(fresh.is_due_at(0, &policy), Ok(true));
+
+        let attempted = SyncQueueEntry::new(operation, 2, Some(100)).unwrap();
+        assert_eq!(attempted.is_due_at(109, &policy), Ok(false));
+        assert_eq!(attempted.is_due_at(110, &policy), Ok(true));
+        assert_eq!(attempted.is_due_at(111, &policy), Ok(true));
+    }
+
+    #[test]
+    fn sync_queue_entry_rejects_negative_current_timestamp() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("negative-now").unwrap(),
+            scope(),
+            "payload",
+        );
+        let fresh = SyncQueueEntry::new(operation, 0, None).unwrap();
+        let policy = SyncRetryPolicy::new(5, 30).unwrap();
+
+        assert_eq!(
+            fresh.is_due_at(-1, &policy),
+            Err(SyncQueueEntryError::InvalidCurrentTimestamp)
+        );
+    }
+
+    #[test]
     fn acknowledgement_identifies_exactly_one_operation() {
         let acknowledgement = SyncAcknowledgement::new(SyncOperationId::parse("op-002").unwrap());
         assert_eq!(acknowledgement.operation_id().as_str(), "op-002");
