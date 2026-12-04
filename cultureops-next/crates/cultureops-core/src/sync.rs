@@ -1222,6 +1222,68 @@ mod authorized_sync_apply_tests {
         assert_eq!(*events.lock().unwrap(), vec!["begin", "authorize"]);
     }
 
+    struct InvalidReceiptApply;
+    impl IdempotentSyncApplyPort<Tx, String> for InvalidReceiptApply {
+        type Error = &'static str;
+        fn apply_once(
+            &self,
+            transaction: &mut Tx,
+            request: SyncApplyRequest<String>,
+        ) -> Result<SyncApplyOutcome, Self::Error> {
+            transaction.0.lock().unwrap().push("apply");
+            let (_context, operation, digest) = request.into_parts();
+            let foreign_scope = LocalStorageScope::from_context(&ApplicationContext::new(
+                UserId::parse("foreign-user").unwrap(),
+                OrganizationId::parse("foreign-org").unwrap(),
+                RequestId::parse("foreign-request").unwrap(),
+            ));
+            Ok(SyncApplyOutcome::Applied(SyncApplyReceipt::new(
+                foreign_scope,
+                operation.id().clone(),
+                digest,
+                1,
+                100,
+            )))
+        }
+    }
+
+    #[test]
+    fn invalid_server_receipt_prevents_transaction_commit() {
+        let context = ApplicationContext::new(
+            UserId::parse("sync-invalid-user").unwrap(),
+            OrganizationId::parse("sync-invalid-org").unwrap(),
+            RequestId::parse("sync-invalid-request").unwrap(),
+        );
+        let digest = SyncPayloadDigest::sha256(b"payload");
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
+            "measurement", 1, "sha256", "measurement-utf8-v1", b"payload",
+        ).unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("sync-invalid-operation").unwrap(),
+            LocalStorageScope::from_context(&context),
+            "logical payload".to_owned(),
+            metadata,
+        );
+        let request = SyncApplyRequest::new(context, operation, digest).unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+
+        let result = apply_sync_once_authorized(
+            &Unit(Arc::clone(&events)), &Auth, &InvalidReceiptApply, request,
+        );
+
+        assert!(matches!(
+            result,
+            Err(AuthorizedSyncApplyError::Execution(
+                crate::security::ProtectedExecutionError::Operation(
+                    AuthorizedSyncApplyOperationError::InvalidOutcome(
+                        SyncServerResponseIntegrityError::ScopeMismatch
+                    )
+                )
+            ))
+        ));
+        assert_eq!(*events.lock().unwrap(), vec!["begin", "authorize", "apply"]);
+    }
+
     #[test]
     fn authorized_sync_apply_authorizes_and_applies_before_committing_one_transaction() {
         let context = ApplicationContext::new(
