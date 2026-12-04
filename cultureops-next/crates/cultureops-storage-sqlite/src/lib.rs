@@ -1945,6 +1945,40 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_rejects_canonical_bytes_that_no_longer_match_the_pinned_digest() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("tamper-user", "tamper-org");
+        let operation = versioned_sync_operation(
+            "tampered-canonical-op",
+            partition.clone(),
+            r#"{"temperature":22.5}"#,
+            0x41,
+        );
+        let mut write = store.begin_local(&partition).unwrap();
+        store.enqueue(&mut write, &partition, operation).unwrap();
+        write.commit().unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        connection.execute(
+            "UPDATE sync_outbox SET canonical_payload = ?1 WHERE operation_id = ?2",
+            params![b"tampered-canonical-bytes".as_slice(), "tampered-canonical-op"],
+        ).unwrap();
+        drop(connection);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        assert!(matches!(
+            reopened.pending(&mut read, &partition, 10),
+            Err(SqliteStorageError::InvalidStoredSyncOperation)
+        ));
+        read.rollback().unwrap();
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sqlite_v5_migration_preserves_legacy_outbox_rows_as_unversioned() {
         let path = database_path();
         {
