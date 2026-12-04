@@ -74,43 +74,45 @@ mod tests {
 
     #[derive(Default)]
     struct FakeUnitOfWork {
-        committed: RefCell<usize>,
-        rolled_back: RefCell<usize>,
+        committed: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        rolled_back: std::sync::Arc<std::sync::atomic::AtomicUsize>,
         fail_begin: bool,
         fail_commit: bool,
     }
 
-    struct FakeTransaction<'a> {
-        committed: &'a RefCell<usize>,
-        rolled_back: &'a RefCell<usize>,
+    struct FakeTransaction {
+        committed_count: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+        rolled_back_count: std::sync::Arc<std::sync::atomic::AtomicUsize>,
         fail_commit: bool,
+        did_commit: bool,
     }
 
-    impl ApplicationTransaction for FakeTransaction<'_> {
+    impl ApplicationTransaction for FakeTransaction {
         type Error = &'static str;
 
-        fn commit(self) -> Result<(), Self::Error> {
+        fn commit(mut self) -> Result<(), Self::Error> {
             if self.fail_commit {
                 return Err("commit failed");
             }
-            *self.committed.borrow_mut() += 1;
+            self.did_commit = true;
+            self.committed_count
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             Ok(())
         }
     }
 
-    impl Drop for FakeTransaction<'_> {
+    impl Drop for FakeTransaction {
         fn drop(&mut self) {
-            // The fake models rollback unless commit has incremented the
-            // committed counter. This is intentionally observable in tests.
-            if *self.committed.borrow() == 0 {
-                *self.rolled_back.borrow_mut() += 1;
+            if !self.did_commit {
+                self.rolled_back_count
+                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
             }
         }
     }
 
     impl crate::ApplicationUnitOfWork for FakeUnitOfWork {
         type Error = &'static str;
-        type Transaction = FakeTransaction<'static>;
+        type Transaction = FakeTransaction;
 
         fn begin(
             &self,
@@ -119,14 +121,11 @@ mod tests {
             if self.fail_begin {
                 return Err("begin failed");
             }
-            // The test adapter uses leaked static counters only to satisfy the
-            // transaction lifetime required by this tiny fake.
-            let committed = Box::leak(Box::new(RefCell::new(0)));
-            let rolled_back = Box::leak(Box::new(RefCell::new(0)));
             Ok(FakeTransaction {
-                committed,
-                rolled_back,
+                committed_count: std::sync::Arc::clone(&self.committed),
+                rolled_back_count: std::sync::Arc::clone(&self.rolled_back),
                 fail_commit: self.fail_commit,
+                did_commit: false,
             })
         }
     }
@@ -136,14 +135,14 @@ mod tests {
         fail: bool,
     }
 
-    impl crate::IdempotentSyncApplyPort<FakeTransaction<'static>, &'static str>
+    impl crate::IdempotentSyncApplyPort<FakeTransaction, &'static str>
         for FakeApplyPort
     {
         type Error = &'static str;
 
         fn apply_once(
             &self,
-            _transaction: &mut FakeTransaction<'static>,
+            _transaction: &mut FakeTransaction,
             _request: SyncApplyRequest<&'static str>,
         ) -> Result<SyncApplyOutcome, Self::Error> {
             if self.fail {
