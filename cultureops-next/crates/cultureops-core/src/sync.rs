@@ -774,6 +774,12 @@ pub enum SyncTransportEnvelopeCapabilityError {
     PayloadTooLarge,
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncTransportEnvelopeValidationError {
+    Capability(SyncTransportEnvelopeCapabilityError),
+    Integrity(SyncTransportEnvelopeIntegrityError),
+}
+
 impl SyncTransportEnvelope {
     pub fn from_apply_request<Payload>(
         request: SyncApplyRequest<Payload>,
@@ -888,6 +894,19 @@ impl SyncTransportEnvelope {
             return Err(SyncTransportEnvelopeCapabilityError::PayloadTooLarge);
         }
         Ok(())
+    }
+
+    /// Performs the complete local pre-dispatch validation sequence:
+    /// advertised protocol/schema/digest/size, then digest over exact bytes.
+    /// A server must independently repeat these checks on received data.
+    pub fn validate_for_dispatch(
+        &self,
+        capabilities: &crate::sync_capabilities::SyncCapabilityDocument,
+    ) -> Result<(), SyncTransportEnvelopeValidationError> {
+        self.validate_against_capabilities(capabilities)
+            .map_err(SyncTransportEnvelopeValidationError::Capability)?;
+        self.validate_payload_digest()
+            .map_err(SyncTransportEnvelopeValidationError::Integrity)
     }
 
     /// Recomputes the digest from the exact received bytes. A server adapter
