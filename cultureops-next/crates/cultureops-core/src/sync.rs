@@ -1074,6 +1074,38 @@ pub fn decide_ambiguous_sync_claim_recovery<Payload>(
     }
 }
 
+/// Recovery action after the local acknowledgement transaction returned an
+/// ambiguous commit result.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncAcknowledgementRecoveryDecision {
+    /// The durable local phase is acknowledged; do not dispatch this operation.
+    CompleteLocally,
+    /// The operation is still pending. Reload the FIFO and retry only the exact
+    /// same operation ID and payload digest through normal lease scheduling.
+    ReevaluateQueue,
+    /// The row is missing or conflicted; stop and reconcile rather than guess.
+    Pause,
+}
+
+/// Interprets the durable phase read after an ambiguous local acknowledgement
+/// commit. A missing phase is deliberately not treated as success: callers must
+/// distinguish an acknowledged row from a missing or unreadable one.
+pub fn decide_ambiguous_sync_acknowledgement_recovery(
+    refreshed_phase: Option<SyncOperationPhase>,
+) -> SyncAcknowledgementRecoveryDecision {
+    match refreshed_phase {
+        Some(SyncOperationPhase::Acknowledged { .. }) => {
+            SyncAcknowledgementRecoveryDecision::CompleteLocally
+        }
+        Some(SyncOperationPhase::Pending) => {
+            SyncAcknowledgementRecoveryDecision::ReevaluateQueue
+        }
+        Some(SyncOperationPhase::Conflicted { .. }) | None => {
+            SyncAcknowledgementRecoveryDecision::Pause
+        }
+    }
+}
+
 /// Selects at most one operation for delivery without performing I/O.
 ///
 /// A timeout or lost response is represented by leaving the operation pending;
