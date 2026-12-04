@@ -92,6 +92,7 @@ fn build_sync_operation(
 pub enum SqliteStorageError {
     Sqlite(rusqlite::Error),
     UnsupportedSchemaVersion { found: i64, supported: i64 },
+    SchemaVersionMetadataMismatch { user_version: i64, metadata_version: Option<i64> },
     InvalidRecordType,
     InvalidRecordId,
     ContextScopeMismatch,
@@ -115,6 +116,10 @@ impl std::fmt::Display for SqliteStorageError {
             Self::UnsupportedSchemaVersion { found, supported } => write!(
                 formatter,
                 "database schema version {found} is newer than supported version {supported}"
+            ),
+            Self::SchemaVersionMetadataMismatch { user_version, metadata_version } => write!(
+                formatter,
+                "SQLite user_version {user_version} does not match local metadata schema version {metadata_version:?}"
             ),
             Self::InvalidRecordType => formatter.write_str("record type must not be blank"),
             Self::InvalidRecordId => formatter.write_str("record ID must not be blank"),
@@ -396,6 +401,22 @@ impl SqliteLocalStore {
             migration.pragma_update(None, "user_version", 7)?;
             migration.commit()?;
         }
+
+        let metadata_version: Option<String> = connection
+            .query_row(
+                "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
+                [],
+                |row| row.get(0),
+            )
+            .optional()?;
+        let metadata_version = metadata_version.and_then(|value| value.parse::<i64>().ok());
+        if metadata_version != Some(CURRENT_SCHEMA_VERSION) {
+            return Err(SqliteStorageError::SchemaVersionMetadataMismatch {
+                user_version: CURRENT_SCHEMA_VERSION,
+                metadata_version,
+            });
+        }
+
         Ok(Self { path })
     }
 
@@ -2003,7 +2024,7 @@ mod tests {
             SqliteLocalStore::open(&path),
             Err(SqliteStorageError::SchemaVersionMetadataMismatch {
                 user_version: 7,
-                metadata_version: 6,
+                metadata_version: Some(6),
             })
         ));
 
