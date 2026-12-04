@@ -3900,4 +3900,42 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn legacy_record_attempt_cannot_change_retry_metadata_while_a_lease_is_held() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-record-attempt-user", "lease-record-attempt-org");
+        let operation_id = SyncOperationId::parse("lease-record-attempt-op").unwrap();
+        let lease = SyncDeliveryLease::new(
+            operation_id.clone(),
+            SyncDeliveryOwnerToken::parse("record-attempt-owner").unwrap(),
+            130,
+        ).unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("lease-record-attempt-op", partition.clone(), "payload"),
+        ).unwrap();
+        assert!(OfflineSyncQueuePort::<SqliteTransaction, String>::claim_delivery(
+            &store, &mut transaction, &partition, &lease, 100,
+        ).unwrap());
+        assert!(matches!(
+            OfflineSyncQueuePort::<SqliteTransaction, String>::record_attempt(
+                &store, &mut transaction, &partition, &operation_id, 105,
+            ),
+            Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
+        ));
+        transaction.commit().unwrap();
+
+        let mut inspect = store.begin_local(&partition).unwrap();
+        let entries = store.pending_entries(&mut inspect, &partition, 10).unwrap();
+        assert_eq!(entries[0].attempt_count(), 1);
+        assert_eq!(entries[0].last_attempt_at(), Some(100));
+        inspect.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
