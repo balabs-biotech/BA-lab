@@ -383,8 +383,16 @@ impl SqliteLocalStore {
         }
 
         if schema_version < 7 {
-            let migration = connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
-            migration.execute_batch("ALTER TABLE sync_outbox ADD COLUMN canonical_payload BLOB;")?;
+            let migration =
+                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+            migration.execute_batch(
+                "
+                ALTER TABLE sync_outbox ADD COLUMN canonical_payload BLOB;
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '7')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
             migration.pragma_update(None, "user_version", 7)?;
             migration.commit()?;
         }
