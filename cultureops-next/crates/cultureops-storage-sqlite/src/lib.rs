@@ -3607,7 +3607,10 @@ mod tests {
         let owner_transaction = owner_store.begin_local(&partition).unwrap();
 
         let contender_store = SqliteLocalStore::open(&path).unwrap();
-        let timeout_error = contender_store.begin_local(&partition).unwrap_err();
+        let timeout_error = match contender_store.begin_local(&partition) {
+            Ok(_) => panic!("contending writer unexpectedly acquired the lock"),
+            Err(error) => error,
+        };
         assert!(
             timeout_error.is_retryable_contention(),
             "SQLite writer-lock timeout must be classified as retryable contention"
