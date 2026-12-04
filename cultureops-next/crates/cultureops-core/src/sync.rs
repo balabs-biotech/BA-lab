@@ -2535,9 +2535,8 @@ mod delivery_scheduler_tests {
             scope(),
             "payload",
         );
-        let entry = SyncQueueEntry::new_with_delivery_lease(
-            operation, 1, Some(100), Some(160),
-        ).unwrap();
+        let entry =
+            SyncQueueEntry::new_with_delivery_lease(operation, 1, Some(100), Some(160)).unwrap();
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
 
         assert_eq!(
@@ -2553,9 +2552,8 @@ mod delivery_scheduler_tests {
             scope(),
             "payload",
         );
-        let entry = SyncQueueEntry::new_with_delivery_lease(
-            operation, 1, Some(100), Some(180),
-        ).unwrap();
+        let entry =
+            SyncQueueEntry::new_with_delivery_lease(operation, 1, Some(100), Some(180)).unwrap();
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
 
         assert_eq!(
@@ -2571,9 +2569,8 @@ mod delivery_scheduler_tests {
             scope(),
             "payload",
         );
-        let entry = SyncQueueEntry::new_with_delivery_lease(
-            operation, 1, Some(100), Some(110),
-        ).unwrap();
+        let entry =
+            SyncQueueEntry::new_with_delivery_lease(operation, 1, Some(100), Some(110)).unwrap();
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
 
         assert_eq!(
@@ -2605,9 +2602,8 @@ mod delivery_scheduler_tests {
             scope(),
             "payload",
         );
-        let entry = SyncQueueEntry::new_with_delivery_lease(
-            operation, 1, Some(100), Some(120),
-        ).unwrap();
+        let entry =
+            SyncQueueEntry::new_with_delivery_lease(operation, 1, Some(100), Some(120)).unwrap();
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
 
         assert_eq!(
