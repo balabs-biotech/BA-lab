@@ -3060,4 +3060,44 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+
+    #[test]
+    fn failed_commit_rolls_back_and_releases_the_write_lock() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("commit-failure-user", "commit-failure-org");
+        let transaction = store.begin_local(&partition).unwrap();
+
+        transaction.connection.execute_batch(
+            "
+            CREATE TABLE deferred_parent (id INTEGER PRIMARY KEY);
+            CREATE TABLE deferred_child (
+                parent_id INTEGER REFERENCES deferred_parent(id)
+                    DEFERRABLE INITIALLY DEFERRED
+            );
+            INSERT INTO deferred_child (parent_id) VALUES (404);
+            ",
+        ).unwrap();
+
+        // The deferred foreign-key violation is checked at COMMIT, not INSERT.
+        assert!(transaction.commit().is_err());
+
+        let contender = rusqlite::Connection::open(&path).unwrap();
+        contender.busy_timeout(std::time::Duration::ZERO).unwrap();
+        contender.execute_batch("BEGIN IMMEDIATE").unwrap();
+
+        let child_table_count: i64 = contender.query_row(
+            "SELECT COUNT(*) FROM sqlite_master
+             WHERE type = 'table' AND name = 'deferred_child'",
+            [],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(child_table_count, 0, "failed commit must roll back transactional DDL");
+
+        contender.execute_batch("ROLLBACK").unwrap();
+        drop(contender);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
