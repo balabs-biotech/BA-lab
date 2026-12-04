@@ -188,8 +188,15 @@ impl SqliteLocalStore {
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
 
+        connection.pragma_update(None, "journal_mode", "WAL")?;
+
+        // Acquire the migration write lock before reading the schema version.
+        // Otherwise two openers can both observe an old version, serialize only
+        // at the individual DDL statements, and let the second replay stale steps.
+        let migration =
+            connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let schema_version: i64 =
-            connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
+            migration.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if schema_version > CURRENT_SCHEMA_VERSION {
             return Err(SqliteStorageError::UnsupportedSchemaVersion {
                 found: schema_version,
@@ -197,11 +204,7 @@ impl SqliteLocalStore {
             });
         }
 
-        connection.pragma_update(None, "journal_mode", "WAL")?;
-
         if schema_version < 1 {
-            let migration =
-                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             migration.execute_batch(
                 "
                 CREATE TABLE IF NOT EXISTS local_storage_metadata (
@@ -219,12 +222,9 @@ impl SqliteLocalStore {
                 ) WITHOUT ROWID;
                 ",
             )?;
-            migration.commit()?;
         }
 
         if schema_version < 2 {
-            let migration =
-                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             migration.execute_batch(
                 "
                 CREATE TABLE IF NOT EXISTS measurement_histories (
@@ -268,12 +268,9 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 2)?;
-            migration.commit()?;
         }
 
         if schema_version < 3 {
-            let migration =
-                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             migration.execute_batch(
                 "
                 CREATE TABLE IF NOT EXISTS sync_outbox (
@@ -302,12 +299,9 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 3)?;
-            migration.commit()?;
         }
 
         if schema_version < 4 {
-            let migration =
-                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             migration.execute_batch(
                 "
                 ALTER TABLE sync_outbox
@@ -322,12 +316,9 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 4)?;
-            migration.commit()?;
         }
 
         if schema_version < 5 {
-            let migration =
-                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             migration.execute_batch(
                 "
                 CREATE TABLE IF NOT EXISTS sync_conflict_resolutions (
@@ -362,13 +353,10 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 5)?;
-            migration.commit()?;
         }
 
 
         if schema_version < 6 {
-            let migration =
-                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             migration.execute_batch(
                 "
                 ALTER TABLE sync_outbox ADD COLUMN payload_kind TEXT;
@@ -384,12 +372,9 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 6)?;
-            migration.commit()?;
         }
 
         if schema_version < 7 {
-            let migration =
-                connection.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
             migration.execute_batch(
                 "
                 ALTER TABLE sync_outbox ADD COLUMN canonical_payload BLOB;
@@ -399,10 +384,9 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 7)?;
-            migration.commit()?;
         }
 
-        let metadata_version: Option<String> = connection
+        let metadata_version: Option<String> = migration
             .query_row(
                 "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
                 [],
@@ -416,6 +400,8 @@ impl SqliteLocalStore {
                 metadata_version,
             });
         }
+
+        migration.commit()?;
 
         Ok(Self { path })
     }
