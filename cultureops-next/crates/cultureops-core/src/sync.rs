@@ -2046,6 +2046,41 @@ mod sync_transport_envelope_tests {
     }
 
     #[test]
+    fn transport_envelope_rejects_unadvertised_digest_pair_and_oversized_payload() {
+        use crate::sync_capabilities::{
+            SyncCapabilityDocument, SyncDigestCapability, SyncPayloadSchemaCapability,
+        };
+
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            apply_request(),
+            SyncProtocolVersion::CURRENT,
+            1,
+            None,
+        ).unwrap();
+        let schema = || SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap();
+        let features = || vec!["per-item-results".into()];
+        let wrong_digest = SyncCapabilityDocument::new(
+            1, vec![1], vec![schema()], false, 1, 1024, 128,
+            vec![SyncDigestCapability::new("sha256", "other-canonicalization").unwrap()],
+            features(),
+        ).unwrap();
+        assert_eq!(
+            envelope.validate_against_capabilities(&wrong_digest),
+            Err(SyncTransportEnvelopeCapabilityError::UnsupportedDigestCanonicalization)
+        );
+
+        let too_small = SyncCapabilityDocument::new(
+            1, vec![1], vec![schema()], false, 1, 1024, 1,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            features(),
+        ).unwrap();
+        assert_eq!(
+            envelope.validate_against_capabilities(&too_small),
+            Err(SyncTransportEnvelopeCapabilityError::PayloadTooLarge)
+        );
+    }
+
+    #[test]
     fn transport_envelope_detects_received_canonical_bytes_changed_after_construction() {
         let mut envelope = SyncTransportEnvelope::from_apply_request(
             apply_request(),
