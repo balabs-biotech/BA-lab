@@ -968,3 +968,72 @@ mod idempotent_apply_contract_tests {
         assert!(!SyncApplyOutcome::AlreadyApplied(receipt).is_rejected());
     }
 }
+
+
+#[cfg(test)]
+mod conflict_resolution_contract_tests {
+    use super::*;
+    use crate::{ApplicationContext, OrganizationId, RequestId, UserId};
+
+    fn scope(user: &str, organization: &str) -> LocalStorageScope {
+        let context = ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse(organization).unwrap(),
+            RequestId::parse("conflict-resolution-request").unwrap(),
+        );
+        LocalStorageScope::from_context(&context)
+    }
+
+    fn operation(id: &str, user: &str, organization: &str, payload: &'static str) -> SyncOperation<&'static str> {
+        SyncOperation::new(
+            SyncOperationId::parse(id).unwrap(),
+            scope(user, organization),
+            payload,
+        )
+    }
+
+    #[test]
+    fn conflict_retry_requires_a_new_operation_id_and_preserves_the_original_reference() {
+        let conflicted = operation("original-1", "user-a", "org-a", "old-value");
+        let replacement = operation("replacement-1", "user-a", "org-a", "merged-value");
+
+        let resolution =
+            SyncConflictResolution::retry_with_replacement(&conflicted, replacement).unwrap();
+
+        assert_eq!(resolution.conflicted_operation_id(), conflicted.id());
+        assert_eq!(resolution.replacement().unwrap().id().as_str(), "replacement-1");
+        assert_eq!(resolution.replacement().unwrap().payload(), &"merged-value");
+    }
+
+    #[test]
+    fn conflict_retry_rejects_reusing_the_conflicted_operation_id() {
+        let conflicted = operation("same-id", "user-a", "org-a", "original");
+        let replacement = operation("same-id", "user-a", "org-a", "changed");
+
+        assert_eq!(
+            SyncConflictResolution::retry_with_replacement(&conflicted, replacement),
+            Err(SyncConflictResolutionError::ReusedOperationId)
+        );
+    }
+
+    #[test]
+    fn conflict_retry_rejects_a_replacement_from_another_scope() {
+        let conflicted = operation("original-2", "user-a", "org-a", "original");
+        let replacement = operation("replacement-2", "user-b", "org-a", "merged");
+
+        assert_eq!(
+            SyncConflictResolution::retry_with_replacement(&conflicted, replacement),
+            Err(SyncConflictResolutionError::ScopeMismatch)
+        );
+    }
+
+    #[test]
+    fn conflict_discard_retains_the_original_operation_reference() {
+        let conflicted = operation("original-3", "user-a", "org-a", "original");
+        let resolution = SyncConflictResolution::<&'static str>::discard_local(&conflicted);
+
+        assert_eq!(resolution.conflicted_operation_id(), conflicted.id());
+        assert!(resolution.replacement().is_none());
+        assert!(resolution.discards_local_change());
+    }
+}
