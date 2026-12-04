@@ -495,6 +495,16 @@ pub enum SyncOperationPhase {
     Conflicted { kind: SyncConflictKind, at: i64 },
 }
 
+/// Durable phase classification used by storage adapters when reading an outbox row.
+/// Terminal timestamps are intentionally omitted because older local schemas did
+/// not persist them; this type reports state, not an event history.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncOperationPhaseKind {
+    Pending,
+    Acknowledged,
+    Conflicted { kind: SyncConflictKind },
+}
+
 /// Invalid state transitions for a queued synchronization operation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncLifecycleError {
@@ -522,7 +532,7 @@ impl SyncOperationLifecycle {
         Self {
             attempts: 0,
             last_attempt_at: None,
-            phase: SyncOperationPhase::Pending,
+            phase: SyncOperationPhaseKind::Pending,
         }
     }
 
@@ -1091,16 +1101,16 @@ pub enum SyncAcknowledgementRecoveryDecision {
 /// commit. A missing phase is deliberately not treated as success: callers must
 /// distinguish an acknowledged row from a missing or unreadable one.
 pub fn decide_ambiguous_sync_acknowledgement_recovery(
-    refreshed_phase: Option<SyncOperationPhase>,
+    refreshed_phase: Option<SyncOperationPhaseKind>,
 ) -> SyncAcknowledgementRecoveryDecision {
     match refreshed_phase {
-        Some(SyncOperationPhase::Acknowledged { .. }) => {
+        Some(SyncOperationPhaseKind::Acknowledged) => {
             SyncAcknowledgementRecoveryDecision::CompleteLocally
         }
-        Some(SyncOperationPhase::Pending) => {
+        Some(SyncOperationPhaseKind::Pending) => {
             SyncAcknowledgementRecoveryDecision::ReevaluateQueue
         }
-        Some(SyncOperationPhase::Conflicted { .. }) | None => {
+        Some(SyncOperationPhaseKind::Conflicted { .. }) | None => {
             SyncAcknowledgementRecoveryDecision::Pause
         }
     }
@@ -2918,7 +2928,7 @@ mod delivery_scheduler_tests {
     fn ambiguous_acknowledgement_recovery_treats_acknowledged_phase_as_complete() {
         assert_eq!(
             decide_ambiguous_sync_acknowledgement_recovery(Some(
-                SyncOperationPhase::Acknowledged { at: 120 },
+                SyncOperationPhaseKind::Acknowledged,
             )),
             SyncAcknowledgementRecoveryDecision::CompleteLocally
         );
@@ -2938,9 +2948,8 @@ mod delivery_scheduler_tests {
     fn ambiguous_acknowledgement_recovery_pauses_for_conflict_or_missing_row() {
         assert_eq!(
             decide_ambiguous_sync_acknowledgement_recovery(Some(
-                SyncOperationPhase::Conflicted {
+                SyncOperationPhaseKind::Conflicted {
                     kind: SyncConflictKind::ConcurrentModification,
-                    at: 120,
                 },
             )),
             SyncAcknowledgementRecoveryDecision::Pause
