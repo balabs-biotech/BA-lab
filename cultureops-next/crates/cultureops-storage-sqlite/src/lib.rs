@@ -268,7 +268,10 @@ impl SqliteLocalStore {
                     FOREIGN KEY (user_id, organization_id, replacement_operation_id)
                         REFERENCES sync_outbox(user_id, organization_id, operation_id),
                     CHECK (
-                        (resolution_kind = 'retry_with_replacement' AND replacement_operation_id IS NOT NULL)
+                        (
+                            resolution_kind = 'retry_with_replacement'
+                            AND replacement_operation_id IS NOT NULL
+                        )
                         OR (resolution_kind = 'discard_local' AND replacement_operation_id IS NULL)
                     ),
                     CHECK (
@@ -2090,7 +2093,8 @@ mod tests {
             store.resolve_conflict(&mut transaction, &partition, first, 321),
             Ok(SyncConflictResolutionOutcome::Resolved)
         );
-        let replay = SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
+        let replay =
+            SyncConflictResolution::retry_with_replacement(&original, replacement).unwrap();
         assert_eq!(
             store.resolve_conflict(&mut transaction, &partition, replay, 321),
             Ok(SyncConflictResolutionOutcome::AlreadyResolved)
