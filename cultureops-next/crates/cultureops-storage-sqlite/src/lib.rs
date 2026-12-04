@@ -9,8 +9,9 @@ use cultureops_core::{
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-    SyncConflictResolution, SyncConflictResolutionOutcome, SyncQueueEntry,
-    SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, SyncDeliveryLease, SyncDeliveryOwnerToken,
+    SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease,
+    SyncDeliveryOwnerToken, SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
+    SyncRetryPolicy,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -1182,7 +1183,8 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         if !lease.is_live_at(claimed_at) {
             return Err(SqliteStorageError::InvalidSyncDeliveryClaim);
         }
-        let duration = lease.expires_at()
+        let duration = lease
+            .expires_at()
             .checked_sub(claimed_at)
             .filter(|duration| *duration > 0)
             .ok_or(SqliteStorageError::InvalidSyncDeliveryClaim)?;
