@@ -33,6 +33,28 @@ Ce document fixe les contrôles qui doivent être intégrés pendant le dévelop
 - Android : les secrets de session persistants utilisent un stockage protégé par Android Keystore via un adaptateur éprouvé. Ne pas conserver de jeton dans les préférences en clair.
 - Web : utiliser les mécanismes de session recommandés par le fournisseur d'identité, réduire l'exposition aux scripts, appliquer une politique CSP stricte et éviter les jetons accessibles inutilement au JavaScript.
 - Les données locales sont partitionnées par utilisateur + organisation. À la déconnexion, changement de compte ou révocation, bloquer immédiatement les opérations de l'ancien contexte et appliquer une politique explicite de purge ou de conservation du cache.
+
+#### Transitions d'identité et file locale
+
+Le scheduler de synchronisation doit traiter le contexte actif comme un couple immuable `(authenticated_user_id, active_organization_id)` pour toute exécution. Il ne doit jamais lire une file d'un scope puis envoyer ses opérations avec les identifiants ou la session d'un autre scope.
+
+| Événement | Comportement obligatoire | État de l'outbox |
+|---|---|---|
+| Déconnexion | Arrêter les nouveaux envois, annuler les tâches non commencées, invalider le contexte en mémoire et masquer les données de l'ancien compte | Conservée dans son scope ; aucun transfert ni suppression implicite |
+| Changement de compte | Terminer/annuler le cycle de sync précédent, authentifier le nouveau compte, ouvrir uniquement son scope | Les opérations de l'ancien compte restent en attente dans l'ancien scope |
+| Changement d'organisation | Revalider l'appartenance et construire un nouveau contexte ; ne jamais changer le scope d'une opération existante | Les opérations de l'ancienne organisation sont mises en pause, pas réaffectées |
+| Session expirée ou révoquée | Arrêter les envois et demander une réauthentification ou signaler l'accès refusé | Opérations conservées ; aucune relance sous une autre session ou identité |
+| Accès à l'organisation retiré | Ne plus synchroniser ce scope ; conserver une trace locale isolée jusqu'à décision explicite de l'utilisateur/politique | Pas de migration automatique vers une organisation encore accessible |
+| Reconnexion | Comparer le scope authentifié au scope de la file avant tout envoi | Reprise uniquement pour un scope identique et toujours autorisé côté serveur |
+
+Règles complémentaires :
+
+- Une tâche de synchronisation capture le scope authentifié au démarrage ; elle doit vérifier qu'il est toujours le scope actif avant chaque nouvelle requête et ne peut pas substituer une session plus récente à mi-parcours.
+- Un changement de compte ou d'organisation invalide les vues et commandes en mémoire de l'ancien contexte. L'accès hors ligne éventuel doit être une décision produit distincte avec un mécanisme local explicite ; le cache seul n'autorise jamais l'accès.
+- Une opération en attente conserve son utilisateur, son organisation, son identifiant et son payload d'origine. Il est interdit de « déplacer » une opération vers une autre organisation en modifiant uniquement son scope.
+- Si l'utilisateur veut réellement reproduire une action dans une autre organisation, il s'agit d'une nouvelle commande, validée dans le nouveau contexte et dotée d'un nouvel identifiant ; ce n'est pas une reprise ou un retry de l'ancienne opération.
+- Une opération conflictuelle résolue par remplacement conserve le lien vers le conflit d'origine et utilise un nouvel identifiant, dans le même scope. Une résolution ne peut pas servir à contourner un changement d'appartenance.
+- La purge locale, l'export et la conservation après déconnexion/révocation sont des décisions de rétention séparées. Ne pas supprimer silencieusement une outbox non synchronisée au moment de la déconnexion.
 - Le cache local n'est jamais une autorité d'accès : les droits sont revalidés côté serveur lors de la synchronisation et de chaque opération distante.
 - Chiffrement en transit obligatoire (TLS). La stratégie de chiffrement au repos doit être décidée et vérifiée par plateforme avant les données sensibles de production ; ne pas inventer une protection que le moteur de stockage ne fournit pas.
 - Les journaux d'audit enregistrent les événements utiles (acteur, organisation, action, ressource, résultat, horodatage, identifiant de requête) sans enregistrer de secrets ni de données biologiques superflues.
