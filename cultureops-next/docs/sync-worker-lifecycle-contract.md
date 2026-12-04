@@ -47,11 +47,13 @@ later operation while the FIFO head is unresolved.
    snapshot still reports a live lease, wait until its expiry.
 6. **Prepare and send.** Before network dispatch, construct the transport
    envelope from the claimed operation and validate it against the capability
-   snapshot captured for this run. The exact protocol version, payload kind and
-   schema version, digest algorithm/canonicalization pair, and payload byte limit
-   must all be advertised. Recompute/verify the digest over the exact canonical
-   bytes before sending. Unsupported capability or integrity mismatch pauses
-   the scope without sending. Only after a confirmed successful claim commit
+   snapshot captured for this run. Call the core
+   `SyncTransportEnvelope::validate_for_dispatch` gate: the exact protocol
+   version, payload kind and schema version, digest algorithm/canonicalization
+   pair, and payload byte limit must all be advertised, then the digest is
+   recomputed over the exact canonical bytes. Unsupported capability or
+   integrity mismatch pauses the scope without sending. The server must repeat
+   capability and digest validation against the bytes actually received. Only after a confirmed successful claim commit
    may the worker send the exact operation ID, scope, schema identity, canonical
    payload bytes and digest captured from the claimed row. It must not serialize
    a different payload, regenerate the operation ID, or mix another scope into
