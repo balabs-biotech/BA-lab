@@ -581,6 +581,13 @@ impl SqliteLocalStore {
               AND attempt_count < 4294967295
               AND (last_attempt_at IS NULL OR last_attempt_at <= ?6)
               AND (claim_token IS NULL OR claim_expires_at <= ?6)
+              AND NOT EXISTS (
+                  SELECT 1 FROM sync_outbox AS earlier
+                  WHERE earlier.user_id = sync_outbox.user_id
+                    AND earlier.organization_id = sync_outbox.organization_id
+                    AND earlier.state = 'pending'
+                    AND earlier.sequence < sync_outbox.sequence
+              )
             ",
             params![
                 transaction.user_id,
@@ -3656,6 +3663,47 @@ mod tests {
         assert_eq!(version, 8);
         assert_eq!(columns, 2);
         drop(verification);
+        let _ = std::fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn sqlite_delivery_claim_cannot_skip_an_older_pending_operation() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("lease-fifo-user", "lease-fifo-org");
+        let first_id = SyncOperationId::parse("fifo-first").unwrap();
+        let second_id = SyncOperationId::parse("fifo-second").unwrap();
+        let mut transaction = store.begin_local(&partition).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("fifo-first", partition.clone(), "first"),
+        ).unwrap();
+        store.enqueue(
+            &mut transaction,
+            &partition,
+            sync_operation("fifo-second", partition.clone(), "second"),
+        ).unwrap();
+
+        assert!(!store.claim_delivery(
+            &mut transaction, &partition, &second_id, "second-worker", 100, 30,
+        ).unwrap());
+        assert!(store.claim_delivery(
+            &mut transaction, &partition, &first_id, "first-worker", 100, 30,
+        ).unwrap());
+        assert!(!store.claim_delivery(
+            &mut transaction, &partition, &second_id, "second-worker", 100, 30,
+        ).unwrap());
+        store.acknowledge_claimed(
+            &mut transaction, &partition, &first_id, "first-worker", 110,
+        ).unwrap();
+        assert!(store.claim_delivery(
+            &mut transaction, &partition, &second_id, "second-worker", 110, 30,
+        ).unwrap());
+        transaction.commit().unwrap();
+
+        drop(store);
         let _ = std::fs::remove_file(path);
     }
 
