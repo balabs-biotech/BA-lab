@@ -496,11 +496,9 @@ impl SyncProtocolVersion {
 /// not an authorization grant. Adapters must canonicalize the logical payload
 /// using its schema version and verify the supplied digest before applying it.
 ///
-/// Compatibility limitation: this transitional constructor accepts the
-/// payload schema version separately from `SyncOperation`. The current queued
-/// operation model does not yet pin that version or the canonicalization
-/// metadata. Callers must not infer it from the current application version;
-/// durable version pinning is a prerequisite for multi-version delivery.
+/// Versioned operations must supply the exact schema version and digest pinned
+/// in their immutable metadata. Legacy operations without proven metadata are
+/// rejected; callers must not infer a schema from the current app version.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SyncTransportEnvelope<Payload> {
     protocol_version: SyncProtocolVersion,
@@ -515,6 +513,7 @@ pub struct SyncTransportEnvelope<Payload> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncTransportEnvelopeError {
     InvalidPayloadSchemaVersion,
+    MissingPinnedPayloadMetadata,
     PinnedPayloadMetadataMismatch,
 }
 
@@ -530,12 +529,13 @@ impl<Payload> SyncTransportEnvelope<Payload> {
         }
 
         let (context, operation, payload_digest) = request.into_parts();
-        if let Some(metadata) = operation.payload_metadata() {
-            if metadata.schema_version() != payload_schema_version
-                || metadata.digest() != &payload_digest
-            {
-                return Err(SyncTransportEnvelopeError::PinnedPayloadMetadataMismatch);
-            }
+        let metadata = operation
+            .payload_metadata()
+            .ok_or(SyncTransportEnvelopeError::MissingPinnedPayloadMetadata)?;
+        if metadata.schema_version() != payload_schema_version
+            || metadata.digest() != &payload_digest
+        {
+            return Err(SyncTransportEnvelopeError::PinnedPayloadMetadataMismatch);
         }
 
         let SyncOperation {
@@ -1333,12 +1333,22 @@ mod sync_transport_envelope_tests {
     fn apply_request() -> SyncApplyRequest<&'static str> {
         let context = context();
         let scope = LocalStorageScope::from_context(&context);
-        let operation = SyncOperation::new(
+        let digest = SyncPayloadDigest::new([9; 32]);
+        let metadata = SyncPayloadMetadata::new(
+            "measurement",
+            1,
+            "sha256",
+            "json-c14n-v1",
+            digest,
+        )
+        .unwrap();
+        let operation = SyncOperation::new_versioned(
             SyncOperationId::parse("transport-op-1").unwrap(),
             scope,
             "measurement:temperature=22.5",
+            metadata,
         );
-        SyncApplyRequest::new(context, operation, SyncPayloadDigest::new([9; 32])).unwrap()
+        SyncApplyRequest::new(context, operation, digest).unwrap()
     }
 
     #[test]
@@ -1410,6 +1420,32 @@ mod sync_transport_envelope_tests {
             .unwrap()
             .payload_schema_version(),
             3
+        );
+    }
+
+    #[test]
+    fn transport_envelope_rejects_legacy_operation_without_pinned_metadata() {
+        let context = context();
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("legacy-transport-op").unwrap(),
+            LocalStorageScope::from_context(&context),
+            "legacy-payload",
+        );
+        let request = SyncApplyRequest::new(
+            context,
+            operation,
+            SyncPayloadDigest::new([4; 32]),
+        )
+        .unwrap();
+
+        assert_eq!(
+            SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                1,
+                None,
+            ),
+            Err(SyncTransportEnvelopeError::MissingPinnedPayloadMetadata)
         );
     }
 
