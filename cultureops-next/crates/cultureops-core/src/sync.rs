@@ -1334,6 +1334,32 @@ mod tests {
     }
 
     #[test]
+    fn server_retry_after_is_a_minimum_and_never_shortens_local_backoff() {
+        let policy = SyncRetryPolicy::new(5, 30).unwrap();
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("retry-after-op").unwrap(),
+            scope(),
+            "payload",
+        );
+        let entry = SyncQueueEntry::new(operation, 2, Some(100)).unwrap();
+
+        assert_eq!(
+            entry.next_retry_at_with_minimum_delay(&policy, None),
+            Ok(Some(110))
+        );
+        assert_eq!(
+            entry.next_retry_at_with_minimum_delay(&policy, Some(3)),
+            Ok(Some(110)),
+            "a shorter server hint must not shorten exponential backoff"
+        );
+        assert_eq!(
+            entry.next_retry_at_with_minimum_delay(&policy, Some(20)),
+            Ok(Some(120)),
+            "a longer server hint must be respected"
+        );
+    }
+
+    #[test]
     fn retry_policy_rejects_zero_attempt_and_invalid_bounds() {
         assert_eq!(
             SyncRetryPolicy::new(0, 30),
