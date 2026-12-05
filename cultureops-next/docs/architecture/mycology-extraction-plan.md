@@ -1,6 +1,6 @@
 # Plan d'extraction Mycologie — découplage du registre de matériaux
 
-**Statut :** extraction physique réalisée pour les identifiants d'espèces, souches et cultures, le catalogue espèces/souches et le graphe de filiation. `cultureops-mycology` possède également `MaterialReference`, un contrat opaque versionné (v1), sans dépendance vers Laboratoire. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage`. `CultureRecord` et `CultureRegister` restent à extraire et utilisent encore l'ancien `MaterialId`. Aucun schéma ni donnée n'a été modifié.
+**Statut :** extraction physique réalisée pour les identifiants d'espèces, souches et cultures, le catalogue espèces/souches et le graphe de filiation. `cultureops-mycology` possède également `MaterialReference`, un contrat opaque versionné (v1), sans dépendance vers Laboratoire. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage`. `CultureRecord.material_id` utilise maintenant `MaterialReference`. `CultureRegister` reste à extraire et conserve provisoirement un adaptateur vers `Material`. Aucun schéma ni donnée n'a été modifié.
 **Référence de code :** `crates/cultureops-core/src/lib.rs` sur `cultureops-next/rust-first`.
 
 
@@ -8,7 +8,7 @@
 
 `cultureops-mycology` possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et les erreurs dédiées. `MaterialReference` stocke un identifiant opaque et une version de contrat explicite ; la version initiale est 1. Les tests couvrent les identifiants vides, la version zéro et la conservation d'une version reçue.
 
-`cultureops-core` conserve des façades `BiologicalCatalog` et `Lineage` pour préserver les appels historiques. `CultureRecord` et `CultureRegister` restent dans core et utilisent encore `MaterialId` directement : le contrat est défini, mais la migration des 24 constructions de `CultureRecord` et des consommateurs du registre n'est pas encore effectuée. Le nouveau crate ne dépend ni de Laboratoire, ni de Green Tech, ni de l'application ou d'un adaptateur.
+`cultureops-core` conserve des façades `BiologicalCatalog` et `Lineage` pour préserver les appels historiques. `CultureRecord` reste dans core, mais son champ `material_id` utilise désormais `MaterialReference`. Les fixtures et constructions de cultures du fichier principal ont été migrées vers ce type. `CultureRegister` reste dans core et reçoit encore `Vec<Material>` : il compare désormais les identifiants opaques aux identifiants du catalogue sans que `CultureRecord` importe `MaterialId`. La résolution et la validation d'existence restent donc temporairement dans cette façade de compatibilité. Le nouveau crate ne dépend ni de Laboratoire, ni de Green Tech, ni de l'application ou d'un adaptateur.
 
 La signature de parsing de `SpeciesId` et `StrainId` expose désormais `MycologyIdError` au lieu du `DomainError` historique. Les appels internes observés utilisent ces parseurs principalement dans les fixtures/tests avec `unwrap`; cette évolution doit être signalée aux consommateurs externes éventuels avant de retirer la façade de compatibilité.
 
@@ -46,13 +46,13 @@ Mycologie doit conserver une référence opaque au matériau si le lien est néc
 Le contrat cible doit :
 
 1. [x] définir `MaterialReference`, référence opaque et versionnée, sans exposer le modèle `Material` ;
-2. [ ] remplacer progressivement `CultureRecord.material_id: MaterialId` par `MaterialReference` ; valider localement uniquement la syntaxe et la présence de cette référence, pas son existence dans le catalogue Laboratoire ;
+2. [x] remplacer `CultureRecord.material_id: MaterialId` par `MaterialReference` ; [ ] déplacer la résolution de référence hors de la façade `CultureRegister` ;
 3. conserver les contrôles biologiques de souche, parent, génération, cycles et intégrité de filiation ;
 4. laisser l'application demander à Laboratoire la résolution de la référence, avec le scope d'organisation et l'autorisation correspondante ;
 5. préserver la distinction entre « référence inconnue », « matériau archivé » et « matériau indisponible en stock » : ces états ne sont pas équivalents ;
 6. éviter toute requête inter-domaines pendant la construction pure du registre biologique.
 
-Le contrat `MaterialReference` est introduit dans le crate Mycologie, mais il n'est pas encore branché sur `CultureRecord`. Cette étape préalable ne change donc aucun appel historique et ne prétend pas avoir supprimé le couplage actuel.
+`MaterialReference` est maintenant utilisé par `CultureRecord`. La façade `CultureRegister` reste volontairement transitoire : elle garde les matériaux pour servir les anciens appels, et valide encore la présence des références. Le prochain changement doit séparer le registre biologique pur de cette résolution de compatibilité.
 
 Une résolution de référence ne doit pas être cachée dans `CultureRegister::new` : elle appartient au cas d'utilisation applicatif ou à un service de domaine de Laboratoire appelé via un port explicite.
 
