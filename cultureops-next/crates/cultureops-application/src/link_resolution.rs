@@ -177,7 +177,10 @@ mod tests {
         let first = observation_event_link();
         let second = CrossDomainLink::new(
             CrossDomainRelation::MeasurementOfBiologicalEvent,
-            reference(ApplicationReferenceKind.LaboratoryMeasurement, "measurement:missing"),
+            reference(
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "measurement:missing",
+            ),
             reference(ApplicationReferenceKind.MycologyBiologicalEvent, "event:1"),
             None,
         )
