@@ -95,12 +95,6 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
         CrossDomainRelation::ProtocolOutcomeEvidence => {
-            let outcome_culture = match &source {
-                ResolvedApplicationReference::LaboratoryProtocolStepOutcome { culture, .. } => {
-                    culture
-                }
-                _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
-            };
             let outcome_target = match &source {
                 ResolvedApplicationReference::LaboratoryProtocolStepOutcome { target, .. } => target,
                 _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
@@ -117,8 +111,8 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let unit = match &source {
                 ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment,
-                    culture,
-                } => (experiment, culture),
+                    ..
+                } => experiment,
                 _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
             };
             let context = link
@@ -130,7 +124,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             if !matches!(
                 resolved_context,
                 ResolvedApplicationReference::LaboratoryExperiment
-            ) || unit.0 != context.reference()
+            ) || unit != context.reference()
             {
                 return Err(CrossDomainLinkValidationError::RelationshipMismatch);
             }
@@ -185,13 +179,6 @@ fn target_of_evidence(reference: &ResolvedApplicationReference) -> Option<&Resol
     }
 }
 
-fn culture_of_evidence(reference: &ResolvedApplicationReference) -> Option<&VersionedReference> {
-    match reference {
-        ResolvedApplicationReference::BiologicalObservation { culture, .. }
-        | ResolvedApplicationReference::LaboratoryMeasurement { culture, .. } => Some(culture),
-        _ => None,
-    }
-}
 
 /// Adapter that exposes normalized relationship validation through the general
 /// application link-validator port.
