@@ -271,6 +271,7 @@ mod tests {
             (
                 observation,
                 ResolvedApplicationReference::BiologicalObservation {
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                     culture: versioned("culture-1"),
                 },
             ),
@@ -304,6 +305,7 @@ mod tests {
                 observation,
                 ResolvedApplicationReference::BiologicalObservation {
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
             (
@@ -344,6 +346,7 @@ mod tests {
                 ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment: versioned("experiment-1"),
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
             (
@@ -354,6 +357,7 @@ mod tests {
                 observation,
                 ResolvedApplicationReference::BiologicalObservation {
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
         ]);
@@ -391,6 +395,7 @@ mod tests {
                 ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment: versioned("experiment-1"),
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
             (
@@ -401,6 +406,7 @@ mod tests {
                 measurement,
                 ResolvedApplicationReference::LaboratoryMeasurement {
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
         ]);
@@ -434,12 +440,14 @@ mod tests {
                 ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
                     experiment: versioned("experiment-1"),
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
             (
                 measurement,
                 ResolvedApplicationReference::LaboratoryMeasurement {
                     culture: versioned("culture-2"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-2")),
                 },
             ),
         ]);
@@ -469,6 +477,7 @@ mod tests {
                 measurement,
                 ResolvedApplicationReference::LaboratoryMeasurement {
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
             (
@@ -509,6 +518,7 @@ mod tests {
                 ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment: versioned("experiment-1"),
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
             (
@@ -553,6 +563,7 @@ mod tests {
                 ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment: versioned("experiment-1"),
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
             (
@@ -617,6 +628,7 @@ mod tests {
                 unit,
                 ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment: versioned("experiment-sample"),
+                    target: ResolvedBiologicalTarget::Sample(versioned("sample-1")),
                     culture: versioned("culture-1"),
                 },
             ),
@@ -625,6 +637,7 @@ mod tests {
                 observation,
                 ResolvedApplicationReference::BiologicalObservation {
                     culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
                 },
             ),
         ]);
