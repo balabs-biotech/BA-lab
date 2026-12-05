@@ -1,7 +1,16 @@
 # Plan d'extraction Mycologie — découplage du registre de matériaux
 
-**Statut :** analyse préparatoire, aucune modification de comportement ni de schéma de données.
+**Statut :** première extraction physique réalisée pour les identifiants d'espèce/souche et les enregistrements `Species`/`Strain`. Le catalogue, les cultures et la filiation restent temporairement dans `cultureops-core`. Aucun schéma ni donnée n'a été modifié.
 **Référence de code :** `crates/cultureops-core/src/lib.rs` sur `cultureops-next/rust-first`.
+
+
+## État d'extraction au 5 décembre 2026
+
+Le crate `cultureops-mycology` est créé et membre du workspace. Il possède maintenant `SpeciesId`, `StrainId`, `Species` et `Strain`, avec des tests unitaires pour les identifiants vides, la conservation des valeurs opaques et le lien souche→espèce. `cultureops-core` dépend de ce crate et ré-exporte ces types pour maintenir les chemins d'import existants.
+
+`BiologicalCatalog` reste dans `cultureops-core` à ce stade, car son constructeur utilise encore le `DomainError` monolithique. `CultureId`, `CultureRecord`, `CultureRegister`, `Lineage` et les liens au catalogue des matériaux ne sont pas encore déplacés. Le nouveau crate ne dépend ni de Laboratoire, ni de Green Tech, ni de l'application ou d'un adaptateur.
+
+La signature de parsing de `SpeciesId` et `StrainId` expose désormais `MycologyIdError` au lieu du `DomainError` historique. Les appels internes observés utilisent ces parseurs principalement dans les fixtures/tests avec `unwrap`; cette évolution doit être signalée aux consommateurs externes éventuels avant de retirer la façade de compatibilité.
 
 ## 1. Constat vérifié
 
