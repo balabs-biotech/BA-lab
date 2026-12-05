@@ -3,7 +3,6 @@
 use std::collections::HashMap;
 use std::fmt;
 
-
 /// One ordered action in a laboratory procedure.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolStep {
