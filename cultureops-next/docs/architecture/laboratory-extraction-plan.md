@@ -36,7 +36,7 @@ L'examen du code actuel montre que l'extraction des mesures est déjà plus avan
 - `MeasurementRecord` dans Core est une façade qui délègue la validation numérique à Laboratoire.
 - `MeasurementRegister` dans Core délègue l'unicité et le tri chronologique à Laboratoire, mais vérifie encore les cibles à travers les registres Mycology.
 - `MeasurementEventLinkRegister` et la fonction `target_matches_culture` réalisent une résolution croisée mesure ↔ événement biologique ↔ échantillon dans Core. Cette logique ne doit pas être déplacée telle quelle dans Laboratoire : elle orchestre au moins deux contextes et relève de la couche Application.
-- `ExperimentalUnit` et `ExperimentRecord` sont encore définis dans Core et utilisent directement `ObservationTarget` de Mycology. Ils ne sont donc pas encore isolés du modèle biologique.
+- `ExperimentalUnit`, `ExperimentRecord` et `ExperimentRegister` sont désormais définis canoniquement dans `cultureops-laboratory`. Core conserve des façades compatibles utilisant encore `ObservationTarget` de Mycology et effectue la résolution biologique historique ; cette vérification doit migrer vers Application.
 - `ProtocolStep`, `ProtocolDefinition` et `ProtocolRegister` ont depuis été extraits dans `cultureops-laboratory`. Core conserve une façade de compatibilité, y compris son ancien `ProtocolId`, qui convertit vers l'identifiant Laboratoire. L'orchestration des expériences et leurs cibles biologiques restent dans Core.
 
 ## Ordre d'extraction corrigé
@@ -45,7 +45,7 @@ L'examen du code actuel montre que l'extraction des mesures est déjà plus avan
 2. Définir un port applicatif de résolution des références biologiques. Il accepte les références opaques typées par le contrat, et retourne une réponse de résolution sans exposer les structures internes Mycology au crate Laboratoire.
 3. Déplacer vers Application la validation des mesures liées à des événements biologiques et la correspondance d'une unité expérimentale avec une culture ou un échantillon.
 4. Extraire les modèles de procédure purement Laboratoire (fait pour les protocoles) puis identifier séparément les exécutions qui ne nécessitent pas de connaître le modèle Mycology.
-5. Remplacer progressivement les `ObservationTarget` importés de Mycology par des références de sujet possédées par Laboratoire, tout en conservant des façades Core temporaires.
+5. Migrer les unités expérimentales Core vers les `MeasurementSubject` opaques du modèle Laboratoire, puis déplacer leur résolution biologique vers Application.
 6. Garder le payload `bal-measurement-bin-v1` strictement inchangé. Toute modification des champs, tags, ordre, encodage ou digest exige un nouveau schéma versionné et des tests de compatibilité dédiés.
 
 Cette séquence évite de créer une dépendance directe Laboratoire → Mycology sous couvert d'une extraction partielle. Elle évite également de faire de Core le propriétaire permanent des règles d'intégration.
@@ -68,3 +68,22 @@ Validation CI du commit `1a1f51831a5774ddf1077d296301d25011b4ed36` : formatage, 
 - Les exécutions de protocoles, leurs événements de statut, résultats et amendements : distinguer le dossier d'exécution Laboratoire des références vers les cultures/échantillons, qui doivent rester opaques côté Laboratoire.
 - Les unités expérimentales et expériences : remplacer les dépendances directes à `ObservationTarget` par des références de sujet Laboratoire, puis confier la résolution biologique à Application.
 - Les liens de mesure/événement et les liens d'évidence inter-domaines : orchestration Application, jamais une dépendance Lab → Mycology.
+
+
+## État de l'extraction des expériences — 5 décembre 2026
+
+Le modèle canonique des expériences est désormais dans `cultureops-laboratory` :
+- `ExperimentId` et `ExperimentalUnitId` possèdent leurs identifiants de domaine.
+- `ExperimentalUnit` conserve un `MeasurementSubject` (Culture/Sample) opaque et versionné, sans importer Mycology.
+- `ExperimentRecord` valide titre, version de protocole, intervalle temporel, présence d'unités, numéro de répétition et unicité des répétitions par sujet.
+- `ExperimentRegister` valide l'unicité des expériences et des unités, ainsi que l'existence de la révision exacte du protocole.
+- Le registre Laboratoire ne vérifie volontairement pas l'existence réelle des cultures/échantillons : il ne possède ni ne résout leur identité.
+
+Core conserve des façades transitoires pour ne pas casser l'API historique. Elles convertissent les anciens `ObservationTarget` vers `MeasurementSubject`, délèguent les invariants expérimentaux à Laboratoire et conservent temporairement la résolution des références biologiques via les registres Mycology. La suppression de cette résolution Core dépend de l'implémentation et des tests d'un adaptateur applicatif du port `BiologicalReferenceResolver`.
+
+La suite de tests ciblée couvre l'identité, la référence de protocole exacte, les dates, les répétitions, l'unicité et le maintien de références biologiques opaques. La validation CI du nouveau commit est en attente ; aucun succès n'est revendiqué avant le résultat complet.
+
+### Prochaine tranche
+1. Implémenter le cas d'usage Application qui résout les références Culture/Sample à partir du port, y compris les cas NotFound, Unauthorized, Unavailable et ContractMismatch.
+2. Migrer les liens d'origine et d'évidence d'expérience vers des contrats opaques, sans déplacer les règles biologiques dans Laboratoire.
+3. Extraire séparément les modèles d'exécution de protocoles (étapes exécutées, statuts, résultats, amendements) après audit de leurs dépendances réelles.
