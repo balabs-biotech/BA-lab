@@ -7,7 +7,7 @@
 ## État physique des crates
 
 - `cultureops-kernel` : créé, identifiants neutres et contexte de requête.
-- `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `BiologicalCatalog`, `Lineage` et leurs erreurs dédiées. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage` et ré-exporte les types d'identité.
+- `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et leurs erreurs dédiées. `MaterialReference` est un contrat opaque versionné ; il n'est pas encore utilisé par `CultureRecord`, qui reste dans core. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage` et ré-exporte les types d'identité.
 - `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
 - `cultureops-core` : reste transitoire et contient encore `CultureRecord`, `CultureRegister`, les modules applicatifs et la majorité des autres modèles. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
 - `cultureops-laboratory` et `cultureops-application` : pas encore créés.
@@ -18,7 +18,7 @@
 
 Propriétaire des concepts biologiques et de leurs invariants :
 - `CultureId`, `Species`, `Strain`, `BiologicalCatalog`
-- `Culture`, `CultureRecord`, `CultureRegister`, `Lineage`
+- `Culture`, `CultureRecord`, `CultureRegister`, `Lineage`, `MaterialReference` (contrat de référence vers un matériau possédé par Laboratoire)
 - `CultureEventKind`, `CultureEvent`, `EventLog`
 - `ObservationEventLink`, `ObservationEventLinkRegister` lorsqu'ils décrivent l'historique biologique d'une culture
 - `EventSampleLink`, `EventSampleLinkRegister` lorsqu'ils relient un événement biologique à un échantillon biologique.
