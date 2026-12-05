@@ -123,6 +123,7 @@ pub struct Material {
 /// material lookup for callers that have not yet migrated to application ports.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CultureRegister {
+    catalog: BiologicalCatalog,
     biological: MycologyCultureRegister,
     materials: Vec<Material>,
     material_positions: HashMap<String, usize>,
@@ -158,7 +159,7 @@ impl CultureRegister {
         }
 
         let biological =
-            MycologyCultureRegister::new(catalog, cultures).map_err(|error| match error {
+            MycologyCultureRegister::new(catalog.inner.clone(), cultures).map_err(|error| match error {
                 MycologyCultureRegisterError::DuplicateCultureId => DomainError::DuplicateCultureId,
                 MycologyCultureRegisterError::StrainNotFound { culture, strain } => {
                     DomainError::StrainNotFoundForCulture { culture, strain }
@@ -190,6 +191,7 @@ impl CultureRegister {
             })?;
 
         Ok(Self {
+            catalog,
             biological,
             materials,
             material_positions,
@@ -197,7 +199,7 @@ impl CultureRegister {
     }
 
     pub fn catalog(&self) -> &BiologicalCatalog {
-        self.biological.catalog()
+        &self.catalog
     }
 
     pub fn materials(&self) -> &[Material] {
@@ -1803,7 +1805,7 @@ impl CultureMaterialLotLinkRegister {
             let lot = lots
                 .lot(&link.lot_id)
                 .map_err(|_| DomainError::LinkedMaterialLotNotFound(link.lot_id.clone()))?;
-            if culture.material_id != lot.material_id {
+            if culture.material_id.as_str() != lot.material_id.as_str() {
                 return Err(DomainError::CultureMaterialLotMismatch);
             }
         }
@@ -3751,8 +3753,6 @@ mod tests {
     }
 }
 
-/// Stable identifier for a physical sample or subsample.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
 /// Compatibility façade preserving the original core sample API.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SampleRegister {
