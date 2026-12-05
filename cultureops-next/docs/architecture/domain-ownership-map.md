@@ -128,3 +128,6 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 
 **Première frontière Application :** `cultureops-application` possède `BiologicalReference` (type Culture/Sample + référence opaque versionnée), le port `BiologicalReferenceResolver`, le résultat de résolution et une garde qui distingue absence, indisponibilité, incompatibilité de contrat et refus d'autorisation. Le crate ne dépend d'aucun domaine ; les adaptateurs qui implémenteront ce port doivent être composés à l'extérieur des crates métier.
+
+
+**Extraction Laboratoire — étape protocoles :** le type valeur `ProtocolStep` est maintenant défini dans `cultureops-laboratory`. Core le réexporte temporairement pour préserver les imports historiques. La définition versionnée (`ProtocolDefinition`) et son registre restent encore dans Core : l'extraction du protocole n'est donc que partielle. Cette étape ne modifie ni les protocoles stockés ni les règles d'exécution.
