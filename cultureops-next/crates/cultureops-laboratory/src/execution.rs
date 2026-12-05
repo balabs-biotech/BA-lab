@@ -17,13 +17,6 @@ pub enum ProtocolExecutionError {
     UnitNotFound,
     StepNotFound,
     DuplicateUnitStepOutcome,
-    InvalidAmendmentReason,
-    DuplicateAmendmentId,
-    AmendedOutcomeNotFound,
-    AmendmentParentNotFound,
-    AmendmentChainConflict,
-    AmendmentChainMismatch,
-    AmendmentTimestampRegression,
 }
 
 /// Stable identifier for one recorded execution of a protocol step.
