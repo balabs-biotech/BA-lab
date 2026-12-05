@@ -1,3 +1,229 @@
+//! Laboratory-owned experiment records with opaque biological subject references.
+
+use std::collections::HashSet;
+use std::fmt;
+
+use crate::{MeasurementSubject, ProtocolId, ProtocolRegister};
+
+/// Errors for laboratory experiment identities, records, and registers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ExperimentError {
+    InvalidIdentifier,
+    InvalidTitle,
+    InvalidProtocolVersion,
+    InvalidDateRange,
+    RequiresUnit,
+    InvalidReplicate,
+    DuplicateReplicate,
+    DuplicateExperimentId,
+    DuplicateExperimentalUnitId,
+    ProtocolVersionNotFound,
+}
+
+/// Stable identity for one experiment.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ExperimentId(String);
+
+impl ExperimentId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, ExperimentError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(ExperimentError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for ExperimentId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// Stable identity for one unit within an experiment.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ExperimentalUnitId(String);
+
+impl ExperimentalUnitId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, ExperimentError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(ExperimentError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for ExperimentalUnitId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// One replicate and its opaque biological subject reference.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentalUnit {
+    id: ExperimentalUnitId,
+    subject: MeasurementSubject,
+    replicate: u32,
+}
+
+impl ExperimentalUnit {
+    pub fn new(id: ExperimentalUnitId, subject: MeasurementSubject, replicate: u32) -> Self {
+        Self {
+            id,
+            subject,
+            replicate,
+        }
+    }
+
+    pub fn id(&self) -> &ExperimentalUnitId {
+        &self.id
+    }
+
+    pub fn subject(&self) -> &MeasurementSubject {
+        &self.subject
+    }
+
+    pub fn replicate(&self) -> u32 {
+        self.replicate
+    }
+}
+
+/// An experiment pins the exact immutable protocol revision it executes.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentRecord {
+    id: ExperimentId,
+    title: String,
+    protocol_id: ProtocolId,
+    protocol_version: u32,
+    started_at: i64,
+    ended_at: Option<i64>,
+    units: Vec<ExperimentalUnit>,
+}
+
+impl ExperimentRecord {
+    pub fn new(
+        id: ExperimentId,
+        title: impl Into<String>,
+        protocol_id: ProtocolId,
+        protocol_version: u32,
+        started_at: i64,
+        ended_at: Option<i64>,
+        units: Vec<ExperimentalUnit>,
+    ) -> Result<Self, ExperimentError> {
+        let title = title.into();
+        if title.trim().is_empty() {
+            return Err(ExperimentError::InvalidTitle);
+        }
+        if protocol_version == 0 {
+            return Err(ExperimentError::InvalidProtocolVersion);
+        }
+        if ended_at.is_some_and(|end| end < started_at) {
+            return Err(ExperimentError::InvalidDateRange);
+        }
+        if units.is_empty() {
+            return Err(ExperimentError::RequiresUnit);
+        }
+        let mut replicate_keys = HashSet::with_capacity(units.len());
+        for unit in &units {
+            if unit.replicate == 0 {
+                return Err(ExperimentError::InvalidReplicate);
+            }
+            if !replicate_keys.insert((unit.subject.clone(), unit.replicate)) {
+                return Err(ExperimentError::DuplicateReplicate);
+            }
+        }
+        Ok(Self {
+            id,
+            title,
+            protocol_id,
+            protocol_version,
+            started_at,
+            ended_at,
+            units,
+        })
+    }
+
+    pub fn id(&self) -> &ExperimentId {
+        &self.id
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn protocol_id(&self) -> &ProtocolId {
+        &self.protocol_id
+    }
+
+    pub fn protocol_version(&self) -> u32 {
+        self.protocol_version
+    }
+
+    pub fn started_at(&self) -> i64 {
+        self.started_at
+    }
+
+    pub fn ended_at(&self) -> Option<i64> {
+        self.ended_at
+    }
+
+    pub fn units(&self) -> &[ExperimentalUnit] {
+        &self.units
+    }
+}
+
+/// Registry enforces local identity and protocol revision integrity only.
+/// It deliberately does not resolve biological subject references.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ExperimentRegister {
+    experiments: Vec<ExperimentRecord>,
+}
+
+impl ExperimentRegister {
+    pub fn new(
+        experiments: Vec<ExperimentRecord>,
+        protocols: &ProtocolRegister,
+    ) -> Result<Self, ExperimentError> {
+        let mut experiment_ids = HashSet::with_capacity(experiments.len());
+        let mut unit_ids = HashSet::new();
+        for experiment in &experiments {
+            if !experiment_ids.insert(experiment.id.clone()) {
+                return Err(ExperimentError::DuplicateExperimentId);
+            }
+            protocols
+                .version(&experiment.protocol_id, experiment.protocol_version)
+                .map_err(|_| ExperimentError::ProtocolVersionNotFound)?;
+            for unit in &experiment.units {
+                if !unit_ids.insert(unit.id.clone()) {
+                    return Err(ExperimentError::DuplicateExperimentalUnitId);
+                }
+            }
+        }
+        Ok(Self { experiments })
+    }
+
+    pub fn experiments(&self) -> &[ExperimentRecord] {
+        &self.experiments
+    }
+
+    pub fn experiment(&self, id: &ExperimentId) -> Result<&ExperimentRecord, ExperimentError> {
+        self.experiments
+            .iter()
+            .find(|item| &item.id == id)
+            .ok_or(ExperimentError::InvalidIdentifier)
+    }
+}
+
 //! Tests-first contract for laboratory experiments and experimental units.
 
 #[cfg(test)]
