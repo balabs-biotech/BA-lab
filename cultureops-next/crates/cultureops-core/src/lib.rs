@@ -8,8 +8,11 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use cultureops_mycology::{
-    Culture, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
-    MycologyCultureRegisterError, MycologyIdError, Species, SpeciesId, Strain, StrainId,
+    Culture, CultureId, CultureRecord, CultureEventKind, EventId, MaterialReference,
+    MycologyCultureRegister, MycologyCultureRegisterError, MycologyEventError,
+    CultureEvent as MycologyCultureEvent, MycologyEventLog, MycologyEventLogError,
+    MycologyIdError, Species, SpeciesId, Strain,
+    StrainId,
 };
 
 mod application_context;
@@ -88,7 +91,6 @@ string_id!(ProductionOperationId);
 string_id!(ProductionOperationEventId);
 string_id!(ProductionOutputId);
 string_id!(ProductionLossId);
-string_id!(EventId);
 string_id!(ObservationId);
 string_id!(MeasurementId);
 string_id!(ProtocolId);
@@ -218,19 +220,7 @@ impl CultureRegister {
     }
 }
 
-/// Domain event kinds are intentionally broad; protocol-specific payloads belong
-/// in typed extensions rather than an unvalidated transport payload.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum CultureEventKind {
-    Created,
-    Transferred,
-    Stored,
-    StatusChanged,
-    SampleCollected,
-    NoteRecorded,
-}
-
-/// A recorded fact about one culture. Private fields prevent in-place mutation.
+/// Compatibility event value; validation and biological ownership live in Mycology.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CultureEvent {
     id: EventId,
@@ -248,84 +238,69 @@ impl CultureEvent {
         occurred_at: i64,
         actor_id: Option<String>,
     ) -> Result<Self, DomainError> {
-        if actor_id
-            .as_ref()
-            .is_some_and(|value| value.trim().is_empty())
-        {
-            return Err(DomainError::InvalidActorIdentifier);
-        }
-        Ok(Self {
-            id,
-            culture_id,
+        MycologyCultureEvent::new(
+            id.clone(),
+            culture_id.clone(),
             kind,
             occurred_at,
-            actor_id,
-        })
+            actor_id.clone(),
+        )
+        .map_err(|error| match error {
+            MycologyEventError::InvalidActorIdentifier => DomainError::InvalidActorIdentifier,
+        })?;
+        Ok(Self { id, culture_id, kind, occurred_at, actor_id })
     }
-    pub fn id(&self) -> &EventId {
-        &self.id
-    }
-    pub fn culture_id(&self) -> &CultureId {
-        &self.culture_id
-    }
-    pub fn kind(&self) -> CultureEventKind {
-        self.kind
-    }
-    pub fn occurred_at(&self) -> i64 {
-        self.occurred_at
-    }
-    pub fn actor_id(&self) -> Option<&str> {
-        self.actor_id.as_deref()
-    }
+
+    pub fn id(&self) -> &EventId { &self.id }
+    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
+    pub fn kind(&self) -> CultureEventKind { self.kind }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
 }
 
-/// Validated event history; timeline queries sort by occurrence time and keep
-/// input order for equal timestamps.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct EventLog {
     events: Vec<CultureEvent>,
+    biological: MycologyEventLog,
 }
 
 impl EventLog {
     pub fn new(events: Vec<CultureEvent>, register: &CultureRegister) -> Result<Self, DomainError> {
-        let mut ids = HashSet::with_capacity(events.len());
-        for event in &events {
-            if !ids.insert(event.id.clone()) {
-                return Err(DomainError::DuplicateEventId);
-            }
-            if event
-                .actor_id
-                .as_ref()
-                .is_some_and(|value| value.trim().is_empty())
-            {
-                return Err(DomainError::InvalidActorIdentifier);
-            }
-            if register.culture(&event.culture_id).is_err() {
-                return Err(DomainError::EventCultureNotFound {
-                    event: event.id.clone(),
-                    culture: event.culture_id.clone(),
-                });
-            }
-        }
-        Ok(Self { events })
+        let biological_events = events.iter().map(|event| {
+            MycologyCultureEvent::new(
+                event.id.clone(),
+                event.culture_id.clone(),
+                event.kind,
+                event.occurred_at,
+                event.actor_id.clone(),
+            )
+            .map_err(|error| match error {
+                MycologyEventError::InvalidActorIdentifier => DomainError::InvalidActorIdentifier,
+            })
+        }).collect::<Result<Vec<_>, _>>()?;
+        let biological = MycologyEventLog::new(biological_events, &register.biological)
+            .map_err(|error| match error {
+                MycologyEventLogError::DuplicateEventId => DomainError::DuplicateEventId,
+                MycologyEventLogError::CultureNotFound { event, culture } => {
+                    DomainError::EventCultureNotFound { event, culture }
+                }
+                MycologyEventLogError::EventNotFound => DomainError::ObservationNotFound,
+            })?;
+        Ok(Self { events, biological })
     }
-    pub fn events(&self) -> &[CultureEvent] {
-        &self.events
-    }
+
+    pub fn events(&self) -> &[CultureEvent] { &self.events }
+
     pub fn event(&self, id: &EventId) -> Result<&CultureEvent, DomainError> {
-        self.events
-            .iter()
-            .find(|event| &event.id == id)
+        self.biological.event(id).map_err(|_| DomainError::LinkedEventNotFound(id.clone()))?;
+        self.events.iter().find(|event| &event.id == id)
             .ok_or_else(|| DomainError::LinkedEventNotFound(id.clone()))
     }
+
     pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
-        let mut timeline = self
-            .events
-            .iter()
-            .filter(|event| &event.culture_id == culture_id)
-            .collect::<Vec<_>>();
-        timeline.sort_by_key(|event| event.occurred_at);
-        timeline
+        self.biological.for_culture(culture_id).iter()
+            .filter_map(|event| self.events.iter().find(|stored| stored.id == *event.id()))
+            .collect()
     }
 }
 
