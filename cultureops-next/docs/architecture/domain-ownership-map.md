@@ -137,3 +137,6 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 
 **Expériences — extraction canonique :** `cultureops-laboratory` possède maintenant les identifiants et modèles d'expériences/unités/registre. Les unités stockent `MeasurementSubject` (Culture/Sample) et non un identifiant Mycology. Le registre Laboratoire contrôle les invariants locaux et l'existence de la version de protocole, mais ne résout pas l'existence biologique. Core conserve des façades historiques qui convertissent `ObservationTarget` en référence opaque et valident temporairement la cible via Mycology. Cette dernière validation est une responsabilité de la couche Application à terme.
+
+
+**Résolution applicative en lot — contrat ajouté :** `cultureops-application` expose `require_resolved_references`, qui valide une liste de références Culture/Sample via le port `BiologicalReferenceResolver`. Le résultat est tout-ou-rien : aucune liste partielle n'est renvoyée si une référence est absente, si l'adaptateur est indisponible, si le contrat diffère ou si l'autorisation est refusée. Le résolveur doit vérifier les droits dans le contexte de la transaction/use case ; une référence opaque ne constitue jamais une autorisation. Les tests ciblent l'ordre, le cas vide et la propagation des erreurs. La CI du commit d'implémentation est encore en attente.
