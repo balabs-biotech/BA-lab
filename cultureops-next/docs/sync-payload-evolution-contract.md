@@ -138,3 +138,30 @@ Before enabling payload evolution in production, tests must prove:
 12. SQLite and IndexedDB implementations satisfy the same behavioral contract.
 
 The Rust core, SQLite adapter and IndexedDB adapter need separate tests. Passing pure Rust tests does not prove transactional correctness of either storage engine.
+
+
+## 6. First implemented measurement canonicalization
+
+The Rust core now defines the first schema-specific encoder for measurement records:
+
+- payload kind: `measurement`;
+- payload schema version: `1`;
+- canonicalization identifier: `bal-measurement-bin-v1`;
+- encoding: deterministic binary, independent of JSON and serde.
+
+The byte layout is normative and is implemented by `canonical_measurement_v1`:
+
+1. six-byte magic/version prefix: ASCII `BALM`, then bytes `00 01`;
+2. measurement identifier as a four-byte unsigned big-endian UTF-8 byte length followed by the exact UTF-8 bytes;
+3. target tag (`00` for culture, `01` for sample), then the target identifier in the same length-prefixed format;
+4. variable code in the same length-prefixed format;
+5. the exact IEEE-754 binary64 bit pattern of the value, big-endian;
+6. unit code in the same length-prefixed format;
+7. signed 64-bit measurement timestamp, big-endian two's-complement;
+8. method code and instrument identifier, each represented by a one-byte presence tag (`00` absent, `01` present) and, when present, a length-prefixed UTF-8 value.
+
+No Unicode normalization, trimming, case folding, locale conversion or line-ending rewriting occurs during encoding. Optional absence differs from a present value. Negative zero retains its IEEE-754 sign bit. Non-finite values are already rejected by the domain constructor. A field that cannot be represented by the u32 length prefix is rejected rather than truncated.
+
+The payload does not embed authenticated user or organization identifiers. Those remain outside the domain payload and are bound by the synchronization scope and server-side authenticated identity.
+
+The Rust tests pin a byte-for-byte test vector and cover culture/sample target tags, optional-field presence, negative zero and Unicode determinism. These tests prove the Rust encoder's output; they do not yet prove a server decoder or cross-language implementation. Before enabling production delivery, the PostgreSQL adapter must implement the exact same decoder and verify the same published byte vector and digest. Any change to field order, representation, or normalization requires a new schema or canonicalization identifier; this v1 identifier must never be reinterpreted.
