@@ -2495,8 +2495,7 @@ mod tests {
             Some("sensor-1".to_owned()),
         )
         .unwrap();
-        let canonical_bytes =
-            cultureops_core::canonical_measurement_v1(&measurement).unwrap();
+        let canonical_bytes = cultureops_core::canonical_measurement_v1(&measurement).unwrap();
         let metadata = SyncPayloadMetadata::from_canonical_bytes(
             cultureops_core::MEASUREMENT_PAYLOAD_KIND_V1,
             cultureops_core::MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1 as u16,
