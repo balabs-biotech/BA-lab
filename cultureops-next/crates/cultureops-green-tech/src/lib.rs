@@ -1,0 +1,390 @@
+//! Domain contracts for provider-sourced environmental context.
+
+use std::fmt;
+
+macro_rules! environmental_id {
+    ($name:ident) => {
+        #[derive(Clone, Debug, Eq, Hash, PartialEq)]
+        pub struct $name(String);
+
+        impl $name {
+            pub fn parse(value: impl Into<String>) -> Result<Self, EnvironmentalContextError> {
+                let value = value.into();
+                if value.trim().is_empty() {
+                    return Err(EnvironmentalContextError::InvalidIdentifier);
+                }
+                Ok(Self(value))
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str(&self.0)
+            }
+        }
+    };
+}
+
+environmental_id!(EnvironmentalObservationId);
+environmental_id!(EnvironmentalLocationId);
+
+/// Provider identity is kept separate from the dataset identifier.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalProvider {
+    NasaPower,
+    CopernicusSentinel2,
+    EarthSearchAws,
+}
+
+/// Distinguishes modelled weather grids from satellite-derived aggregates.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalObservationKind {
+    GriddedEstimate,
+    SatelliteDerivedAggregate,
+}
+
+/// Quality is an explicit provider/processing assessment, not a diagnosis.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalQuality {
+    Accepted,
+    Suspect,
+    NoData,
+    CloudContaminated,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalContextError {
+    InvalidIdentifier,
+    InvalidProvenance,
+    InvalidValue,
+    InvalidObservationPeriod,
+    RetrievedBeforeObservation,
+    InvalidSpatialResolution,
+}
+
+/// Immutable provider-sourced environmental evidence.
+///
+/// This record is deliberately separate from MeasurementRecord and IoT
+/// telemetry. It carries both observation and retrieval times plus source
+/// resolution and quality metadata.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExternalEnvironmentalObservation {
+    id: EnvironmentalObservationId,
+    location_id: EnvironmentalLocationId,
+    provider: EnvironmentalProvider,
+    dataset: String,
+    parameter_code: String,
+    value: f64,
+    unit_code: String,
+    observed_from: i64,
+    observed_until: i64,
+    retrieved_at: i64,
+    spatial_resolution_m: Option<f64>,
+    kind: EnvironmentalObservationKind,
+    quality: EnvironmentalQuality,
+    source_url: String,
+}
+
+impl ExternalEnvironmentalObservation {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        id: EnvironmentalObservationId,
+        location_id: EnvironmentalLocationId,
+        provider: EnvironmentalProvider,
+        dataset: impl Into<String>,
+        parameter_code: impl Into<String>,
+        value: f64,
+        unit_code: impl Into<String>,
+        observed_from: i64,
+        observed_until: i64,
+        retrieved_at: i64,
+        spatial_resolution_m: Option<f64>,
+        kind: EnvironmentalObservationKind,
+        quality: EnvironmentalQuality,
+        source_url: impl Into<String>,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let dataset = dataset.into();
+        let parameter_code = parameter_code.into();
+        let unit_code = unit_code.into();
+        let source_url = source_url.into();
+
+        if dataset.trim().is_empty()
+            || parameter_code.trim().is_empty()
+            || unit_code.trim().is_empty()
+            || !source_url.starts_with("https://")
+        {
+            return Err(EnvironmentalContextError::InvalidProvenance);
+        }
+        if !value.is_finite() {
+            return Err(EnvironmentalContextError::InvalidValue);
+        }
+        if observed_from > observed_until {
+            return Err(EnvironmentalContextError::InvalidObservationPeriod);
+        }
+        if retrieved_at < observed_until {
+            return Err(EnvironmentalContextError::RetrievedBeforeObservation);
+        }
+        if spatial_resolution_m
+            .is_some_and(|resolution| !resolution.is_finite() || resolution <= 0.0)
+        {
+            return Err(EnvironmentalContextError::InvalidSpatialResolution);
+        }
+
+        Ok(Self {
+            id,
+            location_id,
+            provider,
+            dataset,
+            parameter_code,
+            value,
+            unit_code,
+            observed_from,
+            observed_until,
+            retrieved_at,
+            spatial_resolution_m,
+            kind,
+            quality,
+            source_url,
+        })
+    }
+
+    pub fn id(&self) -> &EnvironmentalObservationId {
+        &self.id
+    }
+    pub fn location_id(&self) -> &EnvironmentalLocationId {
+        &self.location_id
+    }
+    pub fn provider(&self) -> EnvironmentalProvider {
+        self.provider
+    }
+    pub fn dataset(&self) -> &str {
+        &self.dataset
+    }
+    pub fn parameter_code(&self) -> &str {
+        &self.parameter_code
+    }
+    pub fn value(&self) -> f64 {
+        self.value
+    }
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+    pub fn observed_from(&self) -> i64 {
+        self.observed_from
+    }
+    pub fn observed_until(&self) -> i64 {
+        self.observed_until
+    }
+    pub fn retrieved_at(&self) -> i64 {
+        self.retrieved_at
+    }
+    pub fn spatial_resolution_m(&self) -> Option<f64> {
+        self.spatial_resolution_m
+    }
+    pub fn kind(&self) -> EnvironmentalObservationKind {
+        self.kind
+    }
+    pub fn quality(&self) -> EnvironmentalQuality {
+        self.quality
+    }
+    pub fn source_url(&self) -> &str {
+        &self.source_url
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn observation() -> ExternalEnvironmentalObservation {
+        ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-observation-1").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            62.5,
+            "%",
+            1_800_000_000,
+            1_800_086_400,
+            1_800_100_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn external_observation_preserves_provider_time_location_and_quality_provenance() {
+        let record = observation();
+
+        assert_eq!(record.provider(), EnvironmentalProvider::NasaPower);
+        assert_eq!(record.location_id().as_str(), "location-field-1");
+        assert_eq!(record.parameter_code(), "relative_humidity");
+        assert_eq!(record.value(), 62.5);
+        assert_eq!(record.unit_code(), "%");
+        assert_eq!(record.observed_from(), 1_800_000_000);
+        assert_eq!(record.observed_until(), 1_800_086_400);
+        assert_eq!(record.retrieved_at(), 1_800_100_000);
+        assert_eq!(record.spatial_resolution_m(), Some(11_000.0));
+        assert_eq!(record.kind(), EnvironmentalObservationKind::GriddedEstimate);
+        assert_eq!(record.quality(), EnvironmentalQuality::Accepted);
+        assert_eq!(
+            record.source_url(),
+            "https://power.larc.nasa.gov/api/temporal/daily"
+        );
+    }
+
+    #[test]
+    fn external_observation_rejects_non_finite_values() {
+        let result = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-invalid-value").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "uv_index",
+            f64::NAN,
+            "index",
+            1_800_000_000,
+            1_800_000_000,
+            1_800_100_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        );
+
+        assert!(matches!(
+            result,
+            Err(EnvironmentalContextError::InvalidValue)
+        ));
+    }
+
+    #[test]
+    fn external_observation_rejects_reversed_periods_and_retrieval_before_observation() {
+        let reversed = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-reversed-period").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "temperature_2m",
+            21.0,
+            "celsius",
+            1_800_086_400,
+            1_800_000_000,
+            1_800_100_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        );
+        assert!(matches!(
+            reversed,
+            Err(EnvironmentalContextError::InvalidObservationPeriod)
+        ));
+
+        let retrieved_too_early = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-early-retrieval").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "temperature_2m",
+            21.0,
+            "celsius",
+            1_800_000_000,
+            1_800_086_400,
+            1_800_000_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        );
+        assert!(matches!(
+            retrieved_too_early,
+            Err(EnvironmentalContextError::RetrievedBeforeObservation)
+        ));
+    }
+
+    #[test]
+    fn satellite_derived_data_keeps_its_own_provider_and_kind() {
+        let record = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-ndvi-1").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            "ndvi_mean",
+            0.58,
+            "index",
+            1_800_000_000,
+            1_800_086_400,
+            1_800_100_000,
+            Some(10.0),
+            EnvironmentalObservationKind::SatelliteDerivedAggregate,
+            EnvironmentalQuality::Accepted,
+            "https://earth-search.aws.element84.com/v1",
+        )
+        .unwrap();
+
+        assert_eq!(
+            record.provider(),
+            EnvironmentalProvider::CopernicusSentinel2
+        );
+        assert_eq!(
+            record.kind(),
+            EnvironmentalObservationKind::SatelliteDerivedAggregate
+        );
+        assert_eq!(record.parameter_code(), "ndvi_mean");
+        assert_eq!(record.spatial_resolution_m(), Some(10.0));
+    }
+
+    #[test]
+    fn external_observation_rejects_missing_provenance_and_invalid_resolution() {
+        let missing_source = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-no-source").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "uv_index",
+            4.0,
+            "index",
+            1_800_000_000,
+            1_800_000_000,
+            1_800_100_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            " ",
+        );
+        assert!(matches!(
+            missing_source,
+            Err(EnvironmentalContextError::InvalidProvenance)
+        ));
+
+        let invalid_resolution = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-bad-resolution").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "uv_index",
+            4.0,
+            "index",
+            1_800_000_000,
+            1_800_000_000,
+            1_800_100_000,
+            Some(0.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        );
+        assert!(matches!(
+            invalid_resolution,
+            Err(EnvironmentalContextError::InvalidSpatialResolution)
+        ));
+    }
+}
