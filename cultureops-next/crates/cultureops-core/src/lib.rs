@@ -2762,17 +2762,14 @@ impl ObservationRegister {
     }
 }
 
-/// Immutable numeric reading with an explicit unit; no implicit conversion occurs.
+/// Compatibility façade over the Laboratory-owned numeric measurement record.
+/// Biological target resolution remains in this transitional Core register.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasurementRecord {
     id: MeasurementId,
     target: ObservationTarget,
-    variable_code: String,
-    value: f64,
-    unit_code: String,
     measured_at: i64,
-    method_code: Option<String>,
-    instrument_id: Option<String>,
+    laboratory: cultureops_laboratory::MeasurementRecord,
 }
 
 impl MeasurementRecord {
@@ -2787,66 +2784,53 @@ impl MeasurementRecord {
         method_code: Option<String>,
         instrument_id: Option<String>,
     ) -> Result<Self, DomainError> {
-        let variable_code = variable_code.into();
-        let unit_code = unit_code.into();
-        if variable_code.trim().is_empty() {
-            return Err(DomainError::InvalidMeasurementVariable);
-        }
-        if unit_code.trim().is_empty() {
-            return Err(DomainError::InvalidMeasurementUnit);
-        }
-        if !value.is_finite() {
-            return Err(DomainError::InvalidMeasurementValue);
-        }
-        if method_code
-            .as_deref()
-            .is_some_and(|code| code.trim().is_empty())
-        {
-            return Err(DomainError::InvalidMeasurementMethod);
-        }
-        if instrument_id
-            .as_deref()
-            .is_some_and(|id| id.trim().is_empty())
-        {
-            return Err(DomainError::InvalidMeasurementInstrument);
-        }
-        Ok(Self {
-            id,
-            target,
+        let subject = match &target {
+            ObservationTarget::Culture(id) =>
+                cultureops_laboratory::MeasurementSubject::culture(id.as_str()),
+            ObservationTarget::Sample(id) =>
+                cultureops_laboratory::MeasurementSubject::sample(id.as_str()),
+        }.map_err(|error| match error {
+            cultureops_laboratory::MeasurementSubjectError::InvalidIdentifier =>
+                DomainError::InvalidIdentifier,
+            cultureops_laboratory::MeasurementSubjectError::InvalidVersion =>
+                DomainError::InvalidIdentifier,
+        })?;
+        let laboratory = cultureops_laboratory::MeasurementRecord::new(
+            id.as_str(),
+            subject,
             variable_code,
             value,
             unit_code,
             measured_at,
             method_code,
             instrument_id,
-        })
+        ).map_err(|error| match error {
+            cultureops_laboratory::MeasurementRecordError::InvalidIdentifier =>
+                DomainError::InvalidIdentifier,
+            cultureops_laboratory::MeasurementRecordError::InvalidVariableCode =>
+                DomainError::InvalidMeasurementVariable,
+            cultureops_laboratory::MeasurementRecordError::InvalidUnitCode =>
+                DomainError::InvalidMeasurementUnit,
+            cultureops_laboratory::MeasurementRecordError::NonFiniteValue =>
+                DomainError::InvalidMeasurementValue,
+            cultureops_laboratory::MeasurementRecordError::InvalidMethodCode =>
+                DomainError::InvalidMeasurementMethod,
+            cultureops_laboratory::MeasurementRecordError::InvalidInstrumentId =>
+                DomainError::InvalidMeasurementInstrument,
+        })?;
+        Ok(Self { id, target, measured_at, laboratory })
     }
 
-    pub fn id(&self) -> &MeasurementId {
-        &self.id
-    }
-    pub fn target(&self) -> &ObservationTarget {
-        &self.target
-    }
-    pub fn variable_code(&self) -> &str {
-        &self.variable_code
-    }
-    pub fn value(&self) -> f64 {
-        self.value
-    }
-    pub fn unit_code(&self) -> &str {
-        &self.unit_code
-    }
-    pub fn measured_at(&self) -> i64 {
-        self.measured_at
-    }
-    pub fn method_code(&self) -> Option<&str> {
-        self.method_code.as_deref()
-    }
-    pub fn instrument_id(&self) -> Option<&str> {
-        self.instrument_id.as_deref()
-    }
+    pub fn id(&self) -> &MeasurementId { &self.id }
+    pub fn target(&self) -> &ObservationTarget { &self.target }
+    pub fn variable_code(&self) -> &str { self.laboratory.variable_code() }
+    pub fn value(&self) -> f64 { self.laboratory.value() }
+    pub fn unit_code(&self) -> &str { self.laboratory.unit_code() }
+    pub fn measured_at(&self) -> i64 { self.measured_at }
+    pub fn method_code(&self) -> Option<&str> { self.laboratory.method_code() }
+    pub fn instrument_id(&self) -> Option<&str> { self.laboratory.instrument_id() }
 }
+
 
 /// Validated numeric readings with target-aware chronological queries.
 #[derive(Clone, Debug, PartialEq)]
