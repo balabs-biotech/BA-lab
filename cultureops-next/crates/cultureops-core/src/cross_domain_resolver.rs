@@ -261,7 +261,16 @@ mod tests {
             }],
         )
         .unwrap();
-        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let samples = SampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("S-1").unwrap(),
+                CultureId::parse("CUL-1").unwrap(),
+                None,
+                2,
+            )],
+            &cultures,
+        )
+        .unwrap();
         let events = EventLog::new(
             vec![CultureEvent::new(
                 EventId::parse("EV-1").unwrap(),
@@ -274,11 +283,82 @@ mod tests {
             &cultures,
         )
         .unwrap();
-        let observations = ObservationRegister::new(vec![], &cultures, &samples).unwrap();
-        let measurements = MeasurementRegister::new(vec![], &cultures, &samples).unwrap();
-        let protocols = ProtocolRegister::new(vec![]).unwrap();
-        let experiments = ExperimentRegister::new(vec![], &protocols, &cultures, &samples).unwrap();
-        let outcomes = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
+        let sample_target = ObservationTarget::Sample(SampleId::parse("S-1").unwrap());
+        let observations = ObservationRegister::new(
+            vec![ObservationRecord::new(
+                ObservationId::parse("OBS-1").unwrap(),
+                sample_target.clone(),
+                ObservationKind::Note,
+                "mycelium visible",
+                3,
+                None,
+            )
+            .unwrap()],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        let measurements = MeasurementRegister::new(
+            vec![MeasurementRecord::new(
+                MeasurementId::parse("MEAS-1").unwrap(),
+                sample_target.clone(),
+                "temperature",
+                24.5,
+                "Cel",
+                4,
+                None,
+                None,
+            )
+            .unwrap()],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![ProtocolDefinition::new(
+            ProtocolId::parse("PROT-1").unwrap(),
+            1,
+            "Observation protocol",
+            vec![ProtocolStep::new(1, "Inspect", "Inspect the sample")],
+        )
+        .unwrap()])
+        .unwrap();
+        let unit = ExperimentalUnit::new(
+            ExperimentalUnitId::parse("UNIT-1").unwrap(),
+            sample_target,
+            1,
+        );
+        let experiments = ExperimentRegister::new(
+            vec![ExperimentRecord::new(
+                ExperimentId::parse("EXP-1").unwrap(),
+                "Sample experiment",
+                ProtocolId::parse("PROT-1").unwrap(),
+                1,
+                5,
+                None,
+                vec![unit],
+            )
+            .unwrap()],
+            &protocols,
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        let outcomes = ProtocolExecutionRegister::new(
+            vec![ProtocolStepOutcome::new(
+                ProtocolStepExecutionId::parse("OUT-1").unwrap(),
+                ExperimentId::parse("EXP-1").unwrap(),
+                ExperimentalUnitId::parse("UNIT-1").unwrap(),
+                1,
+                ProtocolStepStatus::Completed,
+                6,
+                None,
+                None,
+            )
+            .unwrap()],
+            &experiments,
+            &protocols,
+        )
+        .unwrap();
         (
             cultures,
             samples,
@@ -291,7 +371,7 @@ mod tests {
     }
 
     #[test]
-    fn core_resolver_preserves_opaque_culture_identifier_and_contract_version() {
+    fn core_resolver_resolves_all_eight_owned_reference_kinds() {
         let (cultures, samples, events, observations, measurements, experiments, outcomes) =
             resolver_fixture();
         let resolver = CoreCrossDomainReferenceResolver::new(
@@ -303,18 +383,101 @@ mod tests {
             &experiments,
             &outcomes,
         );
-        let reference = ApplicationReference::from_versioned(
-            ApplicationReferenceKind::MycologyCulture,
-            "CUL-1",
-            2,
-        )
-        .unwrap();
+        let culture = VersionedReference::from_versioned("CUL-1", 2).unwrap();
+        let sample = VersionedReference::from_versioned("S-1", 2).unwrap();
+        let target = ResolvedBiologicalTarget::Sample(sample.clone());
+
+        let cases = [
+            (
+                ApplicationReferenceKind::MycologyCulture,
+                "CUL-1",
+                ResolvedApplicationReference::BiologicalCulture {
+                    reference: culture.clone(),
+                },
+            ),
+            (
+                ApplicationReferenceKind::MycologySample,
+                "S-1",
+                ResolvedApplicationReference::BiologicalSample {
+                    reference: sample.clone(),
+                    culture: culture.clone(),
+                },
+            ),
+            (
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                "EV-1",
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: culture.clone(),
+                },
+            ),
+            (
+                ApplicationReferenceKind::MycologyObservation,
+                "OBS-1",
+                ResolvedApplicationReference::BiologicalObservation {
+                    target: target.clone(),
+                    culture: culture.clone(),
+                },
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryExperiment,
+                "EXP-1",
+                ResolvedApplicationReference::LaboratoryExperiment,
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryExperimentalUnit,
+                "UNIT-1",
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: VersionedReference::from_versioned("EXP-1", 2).unwrap(),
+                    target: target.clone(),
+                    culture: culture.clone(),
+                },
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+                "OUT-1",
+                ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                    experiment: VersionedReference::from_versioned("EXP-1", 2).unwrap(),
+                    target: target.clone(),
+                    culture: culture.clone(),
+                },
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "MEAS-1",
+                ResolvedApplicationReference::LaboratoryMeasurement {
+                    target,
+                    culture,
+                },
+            ),
+        ];
+
+        for (kind, id, expected) in cases {
+            let reference = ApplicationReference::from_versioned(kind, id, 2).unwrap();
+            assert_eq!(resolver.resolve(&reference), Ok(expected), "kind: {kind:?}");
+        }
+    }
+
+    #[test]
+    fn core_resolver_reports_missing_references_without_guessing_identity() {
+        let (cultures, samples, events, observations, measurements, experiments, outcomes) =
+            resolver_fixture();
+        let resolver = CoreCrossDomainReferenceResolver::new(
+            &cultures,
+            &samples,
+            &events,
+            &observations,
+            &measurements,
+            &experiments,
+            &outcomes,
+        );
+        let reference =
+            ApplicationReference::new(ApplicationReferenceKind::MycologyCulture, "CUL-MISSING")
+                .unwrap();
 
         assert_eq!(
             resolver.resolve(&reference),
-            Ok(ResolvedApplicationReference::BiologicalCulture {
-                reference: VersionedReference::from_versioned("CUL-1", 2).unwrap(),
-            })
+            Err(CrossDomainLinkValidationError::ReferenceNotFound)
         );
     }
+
 }
