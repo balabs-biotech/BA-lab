@@ -13,6 +13,7 @@ pub enum MycologyIdError {
     InvalidStrainId,
     InvalidCultureId,
     InvalidEventId,
+    InvalidSampleId,
 }
 
 macro_rules! biological_id {
@@ -1205,6 +1206,159 @@ mod culture_event_tests {
     }
 }
 
+
+
+
+/// Stable identifier for a biological sample or subsample.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct SampleId(String);
+
+impl SampleId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, MycologyIdError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(MycologyIdError::InvalidSampleId);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str { &self.0 }
+}
+
+impl fmt::Display for SampleId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// Immutable provenance record for a sample taken from a culture.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SampleRecord {
+    id: SampleId,
+    culture_id: CultureId,
+    parent_sample_id: Option<SampleId>,
+    collected_at: i64,
+}
+
+impl SampleRecord {
+    pub fn new(
+        id: SampleId,
+        culture_id: CultureId,
+        parent_sample_id: Option<SampleId>,
+        collected_at: i64,
+    ) -> Self {
+        Self { id, culture_id, parent_sample_id, collected_at }
+    }
+
+    pub fn id(&self) -> &SampleId { &self.id }
+    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
+    pub fn parent_sample_id(&self) -> Option<&SampleId> { self.parent_sample_id.as_ref() }
+    pub fn collected_at(&self) -> i64 { self.collected_at }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologySampleRegisterError {
+    DuplicateSampleId,
+    CultureNotFound { sample: SampleId, culture: CultureId },
+    ParentNotFound { sample: SampleId, parent: SampleId },
+    ParentCultureMismatch { sample: SampleId, parent: SampleId },
+    LineageCycle,
+    SampleNotFound,
+}
+
+impl fmt::Display for MycologySampleRegisterError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateSampleId => formatter.write_str("sample identifiers must be unique"),
+            Self::CultureNotFound { sample, culture } => {
+                write!(formatter, "culture {culture} referenced by sample {sample} does not exist")
+            }
+            Self::ParentNotFound { sample, parent } => {
+                write!(formatter, "parent sample {parent} referenced by {sample} does not exist")
+            }
+            Self::ParentCultureMismatch { sample, parent } => {
+                write!(formatter, "parent sample {parent} and child sample {sample} must belong to the same culture")
+            }
+            Self::LineageCycle => formatter.write_str("sample provenance cannot contain cycles"),
+            Self::SampleNotFound => formatter.write_str("sample was not found in this register"),
+        }
+    }
+}
+
+impl std::error::Error for MycologySampleRegisterError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MycologySampleRegister {
+    samples: Vec<SampleRecord>,
+    positions: HashMap<SampleId, usize>,
+}
+
+impl MycologySampleRegister {
+    pub fn new(
+        samples: Vec<SampleRecord>,
+        cultures: &MycologyCultureRegister,
+    ) -> Result<Self, MycologySampleRegisterError> {
+        let mut positions = HashMap::with_capacity(samples.len());
+        for (position, sample) in samples.iter().enumerate() {
+            if positions.insert(sample.id.clone(), position).is_some() {
+                return Err(MycologySampleRegisterError::DuplicateSampleId);
+            }
+            if cultures.culture(&sample.culture_id).is_err() {
+                return Err(MycologySampleRegisterError::CultureNotFound {
+                    sample: sample.id.clone(),
+                    culture: sample.culture_id.clone(),
+                });
+            }
+        }
+
+        for sample in &samples {
+            if let Some(parent_id) = sample.parent_sample_id.as_ref() {
+                let parent_position = positions.get(parent_id).ok_or_else(|| {
+                    MycologySampleRegisterError::ParentNotFound {
+                        sample: sample.id.clone(),
+                        parent: parent_id.clone(),
+                    }
+                })?;
+                let parent = &samples[*parent_position];
+                if parent.culture_id != sample.culture_id {
+                    return Err(MycologySampleRegisterError::ParentCultureMismatch {
+                        sample: sample.id.clone(),
+                        parent: parent_id.clone(),
+                    });
+                }
+            }
+        }
+
+        for sample in &samples {
+            let mut visited = HashSet::new();
+            let mut current = sample;
+            while let Some(parent_id) = current.parent_sample_id.as_ref() {
+                if !visited.insert(current.id.clone()) || visited.contains(parent_id) {
+                    return Err(MycologySampleRegisterError::LineageCycle);
+                }
+                current = &samples[positions[parent_id]];
+            }
+        }
+
+        Ok(Self { samples, positions })
+    }
+
+    pub fn samples(&self) -> &[SampleRecord] { &self.samples }
+
+    pub fn samples_for_culture(&self, culture_id: &CultureId) -> Vec<&SampleRecord> {
+        let mut result = self.samples.iter()
+            .filter(|sample| &sample.culture_id == culture_id)
+            .collect::<Vec<_>>();
+        result.sort_by_key(|sample| sample.collected_at);
+        result
+    }
+
+    pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, MycologySampleRegisterError> {
+        self.positions.get(id)
+            .map(|position| &self.samples[*position])
+            .ok_or(MycologySampleRegisterError::SampleNotFound)
+    }
+}
 
 #[cfg(test)]
 mod sample_register_tests {
