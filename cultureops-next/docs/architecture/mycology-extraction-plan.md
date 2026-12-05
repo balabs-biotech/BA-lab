@@ -79,9 +79,9 @@ Une résolution de référence ne doit pas être cachée dans `CultureRegister::
 - [x] Déplacer `BiologicalCatalog` et ses validations dans `cultureops-mycology` avec `MycologyCatalogError` dédié.
 - [x] Déplacer `CultureId`, `Culture` et `Lineage` avec des erreurs propres et des tests de filiation.
 - [x] Conserver des façades core traduisant les erreurs vers `DomainError` pour préserver les consommateurs historiques.
-- [ ] Déplacer `CultureRecord` et `CultureRegister` après introduction d'une référence matériau opaque.
-- [ ] Mettre les références de culture exposées à Laboratoire sous forme opaque et versionnée.
-- [ ] Supprimer la collection de matériaux du registre biologique et retirer les exports de compatibilité après migration des consommateurs.
+- [x] Déplacer `CultureRecord` et le registre biologique `MycologyCultureRegister` après introduction d'une référence matériau opaque ; la façade `CultureRegister` reste transitoire dans core.
+- [x] Mettre la référence matériau exposée par `CultureRecord` sous forme opaque et versionnée (`MaterialReference`).
+- [ ] Supprimer la façade `CultureRegister` qui conserve encore le catalogue `Material`, après migration des consommateurs.
 
 ### Étape D — garde-fous
 
@@ -101,4 +101,15 @@ Une résolution de référence ne doit pas être cachée dans `CultureRegister::
 
 ## 6. Hors périmètre
 
-Cette étape ne migre pas les observations, mesures, échantillons ou protocoles. Leur propriété doit être décidée séparément selon leur sens métier : preuve biologique, mesure de laboratoire ou exécution physique. Elle ne connecte pas non plus les fournisseurs Green Tech et ne modifie aucune table existante.
+Les observations qualitatives (morphologie, couleur, odeur, contamination suspectée et notes) sont désormais extraites dans `cultureops-mycology`. Les mesures numériques et leurs unités restent dans le modèle de mesure, à attribuer au périmètre Laboratoire ; les protocoles et exécutions physiques restent à extraire séparément. Cette étape ne connecte pas les fournisseurs Green Tech et ne modifie aucune table existante.
+
+
+## 7. Observations biologiques — extraction réalisée
+
+- [x] Déplacer `ObservationId`, `ObservationTarget`, `ObservationKind` et `ObservationRecord` dans `cultureops-mycology`.
+- [x] Déplacer les validations du registre : unicité des identifiants, existence de la culture ou de l'échantillon cible.
+- [x] Préserver les timelines chronologiques avec stabilité de l'ordre d'entrée en cas d'horodatages identiques.
+- [x] Conserver une façade `ObservationRegister` dans core pour les consommateurs historiques.
+- [x] Garder `MeasurementRecord` hors de Mycologie : les valeurs numériques, codes de variable, unités, méthodes et instruments ne sont pas des observations qualitatives.
+- [ ] Extraire les mesures et leur validation vers le périmètre Laboratoire, sans introduire de dépendance Mycologie → Laboratoire.
+- [ ] Exécuter les tests ciblés et workspace sur la tête courante ; CI encore en attente.
