@@ -628,6 +628,120 @@ mod material_reference_tests {
 }
 
 
+
+
+/// Failures validating a culture register without resolving Laboratory materials.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyCultureRegisterError {
+    DuplicateCultureId,
+    StrainNotFound,
+    InvalidRootGeneration,
+    MissingParent,
+    ParentStrainMismatch,
+    GenerationOverflow,
+    InvalidChildGeneration,
+    SelfParent,
+    LineageCycle,
+}
+
+impl fmt::Display for MycologyCultureRegisterError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateCultureId => formatter.write_str("culture identifiers must be unique"),
+            Self::StrainNotFound => formatter.write_str("culture strain does not exist in the biological catalogue"),
+            Self::InvalidRootGeneration => formatter.write_str("root cultures must have generation zero"),
+            Self::MissingParent => formatter.write_str("culture parent does not exist"),
+            Self::ParentStrainMismatch => formatter.write_str("parent and child cultures must use the same strain"),
+            Self::GenerationOverflow => formatter.write_str("culture generation overflow"),
+            Self::InvalidChildGeneration => formatter.write_str("child generation must be parent generation plus one"),
+            Self::SelfParent => formatter.write_str("a culture cannot be its own parent"),
+            Self::LineageCycle => formatter.write_str("culture lineage cannot contain cycles"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyCultureRegisterError {}
+
+/// Biological culture register. Material references remain opaque and are never
+/// resolved against Laboratory catalogue or stock data here.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MycologyCultureRegister {
+    catalog: BiologicalCatalog,
+    cultures: Vec<CultureRecord>,
+    culture_positions: HashMap<CultureId, usize>,
+}
+
+impl MycologyCultureRegister {
+    pub fn new(
+        catalog: BiologicalCatalog,
+        cultures: Vec<CultureRecord>,
+    ) -> Result<Self, MycologyCultureRegisterError> {
+        let mut culture_positions = HashMap::with_capacity(cultures.len());
+        for (position, culture) in cultures.iter().enumerate() {
+            if culture_positions.insert(culture.id.clone(), position).is_some() {
+                return Err(MycologyCultureRegisterError::DuplicateCultureId);
+            }
+        }
+
+        for culture in &cultures {
+            if catalog.strain(&culture.strain_id).is_err() {
+                return Err(MycologyCultureRegisterError::StrainNotFound);
+            }
+
+            match culture.parent_id.as_ref() {
+                None if culture.generation != 0 => {
+                    return Err(MycologyCultureRegisterError::InvalidRootGeneration);
+                }
+                Some(parent_id) => {
+                    let parent_position = culture_positions
+                        .get(parent_id)
+                        .ok_or(MycologyCultureRegisterError::MissingParent)?;
+                    let parent = &cultures[*parent_position];
+                    if parent.strain_id != culture.strain_id {
+                        return Err(MycologyCultureRegisterError::ParentStrainMismatch);
+                    }
+                    let expected = parent.generation.checked_add(1)
+                        .ok_or(MycologyCultureRegisterError::GenerationOverflow)?;
+                    if culture.generation != expected {
+                        return Err(MycologyCultureRegisterError::InvalidChildGeneration);
+                    }
+                }
+                None => {}
+            }
+        }
+
+        let lineage = cultures.iter().map(|culture| Culture {
+            id: culture.id.clone(),
+            parent_id: culture.parent_id.clone(),
+            generation: Some(culture.generation),
+        }).collect::<Vec<_>>();
+        Lineage::try_from(lineage).map_err(|error| match error {
+            MycologyLineageError::SelfParent => MycologyCultureRegisterError::SelfParent,
+            MycologyLineageError::Cycle => MycologyCultureRegisterError::LineageCycle,
+            MycologyLineageError::DuplicateCultureId => MycologyCultureRegisterError::DuplicateCultureId,
+            MycologyLineageError::MissingParent { .. } => MycologyCultureRegisterError::MissingParent,
+            MycologyLineageError::CultureNotFound => MycologyCultureRegisterError::MissingParent,
+        })?;
+
+        Ok(Self { catalog, cultures, culture_positions })
+    }
+
+    pub fn catalog(&self) -> &BiologicalCatalog {
+        &self.catalog
+    }
+
+    pub fn cultures(&self) -> &[CultureRecord] {
+        &self.cultures
+    }
+
+    pub fn culture(&self, id: &CultureId) -> Result<&CultureRecord, MycologyCultureRegisterError> {
+        self.culture_positions
+            .get(id)
+            .map(|position| &self.cultures[*position])
+            .ok_or(MycologyCultureRegisterError::MissingParent)
+    }
+}
+
 /// A biological culture record with an opaque reference to its Laboratory material.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CultureRecord {
