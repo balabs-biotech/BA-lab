@@ -444,10 +444,7 @@ mod tests {
             (
                 ApplicationReferenceKind::LaboratoryMeasurement,
                 "MEAS-1",
-                ResolvedApplicationReference::LaboratoryMeasurement {
-                    target,
-                    culture,
-                },
+                ResolvedApplicationReference::LaboratoryMeasurement { target, culture },
             ),
         ];
 
