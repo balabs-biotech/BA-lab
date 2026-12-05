@@ -5,13 +5,13 @@
 //! revisions, append order, and domain validation stay explicit.
 
 use cultureops_core::{
-    ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
-    MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
-    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
-    CultureId, SampleId,
-    SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
-    SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind,
-    SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
+    ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
+    LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementHistorySnapshot,
+    MeasurementHistorySnapshotError, MeasurementId, MeasurementRecord, ObservationTarget,
+    OfflineSyncQueuePort, SampleId, SyncAcknowledgement, SyncConflict, SyncConflictKind,
+    SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease, SyncEnqueueOutcome,
+    SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata,
+    SyncQueueEntry,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -218,7 +218,9 @@ impl<'a> MeasurementPayloadReader<'a> {
     }
 
     fn u32(&mut self) -> Result<u32, SqliteStorageError> {
-        let bytes: [u8; 4] = self.take(4)?.try_into()
+        let bytes: [u8; 4] = self
+            .take(4)?
+            .try_into()
             .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
         Ok(u32::from_be_bytes(bytes))
     }
