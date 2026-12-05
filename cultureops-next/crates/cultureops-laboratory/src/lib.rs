@@ -397,7 +397,9 @@ pub use execution::{
 };
 
 mod amendment;
-pub use amendment::{ExperimentProgress, ProtocolStepOutcomeAmendment, ProtocolStepOutcomeAmendmentRegister};
+pub use amendment::{
+    ExperimentProgress, ProtocolStepOutcomeAmendment, ProtocolStepOutcomeAmendmentRegister,
+};
 
 mod experiment;
 pub use experiment::{

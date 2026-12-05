@@ -37,14 +37,20 @@ pub struct ProtocolStepOutcomeAmendmentId(String);
 impl ProtocolStepOutcomeAmendmentId {
     pub fn parse(value: impl Into<String>) -> Result<Self, ProtocolExecutionError> {
         let value = value.into();
-        if value.trim().is_empty() { return Err(ProtocolExecutionError::InvalidIdentifier); }
+        if value.trim().is_empty() {
+            return Err(ProtocolExecutionError::InvalidIdentifier);
+        }
         Ok(Self(value))
     }
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl fmt::Display for ProtocolStepOutcomeAmendmentId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result { formatter.write_str(&self.0) }
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
 }
 
 impl ProtocolStepExecutionId {
