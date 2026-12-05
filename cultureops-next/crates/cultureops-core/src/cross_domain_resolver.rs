@@ -7,10 +7,9 @@ use cultureops_application::{
 use cultureops_kernel::VersionedReference;
 
 use crate::{
-    CultureId, CultureRegister, EventId, EventLog, ExperimentId, ExperimentRegister,
-    MeasurementId, MeasurementRegister, ObservationId, ObservationRegister,
-    ObservationTarget, ProtocolExecutionRegister, ProtocolStepExecutionId, SampleId,
-    SampleRegister,
+    CultureId, CultureRegister, EventId, EventLog, ExperimentId, ExperimentRegister, MeasurementId,
+    MeasurementRegister, ObservationId, ObservationRegister, ObservationTarget,
+    ProtocolExecutionRegister, ProtocolStepExecutionId, SampleId, SampleRegister,
 };
 
 /// Resolves opaque application references through the transitional Core registries.
@@ -187,8 +186,7 @@ impl CrossDomainReferenceResolver for CoreCrossDomainReferenceResolver<'_> {
                     .iter()
                     .find(|unit| unit.id() == outcome.unit_id())
                     .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
-                let (target, culture) =
-                    self.resolve_biological_target(unit.target(), version)?;
+                let (target, culture) = self.resolve_biological_target(unit.target(), version)?;
                 Ok(
                     ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
                         experiment: Self::versioned(experiment.id().as_str(), version)?,
