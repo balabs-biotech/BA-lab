@@ -128,9 +128,9 @@ impl ExternalEnvironmentalObservation {
         if retrieved_at < observed_until {
             return Err(EnvironmentalContextError::RetrievedBeforeObservation);
         }
-        if spatial_resolution_m.is_some_and(|resolution| {
-            !resolution.is_finite() || resolution <= 0.0
-        }) {
+        if spatial_resolution_m
+            .is_some_and(|resolution| !resolution.is_finite() || resolution <= 0.0)
+        {
             return Err(EnvironmentalContextError::InvalidSpatialResolution);
         }
 
