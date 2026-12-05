@@ -538,3 +538,39 @@ mod lineage_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod material_reference_tests {
+    use super::*;
+
+    #[test]
+    fn material_reference_rejects_blank_identifiers() {
+        assert_eq!(
+            MaterialReference::new("   "),
+            Err(MaterialReferenceError::InvalidIdentifier)
+        );
+    }
+
+    #[test]
+    fn material_reference_has_an_explicit_contract_version() {
+        let reference = MaterialReference::new("MAT-001").unwrap();
+        assert_eq!(reference.contract_version(), 1);
+        assert_eq!(reference.as_str(), "MAT-001");
+    }
+
+    #[test]
+    fn material_reference_preserves_a_received_version() {
+        let reference = MaterialReference::from_versioned("MAT-001", 2).unwrap();
+        assert_eq!(reference.contract_version(), 2);
+        assert_eq!(reference.as_str(), "MAT-001");
+    }
+
+    #[test]
+    fn material_reference_rejects_version_zero() {
+        assert_eq!(
+            MaterialReference::from_versioned("MAT-001", 0),
+            Err(MaterialReferenceError::InvalidVersion)
+        );
+    }
+}
