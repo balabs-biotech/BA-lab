@@ -391,4 +391,4 @@ impl MeasurementRegister {
 }
 
 mod protocol;
-pub use protocol::ProtocolStep;
+pub use protocol::{LaboratoryProtocolError, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep};
