@@ -7,7 +7,9 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub use cultureops_mycology::{Culture, CultureId, MycologyIdError, Species, SpeciesId, Strain, StrainId};
+pub use cultureops_mycology::{
+    Culture, CultureId, MycologyIdError, Species, SpeciesId, Strain, StrainId,
+};
 
 mod application_context;
 pub use application_context::*;
@@ -3040,7 +3042,9 @@ impl Lineage {
 
 fn map_lineage_error(error: cultureops_mycology::MycologyLineageError) -> DomainError {
     match error {
-        cultureops_mycology::MycologyLineageError::DuplicateCultureId => DomainError::DuplicateCultureId,
+        cultureops_mycology::MycologyLineageError::DuplicateCultureId => {
+            DomainError::DuplicateCultureId
+        }
         cultureops_mycology::MycologyLineageError::MissingParent { child, parent } => {
             DomainError::MissingParent { child, parent }
         }
