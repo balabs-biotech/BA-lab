@@ -1286,16 +1286,14 @@ impl Drop for SqliteTransaction {
     }
 }
 
-impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload>
-    for SqliteLocalStore
-{
+impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
     type Error = SqliteStorageError;
 
     fn enqueue(
         &self,
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
-        operation: SyncOperation<Payload>,
+        operation: SyncOperation<String>,
     ) -> Result<SyncEnqueueOutcome, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
         if operation.scope() != scope {
@@ -1309,7 +1307,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
         let canonicalization = metadata.map(|value| value.canonicalization());
         let payload_digest = metadata.map(|value| digest_to_hex(value.digest()));
         let canonical_payload = metadata.and_then(|value| value.canonical_payload_bytes());
-        let stored_payload = operation.payload().encode_for_storage(metadata)?;
+        let stored_payload = operation.payload().clone();
 
         let inserted = transaction.connection.execute(
             "
@@ -1375,7 +1373,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
         limit: usize,
-    ) -> Result<Vec<SyncOperation<Payload>>, Self::Error> {
+    ) -> Result<Vec<SyncOperation<String>>, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let mut statement = transaction.connection.prepare(
@@ -1434,7 +1432,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
         limit: usize,
-    ) -> Result<Vec<SyncQueueEntry<Payload>>, Self::Error> {
+    ) -> Result<Vec<SyncQueueEntry<String>>, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let mut statement = transaction.connection.prepare(
@@ -1728,7 +1726,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
         &self,
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
-        resolution: SyncConflictResolution<Payload>,
+        resolution: SyncConflictResolution<String>,
         resolved_at: i64,
     ) -> Result<SyncConflictResolutionOutcome, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
@@ -1773,13 +1771,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
 
         if let Some((existing_kind, existing_replacement, existing_at, existing_payload)) = existing
         {
-            let requested_payload = replacement
-                .map(|operation| {
-                    operation
-                        .payload()
-                        .encode_for_storage(operation.payload_metadata())
-                })
-                .transpose()?;
+            let requested_payload = replacement.map(|operation| operation.payload());
             let existing_metadata = if let Some(existing_id) = existing_replacement.as_deref() {
                 let stored: StoredSyncPayloadMetadataRow = transaction.connection.query_row(
                     "SELECT payload_kind, payload_schema_version, digest_algorithm,
@@ -1810,7 +1802,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
             if existing_kind == kind
                 && existing_replacement == replacement_id
                 && existing_at == resolved_at
-                && existing_payload.as_deref() == requested_payload.as_deref()
+                && existing_payload.as_deref() == requested_payload.map(String::as_str)
                 && existing_metadata.as_ref() == requested_metadata
             {
                 return Ok(SyncConflictResolutionOutcome::AlreadyResolved);
@@ -1841,7 +1833,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
         let result = (|| {
             if let Some(replacement) = replacement {
                 let metadata = replacement.payload_metadata();
-                let stored_payload = replacement.payload().encode_for_storage(metadata)?;
+                let stored_payload = replacement.payload();
                 transaction.connection.execute(
                     "INSERT INTO sync_outbox
                         (user_id, organization_id, operation_id, payload, state, conflict_kind,
@@ -1894,6 +1886,191 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
                 Err(error)
             }
         }
+    }
+}
+
+fn encode_measurement_operation(
+    operation: SyncOperation<MeasurementRecord>,
+) -> Result<SyncOperation<String>, SqliteStorageError> {
+    let metadata = operation
+        .payload_metadata()
+        .cloned()
+        .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+    let stored = operation
+        .payload()
+        .encode_for_storage(Some(&metadata))?;
+    Ok(SyncOperation::new_versioned(
+        operation.id().clone(),
+        operation.scope().clone(),
+        stored,
+        metadata,
+    ))
+}
+
+fn decode_measurement_operation(
+    operation: SyncOperation<String>,
+) -> Result<SyncOperation<MeasurementRecord>, SqliteStorageError> {
+    let metadata = operation
+        .payload_metadata()
+        .cloned()
+        .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+    let measurement =
+        MeasurementRecord::decode_from_storage(operation.payload(), Some(metadata.clone()))?;
+    Ok(SyncOperation::new_versioned(
+        operation.id().clone(),
+        operation.scope().clone(),
+        measurement,
+        metadata,
+    ))
+}
+
+impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalStore {
+    type Error = SqliteStorageError;
+
+    fn enqueue(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation: SyncOperation<MeasurementRecord>,
+    ) -> Result<SyncEnqueueOutcome, Self::Error> {
+        let operation = encode_measurement_operation(operation)?;
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
+            self, transaction, scope, operation,
+        )
+    }
+
+    fn pending(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncOperation<MeasurementRecord>>, Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+            self, transaction, scope, limit,
+        )?
+        .into_iter()
+        .map(decode_measurement_operation)
+        .collect()
+    }
+
+    fn pending_entries(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncQueueEntry<MeasurementRecord>>, Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::pending_entries(
+            self, transaction, scope, limit,
+        )?
+        .into_iter()
+        .map(|entry| {
+            let operation = decode_measurement_operation(entry.operation().clone())?;
+            SyncQueueEntry::new_with_delivery_lease(
+                operation,
+                entry.attempt_count(),
+                entry.last_attempt_at(),
+                entry.delivery_lease_expires_at(),
+            )
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)
+        })
+        .collect()
+    }
+
+    fn record_attempt(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        attempted_at: i64,
+    ) -> Result<u32, Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::record_attempt(
+            self, transaction, scope, operation_id, attempted_at,
+        )
+    }
+
+    fn claim_delivery(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        claimed_at: i64,
+    ) -> Result<bool, Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::claim_delivery(
+            self, transaction, scope, lease, claimed_at,
+        )
+    }
+
+    fn acknowledge_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        acknowledged_at: i64,
+    ) -> Result<(), Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::acknowledge_claimed(
+            self, transaction, scope, lease, acknowledged_at,
+        )
+    }
+
+    fn mark_conflict_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        conflict: SyncConflict,
+        lease: &SyncDeliveryLease,
+        conflicted_at: i64,
+    ) -> Result<(), Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_conflict_claimed(
+            self, transaction, scope, conflict, lease, conflicted_at,
+        )
+    }
+
+    fn acknowledge(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        acknowledgement: SyncAcknowledgement,
+    ) -> Result<(), Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::acknowledge(
+            self, transaction, scope, acknowledgement,
+        )
+    }
+
+    fn mark_conflict(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        conflict: SyncConflict,
+    ) -> Result<(), Self::Error> {
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_conflict(
+            self, transaction, scope, conflict,
+        )
+    }
+
+    fn resolve_conflict(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        resolution: SyncConflictResolution<MeasurementRecord>,
+        resolved_at: i64,
+    ) -> Result<SyncConflictResolutionOutcome, Self::Error> {
+        let stored_resolution = match resolution {
+            SyncConflictResolution::RetryWithReplacement {
+                conflicted_operation_id,
+                replacement,
+            } => SyncConflictResolution::RetryWithReplacement {
+                conflicted_operation_id,
+                replacement: encode_measurement_operation(replacement)?,
+            },
+            SyncConflictResolution::DiscardLocal {
+                conflicted_operation_id,
+            } => SyncConflictResolution::DiscardLocal {
+                conflicted_operation_id,
+            },
+        };
+        <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::resolve_conflict(
+            self, transaction, scope, stored_resolution, resolved_at,
+        )
     }
 }
 
