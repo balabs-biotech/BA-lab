@@ -286,3 +286,101 @@ mod catalog_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod lineage_tests {
+    use super::*;
+
+    fn culture(id: &str, parent_id: Option<&str>) -> Culture {
+        Culture {
+            id: CultureId::parse(id).unwrap(),
+            parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
+            generation: None,
+        }
+    }
+
+    #[test]
+    fn lineage_rejects_duplicate_culture_identifiers() {
+        assert_eq!(
+            Lineage::try_from([culture("C-001", None), culture("C-001", None)]),
+            Err(MycologyLineageError::DuplicateCultureId)
+        );
+    }
+
+    #[test]
+    fn lineage_rejects_missing_parents() {
+        assert_eq!(
+            Lineage::try_from([culture("C-002", Some("C-001"))]),
+            Err(MycologyLineageError::MissingParent {
+                child: CultureId::parse("C-002").unwrap(),
+                parent: CultureId::parse("C-001").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn lineage_rejects_self_parenting() {
+        assert_eq!(
+            Lineage::try_from([culture("C-001", Some("C-001"))]),
+            Err(MycologyLineageError::SelfParent)
+        );
+    }
+
+    #[test]
+    fn lineage_rejects_cycles() {
+        assert_eq!(
+            Lineage::try_from([
+                culture("C-001", Some("C-003")),
+                culture("C-002", Some("C-001")),
+                culture("C-003", Some("C-002")),
+            ]),
+            Err(MycologyLineageError::Cycle)
+        );
+    }
+
+    #[test]
+    fn lineage_resolves_ancestors_nearest_first() {
+        let lineage = Lineage::try_from([
+            culture("C-001", None),
+            culture("C-002", Some("C-001")),
+            culture("C-003", Some("C-002")),
+        ])
+        .unwrap();
+        assert_eq!(
+            lineage.ancestors_of(&CultureId::parse("C-003").unwrap()).unwrap(),
+            vec![
+                CultureId::parse("C-002").unwrap(),
+                CultureId::parse("C-001").unwrap(),
+            ]
+        );
+    }
+
+    #[test]
+    fn lineage_resolves_descendants_in_stable_depth_first_order() {
+        let lineage = Lineage::try_from([
+            culture("ROOT", None),
+            culture("SIBLING-B", Some("ROOT")),
+            culture("CHILD", Some("SIBLING-B")),
+            culture("SIBLING-A", Some("ROOT")),
+        ])
+        .unwrap();
+        assert_eq!(
+            lineage.descendants_of(&CultureId::parse("ROOT").unwrap()).unwrap(),
+            vec![
+                CultureId::parse("SIBLING-B").unwrap(),
+                CultureId::parse("CHILD").unwrap(),
+                CultureId::parse("SIBLING-A").unwrap(),
+            ]
+        );
+    }
+
+    #[test]
+    fn lineage_rejects_queries_for_unknown_cultures() {
+        let lineage = Lineage::try_from([culture("ROOT", None)]).unwrap();
+        assert_eq!(
+            lineage.ancestors_of(&CultureId::parse("MISSING").unwrap()),
+            Err(MycologyLineageError::CultureNotFound)
+        );
+    }
+}
