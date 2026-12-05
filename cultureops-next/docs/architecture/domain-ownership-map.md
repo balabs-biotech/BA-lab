@@ -73,6 +73,8 @@ Aucune dépendance directe Mycologie ↔ Green Tech n'est autorisée. Un cas d'u
 5. `cultureops-application` : orchestration, projections et contrats inter-domaines.
 6. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
 
+État effectif au 5 décembre 2026 : `cultureops-kernel` et `cultureops-green-tech` sont désormais des membres du workspace. `cultureops-kernel` possède les identifiants et le contexte d'application neutres ; `cultureops-green-tech` possède son modèle et ses contrats environnementaux. `cultureops-core` dépend de ces deux crates et sert encore de façade transitoire. Les crates Mycologie, Laboratoire et Application ne sont pas encore créés.
+
 Graphe de dépendances visé :
 
 ```text
