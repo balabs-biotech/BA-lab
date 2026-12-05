@@ -9,3 +9,6 @@ pub use reference_resolution::*;
 
 mod link_associations;
 pub use link_associations::*;
+
+mod link_resolution;
+pub use link_resolution::*;
