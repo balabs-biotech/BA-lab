@@ -171,6 +171,7 @@ pub enum AuthenticatedSyncApplyError<
 /// guarantee. If the commit result becomes unknown to the client, the client
 /// must replay the identical operation ID and payload digest so the server
 /// can return the original durable receipt.
+#[allow(clippy::type_complexity)]
 pub fn apply_sync_operation_with_session<U, S, A, P, Payload>(
     unit_of_work: &U,
     sessions: &S,
@@ -262,9 +263,9 @@ mod authenticated_sync_tests {
         }
     }
 
-    struct RecordingAuthorization(
-        Arc<std::sync::Mutex<Option<(String, String, String, crate::ApplicationPermission)>>>,
-    );
+    type RecordedAuthorization = Option<(String, String, String, crate::ApplicationPermission)>;
+
+    struct RecordingAuthorization(Arc<std::sync::Mutex<RecordedAuthorization>>);
 
     impl AuthorizationPort<TestTransaction> for RecordingAuthorization {
         type Error = &'static str;
