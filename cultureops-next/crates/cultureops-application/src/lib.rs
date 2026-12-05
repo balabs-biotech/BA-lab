@@ -12,3 +12,6 @@ pub use link_associations::*;
 
 mod link_resolution;
 pub use link_resolution::*;
+
+mod relationship_validation;
+pub use relationship_validation::*;
