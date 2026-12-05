@@ -173,7 +173,11 @@ impl CultureRegister {
                 MycologyCultureRegisterError::GenerationOverflow { parent } => {
                     DomainError::GenerationOverflow { parent }
                 }
-                MycologyCultureRegisterError::InvalidChildGeneration { child, expected, actual } => {
+                MycologyCultureRegisterError::InvalidChildGeneration {
+                    child,
+                    expected,
+                    actual,
+                } => {
                     DomainError::InvalidChildGeneration { child, expected, actual }
                 }
                 MycologyCultureRegisterError::SelfParent => DomainError::SelfParent,
@@ -181,7 +185,11 @@ impl CultureRegister {
                 MycologyCultureRegisterError::CultureNotFound => DomainError::CultureNotFound,
             })?;
 
-        Ok(Self { biological, materials, material_positions })
+        Ok(Self {
+            biological,
+            materials,
+            material_positions,
+        })
     }
 
     pub fn catalog(&self) -> &BiologicalCatalog {
