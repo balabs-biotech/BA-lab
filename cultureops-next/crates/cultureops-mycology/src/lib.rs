@@ -5,6 +5,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use cultureops_kernel::{VersionedReference, VersionedReferenceError};
 
 /// Errors raised while parsing biological identity identifiers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -51,25 +52,22 @@ biological_id!(CultureId, InvalidCultureId);
 
 
 
-/// Errors validating an opaque cross-context material reference.
+/// Compatibility error surface for the Laboratory material reference.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MaterialReferenceError {
     InvalidIdentifier,
     InvalidVersion,
 }
 
-/// Stable, versioned reference to a Laboratory-owned material.
+/// Typed Mycology field wrapper around the kernel's neutral reference primitive.
 ///
-/// Mycology stores this value but does not resolve it or depend on the
-/// Laboratory material catalogue. Resolution belongs to application services.
+/// The wrapper gives the field a domain meaning while the kernel remains
+/// unaware of Laboratory material semantics or lookup behavior.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct MaterialReference {
-    value: String,
-    contract_version: u16,
-}
+pub struct MaterialReference(VersionedReference);
 
 impl MaterialReference {
-    pub const CURRENT_VERSION: u16 = 1;
+    pub const CURRENT_VERSION: u16 = VersionedReference::CURRENT_VERSION;
 
     pub fn new(value: impl Into<String>) -> Result<Self, MaterialReferenceError> {
         Self::from_versioned(value, Self::CURRENT_VERSION)
@@ -79,25 +77,20 @@ impl MaterialReference {
         value: impl Into<String>,
         contract_version: u16,
     ) -> Result<Self, MaterialReferenceError> {
-        let value = value.into();
-        if value.trim().is_empty() {
-            return Err(MaterialReferenceError::InvalidIdentifier);
-        }
-        if contract_version == 0 {
-            return Err(MaterialReferenceError::InvalidVersion);
-        }
-        Ok(Self {
-            value,
-            contract_version,
-        })
+        VersionedReference::from_versioned(value, contract_version)
+            .map(Self)
+            .map_err(|error| match error {
+                VersionedReferenceError::InvalidIdentifier => MaterialReferenceError::InvalidIdentifier,
+                VersionedReferenceError::InvalidVersion => MaterialReferenceError::InvalidVersion,
+            })
     }
 
     pub fn as_str(&self) -> &str {
-        &self.value
+        self.0.as_str()
     }
 
     pub fn contract_version(&self) -> u16 {
-        self.contract_version
+        self.0.contract_version()
     }
 }
 
