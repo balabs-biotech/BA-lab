@@ -9,8 +9,9 @@
 - `cultureops-kernel` : créé, identifiants neutres et contexte de requête.
 - `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `CultureRecord`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et leurs erreurs dédiées. `MaterialReference` est un contrat opaque versionné et est maintenant utilisé par `CultureRecord.material_id` dans core. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage` et ré-exporte les types d'identité.
 - `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
+- `cultureops-laboratory` : créé ; possède désormais `MeasurementSubject` et son contrat de référence opaque versionnée. L'extraction des mesures et des opérations physiques depuis `cultureops-core` reste à faire.
 - `cultureops-core` : reste transitoire et contient encore la façade de compatibilité `CultureRegister`, les modules applicatifs et la majorité des autres modèles. Cette façade conserve le contrôle historique du catalogue des matériaux puis délègue les invariants biologiques à `MycologyCultureRegister`. `CultureRecord`, `MycologyCultureRegister`, `EventId`, `CultureEvent`, `CultureEventKind`, `MycologyEventLog`, `SampleId`, `SampleRecord` et `MycologySampleRegister` sont ré-exportés depuis Mycologie. `cultureops-core::EventLog` est une façade de compatibilité qui délègue la validation et le tri chronologique au journal Mycologie. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
-- `cultureops-laboratory` et `cultureops-application` : pas encore créés.
+- `cultureops-application` : pas encore créé.
 
 ## 1. Propriétaires métier
 
@@ -81,7 +82,7 @@ Aucune dépendance directe Mycologie ↔ Green Tech n'est autorisée. Un cas d'u
 5. `cultureops-application` : orchestration, projections et contrats inter-domaines.
 6. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
 
-État effectif au 5 décembre 2026 : `cultureops-kernel` et `cultureops-green-tech` sont désormais des membres du workspace. `cultureops-kernel` possède les identifiants et le contexte d'application neutres ; `cultureops-green-tech` possède son modèle et ses contrats environnementaux. `cultureops-core` dépend de ces deux crates et sert encore de façade transitoire. Les crates Mycologie, Laboratoire et Application ne sont pas encore créés.
+État effectif au 5 décembre 2026 : `cultureops-kernel` et `cultureops-green-tech` sont désormais des membres du workspace. `cultureops-kernel` possède les identifiants et le contexte d'application neutres ; `cultureops-green-tech` possède son modèle et ses contrats environnementaux. `cultureops-core` dépend de ces deux crates et sert encore de façade transitoire. Les crates Mycologie et Laboratoire sont créés ; Application ne l'est pas encore.
 
 Graphe de dépendances visé :
 
@@ -112,7 +113,7 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 ## 6. État observé
 
-État après extractions initiales : le workspace contient `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-core` et `cultureops-storage-sqlite`. Le modèle environnemental et le catalogue biologique espèces/souches ont chacun un crate propriétaire. Le port de lecture transactionnel environnemental reste dans `cultureops-core` comme frontière applicative. `CultureRecord` et `CultureRegister` restent encore dans `cultureops-core` ; leur extraction Mycologie n'est pas achevée. La façade `BiologicalCatalog` dans core maintient la compatibilité historique et délègue les règles au crate Mycologie.
+État après extractions initiales : le workspace contient `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-core` et `cultureops-storage-sqlite`. Le modèle environnemental, le catalogue biologique espèces/souches et le contrat de sujet des mesures ont chacun un crate propriétaire. Le port de lecture transactionnel environnemental reste dans `cultureops-core` comme frontière applicative. `CultureRecord` et `CultureRegister` restent encore dans `cultureops-core` ; leur extraction Mycologie n'est pas achevée. La façade `BiologicalCatalog` dans core maintient la compatibilité historique et délègue les règles au crate Mycologie.
 
 
 **Inventaire des fonctionnalités historiques Green Tech :** voir [`green-tech-legacy-inventory.md`](green-tech-legacy-inventory.md) pour les écrans, tables, fonctions Edge et un défaut d'intégration catalogue Sentinel-2 à traiter.
@@ -120,7 +121,7 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 **Préparation de l'extraction Mycologie :** voir [`mycology-extraction-plan.md`](mycology-extraction-plan.md) pour le couplage `CultureRegister` ↔ `Material`, la surface de tests recensée et la migration par étapes sans modification de schéma.
 
 
-**Extraction complémentaire — observations qualitatives :** `cultureops-mycology` possède maintenant les identifiants, cibles, catégories, enregistrements et validations des observations biologiques descriptives. `cultureops-core` ne conserve qu'une façade de compatibilité. Les mesures numériques et leurs unités restent hors de Mycologie et devront être prises en charge par Laboratoire.
+**Extraction complémentaire — observations qualitatives :** `cultureops-mycology` possède maintenant les identifiants, cibles, catégories, enregistrements et validations des observations biologiques descriptives. `cultureops-core` ne conserve qu'une façade de compatibilité. Les mesures numériques et leurs unités restent hors de Mycologie et relèvent de Laboratoire. Le crate Laboratoire possède désormais `MeasurementSubject` (`Culture` ou `Sample`) qui encapsule un `VersionedReference` du Kernel ; il ne dépend donc pas des identifiants Mycology. La validation de l'existence d'une culture ou d'un échantillon doit être faite par un contrat inter-domaines orchestré par Application.
 
 
 **Contrat de référence inter-domaines :** `cultureops-kernel` fournit `VersionedReference` (valeur opaque + version positive), sans résolution ni sémantique métier. Les contrats Mycology/Laboratoire/Green Tech donnent le sens à ces références dans leurs propres champs ; l'orchestration applicative en assure la résolution et l'autorisation.
