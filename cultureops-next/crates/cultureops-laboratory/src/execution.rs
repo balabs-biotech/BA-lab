@@ -79,10 +79,16 @@ impl ProtocolStepOutcome {
         if step_number == 0 {
             return Err(ProtocolExecutionError::InvalidStepNumber);
         }
-        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if actor_id
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err(ProtocolExecutionError::InvalidActor);
         }
-        if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if note
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err(ProtocolExecutionError::InvalidNote);
         }
         Ok(Self {
@@ -97,14 +103,30 @@ impl ProtocolStepOutcome {
         })
     }
 
-    pub fn id(&self) -> &ProtocolStepExecutionId { &self.id }
-    pub fn experiment_id(&self) -> &ExperimentId { &self.experiment_id }
-    pub fn unit_id(&self) -> &ExperimentalUnitId { &self.unit_id }
-    pub fn step_number(&self) -> u32 { self.step_number }
-    pub fn status(&self) -> ProtocolStepStatus { self.status }
-    pub fn recorded_at(&self) -> i64 { self.recorded_at }
-    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
-    pub fn note(&self) -> Option<&str> { self.note.as_deref() }
+    pub fn id(&self) -> &ProtocolStepExecutionId {
+        &self.id
+    }
+    pub fn experiment_id(&self) -> &ExperimentId {
+        &self.experiment_id
+    }
+    pub fn unit_id(&self) -> &ExperimentalUnitId {
+        &self.unit_id
+    }
+    pub fn step_number(&self) -> u32 {
+        self.step_number
+    }
+    pub fn status(&self) -> ProtocolStepStatus {
+        self.status
+    }
+    pub fn recorded_at(&self) -> i64 {
+        self.recorded_at
+    }
+    pub fn actor_id(&self) -> Option<&str> {
+        self.actor_id.as_deref()
+    }
+    pub fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
 }
 
 /// Validates outcomes against each experiment's exact immutable protocol revision.
@@ -128,13 +150,21 @@ impl ProtocolExecutionRegister {
             let experiment = experiments
                 .experiment(&outcome.experiment_id)
                 .map_err(|_| ProtocolExecutionError::ExperimentNotFound)?;
-            if !experiment.units().iter().any(|unit| unit.id() == &outcome.unit_id) {
+            if !experiment
+                .units()
+                .iter()
+                .any(|unit| unit.id() == &outcome.unit_id)
+            {
                 return Err(ProtocolExecutionError::UnitNotFound);
             }
             let protocol = protocols
                 .version(experiment.protocol_id(), experiment.protocol_version())
                 .map_err(|_| ProtocolExecutionError::StepNotFound)?;
-            if !protocol.steps().iter().any(|step| step.number() == outcome.step_number) {
+            if !protocol
+                .steps()
+                .iter()
+                .any(|step| step.number() == outcome.step_number)
+            {
                 return Err(ProtocolExecutionError::StepNotFound);
             }
             if !unit_steps.insert((
@@ -148,14 +178,18 @@ impl ProtocolExecutionRegister {
         Ok(Self { outcomes })
     }
 
-    pub fn outcomes(&self) -> &[ProtocolStepOutcome] { &self.outcomes }
+    pub fn outcomes(&self) -> &[ProtocolStepOutcome] {
+        &self.outcomes
+    }
 
     pub fn for_unit(
         &self,
         experiment_id: &ExperimentId,
         unit_id: &ExperimentalUnitId,
     ) -> Vec<&ProtocolStepOutcome> {
-        let mut result: Vec<_> = self.outcomes.iter()
+        let mut result: Vec<_> = self
+            .outcomes
+            .iter()
             .filter(|item| &item.experiment_id == experiment_id && &item.unit_id == unit_id)
             .collect();
         result.sort_by_key(|item| item.step_number);
@@ -163,14 +197,16 @@ impl ProtocolExecutionRegister {
     }
 }
 
-
 #[cfg(test)]
 mod tests {
+    use super::{
+        ProtocolExecutionError, ProtocolExecutionRegister, ProtocolStepExecutionId,
+        ProtocolStepOutcome, ProtocolStepStatus,
+    };
     use crate::{
         ExperimentId, ExperimentRecord, ExperimentRegister, ExperimentalUnit, ExperimentalUnitId,
         MeasurementSubject, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep,
     };
-    use super::{ProtocolExecutionError, ProtocolExecutionRegister, ProtocolStepExecutionId, ProtocolStepOutcome, ProtocolStepStatus};
 
     fn protocols() -> ProtocolRegister {
         ProtocolRegister::new(vec![ProtocolDefinition::new(
@@ -181,7 +217,9 @@ mod tests {
                 ProtocolStep::new(1, "Prepare", "Prepare workspace"),
                 ProtocolStep::new(2, "Inoculate", "Inoculate sample"),
             ],
-        ).unwrap()]).unwrap()
+        )
+        .unwrap()])
+        .unwrap()
     }
 
     fn experiments() -> ExperimentRegister {
@@ -198,7 +236,8 @@ mod tests {
             10,
             None,
             vec![unit],
-        ).unwrap();
+        )
+        .unwrap();
         ExperimentRegister::new(vec![experiment], &protocols()).unwrap()
     }
 
@@ -212,19 +251,24 @@ mod tests {
             100,
             Some("operator-1".into()),
             None,
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
     fn execution_validates_exact_experiment_unit_and_pinned_protocol_step() {
-        let register = ProtocolExecutionRegister::new(
-            vec![outcome("run-1", 1)], &experiments(), &protocols()
-        ).unwrap();
+        let register =
+            ProtocolExecutionRegister::new(vec![outcome("run-1", 1)], &experiments(), &protocols())
+                .unwrap();
         assert_eq!(register.outcomes().len(), 1);
-        assert_eq!(register.for_unit(
-            &ExperimentId::parse("experiment-1").unwrap(),
-            &ExperimentalUnitId::parse("unit-1").unwrap()
-        )[0].step_number(), 1);
+        assert_eq!(
+            register.for_unit(
+                &ExperimentId::parse("experiment-1").unwrap(),
+                &ExperimentalUnitId::parse("unit-1").unwrap()
+            )[0]
+            .step_number(),
+            1
+        );
     }
 
     #[test]
@@ -234,7 +278,11 @@ mod tests {
                 ProtocolStepExecutionId::parse("run-1").unwrap(),
                 ExperimentId::parse("experiment-1").unwrap(),
                 ExperimentalUnitId::parse("unit-1").unwrap(),
-                0, ProtocolStepStatus::Completed, 100, None, None
+                0,
+                ProtocolStepStatus::Completed,
+                100,
+                None,
+                None
             ),
             Err(ProtocolExecutionError::InvalidStepNumber)
         );
@@ -247,11 +295,19 @@ mod tests {
     #[test]
     fn execution_rejects_duplicate_outcome_ids_and_duplicate_unit_step_pairs() {
         assert_eq!(
-            ProtocolExecutionRegister::new(vec![outcome("run-1", 1), outcome("run-1", 2)], &experiments(), &protocols()),
+            ProtocolExecutionRegister::new(
+                vec![outcome("run-1", 1), outcome("run-1", 2)],
+                &experiments(),
+                &protocols()
+            ),
             Err(ProtocolExecutionError::DuplicateOutcomeId)
         );
         assert_eq!(
-            ProtocolExecutionRegister::new(vec![outcome("run-1", 1), outcome("run-2", 1)], &experiments(), &protocols()),
+            ProtocolExecutionRegister::new(
+                vec![outcome("run-1", 1), outcome("run-2", 1)],
+                &experiments(),
+                &protocols()
+            ),
             Err(ProtocolExecutionError::DuplicateUnitStepOutcome)
         );
     }
@@ -262,7 +318,11 @@ mod tests {
             ProtocolStepExecutionId::parse("run-1").unwrap(),
             ExperimentId::parse("missing").unwrap(),
             ExperimentalUnitId::parse("unit-1").unwrap(),
-            1, ProtocolStepStatus::Completed, 100, None, None
+            1,
+            ProtocolStepStatus::Completed,
+            100,
+            None,
+            None,
         ).unwrap();
         assert_eq!(
             ProtocolExecutionRegister::new(vec![unknown_experiment], &experiments(), &protocols()),
@@ -282,19 +342,39 @@ mod tests {
 
     #[test]
     fn execution_rejects_blank_actor_and_note() {
-        let base = || (
-            ProtocolStepExecutionId::parse("run-1").unwrap(),
-            ExperimentId::parse("experiment-1").unwrap(),
-            ExperimentalUnitId::parse("unit-1").unwrap()
-        );
+        let base = || {
+            (
+                ProtocolStepExecutionId::parse("run-1").unwrap(),
+                ExperimentId::parse("experiment-1").unwrap(),
+                ExperimentalUnitId::parse("unit-1").unwrap(),
+            )
+        };
         let (id, experiment, unit) = base();
         assert_eq!(
-            ProtocolStepOutcome::new(id, experiment, unit, 1, ProtocolStepStatus::Completed, 100, Some(" ".into()), None),
+            ProtocolStepOutcome::new(
+                id,
+                experiment,
+                unit,
+                1,
+                ProtocolStepStatus::Completed,
+                100,
+                Some(" ".into()),
+                None
+            ),
             Err(ProtocolExecutionError::InvalidActor)
         );
         let (id, experiment, unit) = base();
         assert_eq!(
-            ProtocolStepOutcome::new(id, experiment, unit, 1, ProtocolStepStatus::Completed, 100, None, Some(" ".into())),
+            ProtocolStepOutcome::new(
+                id,
+                experiment,
+                unit,
+                1,
+                ProtocolStepStatus::Completed,
+                100,
+                None,
+                Some(" ".into())
+            ),
             Err(ProtocolExecutionError::InvalidNote)
         );
     }
