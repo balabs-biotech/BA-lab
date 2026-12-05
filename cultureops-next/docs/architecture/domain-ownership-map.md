@@ -7,9 +7,9 @@
 ## État physique des crates
 
 - `cultureops-kernel` : créé, identifiants neutres et contexte de requête.
-- `cultureops-mycology` : créé ; contient actuellement `SpeciesId`, `StrainId`, `Species` et `Strain`. `cultureops-core` conserve une façade de ré-export.
+- `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `Species`, `Strain`, `BiologicalCatalog` et ses erreurs de validation dédiées. `cultureops-core` conserve une façade de compatibilité pour `BiologicalCatalog` et ré-exporte les types d'identité.
 - `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
-- `cultureops-core` : reste transitoire et contient encore `BiologicalCatalog`, `CultureRegister`, `Lineage`, les modules applicatifs et la majorité des autres modèles.
+- `cultureops-core` : reste transitoire et contient encore `CultureId`, `CultureRecord`, `CultureRegister`, `Culture`, `Lineage`, les modules applicatifs et la majorité des autres modèles. `BiologicalCatalog` n'y subsiste que comme façade de compatibilité déléguant au crate Mycologie.
 - `cultureops-laboratory` et `cultureops-application` : pas encore créés.
 
 ## 1. Propriétaires métier
@@ -112,7 +112,7 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 ## 6. État observé
 
-État après extraction initiale : le workspace contient désormais `cultureops-green-tech`, `cultureops-core` et `cultureops-storage-sqlite`. Le modèle environnemental, le contrat de requête, sa validation de période et le port fournisseur sont dans `cultureops-green-tech`. Le port de lecture transactionnel reste dans `cultureops-core` comme frontière applicative. Mycologie, Laboratoire et leurs modèles restent encore dans `cultureops-core` : leur extraction physique n'est pas achevée. La ré-exportation temporaire des types Green Tech par `cultureops-core` maintient la compatibilité, mais doit être supprimée après migration des consommateurs.
+État après extractions initiales : le workspace contient `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-core` et `cultureops-storage-sqlite`. Le modèle environnemental et le catalogue biologique espèces/souches ont chacun un crate propriétaire. Le port de lecture transactionnel environnemental reste dans `cultureops-core` comme frontière applicative. `CultureRegister`, `CultureRecord`, `CultureId` et `Lineage` restent encore dans `cultureops-core` ; leur extraction Mycologie n'est pas achevée. La façade `BiologicalCatalog` dans core maintient la compatibilité historique et délègue les règles au crate Mycologie.
 
 
 **Inventaire des fonctionnalités historiques Green Tech :** voir [`green-tech-legacy-inventory.md`](green-tech-legacy-inventory.md) pour les écrans, tables, fonctions Edge et un défaut d'intégration catalogue Sentinel-2 à traiter.
