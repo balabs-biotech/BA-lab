@@ -100,3 +100,6 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 ## 6. État observé
 
 Au moment de cet inventaire, le workspace ne contient que `cultureops-core` et `cultureops-storage-sqlite`. Les modules `environmental_context` et `environmental_ports` sont encore dans `cultureops-core`, tout comme les modèles de production, stock et biologie. La séparation décrite ici est donc la cible d'architecture et le plan de migration, pas une séparation déjà exécutée.
+
+
+**Inventaire des fonctionnalités historiques Green Tech :** voir [`green-tech-legacy-inventory.md`](green-tech-legacy-inventory.md) pour les écrans, tables, fonctions Edge et un défaut d'intégration catalogue Sentinel-2 à traiter.
