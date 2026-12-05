@@ -120,3 +120,38 @@ mod tests {
     }
 }
 
+
+
+#[cfg(test)]
+mod versioned_reference_tests {
+    use super::*;
+
+    #[test]
+    fn versioned_reference_preserves_opaque_value_and_version() {
+        let reference = VersionedReference::from_versioned("bio|culture:17", 3).unwrap();
+        assert_eq!(reference.as_str(), "bio|culture:17");
+        assert_eq!(reference.contract_version(), 3);
+    }
+
+    #[test]
+    fn versioned_reference_rejects_blank_values() {
+        assert_eq!(
+            VersionedReference::from_versioned("  ", 1),
+            Err(VersionedReferenceError::InvalidIdentifier)
+        );
+    }
+
+    #[test]
+    fn versioned_reference_rejects_zero_contract_version() {
+        assert_eq!(
+            VersionedReference::from_versioned("culture-17", 0),
+            Err(VersionedReferenceError::InvalidVersion)
+        );
+    }
+
+    #[test]
+    fn versioned_reference_defaults_to_current_contract_version() {
+        let reference = VersionedReference::new("culture-17").unwrap();
+        assert_eq!(reference.contract_version(), VersionedReference::CURRENT_VERSION);
+    }
+}
