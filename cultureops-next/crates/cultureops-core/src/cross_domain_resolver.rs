@@ -3,12 +3,7 @@
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        BiologicalCatalog, CultureEvent, CultureEventKind, CultureRecord, CultureRegister,
-        EventLog, ExperimentRegister, Material, MaterialCategory, MaterialId, MeasurementRegister,
-        ObservationRegister, ProtocolExecutionRegister, ProtocolRegister, SampleRegister,
-        Species, SpeciesId, Strain, StrainId,
-    };
+    use crate::*;
     use cultureops_application::{
         ApplicationReference, ApplicationReferenceKind, CrossDomainReferenceResolver,
         ResolvedApplicationReference,
@@ -59,7 +54,7 @@ mod tests {
             vec![CultureEvent::new(
                 EventId::parse("EV-1").unwrap(),
                 CultureId::parse("CUL-1").unwrap(),
-                CultureEventKind::Other,
+                CultureEventKind::NoteRecorded,
                 1,
                 None,
             )
@@ -70,10 +65,8 @@ mod tests {
         let observations = ObservationRegister::new(vec![], &cultures, &samples).unwrap();
         let measurements = MeasurementRegister::new(vec![], &cultures, &samples).unwrap();
         let protocols = ProtocolRegister::new(vec![]).unwrap();
-        let experiments =
-            ExperimentRegister::new(vec![], &protocols, &cultures, &samples).unwrap();
-        let outcomes =
-            ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
+        let experiments = ExperimentRegister::new(vec![], &protocols, &cultures, &samples).unwrap();
+        let outcomes = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
         (
             cultures,
             samples,
@@ -87,15 +80,8 @@ mod tests {
 
     #[test]
     fn core_resolver_preserves_opaque_culture_identifier_and_contract_version() {
-        let (
-            cultures,
-            samples,
-            events,
-            observations,
-            measurements,
-            experiments,
-            outcomes,
-        ) = resolver_fixture();
+        let (cultures, samples, events, observations, measurements, experiments, outcomes) =
+            resolver_fixture();
         let resolver = CoreCrossDomainReferenceResolver::new(
             &cultures,
             &samples,
