@@ -33,13 +33,6 @@ type StoredSyncPayloadMetadataRow = (
     Option<String>,
     Option<Vec<u8>>,
 );
-type LegacySyncPayloadMetadataRow = (
-    Option<String>,
-    Option<i64>,
-    Option<String>,
-    Option<String>,
-    Option<String>,
-);
 
 fn digest_to_hex(digest: &SyncPayloadDigest) -> String {
     let mut encoded = String::with_capacity(64);
@@ -1726,7 +1719,7 @@ fn ensure_sync_scope(
 #[cfg(test)]
 mod tests {
     use super::{
-        LegacySyncPayloadMetadataRow, SqliteLocalStore, SqliteStorageError, SqliteTransaction,
+        SqliteLocalStore, SqliteStorageError, SqliteTransaction,
         StoredSyncOutboxRow,
     };
     use cultureops_core::{
@@ -1741,6 +1734,14 @@ mod tests {
     use rusqlite::params;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
+
+    type LegacySyncPayloadMetadataRow = (
+        Option<String>,
+        Option<i64>,
+        Option<String>,
+        Option<String>,
+        Option<String>,
+    );
 
     static NEXT_DB: AtomicU64 = AtomicU64::new(0);
 
