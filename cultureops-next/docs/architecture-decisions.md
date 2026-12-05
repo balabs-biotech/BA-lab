@@ -228,3 +228,21 @@ La structure actuelle du crate `cultureops-core` est une étape de transition, p
 ### Première extraction effective — Green Tech
 
 Le crate `cultureops-green-tech` a été ajouté au workspace. Le modèle d'observation environnementale, les identifiants de site/observation, le contrat de requête avec validation de période, le port fournisseur et leurs tests résident dans ce crate, qui ne dépend pas de `cultureops-core`. Le crate transitoire `cultureops-core` dépend encore de Green Tech et ré-exporte ses types pour compatibilité. Le port de lecture transactionnel reste dans `cultureops-core` jusqu'à l'extraction de la couche application. Cette passerelle est provisoire et ne constitue pas le graphe de dépendances final.
+
+
+## ADR-009 — Kernel neutre distinct des domaines métier
+
+**Décision**
+
+Les identifiants utilisateur/organisation/requête et le contexte vérifié d'une requête résident dans `cultureops-kernel`. Ce crate ne dépend d'aucun domaine métier, de la couche applicative, du stockage, du réseau ou d'un SDK fournisseur. Les enveloppes de commandes, handlers, transactions, ports d'application et orchestration restent dans la couche applicative, pas dans le kernel.
+
+**État de migration**
+
+`cultureops-kernel` est créé et ajouté au workspace. `cultureops-core` dépend du kernel et ré-exporte les types de contexte à travers son module de compatibilité `application_context`. Les tests de construction et de validation du contexte ont été déplacés avec les types ; les tests d'enveloppes de commandes restent dans `cultureops-core`. Le contrôle de dépendances CI vérifie maintenant les frontières du kernel et de Green Tech.
+
+**Conséquences**
+
+- Le kernel ne contient ni autorisation métier ni règles d'accès ; `ApplicationContext` identifie un scope, il ne confère aucun droit.
+- Les ports transactionnels et `ApplicationUnitOfWork` seront déplacés dans `cultureops-application` lors de son extraction.
+- Les domaines Mycologie, Laboratoire et Green Tech ne dépendent pas du crate applicatif.
+- La façade `cultureops-core` est transitoire et sera retirée une fois les consommateurs migrés et les tests de frontières actifs.
