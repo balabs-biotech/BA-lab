@@ -27,3 +27,23 @@ Le payload `bal-measurement-bin-v1` demeure dans Core et inchangé. Son format b
 5. Après chaque extraction, vérifier les tests, le format de synchronisation et les frontières de dépendances.
 
 Aucune migration de schéma Supabase, modification de données, auth ou RLS n'est incluse.
+## Audit complémentaire des dépendances encore présentes dans Core
+
+L'examen du code actuel montre que l'extraction des mesures est déjà plus avancée que la seule création du contrat `MeasurementSubject` :
+
+- `MeasurementRecord` dans Core est une façade qui délègue la validation numérique à Laboratoire.
+- `MeasurementRegister` dans Core délègue l'unicité et le tri chronologique à Laboratoire, mais vérifie encore les cibles à travers les registres Mycology.
+- `MeasurementEventLinkRegister` et la fonction `target_matches_culture` réalisent une résolution croisée mesure ↔ événement biologique ↔ échantillon dans Core. Cette logique ne doit pas être déplacée telle quelle dans Laboratoire : elle orchestre au moins deux contextes et relève de la couche Application.
+- `ExperimentalUnit` et `ExperimentRecord` sont encore définis dans Core et utilisent directement `ObservationTarget` de Mycology. Ils ne sont donc pas encore isolés du modèle biologique.
+- `ProtocolStep`, `ProtocolDefinition` et `ProtocolRegister` sont également encore dans Core. Leur modèle de procédure est candidat à une extraction Laboratoire, mais doit être séparé de l'orchestration des expériences et de leurs cibles biologiques.
+
+## Ordre d'extraction corrigé
+
+1. Créer `cultureops-application` avant de déplacer les validations qui traversent Mycology et Laboratoire.
+2. Définir un port applicatif de résolution des références biologiques. Il accepte les références opaques typées par le contrat, et retourne une réponse de résolution sans exposer les structures internes Mycology au crate Laboratoire.
+3. Déplacer vers Application la validation des mesures liées à des événements biologiques et la correspondance d'une unité expérimentale avec une culture ou un échantillon.
+4. Extraire ensuite dans Laboratoire les procédures, protocoles et règles purement expérimentales qui ne nécessitent pas de connaître le modèle Mycology.
+5. Remplacer progressivement les `ObservationTarget` importés de Mycology par des références de sujet possédées par Laboratoire, tout en conservant des façades Core temporaires.
+6. Garder le payload `bal-measurement-bin-v1` strictement inchangé. Toute modification des champs, tags, ordre, encodage ou digest exige un nouveau schéma versionné et des tests de compatibilité dédiés.
+
+Cette séquence évite de créer une dépendance directe Laboratoire → Mycology sous couvert d'une extraction partielle. Elle évite également de faire de Core le propriétaire permanent des règles d'intégration.
