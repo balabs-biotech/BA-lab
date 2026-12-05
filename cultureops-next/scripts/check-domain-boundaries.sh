@@ -29,6 +29,12 @@ check_domain_crate "crates/cultureops-kernel" \
   'cultureops-core|cultureops-application|cultureops-mycology|cultureops-laboratory|cultureops-green-tech|cultureops-storage|cultureops-backend|reqwest|sqlx|tokio|supabase' \
   'cultureops_core|cultureops_application|cultureops_mycology|cultureops_laboratory|cultureops_green_tech|cultureops_storage|cultureops_backend|reqwest|sqlx|tokio|supabase|wasm_bindgen|web_sys'
 
+# The application layer may depend on neutral kernel contracts, but never on domain
+# crates or infrastructure. Concrete resolution adapters are composed outside domains.
+check_domain_crate "crates/cultureops-application" \
+  'cultureops-core|cultureops-mycology|cultureops-laboratory|cultureops-green-tech|cultureops-storage|cultureops-backend|reqwest|sqlx|tokio|supabase' \
+  'cultureops_core|cultureops_mycology|cultureops_laboratory|cultureops_green_tech|cultureops_storage|cultureops_backend|reqwest|sqlx|tokio|supabase|wasm_bindgen|web_sys'
+
 # Bounded contexts cannot depend on the application, adapters, or each other.
 check_domain_crate "crates/cultureops-mycology" \
   'cultureops-core|cultureops-application|cultureops-laboratory|cultureops-green-tech|cultureops-storage|cultureops-backend|reqwest|sqlx|tokio|supabase' \
@@ -44,4 +50,4 @@ check_domain_crate "crates/cultureops-laboratory" \
   'cultureops-core|cultureops-application|cultureops-mycology|cultureops-green-tech|cultureops-storage|cultureops-backend|reqwest|sqlx|tokio|supabase' \
   'cultureops_core|cultureops_application|cultureops_mycology|cultureops_green_tech|cultureops_storage|cultureops_backend|reqwest|sqlx|tokio|supabase|wasm_bindgen|web_sys'
 
-echo "Kernel, Mycology, Laboratory and Green Tech dependency boundaries are intact."
+echo "Kernel, Application, Mycology, Laboratory and Green Tech dependency boundaries are intact."
