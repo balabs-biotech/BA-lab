@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub use cultureops_mycology::{Species, SpeciesId, Strain, StrainId};
+pub use cultureops_mycology::{Culture, CultureId, MycologyIdError, Species, SpeciesId, Strain, StrainId};
 
 mod application_context;
 pub use application_context::*;
@@ -46,31 +46,6 @@ pub use sync_capabilities::*;
 
 mod security;
 pub use security::*;
-
-/// Stable identifier for a biological culture inside the domain model.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct CultureId(String);
-
-impl CultureId {
-    /// Creates an identifier, rejecting empty or whitespace-only values.
-    pub fn parse(value: impl Into<String>) -> Result<Self, DomainError> {
-        let value = value.into();
-        if value.trim().is_empty() {
-            return Err(DomainError::InvalidIdentifier);
-        }
-        Ok(Self(value))
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for CultureId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
 
 macro_rules! string_id {
     ($name:ident) => {
@@ -1724,14 +1699,6 @@ impl BiologicalCatalog {
     }
 }
 
-/// Minimum biological identity required to validate a lineage.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Culture {
-    pub id: CultureId,
-    pub parent_id: Option<CultureId>,
-    pub generation: Option<u32>,
-}
-
 /// A received inventory lot for one catalogue material.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MaterialLot {
@@ -3167,6 +3134,4456 @@ impl Lineage {
             cultures,
             positions,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn culture(id: &str, parent_id: Option<&str>) -> Culture {
+        Culture {
+            id: CultureId::parse(id).unwrap(),
+            parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
+            generation: None,
+        }
+    }
+
+    #[test]
+    fn rejects_blank_culture_identifiers() {
+        assert_eq!(CultureId::parse("   "), Err(MycologyIdError::InvalidCultureId));
+    }
+
+    #[test]
+    fn rejects_duplicate_culture_identifiers() {
+        let result = Lineage::try_from([culture("C-001", None), culture("C-001", None)]);
+        assert_eq!(result, Err(DomainError::DuplicateCultureId));
+    }
+
+    #[test]
+    fn rejects_a_parent_that_is_not_in_the_lineage() {
+        let result = Lineage::try_from([culture("C-002", Some("C-001"))]);
+        assert_eq!(
+            result,
+            Err(DomainError::MissingParent {
+                child: CultureId::parse("C-002").unwrap(),
+                parent: CultureId::parse("C-001").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_a_culture_as_its_own_parent() {
+        let result = Lineage::try_from([culture("C-001", Some("C-001"))]);
+        assert_eq!(result, Err(DomainError::SelfParent));
+    }
+
+    #[test]
+    fn rejects_cycles_even_when_every_parent_exists() {
+        let result = Lineage::try_from([
+            culture("C-001", Some("C-003")),
+            culture("C-002", Some("C-001")),
+            culture("C-003", Some("C-002")),
+        ]);
+        assert_eq!(result, Err(DomainError::LineageCycle));
+    }
+
+    #[test]
+    fn resolves_ancestors_from_parent_to_root() {
+        let lineage = Lineage::try_from([
+            culture("C-001", None),
+            culture("C-002", Some("C-001")),
+            culture("C-003", Some("C-002")),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            lineage
+                .ancestors_of(&CultureId::parse("C-003").unwrap())
+                .unwrap(),
+            vec![
+                CultureId::parse("C-002").unwrap(),
+                CultureId::parse("C-001").unwrap(),
+            ]
+        );
+    }
+
+    #[test]
+    fn resolves_descendants_in_stable_input_order() {
+        let lineage = Lineage::try_from([
+            culture("ROOT", None),
+            culture("SIBLING-B", Some("ROOT")),
+            culture("CHILD", Some("SIBLING-B")),
+            culture("SIBLING-A", Some("ROOT")),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            lineage
+                .descendants_of(&CultureId::parse("ROOT").unwrap())
+                .unwrap(),
+            vec![
+                CultureId::parse("SIBLING-B").unwrap(),
+                CultureId::parse("CHILD").unwrap(),
+                CultureId::parse("SIBLING-A").unwrap(),
+            ]
+        );
+    }
+
+    #[test]
+    fn leaf_cultures_have_no_descendants() {
+        let lineage =
+            Lineage::try_from([culture("ROOT", None), culture("LEAF", Some("ROOT"))]).unwrap();
+
+        assert!(lineage
+            .descendants_of(&CultureId::parse("LEAF").unwrap())
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
+    fn reports_unknown_culture_queries() {
+        let lineage = Lineage::try_from([culture("ROOT", None)]).unwrap();
+        assert_eq!(
+            lineage.ancestors_of(&CultureId::parse("MISSING").unwrap()),
+            Err(DomainError::CultureNotFound)
+        );
+    }
+
+    fn species(id: &str, scientific_name: &str) -> Species {
+        Species {
+            id: SpeciesId::parse(id).unwrap(),
+            scientific_name: scientific_name.to_owned(),
+        }
+    }
+
+    fn strain(id: &str, species_id: &str, designation: &str) -> Strain {
+        Strain {
+            id: StrainId::parse(id).unwrap(),
+            species_id: SpeciesId::parse(species_id).unwrap(),
+            designation: designation.to_owned(),
+        }
+    }
+
+    #[test]
+    fn biological_catalog_accepts_species_and_linked_strains() {
+        let catalog = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+        )
+        .unwrap();
+
+        assert_eq!(catalog.species().len(), 1);
+        assert_eq!(catalog.strains().len(), 1);
+        assert_eq!(
+            catalog
+                .strain(&StrainId::parse("STR-001").unwrap())
+                .unwrap()
+                .designation,
+            "BA-Tri-01"
+        );
+    }
+
+    #[test]
+    fn biological_catalog_rejects_duplicate_species_ids() {
+        let result = BiologicalCatalog::new(
+            vec![
+                species("SP-001", "Trichoderma harzianum"),
+                species("SP-001", "Trichoderma reesei"),
+            ],
+            vec![],
+        );
+
+        assert_eq!(result, Err(DomainError::DuplicateSpeciesId));
+    }
+
+    #[test]
+    fn biological_catalog_rejects_blank_scientific_names() {
+        let result = BiologicalCatalog::new(vec![species("SP-001", "  ")], vec![]);
+        assert_eq!(result, Err(DomainError::InvalidScientificName));
+    }
+
+    #[test]
+    fn biological_catalog_rejects_strains_with_unknown_species() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-999", "BA-Tri-01")],
+        );
+
+        assert_eq!(
+            result,
+            Err(DomainError::SpeciesNotFound {
+                strain: StrainId::parse("STR-001").unwrap(),
+                species: SpeciesId::parse("SP-999").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn biological_catalog_rejects_duplicate_strain_ids() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![
+                strain("STR-001", "SP-001", "BA-Tri-01"),
+                strain("STR-001", "SP-001", "BA-Tri-02"),
+            ],
+        );
+
+        assert_eq!(result, Err(DomainError::DuplicateStrainId));
+    }
+
+    #[test]
+    fn biological_catalog_rejects_blank_strain_designations() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", " ")],
+        );
+
+        assert_eq!(result, Err(DomainError::InvalidStrainDesignation));
+    }
+
+    fn material(id: &str, name: &str, category: MaterialCategory) -> Material {
+        Material {
+            id: MaterialId::parse(id).unwrap(),
+            name: name.to_owned(),
+            category,
+        }
+    }
+
+    fn culture_record(
+        id: &str,
+        strain_id: &str,
+        material_id: &str,
+        parent_id: Option<&str>,
+        generation: u32,
+    ) -> CultureRecord {
+        CultureRecord {
+            id: CultureId::parse(id).unwrap(),
+            strain_id: StrainId::parse(strain_id).unwrap(),
+            material_id: MaterialId::parse(material_id).unwrap(),
+            parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
+            generation,
+        }
+    }
+
+    fn valid_catalog() -> BiologicalCatalog {
+        BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn culture_register_accepts_valid_generation_chain() {
+        let register = CultureRegister::new(
+            valid_catalog(),
+            vec![
+                material("MAT-001", "PDA", MaterialCategory::CultureMedium),
+                material("MAT-002", "Grain spawn", MaterialCategory::Spawn),
+            ],
+            vec![
+                culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+                culture_record("CUL-002", "STR-001", "MAT-002", Some("CUL-001"), 1),
+            ],
+        )
+        .unwrap();
+        assert_eq!(register.cultures().len(), 2);
+        assert_eq!(
+            register
+                .culture(&CultureId::parse("CUL-002").unwrap())
+                .unwrap()
+                .generation,
+            1
+        );
+    }
+
+    #[test]
+    fn culture_register_rejects_duplicate_material_ids() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![
+                material("MAT-001", "PDA", MaterialCategory::CultureMedium),
+                material("MAT-001", "Agar", MaterialCategory::CultureMedium),
+            ],
+            vec![],
+        );
+        assert_eq!(result, Err(DomainError::DuplicateMaterialId));
+    }
+
+    #[test]
+    fn culture_register_rejects_blank_material_names() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![material("MAT-001", " ", MaterialCategory::Other)],
+            vec![],
+        );
+        assert_eq!(result, Err(DomainError::InvalidMaterialName));
+    }
+
+    #[test]
+    fn culture_register_rejects_unknown_strain_references() {
+        let result = CultureRegister::new(
+            BiologicalCatalog::new(vec![], vec![]).unwrap(),
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![culture_record("CUL-001", "STR-X", "MAT-001", None, 0)],
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::StrainNotFoundForCulture {
+                culture: CultureId::parse("CUL-001").unwrap(),
+                strain: StrainId::parse("STR-X").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn culture_register_rejects_unknown_material_references() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![],
+            vec![culture_record("CUL-001", "STR-001", "MAT-X", None, 0)],
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::MaterialNotFoundForCulture {
+                culture: CultureId::parse("CUL-001").unwrap(),
+                material: MaterialId::parse("MAT-X").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn culture_register_requires_root_generation_zero() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![culture_record("CUL-001", "STR-001", "MAT-001", None, 2)],
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::InvalidRootGeneration {
+                culture: CultureId::parse("CUL-001").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn culture_register_requires_child_generation_to_follow_parent() {
+        let result = CultureRegister::new(
+            valid_catalog(),
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![
+                culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+                culture_record("CUL-002", "STR-001", "MAT-001", Some("CUL-001"), 3),
+            ],
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::InvalidChildGeneration {
+                child: CultureId::parse("CUL-002").unwrap(),
+                expected: 1,
+                actual: 3,
+            })
+        );
+    }
+
+    #[test]
+    fn culture_register_rejects_parent_from_another_strain() {
+        let catalog = BiologicalCatalog::new(
+            vec![
+                species("SP-001", "Trichoderma harzianum"),
+                species("SP-002", "Pleurotus ostreatus"),
+            ],
+            vec![
+                strain("STR-001", "SP-001", "BA-Tri-01"),
+                strain("STR-002", "SP-002", "BA-Pleu-01"),
+            ],
+        )
+        .unwrap();
+        let result = CultureRegister::new(
+            catalog,
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![
+                culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+                culture_record("CUL-002", "STR-002", "MAT-001", Some("CUL-001"), 1),
+            ],
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::ParentStrainMismatch {
+                child: CultureId::parse("CUL-002").unwrap(),
+                parent: CultureId::parse("CUL-001").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn event_log_accepts_events_for_known_cultures_and_orders_them_chronologically() {
+        let register = culture_register_for_events();
+        let log = EventLog::new(
+            vec![
+                culture_event(
+                    "EV-002",
+                    "CUL-001",
+                    CultureEventKind::Transferred,
+                    200,
+                    None,
+                ),
+                culture_event(
+                    "EV-001",
+                    "CUL-001",
+                    CultureEventKind::Created,
+                    100,
+                    Some("operator-1"),
+                ),
+            ],
+            &register,
+        )
+        .unwrap();
+        let timeline = log.for_culture(&CultureId::parse("CUL-001").unwrap());
+        assert_eq!(
+            timeline
+                .iter()
+                .map(|event| event.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["EV-001", "EV-002"]
+        );
+    }
+
+    #[test]
+    fn event_log_rejects_duplicate_event_identifiers() {
+        let register = culture_register_for_events();
+        let result = EventLog::new(
+            vec![
+                culture_event("EV-001", "CUL-001", CultureEventKind::Created, 100, None),
+                culture_event("EV-001", "CUL-001", CultureEventKind::Stored, 200, None),
+            ],
+            &register,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateEventId));
+    }
+
+    #[test]
+    fn event_log_rejects_events_for_unknown_cultures() {
+        let register = culture_register_for_events();
+        let result = EventLog::new(
+            vec![culture_event(
+                "EV-001",
+                "CUL-X",
+                CultureEventKind::Created,
+                100,
+                None,
+            )],
+            &register,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::EventCultureNotFound {
+                event: EventId::parse("EV-001").unwrap(),
+                culture: CultureId::parse("CUL-X").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn culture_event_constructor_rejects_blank_actor_identifiers() {
+        let result = CultureEvent::new(
+            EventId::parse("EV-001").unwrap(),
+            CultureId::parse("CUL-001").unwrap(),
+            CultureEventKind::Created,
+            100,
+            Some("  ".to_owned()),
+        );
+        assert_eq!(result, Err(DomainError::InvalidActorIdentifier));
+    }
+
+    #[test]
+    fn event_log_rejects_blank_actor_identifiers() {
+        let register = culture_register_for_events();
+        let result = EventLog::new(
+            vec![culture_event(
+                "EV-001",
+                "CUL-001",
+                CultureEventKind::Created,
+                100,
+                Some("  "),
+            )],
+            &register,
+        );
+        assert_eq!(result, Err(DomainError::InvalidActorIdentifier));
+    }
+
+    #[test]
+    fn event_log_keeps_equal_timestamps_in_stable_input_order() {
+        let register = culture_register_for_events();
+        let log = EventLog::new(
+            vec![
+                culture_event(
+                    "EV-002",
+                    "CUL-001",
+                    CultureEventKind::Transferred,
+                    100,
+                    None,
+                ),
+                culture_event("EV-001", "CUL-001", CultureEventKind::Created, 100, None),
+            ],
+            &register,
+        )
+        .unwrap();
+        let timeline = log.for_culture(&CultureId::parse("CUL-001").unwrap());
+        assert_eq!(
+            timeline
+                .iter()
+                .map(|event| event.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["EV-002", "EV-001"]
+        );
+    }
+
+    fn culture_register_for_events() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![species("SP-001", "Trichoderma harzianum")],
+            vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+        )
+        .unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+            vec![culture_record("CUL-001", "STR-001", "MAT-001", None, 0)],
+        )
+        .unwrap()
+    }
+
+    fn culture_event(
+        id: &str,
+        culture_id: &str,
+        kind: CultureEventKind,
+        occurred_at: i64,
+        actor_id: Option<&str>,
+    ) -> CultureEvent {
+        CultureEvent {
+            id: EventId::parse(id).unwrap(),
+            culture_id: CultureId::parse(culture_id).unwrap(),
+            kind,
+            occurred_at,
+            actor_id: actor_id.map(str::to_owned),
+        }
+    }
+
+    fn sample(
+        id: &str,
+        culture_id: &str,
+        parent_id: Option<&str>,
+        collected_at: i64,
+    ) -> SampleRecord {
+        SampleRecord::new(
+            SampleId::parse(id).unwrap(),
+            CultureId::parse(culture_id).unwrap(),
+            parent_id.map(|value| SampleId::parse(value).unwrap()),
+            collected_at,
+        )
+    }
+
+    #[test]
+    fn sample_register_accepts_parent_and_child_samples_for_one_culture() {
+        let register = culture_register_for_events();
+        let samples = SampleRegister::new(
+            vec![
+                sample("S-001", "CUL-001", None, 100),
+                sample("S-002", "CUL-001", Some("S-001"), 200),
+            ],
+            &register,
+        )
+        .unwrap();
+        assert_eq!(
+            samples
+                .samples_for_culture(&CultureId::parse("CUL-001").unwrap())
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_duplicate_sample_ids() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(
+            vec![
+                sample("S-001", "CUL-001", None, 100),
+                sample("S-001", "CUL-001", None, 200),
+            ],
+            &register,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateSampleId));
+    }
+
+    #[test]
+    fn sample_register_rejects_samples_for_unknown_cultures() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(vec![sample("S-001", "CUL-X", None, 100)], &register);
+        assert_eq!(
+            result,
+            Err(DomainError::SampleCultureNotFound {
+                sample: SampleId::parse("S-001").unwrap(),
+                culture: CultureId::parse("CUL-X").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_missing_parent_samples() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(
+            vec![sample("S-002", "CUL-001", Some("S-X"), 200)],
+            &register,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::SampleParentNotFound {
+                sample: SampleId::parse("S-002").unwrap(),
+                parent: SampleId::parse("S-X").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_parent_samples_from_another_culture() {
+        let register = culture_register_with_two_cultures();
+        let result = SampleRegister::new(
+            vec![
+                sample("S-001", "CUL-001", None, 100),
+                sample("S-002", "CUL-002", Some("S-001"), 200),
+            ],
+            &register,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::SampleParentCultureMismatch {
+                sample: SampleId::parse("S-002").unwrap(),
+                parent: SampleId::parse("S-001").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_sample_lineage_cycles() {
+        let register = culture_register_for_events();
+        let result = SampleRegister::new(
+            vec![
+                sample("S-001", "CUL-001", Some("S-002"), 100),
+                sample("S-002", "CUL-001", Some("S-001"), 200),
+            ],
+            &register,
+        );
+        assert_eq!(result, Err(DomainError::SampleLineageCycle));
+    }
+
+    #[test]
+    fn samples_for_culture_are_ordered_by_collection_time_stably() {
+        let register = culture_register_for_events();
+        let samples = SampleRegister::new(
+            vec![
+                sample("S-002", "CUL-001", None, 200),
+                sample("S-001", "CUL-001", None, 100),
+                sample("S-003", "CUL-001", None, 100),
+            ],
+            &register,
+        )
+        .unwrap();
+        let timeline = samples.samples_for_culture(&CultureId::parse("CUL-001").unwrap());
+        assert_eq!(
+            timeline
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["S-001", "S-003", "S-002"]
+        );
+    }
+
+    #[test]
+    fn sample_register_reports_unknown_sample_lookups() {
+        let register = culture_register_for_events();
+        let samples = SampleRegister::new(vec![], &register).unwrap();
+        assert_eq!(
+            samples.sample(&SampleId::parse("S-X").unwrap()),
+            Err(DomainError::SampleNotFound(SampleId::parse("S-X").unwrap()))
+        );
+    }
+}
+
+/// Stable identifier for a physical sample or subsample.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct SampleId(String);
+
+impl SampleId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, DomainError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(DomainError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for SampleId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// Immutable provenance record for a sample taken from a culture.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SampleRecord {
+    id: SampleId,
+    culture_id: CultureId,
+    parent_sample_id: Option<SampleId>,
+    collected_at: i64,
+}
+
+impl SampleRecord {
+    pub fn new(
+        id: SampleId,
+        culture_id: CultureId,
+        parent_sample_id: Option<SampleId>,
+        collected_at: i64,
+    ) -> Self {
+        Self {
+            id,
+            culture_id,
+            parent_sample_id,
+            collected_at,
+        }
+    }
+
+    pub fn id(&self) -> &SampleId {
+        &self.id
+    }
+    pub fn culture_id(&self) -> &CultureId {
+        &self.culture_id
+    }
+    pub fn parent_sample_id(&self) -> Option<&SampleId> {
+        self.parent_sample_id.as_ref()
+    }
+    pub fn collected_at(&self) -> i64 {
+        self.collected_at
+    }
+}
+
+/// Validated sample register. Parent links preserve subsampling provenance.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SampleRegister {
+    samples: Vec<SampleRecord>,
+    positions: HashMap<SampleId, usize>,
+}
+
+impl SampleRegister {
+    pub fn new(
+        samples: Vec<SampleRecord>,
+        cultures: &CultureRegister,
+    ) -> Result<Self, DomainError> {
+        let mut positions = HashMap::with_capacity(samples.len());
+
+        for (position, sample) in samples.iter().enumerate() {
+            if positions.insert(sample.id.clone(), position).is_some() {
+                return Err(DomainError::DuplicateSampleId);
+            }
+            if cultures.culture(&sample.culture_id).is_err() {
+                return Err(DomainError::SampleCultureNotFound {
+                    sample: sample.id.clone(),
+                    culture: sample.culture_id.clone(),
+                });
+            }
+        }
+
+        for sample in &samples {
+            if let Some(parent_id) = sample.parent_sample_id.as_ref() {
+                let parent_position =
+                    positions
+                        .get(parent_id)
+                        .ok_or_else(|| DomainError::SampleParentNotFound {
+                            sample: sample.id.clone(),
+                            parent: parent_id.clone(),
+                        })?;
+                let parent = &samples[*parent_position];
+                if parent.culture_id != sample.culture_id {
+                    return Err(DomainError::SampleParentCultureMismatch {
+                        sample: sample.id.clone(),
+                        parent: parent_id.clone(),
+                    });
+                }
+            }
+        }
+
+        for sample in &samples {
+            let mut visited = HashSet::new();
+            let mut current = sample;
+            while let Some(parent_id) = current.parent_sample_id.as_ref() {
+                if !visited.insert(current.id.clone()) || visited.contains(parent_id) {
+                    return Err(DomainError::SampleLineageCycle);
+                }
+                current = &samples[positions[parent_id]];
+            }
+        }
+
+        Ok(Self { samples, positions })
+    }
+
+    pub fn samples(&self) -> &[SampleRecord] {
+        &self.samples
+    }
+
+    /// Returns a culture's samples chronologically; ties retain insertion order.
+    pub fn samples_for_culture(&self, culture_id: &CultureId) -> Vec<&SampleRecord> {
+        let mut result: Vec<&SampleRecord> = self
+            .samples
+            .iter()
+            .filter(|sample| &sample.culture_id == culture_id)
+            .collect();
+        result.sort_by_key(|sample| sample.collected_at);
+        result
+    }
+
+    pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, DomainError> {
+        self.positions
+            .get(id)
+            .map(|position| &self.samples[*position])
+            .ok_or_else(|| DomainError::SampleNotFound(id.clone()))
+    }
+}
+
+#[cfg(test)]
+fn species(id: &str, scientific_name: &str) -> Species {
+    Species {
+        id: SpeciesId::parse(id).unwrap(),
+        scientific_name: scientific_name.to_owned(),
+    }
+}
+
+#[cfg(test)]
+fn strain(id: &str, species_id: &str, designation: &str) -> Strain {
+    Strain {
+        id: StrainId::parse(id).unwrap(),
+        species_id: SpeciesId::parse(species_id).unwrap(),
+        designation: designation.to_owned(),
+    }
+}
+
+#[cfg(test)]
+fn material(id: &str, name: &str, category: MaterialCategory) -> Material {
+    Material {
+        id: MaterialId::parse(id).unwrap(),
+        name: name.to_owned(),
+        category,
+    }
+}
+
+#[cfg(test)]
+fn culture_record(
+    id: &str,
+    strain_id: &str,
+    material_id: &str,
+    parent_id: Option<&str>,
+    generation: u32,
+) -> CultureRecord {
+    CultureRecord {
+        id: CultureId::parse(id).unwrap(),
+        strain_id: StrainId::parse(strain_id).unwrap(),
+        material_id: MaterialId::parse(material_id).unwrap(),
+        parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
+        generation,
+    }
+}
+
+#[cfg(test)]
+fn culture_register_with_two_cultures() -> CultureRegister {
+    let catalog = BiologicalCatalog::new(
+        vec![species("SP-001", "Trichoderma harzianum")],
+        vec![strain("STR-001", "SP-001", "BA-Tri-01")],
+    )
+    .unwrap();
+    CultureRegister::new(
+        catalog,
+        vec![material("MAT-001", "PDA", MaterialCategory::CultureMedium)],
+        vec![
+            culture_record("CUL-001", "STR-001", "MAT-001", None, 0),
+            culture_record("CUL-002", "STR-001", "MAT-001", Some("CUL-001"), 1),
+        ],
+    )
+    .unwrap()
+}
+
+#[cfg(test)]
+mod observation_tests {
+    use super::*;
+
+    fn culture_register() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-1").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-1").unwrap(),
+                species_id: SpeciesId::parse("SP-1").unwrap(),
+                designation: "PO-01".into(),
+            }],
+        )
+        .unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("M-1").unwrap(),
+                name: "PDA".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("C-1").unwrap(),
+                strain_id: StrainId::parse("ST-1").unwrap(),
+                material_id: MaterialId::parse("M-1").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap()
+    }
+
+    fn observation(id: &str, target: ObservationTarget, value: &str, at: i64) -> ObservationRecord {
+        ObservationRecord::new(
+            ObservationId::parse(id).unwrap(),
+            target,
+            ObservationKind::Morphology,
+            value,
+            at,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn observation_register_accepts_culture_and_sample_observations() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("S-1").unwrap(),
+                CultureId::parse("C-1").unwrap(),
+                None,
+                10,
+            )],
+            &cultures,
+        )
+        .unwrap();
+        let register = ObservationRegister::new(
+            vec![
+                observation(
+                    "O-1",
+                    ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+                    "white aerial mycelium",
+                    20,
+                ),
+                observation(
+                    "O-2",
+                    ObservationTarget::Sample(SampleId::parse("S-1").unwrap()),
+                    "dense growth",
+                    30,
+                ),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(register.observations().len(), 2);
+    }
+
+    #[test]
+    fn observation_register_rejects_duplicate_identifiers() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let target = ObservationTarget::Culture(CultureId::parse("C-1").unwrap());
+        let result = ObservationRegister::new(
+            vec![
+                observation("O-1", target.clone(), "white", 1),
+                observation("O-1", target, "cream", 2),
+            ],
+            &cultures,
+            &samples,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateObservationId));
+    }
+
+    #[test]
+    fn observation_constructor_rejects_blank_values() {
+        let result = ObservationRecord::new(
+            ObservationId::parse("O-1").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            ObservationKind::Note,
+            "  ",
+            1,
+            None,
+        );
+        assert_eq!(result, Err(DomainError::InvalidObservationValue));
+    }
+
+    #[test]
+    fn observation_register_rejects_unknown_culture_targets() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let result = ObservationRegister::new(
+            vec![observation(
+                "O-1",
+                ObservationTarget::Culture(CultureId::parse("C-X").unwrap()),
+                "white",
+                1,
+            )],
+            &cultures,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::ObservationCultureNotFound {
+                observation: ObservationId::parse("O-1").unwrap(),
+                culture: CultureId::parse("C-X").unwrap()
+            })
+        );
+    }
+
+    #[test]
+    fn observation_register_rejects_unknown_sample_targets() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let result = ObservationRegister::new(
+            vec![observation(
+                "O-1",
+                ObservationTarget::Sample(SampleId::parse("S-X").unwrap()),
+                "white",
+                1,
+            )],
+            &cultures,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::ObservationSampleNotFound {
+                observation: ObservationId::parse("O-1").unwrap(),
+                sample: SampleId::parse("S-X").unwrap()
+            })
+        );
+    }
+
+    #[test]
+    fn observations_for_target_are_chronological_and_stable_for_ties() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let target = ObservationTarget::Culture(CultureId::parse("C-1").unwrap());
+        let register = ObservationRegister::new(
+            vec![
+                observation("O-2", target.clone(), "second", 20),
+                observation("O-3", target.clone(), "third", 20),
+                observation("O-1", target, "first", 10),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        let timeline = register.for_target(&ObservationTarget::Culture(
+            CultureId::parse("C-1").unwrap(),
+        ));
+        assert_eq!(
+            timeline
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["O-1", "O-2", "O-3"]
+        );
+    }
+}
+
+#[cfg(test)]
+mod measurement_tests {
+    use super::*;
+
+    fn culture_register() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-1").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-1").unwrap(),
+                species_id: SpeciesId::parse("SP-1").unwrap(),
+                designation: "PO-01".into(),
+            }],
+        )
+        .unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("M-1").unwrap(),
+                name: "PDA".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("C-1").unwrap(),
+                strain_id: StrainId::parse("ST-1").unwrap(),
+                material_id: MaterialId::parse("M-1").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap()
+    }
+
+    fn measurement(id: &str, value: f64, unit: &str, at: i64) -> MeasurementRecord {
+        MeasurementRecord::new(
+            MeasurementId::parse(id).unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "temperature",
+            value,
+            unit,
+            at,
+            None,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn measurement_register_accepts_finite_values_with_explicit_units() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let register = MeasurementRegister::new(
+            vec![measurement("M-01", 24.5, "Cel", 10)],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(register.measurements()[0].value(), 24.5);
+        assert_eq!(register.measurements()[0].unit_code(), "Cel");
+    }
+
+    #[test]
+    fn measurement_constructor_rejects_nan_and_infinite_values() {
+        for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let result = MeasurementRecord::new(
+                MeasurementId::parse("M-01").unwrap(),
+                ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+                "temperature",
+                value,
+                "Cel",
+                10,
+                None,
+                None,
+            );
+            assert_eq!(result, Err(DomainError::InvalidMeasurementValue));
+        }
+    }
+
+    #[test]
+    fn measurement_constructor_rejects_blank_variable_and_unit_codes() {
+        let blank_variable = MeasurementRecord::new(
+            MeasurementId::parse("M-01").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            " ",
+            24.5,
+            "Cel",
+            10,
+            None,
+            None,
+        );
+        let blank_unit = MeasurementRecord::new(
+            MeasurementId::parse("M-02").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "temperature",
+            24.5,
+            " ",
+            10,
+            None,
+            None,
+        );
+        assert_eq!(blank_variable, Err(DomainError::InvalidMeasurementVariable));
+        assert_eq!(blank_unit, Err(DomainError::InvalidMeasurementUnit));
+    }
+
+    #[test]
+    fn measurement_constructor_rejects_blank_optional_provenance_codes() {
+        let blank_method = MeasurementRecord::new(
+            MeasurementId::parse("M-01").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "temperature",
+            24.5,
+            "Cel",
+            10,
+            Some("  ".into()),
+            None,
+        );
+        let blank_instrument = MeasurementRecord::new(
+            MeasurementId::parse("M-02").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "temperature",
+            24.5,
+            "Cel",
+            10,
+            None,
+            Some("".into()),
+        );
+        assert_eq!(blank_method, Err(DomainError::InvalidMeasurementMethod));
+        assert_eq!(
+            blank_instrument,
+            Err(DomainError::InvalidMeasurementInstrument)
+        );
+    }
+
+    #[test]
+    fn measurement_register_rejects_duplicate_identifiers() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let result = MeasurementRegister::new(
+            vec![
+                measurement("M-01", 20.0, "Cel", 1),
+                measurement("M-01", 21.0, "Cel", 2),
+            ],
+            &cultures,
+            &samples,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateMeasurementId));
+    }
+
+    #[test]
+    fn measurement_register_rejects_unknown_targets() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let item = MeasurementRecord::new(
+            MeasurementId::parse("M-01").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("C-X").unwrap()),
+            "temperature",
+            24.5,
+            "Cel",
+            10,
+            None,
+            None,
+        )
+        .unwrap();
+        let result = MeasurementRegister::new(vec![item], &cultures, &samples);
+        assert_eq!(
+            result,
+            Err(DomainError::MeasurementCultureNotFound {
+                measurement: MeasurementId::parse("M-01").unwrap(),
+                culture: CultureId::parse("C-X").unwrap()
+            })
+        );
+    }
+
+    #[test]
+    fn measurements_for_target_are_chronological_and_stable_for_ties() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let register = MeasurementRegister::new(
+            vec![
+                measurement("M-02", 22.0, "Cel", 20),
+                measurement("M-03", 23.0, "Cel", 20),
+                measurement("M-01", 21.0, "Cel", 10),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        let timeline = register.for_target(&ObservationTarget::Culture(
+            CultureId::parse("C-1").unwrap(),
+        ));
+        assert_eq!(
+            timeline
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["M-01", "M-02", "M-03"]
+        );
+    }
+}
+
+#[cfg(test)]
+mod event_sample_link_tests {
+    use super::*;
+
+    fn setup() -> (CultureRegister, SampleRegister, EventLog) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-L").unwrap(),
+                scientific_name: "Ganoderma lucidum".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-L").unwrap(),
+                species_id: SpeciesId::parse("SP-L").unwrap(),
+                designation: "GL-01".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-L").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-L").unwrap(),
+                strain_id: StrainId::parse("ST-L").unwrap(),
+                material_id: MaterialId::parse("MAT-L").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("S-L").unwrap(),
+                CultureId::parse("CUL-L").unwrap(),
+                None,
+                100,
+            )],
+            &cultures,
+        )
+        .unwrap();
+        let events = EventLog::new(
+            vec![CultureEvent::new(
+                EventId::parse("E-L").unwrap(),
+                CultureId::parse("CUL-L").unwrap(),
+                CultureEventKind::SampleCollected,
+                100,
+                None,
+            )
+            .unwrap()],
+            &cultures,
+        )
+        .unwrap();
+        (cultures, samples, events)
+    }
+
+    #[test]
+    fn event_sample_links_accept_matching_culture_provenance() {
+        let (_, samples, events) = setup();
+        let link = EventSampleLink::new(
+            EventId::parse("E-L").unwrap(),
+            SampleId::parse("S-L").unwrap(),
+        );
+        let register = EventSampleLinkRegister::new(vec![link], &events, &samples).unwrap();
+        assert_eq!(register.links().len(), 1);
+    }
+
+    #[test]
+    fn event_sample_links_reject_unknown_events() {
+        let (_, samples, events) = setup();
+        let result = EventSampleLinkRegister::new(
+            vec![EventSampleLink::new(
+                EventId::parse("E-X").unwrap(),
+                SampleId::parse("S-L").unwrap(),
+            )],
+            &events,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::LinkedEventNotFound(
+                EventId::parse("E-X").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn event_sample_links_reject_unknown_samples() {
+        let (_, samples, events) = setup();
+        let result = EventSampleLinkRegister::new(
+            vec![EventSampleLink::new(
+                EventId::parse("E-L").unwrap(),
+                SampleId::parse("S-X").unwrap(),
+            )],
+            &events,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::LinkedSampleNotFound(
+                SampleId::parse("S-X").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn event_sample_links_reject_events_from_another_culture() {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-2").unwrap(),
+                scientific_name: "Ganoderma lucidum".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-2").unwrap(),
+                species_id: SpeciesId::parse("SP-2").unwrap(),
+                designation: "GL-02".into(),
+            }],
+        )
+        .unwrap();
+        let other_cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-2").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-2").unwrap(),
+                strain_id: StrainId::parse("ST-2").unwrap(),
+                material_id: MaterialId::parse("MAT-2").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let events = EventLog::new(
+            vec![CultureEvent::new(
+                EventId::parse("E-2").unwrap(),
+                CultureId::parse("CUL-2").unwrap(),
+                CultureEventKind::SampleCollected,
+                100,
+                None,
+            )
+            .unwrap()],
+            &other_cultures,
+        )
+        .unwrap();
+        let (_, samples, _) = setup();
+        let result = EventSampleLinkRegister::new(
+            vec![EventSampleLink::new(
+                EventId::parse("E-2").unwrap(),
+                SampleId::parse("S-L").unwrap(),
+            )],
+            &events,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::EventSampleCultureMismatch {
+                event: EventId::parse("E-2").unwrap(),
+                sample: SampleId::parse("S-L").unwrap()
+            })
+        );
+    }
+
+    #[test]
+    fn event_sample_links_reject_duplicate_pairs() {
+        let (_, samples, events) = setup();
+        let link = EventSampleLink::new(
+            EventId::parse("E-L").unwrap(),
+            SampleId::parse("S-L").unwrap(),
+        );
+        let result = EventSampleLinkRegister::new(vec![link.clone(), link], &events, &samples);
+        assert_eq!(result, Err(DomainError::DuplicateEventSampleLink));
+    }
+}
+
+#[cfg(test)]
+mod evidence_event_link_tests {
+    use super::*;
+
+    fn setup() -> (
+        CultureRegister,
+        SampleRegister,
+        EventLog,
+        ObservationRegister,
+        MeasurementRegister,
+    ) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-E").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-E").unwrap(),
+                species_id: SpeciesId::parse("SP-E").unwrap(),
+                designation: "PO-E".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-E").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![
+                CultureRecord {
+                    id: CultureId::parse("CUL-E1").unwrap(),
+                    strain_id: StrainId::parse("ST-E").unwrap(),
+                    material_id: MaterialId::parse("MAT-E").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+                CultureRecord {
+                    id: CultureId::parse("CUL-E2").unwrap(),
+                    strain_id: StrainId::parse("ST-E").unwrap(),
+                    material_id: MaterialId::parse("MAT-E").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+            ],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("S-E1").unwrap(),
+                CultureId::parse("CUL-E1").unwrap(),
+                None,
+                10,
+            )],
+            &cultures,
+        )
+        .unwrap();
+        let events = EventLog::new(
+            vec![
+                CultureEvent::new(
+                    EventId::parse("EV-E1").unwrap(),
+                    CultureId::parse("CUL-E1").unwrap(),
+                    CultureEventKind::SampleCollected,
+                    10,
+                    None,
+                )
+                .unwrap(),
+                CultureEvent::new(
+                    EventId::parse("EV-E2").unwrap(),
+                    CultureId::parse("CUL-E2").unwrap(),
+                    CultureEventKind::NoteRecorded,
+                    20,
+                    None,
+                )
+                .unwrap(),
+            ],
+            &cultures,
+        )
+        .unwrap();
+        let observations = ObservationRegister::new(
+            vec![
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-E1").unwrap(),
+                    ObservationTarget::Culture(CultureId::parse("CUL-E1").unwrap()),
+                    ObservationKind::Morphology,
+                    "white growth",
+                    12,
+                    None,
+                )
+                .unwrap(),
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-E2").unwrap(),
+                    ObservationTarget::Sample(SampleId::parse("S-E1").unwrap()),
+                    ObservationKind::Color,
+                    "cream",
+                    13,
+                    None,
+                )
+                .unwrap(),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        let measurements = MeasurementRegister::new(
+            vec![
+                MeasurementRecord::new(
+                    MeasurementId::parse("ME-E1").unwrap(),
+                    ObservationTarget::Culture(CultureId::parse("CUL-E1").unwrap()),
+                    "temperature",
+                    24.0,
+                    "Cel",
+                    12,
+                    None,
+                    None,
+                )
+                .unwrap(),
+                MeasurementRecord::new(
+                    MeasurementId::parse("ME-E2").unwrap(),
+                    ObservationTarget::Sample(SampleId::parse("S-E1").unwrap()),
+                    "mass",
+                    2.5,
+                    "g",
+                    13,
+                    None,
+                    None,
+                )
+                .unwrap(),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        (cultures, samples, events, observations, measurements)
+    }
+
+    #[test]
+    fn observation_event_link_accepts_matching_culture_target() {
+        let (_, samples, events, observations, _) = setup();
+        let links = ObservationEventLinkRegister::new(
+            vec![ObservationEventLink::new(
+                ObservationId::parse("OBS-E1").unwrap(),
+                EventId::parse("EV-E1").unwrap(),
+            )],
+            &observations,
+            &events,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(links.links().len(), 1);
+    }
+
+    #[test]
+    fn observation_event_link_accepts_matching_sample_target() {
+        let (_, samples, events, observations, _) = setup();
+        let links = ObservationEventLinkRegister::new(
+            vec![ObservationEventLink::new(
+                ObservationId::parse("OBS-E2").unwrap(),
+                EventId::parse("EV-E1").unwrap(),
+            )],
+            &observations,
+            &events,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(links.for_event(&EventId::parse("EV-E1").unwrap()).len(), 1);
+    }
+
+    #[test]
+    fn observation_event_link_rejects_cross_culture_event() {
+        let (_, samples, events, observations, _) = setup();
+        let result = ObservationEventLinkRegister::new(
+            vec![ObservationEventLink::new(
+                ObservationId::parse("OBS-E1").unwrap(),
+                EventId::parse("EV-E2").unwrap(),
+            )],
+            &observations,
+            &events,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::ObservationEventCultureMismatch {
+                observation: ObservationId::parse("OBS-E1").unwrap(),
+                event: EventId::parse("EV-E2").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn measurement_event_link_accepts_matching_sample_target() {
+        let (_, samples, events, _, measurements) = setup();
+        let links = MeasurementEventLinkRegister::new(
+            vec![MeasurementEventLink::new(
+                MeasurementId::parse("ME-E2").unwrap(),
+                EventId::parse("EV-E1").unwrap(),
+            )],
+            &measurements,
+            &events,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(links.links().len(), 1);
+    }
+
+    #[test]
+    fn measurement_event_link_rejects_cross_culture_event() {
+        let (_, samples, events, _, measurements) = setup();
+        let result = MeasurementEventLinkRegister::new(
+            vec![MeasurementEventLink::new(
+                MeasurementId::parse("ME-E1").unwrap(),
+                EventId::parse("EV-E2").unwrap(),
+            )],
+            &measurements,
+            &events,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::MeasurementEventCultureMismatch {
+                measurement: MeasurementId::parse("ME-E1").unwrap(),
+                event: EventId::parse("EV-E2").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn evidence_event_links_reject_duplicate_pairs() {
+        let (_, samples, events, observations, _) = setup();
+        let link = ObservationEventLink::new(
+            ObservationId::parse("OBS-E1").unwrap(),
+            EventId::parse("EV-E1").unwrap(),
+        );
+        let result = ObservationEventLinkRegister::new(
+            vec![link.clone(), link],
+            &observations,
+            &events,
+            &samples,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateEvidenceEventLink));
+    }
+}
+
+#[cfg(test)]
+mod protocol_tests {
+    use super::*;
+
+    fn valid_protocol() -> ProtocolDefinition {
+        ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(),
+            1,
+            "Liquid culture preparation",
+            vec![
+                ProtocolStep::new(1, "Prepare medium", "Dissolve ingredients and sterilize"),
+                ProtocolStep::new(2, "Inoculate", "Transfer the selected inoculum aseptically"),
+            ],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn protocol_requires_a_positive_version() {
+        let result =
+            ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 0, "Protocol", vec![]);
+        assert_eq!(result, Err(DomainError::InvalidProtocolVersion));
+    }
+
+    #[test]
+    fn protocol_requires_nonblank_title() {
+        let result = ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "  ", vec![]);
+        assert_eq!(result, Err(DomainError::InvalidProtocolTitle));
+    }
+
+    #[test]
+    fn protocol_steps_must_be_numbered_from_one_without_gaps() {
+        let result = ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(),
+            1,
+            "Protocol",
+            vec![
+                ProtocolStep::new(1, "First", "Do first"),
+                ProtocolStep::new(3, "Third", "Do third"),
+            ],
+        );
+        assert_eq!(result, Err(DomainError::InvalidProtocolStepOrder));
+    }
+
+    #[test]
+    fn protocol_steps_require_nonblank_title_and_instruction() {
+        let result = ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(),
+            1,
+            "Protocol",
+            vec![ProtocolStep::new(1, "Step", "  ")],
+        );
+        assert_eq!(result, Err(DomainError::InvalidProtocolStepInstruction));
+    }
+
+    #[test]
+    fn protocol_requires_at_least_one_step() {
+        let result =
+            ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "Protocol", vec![]);
+        assert_eq!(result, Err(DomainError::ProtocolRequiresStep));
+    }
+
+    #[test]
+    fn protocol_register_rejects_duplicate_versions() {
+        let first = valid_protocol();
+        let duplicate = valid_protocol();
+        let result = ProtocolRegister::new(vec![first, duplicate]);
+        assert_eq!(result, Err(DomainError::DuplicateProtocolVersion));
+    }
+
+    #[test]
+    fn protocol_register_preserves_versions_and_supports_exact_lookup() {
+        let first = valid_protocol();
+        let second = ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(),
+            2,
+            "Liquid culture preparation",
+            vec![ProtocolStep::new(1, "Prepare", "Prepare the medium")],
+        )
+        .unwrap();
+        let register = ProtocolRegister::new(vec![first, second]).unwrap();
+        assert_eq!(register.protocols().len(), 2);
+        assert_eq!(
+            register
+                .version(&ProtocolId::parse("PR-01").unwrap(), 2)
+                .unwrap()
+                .version(),
+            2
+        );
+    }
+}
+
+#[cfg(test)]
+mod experiment_tests {
+    use super::*;
+
+    fn setup() -> (CultureRegister, SampleRegister, ProtocolRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-X").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-X").unwrap(),
+                species_id: SpeciesId::parse("SP-X").unwrap(),
+                designation: "PO-X".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-X").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-X").unwrap(),
+                strain_id: StrainId::parse("ST-X").unwrap(),
+                material_id: MaterialId::parse("MAT-X").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("S-X").unwrap(),
+                CultureId::parse("CUL-X").unwrap(),
+                None,
+                10,
+            )],
+            &cultures,
+        )
+        .unwrap();
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-X").unwrap(),
+            2,
+            "Growth trial",
+            vec![ProtocolStep::new(1, "Inoculate", "Apply inoculum")],
+        )
+        .unwrap();
+        (
+            cultures,
+            samples,
+            ProtocolRegister::new(vec![protocol]).unwrap(),
+        )
+    }
+
+    fn unit(id: &str, target: ObservationTarget, replicate: u32) -> ExperimentalUnit {
+        ExperimentalUnit::new(ExperimentalUnitId::parse(id).unwrap(), target, replicate)
+    }
+
+    fn experiment(units: Vec<ExperimentalUnit>) -> ExperimentRecord {
+        ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(),
+            "Temperature comparison",
+            ProtocolId::parse("PR-X").unwrap(),
+            2,
+            100,
+            Some(200),
+            units,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn experiment_requires_nonblank_title() {
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(),
+            "  ",
+            ProtocolId::parse("PR-X").unwrap(),
+            2,
+            100,
+            None,
+            vec![unit(
+                "U-1",
+                ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()),
+                1,
+            )],
+        );
+        assert_eq!(result, Err(DomainError::InvalidExperimentTitle));
+    }
+
+    #[test]
+    fn experiment_rejects_end_before_start() {
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(),
+            "Trial",
+            ProtocolId::parse("PR-X").unwrap(),
+            2,
+            200,
+            Some(100),
+            vec![unit(
+                "U-1",
+                ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()),
+                1,
+            )],
+        );
+        assert_eq!(result, Err(DomainError::InvalidExperimentDateRange));
+    }
+
+    #[test]
+    fn experiment_requires_at_least_one_unit() {
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(),
+            "Trial",
+            ProtocolId::parse("PR-X").unwrap(),
+            2,
+            100,
+            None,
+            vec![],
+        );
+        assert_eq!(result, Err(DomainError::ExperimentRequiresUnit));
+    }
+
+    #[test]
+    fn experiment_register_requires_exact_protocol_revision() {
+        let (cultures, samples, protocols) = setup();
+        let item = experiment(vec![unit(
+            "U-1",
+            ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()),
+            1,
+        )]);
+        let result = ExperimentRegister::new(vec![item], &protocols, &cultures, &samples);
+        assert!(result.is_ok());
+        let missing = ExperimentRecord::new(
+            ExperimentId::parse("EX-02").unwrap(),
+            "Trial",
+            ProtocolId::parse("PR-X").unwrap(),
+            1,
+            100,
+            None,
+            vec![unit(
+                "U-2",
+                ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap()),
+                1,
+            )],
+        )
+        .unwrap();
+        assert_eq!(
+            ExperimentRegister::new(vec![missing], &protocols, &cultures, &samples),
+            Err(DomainError::ProtocolVersionNotFound)
+        );
+    }
+
+    #[test]
+    fn experiment_register_rejects_unknown_biological_targets() {
+        let (cultures, samples, protocols) = setup();
+        let item = experiment(vec![unit(
+            "U-1",
+            ObservationTarget::Sample(SampleId::parse("S-MISSING").unwrap()),
+            1,
+        )]);
+        assert_eq!(
+            ExperimentRegister::new(vec![item], &protocols, &cultures, &samples),
+            Err(DomainError::ExperimentalUnitTargetNotFound)
+        );
+    }
+
+    #[test]
+    fn experiment_record_rejects_duplicate_replicate_for_same_target() {
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap());
+        let result = ExperimentRecord::new(
+            ExperimentId::parse("EX-01").unwrap(),
+            "Temperature comparison",
+            ProtocolId::parse("PR-X").unwrap(),
+            2,
+            100,
+            Some(200),
+            vec![unit("U-1", target.clone(), 1), unit("U-2", target, 1)],
+        );
+        assert_eq!(result, Err(DomainError::DuplicateExperimentalReplicate));
+    }
+
+    #[test]
+    fn experiment_register_accepts_distinct_replicates_and_indexes() {
+        let (cultures, samples, protocols) = setup();
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-X").unwrap());
+        let item = experiment(vec![unit("U-1", target.clone(), 1), unit("U-2", target, 2)]);
+        let register =
+            ExperimentRegister::new(vec![item], &protocols, &cultures, &samples).unwrap();
+        assert_eq!(register.experiments().len(), 1);
+        assert_eq!(register.experiments()[0].units().len(), 2);
+    }
+}
+
+#[cfg(test)]
+mod protocol_execution_tests {
+    use super::*;
+
+    fn setup() -> (
+        CultureRegister,
+        SampleRegister,
+        ProtocolRegister,
+        ExperimentRegister,
+    ) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-EX").unwrap(),
+                scientific_name: "Agaricus bisporus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-EX").unwrap(),
+                species_id: SpeciesId::parse("SP-EX").unwrap(),
+                designation: "AB-1".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-EX").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-EX").unwrap(),
+                strain_id: StrainId::parse("ST-EX").unwrap(),
+                material_id: MaterialId::parse("MAT-EX").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-EX").unwrap(),
+            3,
+            "In vitro propagation",
+            vec![
+                ProtocolStep::new(1, "Prepare", "Prepare the medium"),
+                ProtocolStep::new(2, "Inoculate", "Transfer the inoculum"),
+            ],
+        )
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-EX").unwrap(),
+            "Propagation trial",
+            ProtocolId::parse("PR-EX").unwrap(),
+            3,
+            100,
+            None,
+            vec![ExperimentalUnit::new(
+                ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+                ObservationTarget::Culture(CultureId::parse("CUL-EX").unwrap()),
+                1,
+            )],
+        )
+        .unwrap();
+        let experiments =
+            ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        (cultures, samples, protocols, experiments)
+    }
+
+    fn outcome(id: &str, step: u32, status: ProtocolStepStatus) -> ProtocolStepOutcome {
+        ProtocolStepOutcome::new(
+            ProtocolStepExecutionId::parse(id).unwrap(),
+            ExperimentId::parse("EXP-EX").unwrap(),
+            ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+            step,
+            status,
+            150,
+            Some("operator-1".into()),
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn protocol_step_outcome_rejects_blank_actor() {
+        let result = ProtocolStepOutcome::new(
+            ProtocolStepExecutionId::parse("RUN-1").unwrap(),
+            ExperimentId::parse("EXP-EX").unwrap(),
+            ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+            1,
+            ProtocolStepStatus::Completed,
+            150,
+            Some("  ".into()),
+            None,
+        );
+        assert_eq!(result, Err(DomainError::InvalidActorIdentifier));
+    }
+
+    #[test]
+    fn protocol_step_outcome_requires_positive_step_number() {
+        let result = ProtocolStepOutcome::new(
+            ProtocolStepExecutionId::parse("RUN-1").unwrap(),
+            ExperimentId::parse("EXP-EX").unwrap(),
+            ExperimentalUnitId::parse("UNIT-EX").unwrap(),
+            0,
+            ProtocolStepStatus::Completed,
+            150,
+            None,
+            None,
+        );
+        assert_eq!(result, Err(DomainError::InvalidProtocolStepOrder));
+    }
+
+    #[test]
+    fn execution_register_rejects_unknown_experiment() {
+        let (cultures, samples, protocols, experiments) = setup();
+        let mut item = outcome("RUN-1", 1, ProtocolStepStatus::Completed);
+        item.experiment_id = ExperimentId::parse("MISSING").unwrap();
+        assert_eq!(
+            ProtocolExecutionRegister::new(vec![item], &experiments, &protocols),
+            Err(DomainError::ExecutionExperimentNotFound)
+        );
+        let _ = (cultures, samples);
+    }
+
+    #[test]
+    fn execution_register_rejects_unit_not_attached_to_experiment() {
+        let (_, _, protocols, experiments) = setup();
+        let mut item = outcome("RUN-1", 1, ProtocolStepStatus::Completed);
+        item.unit_id = ExperimentalUnitId::parse("OTHER").unwrap();
+        assert_eq!(
+            ProtocolExecutionRegister::new(vec![item], &experiments, &protocols),
+            Err(DomainError::ExecutionUnitNotFound)
+        );
+    }
+
+    #[test]
+    fn execution_register_rejects_step_outside_pinned_protocol_revision() {
+        let (_, _, protocols, experiments) = setup();
+        let result = ProtocolExecutionRegister::new(
+            vec![outcome("RUN-1", 3, ProtocolStepStatus::Completed)],
+            &experiments,
+            &protocols,
+        );
+        assert_eq!(result, Err(DomainError::ExecutionStepNotFound));
+    }
+
+    #[test]
+    fn execution_register_rejects_duplicate_outcome_for_same_unit_and_step() {
+        let (_, _, protocols, experiments) = setup();
+        let result = ProtocolExecutionRegister::new(
+            vec![
+                outcome("RUN-1", 1, ProtocolStepStatus::Completed),
+                outcome("RUN-2", 1, ProtocolStepStatus::Skipped),
+            ],
+            &experiments,
+            &protocols,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateProtocolStepOutcome));
+    }
+
+    #[test]
+    fn execution_register_accepts_step_outcomes_and_keeps_status() {
+        let (_, _, protocols, experiments) = setup();
+        let register = ProtocolExecutionRegister::new(
+            vec![
+                outcome("RUN-1", 1, ProtocolStepStatus::Completed),
+                outcome("RUN-2", 2, ProtocolStepStatus::Blocked),
+            ],
+            &experiments,
+            &protocols,
+        )
+        .unwrap();
+        assert_eq!(register.outcomes().len(), 2);
+        assert_eq!(register.outcomes()[1].status(), ProtocolStepStatus::Blocked);
+    }
+}
+
+#[cfg(test)]
+mod experiment_lifecycle_tests {
+    use super::*;
+
+    fn setup() -> (ProtocolRegister, ExperimentRegister) {
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-LIFE").unwrap(),
+            1,
+            "Lifecycle protocol",
+            vec![
+                ProtocolStep::new(1, "Prepare", "Prepare"),
+                ProtocolStep::new(2, "Run", "Run"),
+            ],
+        )
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-LIFE").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-LIFE").unwrap(),
+                species_id: SpeciesId::parse("SP-LIFE").unwrap(),
+                designation: "PO-L".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-LIFE").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-LIFE").unwrap(),
+                strain_id: StrainId::parse("ST-LIFE").unwrap(),
+                material_id: MaterialId::parse("MAT-LIFE").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-LIFE").unwrap(),
+            "Lifecycle test",
+            ProtocolId::parse("PR-LIFE").unwrap(),
+            1,
+            100,
+            None,
+            vec![
+                ExperimentalUnit::new(
+                    ExperimentalUnitId::parse("U-L1").unwrap(),
+                    ObservationTarget::Culture(CultureId::parse("CUL-LIFE").unwrap()),
+                    1,
+                ),
+                ExperimentalUnit::new(
+                    ExperimentalUnitId::parse("U-L2").unwrap(),
+                    ObservationTarget::Culture(CultureId::parse("CUL-LIFE").unwrap()),
+                    2,
+                ),
+            ],
+        )
+        .unwrap();
+        let experiments =
+            ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        (protocols, experiments)
+    }
+
+    fn status_event(id: &str, status: ExperimentStatus, at: i64) -> ExperimentStatusEvent {
+        ExperimentStatusEvent::new(
+            ExperimentStatusEventId::parse(id).unwrap(),
+            ExperimentId::parse("EXP-LIFE").unwrap(),
+            status,
+            at,
+            Some("operator".into()),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn experiment_status_starts_as_planned_without_an_event() {
+        let (_, experiments) = setup();
+        let register = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
+        assert_eq!(
+            register.status(&ExperimentId::parse("EXP-LIFE").unwrap(), &experiments),
+            Ok(ExperimentStatus::Planned)
+        );
+    }
+
+    #[test]
+    fn experiment_status_allows_run_suspend_resume_and_complete() {
+        let (_, experiments) = setup();
+        let register = ExperimentStatusRegister::new(
+            vec![
+                status_event("S1", ExperimentStatus::Running, 110),
+                status_event("S2", ExperimentStatus::Suspended, 120),
+                status_event("S3", ExperimentStatus::Running, 130),
+                status_event("S4", ExperimentStatus::Completed, 140),
+            ],
+            &experiments,
+        )
+        .unwrap();
+        assert_eq!(
+            register.status(&ExperimentId::parse("EXP-LIFE").unwrap(), &experiments),
+            Ok(ExperimentStatus::Completed)
+        );
+    }
+
+    #[test]
+    fn experiment_status_rejects_resuming_after_completion() {
+        let (_, experiments) = setup();
+        let result = ExperimentStatusRegister::new(
+            vec![
+                status_event("S1", ExperimentStatus::Running, 110),
+                status_event("S2", ExperimentStatus::Completed, 120),
+                status_event("S3", ExperimentStatus::Running, 130),
+            ],
+            &experiments,
+        );
+        assert_eq!(result, Err(DomainError::InvalidExperimentStatusTransition));
+    }
+
+    #[test]
+    fn experiment_status_rejects_timestamp_regression() {
+        let (_, experiments) = setup();
+        let result = ExperimentStatusRegister::new(
+            vec![
+                status_event("S1", ExperimentStatus::Running, 120),
+                status_event("S2", ExperimentStatus::Suspended, 110),
+            ],
+            &experiments,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::ExperimentStatusTimestampRegression)
+        );
+    }
+
+    #[test]
+    fn experiment_status_rejects_duplicate_event_ids() {
+        let (_, experiments) = setup();
+        let result = ExperimentStatusRegister::new(
+            vec![
+                status_event("S1", ExperimentStatus::Running, 110),
+                status_event("S1", ExperimentStatus::Suspended, 120),
+            ],
+            &experiments,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateExperimentStatusEventId));
+    }
+
+    #[test]
+    fn experiment_progress_is_derived_across_all_units_and_steps() {
+        let (protocols, experiments) = setup();
+        let outcomes = vec![
+            ProtocolStepOutcome::new(
+                ProtocolStepExecutionId::parse("O1").unwrap(),
+                ExperimentId::parse("EXP-LIFE").unwrap(),
+                ExperimentalUnitId::parse("U-L1").unwrap(),
+                1,
+                ProtocolStepStatus::Completed,
+                110,
+                None,
+                None,
+            )
+            .unwrap(),
+            ProtocolStepOutcome::new(
+                ProtocolStepExecutionId::parse("O2").unwrap(),
+                ExperimentId::parse("EXP-LIFE").unwrap(),
+                ExperimentalUnitId::parse("U-L1").unwrap(),
+                2,
+                ProtocolStepStatus::Skipped,
+                120,
+                None,
+                None,
+            )
+            .unwrap(),
+            ProtocolStepOutcome::new(
+                ProtocolStepExecutionId::parse("O3").unwrap(),
+                ExperimentId::parse("EXP-LIFE").unwrap(),
+                ExperimentalUnitId::parse("U-L2").unwrap(),
+                1,
+                ProtocolStepStatus::Blocked,
+                130,
+                None,
+                None,
+            )
+            .unwrap(),
+        ];
+        let executions =
+            ProtocolExecutionRegister::new(outcomes, &experiments, &protocols).unwrap();
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(vec![], &executions).unwrap();
+        assert_eq!(
+            executions.progress_for_experiment(
+                &ExperimentId::parse("EXP-LIFE").unwrap(),
+                &experiments,
+                &protocols,
+                &amendments
+            ),
+            Ok(ExperimentProgress {
+                total_steps: 4,
+                completed_steps: 1,
+                skipped_steps: 1,
+                blocked_steps: 1,
+                pending_steps: 1,
+            })
+        );
+    }
+
+    #[test]
+    fn experiment_progress_rejects_unknown_experiment() {
+        let (protocols, experiments) = setup();
+        let executions = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(vec![], &executions).unwrap();
+        assert_eq!(
+            executions.progress_for_experiment(
+                &ExperimentId::parse("UNKNOWN").unwrap(),
+                &experiments,
+                &protocols,
+                &amendments
+            ),
+            Err(DomainError::ExperimentNotFound)
+        );
+    }
+
+    #[test]
+    fn experiment_status_lookup_rejects_unknown_experiment() {
+        let (_, experiments) = setup();
+        let register = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
+        assert_eq!(
+            register.status(&ExperimentId::parse("UNKNOWN").unwrap(), &experiments),
+            Err(DomainError::ExperimentNotFound)
+        );
+    }
+}
+
+#[cfg(test)]
+mod protocol_outcome_amendment_tests {
+    use super::*;
+
+    fn setup() -> (
+        ProtocolRegister,
+        ExperimentRegister,
+        ProtocolExecutionRegister,
+    ) {
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-AMD").unwrap(),
+            1,
+            "Amendment protocol",
+            vec![
+                ProtocolStep::new(1, "Observe", "Record observation"),
+                ProtocolStep::new(2, "Measure", "Record measurement"),
+            ],
+        )
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-AMD").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-AMD").unwrap(),
+                species_id: SpeciesId::parse("SP-AMD").unwrap(),
+                designation: "PO-A".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-AMD").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-AMD").unwrap(),
+                strain_id: StrainId::parse("ST-AMD").unwrap(),
+                material_id: MaterialId::parse("MAT-AMD").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-AMD").unwrap(),
+            "Amendment trial",
+            ProtocolId::parse("PR-AMD").unwrap(),
+            1,
+            100,
+            None,
+            vec![ExperimentalUnit::new(
+                ExperimentalUnitId::parse("UNIT-AMD").unwrap(),
+                ObservationTarget::Culture(CultureId::parse("CUL-AMD").unwrap()),
+                1,
+            )],
+        )
+        .unwrap();
+        let experiments =
+            ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        let outcomes = ProtocolExecutionRegister::new(
+            vec![
+                ProtocolStepOutcome::new(
+                    ProtocolStepExecutionId::parse("OUT-1").unwrap(),
+                    ExperimentId::parse("EXP-AMD").unwrap(),
+                    ExperimentalUnitId::parse("UNIT-AMD").unwrap(),
+                    1,
+                    ProtocolStepStatus::Completed,
+                    110,
+                    None,
+                    None,
+                )
+                .unwrap(),
+                ProtocolStepOutcome::new(
+                    ProtocolStepExecutionId::parse("OUT-2").unwrap(),
+                    ExperimentId::parse("EXP-AMD").unwrap(),
+                    ExperimentalUnitId::parse("UNIT-AMD").unwrap(),
+                    2,
+                    ProtocolStepStatus::Blocked,
+                    120,
+                    None,
+                    None,
+                )
+                .unwrap(),
+            ],
+            &experiments,
+            &protocols,
+        )
+        .unwrap();
+        (protocols, experiments, outcomes)
+    }
+
+    fn amendment(
+        id: &str,
+        outcome_id: &str,
+        supersedes: Option<&str>,
+        status: ProtocolStepStatus,
+        at: i64,
+        reason: &str,
+    ) -> ProtocolStepOutcomeAmendment {
+        ProtocolStepOutcomeAmendment::new(
+            ProtocolStepOutcomeAmendmentId::parse(id).unwrap(),
+            ProtocolStepExecutionId::parse(outcome_id).unwrap(),
+            supersedes.map(|value| ProtocolStepOutcomeAmendmentId::parse(value).unwrap()),
+            status,
+            at,
+            Some("reviewer".into()),
+            reason,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn amendment_requires_a_nonblank_reason() {
+        let result = ProtocolStepOutcomeAmendment::new(
+            ProtocolStepOutcomeAmendmentId::parse("AMD-1").unwrap(),
+            ProtocolStepExecutionId::parse("OUT-1").unwrap(),
+            None,
+            ProtocolStepStatus::Skipped,
+            130,
+            None,
+            "  ",
+        );
+        assert_eq!(result, Err(DomainError::InvalidAmendmentReason));
+    }
+
+    #[test]
+    fn amendment_register_rejects_unknown_original_outcome() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![amendment(
+                "AMD-1",
+                "MISSING",
+                None,
+                ProtocolStepStatus::Skipped,
+                130,
+                "Transcription correction",
+            )],
+            &outcomes,
+        );
+        assert_eq!(result, Err(DomainError::AmendedOutcomeNotFound));
+    }
+
+    #[test]
+    fn amendment_register_rejects_duplicate_amendment_ids() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![
+                amendment(
+                    "AMD-1",
+                    "OUT-1",
+                    None,
+                    ProtocolStepStatus::Skipped,
+                    130,
+                    "Correction A",
+                ),
+                amendment(
+                    "AMD-1",
+                    "OUT-1",
+                    Some("AMD-1"),
+                    ProtocolStepStatus::Blocked,
+                    140,
+                    "Correction B",
+                ),
+            ],
+            &outcomes,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateAmendmentId));
+    }
+
+    #[test]
+    fn amendment_register_rejects_missing_superseded_amendment() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![amendment(
+                "AMD-2",
+                "OUT-1",
+                Some("MISSING"),
+                ProtocolStepStatus::Blocked,
+                140,
+                "Correction",
+            )],
+            &outcomes,
+        );
+        assert_eq!(result, Err(DomainError::AmendmentParentNotFound));
+    }
+
+    #[test]
+    fn amendment_register_rejects_two_competing_first_amendments() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![
+                amendment(
+                    "AMD-1",
+                    "OUT-1",
+                    None,
+                    ProtocolStepStatus::Skipped,
+                    130,
+                    "Correction A",
+                ),
+                amendment(
+                    "AMD-2",
+                    "OUT-1",
+                    None,
+                    ProtocolStepStatus::Blocked,
+                    140,
+                    "Correction B",
+                ),
+            ],
+            &outcomes,
+        );
+        assert_eq!(result, Err(DomainError::AmendmentChainConflict));
+    }
+
+    #[test]
+    fn amendment_chain_must_reference_the_same_original_outcome() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![
+                amendment(
+                    "AMD-1",
+                    "OUT-1",
+                    None,
+                    ProtocolStepStatus::Skipped,
+                    130,
+                    "First correction",
+                ),
+                amendment(
+                    "AMD-2",
+                    "OUT-2",
+                    Some("AMD-1"),
+                    ProtocolStepStatus::Completed,
+                    140,
+                    "Wrong chain",
+                ),
+            ],
+            &outcomes,
+        );
+        assert_eq!(result, Err(DomainError::AmendmentChainMismatch));
+    }
+
+    #[test]
+    fn amendment_chain_rejects_timestamp_regression() {
+        let (_, _, outcomes) = setup();
+        let result = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![
+                amendment(
+                    "AMD-1",
+                    "OUT-1",
+                    None,
+                    ProtocolStepStatus::Skipped,
+                    140,
+                    "First correction",
+                ),
+                amendment(
+                    "AMD-2",
+                    "OUT-1",
+                    Some("AMD-1"),
+                    ProtocolStepStatus::Completed,
+                    130,
+                    "Second correction",
+                ),
+            ],
+            &outcomes,
+        );
+        assert_eq!(result, Err(DomainError::AmendmentTimestampRegression));
+    }
+
+    #[test]
+    fn latest_amendment_is_effective_without_erasing_original_outcome() {
+        let (_, _, outcomes) = setup();
+        let original = outcomes
+            .outcomes()
+            .iter()
+            .find(|item| item.id().as_str() == "OUT-1")
+            .unwrap();
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![
+                amendment(
+                    "AMD-1",
+                    "OUT-1",
+                    None,
+                    ProtocolStepStatus::Skipped,
+                    130,
+                    "Corrected initial entry",
+                ),
+                amendment(
+                    "AMD-2",
+                    "OUT-1",
+                    Some("AMD-1"),
+                    ProtocolStepStatus::Blocked,
+                    140,
+                    "Review found the step blocked",
+                ),
+            ],
+            &outcomes,
+        )
+        .unwrap();
+        assert_eq!(original.status(), ProtocolStepStatus::Completed);
+        assert_eq!(
+            amendments.effective_status(original),
+            ProtocolStepStatus::Blocked
+        );
+        assert_eq!(amendments.for_outcome(original.id()).len(), 2);
+    }
+
+    #[test]
+    fn experiment_progress_uses_amended_effective_status() {
+        let (protocols, experiments, outcomes) = setup();
+        let amendments = ProtocolStepOutcomeAmendmentRegister::new(
+            vec![amendment(
+                "AMD-1",
+                "OUT-1",
+                None,
+                ProtocolStepStatus::Skipped,
+                130,
+                "Corrected status",
+            )],
+            &outcomes,
+        )
+        .unwrap();
+        assert_eq!(
+            outcomes.progress_for_experiment(
+                &ExperimentId::parse("EXP-AMD").unwrap(),
+                &experiments,
+                &protocols,
+                &amendments
+            ),
+            Ok(ExperimentProgress {
+                total_steps: 2,
+                completed_steps: 0,
+                skipped_steps: 1,
+                blocked_steps: 1,
+                pending_steps: 0
+            })
+        );
+    }
+}
+
+#[cfg(test)]
+mod experiment_evidence_link_tests {
+    use super::*;
+
+    fn setup() -> (ExperimentRegister, ObservationRegister, MeasurementRegister) {
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-EV").unwrap(),
+            1,
+            "Evidence protocol",
+            vec![ProtocolStep::new(1, "Observe", "Observe")],
+        )
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-EV").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-EV").unwrap(),
+                species_id: SpeciesId::parse("SP-EV").unwrap(),
+                designation: "PO-EV".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-EV").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![
+                CultureRecord {
+                    id: CultureId::parse("CUL-EV1").unwrap(),
+                    strain_id: StrainId::parse("ST-EV").unwrap(),
+                    material_id: MaterialId::parse("MAT-EV").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+                CultureRecord {
+                    id: CultureId::parse("CUL-EV2").unwrap(),
+                    strain_id: StrainId::parse("ST-EV").unwrap(),
+                    material_id: MaterialId::parse("MAT-EV").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+            ],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-EV").unwrap(),
+            "Evidence experiment",
+            ProtocolId::parse("PR-EV").unwrap(),
+            1,
+            100,
+            None,
+            vec![ExperimentalUnit::new(
+                ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+                ObservationTarget::Culture(CultureId::parse("CUL-EV1").unwrap()),
+                1,
+            )],
+        )
+        .unwrap();
+        let experiments =
+            ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        let observations = ObservationRegister::new(
+            vec![
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-EV").unwrap(),
+                    ObservationTarget::Culture(CultureId::parse("CUL-EV1").unwrap()),
+                    ObservationKind::Morphology,
+                    "Rhizomorphic",
+                    110,
+                    None,
+                )
+                .unwrap(),
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-OTHER").unwrap(),
+                    ObservationTarget::Culture(CultureId::parse("CUL-EV2").unwrap()),
+                    ObservationKind::Color,
+                    "White",
+                    110,
+                    None,
+                )
+                .unwrap(),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        let measurements = MeasurementRegister::new(
+            vec![MeasurementRecord::new(
+                MeasurementId::parse("MEA-EV").unwrap(),
+                ObservationTarget::Culture(CultureId::parse("CUL-EV1").unwrap()),
+                "temperature",
+                24.0,
+                "C",
+                115,
+                None,
+                None,
+            )
+            .unwrap()],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        (experiments, observations, measurements)
+    }
+
+    #[test]
+    fn experiment_evidence_links_accept_matching_observations_and_measurements() {
+        let (experiments, observations, measurements) = setup();
+        let links = ExperimentEvidenceLinkRegister::new(
+            vec![
+                ExperimentEvidenceLink::observation(
+                    ExperimentId::parse("EXP-EV").unwrap(),
+                    ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+                    ObservationId::parse("OBS-EV").unwrap(),
+                ),
+                ExperimentEvidenceLink::measurement(
+                    ExperimentId::parse("EXP-EV").unwrap(),
+                    ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+                    MeasurementId::parse("MEA-EV").unwrap(),
+                ),
+            ],
+            &experiments,
+            &observations,
+            &measurements,
+        )
+        .unwrap();
+        assert_eq!(links.links().len(), 2);
+        assert_eq!(
+            links
+                .for_unit(
+                    &ExperimentId::parse("EXP-EV").unwrap(),
+                    &ExperimentalUnitId::parse("UNIT-EV").unwrap()
+                )
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_evidence_from_another_biological_target() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(
+            vec![ExperimentEvidenceLink::observation(
+                ExperimentId::parse("EXP-EV").unwrap(),
+                ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+                ObservationId::parse("OBS-OTHER").unwrap(),
+            )],
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::ExperimentEvidenceTargetMismatch));
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_unknown_experimental_unit() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(
+            vec![ExperimentEvidenceLink::observation(
+                ExperimentId::parse("EXP-EV").unwrap(),
+                ExperimentalUnitId::parse("MISSING").unwrap(),
+                ObservationId::parse("OBS-EV").unwrap(),
+            )],
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::ExperimentalUnitNotFound));
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_duplicate_pairs() {
+        let (experiments, observations, measurements) = setup();
+        let link = ExperimentEvidenceLink::observation(
+            ExperimentId::parse("EXP-EV").unwrap(),
+            ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+            ObservationId::parse("OBS-EV").unwrap(),
+        );
+        let result = ExperimentEvidenceLinkRegister::new(
+            vec![link.clone(), link],
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateExperimentEvidenceLink));
+    }
+    #[test]
+    fn experiment_evidence_links_reject_unknown_observation() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(
+            vec![ExperimentEvidenceLink::observation(
+                ExperimentId::parse("EXP-EV").unwrap(),
+                ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+                ObservationId::parse("MISSING").unwrap(),
+            )],
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::LinkedObservationNotFound(
+                ObservationId::parse("MISSING").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn experiment_evidence_links_reject_unknown_experiment() {
+        let (experiments, observations, measurements) = setup();
+        let result = ExperimentEvidenceLinkRegister::new(
+            vec![ExperimentEvidenceLink::observation(
+                ExperimentId::parse("MISSING").unwrap(),
+                ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+                ObservationId::parse("OBS-EV").unwrap(),
+            )],
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::ExperimentNotFound));
+    }
+
+    fn execution_setup() -> (
+        ProtocolExecutionRegister,
+        ProtocolRegister,
+        ExperimentRegister,
+    ) {
+        let protocol = ProtocolDefinition::new(
+            ProtocolId::parse("PR-EV").unwrap(),
+            1,
+            "Evidence protocol",
+            vec![ProtocolStep::new(1, "Observe", "Observe")],
+        )
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
+        let (experiments, _, _) = setup();
+        let outcomes = ProtocolExecutionRegister::new(
+            vec![ProtocolStepOutcome::new(
+                ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+                ExperimentId::parse("EXP-EV").unwrap(),
+                ExperimentalUnitId::parse("UNIT-EV").unwrap(),
+                1,
+                ProtocolStepStatus::Completed,
+                120,
+                None,
+                None,
+            )
+            .unwrap()],
+            &experiments,
+            &protocols,
+        )
+        .unwrap();
+        (outcomes, protocols, experiments)
+    }
+
+    #[test]
+    fn execution_evidence_links_accept_matching_observation_and_measurement() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let links = ExecutionEvidenceLinkRegister::new(
+            vec![
+                ExecutionEvidenceLink::observation(
+                    ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+                    ObservationId::parse("OBS-EV").unwrap(),
+                ),
+                ExecutionEvidenceLink::measurement(
+                    ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+                    MeasurementId::parse("MEA-EV").unwrap(),
+                ),
+            ],
+            &outcomes,
+            &experiments,
+            &observations,
+            &measurements,
+        )
+        .unwrap();
+        assert_eq!(links.links().len(), 2);
+        assert_eq!(
+            links
+                .for_outcome(&ProtocolStepExecutionId::parse("OUT-EV").unwrap())
+                .len(),
+            2
+        );
+    }
+
+    #[test]
+    fn execution_evidence_links_reject_evidence_for_another_biological_target() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let result = ExecutionEvidenceLinkRegister::new(
+            vec![ExecutionEvidenceLink::observation(
+                ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+                ObservationId::parse("OBS-OTHER").unwrap(),
+            )],
+            &outcomes,
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::ExecutionEvidenceTargetMismatch));
+    }
+
+    #[test]
+    fn execution_evidence_links_reject_unknown_outcomes() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let result = ExecutionEvidenceLinkRegister::new(
+            vec![ExecutionEvidenceLink::observation(
+                ProtocolStepExecutionId::parse("MISSING").unwrap(),
+                ObservationId::parse("OBS-EV").unwrap(),
+            )],
+            &outcomes,
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::ExecutionOutcomeNotFound));
+    }
+
+    #[test]
+    fn execution_evidence_links_reject_unknown_measurements() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let missing = MeasurementId::parse("MISSING").unwrap();
+        let result = ExecutionEvidenceLinkRegister::new(
+            vec![ExecutionEvidenceLink::measurement(
+                ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+                missing.clone(),
+            )],
+            &outcomes,
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::LinkedMeasurementNotFound(missing)));
+    }
+
+    #[test]
+    fn execution_evidence_links_can_be_queried_back_from_evidence() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let links = ExecutionEvidenceLinkRegister::new(
+            vec![
+                ExecutionEvidenceLink::observation(
+                    ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+                    ObservationId::parse("OBS-EV").unwrap(),
+                ),
+                ExecutionEvidenceLink::measurement(
+                    ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+                    MeasurementId::parse("MEA-EV").unwrap(),
+                ),
+            ],
+            &outcomes,
+            &experiments,
+            &observations,
+            &measurements,
+        )
+        .unwrap();
+        assert_eq!(
+            links
+                .for_evidence(&ExperimentEvidence::Observation(
+                    ObservationId::parse("OBS-EV").unwrap()
+                ))
+                .len(),
+            1
+        );
+        assert_eq!(
+            links
+                .for_evidence(&ExperimentEvidence::Measurement(
+                    MeasurementId::parse("MEA-EV").unwrap()
+                ))
+                .len(),
+            1
+        );
+        assert!(links
+            .for_evidence(&ExperimentEvidence::Observation(
+                ObservationId::parse("UNKNOWN").unwrap()
+            ))
+            .is_empty());
+    }
+
+    #[test]
+    fn execution_evidence_links_reject_duplicate_pairs() {
+        let (outcomes, _, experiments) = execution_setup();
+        let (_, observations, measurements) = setup();
+        let link = ExecutionEvidenceLink::observation(
+            ProtocolStepExecutionId::parse("OUT-EV").unwrap(),
+            ObservationId::parse("OBS-EV").unwrap(),
+        );
+        let result = ExecutionEvidenceLinkRegister::new(
+            vec![link.clone(), link],
+            &outcomes,
+            &experiments,
+            &observations,
+            &measurements,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateExecutionEvidenceLink));
+    }
+}
+
+#[cfg(test)]
+mod experiment_origin_link_tests {
+    use super::*;
+
+    fn setup() -> (ExperimentRegister, EventLog, SampleRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-OR").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-OR").unwrap(),
+                species_id: SpeciesId::parse("SP-OR").unwrap(),
+                designation: "PO-OR".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-OR").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![
+                CultureRecord {
+                    id: CultureId::parse("CUL-OR1").unwrap(),
+                    strain_id: StrainId::parse("ST-OR").unwrap(),
+                    material_id: MaterialId::parse("MAT-OR").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+                CultureRecord {
+                    id: CultureId::parse("CUL-OR2").unwrap(),
+                    strain_id: StrainId::parse("ST-OR").unwrap(),
+                    material_id: MaterialId::parse("MAT-OR").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+            ],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("S-OR").unwrap(),
+                CultureId::parse("CUL-OR1").unwrap(),
+                None,
+                100,
+            )],
+            &cultures,
+        )
+        .unwrap();
+        let events = EventLog::new(
+            vec![
+                CultureEvent::new(
+                    EventId::parse("E-OR1").unwrap(),
+                    CultureId::parse("CUL-OR1").unwrap(),
+                    CultureEventKind::SampleCollected,
+                    100,
+                    None,
+                )
+                .unwrap(),
+                CultureEvent::new(
+                    EventId::parse("E-OR2").unwrap(),
+                    CultureId::parse("CUL-OR2").unwrap(),
+                    CultureEventKind::Created,
+                    100,
+                    None,
+                )
+                .unwrap(),
+            ],
+            &cultures,
+        )
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![ProtocolDefinition::new(
+            ProtocolId::parse("PR-OR").unwrap(),
+            1,
+            "Origin protocol",
+            vec![ProtocolStep::new(1, "Inspect", "Inspect")],
+        )
+        .unwrap()])
+        .unwrap();
+        let experiment = ExperimentRecord::new(
+            ExperimentId::parse("EXP-OR").unwrap(),
+            "Origin experiment",
+            ProtocolId::parse("PR-OR").unwrap(),
+            1,
+            100,
+            None,
+            vec![
+                ExperimentalUnit::new(
+                    ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                    ObservationTarget::Culture(CultureId::parse("CUL-OR1").unwrap()),
+                    1,
+                ),
+                ExperimentalUnit::new(
+                    ExperimentalUnitId::parse("U-OR-S").unwrap(),
+                    ObservationTarget::Sample(SampleId::parse("S-OR").unwrap()),
+                    1,
+                ),
+            ],
+        )
+        .unwrap();
+        let experiments =
+            ExperimentRegister::new(vec![experiment], &protocols, &cultures, &samples).unwrap();
+        (experiments, events, samples)
+    }
+
+    #[test]
+    fn experiment_origin_links_accept_matching_culture_and_sample_targets() {
+        let (experiments, events, samples) = setup();
+        let links = ExperimentOriginLinkRegister::new(
+            vec![
+                ExperimentOriginLink::new(
+                    ExperimentId::parse("EXP-OR").unwrap(),
+                    ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                    EventId::parse("E-OR1").unwrap(),
+                ),
+                ExperimentOriginLink::new(
+                    ExperimentId::parse("EXP-OR").unwrap(),
+                    ExperimentalUnitId::parse("U-OR-S").unwrap(),
+                    EventId::parse("E-OR1").unwrap(),
+                ),
+            ],
+            &experiments,
+            &events,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(links.links().len(), 2);
+        assert_eq!(links.for_event(&EventId::parse("E-OR1").unwrap()).len(), 2);
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_event_from_another_culture() {
+        let (experiments, events, samples) = setup();
+        let result = ExperimentOriginLinkRegister::new(
+            vec![ExperimentOriginLink::new(
+                ExperimentId::parse("EXP-OR").unwrap(),
+                ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                EventId::parse("E-OR2").unwrap(),
+            )],
+            &experiments,
+            &events,
+            &samples,
+        );
+        assert_eq!(result, Err(DomainError::ExperimentOriginTargetMismatch));
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_unknown_event() {
+        let (experiments, events, samples) = setup();
+        let result = ExperimentOriginLinkRegister::new(
+            vec![ExperimentOriginLink::new(
+                ExperimentId::parse("EXP-OR").unwrap(),
+                ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                EventId::parse("MISSING").unwrap(),
+            )],
+            &experiments,
+            &events,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::LinkedEventNotFound(
+                EventId::parse("MISSING").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_unknown_experiment_or_unit() {
+        let (experiments, events, samples) = setup();
+        let missing_experiment = ExperimentOriginLinkRegister::new(
+            vec![ExperimentOriginLink::new(
+                ExperimentId::parse("MISSING").unwrap(),
+                ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                EventId::parse("E-OR1").unwrap(),
+            )],
+            &experiments,
+            &events,
+            &samples,
+        );
+        assert_eq!(missing_experiment, Err(DomainError::ExperimentNotFound));
+        let missing_unit = ExperimentOriginLinkRegister::new(
+            vec![ExperimentOriginLink::new(
+                ExperimentId::parse("EXP-OR").unwrap(),
+                ExperimentalUnitId::parse("MISSING").unwrap(),
+                EventId::parse("E-OR1").unwrap(),
+            )],
+            &experiments,
+            &events,
+            &samples,
+        );
+        assert_eq!(missing_unit, Err(DomainError::ExperimentalUnitNotFound));
+    }
+
+    #[test]
+    fn experiment_origin_links_reject_duplicate_pairs() {
+        let (experiments, events, samples) = setup();
+        let link = ExperimentOriginLink::new(
+            ExperimentId::parse("EXP-OR").unwrap(),
+            ExperimentalUnitId::parse("U-OR-C").unwrap(),
+            EventId::parse("E-OR1").unwrap(),
+        );
+        let result = ExperimentOriginLinkRegister::new(
+            vec![link.clone(), link],
+            &experiments,
+            &events,
+            &samples,
+        );
+        assert_eq!(result, Err(DomainError::DuplicateExperimentOriginLink));
+    }
+}
+
+#[cfg(test)]
+mod material_lot_tests {
+    use super::*;
+
+    fn setup() -> CultureRegister {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-LOT").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-LOT").unwrap(),
+                species_id: SpeciesId::parse("SP-LOT").unwrap(),
+                designation: "PO-LOT".into(),
+            }],
+        )
+        .unwrap();
+        CultureRegister::new(
+            catalog,
+            vec![
+                Material {
+                    id: MaterialId::parse("MAT-LOT-A").unwrap(),
+                    name: "Agar medium".into(),
+                    category: MaterialCategory::CultureMedium,
+                },
+                Material {
+                    id: MaterialId::parse("MAT-LOT-B").unwrap(),
+                    name: "Grain substrate".into(),
+                    category: MaterialCategory::Substrate,
+                },
+            ],
+            vec![
+                CultureRecord {
+                    id: CultureId::parse("CUL-LOT-A").unwrap(),
+                    strain_id: StrainId::parse("ST-LOT").unwrap(),
+                    material_id: MaterialId::parse("MAT-LOT-A").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+                CultureRecord {
+                    id: CultureId::parse("CUL-LOT-B").unwrap(),
+                    strain_id: StrainId::parse("ST-LOT").unwrap(),
+                    material_id: MaterialId::parse("MAT-LOT-B").unwrap(),
+                    parent_id: None,
+                    generation: 0,
+                },
+            ],
+        )
+        .unwrap()
+    }
+
+    fn lot(
+        id: &str,
+        material: &str,
+        code: &str,
+        received: i64,
+        expiry: Option<i64>,
+        quantity: f64,
+        unit: &str,
+    ) -> MaterialLot {
+        MaterialLot::new(
+            MaterialLotId::parse(id).unwrap(),
+            MaterialId::parse(material).unwrap(),
+            code,
+            received,
+            expiry,
+            quantity,
+            unit,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn material_lots_preserve_supplier_batch_and_inventory_metadata() {
+        let cultures = setup();
+        let lots = MaterialLotRegister::new(
+            vec![lot(
+                "LOT-1",
+                "MAT-LOT-A",
+                "SUP-2026-001",
+                100,
+                Some(500),
+                2.5,
+                "kg",
+            )],
+            &cultures,
+        )
+        .unwrap();
+        let found = lots.lot(&MaterialLotId::parse("LOT-1").unwrap()).unwrap();
+        assert_eq!(found.lot_code(), "SUP-2026-001");
+        assert_eq!(found.quantity(), 2.5);
+        assert_eq!(found.unit_code(), "kg");
+        assert_eq!(found.expires_at(), Some(500));
+    }
+
+    #[test]
+    fn material_lots_reject_nonpositive_or_nonfinite_quantities() {
+        assert_eq!(
+            MaterialLot::new(
+                MaterialLotId::parse("L").unwrap(),
+                MaterialId::parse("M").unwrap(),
+                "B",
+                1,
+                None,
+                0.0,
+                "kg"
+            ),
+            Err(DomainError::InvalidMaterialLotQuantity)
+        );
+        assert_eq!(
+            MaterialLot::new(
+                MaterialLotId::parse("L").unwrap(),
+                MaterialId::parse("M").unwrap(),
+                "B",
+                1,
+                None,
+                f64::INFINITY,
+                "kg"
+            ),
+            Err(DomainError::InvalidMaterialLotQuantity)
+        );
+    }
+
+    #[test]
+    fn material_lots_reject_blank_lot_codes_and_units() {
+        assert_eq!(
+            MaterialLot::new(
+                MaterialLotId::parse("L").unwrap(),
+                MaterialId::parse("M").unwrap(),
+                "  ",
+                1,
+                None,
+                1.0,
+                "kg"
+            ),
+            Err(DomainError::InvalidMaterialLotCode)
+        );
+        assert_eq!(
+            MaterialLot::new(
+                MaterialLotId::parse("L").unwrap(),
+                MaterialId::parse("M").unwrap(),
+                "B",
+                1,
+                None,
+                1.0,
+                " "
+            ),
+            Err(DomainError::InvalidMaterialLotUnit)
+        );
+    }
+
+    #[test]
+    fn material_lots_reject_expiry_before_receipt() {
+        assert_eq!(
+            MaterialLot::new(
+                MaterialLotId::parse("L").unwrap(),
+                MaterialId::parse("M").unwrap(),
+                "B",
+                10,
+                Some(9),
+                1.0,
+                "kg"
+            ),
+            Err(DomainError::MaterialLotExpiryBeforeReceipt)
+        );
+    }
+
+    #[test]
+    fn material_lot_register_rejects_unknown_material_and_duplicate_ids() {
+        let cultures = setup();
+        let unknown = MaterialLotRegister::new(
+            vec![lot("LOT-1", "MISSING", "B", 1, None, 1.0, "kg")],
+            &cultures,
+        );
+        assert_eq!(unknown, Err(DomainError::MaterialNotFound));
+        let duplicate = MaterialLotRegister::new(
+            vec![
+                lot("LOT-1", "MAT-LOT-A", "A", 1, None, 1.0, "kg"),
+                lot("LOT-1", "MAT-LOT-A", "B", 1, None, 1.0, "kg"),
+            ],
+            &cultures,
+        );
+        assert_eq!(duplicate, Err(DomainError::DuplicateMaterialLotId));
+    }
+
+    #[test]
+    fn culture_material_lot_links_require_the_same_material_definition() {
+        let cultures = setup();
+        let lots = MaterialLotRegister::new(
+            vec![lot("LOT-A", "MAT-LOT-A", "A", 1, None, 1.0, "kg")],
+            &cultures,
+        )
+        .unwrap();
+        let result = CultureMaterialLotLinkRegister::new(
+            vec![CultureMaterialLotLink::new(
+                CultureId::parse("CUL-LOT-B").unwrap(),
+                MaterialLotId::parse("LOT-A").unwrap(),
+            )],
+            &cultures,
+            &lots,
+        );
+        assert_eq!(result, Err(DomainError::CultureMaterialLotMismatch));
+    }
+
+    #[test]
+    fn culture_material_lot_links_reject_missing_references_and_duplicates() {
+        let cultures = setup();
+        let lots = MaterialLotRegister::new(
+            vec![lot("LOT-A", "MAT-LOT-A", "A", 1, None, 1.0, "kg")],
+            &cultures,
+        )
+        .unwrap();
+        let missing = CultureMaterialLotLinkRegister::new(
+            vec![CultureMaterialLotLink::new(
+                CultureId::parse("MISSING").unwrap(),
+                MaterialLotId::parse("LOT-A").unwrap(),
+            )],
+            &cultures,
+            &lots,
+        );
+        assert_eq!(missing, Err(DomainError::CultureNotFound));
+        let link = CultureMaterialLotLink::new(
+            CultureId::parse("CUL-LOT-A").unwrap(),
+            MaterialLotId::parse("LOT-A").unwrap(),
+        );
+        let duplicate =
+            CultureMaterialLotLinkRegister::new(vec![link.clone(), link], &cultures, &lots);
+        assert_eq!(duplicate, Err(DomainError::DuplicateCultureMaterialLotLink));
+    }
+}
+
+#[cfg(test)]
+mod stock_movement_tests {
+    use super::*;
+
+    fn setup() -> (MaterialLotRegister, CultureRegister) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-STK").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-STK").unwrap(),
+                species_id: SpeciesId::parse("SP-STK").unwrap(),
+                designation: "PO-STK".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-STK").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-STK").unwrap(),
+                strain_id: StrainId::parse("ST-STK").unwrap(),
+                material_id: MaterialId::parse("MAT-STK").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![MaterialLot::new(
+                MaterialLotId::parse("LOT-STK").unwrap(),
+                MaterialId::parse("MAT-STK").unwrap(),
+                "SUP-1",
+                100,
+                None,
+                10.0,
+                "kg",
+            )
+            .unwrap()],
+            &cultures,
+        )
+        .unwrap();
+        (lots, cultures)
+    }
+
+    fn movement(id: &str, kind: StockMovementKind, delta: f64, at: i64) -> StockMovement {
+        StockMovement::new(
+            StockMovementId::parse(id).unwrap(),
+            MaterialLotId::parse("LOT-STK").unwrap(),
+            kind,
+            delta,
+            at,
+            if kind == StockMovementKind::Adjustment {
+                Some("Inventory count correction".to_owned())
+            } else {
+                None
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn stock_ledger_derives_balance_from_receipt_and_movements() {
+        let (lots, _) = setup();
+        let ledger = StockLedger::new(
+            vec![
+                movement("M1", StockMovementKind::Consumed, -2.0, 110),
+                movement("M2", StockMovementKind::Lost, -1.0, 120),
+                movement("M3", StockMovementKind::Adjustment, 0.5, 130),
+            ],
+            &lots,
+        )
+        .unwrap();
+        let balance = ledger
+            .balance(&MaterialLotId::parse("LOT-STK").unwrap(), &lots)
+            .unwrap();
+        assert!((balance - 7.5).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn stock_ledger_sorts_movements_chronologically_before_validating_balance() {
+        let (lots, _) = setup();
+        let ledger = StockLedger::new(
+            vec![
+                movement("LATE", StockMovementKind::Consumed, -3.0, 120),
+                movement("EARLY", StockMovementKind::Consumed, -2.0, 110),
+            ],
+            &lots,
+        )
+        .unwrap();
+        assert_eq!(
+            ledger
+                .movements_for_lot(&MaterialLotId::parse("LOT-STK").unwrap())
+                .iter()
+                .map(|m| m.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["EARLY", "LATE"]
+        );
+    }
+
+    #[test]
+    fn stock_ledger_rejects_negative_balance_at_any_point_in_time() {
+        let (lots, _) = setup();
+        let result = StockLedger::new(
+            vec![movement("M1", StockMovementKind::Consumed, -11.0, 110)],
+            &lots,
+        );
+        assert_eq!(result, Err(DomainError::StockBalanceWouldBecomeNegative));
+    }
+
+    #[test]
+    fn stock_ledger_rejects_movement_before_lot_receipt() {
+        let (lots, _) = setup();
+        let result = StockLedger::new(
+            vec![movement("M1", StockMovementKind::Consumed, -1.0, 99)],
+            &lots,
+        );
+        assert_eq!(result, Err(DomainError::StockMovementBeforeReceipt));
+    }
+
+    #[test]
+    fn stock_movement_validates_sign_reason_and_finite_delta() {
+        let lot = MaterialLotId::parse("LOT-STK").unwrap();
+        assert_eq!(
+            StockMovement::new(
+                StockMovementId::parse("A").unwrap(),
+                lot.clone(),
+                StockMovementKind::Consumed,
+                1.0,
+                110,
+                None
+            ),
+            Err(DomainError::InvalidStockMovementDelta)
+        );
+        assert_eq!(
+            StockMovement::new(
+                StockMovementId::parse("B").unwrap(),
+                lot.clone(),
+                StockMovementKind::Adjustment,
+                0.0,
+                110,
+                Some("correction".into())
+            ),
+            Err(DomainError::InvalidStockMovementDelta)
+        );
+        assert_eq!(
+            StockMovement::new(
+                StockMovementId::parse("C").unwrap(),
+                lot.clone(),
+                StockMovementKind::Adjustment,
+                f64::NAN,
+                110,
+                Some("correction".into())
+            ),
+            Err(DomainError::InvalidStockMovementDelta)
+        );
+        assert_eq!(
+            StockMovement::new(
+                StockMovementId::parse("D").unwrap(),
+                lot,
+                StockMovementKind::Adjustment,
+                1.0,
+                110,
+                Some(" ".into())
+            ),
+            Err(DomainError::InvalidStockMovementReason)
+        );
+    }
+
+    #[test]
+    fn stock_ledger_rejects_unknown_lots_and_duplicate_movement_ids() {
+        let (lots, _) = setup();
+        let missing = StockLedger::new(
+            vec![StockMovement::new(
+                StockMovementId::parse("M").unwrap(),
+                MaterialLotId::parse("MISSING").unwrap(),
+                StockMovementKind::Consumed,
+                -1.0,
+                110,
+                None,
+            )
+            .unwrap()],
+            &lots,
+        );
+        assert_eq!(
+            missing,
+            Err(DomainError::LinkedMaterialLotNotFound(
+                MaterialLotId::parse("MISSING").unwrap()
+            ))
+        );
+        let duplicate = StockLedger::new(
+            vec![
+                movement("DUP", StockMovementKind::Consumed, -1.0, 110),
+                movement("DUP", StockMovementKind::Lost, -1.0, 120),
+            ],
+            &lots,
+        );
+        assert_eq!(duplicate, Err(DomainError::DuplicateStockMovementId));
+    }
+
+    #[test]
+    fn stock_ledger_returns_lot_movements_in_stable_time_order() {
+        let (lots, _) = setup();
+        let ledger = StockLedger::new(
+            vec![
+                movement("A", StockMovementKind::Consumed, -1.0, 110),
+                movement("B", StockMovementKind::Lost, -1.0, 110),
+            ],
+            &lots,
+        )
+        .unwrap();
+        assert_eq!(
+            ledger
+                .movements_for_lot(&MaterialLotId::parse("LOT-STK").unwrap())
+                .iter()
+                .map(|m| m.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["A", "B"]
+        );
+    }
+}
+
+#[cfg(test)]
+mod stock_reservation_tests {
+    use super::*;
+
+    fn setup() -> (MaterialLotRegister, CultureRegister, StockLedger) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-RES").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-RES").unwrap(),
+                species_id: SpeciesId::parse("SP-RES").unwrap(),
+                designation: "PO-RES".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-RES").unwrap(),
+                name: "Grain".into(),
+                category: MaterialCategory::Spawn,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-RES").unwrap(),
+                strain_id: StrainId::parse("ST-RES").unwrap(),
+                material_id: MaterialId::parse("MAT-RES").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![
+                MaterialLot::new(
+                    MaterialLotId::parse("LOT-RES").unwrap(),
+                    MaterialId::parse("MAT-RES").unwrap(),
+                    "SUP-RES",
+                    100,
+                    None,
+                    10.0,
+                    "kg",
+                )
+                .unwrap(),
+                MaterialLot::new(
+                    MaterialLotId::parse("LOT-RES-2").unwrap(),
+                    MaterialId::parse("MAT-RES").unwrap(),
+                    "SUP-RES-2",
+                    100,
+                    None,
+                    5.0,
+                    "kg",
+                )
+                .unwrap(),
+            ],
+            &cultures,
+        )
+        .unwrap();
+        let stock = StockLedger::new(
+            vec![StockMovement::new(
+                StockMovementId::parse("OUT-RES").unwrap(),
+                MaterialLotId::parse("LOT-RES").unwrap(),
+                StockMovementKind::Consumed,
+                -2.0,
+                150,
+                None,
+            )
+            .unwrap()],
+            &lots,
+        )
+        .unwrap();
+        (lots, cultures, stock)
+    }
+
+    fn reservation_event(
+        id: &str,
+        reservation: &str,
+        kind: StockReservationEventKind,
+        qty: f64,
+        at: i64,
+    ) -> StockReservationEvent {
+        StockReservationEvent::new(
+            StockReservationEventId::parse(id).unwrap(),
+            StockReservationId::parse(reservation).unwrap(),
+            MaterialLotId::parse("LOT-RES").unwrap(),
+            kind,
+            qty,
+            at,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn reservations_reduce_available_stock_without_changing_on_hand_balance() {
+        let (lots, _, stock) = setup();
+        let register = StockReservationRegister::new(
+            vec![reservation_event(
+                "EV1",
+                "RES1",
+                StockReservationEventKind::Reserved,
+                3.0,
+                120,
+            )],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        let lot = MaterialLotId::parse("LOT-RES").unwrap();
+        assert!((register.reserved_quantity(&lot) - 3.0).abs() < f64::EPSILON);
+        assert!(
+            (register.available_quantity(&lot, &lots, &stock).unwrap() - 5.0).abs() < f64::EPSILON
+        );
+        assert!((stock.balance(&lot, &lots).unwrap() - 8.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn reservations_can_be_released_and_then_reserved_again() {
+        let (lots, _, stock) = setup();
+        let register = StockReservationRegister::new(
+            vec![
+                reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 3.0, 110),
+                reservation_event("EV2", "RES1", StockReservationEventKind::Released, 0.0, 130),
+                reservation_event("EV3", "RES2", StockReservationEventKind::Reserved, 4.0, 140),
+            ],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        assert!(
+            (register.reserved_quantity(&MaterialLotId::parse("LOT-RES").unwrap()) - 4.0).abs()
+                < f64::EPSILON
+        );
+    }
+
+    #[test]
+    fn reservation_rejects_overbooking_at_the_event_timestamp() {
+        let (lots, _, stock) = setup();
+        let result = StockReservationRegister::new(
+            vec![reservation_event(
+                "EV1",
+                "RES1",
+                StockReservationEventKind::Reserved,
+                11.0,
+                120,
+            )],
+            &lots,
+            &stock,
+        );
+        assert_eq!(result, Err(DomainError::StockReservationExceedsAvailable));
+    }
+
+    #[test]
+    fn reservation_rejects_release_without_active_reservation() {
+        let (lots, _, stock) = setup();
+        let result = StockReservationRegister::new(
+            vec![reservation_event(
+                "EV1",
+                "RES1",
+                StockReservationEventKind::Released,
+                0.0,
+                120,
+            )],
+            &lots,
+            &stock,
+        );
+        assert_eq!(result, Err(DomainError::StockReservationNotActive));
+    }
+
+    #[test]
+    fn reservation_rejects_duplicate_events_and_invalid_quantities() {
+        let (lots, _, stock) = setup();
+        let duplicate = StockReservationRegister::new(
+            vec![
+                reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 1.0, 110),
+                reservation_event("EV1", "RES2", StockReservationEventKind::Reserved, 1.0, 120),
+            ],
+            &lots,
+            &stock,
+        );
+        assert_eq!(
+            duplicate,
+            Err(DomainError::DuplicateStockReservationEventId)
+        );
+        assert_eq!(
+            StockReservationEvent::new(
+                StockReservationEventId::parse("BAD").unwrap(),
+                StockReservationId::parse("R").unwrap(),
+                MaterialLotId::parse("LOT-RES").unwrap(),
+                StockReservationEventKind::Reserved,
+                0.0,
+                110
+            ),
+            Err(DomainError::InvalidStockReservationQuantity)
+        );
+    }
+
+    #[test]
+    fn later_consumption_cannot_spend_stock_already_reserved() {
+        let (lots, _, stock) = setup();
+        let result = StockReservationRegister::new(
+            vec![reservation_event(
+                "EV1",
+                "RES1",
+                StockReservationEventKind::Reserved,
+                9.0,
+                120,
+            )],
+            &lots,
+            &stock,
+        );
+        assert_eq!(result, Err(DomainError::StockReservationExceedsAvailable));
+    }
+
+    #[test]
+    fn reservation_accepts_finite_fractional_quantities() {
+        let (lots, _, stock) = setup();
+        let register = StockReservationRegister::new(
+            vec![reservation_event(
+                "EV1",
+                "RES1",
+                StockReservationEventKind::Reserved,
+                0.125,
+                120,
+            )],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        assert!(
+            (register.reserved_quantity(&MaterialLotId::parse("LOT-RES").unwrap()) - 0.125).abs()
+                < f64::EPSILON
+        );
+    }
+
+    #[test]
+    fn reservation_rejects_unknown_lots_and_release_on_wrong_lot() {
+        let (lots, _, stock) = setup();
+        let unknown = StockReservationEvent::new(
+            StockReservationEventId::parse("UNK").unwrap(),
+            StockReservationId::parse("R").unwrap(),
+            MaterialLotId::parse("MISSING").unwrap(),
+            StockReservationEventKind::Reserved,
+            1.0,
+            110,
+        )
+        .unwrap();
+        assert_eq!(
+            StockReservationRegister::new(vec![unknown], &lots, &stock),
+            Err(DomainError::LinkedMaterialLotNotFound(
+                MaterialLotId::parse("MISSING").unwrap()
+            ))
+        );
+        let wrong_lot = StockReservationEvent::new(
+            StockReservationEventId::parse("WRONG").unwrap(),
+            StockReservationId::parse("R").unwrap(),
+            MaterialLotId::parse("LOT-RES-2").unwrap(),
+            StockReservationEventKind::Released,
+            0.0,
+            120,
+        )
+        .unwrap();
+        let result = StockReservationRegister::new(
+            vec![
+                reservation_event("EV1", "R", StockReservationEventKind::Reserved, 1.0, 110),
+                wrong_lot,
+            ],
+            &lots,
+            &stock,
+        );
+        assert_eq!(result, Err(DomainError::StockReservationLotMismatch));
+    }
+}
+
+#[cfg(test)]
+mod stock_allocation_tests {
+    use super::*;
+
+    fn setup() -> (
+        MaterialLotRegister,
+        CultureRegister,
+        StockLedger,
+        StockReservationRegister,
+    ) {
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-ALLOC").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-ALLOC").unwrap(),
+                species_id: SpeciesId::parse("SP-ALLOC").unwrap(),
+                designation: "PO-ALLOC".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-ALLOC").unwrap(),
+                name: "Grain".into(),
+                category: MaterialCategory::Spawn,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-ALLOC").unwrap(),
+                strain_id: StrainId::parse("ST-ALLOC").unwrap(),
+                material_id: MaterialId::parse("MAT-ALLOC").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![MaterialLot::new(
+                MaterialLotId::parse("LOT-ALLOC").unwrap(),
+                MaterialId::parse("MAT-ALLOC").unwrap(),
+                "SUP-ALLOC",
+                100,
+                None,
+                10.0,
+                "kg",
+            )
+            .unwrap()],
+            &cultures,
+        )
+        .unwrap();
+        let stock = StockLedger::new(vec![], &lots).unwrap();
+        let reservations = StockReservationRegister::new(
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RE-ALLOC").unwrap(),
+                StockReservationId::parse("RES-ALLOC").unwrap(),
+                MaterialLotId::parse("LOT-ALLOC").unwrap(),
+                StockReservationEventKind::Reserved,
+                6.0,
+                110,
+            )
+            .unwrap()],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        (lots, cultures, stock, reservations)
+    }
+
+    fn allocation_event(
+        event_id: &str,
+        allocation_id: &str,
+        operation_id: &str,
+        kind: StockAllocationEventKind,
+        quantity: f64,
+        at: i64,
+    ) -> StockAllocationEvent {
+        StockAllocationEvent::new(
+            StockAllocationEventId::parse(event_id).unwrap(),
+            StockAllocationId::parse(allocation_id).unwrap(),
+            StockReservationId::parse("RES-ALLOC").unwrap(),
+            ProductionOperationId::parse(operation_id).unwrap(),
+            kind,
+            quantity,
+            at,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn allocation_assigns_reserved_quantity_to_a_production_operation() {
+        let (_, _, _, reservations) = setup();
+        let register = StockAllocationRegister::new(
+            vec![allocation_event(
+                "AE1",
+                "AL1",
+                "OP-MIX-01",
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )],
+            &reservations,
+        )
+        .unwrap();
+        let operation = ProductionOperationId::parse("OP-MIX-01").unwrap();
+        assert!((register.allocated_quantity(&operation) - 4.0).abs() < f64::EPSILON);
+        assert_eq!(register.allocations_for_operation(&operation).len(), 1);
+    }
+
+    #[test]
+    fn allocations_cannot_exceed_their_parent_reservation() {
+        let (_, _, _, reservations) = setup();
+        let result = StockAllocationRegister::new(
+            vec![
+                allocation_event(
+                    "AE1",
+                    "AL1",
+                    "OP-1",
+                    StockAllocationEventKind::Allocated,
+                    4.0,
+                    120,
+                ),
+                allocation_event(
+                    "AE2",
+                    "AL2",
+                    "OP-2",
+                    StockAllocationEventKind::Allocated,
+                    3.0,
+                    121,
+                ),
+            ],
+            &reservations,
+        );
+        assert_eq!(result, Err(DomainError::StockAllocationExceedsReservation));
+    }
+
+    #[test]
+    fn allocation_can_be_released_without_consuming_or_releasing_reservation() {
+        let (_, _, _, reservations) = setup();
+        let register = StockAllocationRegister::new(
+            vec![
+                allocation_event(
+                    "AE1",
+                    "AL1",
+                    "OP-1",
+                    StockAllocationEventKind::Allocated,
+                    4.0,
+                    120,
+                ),
+                allocation_event(
+                    "AE2",
+                    "AL1",
+                    "OP-1",
+                    StockAllocationEventKind::Released,
+                    0.0,
+                    130,
+                ),
+            ],
+            &reservations,
+        )
+        .unwrap();
+        assert!(
+            (register.allocated_quantity(&ProductionOperationId::parse("OP-1").unwrap())).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (reservations.reserved_quantity(&MaterialLotId::parse("LOT-ALLOC").unwrap()) - 6.0)
+                .abs()
+                < f64::EPSILON
+        );
+    }
+
+    #[test]
+    fn allocation_requires_an_active_reservation() {
+        let (_, _, _, reservations) = setup();
+        let result = StockAllocationRegister::new(
+            vec![allocation_event(
+                "AE1",
+                "AL1",
+                "OP-1",
+                StockAllocationEventKind::Allocated,
+                1.0,
+                100,
+            )],
+            &reservations,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::StockAllocationReservationNotActive)
+        );
+    }
+
+    #[test]
+    fn allocation_release_must_match_original_production_operation() {
+        let (_, _, _, reservations) = setup();
+        let result = StockAllocationRegister::new(
+            vec![
+                allocation_event(
+                    "AE1",
+                    "AL1",
+                    "OP-1",
+                    StockAllocationEventKind::Allocated,
+                    2.0,
+                    120,
+                ),
+                StockAllocationEvent::new(
+                    StockAllocationEventId::parse("AE2").unwrap(),
+                    StockAllocationId::parse("AL1").unwrap(),
+                    StockReservationId::parse("RES-ALLOC").unwrap(),
+                    ProductionOperationId::parse("OP-2").unwrap(),
+                    StockAllocationEventKind::Released,
+                    0.0,
+                    130,
+                )
+                .unwrap(),
+            ],
+            &reservations,
+        );
+        assert_eq!(result, Err(DomainError::StockAllocationOperationMismatch));
+    }
+
+    #[test]
+    fn allocation_rejects_duplicate_events_and_invalid_quantities() {
+        let (_, _, _, reservations) = setup();
+        let duplicate = StockAllocationRegister::new(
+            vec![
+                allocation_event(
+                    "AE1",
+                    "AL1",
+                    "OP-1",
+                    StockAllocationEventKind::Allocated,
+                    1.0,
+                    120,
+                ),
+                allocation_event(
+                    "AE1",
+                    "AL2",
+                    "OP-2",
+                    StockAllocationEventKind::Allocated,
+                    1.0,
+                    121,
+                ),
+            ],
+            &reservations,
+        );
+        assert_eq!(duplicate, Err(DomainError::DuplicateStockAllocationEventId));
+        assert_eq!(
+            StockAllocationEvent::new(
+                StockAllocationEventId::parse("BAD").unwrap(),
+                StockAllocationId::parse("AL").unwrap(),
+                StockReservationId::parse("RES").unwrap(),
+                ProductionOperationId::parse("OP").unwrap(),
+                StockAllocationEventKind::Allocated,
+                0.0,
+                120
+            ),
+            Err(DomainError::InvalidStockAllocationQuantity)
+        );
+    }
+
+    #[test]
+    fn reservation_cannot_be_released_while_its_allocation_remains_active() {
+        let (lots, _, stock, _) = setup();
+        let reservations = StockReservationRegister::new(
+            vec![
+                StockReservationEvent::new(
+                    StockReservationEventId::parse("RE1").unwrap(),
+                    StockReservationId::parse("RES-ALLOC").unwrap(),
+                    MaterialLotId::parse("LOT-ALLOC").unwrap(),
+                    StockReservationEventKind::Reserved,
+                    6.0,
+                    110,
+                )
+                .unwrap(),
+                StockReservationEvent::new(
+                    StockReservationEventId::parse("RE2").unwrap(),
+                    StockReservationId::parse("RES-ALLOC").unwrap(),
+                    MaterialLotId::parse("LOT-ALLOC").unwrap(),
+                    StockReservationEventKind::Released,
+                    0.0,
+                    140,
+                )
+                .unwrap(),
+            ],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        let result = StockAllocationRegister::new(
+            vec![allocation_event(
+                "AE1",
+                "AL1",
+                "OP-1",
+                StockAllocationEventKind::Allocated,
+                2.0,
+                120,
+            )],
+            &reservations,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::StockAllocationReservationNotActive)
+        );
+    }
+}/// Compatibility façade preserving the legacy core error surface.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Lineage {
+    inner: cultureops_mycology::Lineage,
+}
+
+impl Lineage {
+    pub fn cultures(&self) -> &[Culture] {
+        self.inner.cultures()
+    }
+
+    pub fn ancestors_of(&self, id: &CultureId) -> Result<Vec<CultureId>, DomainError> {
+        self.inner.ancestors_of(id).map_err(map_lineage_error)
+    }
+
+    pub fn descendants_of(&self, id: &CultureId) -> Result<Vec<CultureId>, DomainError> {
+        self.inner.descendants_of(id).map_err(map_lineage_error)
+    }
+}
+
+fn map_lineage_error(error: cultureops_mycology::MycologyLineageError) -> DomainError {
+    match error {
+        cultureops_mycology::MycologyLineageError::DuplicateCultureId => {
+            DomainError::DuplicateCultureId
+        }
+        cultureops_mycology::MycologyLineageError::MissingParent { child, parent } => {
+            DomainError::MissingParent { child, parent }
+        }
+        cultureops_mycology::MycologyLineageError::SelfParent => DomainError::SelfParent,
+        cultureops_mycology::MycologyLineageError::Cycle => DomainError::LineageCycle,
+        cultureops_mycology::MycologyLineageError::CultureNotFound => DomainError::CultureNotFound,
+    }
+}
+
+impl<const N: usize> TryFrom<[Culture; N]> for Lineage {
+    type Error = DomainError;
+
+    fn try_from(cultures: [Culture; N]) -> Result<Self, Self::Error> {
+        cultureops_mycology::Lineage::try_from(cultures)
+            .map(|inner| Self { inner })
+            .map_err(map_lineage_error)
+    }
+}
+
+impl TryFrom<Vec<Culture>> for Lineage {
+    type Error = DomainError;
+
+    fn try_from(cultures: Vec<Culture>) -> Result<Self, Self::Error> {
+        cultureops_mycology::Lineage::try_from(cultures)
+            .map(|inner| Self { inner })
+            .map_err(map_lineage_error)
     }
 }
 
