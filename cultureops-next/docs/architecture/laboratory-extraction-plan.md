@@ -2,6 +2,8 @@
 
 ## État au 5 décembre 2026
 
+Le crate `cultureops-application` est désormais membre du workspace et dépend uniquement de `cultureops-kernel`. Il introduit un premier contrat de résolution biologique inter-domaines : `BiologicalReference`, `BiologicalReferenceResolver`, `ReferenceResolution` et `require_resolved_reference`. Six tests spécifient les références opaques, les versions, la résolution positive/négative et la propagation des erreurs. Aucun adaptateur concret n'est encore raccordé.
+
 Le crate `cultureops-laboratory` est membre du workspace et dépend uniquement de `cultureops-kernel`.
 
 ### Déjà extrait
@@ -47,3 +49,8 @@ L'examen du code actuel montre que l'extraction des mesures est déjà plus avan
 6. Garder le payload `bal-measurement-bin-v1` strictement inchangé. Toute modification des champs, tags, ordre, encodage ou digest exige un nouveau schéma versionné et des tests de compatibilité dédiés.
 
 Cette séquence évite de créer une dépendance directe Laboratoire → Mycology sous couvert d'une extraction partielle. Elle évite également de faire de Core le propriétaire permanent des règles d'intégration.
+
+
+## Application — prochaine tranche
+
+Le port est volontairement abstrait et ne contient aucune dépendance vers Mycology. La prochaine tranche doit fournir un adaptateur applicatif qui consulte le propriétaire biologique, puis déplacer les contrôles de références croisés depuis Core vers un cas d'utilisation Application. Il faudra tester les réponses de référence périmée, accès refusé, propriétaire indisponible et incohérence de type/version avant de supprimer la façade historique.
