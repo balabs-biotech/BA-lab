@@ -147,6 +147,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
                 ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment,
                     culture,
+                    ..
                 } => (experiment, culture),
                 _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
             };
