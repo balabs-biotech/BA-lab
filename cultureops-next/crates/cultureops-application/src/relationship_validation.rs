@@ -71,12 +71,14 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
         CrossDomainRelation::MeasurementOfBiologicalEvent => match (&source, &target) {
-                (
-                    ResolvedApplicationReference::LaboratoryMeasurement {
-                        culture: measurement_culture,
-                    },
-                    ResolvedApplicationReference::BiologicalEvent { culture: event_culture },
-                ) if measurement_culture == event_culture => Ok(()),
+            (
+                ResolvedApplicationReference::LaboratoryMeasurement {
+                    culture: measurement_culture,
+                },
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: event_culture,
+                },
+            ) if measurement_culture == event_culture => Ok(()),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
         CrossDomainRelation::ProtocolOutcomeEvidence => {
@@ -108,8 +110,10 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let resolved_context = resolver
                 .resolve(context)
                 .map_err(|_| CrossDomainLinkValidationError::ContextNotFound)?;
-            if !matches!(resolved_context, ResolvedApplicationReference::LaboratoryExperiment)
-                || unit.0 != context.reference()
+            if !matches!(
+                resolved_context,
+                ResolvedApplicationReference::LaboratoryExperiment
+            ) || unit.0 != context.reference()
             {
                 return Err(CrossDomainLinkValidationError::RelationshipMismatch);
             }
@@ -141,7 +145,8 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
                 return Err(CrossDomainLinkValidationError::RelationshipMismatch);
             }
             match &target {
-                ResolvedApplicationReference::BiologicalEvent { culture } if unit.1 == culture =>
+                ResolvedApplicationReference::BiologicalEvent { culture }
+                    if unit.1 == culture =>
                 {
                     Ok(())
                 }
