@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub use cultureops_laboratory::{ProtocolId, ProtocolStep};
+pub use cultureops_laboratory::ProtocolStep;
 
 pub use cultureops_mycology::{
     Culture, CultureEvent as MycologyCultureEvent, CultureEventKind, CultureId, CultureRecord,
@@ -83,6 +83,7 @@ macro_rules! string_id {
     };
 }
 
+string_id!(ProtocolId);
 string_id!(MaterialId);
 string_id!(MaterialLotId);
 string_id!(StockMovementId);
@@ -565,10 +566,18 @@ impl ProtocolDefinition {
         title: impl Into<String>,
         steps: Vec<ProtocolStep>,
     ) -> Result<Self, DomainError> {
-        let inner = cultureops_laboratory::ProtocolDefinition::new(id, version, title, steps)
+        let core_id = id.clone();
+        let laboratory_id = cultureops_laboratory::ProtocolId::parse(id.as_str())
             .map_err(map_laboratory_protocol_error)?;
+        let inner = cultureops_laboratory::ProtocolDefinition::new(
+            laboratory_id,
+            version,
+            title,
+            steps,
+        )
+        .map_err(map_laboratory_protocol_error)?;
         Ok(Self {
-            id: inner.id().clone(),
+            id: core_id,
             version: inner.version(),
             title: inner.title().to_owned(),
             steps: inner.steps().to_vec(),
@@ -626,8 +635,10 @@ impl ProtocolRegister {
         id: &ProtocolId,
         version: u32,
     ) -> Result<&ProtocolDefinition, DomainError> {
+        let laboratory_id = cultureops_laboratory::ProtocolId::parse(id.as_str())
+            .map_err(map_laboratory_protocol_error)?;
         self.inner
-            .version(id, version)
+            .version(&laboratory_id, version)
             .map_err(map_laboratory_protocol_error)?;
         self.positions
             .get(&(id.clone(), version))
