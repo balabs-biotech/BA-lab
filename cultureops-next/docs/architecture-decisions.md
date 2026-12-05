@@ -223,3 +223,8 @@ La structure actuelle du crate `cultureops-core` est une étape de transition, p
 
 
 **Cartographie des propriétaires :** voir [`domain-ownership-map.md`](architecture/domain-ownership-map.md) pour l'inventaire des types actuellement présents dans `cultureops-core`, leur propriétaire cible, les relations autorisées et les garde-fous d'extraction.
+
+
+### Première extraction effective — Green Tech
+
+Le crate `cultureops-green-tech` a été ajouté au workspace. Le modèle d'observation environnementale, les identifiants de site/observation, le contrat de requête avec validation de période, le port fournisseur et leurs tests résident dans ce crate, qui ne dépend pas de `cultureops-core`. Le crate transitoire `cultureops-core` dépend encore de Green Tech et ré-exporte ses types pour compatibilité. Le port de lecture transactionnel reste dans `cultureops-core` jusqu'à l'extraction de la couche application. Cette passerelle est provisoire et ne constitue pas le graphe de dépendances final.
