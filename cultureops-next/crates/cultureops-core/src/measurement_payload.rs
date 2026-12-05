@@ -69,8 +69,7 @@ pub fn canonical_measurement_v1(
 }
 
 fn append_string(bytes: &mut Vec<u8>, value: &str) -> Result<(), MeasurementPayloadError> {
-    let length =
-        u32::try_from(value.len()).map_err(|_| MeasurementPayloadError::FieldTooLarge)?;
+    let length = u32::try_from(value.len()).map_err(|_| MeasurementPayloadError::FieldTooLarge)?;
     bytes.extend_from_slice(&length.to_be_bytes());
     bytes.extend_from_slice(value.as_bytes());
     Ok(())
