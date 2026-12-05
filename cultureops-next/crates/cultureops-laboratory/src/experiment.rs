@@ -225,7 +225,7 @@ impl ExperimentRegister {
     }
 }
 
-//! Tests-first contract for laboratory experiments and experimental units.
+// Tests-first contract for laboratory experiments and experimental units.
 
 #[cfg(test)]
 mod experiment_contract_tests {
