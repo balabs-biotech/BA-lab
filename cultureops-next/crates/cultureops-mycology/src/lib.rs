@@ -12,6 +12,7 @@ pub enum MycologyIdError {
     InvalidSpeciesId,
     InvalidStrainId,
     InvalidCultureId,
+    InvalidEventId,
 }
 
 macro_rules! biological_id {
@@ -935,6 +936,143 @@ mod culture_register_tests {
     }
 }
 
+
+
+
+/// Stable identifier for a biological culture event.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct EventId(String);
+
+impl EventId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, MycologyIdError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(MycologyIdError::InvalidEventId);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CultureEventKind {
+    Created,
+    Transferred,
+    Stored,
+    StatusChanged,
+    SampleCollected,
+    NoteRecorded,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyEventError {
+    InvalidActorIdentifier,
+}
+
+impl fmt::Display for MycologyEventError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidActorIdentifier => formatter.write_str("actor identifier must not be blank"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyEventError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CultureEvent {
+    id: EventId,
+    culture_id: CultureId,
+    kind: CultureEventKind,
+    occurred_at: i64,
+    actor_id: Option<String>,
+}
+
+impl CultureEvent {
+    pub fn new(
+        id: EventId,
+        culture_id: CultureId,
+        kind: CultureEventKind,
+        occurred_at: i64,
+        actor_id: Option<String>,
+    ) -> Result<Self, MycologyEventError> {
+        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(MycologyEventError::InvalidActorIdentifier);
+        }
+        Ok(Self { id, culture_id, kind, occurred_at, actor_id })
+    }
+
+    pub fn id(&self) -> &EventId { &self.id }
+    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
+    pub fn kind(&self) -> CultureEventKind { self.kind }
+    pub fn occurred_at(&self) -> i64 { self.occurred_at }
+    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyEventLogError {
+    DuplicateEventId,
+    CultureNotFound { event: EventId, culture: CultureId },
+    EventNotFound,
+}
+
+impl fmt::Display for MycologyEventLogError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateEventId => formatter.write_str("event identifiers must be unique"),
+            Self::CultureNotFound { event, culture } => {
+                write!(formatter, "culture {culture} referenced by event {event} does not exist")
+            }
+            Self::EventNotFound => formatter.write_str("event was not found in this log"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyEventLogError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MycologyEventLog {
+    events: Vec<CultureEvent>,
+}
+
+impl MycologyEventLog {
+    pub fn new(
+        events: Vec<CultureEvent>,
+        register: &MycologyCultureRegister,
+    ) -> Result<Self, MycologyEventLogError> {
+        let mut ids = HashMap::with_capacity(events.len());
+        for (position, event) in events.iter().enumerate() {
+            if ids.insert(event.id.clone(), position).is_some() {
+                return Err(MycologyEventLogError::DuplicateEventId);
+            }
+            if register.culture(&event.culture_id).is_err() {
+                return Err(MycologyEventLogError::CultureNotFound {
+                    event: event.id.clone(),
+                    culture: event.culture_id.clone(),
+                });
+            }
+        }
+        Ok(Self { events })
+    }
+
+    pub fn events(&self) -> &[CultureEvent] { &self.events }
+
+    pub fn event(&self, id: &EventId) -> Result<&CultureEvent, MycologyEventLogError> {
+        self.events.iter().find(|event| &event.id == id)
+            .ok_or(MycologyEventLogError::EventNotFound)
+    }
+
+    pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
+        let mut timeline = self.events.iter()
+            .filter(|event| &event.culture_id == culture_id)
+            .collect::<Vec<_>>();
+        timeline.sort_by_key(|event| event.occurred_at);
+        timeline
+    }
+}
 
 #[cfg(test)]
 mod culture_event_tests {
