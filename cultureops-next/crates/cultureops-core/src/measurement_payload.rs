@@ -248,8 +248,8 @@ mod tests {
     #[test]
     fn measurement_sync_operation_v1_pins_the_canonical_bytes_and_digest() {
         use crate::{
-            ApplicationContext, LocalStorageScope, OrganizationId, RequestId,
-            SyncOperationId, UserId,
+            ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncOperationId,
+            UserId,
         };
 
         let record = measurement(
@@ -283,7 +283,10 @@ mod tests {
             metadata.canonicalization(),
             super::MEASUREMENT_CANONICALIZATION_V1
         );
-        assert_eq!(metadata.canonical_payload_bytes(), Some(expected_bytes.as_slice()));
+        assert_eq!(
+            metadata.canonical_payload_bytes(),
+            Some(expected_bytes.as_slice())
+        );
         assert_eq!(
             metadata.digest().as_bytes(),
             crate::SyncPayloadDigest::sha256(&expected_bytes).as_bytes()
@@ -313,12 +316,9 @@ mod tests {
         let scope = LocalStorageScope::from_context(&context);
         let operation_id = SyncOperationId::parse("stable-operation-id").unwrap();
 
-        let operation = super::measurement_sync_operation_v1(
-            operation_id.clone(),
-            scope.clone(),
-            record,
-        )
-        .unwrap();
+        let operation =
+            super::measurement_sync_operation_v1(operation_id.clone(), scope.clone(), record)
+                .unwrap();
 
         assert_eq!(operation.id(), &operation_id);
         assert_eq!(operation.scope(), &scope);
