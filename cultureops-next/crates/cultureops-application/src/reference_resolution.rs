@@ -86,10 +86,7 @@ pub struct ReferenceResolution {
 }
 
 impl ReferenceResolution {
-    pub fn new(
-        reference: BiologicalReference,
-        status: ReferenceResolutionStatus,
-    ) -> Self {
+    pub fn new(reference: BiologicalReference, status: ReferenceResolutionStatus) -> Self {
         Self { reference, status }
     }
 
@@ -188,11 +185,8 @@ mod tests {
     #[test]
     fn application_guard_rejects_unresolved_biological_reference() {
         let reference = BiologicalReference::culture("culture:9").unwrap();
-        let error = require_resolved_reference(
-            &FakeResolver { exists: false },
-            &reference,
-        )
-        .unwrap_err();
+        let error =
+            require_resolved_reference(&FakeResolver { exists: false }, &reference).unwrap_err();
 
         assert_eq!(error, ReferenceResolutionError::NotFound);
     }
@@ -200,11 +194,8 @@ mod tests {
     #[test]
     fn application_guard_accepts_a_resolved_reference() {
         let reference = BiologicalReference::culture("culture:9").unwrap();
-        let resolved = require_resolved_reference(
-            &FakeResolver { exists: true },
-            &reference,
-        )
-        .unwrap();
+        let resolved =
+            require_resolved_reference(&FakeResolver { exists: true }, &reference).unwrap();
 
         assert_eq!(resolved, reference);
     }
@@ -236,11 +227,7 @@ mod tests {
             Err(BiologicalReferenceError::InvalidIdentifier)
         );
         assert_eq!(
-            BiologicalReference::from_versioned(
-                BiologicalReferenceKind::Sample,
-                "sample:1",
-                0,
-            ),
+            BiologicalReference::from_versioned(BiologicalReferenceKind::Sample, "sample:1", 0,),
             Err(BiologicalReferenceError::InvalidVersion)
         );
     }
