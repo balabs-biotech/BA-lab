@@ -1,0 +1,247 @@
+//! Canonical binary representation for the first synchronized measurement schema.
+//!
+//! The format is deliberately independent of serde and JSON canonicalization.
+//! All strings are UTF-8 with their exact stored bytes; no Unicode normalization,
+//! trimming, case folding or line-ending conversion is performed. Numeric
+//! readings use the exact IEEE-754 binary64 bit pattern in big-endian order,
+//! including the sign bit of zero. The domain constructor already rejects
+//! non-finite values.
+
+use crate::{MeasurementRecord, ObservationTarget};
+
+/// Stable payload-kind identifier for measurement records.
+pub const MEASUREMENT_PAYLOAD_KIND_V1: &str = "measurement";
+/// Stable schema version for the first measurement payload.
+pub const MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1: u32 = 1;
+/// Stable canonicalization identifier for the first measurement payload.
+pub const MEASUREMENT_CANONICALIZATION_V1: &str = "bal-measurement-bin-v1";
+
+/// Failure while producing the canonical measurement byte representation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasurementPayloadError {
+    FieldTooLarge,
+}
+
+/// Encodes one validated measurement using the immutable v1 binary contract.
+///
+/// Layout (all integers big-endian):
+///
+/// - magic/version: `BALM 00 01`;
+/// - measurement ID: u32 byte length + UTF-8 bytes;
+/// - target: u8 tag (0 culture, 1 sample) + length-prefixed target ID;
+/// - variable code: length-prefixed UTF-8;
+/// - value: IEEE-754 binary64 bits;
+/// - unit code: length-prefixed UTF-8;
+/// - measured-at: signed i64;
+/// - method and instrument: one-byte presence tag, then a length-prefixed
+///   UTF-8 value when present.
+///
+/// The order above is normative. Optional absence (tag 0) differs from
+/// presence (tag 1). This function does not include user/organization scope;
+/// that remains part of the outer synchronization idempotency key.
+pub fn canonical_measurement_v1(
+    measurement: &MeasurementRecord,
+) -> Result<Vec<u8>, MeasurementPayloadError> {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"BALM\0\x01");
+    append_string(&mut bytes, measurement.id().as_str())?;
+
+    match measurement.target() {
+        ObservationTarget::Culture(id) => {
+            bytes.push(0);
+            append_string(&mut bytes, id.as_str())?;
+        }
+        ObservationTarget::Sample(id) => {
+            bytes.push(1);
+            append_string(&mut bytes, id.as_str())?;
+        }
+    }
+
+    append_string(&mut bytes, measurement.variable_code())?;
+    bytes.extend_from_slice(&measurement.value().to_bits().to_be_bytes());
+    append_string(&mut bytes, measurement.unit_code())?;
+    bytes.extend_from_slice(&measurement.measured_at().to_be_bytes());
+
+    append_optional_string(&mut bytes, measurement.method_code())?;
+    append_optional_string(&mut bytes, measurement.instrument_id())?;
+
+    Ok(bytes)
+}
+
+fn append_string(bytes: &mut Vec<u8>, value: &str) -> Result<(), MeasurementPayloadError> {
+    let length = u32::try_from(value.len()).map_err(|_| MeasurementPayloadError::FieldTooLarge)?;
+    bytes.extend_from_slice(&length.to_be_bytes());
+    bytes.extend_from_slice(value.as_bytes());
+    Ok(())
+}
+
+fn append_optional_string(
+    bytes: &mut Vec<u8>,
+    value: Option<&str>,
+) -> Result<(), MeasurementPayloadError> {
+    match value {
+        Some(value) => {
+            bytes.push(1);
+            append_string(bytes, value)
+        }
+        None => {
+            bytes.push(0);
+            Ok(())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::canonical_measurement_v1;
+    use crate::{CultureId, MeasurementId, MeasurementRecord, ObservationTarget};
+
+    fn measurement(
+        id: &str,
+        target: ObservationTarget,
+        value: f64,
+        method: Option<&str>,
+        instrument: Option<&str>,
+    ) -> MeasurementRecord {
+        MeasurementRecord::new(
+            MeasurementId::parse(id).unwrap(),
+            target,
+            "temp",
+            value,
+            "Cel",
+            42,
+            method.map(str::to_owned),
+            instrument.map(str::to_owned),
+        )
+        .unwrap()
+    }
+
+    fn hex(bytes: &[u8]) -> String {
+        use std::fmt::Write as _;
+
+        let mut encoded = String::with_capacity(bytes.len() * 2);
+        for byte in bytes {
+            write!(&mut encoded, "{byte:02x}").unwrap();
+        }
+        encoded
+    }
+
+    #[test]
+    fn canonical_measurement_v1_has_a_stable_field_order_and_binary_representation() {
+        let record = measurement(
+            "m1",
+            ObservationTarget::Culture(CultureId::parse("c1").unwrap()),
+            24.5,
+            Some("probe"),
+            None,
+        );
+
+        let bytes = canonical_measurement_v1(&record).unwrap();
+
+        assert_eq!(
+            hex(&bytes),
+            concat!(
+                "42414c4d0001",
+                "000000026d31",
+                "00",
+                "000000026331",
+                "0000000474656d70",
+                "4038800000000000",
+                "0000000343656c",
+                "000000000000002a",
+                "01",
+                "0000000570726f6265",
+                "00"
+            )
+        );
+    }
+
+    #[test]
+    fn canonical_measurement_v1_distinguishes_culture_and_sample_targets() {
+        let culture = measurement(
+            "m1",
+            ObservationTarget::Culture(CultureId::parse("same-id").unwrap()),
+            1.0,
+            None,
+            None,
+        );
+        let sample = measurement(
+            "m1",
+            ObservationTarget::Sample(crate::SampleId::parse("same-id").unwrap()),
+            1.0,
+            None,
+            None,
+        );
+
+        assert_ne!(
+            canonical_measurement_v1(&culture).unwrap(),
+            canonical_measurement_v1(&sample).unwrap()
+        );
+    }
+
+    #[test]
+    fn canonical_measurement_v1_preserves_optional_field_presence() {
+        let absent = measurement(
+            "m1",
+            ObservationTarget::Culture(CultureId::parse("c1").unwrap()),
+            1.0,
+            None,
+            None,
+        );
+        let present = measurement(
+            "m1",
+            ObservationTarget::Culture(CultureId::parse("c1").unwrap()),
+            1.0,
+            Some("method"),
+            None,
+        );
+
+        assert_ne!(
+            canonical_measurement_v1(&absent).unwrap(),
+            canonical_measurement_v1(&present).unwrap()
+        );
+    }
+
+    #[test]
+    fn canonical_measurement_v1_preserves_negative_zero_bits() {
+        let positive_zero = measurement(
+            "m1",
+            ObservationTarget::Culture(CultureId::parse("c1").unwrap()),
+            0.0,
+            None,
+            None,
+        );
+        let negative_zero = measurement(
+            "m1",
+            ObservationTarget::Culture(CultureId::parse("c1").unwrap()),
+            -0.0,
+            None,
+            None,
+        );
+
+        assert_ne!(
+            canonical_measurement_v1(&positive_zero).unwrap(),
+            canonical_measurement_v1(&negative_zero).unwrap()
+        );
+    }
+
+    #[test]
+    fn canonical_measurement_v1_is_deterministic_for_unicode_values() {
+        let record = MeasurementRecord::new(
+            MeasurementId::parse("mesure-échantillon").unwrap(),
+            ObservationTarget::Sample(crate::SampleId::parse("échantillon-1").unwrap()),
+            "humidité",
+            67.25,
+            "%",
+            1_735_689_600,
+            Some("méthode-éprouvée".to_owned()),
+            Some("capteur-温度".to_owned()),
+        )
+        .unwrap();
+
+        assert_eq!(
+            canonical_measurement_v1(&record).unwrap(),
+            canonical_measurement_v1(&record).unwrap()
+        );
+    }
+}
