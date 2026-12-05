@@ -98,7 +98,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let outcome_target = match &source {
                 ResolvedApplicationReference::LaboratoryProtocolStepOutcome { target, .. } => {
                     target
-                },
+                }
                 _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
             };
             let evidence_target = target_of_evidence(&target)
