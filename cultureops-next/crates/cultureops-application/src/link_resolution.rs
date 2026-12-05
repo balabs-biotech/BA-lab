@@ -181,7 +181,7 @@ mod tests {
                 ApplicationReferenceKind::LaboratoryMeasurement,
                 "measurement:missing",
             ),
-            reference(ApplicationReferenceKind.MycologyBiologicalEvent, "event:1"),
+            reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event:1"),
             None,
         )
         .unwrap();
