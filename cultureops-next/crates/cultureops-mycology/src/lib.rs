@@ -649,12 +649,25 @@ impl fmt::Display for MycologyCultureRegisterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateCultureId => formatter.write_str("culture identifiers must be unique"),
-            Self::StrainNotFound { culture, strain } => write!(formatter, "strain {strain} for culture {culture} does not exist in the biological catalogue"),
-            Self::InvalidRootGeneration { culture } => write!(formatter, "root culture {culture} must have generation zero"),
-            Self::MissingParent { child, parent } => write!(formatter, "parent {parent} for culture {child} does not exist"),
-            Self::ParentStrainMismatch { child, parent } => write!(formatter, "parent {parent} and child {child} must use the same strain"),
-            Self::GenerationOverflow { parent } => write!(formatter, "generation overflow for parent {parent}"),
-            Self::InvalidChildGeneration { child, expected, actual } => write!(formatter, "child {child} generation must be {expected}, got {actual}"),
+            Self::StrainNotFound { culture, strain } => write!(
+                formatter,
+                "strain {strain} for culture {culture} does not exist in the biological catalogue"
+            ),
+            Self::InvalidRootGeneration { culture } => {
+                write!(formatter, "root culture {culture} must have generation zero")
+            }
+            Self::MissingParent { child, parent } => {
+                write!(formatter, "parent {parent} for culture {child} does not exist")
+            }
+            Self::ParentStrainMismatch { child, parent } => {
+                write!(formatter, "parent {parent} and child {child} must use the same strain")
+            }
+            Self::GenerationOverflow { parent } => {
+                write!(formatter, "generation overflow for parent {parent}")
+            }
+            Self::InvalidChildGeneration { child, expected, actual } => {
+                write!(formatter, "child {child} generation must be {expected}, got {actual}")
+            }
             Self::SelfParent => formatter.write_str("a culture cannot be its own parent"),
             Self::LineageCycle => formatter.write_str("culture lineage cannot contain cycles"),
             Self::CultureNotFound => formatter.write_str("culture was not found in this register"),
@@ -687,25 +700,42 @@ impl MycologyCultureRegister {
 
         for culture in &cultures {
             if catalog.strain(&culture.strain_id).is_err() {
-                return Err(MycologyCultureRegisterError::StrainNotFound { culture: culture.id.clone(), strain: culture.strain_id.clone() });
+                return Err(MycologyCultureRegisterError::StrainNotFound {
+                    culture: culture.id.clone(),
+                    strain: culture.strain_id.clone(),
+                });
             }
 
             match culture.parent_id.as_ref() {
                 None if culture.generation != 0 => {
-                    return Err(MycologyCultureRegisterError::InvalidRootGeneration { culture: culture.id.clone() });
+                    return Err(MycologyCultureRegisterError::InvalidRootGeneration {
+                        culture: culture.id.clone(),
+                    });
                 }
                 Some(parent_id) => {
                     let parent_position = culture_positions
                         .get(parent_id)
-                        .ok_or_else(|| MycologyCultureRegisterError::MissingParent { child: culture.id.clone(), parent: parent_id.clone() })?;
+                        .ok_or_else(|| MycologyCultureRegisterError::MissingParent {
+                            child: culture.id.clone(),
+                            parent: parent_id.clone(),
+                        })?;
                     let parent = &cultures[*parent_position];
                     if parent.strain_id != culture.strain_id {
-                        return Err(MycologyCultureRegisterError::ParentStrainMismatch { child: culture.id.clone(), parent: parent.id.clone() });
+                        return Err(MycologyCultureRegisterError::ParentStrainMismatch {
+                            child: culture.id.clone(),
+                            parent: parent.id.clone(),
+                        });
                     }
                     let expected = parent.generation.checked_add(1)
-                        .ok_or_else(|| MycologyCultureRegisterError::GenerationOverflow { parent: parent.id.clone() })?;
+                        .ok_or_else(|| MycologyCultureRegisterError::GenerationOverflow {
+                            parent: parent.id.clone(),
+                        })?;
                     if culture.generation != expected {
-                        return Err(MycologyCultureRegisterError::InvalidChildGeneration { child: culture.id.clone(), expected, actual: culture.generation });
+                        return Err(MycologyCultureRegisterError::InvalidChildGeneration {
+                            child: culture.id.clone(),
+                            expected,
+                            actual: culture.generation,
+                        });
                     }
                 }
                 None => {}
@@ -720,8 +750,12 @@ impl MycologyCultureRegister {
         Lineage::try_from(lineage).map_err(|error| match error {
             MycologyLineageError::SelfParent => MycologyCultureRegisterError::SelfParent,
             MycologyLineageError::Cycle => MycologyCultureRegisterError::LineageCycle,
-            MycologyLineageError::DuplicateCultureId => MycologyCultureRegisterError::DuplicateCultureId,
-            MycologyLineageError::MissingParent { child, parent } => MycologyCultureRegisterError::MissingParent { child, parent },
+            MycologyLineageError::DuplicateCultureId => {
+                MycologyCultureRegisterError::DuplicateCultureId
+            }
+            MycologyLineageError::MissingParent { child, parent } => {
+                MycologyCultureRegisterError::MissingParent { child, parent }
+            }
             MycologyLineageError::CultureNotFound => MycologyCultureRegisterError::CultureNotFound,
         })?;
 
@@ -812,7 +846,11 @@ mod culture_register_tests {
 
         assert_eq!(register.cultures().len(), 1);
         assert_eq!(
-            register.culture(&CultureId::parse("CUL-REG-1").unwrap()).unwrap().material_id.as_str(),
+            register
+                .culture(&CultureId::parse("CUL-REG-1").unwrap())
+                .unwrap()
+                .material_id
+                .as_str(),
             "LAB-MATERIAL-NOT-LOADED"
         );
     }
@@ -836,7 +874,10 @@ mod culture_register_tests {
         let result = MycologyCultureRegister::new(catalog(), vec![unknown]);
         assert_eq!(
             result,
-            Err(MycologyCultureRegisterError::StrainNotFound { culture: CultureId::parse("CUL-UNKNOWN").unwrap(), strain: StrainId::parse("ST-MISSING").unwrap() })
+            Err(MycologyCultureRegisterError::StrainNotFound {
+                culture: CultureId::parse("CUL-UNKNOWN").unwrap(),
+                strain: StrainId::parse("ST-MISSING").unwrap(),
+            })
         );
     }
 
@@ -848,7 +889,9 @@ mod culture_register_tests {
         );
         assert_eq!(
             result,
-            Err(MycologyCultureRegisterError::InvalidRootGeneration { culture: CultureId::parse("CUL-ROOT").unwrap() })
+            Err(MycologyCultureRegisterError::InvalidRootGeneration {
+                culture: CultureId::parse("CUL-ROOT").unwrap(),
+            })
         );
     }
 
@@ -863,7 +906,11 @@ mod culture_register_tests {
         );
         assert_eq!(
             result,
-            Err(MycologyCultureRegisterError::InvalidChildGeneration { child: CultureId::parse("CUL-CHILD").unwrap(), expected: 1, actual: 3 })
+            Err(MycologyCultureRegisterError::InvalidChildGeneration {
+                child: CultureId::parse("CUL-CHILD").unwrap(),
+                expected: 1,
+                actual: 3,
+            })
         );
     }
 
@@ -878,7 +925,11 @@ mod culture_register_tests {
         )
         .unwrap();
         assert_eq!(
-            register.cultures().iter().map(|item| item.id.as_str()).collect::<Vec<_>>(),
+            register
+                .cultures()
+                .iter()
+                .map(|item| item.id.as_str())
+                .collect::<Vec<_>>(),
             vec!["CUL-B", "CUL-A"]
         );
     }
