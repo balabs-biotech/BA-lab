@@ -35,8 +35,7 @@ Les protocoles de culture spécialisés pourront être extraits en sous-module M
 Propriétaire de :
 - `EnvironmentalLocationId`, `EnvironmentalObservationId`
 - `EnvironmentalProvider`, `EnvironmentalObservationKind`, `EnvironmentalQuality`
-- `ExternalEnvironmentalObservation`, `EnvironmentalContextQuery`, `EnvironmentalQueryError`
-- `EnvironmentalContextQuery`, `EnvironmentalQueryError`, `EnvironmentalContextProviderPort`
+- `ExternalEnvironmentalObservation`, `EnvironmentalContextQuery`, `EnvironmentalQueryError`, `EnvironmentalContextProviderPort`
 - à venir : sites/parcelles, séries de capteurs, données météo et agroclimatiques, sources publiques/OSINT environnementales, scènes satellite, géométries, indices dérivés, provenance et qualité.
 
 **Interdiction de fusion sémantique :** une estimation NASA POWER, une lecture d'un capteur local, une observation manuelle et une valeur dérivée d'une scène Sentinel ne sont pas interchangeables. Green Tech conserve la source, le type, la période, la résolution, la méthode, la qualité et la date de collecte. Il ne réutilise pas le modèle `MeasurementRecord` du laboratoire pour masquer ces différences.
@@ -50,6 +49,8 @@ Ces types ne doivent pas devenir des propriétaires de règles métier :
 - Les erreurs génériques ne doivent pas contenir de règles métier propres à un domaine. Le `DomainError` actuel est à décomposer lors de l'extraction.
 
 Les ports d'application qui exposent des objets de production, stock, mesures ou observations doivent être déplacés vers le contexte propriétaire ou vers `cultureops-application` si, et seulement si, ils orchestrent plusieurs contextes. Le noyau ne doit pas connaître les modèles de production ou de Green Tech.
+
+Le port `EnvironmentalContextReadPort` reste temporairement dans `cultureops-core` : il dépend de `ApplicationContext` et `ApplicationTransaction`. Il sera déplacé vers `cultureops-application` lors de la séparation de cette couche, sans être placé dans le crate de domaine Green Tech.
 
 ## 3. Relations autorisées entre domaines
 
