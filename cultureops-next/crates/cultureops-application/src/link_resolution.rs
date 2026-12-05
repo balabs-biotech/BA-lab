@@ -25,10 +25,7 @@ pub enum CrossDomainLinkValidationError {
 /// an experiment-unit/evidence association must refer to the unit's exact target.
 /// Implementations must not grant access merely because a reference is valid.
 pub trait CrossDomainLinkValidator {
-    fn validate(
-        &self,
-        link: &CrossDomainLink,
-    ) -> Result<(), CrossDomainLinkValidationError>;
+    fn validate(&self, link: &CrossDomainLink) -> Result<(), CrossDomainLinkValidationError>;
 }
 
 /// Validates one association before a cross-domain use case proceeds.
@@ -57,9 +54,7 @@ pub fn require_valid_cross_domain_links<V: CrossDomainLinkValidator>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        ApplicationReference, ApplicationReferenceKind, CrossDomainRelation,
-    };
+    use crate::{ApplicationReference, ApplicationReferenceKind, CrossDomainRelation};
 
     struct SetValidator {
         valid_links: Vec<CrossDomainLink>,
@@ -67,10 +62,7 @@ mod tests {
     }
 
     impl CrossDomainLinkValidator for SetValidator {
-        fn validate(
-            &self,
-            link: &CrossDomainLink,
-        ) -> Result<(), CrossDomainLinkValidationError> {
+        fn validate(&self, link: &CrossDomainLink) -> Result<(), CrossDomainLinkValidationError> {
             if let Some(error) = self.failure {
                 return Err(error);
             }
@@ -89,7 +81,10 @@ mod tests {
     fn observation_event_link() -> CrossDomainLink {
         CrossDomainLink::new(
             CrossDomainRelation::ObservationOfBiologicalEvent,
-            reference(ApplicationReferenceKind::MycologyObservation, "observation:1"),
+            reference(
+                ApplicationReferenceKind::MycologyObservation,
+                "observation:1",
+            ),
             reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event:1"),
             None,
         )
@@ -104,10 +99,7 @@ mod tests {
             failure: None,
         };
 
-        assert_eq!(
-            require_valid_cross_domain_link(&validator, &link),
-            Ok(link)
-        );
+        assert_eq!(require_valid_cross_domain_link(&validator, &link), Ok(link));
     }
 
     #[test]
@@ -161,7 +153,10 @@ mod tests {
         let first = observation_event_link();
         let second = CrossDomainLink::new(
             CrossDomainRelation::MeasurementOfBiologicalEvent,
-            reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement:1"),
+            reference(
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "measurement:1",
+            ),
             reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event:1"),
             None,
         )
@@ -205,6 +200,9 @@ mod tests {
             failure: None,
         };
 
-        assert_eq!(require_valid_cross_domain_links(&validator, &[]), Ok(Vec::new()));
+        assert_eq!(
+            require_valid_cross_domain_links(&validator, &[]),
+            Ok(Vec::new())
+        );
     }
 }
