@@ -261,6 +261,41 @@ mod tests {
         }
     }
 
+
+    #[test]
+    fn typed_resolution_rejects_a_result_from_another_reference_kind() {
+        let reference = reference(ApplicationReferenceKind::MycologyCulture, "culture-1");
+        let resolver = resolver(vec![(
+            reference.clone(),
+            ResolvedApplicationReference::BiologicalEvent {
+                culture: versioned("culture-1"),
+            },
+        )]);
+
+        assert_eq!(
+            resolve_typed_reference(&resolver, &reference),
+            Err(CrossDomainLinkValidationError::RelationshipMismatch)
+        );
+    }
+
+    #[test]
+    fn typed_resolution_accepts_a_matching_biological_culture() {
+        let reference = reference(ApplicationReferenceKind::MycologyCulture, "culture-1");
+        let resolver = resolver(vec![(
+            reference.clone(),
+            ResolvedApplicationReference::BiologicalCulture {
+                reference: versioned("culture-1"),
+            },
+        )]);
+
+        assert_eq!(
+            resolve_typed_reference(&resolver, &reference),
+            Ok(ResolvedApplicationReference::BiologicalCulture {
+                reference: versioned("culture-1"),
+            })
+        );
+    }
+
     #[test]
     fn experiment_context_resolution_preserves_authorization_and_availability_failures() {
         let unit = reference(
