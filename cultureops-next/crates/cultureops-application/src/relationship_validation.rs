@@ -113,7 +113,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let unit = match &source {
                 ResolvedApplicationReference::LaboratoryExperimentalUnit { experiment, .. } => {
                     experiment
-                },
+                }
                 _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
             };
             let context = link
