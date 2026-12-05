@@ -115,13 +115,12 @@ impl CrossDomainLink {
     ) -> Result<Self, CrossDomainLinkError> {
         let context_required = matches!(
             relation,
-            CrossDomainRelation::ExperimentUnitEvidence
-                | CrossDomainRelation::ExperimentUnitOrigin
+            CrossDomainRelation::ExperimentUnitEvidence | CrossDomainRelation::ExperimentUnitOrigin
         );
         let context_valid = if context_required {
-            context.as_ref().is_some_and(|value| {
-                value.kind == ApplicationReferenceKind::LaboratoryExperiment
-            })
+            context
+                .as_ref()
+                .is_some_and(|value| value.kind == ApplicationReferenceKind::LaboratoryExperiment)
         } else {
             context.is_none()
         };
@@ -246,9 +245,18 @@ mod tests {
 
     #[test]
     fn protocol_outcome_can_reference_observation_or_measurement_evidence() {
-        let outcome = reference(ApplicationReferenceKind::LaboratoryProtocolStepOutcome, "outcome:1");
-        let observation = reference(ApplicationReferenceKind::MycologyObservation, "observation:1");
-        let measurement = reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement:1");
+        let outcome = reference(
+            ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+            "outcome:1",
+        );
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "observation:1",
+        );
+        let measurement = reference(
+            ApplicationReferenceKind::LaboratoryMeasurement,
+            "measurement:1",
+        );
 
         let observation_link = CrossDomainLink::new(
             CrossDomainRelation::ProtocolOutcomeEvidence,
@@ -271,9 +279,18 @@ mod tests {
 
     #[test]
     fn experiment_unit_evidence_requires_its_experiment_context() {
-        let unit = reference(ApplicationReferenceKind::LaboratoryExperimentalUnit, "unit:1");
-        let experiment = reference(ApplicationReferenceKind::LaboratoryExperiment, "experiment:1");
-        let observation = reference(ApplicationReferenceKind::MycologyObservation, "observation:1");
+        let unit = reference(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "unit:1",
+        );
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "experiment:1",
+        );
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "observation:1",
+        );
 
         let link = CrossDomainLink::new(
             CrossDomainRelation::ExperimentUnitEvidence,
@@ -297,9 +314,15 @@ mod tests {
 
     #[test]
     fn event_evidence_links_keep_observation_and_measurement_domains_separate() {
-        let observation = reference(ApplicationReferenceKind::MycologyObservation, "observation:1");
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "observation:1",
+        );
         let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event:1");
-        let measurement = reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement:1");
+        let measurement = reference(
+            ApplicationReferenceKind::LaboratoryMeasurement,
+            "measurement:1",
+        );
 
         assert!(CrossDomainLink::new(
             CrossDomainRelation::ObservationOfBiologicalEvent,
@@ -319,9 +342,15 @@ mod tests {
 
     #[test]
     fn cross_domain_link_rejects_wrong_reference_kinds_and_unexpected_context() {
-        let experiment = reference(ApplicationReferenceKind::LaboratoryExperiment, "experiment:1");
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "experiment:1",
+        );
         let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event:1");
-        let observation = reference(ApplicationReferenceKind::MycologyObservation, "observation:1");
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "observation:1",
+        );
 
         assert_eq!(
             CrossDomainLink::new(
@@ -345,8 +374,14 @@ mod tests {
 
     #[test]
     fn link_register_rejects_duplicate_associations_and_preserves_opaque_refs() {
-        let outcome = reference(ApplicationReferenceKind::LaboratoryProtocolStepOutcome, "opaque|outcome");
-        let evidence = reference(ApplicationReferenceKind::MycologyObservation, "opaque|observation");
+        let outcome = reference(
+            ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+            "opaque|outcome",
+        );
+        let evidence = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "opaque|observation",
+        );
         let link = CrossDomainLink::new(
             CrossDomainRelation::ProtocolOutcomeEvidence,
             outcome,
