@@ -18,6 +18,9 @@ pub use cultureops_mycology::{
     Species, SpeciesId, Strain, StrainId,
 };
 
+mod cross_domain_resolver;
+pub use cross_domain_resolver::*;
+
 mod application_context;
 pub use application_context::*;
 
