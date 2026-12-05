@@ -115,7 +115,8 @@ fn decode_payload_metadata(
     }
 }
 
-trait SqliteSyncPayload: Sized {
+#[doc(hidden)]
+pub trait SqliteSyncPayload: Sized {
     fn encode_for_storage(
         &self,
         metadata: Option<&SyncPayloadMetadata>,
@@ -200,9 +201,13 @@ impl<'a> MeasurementPayloadReader<'a> {
     }
 
     fn take(&mut self, length: usize) -> Result<&'a [u8], SqliteStorageError> {
-        let end = self.offset.checked_add(length)
+        let end = self
+            .offset
+            .checked_add(length)
             .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
-        let value = self.bytes.get(self.offset..end)
+        let value = self
+            .bytes
+            .get(self.offset..end)
             .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
         self.offset = end;
         Ok(value)
@@ -260,11 +265,15 @@ fn decode_measurement_v1(bytes: &[u8]) -> Result<MeasurementRecord, SqliteStorag
         _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
     };
     let variable_code = reader.string()?;
-    let value_bytes: [u8; 8] = reader.take(8)?.try_into()
+    let value_bytes: [u8; 8] = reader
+        .take(8)?
+        .try_into()
         .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
     let value = f64::from_bits(u64::from_be_bytes(value_bytes));
     let unit_code = reader.string()?;
-    let measured_at_bytes: [u8; 8] = reader.take(8)?.try_into()
+    let measured_at_bytes: [u8; 8] = reader
+        .take(8)?
+        .try_into()
         .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
     let measured_at = i64::from_be_bytes(measured_at_bytes);
     let method_code = reader.optional_string()?;
@@ -1275,7 +1284,9 @@ impl Drop for SqliteTransaction {
     }
 }
 
-impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload> for SqliteLocalStore {
+impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload>
+    for SqliteLocalStore
+{
     type Error = SqliteStorageError;
 
     fn enqueue(
@@ -1761,7 +1772,11 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
         if let Some((existing_kind, existing_replacement, existing_at, existing_payload)) = existing
         {
             let requested_payload = replacement
-                .map(|operation| operation.payload().encode_for_storage(operation.payload_metadata()))
+                .map(|operation| {
+                    operation
+                        .payload()
+                        .encode_for_storage(operation.payload_metadata())
+                })
                 .transpose()?;
             let existing_metadata = if let Some(existing_id) = existing_replacement.as_deref() {
                 let stored: StoredSyncPayloadMetadataRow = transaction.connection.query_row(
@@ -1824,9 +1839,7 @@ impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload
         let result = (|| {
             if let Some(replacement) = replacement {
                 let metadata = replacement.payload_metadata();
-                let stored_payload = replacement
-                    .payload()
-                    .encode_for_storage(metadata)?;
+                let stored_payload = replacement.payload().encode_for_storage(metadata)?;
                 transaction.connection.execute(
                     "INSERT INTO sync_outbox
                         (user_id, organization_id, operation_id, payload, state, conflict_kind,
