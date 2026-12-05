@@ -7,9 +7,9 @@
 ## État physique des crates
 
 - `cultureops-kernel` : créé, identifiants neutres et contexte de requête.
-- `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et leurs erreurs dédiées. `MaterialReference` est un contrat opaque versionné et est maintenant utilisé par `CultureRecord.material_id` dans core. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage` et ré-exporte les types d'identité.
+- `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `CultureRecord`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et leurs erreurs dédiées. `MaterialReference` est un contrat opaque versionné et est maintenant utilisé par `CultureRecord.material_id` dans core. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage` et ré-exporte les types d'identité.
 - `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
-- `cultureops-core` : reste transitoire et contient encore `CultureRecord`, `CultureRegister`, les modules applicatifs et la majorité des autres modèles. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
+- `cultureops-core` : reste transitoire et contient encore `CultureRegister`, les modules applicatifs et la majorité des autres modèles. `CultureRecord` est ré-exporté depuis Mycologie. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
 - `cultureops-laboratory` et `cultureops-application` : pas encore créés.
 
 ## 1. Propriétaires métier
