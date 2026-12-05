@@ -17,6 +17,8 @@ pub struct EnvironmentalContextQuery {
 pub enum EnvironmentalQueryError {
     InvalidPeriod,
     EmptyPeriod,
+    LocationMismatch,
+    ObservationOutsideRequestedPeriod,
 }
 
 impl EnvironmentalContextQuery {
@@ -49,6 +51,26 @@ impl EnvironmentalContextQuery {
     pub fn observed_until(&self) -> i64 {
         self.observed_until
     }
+
+    /// Validates that every returned record belongs to this location and is
+    /// fully contained in the requested half-open interval [from, until).
+    pub fn validate_results(
+        &self,
+        observations: &[ExternalEnvironmentalObservation],
+    ) -> Result<(), EnvironmentalQueryError> {
+        for observation in observations {
+            if observation.location_id() != &self.location_id {
+                return Err(EnvironmentalQueryError::LocationMismatch);
+            }
+            if observation.observed_from() < self.observed_from
+                || observation.observed_from() >= self.observed_until
+                || observation.observed_until() > self.observed_until
+            {
+                return Err(EnvironmentalQueryError::ObservationOutsideRequestedPeriod);
+            }
+        }
+        Ok(())
+    }
 }
 
 /// Reads cached provider observations for one authorized location and period.
@@ -67,14 +89,63 @@ pub trait EnvironmentalContextReadPort<T: ApplicationTransaction> {
     ) -> Result<Vec<ExternalEnvironmentalObservation>, Self::Error>;
 }
 
+/// Fetches fresh observations from an external provider. Implementations are
+/// adapters around existing provider integrations; they must not write to the
+/// application database as a side effect.
+pub trait EnvironmentalContextProviderPort {
+    type Error;
+
+    fn fetch_observations(
+        &self,
+        query: &EnvironmentalContextQuery,
+    ) -> Result<Vec<ExternalEnvironmentalObservation>, Self::Error>;
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        EnvironmentalObservationId, EnvironmentalObservationKind, EnvironmentalProvider,
+        EnvironmentalQuality,
+    };
+
+    fn query() -> EnvironmentalContextQuery {
+        EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            1_800_000_000,
+            1_800_086_400,
+        )
+        .unwrap()
+    }
+
+    fn observation(
+        id: &str,
+        location: &str,
+        observed_from: i64,
+        observed_until: i64,
+    ) -> ExternalEnvironmentalObservation {
+        ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse(id).unwrap(),
+            EnvironmentalLocationId::parse(location).unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "uv_index",
+            4.0,
+            "index",
+            observed_from,
+            observed_until,
+            1_800_100_000,
+            None,
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap()
+    }
 
     #[test]
     fn environmental_query_keeps_location_and_requested_period() {
-        let location = EnvironmentalLocationId::parse("field-north").unwrap();
-        let query = EnvironmentalContextQuery::new(location, 1_800_000_000, 1_800_086_400).unwrap();
+        let query = query();
 
         assert_eq!(query.location_id().as_str(), "field-north");
         assert_eq!(query.observed_from(), 1_800_000_000);
@@ -83,8 +154,11 @@ mod tests {
 
     #[test]
     fn environmental_query_rejects_reversed_periods() {
-        let location = EnvironmentalLocationId::parse("field-south").unwrap();
-        let result = EnvironmentalContextQuery::new(location, 1_800_086_400, 1_800_000_000);
+        let result = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-south").unwrap(),
+            1_800_086_400,
+            1_800_000_000,
+        );
 
         assert!(matches!(
             result,
@@ -94,41 +168,69 @@ mod tests {
 
     #[test]
     fn environmental_query_rejects_empty_periods() {
-        let location = EnvironmentalLocationId::parse("field-east").unwrap();
-        let result = EnvironmentalContextQuery::new(location, 1_800_000_000, 1_800_000_000);
+        let result = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-east").unwrap(),
+            1_800_000_000,
+            1_800_000_000,
+        );
 
         assert!(matches!(result, Err(EnvironmentalQueryError::EmptyPeriod)));
     }
+
     #[test]
-    fn environmental_query_rejects_observations_at_exclusive_end() {
-        let query = EnvironmentalContextQuery::new(
-            EnvironmentalLocationId::parse("field-north").unwrap(),
+    fn environmental_query_rejects_results_from_another_location() {
+        let result = query().validate_results(&[observation(
+            "env-other-location",
+            "field-south",
             1_800_000_000,
             1_800_086_400,
-        )
-        .unwrap();
-        let observation = ExternalEnvironmentalObservation::new(
-            EnvironmentalObservationId::parse("env-exclusive-end").unwrap(),
-            EnvironmentalLocationId::parse("field-north").unwrap(),
-            EnvironmentalProvider::NasaPower,
-            "POWER",
-            "uv_index",
-            4.0,
-            "index",
-            1_800_086_400,
-            1_800_086_400,
-            1_800_100_000,
-            None,
-            EnvironmentalObservationKind::GriddedEstimate,
-            EnvironmentalQuality::Accepted,
-            "https://power.larc.nasa.gov/api/temporal/daily",
-        )
-        .unwrap();
+        )]);
 
         assert!(matches!(
-            query.validate_results(&[observation]),
+            result,
+            Err(EnvironmentalQueryError::LocationMismatch)
+        ));
+    }
+
+    #[test]
+    fn environmental_query_rejects_observations_at_exclusive_end() {
+        let result = query().validate_results(&[observation(
+            "env-exclusive-end",
+            "field-north",
+            1_800_086_400,
+            1_800_086_400,
+        )]);
+
+        assert!(matches!(
+            result,
             Err(EnvironmentalQueryError::ObservationOutsideRequestedPeriod)
         ));
     }
 
+    #[test]
+    fn environmental_query_rejects_observations_outside_requested_period() {
+        let result = query().validate_results(&[observation(
+            "env-outside-period",
+            "field-north",
+            1_799_999_999,
+            1_800_000_001,
+        )]);
+
+        assert!(matches!(
+            result,
+            Err(EnvironmentalQueryError::ObservationOutsideRequestedPeriod)
+        ));
+    }
+
+    #[test]
+    fn environmental_query_accepts_observations_inside_requested_period() {
+        let result = query().validate_results(&[observation(
+            "env-inside-period",
+            "field-north",
+            1_800_000_000,
+            1_800_086_399,
+        )]);
+
+        assert!(result.is_ok());
+    }
 }
