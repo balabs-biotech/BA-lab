@@ -74,6 +74,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             (
                 ResolvedApplicationReference::BiologicalObservation {
                     culture: observation_culture,
+                    ..
                 },
                 ResolvedApplicationReference::BiologicalEvent {
                     culture: event_culture,
@@ -85,6 +86,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             (
                 ResolvedApplicationReference::LaboratoryMeasurement {
                     culture: measurement_culture,
+                    ..
                 },
                 ResolvedApplicationReference::BiologicalEvent {
                     culture: event_culture,
@@ -185,8 +187,8 @@ fn target_of_evidence(reference: &ResolvedApplicationReference) -> Option<&Resol
 
 fn culture_of_evidence(reference: &ResolvedApplicationReference) -> Option<&VersionedReference> {
     match reference {
-        ResolvedApplicationReference::BiologicalObservation { culture }
-        | ResolvedApplicationReference::LaboratoryMeasurement { culture } => Some(culture),
+        ResolvedApplicationReference::BiologicalObservation { culture, .. }
+        | ResolvedApplicationReference::LaboratoryMeasurement { culture, .. } => Some(culture),
         _ => None,
     }
 }
