@@ -6,8 +6,6 @@
 
 use std::fmt;
 
-
-
 /// Validation errors for a neutral, versioned reference crossing domain boundaries.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum VersionedReferenceError {
@@ -18,8 +16,12 @@ pub enum VersionedReferenceError {
 impl fmt::Display for VersionedReferenceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidIdentifier => formatter.write_str("reference identifier must not be blank"),
-            Self::InvalidVersion => formatter.write_str("reference contract version must be greater than zero"),
+            Self::InvalidIdentifier => {
+                formatter.write_str("reference identifier must not be blank")
+            }
+            Self::InvalidVersion => {
+                formatter.write_str("reference contract version must be greater than zero")
+            }
         }
     }
 }
@@ -55,7 +57,10 @@ impl VersionedReference {
         if contract_version == 0 {
             return Err(VersionedReferenceError::InvalidVersion);
         }
-        Ok(Self { value, contract_version })
+        Ok(Self {
+            value,
+            contract_version,
+        })
     }
 
     pub fn as_str(&self) -> &str {
@@ -181,8 +186,6 @@ mod tests {
     }
 }
 
-
-
 #[cfg(test)]
 mod versioned_reference_tests {
     use super::*;
@@ -213,6 +216,9 @@ mod versioned_reference_tests {
     #[test]
     fn versioned_reference_defaults_to_current_contract_version() {
         let reference = VersionedReference::new("culture-17").unwrap();
-        assert_eq!(reference.contract_version(), VersionedReference::CURRENT_VERSION);
+        assert_eq!(
+            reference.contract_version(),
+            VersionedReference::CURRENT_VERSION
+        );
     }
 }
