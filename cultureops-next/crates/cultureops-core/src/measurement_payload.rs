@@ -7,7 +7,10 @@
 //! including the sign bit of zero. The domain constructor already rejects
 //! non-finite values.
 
-use crate::{MeasurementRecord, ObservationTarget};
+use crate::{
+    LocalStorageScope, MeasurementRecord, ObservationTarget, SyncOperation, SyncOperationId,
+    SyncPayloadMetadataError,
+};
 
 /// Stable payload-kind identifier for measurement records.
 pub const MEASUREMENT_PAYLOAD_KIND_V1: &str = "measurement";
@@ -20,6 +23,40 @@ pub const MEASUREMENT_CANONICALIZATION_V1: &str = "bal-measurement-bin-v1";
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MeasurementPayloadError {
     FieldTooLarge,
+}
+
+/// Failure while constructing a versioned measurement sync operation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasurementSyncOperationError {
+    CanonicalPayload(MeasurementPayloadError),
+    SyncMetadata(SyncPayloadMetadataError),
+}
+
+/// Builds a versioned sync operation using the canonical measurement v1 bytes.
+///
+/// The supplied operation ID and local scope are retained unchanged. The
+/// operation constructor calculates and stores SHA-256 over the exact bytes
+/// emitted by the measurement encoder.
+pub fn measurement_sync_operation_v1(
+    operation_id: SyncOperationId,
+    scope: LocalStorageScope,
+    measurement: MeasurementRecord,
+) -> Result<SyncOperation<MeasurementRecord>, MeasurementSyncOperationError> {
+    let canonical_bytes = canonical_measurement_v1(&measurement)
+        .map_err(MeasurementSyncOperationError::CanonicalPayload)?;
+    let schema_version = u16::try_from(MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1)
+        .expect("measurement schema version fits in u16");
+
+    SyncOperation::new_versioned_from_canonical_bytes(
+        operation_id,
+        scope,
+        measurement,
+        MEASUREMENT_PAYLOAD_KIND_V1,
+        schema_version,
+        MEASUREMENT_CANONICALIZATION_V1,
+        &canonical_bytes,
+    )
+    .map_err(MeasurementSyncOperationError::SyncMetadata)
 }
 
 /// Encodes one validated measurement using the immutable v1 binary contract.
