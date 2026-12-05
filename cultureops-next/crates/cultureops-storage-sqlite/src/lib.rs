@@ -5693,9 +5693,7 @@ mod tests {
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let reopened_queue = SqliteMeasurementSyncQueue::new(&reopened);
         let mut read = reopened.begin_local(&partition).unwrap();
-        let pending = reopened_queue
-            .pending(&mut read, &partition, 10)
-            .unwrap();
+        let pending = reopened_queue.pending(&mut read, &partition, 10).unwrap();
 
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].payload(), &measurement);
