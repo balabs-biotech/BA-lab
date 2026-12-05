@@ -1,10 +1,209 @@
+//! Relationship-level validation using opaque references resolved by their owners.
+//!
+//! The application layer compares normalized biological subjects and experiment
+//! scopes. Concrete resolvers remain adapters over the owning domain contexts.
+
+use cultureops_kernel::VersionedReference;
+
+use crate::{
+    ApplicationReference, CrossDomainLink, CrossDomainLinkValidationError, CrossDomainLinkValidator,
+    CrossDomainRelation,
+};
+
+/// Normalized information returned by a resolver for an opaque application reference.
+///
+/// Biological sample references are normalized to their owning culture by the
+/// resolver. Laboratory measurements and observations are normalized in the
+/// same way, allowing Application to compare biological identity without
+/// importing either domain's model types.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ResolvedApplicationReference {
+    BiologicalObservation {
+        culture: VersionedReference,
+    },
+    BiologicalEvent {
+        culture: VersionedReference,
+    },
+    LaboratoryMeasurement {
+        culture: VersionedReference,
+    },
+    LaboratoryExperiment,
+    LaboratoryExperimentalUnit {
+        experiment: VersionedReference,
+        culture: VersionedReference,
+    },
+    LaboratoryProtocolStepOutcome {
+        experiment: VersionedReference,
+        culture: VersionedReference,
+    },
+}
+
+/// Resolves an opaque reference through the bounded context that owns it.
+pub trait CrossDomainReferenceResolver {
+    fn resolve(
+        &self,
+        reference: &ApplicationReference,
+    ) -> Result<ResolvedApplicationReference, CrossDomainLinkValidationError>;
+}
+
+/// Checks relationship invariants after all participating references are resolved.
+///
+/// The resolver is responsible for existence, authorization and normalization.
+/// This function is responsible for comparing the normalized identities and
+/// experiment scope. It never infers identity from matching display labels.
+pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
+    resolver: &R,
+    link: &CrossDomainLink,
+) -> Result<(), CrossDomainLinkValidationError> {
+    let source = resolver.resolve(link.source())?;
+    let target = resolver
+        .resolve(link.target())
+        .map_err(|error| match error {
+            CrossDomainLinkValidationError::SourceNotFound
+            | CrossDomainLinkValidationError::TargetNotFound
+            | CrossDomainLinkValidationError::ContextNotFound => {
+                CrossDomainLinkValidationError::TargetNotFound
+            }
+            other => other,
+        })?;
+
+    match link.relation() {
+        CrossDomainRelation::ObservationOfBiologicalEvent => {
+            match (&source, &target) {
+                (
+                    ResolvedApplicationReference::BiologicalObservation {
+                        culture: observation_culture,
+                    },
+                    ResolvedApplicationReference::BiologicalEvent {
+                        culture: event_culture,
+                    },
+                ) if observation_culture == event_culture => Ok(()),
+                _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            }
+        }
+        CrossDomainRelation::MeasurementOfBiologicalEvent => {
+            match (&source, &target) {
+                (
+                    ResolvedApplicationReference::LaboratoryMeasurement {
+                        culture: measurement_culture,
+                    },
+                    ResolvedApplicationReference::BiologicalEvent { culture: event_culture },
+                ) if measurement_culture == event_culture => Ok(()),
+                _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            }
+        }
+        CrossDomainRelation::ProtocolOutcomeEvidence => {
+            let outcome_culture = match &source {
+                ResolvedApplicationReference::LaboratoryProtocolStepOutcome { culture, .. } => {
+                    culture
+                }
+                _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            };
+            let evidence_culture = culture_of_evidence(&target)
+                .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
+            if outcome_culture == evidence_culture {
+                Ok(())
+            } else {
+                Err(CrossDomainLinkValidationError::RelationshipMismatch)
+            }
+        }
+        CrossDomainRelation::ExperimentUnitEvidence => {
+            let unit = match &source {
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment,
+                    culture,
+                } => (experiment, culture),
+                _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            };
+            let context = link
+                .context()
+                .ok_or(CrossDomainLinkValidationError::ContextNotFound)?;
+            let resolved_context = resolver
+                .resolve(context)
+                .map_err(|_| CrossDomainLinkValidationError::ContextNotFound)?;
+            if !matches!(resolved_context, ResolvedApplicationReference::LaboratoryExperiment)
+                || unit.0 != context.reference()
+            {
+                return Err(CrossDomainLinkValidationError::RelationshipMismatch);
+            }
+            let evidence_culture = culture_of_evidence(&target)
+                .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
+            if unit.1 == evidence_culture {
+                Ok(())
+            } else {
+                Err(CrossDomainLinkValidationError::RelationshipMismatch)
+            }
+        }
+        CrossDomainRelation::ExperimentUnitOrigin => {
+            let unit = match &source {
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment,
+                    culture,
+                } => (experiment, culture),
+                _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            };
+            let context = link
+                .context()
+                .ok_or(CrossDomainLinkValidationError::ContextNotFound)?;
+            let resolved_context = resolver
+                .resolve(context)
+                .map_err(|_| CrossDomainLinkValidationError::ContextNotFound)?;
+            if !matches!(resolved_context, ResolvedApplicationReference::LaboratoryExperiment)
+                || unit.0 != context.reference()
+            {
+                return Err(CrossDomainLinkValidationError::RelationshipMismatch);
+            }
+            match &target {
+                ResolvedApplicationReference::BiologicalEvent { culture }
+                    if unit.1 == culture =>
+                {
+                    Ok(())
+                }
+                _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            }
+        }
+    }
+}
+
+fn culture_of_evidence(reference: &ResolvedApplicationReference) -> Option<&VersionedReference> {
+    match reference {
+        ResolvedApplicationReference::BiologicalObservation { culture }
+        | ResolvedApplicationReference::LaboratoryMeasurement { culture } => Some(culture),
+        _ => None,
+    }
+}
+
+/// Adapter that exposes normalized relationship validation through the general
+/// application link-validator port.
+pub struct ResolvedCrossDomainLinkValidator<R> {
+    resolver: R,
+}
+
+impl<R> ResolvedCrossDomainLinkValidator<R> {
+    pub fn new(resolver: R) -> Self {
+        Self { resolver }
+    }
+
+    pub fn resolver(&self) -> &R {
+        &self.resolver
+    }
+}
+
+impl<R: CrossDomainReferenceResolver> CrossDomainLinkValidator
+    for ResolvedCrossDomainLinkValidator<R>
+{
+    fn validate(
+        &self,
+        link: &CrossDomainLink,
+    ) -> Result<(), CrossDomainLinkValidationError> {
+        validate_cross_domain_link_relationship(&self.resolver, link)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        ApplicationReference, ApplicationReferenceKind, CrossDomainLink, CrossDomainRelation,
-    };
-    use cultureops_kernel::VersionedReference;
+    use crate::{ApplicationReferenceKind, CrossDomainLink};
     use std::collections::HashMap;
 
     #[derive(Default)]
@@ -32,7 +231,9 @@ mod tests {
         VersionedReference::new(id).unwrap()
     }
 
-    fn resolver(entries: Vec<(ApplicationReference, ResolvedApplicationReference)>) -> FakeResolver {
+    fn resolver(
+        entries: Vec<(ApplicationReference, ResolvedApplicationReference)>,
+    ) -> FakeResolver {
         FakeResolver {
             resolved: entries.into_iter().collect(),
         }
@@ -50,12 +251,18 @@ mod tests {
         )
         .unwrap();
         let resolver = resolver(vec![
-            (observation, ResolvedApplicationReference::BiologicalObservation {
-                culture: versioned("culture-1"),
-            }),
-            (event, ResolvedApplicationReference::BiologicalEvent {
-                culture: versioned("culture-1"),
-            }),
+            (
+                observation,
+                ResolvedApplicationReference::BiologicalObservation {
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                event,
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: versioned("culture-1"),
+                },
+            ),
         ]);
 
         assert_eq!(validate_cross_domain_link_relationship(&resolver, &link), Ok(()));
@@ -73,12 +280,18 @@ mod tests {
         )
         .unwrap();
         let resolver = resolver(vec![
-            (observation, ResolvedApplicationReference::BiologicalObservation {
-                culture: versioned("culture-1"),
-            }),
-            (event, ResolvedApplicationReference::BiologicalEvent {
-                culture: versioned("culture-2"),
-            }),
+            (
+                observation,
+                ResolvedApplicationReference::BiologicalObservation {
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                event,
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: versioned("culture-2"),
+                },
+            ),
         ]);
 
         assert_eq!(
@@ -100,14 +313,20 @@ mod tests {
         )
         .unwrap();
         let resolver = resolver(vec![
-            (unit, ResolvedApplicationReference::LaboratoryExperimentalUnit {
-                experiment: versioned("experiment-1"),
-                culture: versioned("culture-1"),
-            }),
+            (
+                unit,
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: versioned("experiment-1"),
+                    culture: versioned("culture-1"),
+                },
+            ),
             (experiment, ResolvedApplicationReference::LaboratoryExperiment),
-            (observation, ResolvedApplicationReference::BiologicalObservation {
-                culture: versioned("culture-1"),
-            }),
+            (
+                observation,
+                ResolvedApplicationReference::BiologicalObservation {
+                    culture: versioned("culture-1"),
+                },
+            ),
         ]);
 
         assert_eq!(validate_cross_domain_link_relationship(&resolver, &link), Ok(()));
@@ -117,7 +336,8 @@ mod tests {
     fn experiment_unit_evidence_rejects_a_different_experiment_context() {
         let unit = reference(ApplicationReferenceKind::LaboratoryExperimentalUnit, "unit-1");
         let experiment = reference(ApplicationReferenceKind::LaboratoryExperiment, "experiment-2");
-        let measurement = reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement-1");
+        let measurement =
+            reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement-1");
         let link = CrossDomainLink::new(
             CrossDomainRelation::ExperimentUnitEvidence,
             unit.clone(),
@@ -126,14 +346,20 @@ mod tests {
         )
         .unwrap();
         let resolver = resolver(vec![
-            (unit, ResolvedApplicationReference::LaboratoryExperimentalUnit {
-                experiment: versioned("experiment-1"),
-                culture: versioned("culture-1"),
-            }),
+            (
+                unit,
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: versioned("experiment-1"),
+                    culture: versioned("culture-1"),
+                },
+            ),
             (experiment, ResolvedApplicationReference::LaboratoryExperiment),
-            (measurement, ResolvedApplicationReference::LaboratoryMeasurement {
-                culture: versioned("culture-1"),
-            }),
+            (
+                measurement,
+                ResolvedApplicationReference::LaboratoryMeasurement {
+                    culture: versioned("culture-1"),
+                },
+            ),
         ]);
 
         assert_eq!(
@@ -148,7 +374,8 @@ mod tests {
             ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
             "outcome-1",
         );
-        let measurement = reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement-1");
+        let measurement =
+            reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement-1");
         let link = CrossDomainLink::new(
             CrossDomainRelation::ProtocolOutcomeEvidence,
             outcome.clone(),
@@ -157,13 +384,19 @@ mod tests {
         )
         .unwrap();
         let resolver = resolver(vec![
-            (outcome, ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
-                experiment: versioned("experiment-1"),
-                culture: versioned("culture-1"),
-            }),
-            (measurement, ResolvedApplicationReference::LaboratoryMeasurement {
-                culture: versioned("culture-2"),
-            }),
+            (
+                outcome,
+                ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                    experiment: versioned("experiment-1"),
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                measurement,
+                ResolvedApplicationReference::LaboratoryMeasurement {
+                    culture: versioned("culture-2"),
+                },
+            ),
         ]);
 
         assert_eq!(
