@@ -427,6 +427,9 @@ impl SyncConflict {
 /// Retrying never reopens the original idempotency key: the replacement must
 /// use a new operation ID and remain inside the original user/organization
 /// scope. Discarding records the decision against the original operation.
+// Keep the replacement inline: this decision is short-lived application input,
+// and boxing it would leak allocation details into the public domain API.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SyncConflictResolution<Payload> {
     RetryWithReplacement {
@@ -1442,6 +1445,7 @@ pub enum AuthorizedSyncApplyError<TransactionError, AuthorizationError, ApplyErr
 /// receive the same transaction; commit occurs only after apply_once succeeds.
 /// Infrastructure adapters remain responsible for atomic uniqueness, receipt
 /// persistence, tenant isolation, and database-level authorization guarantees.
+#[allow(clippy::type_complexity)]
 pub fn apply_sync_once_authorized<U, A, P, Payload>(
     unit_of_work: &U,
     authorization: &A,
@@ -1456,7 +1460,7 @@ where
     let context = request.context().clone();
     let scope = LocalStorageScope::from_context(&context);
     let operation_id = request.operation().id().clone();
-    let payload_digest = request.payload_digest().clone();
+    let payload_digest = *request.payload_digest();
     let operation_identifier = operation_id.to_string();
     let target = crate::security::AuthorizationTarget::new(
         crate::security::ProtectedResourceKind::SyncOperation,
