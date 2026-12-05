@@ -119,9 +119,14 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let context = link
                 .context()
                 .ok_or(CrossDomainLinkValidationError::ContextNotFound)?;
-            let resolved_context = resolver
-                .resolve(context)
-                .map_err(|_| CrossDomainLinkValidationError::ContextNotFound)?;
+            let resolved_context = match resolver.resolve(context) {
+                Ok(resolved) => resolved,
+                Err(
+                    CrossDomainLinkValidationError::SourceNotFound
+                    | CrossDomainLinkValidationError::TargetNotFound,
+                ) => return Err(CrossDomainLinkValidationError::ContextNotFound),
+                Err(error) => return Err(error),
+            };
             if !matches!(
                 resolved_context,
                 ResolvedApplicationReference::LaboratoryExperiment
@@ -153,9 +158,14 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let context = link
                 .context()
                 .ok_or(CrossDomainLinkValidationError::ContextNotFound)?;
-            let resolved_context = resolver
-                .resolve(context)
-                .map_err(|_| CrossDomainLinkValidationError::ContextNotFound)?;
+            let resolved_context = match resolver.resolve(context) {
+                Ok(resolved) => resolved,
+                Err(
+                    CrossDomainLinkValidationError::SourceNotFound
+                    | CrossDomainLinkValidationError::TargetNotFound,
+                ) => return Err(CrossDomainLinkValidationError::ContextNotFound),
+                Err(error) => return Err(error),
+            };
             if !matches!(
                 resolved_context,
                 ResolvedApplicationReference::LaboratoryExperiment
