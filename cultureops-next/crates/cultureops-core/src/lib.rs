@@ -660,34 +660,51 @@ fn map_laboratory_protocol_error(
     }
 }
 
-/// One biological experimental unit and its replicate number.
+/// Compatibility façade retaining Mycology's typed target for existing callers.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExperimentalUnit {
     id: ExperimentalUnitId,
     target: ObservationTarget,
     replicate: u32,
+    inner: cultureops_laboratory::ExperimentalUnit,
 }
 
 impl ExperimentalUnit {
     pub fn new(id: ExperimentalUnitId, target: ObservationTarget, replicate: u32) -> Self {
+        let subject = match &target {
+            ObservationTarget::Culture(id) => {
+                cultureops_laboratory::MeasurementSubject::culture(id.as_str())
+            }
+            ObservationTarget::Sample(id) => {
+                cultureops_laboratory::MeasurementSubject::sample(id.as_str())
+            }
+        }
+        .expect("Core biological identifiers are validated before unit construction");
+        let laboratory_id = cultureops_laboratory::ExperimentalUnitId::parse(id.as_str())
+            .expect("Core experimental unit identifiers are validated");
+        let inner = cultureops_laboratory::ExperimentalUnit::new(laboratory_id, subject, replicate);
         Self {
             id,
             target,
             replicate,
+            inner,
         }
     }
+
     pub fn id(&self) -> &ExperimentalUnitId {
         &self.id
     }
+
     pub fn target(&self) -> &ObservationTarget {
         &self.target
     }
+
     pub fn replicate(&self) -> u32 {
         self.replicate
     }
 }
 
-/// An experiment pins the exact protocol revision used, not merely its moving ID.
+/// Compatibility façade; Laboratory owns the canonical experiment record.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExperimentRecord {
     id: ExperimentId,
@@ -697,6 +714,7 @@ pub struct ExperimentRecord {
     started_at: i64,
     ended_at: Option<i64>,
     units: Vec<ExperimentalUnit>,
+    inner: cultureops_laboratory::ExperimentRecord,
 }
 
 impl ExperimentRecord {
@@ -709,66 +727,71 @@ impl ExperimentRecord {
         ended_at: Option<i64>,
         units: Vec<ExperimentalUnit>,
     ) -> Result<Self, DomainError> {
-        let title = title.into();
-        if title.trim().is_empty() {
-            return Err(DomainError::InvalidExperimentTitle);
-        }
-        if protocol_version == 0 {
-            return Err(DomainError::InvalidProtocolVersion);
-        }
-        if ended_at.is_some_and(|end| end < started_at) {
-            return Err(DomainError::InvalidExperimentDateRange);
-        }
-        if units.is_empty() {
-            return Err(DomainError::ExperimentRequiresUnit);
-        }
-        if units.iter().any(|unit| unit.replicate == 0) {
-            return Err(DomainError::InvalidExperimentalReplicate);
-        }
-        let mut replicate_keys = HashSet::with_capacity(units.len());
-        for unit in &units {
-            if !replicate_keys.insert((unit.target.clone(), unit.replicate)) {
-                return Err(DomainError::DuplicateExperimentalReplicate);
-            }
-        }
-        Ok(Self {
-            id,
+        let laboratory_id = cultureops_laboratory::ExperimentId::parse(id.as_str())
+            .map_err(map_laboratory_experiment_error)?;
+        let laboratory_protocol_id = cultureops_laboratory::ProtocolId::parse(protocol_id.as_str())
+            .map_err(map_laboratory_protocol_error)?;
+        let laboratory_units = units
+            .iter()
+            .map(|unit| unit.inner.clone())
+            .collect();
+        let inner = cultureops_laboratory::ExperimentRecord::new(
+            laboratory_id,
             title,
-            protocol_id,
+            laboratory_protocol_id,
             protocol_version,
             started_at,
             ended_at,
+            laboratory_units,
+        )
+        .map_err(map_laboratory_experiment_error)?;
+        Ok(Self {
+            id,
+            title: inner.title().to_owned(),
+            protocol_id,
+            protocol_version: inner.protocol_version(),
+            started_at: inner.started_at(),
+            ended_at: inner.ended_at(),
             units,
+            inner,
         })
     }
 
     pub fn id(&self) -> &ExperimentId {
         &self.id
     }
+
     pub fn title(&self) -> &str {
         &self.title
     }
+
     pub fn protocol_id(&self) -> &ProtocolId {
         &self.protocol_id
     }
+
     pub fn protocol_version(&self) -> u32 {
         self.protocol_version
     }
+
     pub fn started_at(&self) -> i64 {
         self.started_at
     }
+
     pub fn ended_at(&self) -> Option<i64> {
         self.ended_at
     }
+
     pub fn units(&self) -> &[ExperimentalUnit] {
         &self.units
     }
 }
 
-/// Validated experiment collection with protocol and biological-target references.
+/// Compatibility register validates biological targets through Core, then delegates
+/// experiment identity and protocol invariants to Laboratory.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExperimentRegister {
     experiments: Vec<ExperimentRecord>,
+    inner: cultureops_laboratory::ExperimentRegister,
 }
 
 impl ExperimentRegister {
@@ -778,17 +801,18 @@ impl ExperimentRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        let mut experiment_ids = HashSet::with_capacity(experiments.len());
-        let mut unit_ids = HashSet::new();
+        let inner_experiments = experiments
+            .iter()
+            .map(|experiment| experiment.inner.clone())
+            .collect();
+        let inner = cultureops_laboratory::ExperimentRegister::new(
+            inner_experiments,
+            &protocols.inner,
+        )
+        .map_err(map_laboratory_experiment_error)?;
+
         for experiment in &experiments {
-            if !experiment_ids.insert(experiment.id.clone()) {
-                return Err(DomainError::DuplicateExperimentId);
-            }
-            protocols.version(&experiment.protocol_id, experiment.protocol_version)?;
             for unit in &experiment.units {
-                if !unit_ids.insert(unit.id.clone()) {
-                    return Err(DomainError::DuplicateExperimentalUnitId);
-                }
                 let exists = match unit.target() {
                     ObservationTarget::Culture(id) => cultures.culture(id).is_ok(),
                     ObservationTarget::Sample(id) => samples.sample(id).is_ok(),
@@ -798,17 +822,43 @@ impl ExperimentRegister {
                 }
             }
         }
-        Ok(Self { experiments })
+        Ok(Self { experiments, inner })
     }
 
     pub fn experiments(&self) -> &[ExperimentRecord] {
         &self.experiments
     }
+
     pub fn experiment(&self, id: &ExperimentId) -> Result<&ExperimentRecord, DomainError> {
+        self.inner
+            .experiment(
+                &cultureops_laboratory::ExperimentId::parse(id.as_str())
+                    .map_err(map_laboratory_experiment_error)?,
+            )
+            .map_err(map_laboratory_experiment_error)?;
         self.experiments
             .iter()
             .find(|item| &item.id == id)
             .ok_or(DomainError::ExperimentNotFound)
+    }
+}
+
+fn map_laboratory_experiment_error(
+    error: cultureops_laboratory::ExperimentError,
+) -> DomainError {
+    use cultureops_laboratory::ExperimentError as E;
+    match error {
+        E::InvalidIdentifier => DomainError::InvalidIdentifier,
+        E::InvalidTitle => DomainError::InvalidExperimentTitle,
+        E::InvalidProtocolVersion => DomainError::InvalidProtocolVersion,
+        E::InvalidDateRange => DomainError::InvalidExperimentDateRange,
+        E::RequiresUnit => DomainError::ExperimentRequiresUnit,
+        E::InvalidReplicate => DomainError::InvalidExperimentalReplicate,
+        E::DuplicateReplicate => DomainError::DuplicateExperimentalReplicate,
+        E::DuplicateExperimentId => DomainError::DuplicateExperimentId,
+        E::DuplicateExperimentalUnitId => DomainError::DuplicateExperimentalUnitId,
+        E::ProtocolVersionNotFound => DomainError::ProtocolVersionNotFound,
+        E::ExperimentNotFound => DomainError::ExperimentNotFound,
     }
 }
 
