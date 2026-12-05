@@ -114,31 +114,48 @@ mod measurement_record_tests {
     use super::*;
 
     fn record(id: &str, subject: MeasurementSubject, value: f64, at: i64) -> MeasurementRecord {
-        MeasurementRecord::new(
-            id,
-            subject,
-            "temperature",
-            value,
-            "Cel",
-            at,
-            None,
-            None,
-        )
-        .unwrap()
+        MeasurementRecord::new(id, subject, "temperature", value, "Cel", at, None, None).unwrap()
     }
 
     #[test]
     fn measurement_rejects_blank_identity_and_codes() {
         assert_eq!(
-            MeasurementRecord::new("", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, "Cel", 1, None, None),
+            MeasurementRecord::new(
+                "",
+                MeasurementSubject::culture("c1").unwrap(),
+                "temp",
+                1.0,
+                "Cel",
+                1,
+                None,
+                None
+            ),
             Err(MeasurementRecordError::InvalidIdentifier)
         );
         assert_eq!(
-            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), " ", 1.0, "Cel", 1, None, None),
+            MeasurementRecord::new(
+                "m1",
+                MeasurementSubject::culture("c1").unwrap(),
+                " ",
+                1.0,
+                "Cel",
+                1,
+                None,
+                None
+            ),
             Err(MeasurementRecordError::InvalidVariableCode)
         );
         assert_eq!(
-            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, " ", 1, None, None),
+            MeasurementRecord::new(
+                "m1",
+                MeasurementSubject::culture("c1").unwrap(),
+                "temp",
+                1.0,
+                " ",
+                1,
+                None,
+                None
+            ),
             Err(MeasurementRecordError::InvalidUnitCode)
         );
     }
@@ -146,15 +163,42 @@ mod measurement_record_tests {
     #[test]
     fn measurement_rejects_non_finite_values_and_blank_optional_codes() {
         assert_eq!(
-            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", f64::NAN, "Cel", 1, None, None),
+            MeasurementRecord::new(
+                "m1",
+                MeasurementSubject::culture("c1").unwrap(),
+                "temp",
+                f64::NAN,
+                "Cel",
+                1,
+                None,
+                None
+            ),
             Err(MeasurementRecordError::NonFiniteValue)
         );
         assert_eq!(
-            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, "Cel", 1, Some(" ".into()), None),
+            MeasurementRecord::new(
+                "m1",
+                MeasurementSubject::culture("c1").unwrap(),
+                "temp",
+                1.0,
+                "Cel",
+                1,
+                Some(" ".into()),
+                None
+            ),
             Err(MeasurementRecordError::InvalidMethodCode)
         );
         assert_eq!(
-            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, "Cel", 1, None, Some(" ".into())),
+            MeasurementRecord::new(
+                "m1",
+                MeasurementSubject::culture("c1").unwrap(),
+                "temp",
+                1.0,
+                "Cel",
+                1,
+                None,
+                Some(" ".into())
+            ),
             Err(MeasurementRecordError::InvalidInstrumentId)
         );
     }
@@ -166,7 +210,10 @@ mod measurement_record_tests {
             record("m1", subject.clone(), 20.0, 2),
             record("m1", subject, 21.0, 3),
         ]);
-        assert_eq!(result, Err(MeasurementRegisterError::DuplicateMeasurementId));
+        assert_eq!(
+            result,
+            Err(MeasurementRegisterError::DuplicateMeasurementId)
+        );
     }
 
     #[test]
@@ -178,7 +225,8 @@ mod measurement_record_tests {
             record("m-first", subject.clone(), 19.0, 10),
             record("m-second", subject.clone(), 20.0, 10),
             record("m-other", other, 25.0, 5),
-        ]).unwrap();
+        ])
+        .unwrap();
         let ordered = register.for_subject(&subject);
         assert_eq!(
             ordered.iter().map(|item| item.id()).collect::<Vec<_>>(),
@@ -186,7 +234,6 @@ mod measurement_record_tests {
         );
     }
 }
-
 
 /// Stable laboratory-owned identity for one numeric measurement.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -254,10 +301,16 @@ impl MeasurementRecord {
         if !value.is_finite() {
             return Err(MeasurementRecordError::NonFiniteValue);
         }
-        if method_code.as_deref().is_some_and(|code| code.trim().is_empty()) {
+        if method_code
+            .as_deref()
+            .is_some_and(|code| code.trim().is_empty())
+        {
             return Err(MeasurementRecordError::InvalidMethodCode);
         }
-        if instrument_id.as_deref().is_some_and(|id| id.trim().is_empty()) {
+        if instrument_id
+            .as_deref()
+            .is_some_and(|id| id.trim().is_empty())
+        {
             return Err(MeasurementRecordError::InvalidInstrumentId);
         }
         Ok(Self {
@@ -272,14 +325,30 @@ impl MeasurementRecord {
         })
     }
 
-    pub fn id(&self) -> &str { self.id.as_str() }
-    pub fn subject(&self) -> &MeasurementSubject { &self.subject }
-    pub fn variable_code(&self) -> &str { &self.variable_code }
-    pub fn value(&self) -> f64 { self.value }
-    pub fn unit_code(&self) -> &str { &self.unit_code }
-    pub fn measured_at(&self) -> i64 { self.measured_at }
-    pub fn method_code(&self) -> Option<&str> { self.method_code.as_deref() }
-    pub fn instrument_id(&self) -> Option<&str> { self.instrument_id.as_deref() }
+    pub fn id(&self) -> &str {
+        self.id.as_str()
+    }
+    pub fn subject(&self) -> &MeasurementSubject {
+        &self.subject
+    }
+    pub fn variable_code(&self) -> &str {
+        &self.variable_code
+    }
+    pub fn value(&self) -> f64 {
+        self.value
+    }
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+    pub fn measured_at(&self) -> i64 {
+        self.measured_at
+    }
+    pub fn method_code(&self) -> Option<&str> {
+        self.method_code.as_deref()
+    }
+    pub fn instrument_id(&self) -> Option<&str> {
+        self.instrument_id.as_deref()
+    }
 }
 
 /// Register validates laboratory-owned identity and returns stable chronological views.
@@ -305,11 +374,15 @@ impl MeasurementRegister {
         Ok(Self { measurements })
     }
 
-    pub fn measurements(&self) -> &[MeasurementRecord] { &self.measurements }
+    pub fn measurements(&self) -> &[MeasurementRecord] {
+        &self.measurements
+    }
 
     /// Equal timestamps retain the original insertion order.
     pub fn for_subject(&self, subject: &MeasurementSubject) -> Vec<&MeasurementRecord> {
-        let mut result = self.measurements.iter()
+        let mut result = self
+            .measurements
+            .iter()
             .filter(|measurement| &measurement.subject == subject)
             .collect::<Vec<_>>();
         result.sort_by_key(|measurement| measurement.measured_at);
