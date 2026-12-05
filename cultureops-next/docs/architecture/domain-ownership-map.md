@@ -36,7 +36,7 @@ Propriétaire de :
 - `EnvironmentalLocationId`, `EnvironmentalObservationId`
 - `EnvironmentalProvider`, `EnvironmentalObservationKind`, `EnvironmentalQuality`
 - `ExternalEnvironmentalObservation`, `EnvironmentalContextQuery`, `EnvironmentalQueryError`
-- `EnvironmentalContextReadPort`, `EnvironmentalContextProviderPort`
+- `EnvironmentalContextQuery`, `EnvironmentalQueryError`, `EnvironmentalContextProviderPort`
 - à venir : sites/parcelles, séries de capteurs, données météo et agroclimatiques, sources publiques/OSINT environnementales, scènes satellite, géométries, indices dérivés, provenance et qualité.
 
 **Interdiction de fusion sémantique :** une estimation NASA POWER, une lecture d'un capteur local, une observation manuelle et une valeur dérivée d'une scène Sentinel ne sont pas interchangeables. Green Tech conserve la source, le type, la période, la résolution, la méthode, la qualité et la date de collecte. Il ne réutilise pas le modèle `MeasurementRecord` du laboratoire pour masquer ces différences.
@@ -99,7 +99,7 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 ## 6. État observé
 
-Au moment de cet inventaire, le workspace ne contient que `cultureops-core` et `cultureops-storage-sqlite`. Les modules `environmental_context` et `environmental_ports` sont encore dans `cultureops-core`, tout comme les modèles de production, stock et biologie. La séparation décrite ici est donc la cible d'architecture et le plan de migration, pas une séparation déjà exécutée.
+État après extraction initiale : le workspace contient désormais `cultureops-green-tech`, `cultureops-core` et `cultureops-storage-sqlite`. Le modèle environnemental, le contrat de requête, sa validation de période et le port fournisseur sont dans `cultureops-green-tech`. Le port de lecture transactionnel reste dans `cultureops-core` comme frontière applicative. Mycologie, Laboratoire et leurs modèles restent encore dans `cultureops-core` : leur extraction physique n'est pas achevée. La ré-exportation temporaire des types Green Tech par `cultureops-core` maintient la compatibilité, mais doit être supprimée après migration des consommateurs.
 
 
 **Inventaire des fonctionnalités historiques Green Tech :** voir [`green-tech-legacy-inventory.md`](green-tech-legacy-inventory.md) pour les écrans, tables, fonctions Edge et un défaut d'intégration catalogue Sentinel-2 à traiter.
