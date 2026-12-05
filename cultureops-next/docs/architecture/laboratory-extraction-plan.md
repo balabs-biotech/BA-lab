@@ -87,3 +87,15 @@ La suite de tests ciblée couvre l'identité, la référence de protocole exacte
 1. Implémenter le cas d'usage Application qui résout les références Culture/Sample à partir du port, y compris les cas NotFound, Unauthorized, Unavailable et ContractMismatch.
 2. Migrer les liens d'origine et d'évidence d'expérience vers des contrats opaques, sans déplacer les règles biologiques dans Laboratoire.
 3. Extraire séparément les modèles d'exécution de protocoles (étapes exécutées, statuts, résultats, amendements) après audit de leurs dépendances réelles.
+
+
+## État de l'extraction des exécutions de protocoles — 5 décembre 2026
+
+Une première tranche canonique est ajoutée dans `cultureops-laboratory/src/execution.rs` :
+- `ProtocolStepExecutionId` et `ProtocolStepOutcome` sont des identifiants et enregistrements Laboratoire ;
+- `ProtocolStepStatus` distingue Completed, Skipped et Blocked ;
+- `ProtocolExecutionRegister` vérifie l'expérience, l'unité expérimentale, l'étape présente dans la révision exacte du protocole, l'unicité des identifiants d'exécution et l'unicité du couple unité/étape ;
+- les sujets biologiques restent opaques : ce registre ne dépend pas de Mycology ;
+- les amendements append-only, les calculs de progression et les liens d'évidence restent dans Core pour cette tranche et ne sont pas déclarés extraits.
+
+Les tests de contrat couvrent les références d'expérience/unité, les étapes inconnues, les doublons et les champs acteur/note invalides. La validation du commit d'implémentation est encore en attente dans GitHub Actions. La prochaine étape est de faire de Core une façade de compatibilité qui délègue à ce modèle Laboratoire, puis d'extraire séparément les amendements et la progression.
