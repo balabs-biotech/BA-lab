@@ -626,3 +626,32 @@ mod material_reference_tests {
         );
     }
 }
+
+
+/// A biological culture record with an opaque reference to its Laboratory material.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CultureRecord {
+    pub id: CultureId,
+    pub strain_id: StrainId,
+    pub material_id: MaterialReference,
+    pub parent_id: Option<CultureId>,
+    pub generation: u32,
+}
+
+#[cfg(test)]
+mod culture_record_tests {
+    use super::*;
+
+    #[test]
+    fn culture_record_retains_its_material_reference_without_lab_types() {
+        let record = CultureRecord {
+            id: CultureId::parse("CUL-MYC-1").unwrap(),
+            strain_id: StrainId::parse("STR-MYC-1").unwrap(),
+            material_id: MaterialReference::new("MAT-OPAQUE-1").unwrap(),
+            parent_id: None,
+            generation: 0,
+        };
+
+        assert_eq!(record.material_id.as_str(), "MAT-OPAQUE-1");
+    }
+}
