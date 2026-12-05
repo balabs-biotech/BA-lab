@@ -56,16 +56,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
     link: &CrossDomainLink,
 ) -> Result<(), CrossDomainLinkValidationError> {
     let source = resolver.resolve(link.source())?;
-    let target = resolver
-        .resolve(link.target())
-        .map_err(|error| match error {
-            CrossDomainLinkValidationError::SourceNotFound
-            | CrossDomainLinkValidationError::TargetNotFound
-            | CrossDomainLinkValidationError::ContextNotFound => {
-                CrossDomainLinkValidationError::TargetNotFound
-            }
-            other => other,
-        })?;
+    let target = resolver.resolve(link.target())?;
 
     match link.relation() {
         CrossDomainRelation::ObservationOfBiologicalEvent => {
@@ -265,7 +256,10 @@ mod tests {
             ),
         ]);
 
-        assert_eq!(validate_cross_domain_link_relationship(&resolver, &link), Ok(()));
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Ok(())
+        );
     }
 
     #[test]
@@ -302,8 +296,14 @@ mod tests {
 
     #[test]
     fn experiment_unit_evidence_requires_matching_experiment_and_biological_target() {
-        let unit = reference(ApplicationReferenceKind::LaboratoryExperimentalUnit, "unit-1");
-        let experiment = reference(ApplicationReferenceKind::LaboratoryExperiment, "experiment-1");
+        let unit = reference(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "unit-1",
+        );
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "experiment-1",
+        );
         let observation = reference(ApplicationReferenceKind::MycologyObservation, "obs-1");
         let link = CrossDomainLink::new(
             CrossDomainRelation::ExperimentUnitEvidence,
@@ -320,7 +320,10 @@ mod tests {
                     culture: versioned("culture-1"),
                 },
             ),
-            (experiment, ResolvedApplicationReference::LaboratoryExperiment),
+            (
+                experiment,
+                ResolvedApplicationReference::LaboratoryExperiment,
+            ),
             (
                 observation,
                 ResolvedApplicationReference::BiologicalObservation {
@@ -335,7 +338,10 @@ mod tests {
     #[test]
     fn experiment_unit_evidence_rejects_a_different_experiment_context() {
         let unit = reference(ApplicationReferenceKind::LaboratoryExperimentalUnit, "unit-1");
-        let experiment = reference(ApplicationReferenceKind::LaboratoryExperiment, "experiment-2");
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "experiment-2",
+        );
         let measurement =
             reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement-1");
         let link = CrossDomainLink::new(
