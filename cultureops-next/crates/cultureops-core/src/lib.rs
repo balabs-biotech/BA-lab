@@ -1268,7 +1268,8 @@ impl ProtocolExecutionRegister {
             {
                 return Err(DomainError::ExecutionUnitNotFound);
             }
-            let protocol = protocols.version(experiment.protocol_id(), experiment.protocol_version())?;
+            let protocol =
+                protocols.version(experiment.protocol_id(), experiment.protocol_version())?;
             if !protocol
                 .steps()
                 .iter()
