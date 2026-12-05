@@ -1277,7 +1277,10 @@ impl fmt::Display for MycologySampleRegisterError {
                 write!(formatter, "parent sample {parent} referenced by {sample} does not exist")
             }
             Self::ParentCultureMismatch { sample, parent } => {
-                write!(formatter, "parent sample {parent} and child sample {sample} must belong to the same culture")
+                write!(
+                    formatter,
+                    "parent sample {parent} and child sample {sample} must belong to the same culture"
+                )
             }
             Self::LineageCycle => formatter.write_str("sample provenance cannot contain cycles"),
             Self::SampleNotFound => formatter.write_str("sample was not found in this register"),
