@@ -165,7 +165,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let context = link
                 .context()
                 .ok_or(CrossDomainLinkValidationError::ContextNotFound)?;
-            let resolved_context = match resolver.resolve(context) {
+            let resolved_context = match resolve_typed_reference(resolver, context) {
                 Ok(resolved) => resolved,
                 Err(
                     CrossDomainLinkValidationError::SourceNotFound
@@ -341,6 +341,85 @@ mod tests {
                 reference: versioned("culture-1"),
             })
         );
+    }
+
+
+    #[test]
+    fn typed_resolution_accepts_all_eight_owned_reference_kinds() {
+        let cases = vec![
+            (
+                ApplicationReferenceKind::MycologyCulture,
+                "culture-1",
+                ResolvedApplicationReference::BiologicalCulture {
+                    reference: versioned("culture-1"),
+                },
+            ),
+            (
+                ApplicationReferenceKind::MycologySample,
+                "sample-1",
+                ResolvedApplicationReference::BiologicalSample {
+                    reference: versioned("sample-1"),
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                "event-1",
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                ApplicationReferenceKind::MycologyObservation,
+                "observation-1",
+                ResolvedApplicationReference::BiologicalObservation {
+                    target: ResolvedBiologicalTarget::Sample(versioned("sample-1")),
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryExperiment,
+                "experiment-1",
+                ResolvedApplicationReference::LaboratoryExperiment,
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryExperimentalUnit,
+                "unit-1",
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: versioned("experiment-1"),
+                    target: ResolvedBiologicalTarget::Sample(versioned("sample-1")),
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+                "outcome-1",
+                ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                    experiment: versioned("experiment-1"),
+                    target: ResolvedBiologicalTarget::Sample(versioned("sample-1")),
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "measurement-1",
+                ResolvedApplicationReference::LaboratoryMeasurement {
+                    target: ResolvedBiologicalTarget::Sample(versioned("sample-1")),
+                    culture: versioned("culture-1"),
+                },
+            ),
+        ];
+
+        for (kind, id, expected) in cases {
+            let reference = reference(kind, id);
+            let resolver = resolver(vec![(reference.clone(), expected.clone())]);
+
+            assert_eq!(
+                resolve_typed_reference(&resolver, &reference),
+                Ok(expected),
+                "reference kind {kind:?} must resolve to its matching owned type"
+            );
+        }
     }
 
     #[test]
