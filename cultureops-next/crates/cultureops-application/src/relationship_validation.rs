@@ -139,15 +139,15 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let resolved_context = resolver
                 .resolve(context)
                 .map_err(|_| CrossDomainLinkValidationError::ContextNotFound)?;
-            if !matches!(resolved_context, ResolvedApplicationReference::LaboratoryExperiment)
-                || unit.0 != context.reference()
+            if !matches!(
+                resolved_context,
+                ResolvedApplicationReference::LaboratoryExperiment
+            ) || unit.0 != context.reference()
             {
                 return Err(CrossDomainLinkValidationError::RelationshipMismatch);
             }
             match &target {
-                ResolvedApplicationReference::BiologicalEvent { culture }
-                    if unit.1 == culture =>
-                {
+                ResolvedApplicationReference::BiologicalEvent { culture } if unit.1 == culture => {
                     Ok(())
                 }
                 _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
