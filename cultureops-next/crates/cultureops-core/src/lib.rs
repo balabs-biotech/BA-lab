@@ -1260,7 +1260,9 @@ impl ProtocolExecutionRegister {
         // Legacy fields may differ from the canonical inner record in Core adapters;
         // the inner record must never mask a mismatch in the public compatibility view.
         for outcome in &outcomes {
-            let experiment = experiments.experiment(&outcome.experiment_id)?;
+            let experiment = experiments
+                .experiment(&outcome.experiment_id)
+                .map_err(|_| DomainError::ExecutionExperimentNotFound)?;
             if !experiment
                 .units()
                 .iter()
