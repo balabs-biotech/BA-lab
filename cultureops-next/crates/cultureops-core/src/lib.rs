@@ -7471,3 +7471,23 @@ mod stock_allocation_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod culture_material_reference_tests {
+    use super::*;
+
+    #[test]
+    fn culture_record_keeps_material_as_an_opaque_versioned_reference() {
+        let record = CultureRecord {
+            id: CultureId::parse("CUL-REF").unwrap(),
+            strain_id: StrainId::parse("STR-REF").unwrap(),
+            material_id: MaterialReference::new("MAT-REF").unwrap(),
+            parent_id: None,
+            generation: 0,
+        };
+
+        assert_eq!(record.material_id.as_str(), "MAT-REF");
+        assert_eq!(record.material_id.contract_version(), 1);
+    }
+}
