@@ -1,5 +1,35 @@
 //! Laboratory-owned protocol building blocks.
 
+/// One ordered action in a laboratory procedure.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProtocolStep {
+    number: u32,
+    title: String,
+    instruction: String,
+}
+
+impl ProtocolStep {
+    pub fn new(number: u32, title: impl Into<String>, instruction: impl Into<String>) -> Self {
+        Self {
+            number,
+            title: title.into(),
+            instruction: instruction.into(),
+        }
+    }
+
+    pub fn number(&self) -> u32 {
+        self.number
+    }
+
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+
+    pub fn instruction(&self) -> &str {
+        &self.instruction
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::ProtocolStep;
