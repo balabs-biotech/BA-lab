@@ -1161,15 +1161,10 @@ impl ExecutionEvidenceLinkRegister {
     }
 }
 
-/// Final recorded outcome for one step of one experimental unit.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ProtocolStepStatus {
-    Completed,
-    Skipped,
-    Blocked,
-}
+/// Compatibility re-export; Laboratory owns the canonical execution status.
+pub use cultureops_laboratory::ProtocolStepStatus;
 
-/// Immutable step outcome; a later correction should be represented by an explicit audit record.
+/// Compatibility façade retaining Core's historical identifiers and error surface.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolStepOutcome {
     id: ProtocolStepExecutionId,
@@ -1180,10 +1175,10 @@ pub struct ProtocolStepOutcome {
     recorded_at: i64,
     actor_id: Option<String>,
     note: Option<String>,
+    inner: cultureops_laboratory::ProtocolStepOutcome,
 }
 
 impl ProtocolStepOutcome {
-    // This constructor mirrors the complete immutable domain record.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         id: ProtocolStepExecutionId,
@@ -1195,18 +1190,20 @@ impl ProtocolStepOutcome {
         actor_id: Option<String>,
         note: Option<String>,
     ) -> Result<Self, DomainError> {
-        if step_number == 0 {
-            return Err(DomainError::InvalidProtocolStepOrder);
-        }
-        if actor_id
-            .as_ref()
-            .is_some_and(|value| value.trim().is_empty())
-        {
-            return Err(DomainError::InvalidActorIdentifier);
-        }
-        if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
-            return Err(DomainError::InvalidObservationValue);
-        }
+        let inner = cultureops_laboratory::ProtocolStepOutcome::new(
+            cultureops_laboratory::ProtocolStepExecutionId::parse(id.as_str())
+                .map_err(map_laboratory_execution_error)?,
+            cultureops_laboratory::ExperimentId::parse(experiment_id.as_str())
+                .map_err(map_laboratory_experiment_error)?,
+            cultureops_laboratory::ExperimentalUnitId::parse(unit_id.as_str())
+                .map_err(map_laboratory_experiment_error)?,
+            step_number,
+            status,
+            recorded_at,
+            actor_id.clone(),
+            note.clone(),
+        )
+        .map_err(map_laboratory_execution_error)?;
         Ok(Self {
             id,
             experiment_id,
@@ -1216,6 +1213,7 @@ impl ProtocolStepOutcome {
             recorded_at,
             actor_id,
             note,
+            inner,
         })
     }
 
@@ -1245,10 +1243,11 @@ impl ProtocolStepOutcome {
     }
 }
 
-/// Validates outcomes against the experiment's exact, immutable protocol revision.
+/// Compatibility register delegates canonical execution invariants to Laboratory.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolExecutionRegister {
     outcomes: Vec<ProtocolStepOutcome>,
+    inner: cultureops_laboratory::ProtocolExecutionRegister,
 }
 
 impl ProtocolExecutionRegister {
@@ -1257,40 +1256,17 @@ impl ProtocolExecutionRegister {
         experiments: &ExperimentRegister,
         protocols: &ProtocolRegister,
     ) -> Result<Self, DomainError> {
-        let mut ids = HashSet::with_capacity(outcomes.len());
-        let mut completed_steps = HashSet::with_capacity(outcomes.len());
-        for outcome in &outcomes {
-            if !ids.insert(outcome.id.clone()) {
-                return Err(DomainError::DuplicateProtocolStepOutcomeId);
-            }
-            let experiment = experiments
-                .experiment(&outcome.experiment_id)
-                .map_err(|_| DomainError::ExecutionExperimentNotFound)?;
-            if !experiment
-                .units
-                .iter()
-                .any(|unit| unit.id == outcome.unit_id)
-            {
-                return Err(DomainError::ExecutionUnitNotFound);
-            }
-            let protocol =
-                protocols.version(&experiment.protocol_id, experiment.protocol_version)?;
-            if !protocol
-                .steps
-                .iter()
-                .any(|step| step.number() == outcome.step_number)
-            {
-                return Err(DomainError::ExecutionStepNotFound);
-            }
-            if !completed_steps.insert((
-                outcome.experiment_id.clone(),
-                outcome.unit_id.clone(),
-                outcome.step_number,
-            )) {
-                return Err(DomainError::DuplicateProtocolStepOutcome);
-            }
-        }
-        Ok(Self { outcomes })
+        let inner_outcomes = outcomes
+            .iter()
+            .map(|outcome| outcome.inner.clone())
+            .collect();
+        let inner = cultureops_laboratory::ProtocolExecutionRegister::new(
+            inner_outcomes,
+            &experiments.inner,
+            &protocols.inner,
+        )
+        .map_err(map_laboratory_execution_error)?;
+        Ok(Self { outcomes, inner })
     }
 
     pub fn outcomes(&self) -> &[ProtocolStepOutcome] {
@@ -1310,7 +1286,7 @@ impl ProtocolExecutionRegister {
         result
     }
 
-    /// Derives progress from recorded outcomes across every unit and pinned protocol step.
+    /// Derives progress from recorded outcomes and the append-only amendment history.
     pub fn progress_for_experiment(
         &self,
         experiment_id: &ExperimentId,
@@ -1343,6 +1319,23 @@ impl ProtocolExecutionRegister {
             blocked_steps: blocked,
             pending_steps: total_steps - recorded,
         })
+    }
+}
+
+fn map_laboratory_execution_error(
+    error: cultureops_laboratory::ProtocolExecutionError,
+) -> DomainError {
+    use cultureops_laboratory::ProtocolExecutionError as E;
+    match error {
+        E::InvalidIdentifier => DomainError::InvalidIdentifier,
+        E::InvalidStepNumber => DomainError::InvalidProtocolStepOrder,
+        E::InvalidActor => DomainError::InvalidActorIdentifier,
+        E::InvalidNote => DomainError::InvalidObservationValue,
+        E::DuplicateOutcomeId => DomainError::DuplicateProtocolStepOutcomeId,
+        E::ExperimentNotFound => DomainError::ExecutionExperimentNotFound,
+        E::UnitNotFound => DomainError::ExecutionUnitNotFound,
+        E::StepNotFound => DomainError::ExecutionStepNotFound,
+        E::DuplicateUnitStepOutcome => DomainError::DuplicateProtocolStepOutcome,
     }
 }
 
