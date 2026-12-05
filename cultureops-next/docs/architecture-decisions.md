@@ -246,3 +246,23 @@ Les identifiants utilisateur/organisation/requête et le contexte vérifié d'un
 - Les ports transactionnels et `ApplicationUnitOfWork` seront déplacés dans `cultureops-application` lors de son extraction.
 - Les domaines Mycologie, Laboratoire et Green Tech ne dépendent pas du crate applicatif.
 - La façade `cultureops-core` est transitoire et sera retirée une fois les consommateurs migrés et les tests de frontières actifs.
+
+
+## ADR-010 — Références inter-domaines opaques et versionnées
+
+**Décision**
+
+Le kernel expose `VersionedReference`, primitive neutre contenant uniquement une valeur opaque et une version de contrat strictement positive. Le kernel ne connaît ni le domaine cible, ni le type métier référencé, ni la façon de résoudre la référence. Le sens est donné par le champ du contrat propriétaire (par exemple `biological_target` dans un contrat Laboratoire) et par le contrat d'intégration versionné.
+
+**Règles**
+
+- Une référence n'est jamais une copie du modèle du domaine propriétaire.
+- Le domaine consommateur conserve la référence sans interpréter l'identifiant interne.
+- La résolution et les contrôles d'existence sont réalisés par un service applicatif ou un adaptateur autorisé, au moment de l'opération qui en a besoin.
+- Une référence historique ne devient pas invalide simplement parce que le domaine propriétaire est temporairement indisponible.
+- La version du contrat est explicite ; zéro et les identifiants vides sont rejetés. Les valeurs opaques ne sont ni normalisées ni réécrites.
+- Les références ne confèrent aucun droit d'accès. L'autorisation est toujours vérifiée séparément.
+
+**État**
+
+`VersionedReference` et ses tests résident dans `cultureops-kernel`. La prochaine migration pourra remplacer les références spécifiques redondantes et introduire des champs de référence biologique dans les contrats Laboratoire, sans créer de dépendance Laboratoire → Mycology. Aucun schéma, donnée ou RLS Supabase n'est modifié par cette décision.
