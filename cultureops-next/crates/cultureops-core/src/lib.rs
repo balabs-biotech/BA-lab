@@ -1247,7 +1247,7 @@ impl ProtocolStepOutcome {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolExecutionRegister {
     outcomes: Vec<ProtocolStepOutcome>,
-    inner: cultureops_laboratory::ProtocolExecutionRegister,
+    _inner: cultureops_laboratory::ProtocolExecutionRegister,
 }
 
 impl ProtocolExecutionRegister {
@@ -1266,7 +1266,10 @@ impl ProtocolExecutionRegister {
             &protocols.inner,
         )
         .map_err(map_laboratory_execution_error)?;
-        Ok(Self { outcomes, inner })
+        Ok(Self {
+            outcomes,
+            _inner: inner,
+        })
     }
 
     pub fn outcomes(&self) -> &[ProtocolStepOutcome] {
