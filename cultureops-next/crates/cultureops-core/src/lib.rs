@@ -565,13 +565,8 @@ impl ProtocolDefinition {
         title: impl Into<String>,
         steps: Vec<ProtocolStep>,
     ) -> Result<Self, DomainError> {
-        let inner = cultureops_laboratory::ProtocolDefinition::new(
-            id,
-            version,
-            title,
-            steps,
-        )
-        .map_err(map_laboratory_protocol_error)?;
+        let inner = cultureops_laboratory::ProtocolDefinition::new(id, version, title, steps)
+            .map_err(map_laboratory_protocol_error)?;
         Ok(Self {
             id: inner.id().clone(),
             version: inner.version(),
@@ -581,10 +576,18 @@ impl ProtocolDefinition {
         })
     }
 
-    pub fn id(&self) -> &ProtocolId { &self.id }
-    pub fn version(&self) -> u32 { self.version }
-    pub fn title(&self) -> &str { &self.title }
-    pub fn steps(&self) -> &[ProtocolStep] { &self.steps }
+    pub fn id(&self) -> &ProtocolId {
+        &self.id
+    }
+    pub fn version(&self) -> u32 {
+        self.version
+    }
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+    pub fn steps(&self) -> &[ProtocolStep] {
+        &self.steps
+    }
 }
 
 /// Compatibility register retaining the original Core API.
@@ -597,24 +600,35 @@ pub struct ProtocolRegister {
 
 impl ProtocolRegister {
     pub fn new(protocols: Vec<ProtocolDefinition>) -> Result<Self, DomainError> {
-        let inner_protocols = protocols.iter().map(|protocol| protocol.inner.clone()).collect();
+        let inner_protocols = protocols
+            .iter()
+            .map(|protocol| protocol.inner.clone())
+            .collect();
         let inner = cultureops_laboratory::ProtocolRegister::new(inner_protocols)
             .map_err(map_laboratory_protocol_error)?;
         let mut positions = HashMap::with_capacity(protocols.len());
         for (index, protocol) in protocols.iter().enumerate() {
             positions.insert((protocol.id.clone(), protocol.version), index);
         }
-        Ok(Self { inner, protocols, positions })
+        Ok(Self {
+            inner,
+            protocols,
+            positions,
+        })
     }
 
-    pub fn protocols(&self) -> &[ProtocolDefinition] { &self.protocols }
+    pub fn protocols(&self) -> &[ProtocolDefinition] {
+        &self.protocols
+    }
 
     pub fn version(
         &self,
         id: &ProtocolId,
         version: u32,
     ) -> Result<&ProtocolDefinition, DomainError> {
-        self.inner.version(id, version).map_err(map_laboratory_protocol_error)?;
+        self.inner
+            .version(id, version)
+            .map_err(map_laboratory_protocol_error)?;
         self.positions
             .get(&(id.clone(), version))
             .map(|index| &self.protocols[*index])
