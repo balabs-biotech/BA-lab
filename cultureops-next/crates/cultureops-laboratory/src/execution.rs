@@ -17,11 +17,35 @@ pub enum ProtocolExecutionError {
     UnitNotFound,
     StepNotFound,
     DuplicateUnitStepOutcome,
+    InvalidAmendmentReason,
+    DuplicateAmendmentId,
+    AmendedOutcomeNotFound,
+    AmendmentParentNotFound,
+    AmendmentChainConflict,
+    AmendmentChainMismatch,
+    AmendmentTimestampRegression,
 }
 
 /// Stable identifier for one recorded execution of a protocol step.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ProtocolStepExecutionId(String);
+
+/// Stable identity for one append-only correction to an execution outcome.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ProtocolStepOutcomeAmendmentId(String);
+
+impl ProtocolStepOutcomeAmendmentId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, ProtocolExecutionError> {
+        let value = value.into();
+        if value.trim().is_empty() { return Err(ProtocolExecutionError::InvalidIdentifier); }
+        Ok(Self(value))
+    }
+    pub fn as_str(&self) -> &str { &self.0 }
+}
+
+impl fmt::Display for ProtocolStepOutcomeAmendmentId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result { formatter.write_str(&self.0) }
+}
 
 impl ProtocolStepExecutionId {
     pub fn parse(value: impl Into<String>) -> Result<Self, ProtocolExecutionError> {
