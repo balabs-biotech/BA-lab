@@ -276,10 +276,8 @@ impl SqliteLocalStore {
         connection.busy_timeout(Duration::from_secs(5))?;
         connection.pragma_update(None, "foreign_keys", "ON")?;
 
-        connection.pragma_update(None, "journal_mode", "WAL")?;
-
-        // The common case must remain read-only: opening an already-current
-        // database must not contend with an unrelated writer.
+        // Reject databases created by a newer application before changing
+        // persistent journal settings or attempting any migration.
         let observed_version: i64 =
             connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
         if observed_version > CURRENT_SCHEMA_VERSION {
@@ -288,6 +286,10 @@ impl SqliteLocalStore {
                 supported: CURRENT_SCHEMA_VERSION,
             });
         }
+
+        // The common case must remain read-only: opening an already-current
+        // database must not contend with an unrelated writer.
+        connection.pragma_update(None, "journal_mode", "WAL")?;
         if observed_version == CURRENT_SCHEMA_VERSION {
             let metadata_version: Option<String> = connection
                 .query_row(
@@ -2203,7 +2205,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_version_one_database_migrates_measurement_tables_atomically() {
+    fn opening_a_version_one_database_migrates_measurement_tables_through_current_schema() {
         let path = database_path();
         let connection = rusqlite::Connection::open(&path).unwrap();
         connection
@@ -2258,7 +2260,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 5);
+        assert_eq!(version, 8);
         assert_eq!(history_table_count, 1);
         assert_eq!(sync_outbox_table_count, 1);
         assert_eq!(conflict_resolution_table_count, 1);
@@ -3124,9 +3126,26 @@ mod tests {
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].id().as_str(), "replacement-new-id");
         assert_eq!(pending[0].payload(), "merged");
+        let expected_digest = versioned_sync_operation(
+            "replacement-new-id",
+            partition.clone(),
+            "merged",
+            0x33,
+        )
+        .payload_metadata()
+        .unwrap()
+        .digest()
+        .clone();
         assert_eq!(
-            pending[0].payload_metadata().unwrap().digest().as_bytes(),
-            &[0x33; 32]
+            pending[0].payload_metadata().unwrap().digest(),
+            &expected_digest
+        );
+        assert_eq!(
+            pending[0]
+                .payload_metadata()
+                .unwrap()
+                .canonical_payload_bytes(),
+            Some(&[b'm', b'e', b'r', b'g', b'e', b'd', 0x33][..])
         );
         let resolution_count: i64 = read
             .connection
