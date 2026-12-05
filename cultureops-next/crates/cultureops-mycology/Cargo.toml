@@ -8,3 +8,6 @@ description = "Biological identity primitives for CultureOps"
 
 [lib]
 path = "src/lib.rs"
+
+[dependencies]
+cultureops-kernel = { path = "../cultureops-kernel" }
