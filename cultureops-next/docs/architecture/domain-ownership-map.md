@@ -9,9 +9,9 @@
 - `cultureops-kernel` : créé, identifiants neutres et contexte de requête.
 - `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `CultureRecord`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et leurs erreurs dédiées. `MaterialReference` est un contrat opaque versionné et est maintenant utilisé par `CultureRecord.material_id` dans core. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage` et ré-exporte les types d'identité.
 - `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
-- `cultureops-laboratory` : créé ; possède désormais `MeasurementSubject` et son contrat de référence opaque versionnée. L'extraction des mesures et des opérations physiques depuis `cultureops-core` reste à faire.
+- `cultureops-laboratory` : créé ; possède `MeasurementSubject`, `MeasurementId`, `MeasurementRecord` et `MeasurementRegister`. Core conserve une façade de compatibilité et une validation croisée transitoire des références biologiques.
 - `cultureops-core` : reste transitoire et contient encore la façade de compatibilité `CultureRegister`, les modules applicatifs et la majorité des autres modèles. Cette façade conserve le contrôle historique du catalogue des matériaux puis délègue les invariants biologiques à `MycologyCultureRegister`. `CultureRecord`, `MycologyCultureRegister`, `EventId`, `CultureEvent`, `CultureEventKind`, `MycologyEventLog`, `SampleId`, `SampleRecord` et `MycologySampleRegister` sont ré-exportés depuis Mycologie. `cultureops-core::EventLog` est une façade de compatibilité qui délègue la validation et le tri chronologique au journal Mycologie. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
-- `cultureops-application` : pas encore créé.
+- `cultureops-application` : créé ; possède le contrat `BiologicalReference`, le port `BiologicalReferenceResolver` et la garde `require_resolved_reference`. Il dépend uniquement du Kernel ; aucun adaptateur concret Mycology n'est encore raccordé.
 
 ## 1. Propriétaires métier
 
@@ -82,7 +82,7 @@ Aucune dépendance directe Mycologie ↔ Green Tech n'est autorisée. Un cas d'u
 5. `cultureops-application` : orchestration, projections et contrats inter-domaines.
 6. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
 
-État effectif au 5 décembre 2026 : `cultureops-kernel` et `cultureops-green-tech` sont désormais des membres du workspace. `cultureops-kernel` possède les identifiants et le contexte d'application neutres ; `cultureops-green-tech` possède son modèle et ses contrats environnementaux. `cultureops-core` dépend de ces deux crates et sert encore de façade transitoire. Les crates Mycologie et Laboratoire sont créés ; Application ne l'est pas encore.
+État effectif au 5 décembre 2026 : `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-laboratory` et `cultureops-application` sont membres du workspace. Application expose un premier port de résolution des références biologiques et ne dépend que du Kernel. Les implémentations d'adaptateurs et le déplacement des orchestrations depuis Core restent à faire.
 
 Graphe de dépendances visé :
 
@@ -125,3 +125,6 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 
 **Contrat de référence inter-domaines :** `cultureops-kernel` fournit `VersionedReference` (valeur opaque + version positive), sans résolution ni sémantique métier. Les contrats Mycology/Laboratoire/Green Tech donnent le sens à ces références dans leurs propres champs ; l'orchestration applicative en assure la résolution et l'autorisation.
+
+
+**Première frontière Application :** `cultureops-application` possède `BiologicalReference` (type Culture/Sample + référence opaque versionnée), le port `BiologicalReferenceResolver`, le résultat de résolution et une garde qui distingue absence, indisponibilité, incompatibilité de contrat et refus d'autorisation. Le crate ne dépend d'aucun domaine ; les adaptateurs qui implémenteront ce port doivent être composés à l'extérieur des crates métier.
