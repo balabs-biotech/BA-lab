@@ -2,7 +2,15 @@
 
 **Statut :** inventaire architectural initial, à utiliser avant toute extraction de crate ou migration de données.  
 **Périmètre :** types publics actuellement déclarés directement dans `cultureops-core/src/lib.rs`, plus modules séparés du même crate.  
-**Règle :** cette cartographie attribue la responsabilité métier ; elle ne prétend pas que le code est déjà physiquement séparé.
+**Règle :** cette cartographie attribue la responsabilité métier et distingue explicitement les types déjà extraits des types encore dans le crate historique.
+
+## État physique des crates
+
+- `cultureops-kernel` : créé, identifiants neutres et contexte de requête.
+- `cultureops-mycology` : créé ; contient actuellement `SpeciesId`, `StrainId`, `Species` et `Strain`. `cultureops-core` conserve une façade de ré-export.
+- `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
+- `cultureops-core` : reste transitoire et contient encore `BiologicalCatalog`, `CultureRegister`, `Lineage`, les modules applicatifs et la majorité des autres modèles.
+- `cultureops-laboratory` et `cultureops-application` : pas encore créés.
 
 ## 1. Propriétaires métier
 
