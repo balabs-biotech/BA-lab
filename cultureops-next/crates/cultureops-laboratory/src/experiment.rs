@@ -233,7 +233,9 @@ mod experiment_contract_tests {
         ExperimentError, ExperimentId, ExperimentRecord, ExperimentRegister, ExperimentalUnit,
         ExperimentalUnitId,
     };
-    use crate::{MeasurementSubject, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep};
+    use crate::{
+        MeasurementSubject, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep,
+    };
 
     fn protocols() -> ProtocolRegister {
         let protocol = ProtocolDefinition::new(
@@ -278,15 +280,39 @@ mod experiment_contract_tests {
         let id = ExperimentId::parse("experiment-1").unwrap();
         let protocol = ProtocolId::parse("protocol-1").unwrap();
         assert_eq!(
-            ExperimentRecord::new(id.clone(), "  ", protocol.clone(), 1, 1, None, vec![unit("u1", MeasurementSubject::culture("c1").unwrap(), 1)]),
+            ExperimentRecord::new(
+                id.clone(),
+                "  ",
+                protocol.clone(),
+                1,
+                1,
+                None,
+                vec![unit("u1", MeasurementSubject::culture("c1").unwrap(), 1)]
+            ),
             Err(ExperimentError::InvalidTitle)
         );
         assert_eq!(
-            ExperimentRecord::new(id.clone(), "Title", protocol.clone(), 0, 1, None, vec![unit("u1", MeasurementSubject::culture("c1").unwrap(), 1)]),
+            ExperimentRecord::new(
+                id.clone(),
+                "Title",
+                protocol.clone(),
+                0,
+                1,
+                None,
+                vec![unit("u1", MeasurementSubject::culture("c1").unwrap(), 1)]
+            ),
             Err(ExperimentError::InvalidProtocolVersion)
         );
         assert_eq!(
-            ExperimentRecord::new(id.clone(), "Title", protocol.clone(), 1, 10, Some(9), vec![unit("u1", MeasurementSubject::culture("c1").unwrap(), 1)]),
+            ExperimentRecord::new(
+                id.clone(),
+                "Title",
+                protocol.clone(),
+                1,
+                10,
+                Some(9),
+                vec![unit("u1", MeasurementSubject::culture("c1").unwrap(), 1)]
+            ),
             Err(ExperimentError::InvalidDateRange)
         );
         assert_eq!(
@@ -358,7 +384,11 @@ mod experiment_contract_tests {
             2,
             1,
             None,
-            vec![unit("unit-1", MeasurementSubject::culture("not-resolved-here").unwrap(), 1)],
+            vec![unit(
+                "unit-1",
+                MeasurementSubject::culture("not-resolved-here").unwrap(),
+                1,
+            )],
         )
         .unwrap();
         assert_eq!(
@@ -397,7 +427,13 @@ mod experiment_contract_tests {
 
     #[test]
     fn identifiers_reject_blank_values() {
-        assert_eq!(ExperimentId::parse(" "), Err(ExperimentError::InvalidIdentifier));
-        assert_eq!(ExperimentalUnitId::parse(""), Err(ExperimentError::InvalidIdentifier));
+        assert_eq!(
+            ExperimentId::parse(" "),
+            Err(ExperimentError::InvalidIdentifier)
+        );
+        assert_eq!(
+            ExperimentalUnitId::parse(""),
+            Err(ExperimentError::InvalidIdentifier)
+        );
     }
 }
