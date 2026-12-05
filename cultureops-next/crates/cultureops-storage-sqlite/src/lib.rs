@@ -241,13 +241,14 @@ impl<'a> MeasurementPayloadReader<'a> {
 
 fn decode_measurement_v1(bytes: &[u8]) -> Result<MeasurementRecord, SqliteStorageError> {
     let mut reader = MeasurementPayloadReader::new(bytes);
-    if reader.take(6)? != b"BALM\\0\\x01" {
+    if reader.take(6)? != b"BALM\0\x01" {
         return Err(SqliteStorageError::InvalidStoredSyncOperation);
     }
     let id = MeasurementId::parse(reader.string()?)
         .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+    let target_kind = reader.byte()?;
     let target_id = reader.string()?;
-    let target = match reader.byte()? {
+    let target = match target_kind {
         0 => ObservationTarget::Culture(
             CultureId::parse(target_id)
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
