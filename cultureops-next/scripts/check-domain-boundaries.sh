@@ -38,4 +38,10 @@ check_domain_crate "crates/cultureops-green-tech" \
   'cultureops-core|cultureops-application|cultureops-mycology|cultureops-laboratory|cultureops-storage|cultureops-backend|reqwest|sqlx|tokio|supabase' \
   'cultureops_core|cultureops_application|cultureops_mycology|cultureops_laboratory|cultureops_storage|cultureops_backend|reqwest|sqlx|tokio|supabase|wasm_bindgen|web_sys'
 
-echo "Kernel, Mycology and Green Tech dependency boundaries are intact."
+# Laboratory owns physical operations and numerical evidence. It may use only
+# neutral kernel contracts, never biological or environmental domain models.
+check_domain_crate "crates/cultureops-laboratory" \
+  'cultureops-core|cultureops-application|cultureops-mycology|cultureops-green-tech|cultureops-storage|cultureops-backend|reqwest|sqlx|tokio|supabase' \
+  'cultureops_core|cultureops_application|cultureops_mycology|cultureops_green_tech|cultureops_storage|cultureops_backend|reqwest|sqlx|tokio|supabase|wasm_bindgen|web_sys'
+
+echo "Kernel, Mycology, Laboratory and Green Tech dependency boundaries are intact."
