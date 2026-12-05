@@ -1,5 +1,201 @@
 //! Domain contracts for provider-sourced environmental context.
 
+use std::fmt;
+
+macro_rules! environmental_id {
+    ($name:ident) => {
+        #[derive(Clone, Debug, Eq, Hash, PartialEq)]
+        pub struct $name(String);
+
+        impl $name {
+            pub fn parse(value: impl Into<String>) -> Result<Self, EnvironmentalContextError> {
+                let value = value.into();
+                if value.trim().is_empty() {
+                    return Err(EnvironmentalContextError::InvalidIdentifier);
+                }
+                Ok(Self(value))
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl fmt::Display for $name {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str(&self.0)
+            }
+        }
+    };
+}
+
+environmental_id!(EnvironmentalObservationId);
+environmental_id!(EnvironmentalLocationId);
+
+/// Provider identity is kept separate from the dataset identifier.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalProvider {
+    NasaPower,
+    CopernicusSentinel2,
+    EarthSearchAws,
+}
+
+/// Distinguishes modelled weather grids from satellite-derived aggregates.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalObservationKind {
+    GriddedEstimate,
+    SatelliteDerivedAggregate,
+}
+
+/// Quality is an explicit provider/processing assessment, not a diagnosis.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalQuality {
+    Accepted,
+    Suspect,
+    NoData,
+    CloudContaminated,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EnvironmentalContextError {
+    InvalidIdentifier,
+    InvalidProvenance,
+    InvalidValue,
+    InvalidObservationPeriod,
+    RetrievedBeforeObservation,
+    InvalidSpatialResolution,
+}
+
+/// Immutable provider-sourced environmental evidence.
+///
+/// This record is deliberately separate from MeasurementRecord and IoT
+/// telemetry. It carries both observation and retrieval times plus source
+/// resolution and quality metadata.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ExternalEnvironmentalObservation {
+    id: EnvironmentalObservationId,
+    location_id: EnvironmentalLocationId,
+    provider: EnvironmentalProvider,
+    dataset: String,
+    parameter_code: String,
+    value: f64,
+    unit_code: String,
+    observed_from: i64,
+    observed_until: i64,
+    retrieved_at: i64,
+    spatial_resolution_m: Option<f64>,
+    kind: EnvironmentalObservationKind,
+    quality: EnvironmentalQuality,
+    source_url: String,
+}
+
+impl ExternalEnvironmentalObservation {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        id: EnvironmentalObservationId,
+        location_id: EnvironmentalLocationId,
+        provider: EnvironmentalProvider,
+        dataset: impl Into<String>,
+        parameter_code: impl Into<String>,
+        value: f64,
+        unit_code: impl Into<String>,
+        observed_from: i64,
+        observed_until: i64,
+        retrieved_at: i64,
+        spatial_resolution_m: Option<f64>,
+        kind: EnvironmentalObservationKind,
+        quality: EnvironmentalQuality,
+        source_url: impl Into<String>,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let dataset = dataset.into();
+        let parameter_code = parameter_code.into();
+        let unit_code = unit_code.into();
+        let source_url = source_url.into();
+
+        if dataset.trim().is_empty()
+            || parameter_code.trim().is_empty()
+            || unit_code.trim().is_empty()
+            || !source_url.starts_with("https://")
+        {
+            return Err(EnvironmentalContextError::InvalidProvenance);
+        }
+        if !value.is_finite() {
+            return Err(EnvironmentalContextError::InvalidValue);
+        }
+        if observed_from > observed_until {
+            return Err(EnvironmentalContextError::InvalidObservationPeriod);
+        }
+        if retrieved_at < observed_until {
+            return Err(EnvironmentalContextError::RetrievedBeforeObservation);
+        }
+        if spatial_resolution_m.is_some_and(|resolution| {
+            !resolution.is_finite() || resolution <= 0.0
+        }) {
+            return Err(EnvironmentalContextError::InvalidSpatialResolution);
+        }
+
+        Ok(Self {
+            id,
+            location_id,
+            provider,
+            dataset,
+            parameter_code,
+            value,
+            unit_code,
+            observed_from,
+            observed_until,
+            retrieved_at,
+            spatial_resolution_m,
+            kind,
+            quality,
+            source_url,
+        })
+    }
+
+    pub fn id(&self) -> &EnvironmentalObservationId {
+        &self.id
+    }
+    pub fn location_id(&self) -> &EnvironmentalLocationId {
+        &self.location_id
+    }
+    pub fn provider(&self) -> EnvironmentalProvider {
+        self.provider
+    }
+    pub fn dataset(&self) -> &str {
+        &self.dataset
+    }
+    pub fn parameter_code(&self) -> &str {
+        &self.parameter_code
+    }
+    pub fn value(&self) -> f64 {
+        self.value
+    }
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+    pub fn observed_from(&self) -> i64 {
+        self.observed_from
+    }
+    pub fn observed_until(&self) -> i64 {
+        self.observed_until
+    }
+    pub fn retrieved_at(&self) -> i64 {
+        self.retrieved_at
+    }
+    pub fn spatial_resolution_m(&self) -> Option<f64> {
+        self.spatial_resolution_m
+    }
+    pub fn kind(&self) -> EnvironmentalObservationKind {
+        self.kind
+    }
+    pub fn quality(&self) -> EnvironmentalQuality {
+        self.quality
+    }
+    pub fn source_url(&self) -> &str {
+        &self.source_url
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
