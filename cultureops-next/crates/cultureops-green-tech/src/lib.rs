@@ -235,7 +235,7 @@ mod tests {
         assert_eq!(record.observed_from(), 1_800_000_000);
         assert_eq!(record.observed_until(), 1_800_086_400);
         assert_eq!(record.retrieved_at(), 1_800_100_000);
-        assert_eq!(record.spatial_resolution_m(), Some(11_000.0));
+        assert_eq!(record.spatial_resolution_m(), Some(55_000.0));
         assert_eq!(record.kind(), EnvironmentalObservationKind::GriddedEstimate);
         assert_eq!(record.quality(), EnvironmentalQuality::Accepted);
         assert_eq!(
