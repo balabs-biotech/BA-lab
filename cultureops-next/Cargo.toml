@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/cultureops-core", "crates/cultureops-storage-sqlite", "crates/cultureops-green-tech"]
+members = ["crates/cultureops-kernel", "crates/cultureops-core", "crates/cultureops-storage-sqlite", "crates/cultureops-green-tech"]
 
 [workspace.package]
 edition = "2021"
