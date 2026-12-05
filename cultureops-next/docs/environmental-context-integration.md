@@ -98,3 +98,26 @@ The new application adapter should call these existing functions using the authe
 - `docs/environmental-data-integration.md`
 - `docs/architecture/iot-et-donnees-publiques.md`
 - `docs/architecture/sentinel-2-statistical-processing.md`
+
+
+## Compartment Green Tech — ownership boundary
+
+Cette fonctionnalité appartient exclusivement au contexte **Green Tech** défini dans ADR-008. Elle ne fait pas partie du domaine Mycologie ni du domaine Laboratoire. La présence d'une carte environnementale dans une fiche de culture ne change pas cette propriété : l'écran peut composer des données de plusieurs contextes, mais les modèles, autorisations et stockages restent séparés.
+
+Green Tech est propriétaire des sites/coordonnées, des observations externes, des séries météo, des métadonnées de scènes, des indices télédétectés, des sources OSINT environnementales et de leur provenance. Mycologie ne reçoit qu'une référence explicite à un site ou à une observation lorsqu'un cas d'utilisation le nécessite. Laboratoire ne reçoit qu'une référence explicite si une procédure documente un contexte de terrain.
+
+### Sources historiques et extension EO Africa / Dunia
+
+Le dépôt contient également une stratégie Dunia / EO Africa (docs/architecture/dunia-africa-data-integration.md). Elle constitue une piste d'accès et de traitement Earth Observation dans Green Tech, pas une nouvelle couche métier et pas une API dont la disponibilité serait présumée.
+
+Ordre d'intégration :
+- conserver d'abord les quatre fonctions existantes listées ci-dessus ;
+- garder Sentinel-1, Sentinel-3, Sentinel-5P, SMOS, DEM et Landsat comme sources/capacités candidates, chacune avec résolution, cadence, géométrie, qualité et limites propres ;
+- ne brancher Dunia/Sandbox/Application Hub qu'après vérification réelle du compte, des quotas, des conditions de redistribution et d'une méthode d'exécution automatisable ;
+- ne jamais fusionner les sorties de ces sources dans une valeur générique « santé de culture ».
+
+Le terme OSINT doit être traité comme une capacité de collecte et de qualification de sources publiques, avec registre de source, licence/conditions, date de publication, date de collecte, méthode, niveau de confiance et limites. Il ne doit pas devenir un fourre-tout : seules les données environnementales et géospatiales relèvent de Green Tech. Les informations de laboratoire et les identités biologiques restent dans leurs contextes propriétaires.
+
+### État de compartimentation
+
+Le modèle environnemental et ses contrats actuels sont encore hébergés dans le crate transitoire cultureops-core. C'est une étape de migration, pas la séparation structurelle finale. Avant de connecter les fonctions Edge, ces types seront extraits dans cultureops-green-tech avec leurs tests et leurs contrats ; les modules Mycologie et Laboratoire ne devront pas importer leurs implémentations internes.
