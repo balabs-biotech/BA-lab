@@ -96,7 +96,9 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
         },
         CrossDomainRelation::ProtocolOutcomeEvidence => {
             let outcome_target = match &source {
-                ResolvedApplicationReference::LaboratoryProtocolStepOutcome { target, .. } => target,
+                ResolvedApplicationReference::LaboratoryProtocolStepOutcome { target, .. } => {
+                    target
+                },
                 _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
             };
             let evidence_target = target_of_evidence(&target)
@@ -171,7 +173,9 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
     }
 }
 
-fn target_of_evidence(reference: &ResolvedApplicationReference) -> Option<&ResolvedBiologicalTarget> {
+fn target_of_evidence(
+    reference: &ResolvedApplicationReference,
+) -> Option<&ResolvedBiologicalTarget> {
     match reference {
         ResolvedApplicationReference::BiologicalObservation { target, .. }
         | ResolvedApplicationReference::LaboratoryMeasurement { target, .. } => Some(target),
@@ -619,7 +623,10 @@ mod tests {
                     culture: versioned("culture-1"),
                 },
             ),
-            (experiment, ResolvedApplicationReference::LaboratoryExperiment),
+            (
+                experiment,
+                ResolvedApplicationReference::LaboratoryExperiment,
+            ),
             (
                 observation,
                 ResolvedApplicationReference::BiologicalObservation {
