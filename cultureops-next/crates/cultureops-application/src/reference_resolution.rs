@@ -242,4 +242,27 @@ mod tests {
             Err(BiologicalReferenceError::InvalidVersion)
         );
     }
+
+    #[test]
+    fn application_guard_rejects_a_resolver_response_for_a_different_reference() {
+        struct MismatchedResolver;
+
+        impl BiologicalReferenceResolver for MismatchedResolver {
+            fn resolve(
+                &self,
+                _reference: &BiologicalReference,
+            ) -> Result<ReferenceResolution, ReferenceResolutionError> {
+                Ok(ReferenceResolution::new(
+                    BiologicalReference::culture("culture:other").unwrap(),
+                    ReferenceResolutionStatus::Found,
+                ))
+            }
+        }
+
+        let reference = BiologicalReference::culture("culture:9").unwrap();
+        assert_eq!(
+            require_resolved_reference(&MismatchedResolver, &reference),
+            Err(ReferenceResolutionError::ContractMismatch)
+        );
+    }
 }
