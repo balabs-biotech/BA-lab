@@ -118,3 +118,6 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 **Inventaire des fonctionnalités historiques Green Tech :** voir [`green-tech-legacy-inventory.md`](green-tech-legacy-inventory.md) pour les écrans, tables, fonctions Edge et un défaut d'intégration catalogue Sentinel-2 à traiter.
 
 **Préparation de l'extraction Mycologie :** voir [`mycology-extraction-plan.md`](mycology-extraction-plan.md) pour le couplage `CultureRegister` ↔ `Material`, la surface de tests recensée et la migration par étapes sans modification de schéma.
+
+
+**Extraction complémentaire — observations qualitatives :** `cultureops-mycology` possède maintenant les identifiants, cibles, catégories, enregistrements et validations des observations biologiques descriptives. `cultureops-core` ne conserve qu'une façade de compatibilité. Les mesures numériques et leurs unités restent hors de Mycologie et devront être prises en charge par Laboratoire.
