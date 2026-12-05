@@ -1,6 +1,4 @@
 //! Cross-domain application contracts and orchestration.
-mod link_associations;
-pub use link_associations::*;
 //!
 //! This crate depends on neutral kernel primitives only. It must not import
 //! Mycology, Laboratory, Green Tech, storage adapters, or provider SDKs.
@@ -8,3 +6,6 @@ pub use link_associations::*;
 mod reference_resolution;
 
 pub use reference_resolution::*;
+
+mod link_associations;
+pub use link_associations::*;
