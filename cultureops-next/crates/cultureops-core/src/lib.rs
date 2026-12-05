@@ -8,7 +8,7 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use cultureops_mycology::{
-    Culture, CultureId, MycologyIdError, Species, SpeciesId, Strain, StrainId,
+    Culture, CultureId, MaterialReference, MycologyIdError, Species, SpeciesId, Strain, StrainId,
 };
 
 mod application_context;
@@ -122,7 +122,7 @@ pub struct Material {
 pub struct CultureRecord {
     pub id: CultureId,
     pub strain_id: StrainId,
-    pub material_id: MaterialId,
+    pub material_id: MaterialReference,
     pub parent_id: Option<CultureId>,
     pub generation: u32,
 }
@@ -133,7 +133,7 @@ pub struct CultureRegister {
     catalog: BiologicalCatalog,
     materials: Vec<Material>,
     cultures: Vec<CultureRecord>,
-    material_positions: HashMap<MaterialId, usize>,
+    material_positions: HashMap<String, usize>,
     culture_positions: HashMap<CultureId, usize>,
 }
 
@@ -149,7 +149,7 @@ impl CultureRegister {
                 return Err(DomainError::InvalidMaterialName);
             }
             if material_positions
-                .insert(material.id.clone(), position)
+                .insert(material.id.as_str().to_owned(), position)
                 .is_some()
             {
                 return Err(DomainError::DuplicateMaterialId);
@@ -173,10 +173,11 @@ impl CultureRegister {
                     strain: culture.strain_id.clone(),
                 });
             }
-            if !material_positions.contains_key(&culture.material_id) {
+            if !material_positions.contains_key(culture.material_id.as_str()) {
                 return Err(DomainError::MaterialNotFoundForCulture {
                     culture: culture.id.clone(),
-                    material: culture.material_id.clone(),
+                    material: MaterialId::parse(culture.material_id.as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
                 });
             }
             match culture.parent_id.as_ref() {
@@ -249,7 +250,7 @@ impl CultureRegister {
 
     pub fn material(&self, id: &MaterialId) -> Result<&Material, DomainError> {
         self.material_positions
-            .get(id)
+            .get(id.as_str())
             .map(|position| &self.materials[*position])
             .ok_or(DomainError::MaterialNotFound)
     }
@@ -3297,7 +3298,7 @@ mod tests {
         CultureRecord {
             id: CultureId::parse(id).unwrap(),
             strain_id: StrainId::parse(strain_id).unwrap(),
-            material_id: MaterialId::parse(material_id).unwrap(),
+            material_id: MaterialReference::new(material_id).unwrap(),
             parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
             generation,
         }
@@ -3929,7 +3930,7 @@ fn culture_record(
     CultureRecord {
         id: CultureId::parse(id).unwrap(),
         strain_id: StrainId::parse(strain_id).unwrap(),
-        material_id: MaterialId::parse(material_id).unwrap(),
+        material_id: MaterialReference::new(material_id).unwrap(),
         parent_id: parent_id.map(|value| CultureId::parse(value).unwrap()),
         generation,
     }
@@ -3980,7 +3981,7 @@ mod observation_tests {
             vec![CultureRecord {
                 id: CultureId::parse("C-1").unwrap(),
                 strain_id: StrainId::parse("ST-1").unwrap(),
-                material_id: MaterialId::parse("M-1").unwrap(),
+                material_id: MaterialReference::new("M-1").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -4165,7 +4166,7 @@ mod measurement_tests {
             vec![CultureRecord {
                 id: CultureId::parse("C-1").unwrap(),
                 strain_id: StrainId::parse("ST-1").unwrap(),
-                material_id: MaterialId::parse("M-1").unwrap(),
+                material_id: MaterialReference::new("M-1").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -4367,7 +4368,7 @@ mod event_sample_link_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-L").unwrap(),
                 strain_id: StrainId::parse("ST-L").unwrap(),
-                material_id: MaterialId::parse("MAT-L").unwrap(),
+                material_id: MaterialReference::new("MAT-L").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -4471,7 +4472,7 @@ mod event_sample_link_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-2").unwrap(),
                 strain_id: StrainId::parse("ST-2").unwrap(),
-                material_id: MaterialId::parse("MAT-2").unwrap(),
+                material_id: MaterialReference::new("MAT-2").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -4553,14 +4554,14 @@ mod evidence_event_link_tests {
                 CultureRecord {
                     id: CultureId::parse("CUL-E1").unwrap(),
                     strain_id: StrainId::parse("ST-E").unwrap(),
-                    material_id: MaterialId::parse("MAT-E").unwrap(),
+                    material_id: MaterialReference::new("MAT-E").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
                 CultureRecord {
                     id: CultureId::parse("CUL-E2").unwrap(),
                     strain_id: StrainId::parse("ST-E").unwrap(),
-                    material_id: MaterialId::parse("MAT-E").unwrap(),
+                    material_id: MaterialReference::new("MAT-E").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
@@ -4882,7 +4883,7 @@ mod experiment_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-X").unwrap(),
                 strain_id: StrainId::parse("ST-X").unwrap(),
-                material_id: MaterialId::parse("MAT-X").unwrap(),
+                material_id: MaterialReference::new("MAT-X").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -5082,7 +5083,7 @@ mod protocol_execution_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-EX").unwrap(),
                 strain_id: StrainId::parse("ST-EX").unwrap(),
-                material_id: MaterialId::parse("MAT-EX").unwrap(),
+                material_id: MaterialReference::new("MAT-EX").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -5266,7 +5267,7 @@ mod experiment_lifecycle_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-LIFE").unwrap(),
                 strain_id: StrainId::parse("ST-LIFE").unwrap(),
-                material_id: MaterialId::parse("MAT-LIFE").unwrap(),
+                material_id: MaterialReference::new("MAT-LIFE").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -5509,7 +5510,7 @@ mod protocol_outcome_amendment_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-AMD").unwrap(),
                 strain_id: StrainId::parse("ST-AMD").unwrap(),
-                material_id: MaterialId::parse("MAT-AMD").unwrap(),
+                material_id: MaterialReference::new("MAT-AMD").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -5847,14 +5848,14 @@ mod experiment_evidence_link_tests {
                 CultureRecord {
                     id: CultureId::parse("CUL-EV1").unwrap(),
                     strain_id: StrainId::parse("ST-EV").unwrap(),
-                    material_id: MaterialId::parse("MAT-EV").unwrap(),
+                    material_id: MaterialReference::new("MAT-EV").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
                 CultureRecord {
                     id: CultureId::parse("CUL-EV2").unwrap(),
                     strain_id: StrainId::parse("ST-EV").unwrap(),
-                    material_id: MaterialId::parse("MAT-EV").unwrap(),
+                    material_id: MaterialReference::new("MAT-EV").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
@@ -6246,14 +6247,14 @@ mod experiment_origin_link_tests {
                 CultureRecord {
                     id: CultureId::parse("CUL-OR1").unwrap(),
                     strain_id: StrainId::parse("ST-OR").unwrap(),
-                    material_id: MaterialId::parse("MAT-OR").unwrap(),
+                    material_id: MaterialReference::new("MAT-OR").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
                 CultureRecord {
                     id: CultureId::parse("CUL-OR2").unwrap(),
                     strain_id: StrainId::parse("ST-OR").unwrap(),
-                    material_id: MaterialId::parse("MAT-OR").unwrap(),
+                    material_id: MaterialReference::new("MAT-OR").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
@@ -6468,14 +6469,14 @@ mod material_lot_tests {
                 CultureRecord {
                     id: CultureId::parse("CUL-LOT-A").unwrap(),
                     strain_id: StrainId::parse("ST-LOT").unwrap(),
-                    material_id: MaterialId::parse("MAT-LOT-A").unwrap(),
+                    material_id: MaterialReference::new("MAT-LOT-A").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
                 CultureRecord {
                     id: CultureId::parse("CUL-LOT-B").unwrap(),
                     strain_id: StrainId::parse("ST-LOT").unwrap(),
-                    material_id: MaterialId::parse("MAT-LOT-B").unwrap(),
+                    material_id: MaterialReference::new("MAT-LOT-B").unwrap(),
                     parent_id: None,
                     generation: 0,
                 },
@@ -6691,7 +6692,7 @@ mod stock_movement_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-STK").unwrap(),
                 strain_id: StrainId::parse("ST-STK").unwrap(),
-                material_id: MaterialId::parse("MAT-STK").unwrap(),
+                material_id: MaterialReference::new("MAT-STK").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -6918,7 +6919,7 @@ mod stock_reservation_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-RES").unwrap(),
                 strain_id: StrainId::parse("ST-RES").unwrap(),
-                material_id: MaterialId::parse("MAT-RES").unwrap(),
+                material_id: MaterialReference::new("MAT-RES").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
@@ -7197,7 +7198,7 @@ mod stock_allocation_tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-ALLOC").unwrap(),
                 strain_id: StrainId::parse("ST-ALLOC").unwrap(),
-                material_id: MaterialId::parse("MAT-ALLOC").unwrap(),
+                material_id: MaterialReference::new("MAT-ALLOC").unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
