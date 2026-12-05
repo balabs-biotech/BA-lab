@@ -408,6 +408,9 @@ pub use experiment::{
     ExperimentalUnitId,
 };
 
+mod status;
+pub use status::{ExperimentStatus, ExperimentStatusError, ExperimentStatusEvent, ExperimentStatusEventId, ExperimentStatusRegister};
+
 mod protocol;
 pub use protocol::{
     LaboratoryProtocolError, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep,
