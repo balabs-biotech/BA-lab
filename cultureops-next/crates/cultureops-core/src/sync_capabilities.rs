@@ -23,7 +23,7 @@ impl SyncPayloadSchemaCapability {
         let payload_kind = payload_kind.into();
         if payload_kind.trim().is_empty()
             || supported_versions.is_empty()
-            || supported_versions.iter().any(|version| *version == 0)
+            || supported_versions.contains(&0)
         {
             return Err(SyncCapabilityValidationError::InvalidPayloadSchema);
         }
@@ -149,9 +149,7 @@ impl SyncCapabilityDocument {
         if supported_protocol_versions.is_empty() {
             return Err(SyncCapabilityValidationError::MissingProtocolVersions);
         }
-        if supported_protocol_versions
-            .iter()
-            .any(|version| *version == 0)
+        if supported_protocol_versions.contains(&0)
         {
             return Err(SyncCapabilityValidationError::InvalidProtocolVersion);
         }
