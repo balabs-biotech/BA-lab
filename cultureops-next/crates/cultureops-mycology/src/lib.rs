@@ -4,7 +4,7 @@
 //! application, network, or Green Tech dependencies.
 
 use cultureops_kernel::{VersionedReference, VersionedReferenceError};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 /// Errors raised while parsing biological identity identifiers.
@@ -1380,7 +1380,7 @@ impl fmt::Display for MycologySampleRegisterError {
                     "parent sample {parent} referenced by {sample} does not exist"
                 )
             }
-            Self::ParentCultureMismatch { sample, parent } => {
+            Self::ParentCultureMismatch { .. } => {
                 write!(
                     formatter,
                     "parent and child samples must belong to the same culture"
