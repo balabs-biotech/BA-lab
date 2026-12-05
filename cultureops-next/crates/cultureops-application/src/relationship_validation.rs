@@ -216,6 +216,7 @@ mod tests {
     #[derive(Default)]
     struct FakeResolver {
         resolved: HashMap<ApplicationReference, ResolvedApplicationReference>,
+        failures: HashMap<ApplicationReference, CrossDomainLinkValidationError>,
     }
 
     impl CrossDomainReferenceResolver for FakeResolver {
@@ -223,6 +224,9 @@ mod tests {
             &self,
             reference: &ApplicationReference,
         ) -> Result<ResolvedApplicationReference, CrossDomainLinkValidationError> {
+            if let Some(error) = self.failures.get(reference) {
+                return Err(*error);
+            }
             self.resolved
                 .get(reference)
                 .cloned()
@@ -243,7 +247,100 @@ mod tests {
     ) -> FakeResolver {
         FakeResolver {
             resolved: entries.into_iter().collect(),
+            failures: HashMap::new(),
         }
+    }
+
+
+    #[test]
+    fn experiment_context_resolution_preserves_authorization_and_availability_failures() {
+        let unit = reference(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "unit-1",
+        );
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "experiment-1",
+        );
+        let observation = reference(ApplicationReferenceKind::MycologyObservation, "obs-1");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::ExperimentUnitEvidence,
+            unit.clone(),
+            observation.clone(),
+            Some(experiment.clone()),
+        )
+        .unwrap();
+
+        for error in [
+            CrossDomainLinkValidationError::Unauthorized,
+            CrossDomainLinkValidationError::Unavailable,
+        ] {
+            let mut resolver = resolver(vec![
+                (
+                    unit.clone(),
+                    ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                        experiment: versioned("experiment-1"),
+                        culture: versioned("culture-1"),
+                        target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
+                    },
+                ),
+                (
+                    observation.clone(),
+                    ResolvedApplicationReference::BiologicalObservation {
+                        culture: versioned("culture-1"),
+                        target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
+                    },
+                ),
+            ]);
+            resolver.failures.insert(experiment.clone(), error);
+
+            assert_eq!(
+                validate_cross_domain_link_relationship(&resolver, &link),
+                Err(error)
+            );
+        }
+    }
+
+    #[test]
+    fn missing_experiment_context_is_reported_as_context_not_found() {
+        let unit = reference(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "unit-1",
+        );
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "experiment-missing",
+        );
+        let observation = reference(ApplicationReferenceKind::MycologyObservation, "obs-1");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::ExperimentUnitEvidence,
+            unit.clone(),
+            observation.clone(),
+            Some(experiment),
+        )
+        .unwrap();
+        let resolver = resolver(vec![
+            (
+                unit,
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: versioned("experiment-1"),
+                    culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
+                },
+            ),
+            (
+                observation,
+                ResolvedApplicationReference::BiologicalObservation {
+                    culture: versioned("culture-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
+                },
+            ),
+        ]);
+
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Err(CrossDomainLinkValidationError::ContextNotFound)
+        );
     }
 
     #[test]
