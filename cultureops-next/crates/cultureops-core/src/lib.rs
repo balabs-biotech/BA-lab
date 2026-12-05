@@ -731,10 +731,7 @@ impl ExperimentRecord {
             .map_err(map_laboratory_experiment_error)?;
         let laboratory_protocol_id = cultureops_laboratory::ProtocolId::parse(protocol_id.as_str())
             .map_err(map_laboratory_protocol_error)?;
-        let laboratory_units = units
-            .iter()
-            .map(|unit| unit.inner.clone())
-            .collect();
+        let laboratory_units = units.iter().map(|unit| unit.inner.clone()).collect();
         let inner = cultureops_laboratory::ExperimentRecord::new(
             laboratory_id,
             title,
@@ -805,11 +802,9 @@ impl ExperimentRegister {
             .iter()
             .map(|experiment| experiment.inner.clone())
             .collect();
-        let inner = cultureops_laboratory::ExperimentRegister::new(
-            inner_experiments,
-            &protocols.inner,
-        )
-        .map_err(map_laboratory_experiment_error)?;
+        let inner =
+            cultureops_laboratory::ExperimentRegister::new(inner_experiments, &protocols.inner)
+                .map_err(map_laboratory_experiment_error)?;
 
         for experiment in &experiments {
             for unit in &experiment.units {
@@ -843,9 +838,7 @@ impl ExperimentRegister {
     }
 }
 
-fn map_laboratory_experiment_error(
-    error: cultureops_laboratory::ExperimentError,
-) -> DomainError {
+fn map_laboratory_experiment_error(error: cultureops_laboratory::ExperimentError) -> DomainError {
     use cultureops_laboratory::ExperimentError as E;
     match error {
         E::InvalidIdentifier => DomainError::InvalidIdentifier,
