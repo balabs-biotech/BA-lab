@@ -146,3 +146,77 @@ Le noyau Rust et SQLite v6 prennent désormais en charge les métadonnées immua
 **Contrat détaillé**
 
 Les trois domaines de version, les règles de lecture, de remplacement et les critères de migration SQLite/IndexedDB sont définis dans [le contrat d'évolution des payloads](sync-payload-evolution-contract.md).
+
+
+## ADR-008 — Contextes métier strictement compartimentés
+
+**Statut :** règle d'architecture obligatoire pour toute nouvelle fonctionnalité et toute extraction progressive du noyau actuel.
+
+**Décision**
+
+CultureOps est une seule application composée de contextes métier autonomes. La mycologie, le laboratoire et Green Tech ne sont ni trois noms pour les mêmes données, ni trois sous-écrans d'un modèle métier commun. Chacun possède son vocabulaire, ses invariants, ses cas d'utilisation, ses contrats et la responsabilité de ses données.
+
+### 1. Mycologie — domaine biologique
+
+Responsabilité exclusive :
+- taxonomie utile à l'application, espèces, souches et identités biologiques ;
+- cultures, générations, transferts, lignées et provenance biologique ;
+- protocoles et observations strictement biologiques ;
+- relations entre organismes, cultures et substrats lorsqu'elles expriment une règle biologique.
+
+Ce contexte ne possède pas les stocks généraux du laboratoire, les opérations de maintenance, les données météo ou les traitements d'images satellite.
+
+### 2. Laboratoire — domaine opérationnel et expérimental
+
+Responsabilité exclusive :
+- opérations de laboratoire, lots de fabrication et étapes de production ;
+- matières, réactifs, consommables, lots fournisseurs, stocks, réservations et mouvements ;
+- équipements, maintenance, contrôles qualité et traçabilité opératoire ;
+- mesures instrumentales et expériences lorsqu'elles décrivent une procédure ou un résultat de laboratoire.
+
+Le laboratoire peut référencer une souche ou une culture par un identifiant de référence, mais ne redéfinit pas leur identité biologique et ne devient pas propriétaire de leur filiation.
+
+### 3. Green Tech — domaine environnemental et terrain
+
+Responsabilité exclusive :
+- parcelles, sites, emplacements terrain et observations environnementales ;
+- données de capteurs, séries temporelles, météo et agroclimat ;
+- données publiques et OSINT environnemental, provenance des sources et qualité des données ;
+- imagerie satellite, catalogue de scènes, couverture nuageuse, indices dérivés et méthodes de calcul ;
+- analyses et alertes environnementales.
+
+Les estimations NASA POWER, les mesures de capteurs locaux et les observations dérivées de Sentinel-2 restent des types distincts. Green Tech ne modifie pas les fiches biologiques et ne devient pas le registre des cultures de laboratoire.
+
+### Règles de dépendance non négociables
+
+1. Un contexte est propriétaire de ses règles, types métier et données. Aucun autre contexte ne les modifie directement.
+2. Les échanges inter-contextes passent par des contrats d'application ou des événements d'intégration versionnés. Pas d'import de modules internes, de requêtes SQL croisées ni de partage de tables privées.
+3. Un contexte peut conserver un identifiant externe opaque et une projection minimale d'information reçue ; il ne copie pas le modèle complet du contexte propriétaire.
+4. Le noyau partagé est limité aux capacités réellement transversales : identité et scope, autorisation, horodatage, unités/quantités génériques si elles restent neutres, audit et transport/synchronisation. Il ne doit pas devenir un « méga-domaine ».
+5. Les adaptateurs (SQLite, IndexedDB, Supabase, API, satellite, capteurs) restent hors des domaines. Un adaptateur traduit un contrat ; il ne décide pas de la règle métier.
+6. Une fonctionnalité qui touche plusieurs contextes doit déclarer explicitement son flux d'intégration, les données échangées, le propriétaire de chaque donnée et le comportement en cas d'échec partiel.
+7. Les écrans peuvent présenter plusieurs contextes ensemble, mais cette composition UI ne fusionne jamais leurs modèles ni leurs autorisations.
+
+### Structure cible des crates
+
+Extraction progressive, sans déplacer massivement du code non testé :
+
+- `cultureops-kernel` : primitives transversales minimales et contrats d'identité/sécurité.
+- `cultureops-mycology` : modèle et services biologiques.
+- `cultureops-laboratory` : production, stocks, équipements, opérations et expérimentation de laboratoire.
+- `cultureops-green-tech` : environnement, terrain, données publiques/OSINT et télédétection.
+- `cultureops-application` : orchestration des cas d'utilisation et contrats d'intégration entre contextes.
+- `cultureops-storage-sqlite`, puis adaptateurs IndexedDB/Supabase : infrastructure, sans règles métier.
+
+La structure actuelle du crate `cultureops-core` est une étape de transition, pas la cible finale. Les modules déjà présents ne sont pas considérés comme correctement compartimentés simplement parce qu'ils sont dans des fichiers distincts.
+
+### Conditions avant d'extraire un contexte
+
+- inventaire des types, invariants, ports, données et dépendances ;
+- tests unitaires du domaine propriétaire ;
+- contrats d'intégration explicites pour chaque dépendance externe ;
+- tests interdisant les dépendances inverses et les accès directs aux données d'un autre contexte ;
+- migration réversible et compatibilité des payloads de synchronisation ;
+- aucun changement de schéma Supabase ni migration de données sans validation dédiée.
+
+**Conséquence immédiate :** les nouveaux développements environnementaux et OSINT sont conçus dans Green Tech. Ils ne sont pas ajoutés aux types de mycologie ou de laboratoire. Les fonctionnalités historiques sont réutilisées derrière des adaptateurs Green Tech, sans réécriture prématurée des services existants.
