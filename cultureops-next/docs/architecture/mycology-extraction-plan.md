@@ -1,6 +1,6 @@
 # Plan d'extraction Mycologie — découplage du registre de matériaux
 
-**Statut :** extraction physique réalisée pour les identifiants d'espèces, souches et cultures, le catalogue espèces/souches et le graphe de filiation. `cultureops-mycology` possède également `MaterialReference`, un contrat opaque versionné (v1), sans dépendance vers Laboratoire. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage`. `CultureRecord.material_id` utilise maintenant `MaterialReference`. `MycologyCultureRegister` est maintenant extrait dans Mycologie ; `CultureRegister` dans core reste une façade de compatibilité qui ajoute uniquement la résolution historique vers `Material`. Aucun schéma ni donnée n'a été modifié.
+**Statut :** extraction physique réalisée pour les identifiants d'espèces, souches et cultures, le catalogue espèces/souches et le graphe de filiation. `cultureops-mycology` possède également `MaterialReference`, un contrat opaque versionné (v1), sans dépendance vers Laboratoire. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage`. `CultureRecord.material_id` utilise maintenant `MaterialReference`. `MycologyCultureRegister` est extrait dans Mycologie ; `CultureRegister` dans core reste une façade de compatibilité qui ajoute uniquement la résolution historique vers `Material`. `EventId`, `CultureEvent`, `CultureEventKind` et `MycologyEventLog` sont également désormais possédés par Mycologie ; la façade `EventLog` de core conserve l'ancienne surface d'erreurs. Aucun schéma ni donnée n'a été modifié.
 **Référence de code :** `crates/cultureops-core/src/lib.rs` sur `cultureops-next/rust-first`.
 
 
@@ -52,7 +52,7 @@ Le contrat cible doit :
 5. préserver la distinction entre « référence inconnue », « matériau archivé » et « matériau indisponible en stock » : ces états ne sont pas équivalents ;
 6. éviter toute requête inter-domaines pendant la construction pure du registre biologique.
 
-`MaterialReference` est maintenant utilisé par `CultureRecord`. La façade `CultureRegister` reste volontairement transitoire : elle garde les matériaux pour servir les anciens appels, et valide encore la présence des références. Le registre biologique pur est extrait. La prochaine étape sera de déplacer la résolution catalogue de la façade de compatibilité vers un port applicatif explicite, après extraction des opérations Laboratoire nécessaires.
+`MaterialReference` est maintenant utilisé par `CultureRecord`. La façade `CultureRegister` reste volontairement transitoire : elle garde les matériaux pour servir les anciens appels, et valide encore la présence des références. Le registre biologique et le journal des événements de culture sont extraits. La prochaine étape sera de déplacer la résolution catalogue de la façade de compatibilité vers un port applicatif explicite, puis d'extraire les échantillons biologiques sans faire entrer les mesures ou les opérations physiques du Laboratoire dans Mycologie.
 
 Une résolution de référence ne doit pas être cachée dans `CultureRegister::new` : elle appartient au cas d'utilisation applicatif ou à un service de domaine de Laboratoire appelé via un port explicite.
 
