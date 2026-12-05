@@ -6,6 +6,67 @@
 
 use std::fmt;
 
+
+
+/// Validation errors for a neutral, versioned reference crossing domain boundaries.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VersionedReferenceError {
+    InvalidIdentifier,
+    InvalidVersion,
+}
+
+impl fmt::Display for VersionedReferenceError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidIdentifier => formatter.write_str("reference identifier must not be blank"),
+            Self::InvalidVersion => formatter.write_str("reference contract version must be greater than zero"),
+        }
+    }
+}
+
+impl std::error::Error for VersionedReferenceError {}
+
+/// Opaque reference value with an explicit contract version.
+///
+/// The kernel deliberately does not interpret the identifier or resolve its
+/// target. The field name and owning domain contract supply that meaning;
+/// resolution belongs to an application service or adapter.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct VersionedReference {
+    value: String,
+    contract_version: u16,
+}
+
+impl VersionedReference {
+    pub const CURRENT_VERSION: u16 = 1;
+
+    pub fn new(value: impl Into<String>) -> Result<Self, VersionedReferenceError> {
+        Self::from_versioned(value, Self::CURRENT_VERSION)
+    }
+
+    pub fn from_versioned(
+        value: impl Into<String>,
+        contract_version: u16,
+    ) -> Result<Self, VersionedReferenceError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(VersionedReferenceError::InvalidIdentifier);
+        }
+        if contract_version == 0 {
+            return Err(VersionedReferenceError::InvalidVersion);
+        }
+        Ok(Self { value, contract_version })
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.value
+    }
+
+    pub fn contract_version(&self) -> u16 {
+        self.contract_version
+    }
+}
+
 /// Errors raised while constructing application execution context.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ApplicationContextError {
