@@ -10,6 +10,13 @@ use crate::{
     CrossDomainLinkValidator, CrossDomainRelation,
 };
 
+/// Exact biological subject represented by an observation, measurement or experimental unit.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ResolvedBiologicalTarget {
+    Culture(VersionedReference),
+    Sample(VersionedReference),
+}
+
 /// Normalized information returned by a resolver for an opaque application reference.
 ///
 /// Biological sample references are normalized to their owning culture by the
@@ -19,21 +26,25 @@ use crate::{
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ResolvedApplicationReference {
     BiologicalObservation {
+        target: ResolvedBiologicalTarget,
         culture: VersionedReference,
     },
     BiologicalEvent {
         culture: VersionedReference,
     },
     LaboratoryMeasurement {
+        target: ResolvedBiologicalTarget,
         culture: VersionedReference,
     },
     LaboratoryExperiment,
     LaboratoryExperimentalUnit {
         experiment: VersionedReference,
+        target: ResolvedBiologicalTarget,
         culture: VersionedReference,
     },
     LaboratoryProtocolStepOutcome {
         experiment: VersionedReference,
+        target: ResolvedBiologicalTarget,
         culture: VersionedReference,
     },
 }
@@ -88,9 +99,13 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
                 }
                 _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
             };
-            let evidence_culture = culture_of_evidence(&target)
+            let outcome_target = match &source {
+                ResolvedApplicationReference::LaboratoryProtocolStepOutcome { target, .. } => target,
+                _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            };
+            let evidence_target = target_of_evidence(&target)
                 .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
-            if outcome_culture == evidence_culture {
+            if outcome_target == evidence_target {
                 Ok(())
             } else {
                 Err(CrossDomainLinkValidationError::RelationshipMismatch)
@@ -117,9 +132,13 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             {
                 return Err(CrossDomainLinkValidationError::RelationshipMismatch);
             }
-            let evidence_culture = culture_of_evidence(&target)
+            let unit_target = match &source {
+                ResolvedApplicationReference::LaboratoryExperimentalUnit { target, .. } => target,
+                _ => return Err(CrossDomainLinkValidationError::RelationshipMismatch),
+            };
+            let evidence_target = target_of_evidence(&target)
                 .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
-            if unit.1 == evidence_culture {
+            if unit_target == evidence_target {
                 Ok(())
             } else {
                 Err(CrossDomainLinkValidationError::RelationshipMismatch)
@@ -153,6 +172,14 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
                 _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
             }
         }
+    }
+}
+
+fn target_of_evidence(reference: &ResolvedApplicationReference) -> Option<&ResolvedBiologicalTarget> {
+    match reference {
+        ResolvedApplicationReference::BiologicalObservation { target, .. }
+        | ResolvedApplicationReference::LaboratoryMeasurement { target, .. } => Some(target),
+        _ => None,
     }
 }
 
