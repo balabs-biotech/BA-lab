@@ -409,7 +409,10 @@ pub use experiment::{
 };
 
 mod status;
-pub use status::{ExperimentStatus, ExperimentStatusError, ExperimentStatusEvent, ExperimentStatusEventId, ExperimentStatusRegister};
+pub use status::{
+    ExperimentStatus, ExperimentStatusError, ExperimentStatusEvent, ExperimentStatusEventId,
+    ExperimentStatusRegister,
+};
 
 mod protocol;
 pub use protocol::{

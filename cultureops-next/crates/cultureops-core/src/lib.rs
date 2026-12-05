@@ -1490,7 +1490,9 @@ impl ProtocolStepOutcomeAmendmentRegister {
 /// Compatibility re-export; Laboratory owns the canonical progress summary.
 pub use cultureops_laboratory::ExperimentProgress;
 
-fn to_laboratory_experiment_status(status: ExperimentStatus) -> cultureops_laboratory::ExperimentStatus {
+fn to_laboratory_experiment_status(
+    status: ExperimentStatus,
+) -> cultureops_laboratory::ExperimentStatus {
     match status {
         ExperimentStatus::Planned => cultureops_laboratory::ExperimentStatus::Planned,
         ExperimentStatus::Running => cultureops_laboratory::ExperimentStatus::Running,
@@ -1500,7 +1502,9 @@ fn to_laboratory_experiment_status(status: ExperimentStatus) -> cultureops_labor
     }
 }
 
-fn from_laboratory_experiment_status(status: cultureops_laboratory::ExperimentStatus) -> ExperimentStatus {
+fn from_laboratory_experiment_status(
+    status: cultureops_laboratory::ExperimentStatus,
+) -> ExperimentStatus {
     match status {
         cultureops_laboratory::ExperimentStatus::Planned => ExperimentStatus::Planned,
         cultureops_laboratory::ExperimentStatus::Running => ExperimentStatus::Running,
@@ -1515,7 +1519,9 @@ fn map_laboratory_status_error(error: cultureops_laboratory::ExperimentStatusErr
     match error {
         E::InvalidIdentifier => DomainError::InvalidIdentifier,
         E::InvalidActor => DomainError::InvalidActorIdentifier,
-        E::InitialStatusIsImplicit | E::InvalidTransition => DomainError::InvalidExperimentStatusTransition,
+        E::InitialStatusIsImplicit | E::InvalidTransition => {
+            DomainError::InvalidExperimentStatusTransition
+        }
         E::DuplicateEventId => DomainError::DuplicateExperimentStatusEventId,
         E::ExperimentNotFound => DomainError::ExperimentNotFound,
         E::TimestampRegression => DomainError::ExperimentStatusTimestampRegression,

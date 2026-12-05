@@ -69,20 +69,39 @@ impl ExperimentStatusEvent {
         occurred_at: i64,
         actor_id: Option<String>,
     ) -> Result<Self, ExperimentStatusError> {
-        if actor_id.as_ref().is_some_and(|actor| actor.trim().is_empty()) {
+        if actor_id
+            .as_ref()
+            .is_some_and(|actor| actor.trim().is_empty())
+        {
             return Err(ExperimentStatusError::InvalidActor);
         }
         if status == ExperimentStatus::Planned {
             return Err(ExperimentStatusError::InitialStatusIsImplicit);
         }
-        Ok(Self { id, experiment_id, status, occurred_at, actor_id })
+        Ok(Self {
+            id,
+            experiment_id,
+            status,
+            occurred_at,
+            actor_id,
+        })
     }
 
-    pub fn id(&self) -> &ExperimentStatusEventId { &self.id }
-    pub fn experiment_id(&self) -> &ExperimentId { &self.experiment_id }
-    pub fn status(&self) -> ExperimentStatus { self.status }
-    pub fn occurred_at(&self) -> i64 { self.occurred_at }
-    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+    pub fn id(&self) -> &ExperimentStatusEventId {
+        &self.id
+    }
+    pub fn experiment_id(&self) -> &ExperimentId {
+        &self.experiment_id
+    }
+    pub fn status(&self) -> ExperimentStatus {
+        self.status
+    }
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+    pub fn actor_id(&self) -> Option<&str> {
+        self.actor_id.as_deref()
+    }
 }
 
 /// Validates append-only lifecycle transitions and derives current status.
@@ -119,9 +138,18 @@ impl ExperimentStatusRegister {
                 .unwrap_or(ExperimentStatus::Planned);
             let allowed = matches!(
                 (previous, event.status),
-                (ExperimentStatus::Planned, ExperimentStatus::Running | ExperimentStatus::Cancelled)
-                    | (ExperimentStatus::Running, ExperimentStatus::Suspended | ExperimentStatus::Completed | ExperimentStatus::Cancelled)
-                    | (ExperimentStatus::Suspended, ExperimentStatus::Running | ExperimentStatus::Cancelled)
+                (
+                    ExperimentStatus::Planned,
+                    ExperimentStatus::Running | ExperimentStatus::Cancelled
+                ) | (
+                    ExperimentStatus::Running,
+                    ExperimentStatus::Suspended
+                        | ExperimentStatus::Completed
+                        | ExperimentStatus::Cancelled
+                ) | (
+                    ExperimentStatus::Suspended,
+                    ExperimentStatus::Running | ExperimentStatus::Cancelled
+                )
             );
             if !allowed {
                 return Err(ExperimentStatusError::InvalidTransition);
@@ -132,7 +160,9 @@ impl ExperimentStatusRegister {
         Ok(Self { events })
     }
 
-    pub fn events(&self) -> &[ExperimentStatusEvent] { &self.events }
+    pub fn events(&self) -> &[ExperimentStatusEvent] {
+        &self.events
+    }
 
     pub fn status(
         &self,
@@ -140,7 +170,10 @@ impl ExperimentStatusRegister {
         experiments: &ExperimentRegister,
     ) -> Result<ExperimentStatus, ExperimentError> {
         experiments.experiment(experiment_id)?;
-        Ok(self.events.iter().rfind(|event| &event.experiment_id == experiment_id)
+        Ok(self
+            .events
+            .iter()
+            .rfind(|event| &event.experiment_id == experiment_id)
             .map(|event| event.status)
             .unwrap_or(ExperimentStatus::Planned))
     }
@@ -160,7 +193,8 @@ mod tests {
             1,
             "Lifecycle",
             vec![ProtocolStep::new(1, "Observe", "Record observation")],
-        ).unwrap();
+        )
+        .unwrap();
         let protocols = ProtocolRegister::new(vec![protocol]).unwrap();
         let experiment = crate::ExperimentRecord::new(
             ExperimentId::parse("experiment-status").unwrap(),
@@ -174,7 +208,8 @@ mod tests {
                 MeasurementSubject::culture("opaque:culture").unwrap(),
                 1,
             )],
-        ).unwrap();
+        )
+        .unwrap();
         ExperimentRegister::new(vec![experiment], &protocols).unwrap()
     }
 
@@ -191,40 +226,65 @@ mod tests {
     #[test]
     fn lifecycle_starts_planned_and_allows_suspend_resume_then_complete() {
         let experiments = experiments();
-        let register = ExperimentStatusRegister::new(vec![
-            event("s1", ExperimentStatus::Running, 110),
-            event("s2", ExperimentStatus::Suspended, 120),
-            event("s3", ExperimentStatus::Running, 130),
-            event("s4", ExperimentStatus::Completed, 140),
-        ], &experiments).unwrap();
-        assert_eq!(register.status(&ExperimentId::parse("experiment-status").unwrap(), &experiments), Ok(ExperimentStatus::Completed));
+        let register = ExperimentStatusRegister::new(
+            vec![
+                event("s1", ExperimentStatus::Running, 110),
+                event("s2", ExperimentStatus::Suspended, 120),
+                event("s3", ExperimentStatus::Running, 130),
+                event("s4", ExperimentStatus::Completed, 140),
+            ],
+            &experiments,
+        )
+        .unwrap();
+        assert_eq!(
+            register.status(
+                &ExperimentId::parse("experiment-status").unwrap(),
+                &experiments
+            ),
+            Ok(ExperimentStatus::Completed)
+        );
         let empty = ExperimentStatusRegister::new(vec![], &experiments).unwrap();
-        assert_eq!(empty.status(&ExperimentId::parse("experiment-status").unwrap(), &experiments), Ok(ExperimentStatus::Planned));
+        assert_eq!(
+            empty.status(
+                &ExperimentId::parse("experiment-status").unwrap(),
+                &experiments
+            ),
+            Ok(ExperimentStatus::Planned)
+        );
     }
 
     #[test]
     fn lifecycle_rejects_terminal_resume_duplicate_ids_and_timestamp_regression() {
         let experiments = experiments();
         assert_eq!(
-            ExperimentStatusRegister::new(vec![
-                event("s1", ExperimentStatus::Running, 110),
-                event("s2", ExperimentStatus::Completed, 120),
-                event("s3", ExperimentStatus::Running, 130),
-            ], &experiments),
+            ExperimentStatusRegister::new(
+                vec![
+                    event("s1", ExperimentStatus::Running, 110),
+                    event("s2", ExperimentStatus::Completed, 120),
+                    event("s3", ExperimentStatus::Running, 130),
+                ],
+                &experiments
+            ),
             Err(ExperimentStatusError::InvalidTransition)
         );
         assert_eq!(
-            ExperimentStatusRegister::new(vec![
-                event("s1", ExperimentStatus::Running, 110),
-                event("s1", ExperimentStatus::Suspended, 120),
-            ], &experiments),
+            ExperimentStatusRegister::new(
+                vec![
+                    event("s1", ExperimentStatus::Running, 110),
+                    event("s1", ExperimentStatus::Suspended, 120),
+                ],
+                &experiments
+            ),
             Err(ExperimentStatusError::DuplicateEventId)
         );
         assert_eq!(
-            ExperimentStatusRegister::new(vec![
-                event("s1", ExperimentStatus::Running, 120),
-                event("s2", ExperimentStatus::Suspended, 110),
-            ], &experiments),
+            ExperimentStatusRegister::new(
+                vec![
+                    event("s1", ExperimentStatus::Running, 120),
+                    event("s2", ExperimentStatus::Suspended, 110),
+                ],
+                &experiments
+            ),
             Err(ExperimentStatusError::TimestampRegression)
         );
     }
