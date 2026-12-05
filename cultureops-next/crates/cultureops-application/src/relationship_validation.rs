@@ -60,14 +60,14 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
 
     match link.relation() {
         CrossDomainRelation::ObservationOfBiologicalEvent => match (&source, &target) {
-                (
-                    ResolvedApplicationReference::BiologicalObservation {
-                        culture: observation_culture,
-                    },
-                    ResolvedApplicationReference::BiologicalEvent {
-                        culture: event_culture,
-                    },
-                ) if observation_culture == event_culture => Ok(()),
+            (
+                ResolvedApplicationReference::BiologicalObservation {
+                    culture: observation_culture,
+                },
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: event_culture,
+                },
+            ) if observation_culture == event_culture => Ok(()),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
         CrossDomainRelation::MeasurementOfBiologicalEvent => match (&source, &target) {
@@ -108,10 +108,8 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let resolved_context = resolver
                 .resolve(context)
                 .map_err(|_| CrossDomainLinkValidationError::ContextNotFound)?;
-            if !matches!(
-                resolved_context,
-                ResolvedApplicationReference::LaboratoryExperiment
-            ) || unit.0 != context.reference()
+            if !matches!(resolved_context, ResolvedApplicationReference::LaboratoryExperiment)
+                || unit.0 != context.reference()
             {
                 return Err(CrossDomainLinkValidationError::RelationshipMismatch);
             }
@@ -385,8 +383,10 @@ mod tests {
             ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
             "outcome-1",
         );
-        let measurement =
-            reference(ApplicationReferenceKind::LaboratoryMeasurement, "measurement-1");
+        let measurement = reference(
+            ApplicationReferenceKind::LaboratoryMeasurement,
+            "measurement-1",
+        );
         let link = CrossDomainLink::new(
             CrossDomainRelation::ProtocolOutcomeEvidence,
             outcome.clone(),
