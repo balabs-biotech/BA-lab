@@ -9,7 +9,7 @@
 - `cultureops-kernel` : créé, identifiants neutres et contexte de requête.
 - `cultureops-mycology` : créé ; possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `CultureRecord`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et leurs erreurs dédiées. `MaterialReference` est un contrat opaque versionné et est maintenant utilisé par `CultureRecord.material_id` dans core. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage` et ré-exporte les types d'identité.
 - `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
-- `cultureops-core` : reste transitoire et contient encore `CultureRegister`, les modules applicatifs et la majorité des autres modèles. `CultureRecord` est ré-exporté depuis Mycologie. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
+- `cultureops-core` : reste transitoire et contient encore la façade de compatibilité `CultureRegister`, les modules applicatifs et la majorité des autres modèles. Cette façade conserve le contrôle historique du catalogue des matériaux puis délègue les invariants biologiques à `MycologyCultureRegister`. `CultureRecord` et `MycologyCultureRegister` sont ré-exportés depuis Mycologie. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
 - `cultureops-laboratory` et `cultureops-application` : pas encore créés.
 
 ## 1. Propriétaires métier
@@ -18,7 +18,7 @@
 
 Propriétaire des concepts biologiques et de leurs invariants :
 - `CultureId`, `Species`, `Strain`, `BiologicalCatalog`
-- `Culture`, `CultureRecord`, `CultureRegister`, `Lineage`, `MaterialReference` (contrat de référence vers un matériau possédé par Laboratoire). `CultureRecord` utilise le contrat ; le registre core conserve encore l'adaptateur catalogue historique.
+- `Culture`, `CultureRecord`, `MycologyCultureRegister`, `Lineage`, `MaterialReference` (contrat de référence vers un matériau possédé par Laboratoire). Le registre biologique valide les cultures, souches, générations et filiations sans résoudre les références matériaux. La résolution reste provisoirement dans la façade de compatibilité core.
 - `CultureEventKind`, `CultureEvent`, `EventLog`
 - `ObservationEventLink`, `ObservationEventLinkRegister` lorsqu'ils décrivent l'historique biologique d'une culture
 - `EventSampleLink`, `EventSampleLinkRegister` lorsqu'ils relient un événement biologique à un échantillon biologique.
