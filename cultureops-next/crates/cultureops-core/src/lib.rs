@@ -2832,10 +2832,12 @@ impl MeasurementRecord {
 }
 
 
-/// Validated numeric readings with target-aware chronological queries.
+/// Compatibility façade: Core resolves biological references, Laboratory validates
+/// uniqueness and owns chronological measurement queries.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeasurementRegister {
     measurements: Vec<MeasurementRecord>,
+    laboratory: cultureops_laboratory::MeasurementRegister,
 }
 
 impl MeasurementRegister {
@@ -2868,22 +2870,31 @@ impl MeasurementRegister {
                 }
             }
         }
-        Ok(Self { measurements })
+        let laboratory = cultureops_laboratory::MeasurementRegister::new(
+            measurements.iter().map(|item| item.laboratory.clone()).collect(),
+        ).map_err(|error| match error {
+            cultureops_laboratory::MeasurementRegisterError::DuplicateMeasurementId =>
+                DomainError::DuplicateMeasurementId,
+        })?;
+        Ok(Self { measurements, laboratory })
     }
 
     pub fn measurements(&self) -> &[MeasurementRecord] {
         &self.measurements
     }
 
-    /// Returns measurements chronologically; equal timestamps retain input order.
+    /// Delegates stable chronological ordering to Laboratory.
     pub fn for_target(&self, target: &ObservationTarget) -> Vec<&MeasurementRecord> {
-        let mut result = self
-            .measurements
-            .iter()
-            .filter(|measurement| &measurement.target == target)
-            .collect::<Vec<_>>();
-        result.sort_by_key(|measurement| measurement.measured_at);
-        result
+        let subject = match target {
+            ObservationTarget::Culture(id) =>
+                cultureops_laboratory::MeasurementSubject::culture(id.as_str()),
+            ObservationTarget::Sample(id) =>
+                cultureops_laboratory::MeasurementSubject::sample(id.as_str()),
+        };
+        let Ok(subject) = subject else { return Vec::new() };
+        self.laboratory.for_subject(&subject).iter().filter_map(|item| {
+            self.measurements.iter().find(|stored| stored.id.as_str() == item.id())
+        }).collect()
     }
 }
 
