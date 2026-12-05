@@ -8,7 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use cultureops_mycology::{
-    Culture, CultureId, MaterialReference, MycologyIdError, Species, SpeciesId, Strain, StrainId,
+    Culture, CultureId, CultureRecord, MaterialReference, MycologyIdError, Species, SpeciesId,
+    Strain, StrainId,
 };
 
 mod application_context;
@@ -114,17 +115,6 @@ pub struct Material {
     pub id: MaterialId,
     pub name: String,
     pub category: MaterialCategory,
-}
-
-/// A culture instance carries biological identity and an explicit parent link.
-/// A root culture has generation 0; each transfer-derived child increments it.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct CultureRecord {
-    pub id: CultureId,
-    pub strain_id: StrainId,
-    pub material_id: MaterialReference,
-    pub parent_id: Option<CultureId>,
-    pub generation: u32,
 }
 
 /// Validated catalogue plus culture instances, with stable input ordering.
