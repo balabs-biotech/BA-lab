@@ -569,13 +569,9 @@ impl ProtocolDefinition {
         let core_id = id.clone();
         let laboratory_id = cultureops_laboratory::ProtocolId::parse(id.as_str())
             .map_err(map_laboratory_protocol_error)?;
-        let inner = cultureops_laboratory::ProtocolDefinition::new(
-            laboratory_id,
-            version,
-            title,
-            steps,
-        )
-        .map_err(map_laboratory_protocol_error)?;
+        let inner =
+            cultureops_laboratory::ProtocolDefinition::new(laboratory_id, version, title, steps)
+                .map_err(map_laboratory_protocol_error)?;
         Ok(Self {
             id: core_id,
             version: inner.version(),
