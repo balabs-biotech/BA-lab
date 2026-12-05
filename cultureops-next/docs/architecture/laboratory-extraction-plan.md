@@ -37,14 +37,14 @@ L'examen du code actuel montre que l'extraction des mesures est déjà plus avan
 - `MeasurementRegister` dans Core délègue l'unicité et le tri chronologique à Laboratoire, mais vérifie encore les cibles à travers les registres Mycology.
 - `MeasurementEventLinkRegister` et la fonction `target_matches_culture` réalisent une résolution croisée mesure ↔ événement biologique ↔ échantillon dans Core. Cette logique ne doit pas être déplacée telle quelle dans Laboratoire : elle orchestre au moins deux contextes et relève de la couche Application.
 - `ExperimentalUnit` et `ExperimentRecord` sont encore définis dans Core et utilisent directement `ObservationTarget` de Mycology. Ils ne sont donc pas encore isolés du modèle biologique.
-- `ProtocolStep`, `ProtocolDefinition` et `ProtocolRegister` sont également encore dans Core. Leur modèle de procédure est candidat à une extraction Laboratoire, mais doit être séparé de l'orchestration des expériences et de leurs cibles biologiques.
+- `ProtocolStep`, `ProtocolDefinition` et `ProtocolRegister` ont depuis été extraits dans `cultureops-laboratory`. Core conserve une façade de compatibilité, y compris son ancien `ProtocolId`, qui convertit vers l'identifiant Laboratoire. L'orchestration des expériences et leurs cibles biologiques restent dans Core.
 
 ## Ordre d'extraction corrigé
 
 1. Créer `cultureops-application` avant de déplacer les validations qui traversent Mycology et Laboratoire.
 2. Définir un port applicatif de résolution des références biologiques. Il accepte les références opaques typées par le contrat, et retourne une réponse de résolution sans exposer les structures internes Mycology au crate Laboratoire.
 3. Déplacer vers Application la validation des mesures liées à des événements biologiques et la correspondance d'une unité expérimentale avec une culture ou un échantillon.
-4. Extraire ensuite dans Laboratoire les procédures, protocoles et règles purement expérimentales qui ne nécessitent pas de connaître le modèle Mycology.
+4. Extraire les modèles de procédure purement Laboratoire (fait pour les protocoles) puis identifier séparément les exécutions qui ne nécessitent pas de connaître le modèle Mycology.
 5. Remplacer progressivement les `ObservationTarget` importés de Mycology par des références de sujet possédées par Laboratoire, tout en conservant des façades Core temporaires.
 6. Garder le payload `bal-measurement-bin-v1` strictement inchangé. Toute modification des champs, tags, ordre, encodage ou digest exige un nouveau schéma versionné et des tests de compatibilité dédiés.
 
@@ -54,3 +54,17 @@ Cette séquence évite de créer une dépendance directe Laboratoire → Mycolog
 ## Application — prochaine tranche
 
 Le port est volontairement abstrait et ne contient aucune dépendance vers Mycology. La prochaine tranche doit fournir un adaptateur applicatif qui consulte le propriétaire biologique, puis déplacer les contrôles de références croisés depuis Core vers un cas d'utilisation Application. Il faudra tester les réponses de référence périmée, accès refusé, propriétaire indisponible et incohérence de type/version avant de supprimer la façade historique.
+
+
+## État de l'extraction des protocoles — 5 décembre 2026
+
+Le modèle canonique de protocole est désormais dans `cultureops-laboratory` : `ProtocolId`, `ProtocolStep`, `ProtocolDefinition`, `ProtocolRegister` et `LaboratoryProtocolError`. Le registre garantit l'unicité du couple (identifiant, version) et permet une recherche exacte de révision. La définition reste immuable : une évolution crée une nouvelle version.
+
+Core conserve des façades transitoires `ProtocolDefinition` et `ProtocolRegister` qui délèguent les règles au crate Laboratoire et traduisent les erreurs vers `DomainError`. L'identifiant Core historique est converti vers l'identifiant Laboratoire afin de préserver la signature existante de `ProtocolId::parse`. Cette compatibilité ne doit pas devenir le modèle canonique à long terme.
+
+Validation CI du commit `1a1f51831a5774ddf1077d296301d25011b4ed36` : formatage, garde de frontières, tests du workspace et Clippy réussis. Le workspace a exécuté les suites avec 7 tests kernel, 317 core, 12 green-tech, 7 application, 14 mycology, 46 laboratory et 72 SQLite, tous réussis.
+
+### Prochaines responsabilités à isoler
+- Les exécutions de protocoles, leurs événements de statut, résultats et amendements : distinguer le dossier d'exécution Laboratoire des références vers les cultures/échantillons, qui doivent rester opaques côté Laboratoire.
+- Les unités expérimentales et expériences : remplacer les dépendances directes à `ObservationTarget` par des références de sujet Laboratoire, puis confier la résolution biologique à Application.
+- Les liens de mesure/événement et les liens d'évidence inter-domaines : orchestration Application, jamais une dépendance Lab → Mycology.
