@@ -93,7 +93,7 @@ fn append_optional_string(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::canonical_measurement_v1;
     use crate::{CultureId, MeasurementId, MeasurementRecord, ObservationTarget};
 
     fn measurement(
