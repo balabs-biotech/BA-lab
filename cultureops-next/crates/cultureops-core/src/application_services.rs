@@ -403,7 +403,7 @@ mod tests {
             (
                 valid_scope.clone(),
                 SyncOperationId::parse("foreign-operation").unwrap(),
-                valid_digest.clone(),
+                valid_digest,
                 crate::SyncServerResponseIntegrityError::OperationIdMismatch,
             ),
             (
