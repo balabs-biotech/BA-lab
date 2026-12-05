@@ -266,40 +266,57 @@ pub struct EventLog {
 
 impl EventLog {
     pub fn new(events: Vec<CultureEvent>, register: &CultureRegister) -> Result<Self, DomainError> {
-        let biological_events = events.iter().map(|event| {
-            MycologyCultureEvent::new(
-                event.id.clone(),
-                event.culture_id.clone(),
-                event.kind,
-                event.occurred_at,
-                event.actor_id.clone(),
-            )
-            .map_err(|error| match error {
-                MycologyEventError::InvalidActorIdentifier => DomainError::InvalidActorIdentifier,
+        let biological_events = events
+            .iter()
+            .map(|event| {
+                MycologyCultureEvent::new(
+                    event.id.clone(),
+                    event.culture_id.clone(),
+                    event.kind,
+                    event.occurred_at,
+                    event.actor_id.clone(),
+                )
+                .map_err(|error| match error {
+                    MycologyEventError::InvalidActorIdentifier => {
+                        DomainError::InvalidActorIdentifier
+                    }
+                })
             })
-        }).collect::<Result<Vec<_>, _>>()?;
+            .collect::<Result<Vec<_>, _>>()?;
         let biological = MycologyEventLog::new(biological_events, &register.biological)
             .map_err(|error| match error {
                 MycologyEventLogError::DuplicateEventId => DomainError::DuplicateEventId,
                 MycologyEventLogError::CultureNotFound { event, culture } => {
                     DomainError::EventCultureNotFound { event, culture }
                 }
-                MycologyEventLogError::EventNotFound => DomainError::ObservationNotFound,
+                MycologyEventLogError::EventNotFound => DomainError::CultureNotFound,
             })?;
         Ok(Self { events, biological })
     }
 
-    pub fn events(&self) -> &[CultureEvent] { &self.events }
+    pub fn events(&self) -> &[CultureEvent] {
+        &self.events
+    }
 
     pub fn event(&self, id: &EventId) -> Result<&CultureEvent, DomainError> {
-        self.biological.event(id).map_err(|_| DomainError::LinkedEventNotFound(id.clone()))?;
-        self.events.iter().find(|event| &event.id == id)
+        self.biological
+            .event(id)
+            .map_err(|_| DomainError::LinkedEventNotFound(id.clone()))?;
+        self.events
+            .iter()
+            .find(|event| &event.id == id)
             .ok_or_else(|| DomainError::LinkedEventNotFound(id.clone()))
     }
 
     pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
-        self.biological.for_culture(culture_id).iter()
-            .filter_map(|event| self.events.iter().find(|stored| stored.id == *event.id()))
+        self.biological
+            .for_culture(culture_id)
+            .iter()
+            .filter_map(|event| {
+                self.events
+                    .iter()
+                    .find(|stored| &stored.id == event.id())
+            })
             .collect()
     }
 }
