@@ -297,8 +297,8 @@ mod tests {
     #[test]
     fn measurement_sync_operation_v1_keeps_the_caller_operation_id_and_scope() {
         use crate::{
-            ApplicationContext, LocalStorageScope, OrganizationId, RequestId,
-            SyncOperationId, UserId,
+            ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncOperationId,
+            UserId,
         };
 
         let record = measurement(
