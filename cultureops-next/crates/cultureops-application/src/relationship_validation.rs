@@ -73,8 +73,20 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
     resolver: &R,
     link: &CrossDomainLink,
 ) -> Result<(), CrossDomainLinkValidationError> {
-    let source = resolve_typed_reference(resolver, link.source())?;
-    let target = resolve_typed_reference(resolver, link.target())?;
+    let source = resolve_typed_reference(resolver, link.source()).map_err(|error| {
+        if error == CrossDomainLinkValidationError::ReferenceNotFound {
+            CrossDomainLinkValidationError::SourceNotFound
+        } else {
+            error
+        }
+    })?;
+    let target = resolve_typed_reference(resolver, link.target()).map_err(|error| {
+        if error == CrossDomainLinkValidationError::ReferenceNotFound {
+            CrossDomainLinkValidationError::TargetNotFound
+        } else {
+            error
+        }
+    })?;
 
     match link.relation() {
         CrossDomainRelation::ObservationOfBiologicalEvent => match (&source, &target) {

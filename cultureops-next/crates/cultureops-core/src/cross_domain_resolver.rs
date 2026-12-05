@@ -8,7 +8,7 @@ use cultureops_kernel::VersionedReference;
 
 use crate::{
     CultureId, CultureRegister, EventId, EventLog, ExperimentId, ExperimentRegister,
-    ExperimentalUnitId, MeasurementId, MeasurementRegister, ObservationId, ObservationRegister,
+    MeasurementId, MeasurementRegister, ObservationId, ObservationRegister,
     ObservationTarget, ProtocolExecutionRegister, ProtocolStepExecutionId, SampleId,
     SampleRegister,
 };

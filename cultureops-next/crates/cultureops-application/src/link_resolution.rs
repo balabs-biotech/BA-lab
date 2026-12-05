@@ -11,6 +11,7 @@ use super::CrossDomainLink;
 pub enum CrossDomainLinkValidationError {
     SourceNotFound,
     TargetNotFound,
+    ReferenceNotFound,
     ContextNotFound,
     RelationshipMismatch,
     Unavailable,
