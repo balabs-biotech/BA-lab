@@ -390,6 +390,12 @@ impl MeasurementRegister {
     }
 }
 
+mod execution;
+pub use execution::{
+    ProtocolExecutionError, ProtocolStepExecutionId, ProtocolStepOutcome, ProtocolStepStatus,
+    ProtocolExecutionRegister,
+};
+
 mod experiment;
 pub use experiment::{
     ExperimentError, ExperimentId, ExperimentRecord, ExperimentRegister, ExperimentalUnit,
