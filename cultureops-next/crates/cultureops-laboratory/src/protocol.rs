@@ -123,7 +123,7 @@ impl ProtocolRegister {
     }
 }
 
-//! Tests-first contract for immutable laboratory protocol revisions.
+// Tests-first contract for immutable laboratory protocol revisions.
 
 #[cfg(test)]
 mod protocol_contract_tests {
