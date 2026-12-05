@@ -6,8 +6,8 @@
 use cultureops_kernel::VersionedReference;
 
 use crate::{
-    ApplicationReference, CrossDomainLink, CrossDomainLinkValidationError,
-    CrossDomainLinkValidator, CrossDomainRelation,
+    ApplicationReference, ApplicationReferenceKind, CrossDomainLink,
+    CrossDomainLinkValidationError, CrossDomainLinkValidator, CrossDomainRelation,
 };
 
 /// Exact biological subject represented by an observation, measurement or experimental unit.
@@ -25,6 +25,13 @@ pub enum ResolvedBiologicalTarget {
 /// importing either domain's model types.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ResolvedApplicationReference {
+    BiologicalCulture {
+        reference: VersionedReference,
+    },
+    BiologicalSample {
+        reference: VersionedReference,
+        culture: VersionedReference,
+    },
     BiologicalObservation {
         target: ResolvedBiologicalTarget,
         culture: VersionedReference,
@@ -66,8 +73,8 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
     resolver: &R,
     link: &CrossDomainLink,
 ) -> Result<(), CrossDomainLinkValidationError> {
-    let source = resolver.resolve(link.source())?;
-    let target = resolver.resolve(link.target())?;
+    let source = resolve_typed_reference(resolver, link.source())?;
+    let target = resolve_typed_reference(resolver, link.target())?;
 
     match link.relation() {
         CrossDomainRelation::ObservationOfBiologicalEvent => match (&source, &target) {
@@ -119,7 +126,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             let context = link
                 .context()
                 .ok_or(CrossDomainLinkValidationError::ContextNotFound)?;
-            let resolved_context = match resolver.resolve(context) {
+            let resolved_context = match resolve_typed_reference(resolver, context) {
                 Ok(resolved) => resolved,
                 Err(
                     CrossDomainLinkValidationError::SourceNotFound
@@ -180,6 +187,46 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
                 _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
             }
         }
+    }
+}
+
+fn resolve_typed_reference<R: CrossDomainReferenceResolver>(
+    resolver: &R,
+    reference: &ApplicationReference,
+) -> Result<ResolvedApplicationReference, CrossDomainLinkValidationError> {
+    let resolved = resolver.resolve(reference)?;
+    let matches_kind = matches!(
+        (reference.kind(), &resolved),
+        (
+            ApplicationReferenceKind::MycologyCulture,
+            ResolvedApplicationReference::BiologicalCulture { .. }
+        ) | (
+            ApplicationReferenceKind::MycologySample,
+            ResolvedApplicationReference::BiologicalSample { .. }
+        ) | (
+            ApplicationReferenceKind::MycologyBiologicalEvent,
+            ResolvedApplicationReference::BiologicalEvent { .. }
+        ) | (
+            ApplicationReferenceKind::MycologyObservation,
+            ResolvedApplicationReference::BiologicalObservation { .. }
+        ) | (
+            ApplicationReferenceKind::LaboratoryExperiment,
+            ResolvedApplicationReference::LaboratoryExperiment
+        ) | (
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            ResolvedApplicationReference::LaboratoryExperimentalUnit { .. }
+        ) | (
+            ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+            ResolvedApplicationReference::LaboratoryProtocolStepOutcome { .. }
+        ) | (
+            ApplicationReferenceKind::LaboratoryMeasurement,
+            ResolvedApplicationReference::LaboratoryMeasurement { .. }
+        )
+    );
+    if matches_kind {
+        Ok(resolved)
+    } else {
+        Err(CrossDomainLinkValidationError::RelationshipMismatch)
     }
 }
 
