@@ -7,7 +7,7 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub use cultureops_laboratory::ProtocolStep;
+pub use cultureops_laboratory::{ProtocolId, ProtocolStep};
 
 pub use cultureops_mycology::{
     Culture, CultureEvent as MycologyCultureEvent, CultureEventKind, CultureId, CultureRecord,
@@ -95,7 +95,6 @@ string_id!(ProductionOperationEventId);
 string_id!(ProductionOutputId);
 string_id!(ProductionLossId);
 string_id!(MeasurementId);
-string_id!(ProtocolId);
 string_id!(ExperimentId);
 string_id!(ExperimentalUnitId);
 string_id!(ProtocolStepExecutionId);
@@ -549,9 +548,10 @@ fn target_matches_culture(
     }
 }
 
-/// Immutable, explicitly versioned procedure. A revision is never edited in place.
+/// Compatibility façade mapping Laboratory protocol errors to the legacy core error type.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolDefinition {
+    inner: cultureops_laboratory::ProtocolDefinition,
     id: ProtocolId,
     version: u32,
     title: String,
@@ -565,83 +565,77 @@ impl ProtocolDefinition {
         title: impl Into<String>,
         steps: Vec<ProtocolStep>,
     ) -> Result<Self, DomainError> {
-        let title = title.into();
-        if version == 0 {
-            return Err(DomainError::InvalidProtocolVersion);
-        }
-        if title.trim().is_empty() {
-            return Err(DomainError::InvalidProtocolTitle);
-        }
-        if steps.is_empty() {
-            return Err(DomainError::ProtocolRequiresStep);
-        }
-        for (index, step) in steps.iter().enumerate() {
-            let expected =
-                u32::try_from(index + 1).map_err(|_| DomainError::InvalidProtocolStepOrder)?;
-            if step.number() != expected {
-                return Err(DomainError::InvalidProtocolStepOrder);
-            }
-            if step.title().trim().is_empty() {
-                return Err(DomainError::InvalidProtocolStepTitle);
-            }
-            if step.instruction().trim().is_empty() {
-                return Err(DomainError::InvalidProtocolStepInstruction);
-            }
-        }
-        Ok(Self {
+        let inner = cultureops_laboratory::ProtocolDefinition::new(
             id,
             version,
             title,
             steps,
+        )
+        .map_err(map_laboratory_protocol_error)?;
+        Ok(Self {
+            id: inner.id().clone(),
+            version: inner.version(),
+            title: inner.title().to_owned(),
+            steps: inner.steps().to_vec(),
+            inner,
         })
     }
-    pub fn id(&self) -> &ProtocolId {
-        &self.id
-    }
-    pub fn version(&self) -> u32 {
-        self.version
-    }
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-    pub fn steps(&self) -> &[ProtocolStep] {
-        &self.steps
-    }
+
+    pub fn id(&self) -> &ProtocolId { &self.id }
+    pub fn version(&self) -> u32 { self.version }
+    pub fn title(&self) -> &str { &self.title }
+    pub fn steps(&self) -> &[ProtocolStep] { &self.steps }
 }
 
-/// Registry of immutable protocol revisions, uniquely keyed by (protocol id, version).
+/// Compatibility register retaining the original Core API.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolRegister {
+    inner: cultureops_laboratory::ProtocolRegister,
     protocols: Vec<ProtocolDefinition>,
     positions: HashMap<(ProtocolId, u32), usize>,
 }
 
 impl ProtocolRegister {
     pub fn new(protocols: Vec<ProtocolDefinition>) -> Result<Self, DomainError> {
+        let inner_protocols = protocols.iter().map(|protocol| protocol.inner.clone()).collect();
+        let inner = cultureops_laboratory::ProtocolRegister::new(inner_protocols)
+            .map_err(map_laboratory_protocol_error)?;
         let mut positions = HashMap::with_capacity(protocols.len());
         for (index, protocol) in protocols.iter().enumerate() {
-            let key = (protocol.id.clone(), protocol.version);
-            if positions.insert(key, index).is_some() {
-                return Err(DomainError::DuplicateProtocolVersion);
-            }
+            positions.insert((protocol.id.clone(), protocol.version), index);
         }
-        Ok(Self {
-            protocols,
-            positions,
-        })
+        Ok(Self { inner, protocols, positions })
     }
-    pub fn protocols(&self) -> &[ProtocolDefinition] {
-        &self.protocols
-    }
+
+    pub fn protocols(&self) -> &[ProtocolDefinition] { &self.protocols }
+
     pub fn version(
         &self,
         id: &ProtocolId,
         version: u32,
     ) -> Result<&ProtocolDefinition, DomainError> {
+        self.inner.version(id, version).map_err(map_laboratory_protocol_error)?;
         self.positions
             .get(&(id.clone(), version))
             .map(|index| &self.protocols[*index])
             .ok_or(DomainError::ProtocolVersionNotFound)
+    }
+}
+
+fn map_laboratory_protocol_error(
+    error: cultureops_laboratory::LaboratoryProtocolError,
+) -> DomainError {
+    use cultureops_laboratory::LaboratoryProtocolError as E;
+    match error {
+        E::InvalidIdentifier => DomainError::InvalidIdentifier,
+        E::InvalidVersion => DomainError::InvalidProtocolVersion,
+        E::InvalidTitle => DomainError::InvalidProtocolTitle,
+        E::RequiresStep => DomainError::ProtocolRequiresStep,
+        E::InvalidStepOrder => DomainError::InvalidProtocolStepOrder,
+        E::InvalidStepTitle => DomainError::InvalidProtocolStepTitle,
+        E::InvalidStepInstruction => DomainError::InvalidProtocolStepInstruction,
+        E::DuplicateVersion => DomainError::DuplicateProtocolVersion,
+        E::VersionNotFound => DomainError::ProtocolVersionNotFound,
     }
 }
 
