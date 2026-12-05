@@ -1279,7 +1279,7 @@ impl fmt::Display for MycologySampleRegisterError {
             Self::ParentCultureMismatch { sample, parent } => {
                 write!(
                     formatter,
-                    "parent sample {parent} and child sample {sample} must belong to the same culture"
+                    "parent and child samples must belong to the same culture"
                 )
             }
             Self::LineageCycle => formatter.write_str("sample provenance cannot contain cycles"),
