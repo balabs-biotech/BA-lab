@@ -18,6 +18,7 @@ pub enum ExperimentError {
     DuplicateExperimentId,
     DuplicateExperimentalUnitId,
     ProtocolVersionNotFound,
+    ExperimentNotFound,
 }
 
 /// Stable identity for one experiment.
@@ -220,7 +221,7 @@ impl ExperimentRegister {
         self.experiments
             .iter()
             .find(|item| &item.id == id)
-            .ok_or(ExperimentError::InvalidIdentifier)
+            .ok_or(ExperimentError::ExperimentNotFound)
     }
 }
 
