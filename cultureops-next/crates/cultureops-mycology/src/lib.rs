@@ -634,12 +634,12 @@ mod material_reference_tests {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MycologyCultureRegisterError {
     DuplicateCultureId,
-    StrainNotFound,
-    InvalidRootGeneration,
-    MissingParent,
-    ParentStrainMismatch,
-    GenerationOverflow,
-    InvalidChildGeneration,
+    StrainNotFound { culture: CultureId, strain: StrainId },
+    InvalidRootGeneration { culture: CultureId },
+    MissingParent { child: CultureId, parent: CultureId },
+    ParentStrainMismatch { child: CultureId, parent: CultureId },
+    GenerationOverflow { parent: CultureId },
+    InvalidChildGeneration { child: CultureId, expected: u32, actual: u32 },
     SelfParent,
     LineageCycle,
 }
@@ -648,12 +648,12 @@ impl fmt::Display for MycologyCultureRegisterError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateCultureId => formatter.write_str("culture identifiers must be unique"),
-            Self::StrainNotFound => formatter.write_str("culture strain does not exist in the biological catalogue"),
-            Self::InvalidRootGeneration => formatter.write_str("root cultures must have generation zero"),
-            Self::MissingParent => formatter.write_str("culture parent does not exist"),
-            Self::ParentStrainMismatch => formatter.write_str("parent and child cultures must use the same strain"),
-            Self::GenerationOverflow => formatter.write_str("culture generation overflow"),
-            Self::InvalidChildGeneration => formatter.write_str("child generation must be parent generation plus one"),
+            Self::StrainNotFound { culture, strain } => write!(formatter, "strain {strain} for culture {culture} does not exist in the biological catalogue"),
+            Self::InvalidRootGeneration { culture } => write!(formatter, "root culture {culture} must have generation zero"),
+            Self::MissingParent { child, parent } => write!(formatter, "parent {parent} for culture {child} does not exist"),
+            Self::ParentStrainMismatch { child, parent } => write!(formatter, "parent {parent} and child {child} must use the same strain"),
+            Self::GenerationOverflow { parent } => write!(formatter, "generation overflow for parent {parent}"),
+            Self::InvalidChildGeneration { child, expected, actual } => write!(formatter, "child {child} generation must be {expected}, got {actual}"),
             Self::SelfParent => formatter.write_str("a culture cannot be its own parent"),
             Self::LineageCycle => formatter.write_str("culture lineage cannot contain cycles"),
         }
@@ -685,25 +685,25 @@ impl MycologyCultureRegister {
 
         for culture in &cultures {
             if catalog.strain(&culture.strain_id).is_err() {
-                return Err(MycologyCultureRegisterError::StrainNotFound);
+                return Err(MycologyCultureRegisterError::StrainNotFound { culture: culture.id.clone(), strain: culture.strain_id.clone() });
             }
 
             match culture.parent_id.as_ref() {
                 None if culture.generation != 0 => {
-                    return Err(MycologyCultureRegisterError::InvalidRootGeneration);
+                    return Err(MycologyCultureRegisterError::InvalidRootGeneration { culture: culture.id.clone() });
                 }
                 Some(parent_id) => {
                     let parent_position = culture_positions
                         .get(parent_id)
-                        .ok_or(MycologyCultureRegisterError::MissingParent)?;
+                        .ok_or_else(|| MycologyCultureRegisterError::MissingParent { child: culture.id.clone(), parent: parent_id.clone() })?;
                     let parent = &cultures[*parent_position];
                     if parent.strain_id != culture.strain_id {
-                        return Err(MycologyCultureRegisterError::ParentStrainMismatch);
+                        return Err(MycologyCultureRegisterError::ParentStrainMismatch { child: culture.id.clone(), parent: parent.id.clone() });
                     }
                     let expected = parent.generation.checked_add(1)
-                        .ok_or(MycologyCultureRegisterError::GenerationOverflow)?;
+                        .ok_or_else(|| MycologyCultureRegisterError::GenerationOverflow { parent: parent.id.clone() })?;
                     if culture.generation != expected {
-                        return Err(MycologyCultureRegisterError::InvalidChildGeneration);
+                        return Err(MycologyCultureRegisterError::InvalidChildGeneration { child: culture.id.clone(), expected, actual: culture.generation });
                     }
                 }
                 None => {}
