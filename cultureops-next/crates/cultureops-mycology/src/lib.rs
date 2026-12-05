@@ -11,6 +11,7 @@ use std::fmt;
 pub enum MycologyIdError {
     InvalidSpeciesId,
     InvalidStrainId,
+    InvalidCultureId,
 }
 
 macro_rules! biological_id {
@@ -43,6 +44,7 @@ macro_rules! biological_id {
 
 biological_id!(SpeciesId, InvalidSpeciesId);
 biological_id!(StrainId, InvalidStrainId);
+biological_id!(CultureId, InvalidCultureId);
 
 
 /// Errors raised while validating the biological species and strain catalogue.
@@ -137,6 +139,158 @@ impl BiologicalCatalog {
             .get(id)
             .map(|position| &self.strains[*position])
             .ok_or(MycologyCatalogError::StrainNotFound)
+    }
+}
+
+
+
+/// A culture's biological identity and its parent relationship.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Culture {
+    pub id: CultureId,
+    pub parent_id: Option<CultureId>,
+    pub generation: Option<u32>,
+}
+
+/// Validation failures for a biological lineage graph.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyLineageError {
+    DuplicateCultureId,
+    MissingParent { child: CultureId, parent: CultureId },
+    SelfParent,
+    Cycle,
+    CultureNotFound,
+}
+
+impl fmt::Display for MycologyLineageError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::DuplicateCultureId => formatter.write_str("culture identifiers must be unique"),
+            Self::MissingParent { child, parent } => {
+                write!(formatter, "parent {parent} for culture {child} does not exist")
+            }
+            Self::SelfParent => formatter.write_str("a culture cannot be its own parent"),
+            Self::Cycle => formatter.write_str("culture lineage cannot contain cycles"),
+            Self::CultureNotFound => formatter.write_str("culture was not found in this lineage"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyLineageError {}
+
+/// Validated parent graph for biological cultures, independent of lab materials.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Lineage {
+    cultures: Vec<Culture>,
+    positions: HashMap<CultureId, usize>,
+}
+
+impl Lineage {
+    pub fn cultures(&self) -> &[Culture] {
+        &self.cultures
+    }
+
+    /// Returns ancestors nearest-first, ending at the root.
+    pub fn ancestors_of(
+        &self,
+        id: &CultureId,
+    ) -> Result<Vec<CultureId>, MycologyLineageError> {
+        let mut current = self
+            .positions
+            .get(id)
+            .map(|position| &self.cultures[*position])
+            .ok_or(MycologyLineageError::CultureNotFound)?;
+        let mut ancestors = Vec::new();
+
+        while let Some(parent_id) = current.parent_id.as_ref() {
+            ancestors.push(parent_id.clone());
+            current = &self.cultures[self.positions[parent_id]];
+        }
+        Ok(ancestors)
+    }
+
+    /// Returns descendants in stable depth-first, input-relative order.
+    pub fn descendants_of(
+        &self,
+        id: &CultureId,
+    ) -> Result<Vec<CultureId>, MycologyLineageError> {
+        if !self.positions.contains_key(id) {
+            return Err(MycologyLineageError::CultureNotFound);
+        }
+
+        let mut descendants = Vec::new();
+        let mut pending = Vec::new();
+        for culture in self.cultures.iter().rev() {
+            if culture.parent_id.as_ref() == Some(id) {
+                pending.push(culture.id.clone());
+            }
+        }
+
+        while let Some(parent_id) = pending.pop() {
+            descendants.push(parent_id.clone());
+            for culture in self.cultures.iter().rev() {
+                if culture.parent_id.as_ref() == Some(&parent_id) {
+                    pending.push(culture.id.clone());
+                }
+            }
+        }
+        Ok(descendants)
+    }
+
+    fn from_iter(
+        cultures: impl IntoIterator<Item = Culture>,
+    ) -> Result<Self, MycologyLineageError> {
+        let cultures: Vec<Culture> = cultures.into_iter().collect();
+        let mut positions = HashMap::with_capacity(cultures.len());
+
+        for (position, culture) in cultures.iter().enumerate() {
+            if positions.insert(culture.id.clone(), position).is_some() {
+                return Err(MycologyLineageError::DuplicateCultureId);
+            }
+        }
+
+        for culture in &cultures {
+            if let Some(parent_id) = culture.parent_id.as_ref() {
+                if parent_id == &culture.id {
+                    return Err(MycologyLineageError::SelfParent);
+                }
+                if !positions.contains_key(parent_id) {
+                    return Err(MycologyLineageError::MissingParent {
+                        child: culture.id.clone(),
+                        parent: parent_id.clone(),
+                    });
+                }
+            }
+        }
+
+        for culture in &cultures {
+            let mut visited = HashSet::new();
+            let mut current = culture;
+            while let Some(parent_id) = current.parent_id.as_ref() {
+                if !visited.insert(current.id.clone()) || visited.contains(parent_id) {
+                    return Err(MycologyLineageError::Cycle);
+                }
+                current = &cultures[positions[parent_id]];
+            }
+        }
+
+        Ok(Self { cultures, positions })
+    }
+}
+
+impl<const N: usize> TryFrom<[Culture; N]> for Lineage {
+    type Error = MycologyLineageError;
+
+    fn try_from(cultures: [Culture; N]) -> Result<Self, Self::Error> {
+        Self::from_iter(cultures)
+    }
+}
+
+impl TryFrom<Vec<Culture>> for Lineage {
+    type Error = MycologyLineageError;
+
+    fn try_from(cultures: Vec<Culture>) -> Result<Self, Self::Error> {
+        Self::from_iter(cultures)
     }
 }
 
