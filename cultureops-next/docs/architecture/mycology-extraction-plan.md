@@ -1,14 +1,14 @@
 # Plan d'extraction Mycologie — découplage du registre de matériaux
 
-**Statut :** première extraction physique réalisée pour les identifiants d'espèce/souche et les enregistrements `Species`/`Strain`. Le catalogue, les cultures et la filiation restent temporairement dans `cultureops-core`. Aucun schéma ni donnée n'a été modifié.
+**Statut :** extraction physique réalisée pour les identifiants, les enregistrements et le catalogue espèces/souches. `cultureops-core` conserve une façade de compatibilité pour `BiologicalCatalog` ; les cultures et la filiation restent à extraire. Aucun schéma ni donnée n'a été modifié.
 **Référence de code :** `crates/cultureops-core/src/lib.rs` sur `cultureops-next/rust-first`.
 
 
 ## État d'extraction au 5 décembre 2026
 
-Le crate `cultureops-mycology` est créé et membre du workspace. Il possède maintenant `SpeciesId`, `StrainId`, `Species` et `Strain`, avec des tests unitaires pour les identifiants vides, la conservation des valeurs opaques et le lien souche→espèce. `cultureops-core` dépend de ce crate et ré-exporte ces types pour maintenir les chemins d'import existants.
+`cultureops-mycology` possède `SpeciesId`, `StrainId`, `Species`, `Strain`, `BiologicalCatalog` et `MycologyCatalogError`. Le catalogue valide les noms scientifiques, les désignations, l'unicité des identifiants et l'appartenance de chaque souche à une espèce existante. Des tests ciblés couvrent les chemins acceptés et les rejets.
 
-`BiologicalCatalog` reste dans `cultureops-core` à ce stade, car son constructeur utilise encore le `DomainError` monolithique. `CultureId`, `CultureRecord`, `CultureRegister`, `Lineage` et les liens au catalogue des matériaux ne sont pas encore déplacés. Le nouveau crate ne dépend ni de Laboratoire, ni de Green Tech, ni de l'application ou d'un adaptateur.
+`cultureops-core` conserve une façade `BiologicalCatalog` qui délègue au nouveau crate et traduit les erreurs vers `DomainError` pour préserver les appels historiques. `CultureId`, `CultureRecord`, `CultureRegister`, `Culture`, `Lineage` et les liens au catalogue des matériaux restent encore dans core. Le nouveau crate ne dépend ni de Laboratoire, ni de Green Tech, ni de l'application ou d'un adaptateur.
 
 La signature de parsing de `SpeciesId` et `StrainId` expose désormais `MycologyIdError` au lieu du `DomainError` historique. Les appels internes observés utilisent ces parseurs principalement dans les fixtures/tests avec `unwrap`; cette évolution doit être signalée aux consommateurs externes éventuels avant de retirer la façade de compatibilité.
 
@@ -73,14 +73,16 @@ Une résolution de référence ne doit pas être cachée dans `CultureRegister::
 
 ### Étape C — extraction physique
 
-- Déplacer les types biologiques, leurs erreurs et leurs tests dans `cultureops-mycology`.
-- Remplacer les erreurs mixtes `DomainError` par des erreurs Mycologie propres ; les erreurs de résolution de matériau restent hors du domaine biologique.
-- Mettre les références de culture exposées à Laboratoire sous forme opaque et versionnée.
-- Supprimer la collection de matériaux du registre biologique et retirer les exports de compatibilité après migration des consommateurs.
+- [x] Déplacer `SpeciesId`, `StrainId`, `Species` et `Strain` dans `cultureops-mycology`.
+- [x] Déplacer `BiologicalCatalog` et ses validations dans `cultureops-mycology` avec `MycologyCatalogError` dédié.
+- [x] Conserver une façade core traduisant les erreurs vers `DomainError` pour préserver la compatibilité.
+- [ ] Déplacer `CultureId`, `CultureRecord`, `CultureRegister`, `Culture`, `Lineage` et leurs tests.
+- [ ] Mettre les références de culture exposées à Laboratoire sous forme opaque et versionnée.
+- [ ] Supprimer la collection de matériaux du registre biologique et retirer les exports de compatibilité après migration des consommateurs.
 
 ### Étape D — garde-fous
 
-- Ajouter des contrôles CI interdisant à Mycologie d'importer Laboratoire, `cultureops-core`, les adaptateurs ou les SDK.
+- [x] Ajouter un contrôle CI interdisant à Mycologie d'importer Laboratoire, `cultureops-core`, Green Tech, les adaptateurs ou les SDK.
 - Vérifier que Mycologie n'a aucune dépendance directe à Green Tech.
 - Exécuter tests ciblés, workspace, rustfmt et Clippy sur la tête de branche.
 - Aucun changement de table, migration Supabase, RLS ou donnée ne fait partie de cette extraction sans approbation distincte.
