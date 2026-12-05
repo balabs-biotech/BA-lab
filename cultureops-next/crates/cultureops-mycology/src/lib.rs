@@ -642,6 +642,7 @@ pub enum MycologyCultureRegisterError {
     InvalidChildGeneration { child: CultureId, expected: u32, actual: u32 },
     SelfParent,
     LineageCycle,
+    CultureNotFound,
 }
 
 impl fmt::Display for MycologyCultureRegisterError {
@@ -656,6 +657,7 @@ impl fmt::Display for MycologyCultureRegisterError {
             Self::InvalidChildGeneration { child, expected, actual } => write!(formatter, "child {child} generation must be {expected}, got {actual}"),
             Self::SelfParent => formatter.write_str("a culture cannot be its own parent"),
             Self::LineageCycle => formatter.write_str("culture lineage cannot contain cycles"),
+            Self::CultureNotFound => formatter.write_str("culture was not found in this register"),
         }
     }
 }
@@ -719,8 +721,8 @@ impl MycologyCultureRegister {
             MycologyLineageError::SelfParent => MycologyCultureRegisterError::SelfParent,
             MycologyLineageError::Cycle => MycologyCultureRegisterError::LineageCycle,
             MycologyLineageError::DuplicateCultureId => MycologyCultureRegisterError::DuplicateCultureId,
-            MycologyLineageError::MissingParent { .. } => MycologyCultureRegisterError::MissingParent,
-            MycologyLineageError::CultureNotFound => MycologyCultureRegisterError::MissingParent,
+            MycologyLineageError::MissingParent { child, parent } => MycologyCultureRegisterError::MissingParent { child, parent },
+            MycologyLineageError::CultureNotFound => MycologyCultureRegisterError::CultureNotFound,
         })?;
 
         Ok(Self { catalog, cultures, culture_positions })
@@ -738,7 +740,7 @@ impl MycologyCultureRegister {
         self.culture_positions
             .get(id)
             .map(|position| &self.cultures[*position])
-            .ok_or(MycologyCultureRegisterError::MissingParent)
+            .ok_or(MycologyCultureRegisterError::CultureNotFound)
     }
 }
 
@@ -834,7 +836,7 @@ mod culture_register_tests {
         let result = MycologyCultureRegister::new(catalog(), vec![unknown]);
         assert_eq!(
             result,
-            Err(MycologyCultureRegisterError::StrainNotFound)
+            Err(MycologyCultureRegisterError::StrainNotFound { culture: CultureId::parse("CUL-UNKNOWN").unwrap(), strain: StrainId::parse("ST-MISSING").unwrap() })
         );
     }
 
@@ -846,7 +848,7 @@ mod culture_register_tests {
         );
         assert_eq!(
             result,
-            Err(MycologyCultureRegisterError::InvalidRootGeneration)
+            Err(MycologyCultureRegisterError::InvalidRootGeneration { culture: CultureId::parse("CUL-ROOT").unwrap() })
         );
     }
 
@@ -861,7 +863,7 @@ mod culture_register_tests {
         );
         assert_eq!(
             result,
-            Err(MycologyCultureRegisterError::InvalidChildGeneration)
+            Err(MycologyCultureRegisterError::InvalidChildGeneration { child: CultureId::parse("CUL-CHILD").unwrap(), expected: 1, actual: 3 })
         );
     }
 
