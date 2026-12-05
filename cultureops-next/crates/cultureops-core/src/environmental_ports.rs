@@ -1,6 +1,9 @@
 //! Application contracts for reading and refreshing provider-sourced context.
 
-use crate::{ApplicationContext, ApplicationTransaction, EnvironmentalLocationId, ExternalEnvironmentalObservation};
+use crate::{
+    ApplicationContext, ApplicationTransaction, EnvironmentalLocationId,
+    ExternalEnvironmentalObservation,
+};
 
 /// A validated, location-scoped time window for external environmental context.
 #[derive(Clone, Debug, Eq, PartialEq)]
