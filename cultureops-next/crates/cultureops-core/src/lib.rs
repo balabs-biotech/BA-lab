@@ -8,13 +8,12 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use cultureops_mycology::{
-    Culture, CultureId, CultureRecord, CultureEventKind, EventId, MaterialReference,
-    MycologyCultureRegister, MycologyCultureRegisterError, MycologyEventError,
-    CultureEvent as MycologyCultureEvent, MycologyEventLog, MycologyEventLogError,
-    MycologyIdError, MycologySampleRegister, MycologySampleRegisterError, SampleId,
+    Culture, CultureEvent as MycologyCultureEvent, CultureEventKind, CultureId, CultureRecord,
+    EventId, MaterialReference, MycologyCultureRegister, MycologyCultureRegisterError,
+    MycologyEventError, MycologyEventLog, MycologyEventLogError, MycologyIdError,
     MycologyObservationError, MycologyObservationRegister, MycologyObservationRegisterError,
-    ObservationId,
-    SampleRecord, Species, SpeciesId, Strain, StrainId,
+    MycologySampleRegister, MycologySampleRegisterError, ObservationId, SampleId, SampleRecord,
+    Species, SpeciesId, Strain, StrainId,
 };
 
 mod application_context;
@@ -158,8 +157,8 @@ impl CultureRegister {
             }
         }
 
-        let biological = MycologyCultureRegister::new(catalog, cultures)
-            .map_err(|error| match error {
+        let biological =
+            MycologyCultureRegister::new(catalog, cultures).map_err(|error| match error {
                 MycologyCultureRegisterError::DuplicateCultureId => DomainError::DuplicateCultureId,
                 MycologyCultureRegisterError::StrainNotFound { culture, strain } => {
                     DomainError::StrainNotFoundForCulture { culture, strain }
@@ -180,9 +179,11 @@ impl CultureRegister {
                     child,
                     expected,
                     actual,
-                } => {
-                    DomainError::InvalidChildGeneration { child, expected, actual }
-                }
+                } => DomainError::InvalidChildGeneration {
+                    child,
+                    expected,
+                    actual,
+                },
                 MycologyCultureRegisterError::SelfParent => DomainError::SelfParent,
                 MycologyCultureRegisterError::LineageCycle => DomainError::LineageCycle,
                 MycologyCultureRegisterError::CultureNotFound => DomainError::CultureNotFound,
@@ -249,14 +250,30 @@ impl CultureEvent {
         .map_err(|error| match error {
             MycologyEventError::InvalidActorIdentifier => DomainError::InvalidActorIdentifier,
         })?;
-        Ok(Self { id, culture_id, kind, occurred_at, actor_id })
+        Ok(Self {
+            id,
+            culture_id,
+            kind,
+            occurred_at,
+            actor_id,
+        })
     }
 
-    pub fn id(&self) -> &EventId { &self.id }
-    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
-    pub fn kind(&self) -> CultureEventKind { self.kind }
-    pub fn occurred_at(&self) -> i64 { self.occurred_at }
-    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+    pub fn id(&self) -> &EventId {
+        &self.id
+    }
+    pub fn culture_id(&self) -> &CultureId {
+        &self.culture_id
+    }
+    pub fn kind(&self) -> CultureEventKind {
+        self.kind
+    }
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+    pub fn actor_id(&self) -> Option<&str> {
+        self.actor_id.as_deref()
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -284,13 +301,15 @@ impl EventLog {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let biological = MycologyEventLog::new(biological_events, &register.biological)
-            .map_err(|error| match error {
-                MycologyEventLogError::DuplicateEventId => DomainError::DuplicateEventId,
-                MycologyEventLogError::CultureNotFound { event, culture } => {
-                    DomainError::EventCultureNotFound { event, culture }
+        let biological =
+            MycologyEventLog::new(biological_events, &register.biological).map_err(|error| {
+                match error {
+                    MycologyEventLogError::DuplicateEventId => DomainError::DuplicateEventId,
+                    MycologyEventLogError::CultureNotFound { event, culture } => {
+                        DomainError::EventCultureNotFound { event, culture }
+                    }
+                    MycologyEventLogError::EventNotFound => DomainError::CultureNotFound,
                 }
-                MycologyEventLogError::EventNotFound => DomainError::CultureNotFound,
             })?;
         Ok(Self { events, biological })
     }
@@ -313,11 +332,7 @@ impl EventLog {
         self.biological
             .for_culture(culture_id)
             .iter()
-            .filter_map(|event| {
-                self.events
-                    .iter()
-                    .find(|stored| &stored.id == event.id())
-            })
+            .filter_map(|event| self.events.iter().find(|stored| &stored.id == event.id()))
             .collect()
     }
 }
@@ -1615,9 +1630,10 @@ impl BiologicalCatalog {
                     cultureops_mycology::MycologyCatalogError::DuplicateStrainId => {
                         DomainError::DuplicateStrainId
                     }
-                    cultureops_mycology::MycologyCatalogError::SpeciesNotFound { strain, species } => {
-                        DomainError::SpeciesNotFound { strain, species }
-                    }
+                    cultureops_mycology::MycologyCatalogError::SpeciesNotFound {
+                        strain,
+                        species,
+                    } => DomainError::SpeciesNotFound { strain, species },
                     cultureops_mycology::MycologyCatalogError::SpeciesNotFoundForLookup => {
                         DomainError::SpeciesNotFoundForLookup
                     }
@@ -2705,8 +2721,14 @@ impl ObservationRecord {
         observer_id: Option<String>,
     ) -> Result<Self, DomainError> {
         let biological = cultureops_mycology::ObservationRecord::new(
-            id, target, kind, value, observed_at, observer_id,
-        ).map_err(|error| match error {
+            id,
+            target,
+            kind,
+            value,
+            observed_at,
+            observer_id,
+        )
+        .map_err(|error| match error {
             MycologyObservationError::InvalidObservationId => DomainError::InvalidIdentifier,
             MycologyObservationError::InvalidValue => DomainError::InvalidObservationValue,
             MycologyObservationError::InvalidObserverId => DomainError::InvalidActorIdentifier,
@@ -2714,12 +2736,24 @@ impl ObservationRecord {
         Ok(Self { biological })
     }
 
-    pub fn id(&self) -> &ObservationId { self.biological.id() }
-    pub fn target(&self) -> &ObservationTarget { self.biological.target() }
-    pub fn kind(&self) -> ObservationKind { self.biological.kind() }
-    pub fn value(&self) -> &str { self.biological.value() }
-    pub fn observed_at(&self) -> i64 { self.biological.observed_at() }
-    pub fn observer_id(&self) -> Option<&str> { self.biological.observer_id() }
+    pub fn id(&self) -> &ObservationId {
+        self.biological.id()
+    }
+    pub fn target(&self) -> &ObservationTarget {
+        self.biological.target()
+    }
+    pub fn kind(&self) -> ObservationKind {
+        self.biological.kind()
+    }
+    pub fn value(&self) -> &str {
+        self.biological.value()
+    }
+    pub fn observed_at(&self) -> i64 {
+        self.biological.observed_at()
+    }
+    pub fn observer_id(&self) -> Option<&str> {
+        self.biological.observer_id()
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -2734,31 +2768,67 @@ impl ObservationRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        let biological_records = observations.iter().map(|item| item.biological.clone()).collect();
+        let biological_records = observations
+            .iter()
+            .map(|item| item.biological.clone())
+            .collect();
         let biological = MycologyObservationRegister::new(
-            biological_records, &cultures.biological, &samples.biological,
-        ).map_err(|error| match error {
-            MycologyObservationRegisterError::DuplicateObservationId => DomainError::DuplicateObservationId,
-            MycologyObservationRegisterError::CultureNotFound { observation, culture } =>
-                DomainError::ObservationCultureNotFound { observation, culture },
-            MycologyObservationRegisterError::SampleNotFound { observation, sample } =>
-                DomainError::ObservationSampleNotFound { observation, sample },
-            MycologyObservationRegisterError::ObservationNotFound => DomainError::ObservationNotFound,
+            biological_records,
+            &cultures.biological,
+            &samples.biological,
+        )
+        .map_err(|error| match error {
+            MycologyObservationRegisterError::DuplicateObservationId => {
+                DomainError::DuplicateObservationId
+            }
+            MycologyObservationRegisterError::CultureNotFound {
+                observation,
+                culture,
+            } => DomainError::ObservationCultureNotFound {
+                observation,
+                culture,
+            },
+            MycologyObservationRegisterError::SampleNotFound {
+                observation,
+                sample,
+            } => DomainError::ObservationSampleNotFound {
+                observation,
+                sample,
+            },
+            MycologyObservationRegisterError::ObservationNotFound => {
+                DomainError::ObservationNotFound
+            }
         })?;
-        Ok(Self { observations, biological })
+        Ok(Self {
+            observations,
+            biological,
+        })
     }
 
-    pub fn observations(&self) -> &[ObservationRecord] { &self.observations }
+    pub fn observations(&self) -> &[ObservationRecord] {
+        &self.observations
+    }
 
     pub fn for_target(&self, target: &ObservationTarget) -> Vec<&ObservationRecord> {
-        self.biological.for_target(target).iter().filter_map(|item| {
-            self.observations.iter().find(|stored| stored.id() == item.id())
-        }).collect()
+        self.biological
+            .for_target(target)
+            .iter()
+            .filter_map(|item| {
+                self.observations
+                    .iter()
+                    .find(|stored| stored.id() == item.id())
+            })
+            .collect()
     }
 
     pub fn observation(&self, id: &ObservationId) -> Result<&ObservationRecord, DomainError> {
-        self.biological.observation(id).map_err(|_| DomainError::ObservationNotFound)?;
-        self.observations.iter().find(|item| item.id() == id).ok_or(DomainError::ObservationNotFound)
+        self.biological
+            .observation(id)
+            .map_err(|_| DomainError::ObservationNotFound)?;
+        self.observations
+            .iter()
+            .find(|item| item.id() == id)
+            .ok_or(DomainError::ObservationNotFound)
     }
 }
 
@@ -2785,15 +2855,20 @@ impl MeasurementRecord {
         instrument_id: Option<String>,
     ) -> Result<Self, DomainError> {
         let subject = match &target {
-            ObservationTarget::Culture(id) =>
-                cultureops_laboratory::MeasurementSubject::culture(id.as_str()),
-            ObservationTarget::Sample(id) =>
-                cultureops_laboratory::MeasurementSubject::sample(id.as_str()),
-        }.map_err(|error| match error {
-            cultureops_laboratory::MeasurementSubjectError::InvalidIdentifier =>
-                DomainError::InvalidIdentifier,
-            cultureops_laboratory::MeasurementSubjectError::InvalidVersion =>
-                DomainError::InvalidIdentifier,
+            ObservationTarget::Culture(id) => {
+                cultureops_laboratory::MeasurementSubject::culture(id.as_str())
+            }
+            ObservationTarget::Sample(id) => {
+                cultureops_laboratory::MeasurementSubject::sample(id.as_str())
+            }
+        }
+        .map_err(|error| match error {
+            cultureops_laboratory::MeasurementSubjectError::InvalidIdentifier => {
+                DomainError::InvalidIdentifier
+            }
+            cultureops_laboratory::MeasurementSubjectError::InvalidVersion => {
+                DomainError::InvalidIdentifier
+            }
         })?;
         let laboratory = cultureops_laboratory::MeasurementRecord::new(
             id.as_str(),
@@ -2804,33 +2879,60 @@ impl MeasurementRecord {
             measured_at,
             method_code,
             instrument_id,
-        ).map_err(|error| match error {
-            cultureops_laboratory::MeasurementRecordError::InvalidIdentifier =>
-                DomainError::InvalidIdentifier,
-            cultureops_laboratory::MeasurementRecordError::InvalidVariableCode =>
-                DomainError::InvalidMeasurementVariable,
-            cultureops_laboratory::MeasurementRecordError::InvalidUnitCode =>
-                DomainError::InvalidMeasurementUnit,
-            cultureops_laboratory::MeasurementRecordError::NonFiniteValue =>
-                DomainError::InvalidMeasurementValue,
-            cultureops_laboratory::MeasurementRecordError::InvalidMethodCode =>
-                DomainError::InvalidMeasurementMethod,
-            cultureops_laboratory::MeasurementRecordError::InvalidInstrumentId =>
-                DomainError::InvalidMeasurementInstrument,
+        )
+        .map_err(|error| match error {
+            cultureops_laboratory::MeasurementRecordError::InvalidIdentifier => {
+                DomainError::InvalidIdentifier
+            }
+            cultureops_laboratory::MeasurementRecordError::InvalidVariableCode => {
+                DomainError::InvalidMeasurementVariable
+            }
+            cultureops_laboratory::MeasurementRecordError::InvalidUnitCode => {
+                DomainError::InvalidMeasurementUnit
+            }
+            cultureops_laboratory::MeasurementRecordError::NonFiniteValue => {
+                DomainError::InvalidMeasurementValue
+            }
+            cultureops_laboratory::MeasurementRecordError::InvalidMethodCode => {
+                DomainError::InvalidMeasurementMethod
+            }
+            cultureops_laboratory::MeasurementRecordError::InvalidInstrumentId => {
+                DomainError::InvalidMeasurementInstrument
+            }
         })?;
-        Ok(Self { id, target, measured_at, laboratory })
+        Ok(Self {
+            id,
+            target,
+            measured_at,
+            laboratory,
+        })
     }
 
-    pub fn id(&self) -> &MeasurementId { &self.id }
-    pub fn target(&self) -> &ObservationTarget { &self.target }
-    pub fn variable_code(&self) -> &str { self.laboratory.variable_code() }
-    pub fn value(&self) -> f64 { self.laboratory.value() }
-    pub fn unit_code(&self) -> &str { self.laboratory.unit_code() }
-    pub fn measured_at(&self) -> i64 { self.measured_at }
-    pub fn method_code(&self) -> Option<&str> { self.laboratory.method_code() }
-    pub fn instrument_id(&self) -> Option<&str> { self.laboratory.instrument_id() }
+    pub fn id(&self) -> &MeasurementId {
+        &self.id
+    }
+    pub fn target(&self) -> &ObservationTarget {
+        &self.target
+    }
+    pub fn variable_code(&self) -> &str {
+        self.laboratory.variable_code()
+    }
+    pub fn value(&self) -> f64 {
+        self.laboratory.value()
+    }
+    pub fn unit_code(&self) -> &str {
+        self.laboratory.unit_code()
+    }
+    pub fn measured_at(&self) -> i64 {
+        self.measured_at
+    }
+    pub fn method_code(&self) -> Option<&str> {
+        self.laboratory.method_code()
+    }
+    pub fn instrument_id(&self) -> Option<&str> {
+        self.laboratory.instrument_id()
+    }
 }
-
 
 /// Compatibility façade: Core resolves biological references, Laboratory validates
 /// uniqueness and owns chronological measurement queries.
@@ -2871,12 +2973,20 @@ impl MeasurementRegister {
             }
         }
         let laboratory = cultureops_laboratory::MeasurementRegister::new(
-            measurements.iter().map(|item| item.laboratory.clone()).collect(),
-        ).map_err(|error| match error {
-            cultureops_laboratory::MeasurementRegisterError::DuplicateMeasurementId =>
-                DomainError::DuplicateMeasurementId,
+            measurements
+                .iter()
+                .map(|item| item.laboratory.clone())
+                .collect(),
+        )
+        .map_err(|error| match error {
+            cultureops_laboratory::MeasurementRegisterError::DuplicateMeasurementId => {
+                DomainError::DuplicateMeasurementId
+            }
         })?;
-        Ok(Self { measurements, laboratory })
+        Ok(Self {
+            measurements,
+            laboratory,
+        })
     }
 
     pub fn measurements(&self) -> &[MeasurementRecord] {
@@ -2886,15 +2996,25 @@ impl MeasurementRegister {
     /// Delegates stable chronological ordering to Laboratory.
     pub fn for_target(&self, target: &ObservationTarget) -> Vec<&MeasurementRecord> {
         let subject = match target {
-            ObservationTarget::Culture(id) =>
-                cultureops_laboratory::MeasurementSubject::culture(id.as_str()),
-            ObservationTarget::Sample(id) =>
-                cultureops_laboratory::MeasurementSubject::sample(id.as_str()),
+            ObservationTarget::Culture(id) => {
+                cultureops_laboratory::MeasurementSubject::culture(id.as_str())
+            }
+            ObservationTarget::Sample(id) => {
+                cultureops_laboratory::MeasurementSubject::sample(id.as_str())
+            }
         };
-        let Ok(subject) = subject else { return Vec::new() };
-        self.laboratory.for_subject(&subject).iter().filter_map(|item| {
-            self.measurements.iter().find(|stored| stored.id.as_str() == item.id())
-        }).collect()
+        let Ok(subject) = subject else {
+            return Vec::new();
+        };
+        self.laboratory
+            .for_subject(&subject)
+            .iter()
+            .filter_map(|item| {
+                self.measurements
+                    .iter()
+                    .find(|stored| stored.id.as_str() == item.id())
+            })
+            .collect()
     }
 }
 
@@ -2968,7 +3088,10 @@ mod tests {
 
     #[test]
     fn rejects_blank_culture_identifiers() {
-        assert_eq!(CultureId::parse("   "), Err(MycologyIdError::InvalidCultureId));
+        assert_eq!(
+            CultureId::parse("   "),
+            Err(MycologyIdError::InvalidCultureId)
+        );
     }
 
     #[test]
@@ -3641,8 +3764,8 @@ impl SampleRegister {
         samples: Vec<SampleRecord>,
         cultures: &CultureRegister,
     ) -> Result<Self, DomainError> {
-        let biological = MycologySampleRegister::new(samples, &cultures.biological)
-            .map_err(|error| match error {
+        let biological = MycologySampleRegister::new(samples, &cultures.biological).map_err(
+            |error| match error {
                 MycologySampleRegisterError::DuplicateSampleId => DomainError::DuplicateSampleId,
                 MycologySampleRegisterError::CultureNotFound { sample, culture } => {
                     DomainError::SampleCultureNotFound { sample, culture }
@@ -3655,7 +3778,8 @@ impl SampleRegister {
                 }
                 MycologySampleRegisterError::LineageCycle => DomainError::SampleLineageCycle,
                 MycologySampleRegisterError::SampleNotFound => DomainError::CultureNotFound,
-            })?;
+            },
+        )?;
         Ok(Self { biological })
     }
 
@@ -3668,7 +3792,8 @@ impl SampleRegister {
     }
 
     pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, DomainError> {
-        self.biological.sample(id)
+        self.biological
+            .sample(id)
             .map_err(|_| DomainError::SampleNotFound(id.clone()))
     }
 }
@@ -7252,7 +7377,6 @@ mod stock_allocation_tests {
         );
     }
 }
-
 
 #[cfg(test)]
 mod culture_material_reference_tests {
