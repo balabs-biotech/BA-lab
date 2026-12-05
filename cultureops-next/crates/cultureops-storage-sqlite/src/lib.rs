@@ -9,13 +9,37 @@ use cultureops_core::{
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
-    SyncDeliveryLease, SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
+    SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
     SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
-    SyncRetryPolicy,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+
+type StoredSyncOutboxRow = (
+    String,
+    Option<String>,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<Vec<u8>>,
+);
+type StoredSyncPayloadMetadataRow = (
+    Option<String>,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<Vec<u8>>,
+);
+type LegacySyncPayloadMetadataRow = (
+    Option<String>,
+    Option<i64>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+);
 
 fn digest_to_hex(digest: &SyncPayloadDigest) -> String {
     let mut encoded = String::with_capacity(64);
@@ -1133,15 +1157,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Ok(SyncEnqueueOutcome::Queued);
         }
 
-        let existing: (
-            String,
-            Option<String>,
-            Option<i64>,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-            Option<Vec<u8>>,
-        ) = transaction.connection.query_row(
+        let existing: StoredSyncOutboxRow = transaction.connection.query_row(
             "
                 SELECT payload, payload_kind, payload_schema_version, digest_algorithm,
                        canonicalization, payload_digest, canonical_payload
@@ -1580,14 +1596,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         {
             let requested_payload = replacement.map(|operation| operation.payload());
             let existing_metadata = if let Some(existing_id) = existing_replacement.as_deref() {
-                let stored: (
-                    Option<String>,
-                    Option<i64>,
-                    Option<String>,
-                    Option<String>,
-                    Option<String>,
-                    Option<Vec<u8>>,
-                ) = transaction.connection.query_row(
+                let stored: StoredSyncPayloadMetadataRow = transaction.connection.query_row(
                     "SELECT payload_kind, payload_schema_version, digest_algorithm,
                                 canonicalization, payload_digest, canonical_payload
                          FROM sync_outbox
@@ -2567,7 +2576,7 @@ mod tests {
 
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("v1-user", "v1-org");
-        let mut read = store.begin_local(&partition).unwrap();
+        let read = store.begin_local(&partition).unwrap();
         let payload: String = read
             .connection
             .query_row(
@@ -2677,15 +2686,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        let preserved: (
-            String,
-            Option<String>,
-            Option<i64>,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-            Option<Vec<u8>>,
-        ) = connection
+        let preserved: StoredSyncOutboxRow = connection
             .query_row(
                 "SELECT payload, payload_kind, payload_schema_version, digest_algorithm,
                         canonicalization, payload_digest, canonical_payload
@@ -2768,8 +2769,8 @@ mod tests {
         drop(store);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
-        let mut verify = reopened.begin_local(&partition).unwrap();
-        let rows: (Option<String>, Option<i64>, Option<String>, Option<String>, Option<String>) =
+        let verify = reopened.begin_local(&partition).unwrap();
+        let rows: LegacySyncPayloadMetadataRow =
             verify.connection.query_row(
                 "SELECT payload_kind, payload_schema_version, digest_algorithm, canonicalization, payload_digest
                  FROM sync_outbox WHERE operation_id = 'legacy-op'",
@@ -3131,7 +3132,7 @@ mod tests {
                 .payload_metadata()
                 .unwrap()
                 .digest()
-                .clone();
+                .to_owned();
         assert_eq!(
             pending[0].payload_metadata().unwrap().digest(),
             &expected_digest
