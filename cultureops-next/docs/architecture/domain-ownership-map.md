@@ -1,0 +1,102 @@
+# CultureOps — cartographie de propriété des domaines
+
+**Statut :** inventaire architectural initial, à utiliser avant toute extraction de crate ou migration de données.  
+**Périmètre :** types publics actuellement déclarés directement dans `cultureops-core/src/lib.rs`, plus modules séparés du même crate.  
+**Règle :** cette cartographie attribue la responsabilité métier ; elle ne prétend pas que le code est déjà physiquement séparé.
+
+## 1. Propriétaires métier
+
+### Mycologie — identité et filiation biologique
+
+Propriétaire des concepts biologiques et de leurs invariants :
+- `CultureId`, `Species`, `Strain`, `BiologicalCatalog`
+- `Culture`, `CultureRecord`, `CultureRegister`, `Lineage`
+- `CultureEventKind`, `CultureEvent`, `EventLog`
+- `ObservationEventLink`, `ObservationEventLinkRegister` lorsqu'ils décrivent l'historique biologique d'une culture
+- `EventSampleLink`, `EventSampleLinkRegister` lorsqu'ils relient un événement biologique à un échantillon biologique.
+
+Mycologie est seule responsable de l'identité d'une souche, de l'identité d'une culture, de sa filiation, de ses générations et de ses règles biologiques. Aucun domaine ne doit réécrire ces attributs via une table partagée.
+
+### Laboratoire — exécution, expérimentation et ressources physiques
+
+Propriétaire des opérations physiques et de leur traçabilité :
+- Matières et lots : `MaterialCategory`, `Material`, `MaterialId`, `MaterialLot`, `MaterialLotId`, `MaterialLotRegister`
+- Stock : `StockMovementKind`, `StockMovement`, `StockLedger`, `StockReservationEventKind`, `StockReservationEvent`, `StockReservationRegister`, `StockAllocationEventKind`, `StockAllocationEvent`, `StockAllocationRegister`
+- Production : `ProductionOperationId`, `ProductionOperationStatus`, `ProductionOperation`, `ProductionOperationEvent`, `ProductionOperationError`, `ProductionOperationRegister`, `ProductionOutputId`, `ProductionOutputRecord`, `ProductionInputLink`, `ProductionOutputError`, `ProductionLossId`, `ProductionLossRecord`, `ProductionLossRegister`, `ProductionYield`, `ProductionOutputRegister`
+- Protocoles et expérimentation : `ProtocolId`, `ProtocolStep`, `ProtocolDefinition`, `ProtocolRegister`, `ExperimentalUnitId`, `ExperimentalUnit`, `ExperimentId`, `ExperimentRecord`, `ExperimentRegister`, `ExperimentOriginLink`, `ExperimentOriginLinkRegister`, `ExperimentEvidence`, `ExperimentEvidenceLink`, `ExperimentEvidenceLinkRegister`, `ExecutionEvidenceLink`, `ExecutionEvidenceLinkRegister`, `ProtocolStepStatus`, `ProtocolStepOutcome`, `ProtocolExecutionRegister`, `ProtocolStepOutcomeAmendment`, `ProtocolStepOutcomeAmendmentId`, `ProtocolStepOutcomeAmendmentRegister`, `ExperimentProgress`, `ExperimentStatus`, `ExperimentStatusEvent`, `ExperimentStatusEventId`, `ExperimentStatusRegister`
+- Mesures et échantillons de laboratoire : `ObservationTarget`, `ObservationKind`, `ObservationRecord`, `ObservationRegister`, `ObservationId`, `MeasurementRecord`, `MeasurementRegister`, `MeasurementId`, `SampleId`, `SampleRecord`, `SampleRegister`, `MeasurementEventLink`, `MeasurementEventLinkRegister`.
+
+Le laboratoire peut référencer une culture ou une souche avec un identifiant opaque et vérifier cette référence via un contrat Mycologie. Il ne devient pas propriétaire de la taxonomie ou de la filiation.
+
+Les protocoles de culture spécialisés pourront être extraits en sous-module Mycologie si leurs invariants sont réellement biologiques. Les exécutions, opérateurs, équipements, mesures et preuves d'exécution restent sous responsabilité Laboratoire. Cette distinction devra être faite par les cas d'usage, pas uniquement par le nom « protocole ».
+
+### Green Tech — terrain et intelligence environnementale
+
+Propriétaire de :
+- `EnvironmentalLocationId`, `EnvironmentalObservationId`
+- `EnvironmentalProvider`, `EnvironmentalObservationKind`, `EnvironmentalQuality`
+- `ExternalEnvironmentalObservation`, `EnvironmentalContextQuery`, `EnvironmentalQueryError`
+- `EnvironmentalContextReadPort`, `EnvironmentalContextProviderPort`
+- à venir : sites/parcelles, séries de capteurs, données météo et agroclimatiques, sources publiques/OSINT environnementales, scènes satellite, géométries, indices dérivés, provenance et qualité.
+
+**Interdiction de fusion sémantique :** une estimation NASA POWER, une lecture d'un capteur local, une observation manuelle et une valeur dérivée d'une scène Sentinel ne sont pas interchangeables. Green Tech conserve la source, le type, la période, la résolution, la méthode, la qualité et la date de collecte. Il ne réutilise pas le modèle `MeasurementRecord` du laboratoire pour masquer ces différences.
+
+## 2. Capacités transversales — noyau commun
+
+Ces types ne doivent pas devenir des propriétaires de règles métier :
+- Contexte et transactions : `ApplicationContext`, `ApplicationContextError`, `ApplicationRequest`, `ApplicationHandler`, `ApplicationTransaction`, `ApplicationUnitOfWork`, `LocalStorageScope`, `LocalStorageUnitOfWork`
+- Sécurité et identité : `SessionCredential`, `SessionAuthenticationPort`, `AuthenticatedSyncApplyError`, `ProtectedResourceKind`, `AuthorizationTarget`, `AuthorizationTargetError`, `ApplicationPermission`, `AuthorizationDenialReason`, `AuthorizationDecision`, `AuthorizationRequest`, `AuthorizationPort`, `ProtectedExecutionError`
+- Synchronisation et transport : tous les types `Sync*`, `OfflineSyncQueuePort`, `IdempotentSyncApplyPort`
+- Les erreurs génériques ne doivent pas contenir de règles métier propres à un domaine. Le `DomainError` actuel est à décomposer lors de l'extraction.
+
+Les ports d'application qui exposent des objets de production, stock, mesures ou observations doivent être déplacés vers le contexte propriétaire ou vers `cultureops-application` si, et seulement si, ils orchestrent plusieurs contextes. Le noyau ne doit pas connaître les modèles de production ou de Green Tech.
+
+## 3. Relations autorisées entre domaines
+
+- **Mycologie → Laboratoire :** références d'identité biologique fournies par Mycologie ; le laboratoire ne reçoit pas une copie modifiable du registre biologique.
+- **Laboratoire → Mycologie :** demandes de validation/résolution d'identifiants via un port ou un contrat versionné.
+- **Green Tech → autres domaines :** références explicites à un site ou à une observation, avec provenance et unité ; aucune écriture dans les registres biologiques ou de laboratoire.
+- **Application → domaines :** composition des cas d'utilisation et des vues multi-domaines. L'application ne possède pas les règles métier.
+- **Adaptateurs → domaines :** traduction des contrats. Aucun accès direct aux implémentations internes d'un autre domaine.
+
+Aucune dépendance directe Mycologie ↔ Green Tech n'est autorisée. Un cas d'usage qui combine une culture et son environnement passe par `cultureops-application`, en conservant deux sources de vérité et deux autorisations distinctes.
+
+## 4. Découpage physique cible
+
+1. `cultureops-kernel` : primitives neutres, identité/sécurité et contrats de synchronisation.
+2. `cultureops-mycology` : modèle biologique et services de mycologie.
+3. `cultureops-laboratory` : production, stocks, équipements, mesures et expérimentation.
+4. `cultureops-green-tech` : sites, environnement, OSINT environnemental et télédétection.
+5. `cultureops-application` : orchestration, projections et contrats inter-domaines.
+6. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
+
+Graphe de dépendances visé :
+
+```text
+                 cultureops-application
+                   /       |       \
+                  v        v        v
+          mycology    laboratory   green-tech
+                  \        |        /
+                   v       v       v
+                   cultureops-kernel
+                           ^
+                           |
+              infrastructure adapters
+```
+
+Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent des contrats du domaine et du noyau, jamais l'inverse.
+
+## 5. Garde-fous obligatoires avant extraction
+
+- Ajouter des tests de contrat sur les références inter-domaines et les permissions.
+- Ajouter un contrôle CI qui interdit les dépendances de crate non autorisées.
+- Garder les tables et migrations de chaque domaine sous responsabilité unique ; aucune migration Supabase ou donnée sans approbation dédiée.
+- Versionner les événements et payloads de synchronisation avant de déplacer leur propriétaire.
+- Déplacer un ensemble cohérent de types, tests et invariants en une seule extraction réversible ; éviter les réécritures massives.
+- Valider les dépendances avec `cargo tree`, les tests, Clippy et rustfmt en CI.
+- Ne pas connecter les fournisseurs externes avant que le propriétaire Green Tech et ses contrats soient physiquement isolés.
+
+## 6. État observé
+
+Au moment de cet inventaire, le workspace ne contient que `cultureops-core` et `cultureops-storage-sqlite`. Les modules `environmental_context` et `environmental_ports` sont encore dans `cultureops-core`, tout comme les modèles de production, stock et biologie. La séparation décrite ici est donc la cible d'architecture et le plan de migration, pas une séparation déjà exécutée.
