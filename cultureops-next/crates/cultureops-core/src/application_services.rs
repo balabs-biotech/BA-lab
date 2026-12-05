@@ -32,6 +32,7 @@ enum SyncApplyOperationError<PortError> {
 /// idempotency adapter remains responsible for atomic domain-write/receipt
 /// persistence. This service independently verifies every success receipt
 /// against the submitted scope, operation ID and payload digest before commit.
+#[allow(clippy::type_complexity)]
 pub fn apply_sync_operation<U, A, P, Payload>(
     unit_of_work: &U,
     authorization: &A,
@@ -46,7 +47,7 @@ where
     let context = request.context().clone();
     let expected_scope = request.operation().scope().clone();
     let expected_operation_id = request.operation().id().clone();
-    let expected_payload_digest = request.payload_digest().clone();
+    let expected_payload_digest = *request.payload_digest();
     let target = crate::AuthorizationTarget::new(
         crate::ProtectedResourceKind::SyncOperation,
         request.operation().id().as_str(),
@@ -396,7 +397,7 @@ mod tests {
             (
                 other_scope.clone(),
                 valid_operation.clone(),
-                valid_digest.clone(),
+                valid_digest,
                 crate::SyncServerResponseIntegrityError::ScopeMismatch,
             ),
             (
@@ -418,7 +419,7 @@ mod tests {
                 let malformed_receipt = crate::SyncApplyReceipt::new(
                     scope.clone(),
                     operation_id.clone(),
-                    digest.clone(),
+                    digest,
                     1,
                     1_800_000_200,
                 );
