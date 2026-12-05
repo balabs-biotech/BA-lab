@@ -391,7 +391,7 @@ mod tests {
         .unwrap();
         let register = CrossDomainLinkRegister::new(vec![link.clone()]).unwrap();
 
-        assert_eq!(register.links(), &[link.clone()]);
+        assert_eq!(register.links(), std::slice::from_ref(&link));
         assert_eq!(
             CrossDomainLinkRegister::new(vec![link.clone(), link]),
             Err(CrossDomainLinkError::DuplicateLink)
