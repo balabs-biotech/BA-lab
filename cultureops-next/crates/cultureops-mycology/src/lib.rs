@@ -99,3 +99,89 @@ mod tests {
         assert_eq!(strain.species_id, species_id);
     }
 }
+
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::*;
+
+    fn species(id: &str, name: &str) -> Species {
+        Species {
+            id: SpeciesId::parse(id).unwrap(),
+            scientific_name: name.to_owned(),
+        }
+    }
+
+    fn strain(id: &str, species_id: &str, designation: &str) -> Strain {
+        Strain {
+            id: StrainId::parse(id).unwrap(),
+            species_id: SpeciesId::parse(species_id).unwrap(),
+            designation: designation.to_owned(),
+        }
+    }
+
+    #[test]
+    fn catalog_accepts_species_and_linked_strains() {
+        let catalog = BiologicalCatalog::new(
+            vec![species("SP-1", "Trichoderma harzianum")],
+            vec![strain("ST-1", "SP-1", "BA-01")],
+        )
+        .unwrap();
+
+        assert_eq!(catalog.species().len(), 1);
+        assert_eq!(catalog.strains().len(), 1);
+        assert_eq!(
+            catalog.strain(&StrainId::parse("ST-1").unwrap()).unwrap().designation,
+            "BA-01"
+        );
+    }
+
+    #[test]
+    fn catalog_rejects_duplicate_species_ids() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-1", "Trichoderma harzianum"), species("SP-1", "Trichoderma reesei")],
+            vec![],
+        );
+        assert_eq!(result, Err(MycologyCatalogError::DuplicateSpeciesId));
+    }
+
+    #[test]
+    fn catalog_rejects_blank_scientific_names() {
+        let result = BiologicalCatalog::new(vec![species("SP-1", "  ")], vec![]);
+        assert_eq!(result, Err(MycologyCatalogError::InvalidScientificName));
+    }
+
+    #[test]
+    fn catalog_rejects_strains_with_unknown_species() {
+        let result = BiologicalCatalog::new(vec![], vec![strain("ST-1", "SP-MISSING", "BA-01")]);
+        assert_eq!(
+            result,
+            Err(MycologyCatalogError::SpeciesNotFound {
+                strain: StrainId::parse("ST-1").unwrap(),
+                species: SpeciesId::parse("SP-MISSING").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn catalog_rejects_duplicate_strain_ids() {
+        let result = BiologicalCatalog::new(
+            vec![species("SP-1", "Trichoderma harzianum")],
+            vec![strain("ST-1", "SP-1", "A"), strain("ST-1", "SP-1", "B")],
+        );
+        assert_eq!(result, Err(MycologyCatalogError::DuplicateStrainId));
+    }
+
+    #[test]
+    fn catalog_lookup_reports_unknown_ids() {
+        let catalog = BiologicalCatalog::new(vec![species("SP-1", "Trichoderma harzianum")], vec![]).unwrap();
+        assert_eq!(
+            catalog.species_by_id(&SpeciesId::parse("SP-MISSING").unwrap()),
+            Err(MycologyCatalogError::SpeciesNotFoundForLookup)
+        );
+        assert_eq!(
+            catalog.strain(&StrainId::parse("ST-MISSING").unwrap()),
+            Err(MycologyCatalogError::StrainNotFound)
+        );
+    }
+}
