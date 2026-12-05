@@ -3,9 +3,9 @@
 //! This crate intentionally contains no laboratory catalogue, stock, storage,
 //! application, network, or Green Tech dependencies.
 
+use cultureops_kernel::{VersionedReference, VersionedReferenceError};
 use std::collections::HashMap;
 use std::fmt;
-use cultureops_kernel::{VersionedReference, VersionedReferenceError};
 
 /// Errors raised while parsing biological identity identifiers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -49,9 +49,6 @@ biological_id!(SpeciesId, InvalidSpeciesId);
 biological_id!(StrainId, InvalidStrainId);
 biological_id!(CultureId, InvalidCultureId);
 
-
-
-
 /// Compatibility error surface for the Laboratory material reference.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MaterialReferenceError {
@@ -80,7 +77,9 @@ impl MaterialReference {
         VersionedReference::from_versioned(value, contract_version)
             .map(Self)
             .map_err(|error| match error {
-                VersionedReferenceError::InvalidIdentifier => MaterialReferenceError::InvalidIdentifier,
+                VersionedReferenceError::InvalidIdentifier => {
+                    MaterialReferenceError::InvalidIdentifier
+                }
                 VersionedReferenceError::InvalidVersion => MaterialReferenceError::InvalidVersion,
             })
     }
@@ -101,7 +100,10 @@ pub enum MycologyCatalogError {
     InvalidStrainDesignation,
     DuplicateSpeciesId,
     DuplicateStrainId,
-    SpeciesNotFound { strain: StrainId, species: SpeciesId },
+    SpeciesNotFound {
+        strain: StrainId,
+        species: SpeciesId,
+    },
     SpeciesNotFoundForLookup,
     StrainNotFound,
 }
@@ -116,7 +118,10 @@ impl fmt::Display for MycologyCatalogError {
             Self::DuplicateSpeciesId => formatter.write_str("species identifiers must be unique"),
             Self::DuplicateStrainId => formatter.write_str("strain identifiers must be unique"),
             Self::SpeciesNotFound { strain, species } => {
-                write!(formatter, "species {species} referenced by strain {strain} does not exist")
+                write!(
+                    formatter,
+                    "species {species} referenced by strain {strain} does not exist"
+                )
             }
             Self::SpeciesNotFoundForLookup => {
                 formatter.write_str("species was not found in this catalog")
@@ -138,16 +143,16 @@ pub struct BiologicalCatalog {
 }
 
 impl BiologicalCatalog {
-    pub fn new(
-        species: Vec<Species>,
-        strains: Vec<Strain>,
-    ) -> Result<Self, MycologyCatalogError> {
+    pub fn new(species: Vec<Species>, strains: Vec<Strain>) -> Result<Self, MycologyCatalogError> {
         let mut species_positions = HashMap::with_capacity(species.len());
         for (position, item) in species.iter().enumerate() {
             if item.scientific_name.trim().is_empty() {
                 return Err(MycologyCatalogError::InvalidScientificName);
             }
-            if species_positions.insert(item.id.clone(), position).is_some() {
+            if species_positions
+                .insert(item.id.clone(), position)
+                .is_some()
+            {
                 return Err(MycologyCatalogError::DuplicateSpeciesId);
             }
         }
@@ -168,11 +173,20 @@ impl BiologicalCatalog {
             }
         }
 
-        Ok(Self { species, strains, species_positions, strain_positions })
+        Ok(Self {
+            species,
+            strains,
+            species_positions,
+            strain_positions,
+        })
     }
 
-    pub fn species(&self) -> &[Species] { &self.species }
-    pub fn strains(&self) -> &[Strain] { &self.strains }
+    pub fn species(&self) -> &[Species] {
+        &self.species
+    }
+    pub fn strains(&self) -> &[Strain] {
+        &self.strains
+    }
 
     pub fn species_by_id(&self, id: &SpeciesId) -> Result<&Species, MycologyCatalogError> {
         self.species_positions
@@ -188,8 +202,6 @@ impl BiologicalCatalog {
             .ok_or(MycologyCatalogError::StrainNotFound)
     }
 }
-
-
 
 /// A culture's biological identity and its parent relationship.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -214,7 +226,10 @@ impl fmt::Display for MycologyLineageError {
         match self {
             Self::DuplicateCultureId => formatter.write_str("culture identifiers must be unique"),
             Self::MissingParent { child, parent } => {
-                write!(formatter, "parent {parent} for culture {child} does not exist")
+                write!(
+                    formatter,
+                    "parent {parent} for culture {child} does not exist"
+                )
             }
             Self::SelfParent => formatter.write_str("a culture cannot be its own parent"),
             Self::Cycle => formatter.write_str("culture lineage cannot contain cycles"),
@@ -238,10 +253,7 @@ impl Lineage {
     }
 
     /// Returns ancestors nearest-first, ending at the root.
-    pub fn ancestors_of(
-        &self,
-        id: &CultureId,
-    ) -> Result<Vec<CultureId>, MycologyLineageError> {
+    pub fn ancestors_of(&self, id: &CultureId) -> Result<Vec<CultureId>, MycologyLineageError> {
         let mut current = self
             .positions
             .get(id)
@@ -257,10 +269,7 @@ impl Lineage {
     }
 
     /// Returns descendants in stable depth-first, input-relative order.
-    pub fn descendants_of(
-        &self,
-        id: &CultureId,
-    ) -> Result<Vec<CultureId>, MycologyLineageError> {
+    pub fn descendants_of(&self, id: &CultureId) -> Result<Vec<CultureId>, MycologyLineageError> {
         if !self.positions.contains_key(id) {
             return Err(MycologyLineageError::CultureNotFound);
         }
@@ -321,7 +330,10 @@ impl Lineage {
             }
         }
 
-        Ok(Self { cultures, positions })
+        Ok(Self {
+            cultures,
+            positions,
+        })
     }
 }
 
@@ -370,10 +382,7 @@ mod tests {
 
     #[test]
     fn strain_identifier_rejects_blank_values() {
-        assert_eq!(
-            StrainId::parse("\t"),
-            Err(MycologyIdError::InvalidStrainId)
-        );
+        assert_eq!(StrainId::parse("\t"), Err(MycologyIdError::InvalidStrainId));
     }
 
     #[test]
@@ -397,7 +406,6 @@ mod tests {
         assert_eq!(strain.species_id, species_id);
     }
 }
-
 
 #[cfg(test)]
 mod catalog_tests {
@@ -429,7 +437,10 @@ mod catalog_tests {
         assert_eq!(catalog.species().len(), 1);
         assert_eq!(catalog.strains().len(), 1);
         assert_eq!(
-            catalog.strain(&StrainId::parse("ST-1").unwrap()).unwrap().designation,
+            catalog
+                .strain(&StrainId::parse("ST-1").unwrap())
+                .unwrap()
+                .designation,
             "BA-01"
         );
     }
@@ -437,7 +448,10 @@ mod catalog_tests {
     #[test]
     fn catalog_rejects_duplicate_species_ids() {
         let result = BiologicalCatalog::new(
-            vec![species("SP-1", "Trichoderma harzianum"), species("SP-1", "Trichoderma reesei")],
+            vec![
+                species("SP-1", "Trichoderma harzianum"),
+                species("SP-1", "Trichoderma reesei"),
+            ],
             vec![],
         );
         assert_eq!(result, Err(MycologyCatalogError::DuplicateSpeciesId));
@@ -472,11 +486,8 @@ mod catalog_tests {
 
     #[test]
     fn catalog_lookup_reports_unknown_ids() {
-        let catalog = BiologicalCatalog::new(
-            vec![species("SP-1", "Trichoderma harzianum")],
-            vec![],
-        )
-        .unwrap();
+        let catalog =
+            BiologicalCatalog::new(vec![species("SP-1", "Trichoderma harzianum")], vec![]).unwrap();
         assert_eq!(
             catalog.species_by_id(&SpeciesId::parse("SP-MISSING").unwrap()),
             Err(MycologyCatalogError::SpeciesNotFoundForLookup)
@@ -487,7 +498,6 @@ mod catalog_tests {
         );
     }
 }
-
 
 #[cfg(test)]
 mod lineage_tests {
@@ -549,7 +559,9 @@ mod lineage_tests {
         ])
         .unwrap();
         assert_eq!(
-            lineage.ancestors_of(&CultureId::parse("C-003").unwrap()).unwrap(),
+            lineage
+                .ancestors_of(&CultureId::parse("C-003").unwrap())
+                .unwrap(),
             vec![
                 CultureId::parse("C-002").unwrap(),
                 CultureId::parse("C-001").unwrap(),
@@ -567,7 +579,9 @@ mod lineage_tests {
         ])
         .unwrap();
         assert_eq!(
-            lineage.descendants_of(&CultureId::parse("ROOT").unwrap()).unwrap(),
+            lineage
+                .descendants_of(&CultureId::parse("ROOT").unwrap())
+                .unwrap(),
             vec![
                 CultureId::parse("SIBLING-B").unwrap(),
                 CultureId::parse("CHILD").unwrap(),
@@ -585,7 +599,6 @@ mod lineage_tests {
         );
     }
 }
-
 
 #[cfg(test)]
 mod material_reference_tests {
@@ -622,19 +635,33 @@ mod material_reference_tests {
     }
 }
 
-
-
-
 /// Failures validating a culture register without resolving Laboratory materials.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MycologyCultureRegisterError {
     DuplicateCultureId,
-    StrainNotFound { culture: CultureId, strain: StrainId },
-    InvalidRootGeneration { culture: CultureId },
-    MissingParent { child: CultureId, parent: CultureId },
-    ParentStrainMismatch { child: CultureId, parent: CultureId },
-    GenerationOverflow { parent: CultureId },
-    InvalidChildGeneration { child: CultureId, expected: u32, actual: u32 },
+    StrainNotFound {
+        culture: CultureId,
+        strain: StrainId,
+    },
+    InvalidRootGeneration {
+        culture: CultureId,
+    },
+    MissingParent {
+        child: CultureId,
+        parent: CultureId,
+    },
+    ParentStrainMismatch {
+        child: CultureId,
+        parent: CultureId,
+    },
+    GenerationOverflow {
+        parent: CultureId,
+    },
+    InvalidChildGeneration {
+        child: CultureId,
+        expected: u32,
+        actual: u32,
+    },
     SelfParent,
     LineageCycle,
     CultureNotFound,
@@ -649,19 +676,35 @@ impl fmt::Display for MycologyCultureRegisterError {
                 "strain {strain} for culture {culture} does not exist in the biological catalogue"
             ),
             Self::InvalidRootGeneration { culture } => {
-                write!(formatter, "root culture {culture} must have generation zero")
+                write!(
+                    formatter,
+                    "root culture {culture} must have generation zero"
+                )
             }
             Self::MissingParent { child, parent } => {
-                write!(formatter, "parent {parent} for culture {child} does not exist")
+                write!(
+                    formatter,
+                    "parent {parent} for culture {child} does not exist"
+                )
             }
             Self::ParentStrainMismatch { child, parent } => {
-                write!(formatter, "parent {parent} and child {child} must use the same strain")
+                write!(
+                    formatter,
+                    "parent {parent} and child {child} must use the same strain"
+                )
             }
             Self::GenerationOverflow { parent } => {
                 write!(formatter, "generation overflow for parent {parent}")
             }
-            Self::InvalidChildGeneration { child, expected, actual } => {
-                write!(formatter, "child {child} generation must be {expected}, got {actual}")
+            Self::InvalidChildGeneration {
+                child,
+                expected,
+                actual,
+            } => {
+                write!(
+                    formatter,
+                    "child {child} generation must be {expected}, got {actual}"
+                )
             }
             Self::SelfParent => formatter.write_str("a culture cannot be its own parent"),
             Self::LineageCycle => formatter.write_str("culture lineage cannot contain cycles"),
@@ -688,7 +731,10 @@ impl MycologyCultureRegister {
     ) -> Result<Self, MycologyCultureRegisterError> {
         let mut culture_positions = HashMap::with_capacity(cultures.len());
         for (position, culture) in cultures.iter().enumerate() {
-            if culture_positions.insert(culture.id.clone(), position).is_some() {
+            if culture_positions
+                .insert(culture.id.clone(), position)
+                .is_some()
+            {
                 return Err(MycologyCultureRegisterError::DuplicateCultureId);
             }
         }
@@ -708,12 +754,12 @@ impl MycologyCultureRegister {
                     });
                 }
                 Some(parent_id) => {
-                    let parent_position = culture_positions
-                        .get(parent_id)
-                        .ok_or_else(|| MycologyCultureRegisterError::MissingParent {
+                    let parent_position = culture_positions.get(parent_id).ok_or_else(|| {
+                        MycologyCultureRegisterError::MissingParent {
                             child: culture.id.clone(),
                             parent: parent_id.clone(),
-                        })?;
+                        }
+                    })?;
                     let parent = &cultures[*parent_position];
                     if parent.strain_id != culture.strain_id {
                         return Err(MycologyCultureRegisterError::ParentStrainMismatch {
@@ -721,10 +767,11 @@ impl MycologyCultureRegister {
                             parent: parent.id.clone(),
                         });
                     }
-                    let expected = parent.generation.checked_add(1)
-                        .ok_or_else(|| MycologyCultureRegisterError::GenerationOverflow {
+                    let expected = parent.generation.checked_add(1).ok_or_else(|| {
+                        MycologyCultureRegisterError::GenerationOverflow {
                             parent: parent.id.clone(),
-                        })?;
+                        }
+                    })?;
                     if culture.generation != expected {
                         return Err(MycologyCultureRegisterError::InvalidChildGeneration {
                             child: culture.id.clone(),
@@ -737,11 +784,14 @@ impl MycologyCultureRegister {
             }
         }
 
-        let lineage = cultures.iter().map(|culture| Culture {
-            id: culture.id.clone(),
-            parent_id: culture.parent_id.clone(),
-            generation: Some(culture.generation),
-        }).collect::<Vec<_>>();
+        let lineage = cultures
+            .iter()
+            .map(|culture| Culture {
+                id: culture.id.clone(),
+                parent_id: culture.parent_id.clone(),
+                generation: Some(culture.generation),
+            })
+            .collect::<Vec<_>>();
         Lineage::try_from(lineage).map_err(|error| match error {
             MycologyLineageError::SelfParent => MycologyCultureRegisterError::SelfParent,
             MycologyLineageError::Cycle => MycologyCultureRegisterError::LineageCycle,
@@ -754,7 +804,11 @@ impl MycologyCultureRegister {
             MycologyLineageError::CultureNotFound => MycologyCultureRegisterError::CultureNotFound,
         })?;
 
-        Ok(Self { catalog, cultures, culture_positions })
+        Ok(Self {
+            catalog,
+            cultures,
+            culture_positions,
+        })
     }
 
     pub fn catalog(&self) -> &BiologicalCatalog {
@@ -800,7 +854,6 @@ mod culture_record_tests {
         assert_eq!(record.material_id.as_str(), "MAT-OPAQUE-1");
     }
 }
-
 
 #[cfg(test)]
 mod culture_register_tests {
@@ -859,7 +912,10 @@ mod culture_register_tests {
                 record("CUL-DUP", None, 0, "MAT-2"),
             ],
         );
-        assert_eq!(result, Err(MycologyCultureRegisterError::DuplicateCultureId));
+        assert_eq!(
+            result,
+            Err(MycologyCultureRegisterError::DuplicateCultureId)
+        );
     }
 
     #[test]
@@ -878,10 +934,8 @@ mod culture_register_tests {
 
     #[test]
     fn register_rejects_nonzero_root_generation() {
-        let result = MycologyCultureRegister::new(
-            catalog(),
-            vec![record("CUL-ROOT", None, 2, "MAT-1")],
-        );
+        let result =
+            MycologyCultureRegister::new(catalog(), vec![record("CUL-ROOT", None, 2, "MAT-1")]);
         assert_eq!(
             result,
             Err(MycologyCultureRegisterError::InvalidRootGeneration {
@@ -929,9 +983,6 @@ mod culture_register_tests {
         );
     }
 }
-
-
-
 
 /// Stable identifier for a biological culture event.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -1001,17 +1052,36 @@ impl CultureEvent {
         occurred_at: i64,
         actor_id: Option<String>,
     ) -> Result<Self, MycologyEventError> {
-        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if actor_id
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err(MycologyEventError::InvalidActorIdentifier);
         }
-        Ok(Self { id, culture_id, kind, occurred_at, actor_id })
+        Ok(Self {
+            id,
+            culture_id,
+            kind,
+            occurred_at,
+            actor_id,
+        })
     }
 
-    pub fn id(&self) -> &EventId { &self.id }
-    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
-    pub fn kind(&self) -> CultureEventKind { self.kind }
-    pub fn occurred_at(&self) -> i64 { self.occurred_at }
-    pub fn actor_id(&self) -> Option<&str> { self.actor_id.as_deref() }
+    pub fn id(&self) -> &EventId {
+        &self.id
+    }
+    pub fn culture_id(&self) -> &CultureId {
+        &self.culture_id
+    }
+    pub fn kind(&self) -> CultureEventKind {
+        self.kind
+    }
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+    pub fn actor_id(&self) -> Option<&str> {
+        self.actor_id.as_deref()
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -1026,7 +1096,10 @@ impl fmt::Display for MycologyEventLogError {
         match self {
             Self::DuplicateEventId => formatter.write_str("event identifiers must be unique"),
             Self::CultureNotFound { event, culture } => {
-                write!(formatter, "culture {culture} referenced by event {event} does not exist")
+                write!(
+                    formatter,
+                    "culture {culture} referenced by event {event} does not exist"
+                )
             }
             Self::EventNotFound => formatter.write_str("event was not found in this log"),
         }
@@ -1060,15 +1133,21 @@ impl MycologyEventLog {
         Ok(Self { events })
     }
 
-    pub fn events(&self) -> &[CultureEvent] { &self.events }
+    pub fn events(&self) -> &[CultureEvent] {
+        &self.events
+    }
 
     pub fn event(&self, id: &EventId) -> Result<&CultureEvent, MycologyEventLogError> {
-        self.events.iter().find(|event| &event.id == id)
+        self.events
+            .iter()
+            .find(|event| &event.id == id)
             .ok_or(MycologyEventLogError::EventNotFound)
     }
 
     pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
-        let mut timeline = self.events.iter()
+        let mut timeline = self
+            .events
+            .iter()
             .filter(|event| &event.culture_id == culture_id)
             .collect::<Vec<_>>();
         timeline.sort_by_key(|event| event.occurred_at);
@@ -1105,7 +1184,6 @@ mod culture_event_tests {
         MycologyCultureRegister::new(catalog, vec![culture]).unwrap()
     }
 
-
     #[test]
     fn event_identifier_rejects_blank_values() {
         assert_eq!(EventId::parse("  "), Err(MycologyIdError::InvalidEventId));
@@ -1122,17 +1200,20 @@ mod culture_event_tests {
                     CultureEventKind::Stored,
                     200,
                     None,
-                ).unwrap(),
+                )
+                .unwrap(),
                 CultureEvent::new(
                     EventId::parse("EV-EARLY").unwrap(),
                     CultureId::parse("CUL-EVENT").unwrap(),
                     CultureEventKind::Created,
                     100,
                     Some("operator-1".to_owned()),
-                ).unwrap(),
+                )
+                .unwrap(),
             ],
             &register,
-        ).unwrap();
+        )
+        .unwrap();
 
         let timeline = log.for_culture(&CultureId::parse("CUL-EVENT").unwrap());
         assert_eq!(timeline.len(), 2);
@@ -1150,14 +1231,16 @@ mod culture_event_tests {
                 CultureEventKind::Created,
                 100,
                 None,
-            ).unwrap(),
+            )
+            .unwrap(),
             CultureEvent::new(
                 EventId::parse("EV-DUP").unwrap(),
                 CultureId::parse("CUL-EVENT").unwrap(),
                 CultureEventKind::Stored,
                 200,
                 None,
-            ).unwrap(),
+            )
+            .unwrap(),
         ];
         assert_eq!(
             MycologyEventLog::new(events, &register),
@@ -1174,7 +1257,8 @@ mod culture_event_tests {
             CultureEventKind::Created,
             100,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(
             MycologyEventLog::new(vec![event], &register),
             Err(MycologyEventLogError::CultureNotFound {
@@ -1199,9 +1283,6 @@ mod culture_event_tests {
     }
 }
 
-
-
-
 /// Stable identifier for a biological sample or subsample.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct SampleId(String);
@@ -1215,7 +1296,9 @@ impl SampleId {
         Ok(Self(value))
     }
 
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl fmt::Display for SampleId {
@@ -1240,21 +1323,43 @@ impl SampleRecord {
         parent_sample_id: Option<SampleId>,
         collected_at: i64,
     ) -> Self {
-        Self { id, culture_id, parent_sample_id, collected_at }
+        Self {
+            id,
+            culture_id,
+            parent_sample_id,
+            collected_at,
+        }
     }
 
-    pub fn id(&self) -> &SampleId { &self.id }
-    pub fn culture_id(&self) -> &CultureId { &self.culture_id }
-    pub fn parent_sample_id(&self) -> Option<&SampleId> { self.parent_sample_id.as_ref() }
-    pub fn collected_at(&self) -> i64 { self.collected_at }
+    pub fn id(&self) -> &SampleId {
+        &self.id
+    }
+    pub fn culture_id(&self) -> &CultureId {
+        &self.culture_id
+    }
+    pub fn parent_sample_id(&self) -> Option<&SampleId> {
+        self.parent_sample_id.as_ref()
+    }
+    pub fn collected_at(&self) -> i64 {
+        self.collected_at
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MycologySampleRegisterError {
     DuplicateSampleId,
-    CultureNotFound { sample: SampleId, culture: CultureId },
-    ParentNotFound { sample: SampleId, parent: SampleId },
-    ParentCultureMismatch { sample: SampleId, parent: SampleId },
+    CultureNotFound {
+        sample: SampleId,
+        culture: CultureId,
+    },
+    ParentNotFound {
+        sample: SampleId,
+        parent: SampleId,
+    },
+    ParentCultureMismatch {
+        sample: SampleId,
+        parent: SampleId,
+    },
     LineageCycle,
     SampleNotFound,
 }
@@ -1264,10 +1369,16 @@ impl fmt::Display for MycologySampleRegisterError {
         match self {
             Self::DuplicateSampleId => formatter.write_str("sample identifiers must be unique"),
             Self::CultureNotFound { sample, culture } => {
-                write!(formatter, "culture {culture} referenced by sample {sample} does not exist")
+                write!(
+                    formatter,
+                    "culture {culture} referenced by sample {sample} does not exist"
+                )
             }
             Self::ParentNotFound { sample, parent } => {
-                write!(formatter, "parent sample {parent} referenced by {sample} does not exist")
+                write!(
+                    formatter,
+                    "parent sample {parent} referenced by {sample} does not exist"
+                )
             }
             Self::ParentCultureMismatch { sample, parent } => {
                 write!(
@@ -1339,10 +1450,14 @@ impl MycologySampleRegister {
         Ok(Self { samples, positions })
     }
 
-    pub fn samples(&self) -> &[SampleRecord] { &self.samples }
+    pub fn samples(&self) -> &[SampleRecord] {
+        &self.samples
+    }
 
     pub fn samples_for_culture(&self, culture_id: &CultureId) -> Vec<&SampleRecord> {
-        let mut result = self.samples.iter()
+        let mut result = self
+            .samples
+            .iter()
             .filter(|sample| &sample.culture_id == culture_id)
             .collect::<Vec<_>>();
         result.sort_by_key(|sample| sample.collected_at);
@@ -1350,7 +1465,8 @@ impl MycologySampleRegister {
     }
 
     pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, MycologySampleRegisterError> {
-        self.positions.get(id)
+        self.positions
+            .get(id)
             .map(|position| &self.samples[*position])
             .ok_or(MycologySampleRegisterError::SampleNotFound)
     }
@@ -1415,7 +1531,10 @@ mod sample_register_tests {
         .unwrap();
         assert_eq!(register.samples().len(), 2);
         assert_eq!(
-            register.sample(&SampleId::parse("S-CHILD").unwrap()).unwrap().parent_sample_id(),
+            register
+                .sample(&SampleId::parse("S-CHILD").unwrap())
+                .unwrap()
+                .parent_sample_id(),
             Some(&SampleId::parse("S-ROOT").unwrap())
         );
     }
@@ -1505,13 +1624,15 @@ mod sample_register_tests {
         )
         .unwrap();
         assert_eq!(
-            register.samples_for_culture(&CultureId::parse("CUL-SAMPLE-A").unwrap())
-                .iter().map(|item| item.id().as_str()).collect::<Vec<_>>(),
+            register
+                .samples_for_culture(&CultureId::parse("CUL-SAMPLE-A").unwrap())
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
             vec!["S-1", "S-2", "S-3"]
         );
     }
 }
-
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct ObservationId(String);
@@ -1525,7 +1646,9 @@ impl ObservationId {
         Ok(Self(value))
     }
 
-    pub fn as_str(&self) -> &str { &self.0 }
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
 }
 
 impl std::fmt::Display for ObservationId {
@@ -1560,7 +1683,9 @@ pub enum MycologyObservationError {
 impl std::fmt::Display for MycologyObservationError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidObservationId => formatter.write_str("observation identifier must not be blank"),
+            Self::InvalidObservationId => {
+                formatter.write_str("observation identifier must not be blank")
+            }
             Self::InvalidValue => formatter.write_str("observation value must not be blank"),
             Self::InvalidObserverId => formatter.write_str("observer identifier must not be blank"),
         }
@@ -1592,35 +1717,79 @@ impl ObservationRecord {
         if value.trim().is_empty() {
             return Err(MycologyObservationError::InvalidValue);
         }
-        if observer_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if observer_id
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err(MycologyObservationError::InvalidObserverId);
         }
-        Ok(Self { id, target, kind, value, observed_at, observer_id })
+        Ok(Self {
+            id,
+            target,
+            kind,
+            value,
+            observed_at,
+            observer_id,
+        })
     }
 
-    pub fn id(&self) -> &ObservationId { &self.id }
-    pub fn target(&self) -> &ObservationTarget { &self.target }
-    pub fn kind(&self) -> ObservationKind { self.kind }
-    pub fn value(&self) -> &str { &self.value }
-    pub fn observed_at(&self) -> i64 { self.observed_at }
-    pub fn observer_id(&self) -> Option<&str> { self.observer_id.as_deref() }
+    pub fn id(&self) -> &ObservationId {
+        &self.id
+    }
+    pub fn target(&self) -> &ObservationTarget {
+        &self.target
+    }
+    pub fn kind(&self) -> ObservationKind {
+        self.kind
+    }
+    pub fn value(&self) -> &str {
+        &self.value
+    }
+    pub fn observed_at(&self) -> i64 {
+        self.observed_at
+    }
+    pub fn observer_id(&self) -> Option<&str> {
+        self.observer_id.as_deref()
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MycologyObservationRegisterError {
     DuplicateObservationId,
-    CultureNotFound { observation: ObservationId, culture: CultureId },
-    SampleNotFound { observation: ObservationId, sample: SampleId },
+    CultureNotFound {
+        observation: ObservationId,
+        culture: CultureId,
+    },
+    SampleNotFound {
+        observation: ObservationId,
+        sample: SampleId,
+    },
     ObservationNotFound,
 }
 
 impl std::fmt::Display for MycologyObservationRegisterError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::DuplicateObservationId => formatter.write_str("observation identifiers must be unique"),
-            Self::CultureNotFound { observation, culture } => write!(formatter, "culture {culture} referenced by observation {observation} does not exist"),
-            Self::SampleNotFound { observation, sample } => write!(formatter, "sample {sample} referenced by observation {observation} does not exist"),
-            Self::ObservationNotFound => formatter.write_str("observation was not found in this register"),
+            Self::DuplicateObservationId => {
+                formatter.write_str("observation identifiers must be unique")
+            }
+            Self::CultureNotFound {
+                observation,
+                culture,
+            } => write!(
+                formatter,
+                "culture {culture} referenced by observation {observation} does not exist"
+            ),
+            Self::SampleNotFound {
+                observation,
+                sample,
+            } => write!(
+                formatter,
+                "sample {sample} referenced by observation {observation} does not exist"
+            ),
+            Self::ObservationNotFound => {
+                formatter.write_str("observation was not found in this register")
+            }
         }
     }
 }
@@ -1665,18 +1834,27 @@ impl MycologyObservationRegister {
         Ok(Self { observations })
     }
 
-    pub fn observations(&self) -> &[ObservationRecord] { &self.observations }
+    pub fn observations(&self) -> &[ObservationRecord] {
+        &self.observations
+    }
 
     pub fn for_target(&self, target: &ObservationTarget) -> Vec<&ObservationRecord> {
-        let mut result = self.observations.iter()
+        let mut result = self
+            .observations
+            .iter()
             .filter(|observation| &observation.target == target)
             .collect::<Vec<_>>();
         result.sort_by_key(|observation| observation.observed_at);
         result
     }
 
-    pub fn observation(&self, id: &ObservationId) -> Result<&ObservationRecord, MycologyObservationRegisterError> {
-        self.observations.iter().find(|item| &item.id == id)
+    pub fn observation(
+        &self,
+        id: &ObservationId,
+    ) -> Result<&ObservationRecord, MycologyObservationRegisterError> {
+        self.observations
+            .iter()
+            .find(|item| &item.id == id)
             .ok_or(MycologyObservationRegisterError::ObservationNotFound)
     }
 }
@@ -1689,35 +1867,74 @@ mod observation_register_tests {
         let species_id = SpeciesId::parse("SP-OBS").unwrap();
         let strain_id = StrainId::parse("ST-OBS").unwrap();
         let catalog = BiologicalCatalog::new(
-            vec![Species { id: species_id.clone(), scientific_name: "Pleurotus ostreatus".into() }],
-            vec![Strain { id: strain_id.clone(), species_id, designation: "PO-OBS".into() }],
-        ).unwrap();
-        MycologyCultureRegister::new(catalog, vec![CultureRecord {
-            id: CultureId::parse("CUL-OBS").unwrap(),
-            strain_id,
-            material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
-            parent_id: None,
-            generation: 0,
-        }]).unwrap()
+            vec![Species {
+                id: species_id.clone(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: strain_id.clone(),
+                species_id,
+                designation: "PO-OBS".into(),
+            }],
+        )
+        .unwrap();
+        MycologyCultureRegister::new(
+            catalog,
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-OBS").unwrap(),
+                strain_id,
+                material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap()
     }
 
     fn observation(id: &str, target: ObservationTarget, value: &str, at: i64) -> ObservationRecord {
-        ObservationRecord::new(ObservationId::parse(id).unwrap(), target, ObservationKind::Morphology, value, at, None).unwrap()
+        ObservationRecord::new(
+            ObservationId::parse(id).unwrap(),
+            target,
+            ObservationKind::Morphology,
+            value,
+            at,
+            None,
+        )
+        .unwrap()
     }
 
     #[test]
     fn observation_register_accepts_culture_and_sample_targets() {
         let cultures = cultures();
-        let samples = MycologySampleRegister::new(vec![SampleRecord::new(
-            SampleId::parse("S-OBS").unwrap(),
-            CultureId::parse("CUL-OBS").unwrap(),
-            None,
-            10,
-        )], &cultures).unwrap();
-        let register = MycologyObservationRegister::new(vec![
-            observation("O-C", ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap()), "white aerial growth", 20),
-            observation("O-S", ObservationTarget::Sample(SampleId::parse("S-OBS").unwrap()), "dense growth", 30),
-        ], &cultures, &samples).unwrap();
+        let samples = MycologySampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("S-OBS").unwrap(),
+                CultureId::parse("CUL-OBS").unwrap(),
+                None,
+                10,
+            )],
+            &cultures,
+        )
+        .unwrap();
+        let register = MycologyObservationRegister::new(
+            vec![
+                observation(
+                    "O-C",
+                    ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap()),
+                    "white aerial growth",
+                    20,
+                ),
+                observation(
+                    "O-S",
+                    ObservationTarget::Sample(SampleId::parse("S-OBS").unwrap()),
+                    "dense growth",
+                    30,
+                ),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
         assert_eq!(register.observations().len(), 2);
     }
 
@@ -1727,10 +1944,14 @@ mod observation_register_tests {
         let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
         let target = ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap());
         assert_eq!(
-            MycologyObservationRegister::new(vec![
-                observation("O-DUP", target.clone(), "white", 1),
-                observation("O-DUP", target, "cream", 2),
-            ], &cultures, &samples),
+            MycologyObservationRegister::new(
+                vec![
+                    observation("O-DUP", target.clone(), "white", 1),
+                    observation("O-DUP", target, "cream", 2),
+                ],
+                &cultures,
+                &samples
+            ),
             Err(MycologyObservationRegisterError::DuplicateObservationId)
         );
     }
@@ -1739,11 +1960,25 @@ mod observation_register_tests {
     fn observation_rejects_blank_values_and_observer_ids() {
         let target = ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap());
         assert_eq!(
-            ObservationRecord::new(ObservationId::parse("O-1").unwrap(), target.clone(), ObservationKind::Note, " ", 1, None),
+            ObservationRecord::new(
+                ObservationId::parse("O-1").unwrap(),
+                target.clone(),
+                ObservationKind::Note,
+                " ",
+                1,
+                None
+            ),
             Err(MycologyObservationError::InvalidValue)
         );
         assert_eq!(
-            ObservationRecord::new(ObservationId::parse("O-1").unwrap(), target, ObservationKind::Note, "valid", 1, Some(" ".into())),
+            ObservationRecord::new(
+                ObservationId::parse("O-1").unwrap(),
+                target,
+                ObservationKind::Note,
+                "valid",
+                1,
+                Some(" ".into())
+            ),
             Err(MycologyObservationError::InvalidObserverId)
         );
     }
@@ -1753,7 +1988,16 @@ mod observation_register_tests {
         let cultures = cultures();
         let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
         assert!(matches!(
-            MycologyObservationRegister::new(vec![observation("O-X", ObservationTarget::Culture(CultureId::parse("MISSING").unwrap()), "white", 1)], &cultures, &samples),
+            MycologyObservationRegister::new(
+                vec![observation(
+                    "O-X",
+                    ObservationTarget::Culture(CultureId::parse("MISSING").unwrap()),
+                    "white",
+                    1
+                )],
+                &cultures,
+                &samples
+            ),
             Err(MycologyObservationRegisterError::CultureNotFound { .. })
         ));
     }
@@ -1763,7 +2007,16 @@ mod observation_register_tests {
         let cultures = cultures();
         let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
         assert!(matches!(
-            MycologyObservationRegister::new(vec![observation("O-X", ObservationTarget::Sample(SampleId::parse("MISSING").unwrap()), "white", 1)], &cultures, &samples),
+            MycologyObservationRegister::new(
+                vec![observation(
+                    "O-X",
+                    ObservationTarget::Sample(SampleId::parse("MISSING").unwrap()),
+                    "white",
+                    1
+                )],
+                &cultures,
+                &samples
+            ),
             Err(MycologyObservationRegisterError::SampleNotFound { .. })
         ));
     }
@@ -1773,11 +2026,23 @@ mod observation_register_tests {
         let cultures = cultures();
         let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
         let target = ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap());
-        let register = MycologyObservationRegister::new(vec![
-            observation("O-2", target.clone(), "second", 20),
-            observation("O-3", target.clone(), "third", 20),
-            observation("O-1", target.clone(), "first", 10),
-        ], &cultures, &samples).unwrap();
-        assert_eq!(register.for_target(&target).iter().map(|item| item.id().as_str()).collect::<Vec<_>>(), vec!["O-1", "O-2", "O-3"]);
+        let register = MycologyObservationRegister::new(
+            vec![
+                observation("O-2", target.clone(), "second", 20),
+                observation("O-3", target.clone(), "third", 20),
+                observation("O-1", target.clone(), "first", 10),
+            ],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(
+            register
+                .for_target(&target)
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["O-1", "O-2", "O-3"]
+        );
     }
 }
