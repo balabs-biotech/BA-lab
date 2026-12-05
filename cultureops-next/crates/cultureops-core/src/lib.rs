@@ -158,28 +158,27 @@ impl CultureRegister {
         let biological = MycologyCultureRegister::new(catalog, cultures)
             .map_err(|error| match error {
                 MycologyCultureRegisterError::DuplicateCultureId => DomainError::DuplicateCultureId,
-                MycologyCultureRegisterError::StrainNotFound => DomainError::StrainNotFound,
-                MycologyCultureRegisterError::InvalidRootGeneration => DomainError::InvalidRootGeneration {
-                    culture: CultureId::parse("unknown").expect("static non-empty culture id"),
-                },
-                MycologyCultureRegisterError::MissingParent => DomainError::MissingParent {
-                    child: CultureId::parse("unknown").expect("static non-empty culture id"),
-                    parent: CultureId::parse("unknown").expect("static non-empty culture id"),
-                },
-                MycologyCultureRegisterError::ParentStrainMismatch => DomainError::ParentStrainMismatch {
-                    child: CultureId::parse("unknown").expect("static non-empty culture id"),
-                    parent: CultureId::parse("unknown").expect("static non-empty culture id"),
-                },
-                MycologyCultureRegisterError::GenerationOverflow => DomainError::GenerationOverflow {
-                    parent: CultureId::parse("unknown").expect("static non-empty culture id"),
-                },
-                MycologyCultureRegisterError::InvalidChildGeneration => DomainError::InvalidChildGeneration {
-                    child: CultureId::parse("unknown").expect("static non-empty culture id"),
-                    expected: 0,
-                    actual: 0,
-                },
+                MycologyCultureRegisterError::StrainNotFound { culture, strain } => {
+                    DomainError::StrainNotFoundForCulture { culture, strain }
+                }
+                MycologyCultureRegisterError::InvalidRootGeneration { culture } => {
+                    DomainError::InvalidRootGeneration { culture }
+                }
+                MycologyCultureRegisterError::MissingParent { child, parent } => {
+                    DomainError::MissingParent { child, parent }
+                }
+                MycologyCultureRegisterError::ParentStrainMismatch { child, parent } => {
+                    DomainError::ParentStrainMismatch { child, parent }
+                }
+                MycologyCultureRegisterError::GenerationOverflow { parent } => {
+                    DomainError::GenerationOverflow { parent }
+                }
+                MycologyCultureRegisterError::InvalidChildGeneration { child, expected, actual } => {
+                    DomainError::InvalidChildGeneration { child, expected, actual }
+                }
                 MycologyCultureRegisterError::SelfParent => DomainError::SelfParent,
                 MycologyCultureRegisterError::LineageCycle => DomainError::LineageCycle,
+                MycologyCultureRegisterError::CultureNotFound => DomainError::CultureNotFound,
             })?;
 
         Ok(Self { biological, materials, material_positions })
