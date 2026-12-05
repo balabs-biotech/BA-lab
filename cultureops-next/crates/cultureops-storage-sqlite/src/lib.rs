@@ -8,6 +8,7 @@ use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
+    CultureId, SampleId,
     SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
     SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind,
     SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
@@ -114,17 +115,187 @@ fn decode_payload_metadata(
     }
 }
 
-fn build_sync_operation(
+trait SqliteSyncPayload: Sized {
+    fn encode_for_storage(
+        &self,
+        metadata: Option<&SyncPayloadMetadata>,
+    ) -> Result<String, SqliteStorageError>;
+
+    fn decode_from_storage(
+        stored: &str,
+        metadata: Option<SyncPayloadMetadata>,
+    ) -> Result<Self, SqliteStorageError>;
+}
+
+impl SqliteSyncPayload for String {
+    fn encode_for_storage(
+        &self,
+        _metadata: Option<&SyncPayloadMetadata>,
+    ) -> Result<String, SqliteStorageError> {
+        Ok(self.clone())
+    }
+
+    fn decode_from_storage(
+        stored: &str,
+        _metadata: Option<SyncPayloadMetadata>,
+    ) -> Result<Self, SqliteStorageError> {
+        Ok(stored.to_owned())
+    }
+}
+
+impl SqliteSyncPayload for MeasurementRecord {
+    fn encode_for_storage(
+        &self,
+        metadata: Option<&SyncPayloadMetadata>,
+    ) -> Result<String, SqliteStorageError> {
+        let metadata = metadata.ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        if metadata.payload_kind() != cultureops_core::MEASUREMENT_PAYLOAD_KIND_V1
+            || metadata.schema_version()
+                != cultureops_core::MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1 as u16
+            || metadata.canonicalization() != cultureops_core::MEASUREMENT_CANONICALIZATION_V1
+            || !metadata.canonical_bytes_verified()
+        {
+            return Err(SqliteStorageError::InvalidStoredSyncOperation);
+        }
+        let canonical = cultureops_core::canonical_measurement_v1(self)
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+        if metadata.canonical_payload_bytes() != Some(canonical.as_slice()) {
+            return Err(SqliteStorageError::SyncOperationPayloadMismatch);
+        }
+        Ok(self.id().as_str().to_owned())
+    }
+
+    fn decode_from_storage(
+        stored: &str,
+        metadata: Option<SyncPayloadMetadata>,
+    ) -> Result<Self, SqliteStorageError> {
+        let metadata = metadata.ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        if metadata.payload_kind() != cultureops_core::MEASUREMENT_PAYLOAD_KIND_V1
+            || metadata.schema_version()
+                != cultureops_core::MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1 as u16
+            || metadata.canonicalization() != cultureops_core::MEASUREMENT_CANONICALIZATION_V1
+            || !metadata.canonical_bytes_verified()
+        {
+            return Err(SqliteStorageError::InvalidStoredSyncOperation);
+        }
+        let bytes = metadata
+            .canonical_payload_bytes()
+            .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        let measurement = decode_measurement_v1(bytes)?;
+        if measurement.id().as_str() != stored {
+            return Err(SqliteStorageError::SyncOperationPayloadMismatch);
+        }
+        Ok(measurement)
+    }
+}
+
+struct MeasurementPayloadReader<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+}
+
+impl<'a> MeasurementPayloadReader<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, offset: 0 }
+    }
+
+    fn take(&mut self, length: usize) -> Result<&'a [u8], SqliteStorageError> {
+        let end = self.offset.checked_add(length)
+            .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        let value = self.bytes.get(self.offset..end)
+            .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        self.offset = end;
+        Ok(value)
+    }
+
+    fn byte(&mut self) -> Result<u8, SqliteStorageError> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn u32(&mut self) -> Result<u32, SqliteStorageError> {
+        let bytes: [u8; 4] = self.take(4)?.try_into()
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+        Ok(u32::from_be_bytes(bytes))
+    }
+
+    fn string(&mut self) -> Result<String, SqliteStorageError> {
+        let length = usize::try_from(self.u32()?)
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+        let value = std::str::from_utf8(self.take(length)?)
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+        Ok(value.to_owned())
+    }
+
+    fn optional_string(&mut self) -> Result<Option<String>, SqliteStorageError> {
+        match self.byte()? {
+            0 => Ok(None),
+            1 => Ok(Some(self.string()?)),
+            _ => Err(SqliteStorageError::InvalidStoredSyncOperation),
+        }
+    }
+
+    fn finished(&self) -> bool {
+        self.offset == self.bytes.len()
+    }
+}
+
+fn decode_measurement_v1(bytes: &[u8]) -> Result<MeasurementRecord, SqliteStorageError> {
+    let mut reader = MeasurementPayloadReader::new(bytes);
+    if reader.take(6)? != b"BALM\\0\\x01" {
+        return Err(SqliteStorageError::InvalidStoredSyncOperation);
+    }
+    let id = MeasurementId::parse(reader.string()?)
+        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+    let target_id = reader.string()?;
+    let target = match reader.byte()? {
+        0 => ObservationTarget::Culture(
+            CultureId::parse(target_id)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
+        ),
+        1 => ObservationTarget::Sample(
+            SampleId::parse(target_id)
+                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
+        ),
+        _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
+    };
+    let variable_code = reader.string()?;
+    let value_bytes: [u8; 8] = reader.take(8)?.try_into()
+        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+    let value = f64::from_bits(u64::from_be_bytes(value_bytes));
+    let unit_code = reader.string()?;
+    let measured_at_bytes: [u8; 8] = reader.take(8)?.try_into()
+        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+    let measured_at = i64::from_be_bytes(measured_at_bytes);
+    let method_code = reader.optional_string()?;
+    let instrument_id = reader.optional_string()?;
+    if !reader.finished() {
+        return Err(SqliteStorageError::InvalidStoredSyncOperation);
+    }
+    MeasurementRecord::new(
+        id,
+        target,
+        variable_code,
+        value,
+        unit_code,
+        measured_at,
+        method_code,
+        instrument_id,
+    )
+    .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)
+}
+
+fn build_sync_operation<Payload: SqliteSyncPayload>(
     id: String,
     payload: String,
     scope: &LocalStorageScope,
     metadata: Option<SyncPayloadMetadata>,
-) -> Result<SyncOperation<String>, SqliteStorageError> {
+) -> Result<SyncOperation<Payload>, SqliteStorageError> {
     let id =
         SyncOperationId::parse(id).map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+    let decoded = Payload::decode_from_storage(&payload, metadata.clone())?;
     Ok(match metadata {
-        Some(metadata) => SyncOperation::new_versioned(id, scope.clone(), payload, metadata),
-        None => SyncOperation::new(id, scope.clone(), payload),
+        Some(metadata) => SyncOperation::new_versioned(id, scope.clone(), decoded, metadata),
+        None => SyncOperation::new(id, scope.clone(), decoded),
     })
 }
 
@@ -1103,14 +1274,14 @@ impl Drop for SqliteTransaction {
     }
 }
 
-impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
+impl<Payload: SqliteSyncPayload> OfflineSyncQueuePort<SqliteTransaction, Payload> for SqliteLocalStore {
     type Error = SqliteStorageError;
 
     fn enqueue(
         &self,
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
-        operation: SyncOperation<String>,
+        operation: SyncOperation<Payload>,
     ) -> Result<SyncEnqueueOutcome, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
         if operation.scope() != scope {
@@ -1124,6 +1295,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         let canonicalization = metadata.map(|value| value.canonicalization());
         let payload_digest = metadata.map(|value| digest_to_hex(value.digest()));
         let canonical_payload = metadata.and_then(|value| value.canonical_payload_bytes());
+        let stored_payload = operation.payload().encode_for_storage(metadata)?;
 
         let inserted = transaction.connection.execute(
             "
@@ -1136,7 +1308,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                 transaction.user_id,
                 transaction.organization_id,
                 operation.id().as_str(),
-                operation.payload(),
+                stored_payload,
                 payload_kind,
                 payload_schema_version,
                 digest_algorithm,
@@ -1177,7 +1349,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         let existing_metadata = decode_payload_metadata(
             existing.1, existing.2, existing.3, existing.4, existing.5, existing.6,
         )?;
-        if existing.0 == *operation.payload() && existing_metadata.as_ref() == metadata {
+        if existing.0 == stored_payload && existing_metadata.as_ref() == metadata {
             Ok(SyncEnqueueOutcome::AlreadyQueued)
         } else {
             Err(SqliteStorageError::SyncOperationPayloadMismatch)
@@ -1189,7 +1361,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
         limit: usize,
-    ) -> Result<Vec<SyncOperation<String>>, Self::Error> {
+    ) -> Result<Vec<SyncOperation<Payload>>, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let mut statement = transaction.connection.prepare(
@@ -1248,7 +1420,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
         limit: usize,
-    ) -> Result<Vec<SyncQueueEntry<String>>, Self::Error> {
+    ) -> Result<Vec<SyncQueueEntry<Payload>>, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         let mut statement = transaction.connection.prepare(
@@ -1542,7 +1714,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         &self,
         transaction: &mut SqliteTransaction,
         scope: &LocalStorageScope,
-        resolution: SyncConflictResolution<String>,
+        resolution: SyncConflictResolution<Payload>,
         resolved_at: i64,
     ) -> Result<SyncConflictResolutionOutcome, Self::Error> {
         ensure_sync_scope(transaction, scope)?;
@@ -1587,7 +1759,9 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
 
         if let Some((existing_kind, existing_replacement, existing_at, existing_payload)) = existing
         {
-            let requested_payload = replacement.map(|operation| operation.payload());
+            let requested_payload = replacement
+                .map(|operation| operation.payload().encode_for_storage(operation.payload_metadata()))
+                .transpose()?;
             let existing_metadata = if let Some(existing_id) = existing_replacement.as_deref() {
                 let stored: StoredSyncPayloadMetadataRow = transaction.connection.query_row(
                     "SELECT payload_kind, payload_schema_version, digest_algorithm,
@@ -1618,7 +1792,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             if existing_kind == kind
                 && existing_replacement == replacement_id
                 && existing_at == resolved_at
-                && existing_payload.as_deref() == requested_payload.map(String::as_str)
+                && existing_payload.as_deref() == requested_payload.as_deref()
                 && existing_metadata.as_ref() == requested_metadata
             {
                 return Ok(SyncConflictResolutionOutcome::AlreadyResolved);
@@ -1649,6 +1823,9 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         let result = (|| {
             if let Some(replacement) = replacement {
                 let metadata = replacement.payload_metadata();
+                let stored_payload = replacement
+                    .payload()
+                    .encode_for_storage(metadata)?;
                 transaction.connection.execute(
                     "INSERT INTO sync_outbox
                         (user_id, organization_id, operation_id, payload, state, conflict_kind,
@@ -1658,7 +1835,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                         transaction.user_id,
                         transaction.organization_id,
                         replacement.id().as_str(),
-                        replacement.payload(),
+                        stored_payload,
                         metadata.map(|value| value.payload_kind()),
                         metadata.map(|value| i64::from(value.schema_version())),
                         metadata.map(|value| value.digest_algorithm()),
