@@ -1,6 +1,6 @@
 # Plan d'extraction Mycologie — découplage du registre de matériaux
 
-**Statut :** extraction physique réalisée pour les identifiants, les enregistrements et le catalogue espèces/souches. `cultureops-core` conserve une façade de compatibilité pour `BiologicalCatalog` ; les cultures et la filiation restent à extraire. Aucun schéma ni donnée n'a été modifié.
+**Statut :** extraction physique réalisée pour les identifiants d'espèces, souches et cultures, le catalogue espèces/souches et le graphe de filiation. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage`. `CultureRecord` et `CultureRegister` restent à extraire. Aucun schéma ni donnée n'a été modifié.
 **Référence de code :** `crates/cultureops-core/src/lib.rs` sur `cultureops-next/rust-first`.
 
 
@@ -37,7 +37,7 @@ Dans le fichier Rust principal, l'analyse trouve 25 appels à `CultureRegister::
 - rejet d'une filiation entre souches différentes ;
 - consommation du registre par les journaux d'événements, observations, échantillons et expérimentations.
 
-Les quatre premiers contrôles ne doivent pas tous migrer ensemble : les contrôles de nom et d'unicité sont des invariants du catalogue Laboratoire ; la résolution d'une référence est un contrôle inter-domaines ; la filiation et les générations restent des invariants Mycologie.
+Les contrôles de nom et d'unicité du matériau sont des invariants du catalogue Laboratoire ; la résolution d'une référence est un contrôle inter-domaines ; la filiation et les générations restent des invariants Mycologie. `Lineage` est maintenant extrait physiquement et ne dépend plus du catalogue de matériaux.
 
 ## 3. Contrat cible
 
@@ -75,8 +75,9 @@ Une résolution de référence ne doit pas être cachée dans `CultureRegister::
 
 - [x] Déplacer `SpeciesId`, `StrainId`, `Species` et `Strain` dans `cultureops-mycology`.
 - [x] Déplacer `BiologicalCatalog` et ses validations dans `cultureops-mycology` avec `MycologyCatalogError` dédié.
-- [x] Conserver une façade core traduisant les erreurs vers `DomainError` pour préserver la compatibilité.
-- [ ] Déplacer `CultureId`, `CultureRecord`, `CultureRegister`, `Culture`, `Lineage` et leurs tests.
+- [x] Déplacer `CultureId`, `Culture` et `Lineage` avec des erreurs propres et des tests de filiation.
+- [x] Conserver des façades core traduisant les erreurs vers `DomainError` pour préserver les consommateurs historiques.
+- [ ] Déplacer `CultureRecord` et `CultureRegister` après introduction d'une référence matériau opaque.
 - [ ] Mettre les références de culture exposées à Laboratoire sous forme opaque et versionnée.
 - [ ] Supprimer la collection de matériaux du registre biologique et retirer les exports de compatibilité après migration des consommateurs.
 
