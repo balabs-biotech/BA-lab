@@ -342,7 +342,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn typed_resolution_accepts_all_eight_owned_reference_kinds() {
         let cases = vec![
