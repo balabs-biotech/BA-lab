@@ -47,6 +47,58 @@ biological_id!(StrainId, InvalidStrainId);
 biological_id!(CultureId, InvalidCultureId);
 
 
+
+
+/// Errors validating an opaque cross-context material reference.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MaterialReferenceError {
+    InvalidIdentifier,
+    InvalidVersion,
+}
+
+/// Stable, versioned reference to a Laboratory-owned material.
+///
+/// Mycology stores this value but does not resolve it or depend on the
+/// Laboratory material catalogue. Resolution belongs to application services.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct MaterialReference {
+    value: String,
+    contract_version: u16,
+}
+
+impl MaterialReference {
+    pub const CURRENT_VERSION: u16 = 1;
+
+    pub fn new(value: impl Into<String>) -> Result<Self, MaterialReferenceError> {
+        Self::from_versioned(value, Self::CURRENT_VERSION)
+    }
+
+    pub fn from_versioned(
+        value: impl Into<String>,
+        contract_version: u16,
+    ) -> Result<Self, MaterialReferenceError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(MaterialReferenceError::InvalidIdentifier);
+        }
+        if contract_version == 0 {
+            return Err(MaterialReferenceError::InvalidVersion);
+        }
+        Ok(Self {
+            value,
+            contract_version,
+        })
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.value
+    }
+
+    pub fn contract_version(&self) -> u16 {
+        self.contract_version
+    }
+}
+
 /// Errors raised while validating the biological species and strain catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MycologyCatalogError {
