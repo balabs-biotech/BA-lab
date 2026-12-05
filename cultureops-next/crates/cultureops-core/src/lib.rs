@@ -1322,31 +1322,15 @@ impl ProtocolExecutionRegister {
         protocols: &ProtocolRegister,
         amendments: &ProtocolStepOutcomeAmendmentRegister,
     ) -> Result<ExperimentProgress, DomainError> {
-        let experiment = experiments.experiment(experiment_id)?;
-        let protocol = protocols.version(&experiment.protocol_id, experiment.protocol_version)?;
-        let total_steps = experiment.units.len() * protocol.steps.len();
-        let mut completed = 0;
-        let mut skipped = 0;
-        let mut blocked = 0;
-        for outcome in self
-            .outcomes
-            .iter()
-            .filter(|item| &item.experiment_id == experiment_id)
-        {
-            match amendments.effective_status(outcome) {
-                ProtocolStepStatus::Completed => completed += 1,
-                ProtocolStepStatus::Skipped => skipped += 1,
-                ProtocolStepStatus::Blocked => blocked += 1,
-            }
-        }
-        let recorded = completed + skipped + blocked;
-        Ok(ExperimentProgress {
-            total_steps,
-            completed_steps: completed,
-            skipped_steps: skipped,
-            blocked_steps: blocked,
-            pending_steps: total_steps - recorded,
-        })
+        self._inner
+            .progress_for_experiment(
+                &cultureops_laboratory::ExperimentId::parse(experiment_id.as_str())
+                    .map_err(map_laboratory_experiment_error)?,
+                &experiments.inner,
+                &protocols.inner,
+                &amendments.inner,
+            )
+            .map_err(map_laboratory_experiment_error)
     }
 }
 
@@ -1367,6 +1351,22 @@ fn map_laboratory_execution_error(
     }
 }
 
+fn map_laboratory_amendment_error(
+    error: cultureops_laboratory::ProtocolAmendmentError,
+) -> DomainError {
+    use cultureops_laboratory::ProtocolAmendmentError as E;
+    match error {
+        E::InvalidReason => DomainError::InvalidAmendmentReason,
+        E::InvalidActor => DomainError::InvalidActorIdentifier,
+        E::DuplicateId => DomainError::DuplicateAmendmentId,
+        E::OriginalOutcomeNotFound => DomainError::AmendedOutcomeNotFound,
+        E::ParentNotFound => DomainError::AmendmentParentNotFound,
+        E::ChainConflict => DomainError::AmendmentChainConflict,
+        E::ChainMismatch => DomainError::AmendmentChainMismatch,
+        E::TimestampRegression => DomainError::AmendmentTimestampRegression,
+    }
+}
+
 /// An append-only correction to an original protocol step outcome.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolStepOutcomeAmendment {
@@ -1377,6 +1377,7 @@ pub struct ProtocolStepOutcomeAmendment {
     recorded_at: i64,
     actor_id: Option<String>,
     reason: String,
+    inner: cultureops_laboratory::ProtocolStepOutcomeAmendment,
 }
 
 impl ProtocolStepOutcomeAmendment {
@@ -1390,15 +1391,24 @@ impl ProtocolStepOutcomeAmendment {
         reason: impl Into<String>,
     ) -> Result<Self, DomainError> {
         let reason = reason.into();
-        if reason.trim().is_empty() {
-            return Err(DomainError::InvalidAmendmentReason);
-        }
-        if actor_id
-            .as_ref()
-            .is_some_and(|actor| actor.trim().is_empty())
-        {
-            return Err(DomainError::InvalidActorIdentifier);
-        }
+        let inner = cultureops_laboratory::ProtocolStepOutcomeAmendment::new(
+            cultureops_laboratory::ProtocolStepOutcomeAmendmentId::parse(id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            cultureops_laboratory::ProtocolStepExecutionId::parse(outcome_id.as_str())
+                .map_err(map_laboratory_execution_error)?,
+            supersedes
+                .as_ref()
+                .map(|parent| {
+                    cultureops_laboratory::ProtocolStepOutcomeAmendmentId::parse(parent.as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)
+                })
+                .transpose()?,
+            status,
+            recorded_at,
+            actor_id.clone(),
+            reason.clone(),
+        )
+        .map_err(map_laboratory_amendment_error)?;
         Ok(Self {
             id,
             outcome_id,
@@ -1407,6 +1417,7 @@ impl ProtocolStepOutcomeAmendment {
             recorded_at,
             actor_id,
             reason,
+            inner,
         })
     }
 
@@ -1437,6 +1448,7 @@ impl ProtocolStepOutcomeAmendment {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProtocolStepOutcomeAmendmentRegister {
     amendments: Vec<ProtocolStepOutcomeAmendment>,
+    inner: cultureops_laboratory::ProtocolStepOutcomeAmendmentRegister,
 }
 
 impl ProtocolStepOutcomeAmendmentRegister {
@@ -1444,55 +1456,16 @@ impl ProtocolStepOutcomeAmendmentRegister {
         amendments: Vec<ProtocolStepOutcomeAmendment>,
         outcomes: &ProtocolExecutionRegister,
     ) -> Result<Self, DomainError> {
-        let originals: HashMap<ProtocolStepExecutionId, i64> = outcomes
-            .outcomes
+        let inner_amendments = amendments
             .iter()
-            .map(|outcome| (outcome.id.clone(), outcome.recorded_at))
+            .map(|amendment| amendment.inner.clone())
             .collect();
-        let mut ids = HashSet::with_capacity(amendments.len());
-        let mut by_id: HashMap<ProtocolStepOutcomeAmendmentId, (ProtocolStepExecutionId, i64)> =
-            HashMap::new();
-        let mut roots = HashSet::new();
-        let mut superseded = HashSet::new();
-
-        for amendment in &amendments {
-            if !ids.insert(amendment.id.clone()) {
-                return Err(DomainError::DuplicateAmendmentId);
-            }
-            let original_at = originals
-                .get(&amendment.outcome_id)
-                .ok_or(DomainError::AmendedOutcomeNotFound)?;
-            if amendment.recorded_at < *original_at {
-                return Err(DomainError::AmendmentTimestampRegression);
-            }
-            match &amendment.supersedes {
-                None => {
-                    if !roots.insert(amendment.outcome_id.clone()) {
-                        return Err(DomainError::AmendmentChainConflict);
-                    }
-                }
-                Some(parent_id) => {
-                    let (parent_outcome, parent_at) = by_id
-                        .get(parent_id)
-                        .ok_or(DomainError::AmendmentParentNotFound)?;
-                    if parent_outcome != &amendment.outcome_id {
-                        return Err(DomainError::AmendmentChainMismatch);
-                    }
-                    if amendment.recorded_at < *parent_at {
-                        return Err(DomainError::AmendmentTimestampRegression);
-                    }
-                    if !superseded.insert(parent_id.clone()) {
-                        return Err(DomainError::AmendmentChainConflict);
-                    }
-                }
-            }
-            by_id.insert(
-                amendment.id.clone(),
-                (amendment.outcome_id.clone(), amendment.recorded_at),
-            );
-        }
-
-        Ok(Self { amendments })
+        let inner = cultureops_laboratory::ProtocolStepOutcomeAmendmentRegister::new(
+            inner_amendments,
+            &outcomes._inner,
+        )
+        .map_err(map_laboratory_amendment_error)?;
+        Ok(Self { amendments, inner })
     }
 
     pub fn amendments(&self) -> &[ProtocolStepOutcomeAmendment] {
@@ -1510,23 +1483,12 @@ impl ProtocolStepOutcomeAmendmentRegister {
     }
 
     pub fn effective_status(&self, outcome: &ProtocolStepOutcome) -> ProtocolStepStatus {
-        self.amendments
-            .iter()
-            .rfind(|item| item.outcome_id == outcome.id)
-            .map(|item| item.status)
-            .unwrap_or(outcome.status)
+        self.inner.effective_status(&outcome.inner)
     }
 }
 
-/// A deterministic summary; pending steps are derived, never persisted.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct ExperimentProgress {
-    pub total_steps: usize,
-    pub completed_steps: usize,
-    pub skipped_steps: usize,
-    pub blocked_steps: usize,
-    pub pending_steps: usize,
-}
+/// Compatibility re-export; Laboratory owns the canonical progress summary.
+pub use cultureops_laboratory::ExperimentProgress;
 
 /// Current lifecycle state of an experiment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
