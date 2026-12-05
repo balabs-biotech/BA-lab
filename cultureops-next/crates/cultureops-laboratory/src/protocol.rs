@@ -70,8 +70,8 @@ impl ProtocolDefinition {
             return Err(LaboratoryProtocolError::RequiresStep);
         }
         for (index, step) in steps.iter().enumerate() {
-            let expected = u32::try_from(index + 1)
-                .map_err(|_| LaboratoryProtocolError::InvalidStepOrder)?;
+            let expected =
+                u32::try_from(index + 1).map_err(|_| LaboratoryProtocolError::InvalidStepOrder)?;
             if step.number() != expected {
                 return Err(LaboratoryProtocolError::InvalidStepOrder);
             }
@@ -82,13 +82,26 @@ impl ProtocolDefinition {
                 return Err(LaboratoryProtocolError::InvalidStepInstruction);
             }
         }
-        Ok(Self { id, version, title, steps })
+        Ok(Self {
+            id,
+            version,
+            title,
+            steps,
+        })
     }
 
-    pub fn id(&self) -> &ProtocolId { &self.id }
-    pub fn version(&self) -> u32 { self.version }
-    pub fn title(&self) -> &str { &self.title }
-    pub fn steps(&self) -> &[ProtocolStep] { &self.steps }
+    pub fn id(&self) -> &ProtocolId {
+        &self.id
+    }
+    pub fn version(&self) -> u32 {
+        self.version
+    }
+    pub fn title(&self) -> &str {
+        &self.title
+    }
+    pub fn steps(&self) -> &[ProtocolStep] {
+        &self.steps
+    }
 }
 
 /// Registry uniquely keyed by (protocol family, immutable revision).
@@ -102,14 +115,22 @@ impl ProtocolRegister {
     pub fn new(protocols: Vec<ProtocolDefinition>) -> Result<Self, LaboratoryProtocolError> {
         let mut positions = HashMap::with_capacity(protocols.len());
         for (index, protocol) in protocols.iter().enumerate() {
-            if positions.insert((protocol.id.clone(), protocol.version), index).is_some() {
+            if positions
+                .insert((protocol.id.clone(), protocol.version), index)
+                .is_some()
+            {
                 return Err(LaboratoryProtocolError::DuplicateVersion);
             }
         }
-        Ok(Self { protocols, positions })
+        Ok(Self {
+            protocols,
+            positions,
+        })
     }
 
-    pub fn protocols(&self) -> &[ProtocolDefinition] { &self.protocols }
+    pub fn protocols(&self) -> &[ProtocolDefinition] {
+        &self.protocols
+    }
 
     pub fn version(
         &self,
@@ -127,7 +148,9 @@ impl ProtocolRegister {
 
 #[cfg(test)]
 mod protocol_contract_tests {
-    use super::{LaboratoryProtocolError, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep};
+    use super::{
+        LaboratoryProtocolError, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep,
+    };
 
     fn valid_protocol() -> ProtocolDefinition {
         ProtocolDefinition::new(
@@ -135,12 +158,16 @@ mod protocol_contract_tests {
             1,
             "Preparation",
             vec![ProtocolStep::new(1, "Prepare", "Prepare the medium")],
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
     fn protocol_id_rejects_blank_values() {
-        assert_eq!(ProtocolId::parse("  "), Err(LaboratoryProtocolError::InvalidIdentifier));
+        assert_eq!(
+            ProtocolId::parse("  "),
+            Err(LaboratoryProtocolError::InvalidIdentifier)
+        );
     }
 
     #[test]
