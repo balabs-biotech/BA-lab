@@ -1490,6 +1490,38 @@ impl ProtocolStepOutcomeAmendmentRegister {
 /// Compatibility re-export; Laboratory owns the canonical progress summary.
 pub use cultureops_laboratory::ExperimentProgress;
 
+fn to_laboratory_experiment_status(status: ExperimentStatus) -> cultureops_laboratory::ExperimentStatus {
+    match status {
+        ExperimentStatus::Planned => cultureops_laboratory::ExperimentStatus::Planned,
+        ExperimentStatus::Running => cultureops_laboratory::ExperimentStatus::Running,
+        ExperimentStatus::Suspended => cultureops_laboratory::ExperimentStatus::Suspended,
+        ExperimentStatus::Completed => cultureops_laboratory::ExperimentStatus::Completed,
+        ExperimentStatus::Cancelled => cultureops_laboratory::ExperimentStatus::Cancelled,
+    }
+}
+
+fn from_laboratory_experiment_status(status: cultureops_laboratory::ExperimentStatus) -> ExperimentStatus {
+    match status {
+        cultureops_laboratory::ExperimentStatus::Planned => ExperimentStatus::Planned,
+        cultureops_laboratory::ExperimentStatus::Running => ExperimentStatus::Running,
+        cultureops_laboratory::ExperimentStatus::Suspended => ExperimentStatus::Suspended,
+        cultureops_laboratory::ExperimentStatus::Completed => ExperimentStatus::Completed,
+        cultureops_laboratory::ExperimentStatus::Cancelled => ExperimentStatus::Cancelled,
+    }
+}
+
+fn map_laboratory_status_error(error: cultureops_laboratory::ExperimentStatusError) -> DomainError {
+    use cultureops_laboratory::ExperimentStatusError as E;
+    match error {
+        E::InvalidIdentifier => DomainError::InvalidIdentifier,
+        E::InvalidActor => DomainError::InvalidActorIdentifier,
+        E::InitialStatusIsImplicit | E::InvalidTransition => DomainError::InvalidExperimentStatusTransition,
+        E::DuplicateEventId => DomainError::DuplicateExperimentStatusEventId,
+        E::ExperimentNotFound => DomainError::ExperimentNotFound,
+        E::TimestampRegression => DomainError::ExperimentStatusTimestampRegression,
+    }
+}
+
 /// Current lifecycle state of an experiment.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ExperimentStatus {
@@ -1508,6 +1540,7 @@ pub struct ExperimentStatusEvent {
     status: ExperimentStatus,
     occurred_at: i64,
     actor_id: Option<String>,
+    inner: cultureops_laboratory::ExperimentStatusEvent,
 }
 
 impl ExperimentStatusEvent {
@@ -1518,21 +1551,23 @@ impl ExperimentStatusEvent {
         occurred_at: i64,
         actor_id: Option<String>,
     ) -> Result<Self, DomainError> {
-        if actor_id
-            .as_ref()
-            .is_some_and(|actor| actor.trim().is_empty())
-        {
-            return Err(DomainError::InvalidActorIdentifier);
-        }
-        if status == ExperimentStatus::Planned {
-            return Err(DomainError::InvalidExperimentStatusTransition);
-        }
+        let inner = cultureops_laboratory::ExperimentStatusEvent::new(
+            cultureops_laboratory::ExperimentStatusEventId::parse(id.as_str())
+                .map_err(map_laboratory_status_error)?,
+            cultureops_laboratory::ExperimentId::parse(experiment_id.as_str())
+                .map_err(map_laboratory_experiment_error)?,
+            to_laboratory_experiment_status(status),
+            occurred_at,
+            actor_id.clone(),
+        )
+        .map_err(map_laboratory_status_error)?;
         Ok(Self {
             id,
             experiment_id,
             status,
             occurred_at,
             actor_id,
+            inner,
         })
     }
 
@@ -1557,6 +1592,7 @@ impl ExperimentStatusEvent {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ExperimentStatusRegister {
     events: Vec<ExperimentStatusEvent>,
+    inner: cultureops_laboratory::ExperimentStatusRegister,
 }
 
 impl ExperimentStatusRegister {
@@ -1564,48 +1600,13 @@ impl ExperimentStatusRegister {
         events: Vec<ExperimentStatusEvent>,
         experiments: &ExperimentRegister,
     ) -> Result<Self, DomainError> {
-        let mut ids = HashSet::with_capacity(events.len());
-        let mut states: HashMap<ExperimentId, ExperimentStatus> = HashMap::new();
-        let mut timestamps: HashMap<ExperimentId, i64> = HashMap::new();
-        for event in &events {
-            if !ids.insert(event.id.clone()) {
-                return Err(DomainError::DuplicateExperimentStatusEventId);
-            }
-            if experiments.experiment(&event.experiment_id).is_err() {
-                return Err(DomainError::ExperimentNotFound);
-            }
-            if timestamps
-                .get(&event.experiment_id)
-                .is_some_and(|last| event.occurred_at < *last)
-            {
-                return Err(DomainError::ExperimentStatusTimestampRegression);
-            }
-            let previous = states
-                .get(&event.experiment_id)
-                .copied()
-                .unwrap_or(ExperimentStatus::Planned);
-            let allowed = matches!(
-                (previous, event.status),
-                (
-                    ExperimentStatus::Planned,
-                    ExperimentStatus::Running | ExperimentStatus::Cancelled
-                ) | (
-                    ExperimentStatus::Running,
-                    ExperimentStatus::Suspended
-                        | ExperimentStatus::Completed
-                        | ExperimentStatus::Cancelled
-                ) | (
-                    ExperimentStatus::Suspended,
-                    ExperimentStatus::Running | ExperimentStatus::Cancelled
-                )
-            );
-            if !allowed {
-                return Err(DomainError::InvalidExperimentStatusTransition);
-            }
-            states.insert(event.experiment_id.clone(), event.status);
-            timestamps.insert(event.experiment_id.clone(), event.occurred_at);
-        }
-        Ok(Self { events })
+        let inner_events = events.iter().map(|event| event.inner.clone()).collect();
+        let inner = cultureops_laboratory::ExperimentStatusRegister::new(
+            inner_events,
+            &experiments.inner,
+        )
+        .map_err(map_laboratory_status_error)?;
+        Ok(Self { events, inner })
     }
 
     pub fn events(&self) -> &[ExperimentStatusEvent] {
@@ -1618,13 +1619,12 @@ impl ExperimentStatusRegister {
         experiment_id: &ExperimentId,
         experiments: &ExperimentRegister,
     ) -> Result<ExperimentStatus, DomainError> {
-        experiments.experiment(experiment_id)?;
-        Ok(self
-            .events
-            .iter()
-            .rfind(|event| &event.experiment_id == experiment_id)
-            .map(|event| event.status)
-            .unwrap_or(ExperimentStatus::Planned))
+        let inner_id = cultureops_laboratory::ExperimentId::parse(experiment_id.as_str())
+            .map_err(map_laboratory_experiment_error)?;
+        self.inner
+            .status(&inner_id, &experiments.inner)
+            .map(from_laboratory_experiment_status)
+            .map_err(map_laboratory_experiment_error)
     }
 }
 
