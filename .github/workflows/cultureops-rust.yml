@@ -27,6 +27,8 @@ jobs:
           components: rustfmt, clippy
       - name: Check formatting
         run: cargo fmt --all -- --check
+      - name: Check bounded-context dependencies
+        run: bash scripts/check-domain-boundaries.sh
       - name: Run domain tests
         run: cargo test --workspace --all-targets
       - name: Run Clippy
