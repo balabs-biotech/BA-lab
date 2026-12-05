@@ -8,8 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use cultureops_mycology::{
-    Culture, CultureId, CultureRecord, MaterialReference, MycologyIdError, Species, SpeciesId,
-    Strain, StrainId,
+    Culture, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
+    MycologyCultureRegisterError, MycologyIdError, Species, SpeciesId, Strain, StrainId,
 };
 
 mod application_context;
@@ -117,14 +117,13 @@ pub struct Material {
     pub category: MaterialCategory,
 }
 
-/// Validated catalogue plus culture instances, with stable input ordering.
+/// Compatibility façade combining the biological register with Laboratory
+/// material lookup for callers that have not yet migrated to application ports.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CultureRegister {
-    catalog: BiologicalCatalog,
+    biological: MycologyCultureRegister,
     materials: Vec<Material>,
-    cultures: Vec<CultureRecord>,
     material_positions: HashMap<String, usize>,
-    culture_positions: HashMap<CultureId, usize>,
 }
 
 impl CultureRegister {
@@ -146,23 +145,7 @@ impl CultureRegister {
             }
         }
 
-        let mut culture_positions = HashMap::with_capacity(cultures.len());
-        for (position, culture) in cultures.iter().enumerate() {
-            if culture_positions
-                .insert(culture.id.clone(), position)
-                .is_some()
-            {
-                return Err(DomainError::DuplicateCultureId);
-            }
-        }
-
         for culture in &cultures {
-            if catalog.strain(&culture.strain_id).is_err() {
-                return Err(DomainError::StrainNotFoundForCulture {
-                    culture: culture.id.clone(),
-                    strain: culture.strain_id.clone(),
-                });
-            }
             if !material_positions.contains_key(culture.material_id.as_str()) {
                 return Err(DomainError::MaterialNotFoundForCulture {
                     culture: culture.id.clone(),
@@ -170,64 +153,40 @@ impl CultureRegister {
                         .map_err(|_| DomainError::InvalidIdentifier)?,
                 });
             }
-            match culture.parent_id.as_ref() {
-                None if culture.generation != 0 => {
-                    return Err(DomainError::InvalidRootGeneration {
-                        culture: culture.id.clone(),
-                    });
-                }
-                Some(parent_id) => {
-                    let parent_position = culture_positions.get(parent_id).ok_or_else(|| {
-                        DomainError::MissingParent {
-                            child: culture.id.clone(),
-                            parent: parent_id.clone(),
-                        }
-                    })?;
-                    let parent = &cultures[*parent_position];
-                    if parent.strain_id != culture.strain_id {
-                        return Err(DomainError::ParentStrainMismatch {
-                            child: culture.id.clone(),
-                            parent: parent.id.clone(),
-                        });
-                    }
-                    let expected = parent.generation.checked_add(1).ok_or(
-                        DomainError::GenerationOverflow {
-                            parent: parent.id.clone(),
-                        },
-                    )?;
-                    if culture.generation != expected {
-                        return Err(DomainError::InvalidChildGeneration {
-                            child: culture.id.clone(),
-                            expected,
-                            actual: culture.generation,
-                        });
-                    }
-                }
-                None => {}
-            }
         }
 
-        let lineage = cultures
-            .iter()
-            .map(|culture| Culture {
-                id: culture.id.clone(),
-                parent_id: culture.parent_id.clone(),
-                generation: Some(culture.generation),
-            })
-            .collect::<Vec<_>>();
-        Lineage::try_from(lineage)?;
+        let biological = MycologyCultureRegister::new(catalog, cultures)
+            .map_err(|error| match error {
+                MycologyCultureRegisterError::DuplicateCultureId => DomainError::DuplicateCultureId,
+                MycologyCultureRegisterError::StrainNotFound => DomainError::StrainNotFound,
+                MycologyCultureRegisterError::InvalidRootGeneration => DomainError::InvalidRootGeneration {
+                    culture: CultureId::parse("unknown").expect("static non-empty culture id"),
+                },
+                MycologyCultureRegisterError::MissingParent => DomainError::MissingParent {
+                    child: CultureId::parse("unknown").expect("static non-empty culture id"),
+                    parent: CultureId::parse("unknown").expect("static non-empty culture id"),
+                },
+                MycologyCultureRegisterError::ParentStrainMismatch => DomainError::ParentStrainMismatch {
+                    child: CultureId::parse("unknown").expect("static non-empty culture id"),
+                    parent: CultureId::parse("unknown").expect("static non-empty culture id"),
+                },
+                MycologyCultureRegisterError::GenerationOverflow => DomainError::GenerationOverflow {
+                    parent: CultureId::parse("unknown").expect("static non-empty culture id"),
+                },
+                MycologyCultureRegisterError::InvalidChildGeneration => DomainError::InvalidChildGeneration {
+                    child: CultureId::parse("unknown").expect("static non-empty culture id"),
+                    expected: 0,
+                    actual: 0,
+                },
+                MycologyCultureRegisterError::SelfParent => DomainError::SelfParent,
+                MycologyCultureRegisterError::LineageCycle => DomainError::LineageCycle,
+            })?;
 
-        Ok(Self {
-            catalog,
-            materials,
-            cultures,
-            material_positions,
-            culture_positions,
-        })
+        Ok(Self { biological, materials, material_positions })
     }
 
     pub fn catalog(&self) -> &BiologicalCatalog {
-        &self.catalog
+        self.biological.catalog()
     }
 
     pub fn materials(&self) -> &[Material] {
@@ -235,7 +194,7 @@ impl CultureRegister {
     }
 
     pub fn cultures(&self) -> &[CultureRecord] {
-        &self.cultures
+        self.biological.cultures()
     }
 
     pub fn material(&self, id: &MaterialId) -> Result<&Material, DomainError> {
@@ -246,10 +205,9 @@ impl CultureRegister {
     }
 
     pub fn culture(&self, id: &CultureId) -> Result<&CultureRecord, DomainError> {
-        self.culture_positions
-            .get(id)
-            .map(|position| &self.cultures[*position])
-            .ok_or(DomainError::CultureNotFound)
+        self.biological
+            .culture(id)
+            .map_err(|_| DomainError::CultureNotFound)
     }
 }
 
