@@ -655,3 +655,115 @@ mod culture_record_tests {
         assert_eq!(record.material_id.as_str(), "MAT-OPAQUE-1");
     }
 }
+
+
+#[cfg(test)]
+mod culture_register_tests {
+    use super::*;
+
+    fn catalog() -> BiologicalCatalog {
+        BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-REG").unwrap(),
+                scientific_name: "Agaricus bisporus".to_owned(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-REG").unwrap(),
+                species_id: SpeciesId::parse("SP-REG").unwrap(),
+                designation: "BA-REG".to_owned(),
+            }],
+        )
+        .unwrap()
+    }
+
+    fn record(id: &str, parent: Option<&str>, generation: u32, material: &str) -> CultureRecord {
+        CultureRecord {
+            id: CultureId::parse(id).unwrap(),
+            strain_id: StrainId::parse("ST-REG").unwrap(),
+            material_id: MaterialReference::new(material).unwrap(),
+            parent_id: parent.map(|value| CultureId::parse(value).unwrap()),
+            generation,
+        }
+    }
+
+    #[test]
+    fn register_accepts_opaque_material_reference_without_resolving_laboratory_catalogue() {
+        let register = MycologyCultureRegister::new(
+            catalog(),
+            vec![record("CUL-REG-1", None, 0, "LAB-MATERIAL-NOT-LOADED")],
+        )
+        .unwrap();
+
+        assert_eq!(register.cultures().len(), 1);
+        assert_eq!(
+            register.culture(&CultureId::parse("CUL-REG-1").unwrap()).unwrap().material_id.as_str(),
+            "LAB-MATERIAL-NOT-LOADED"
+        );
+    }
+
+    #[test]
+    fn register_rejects_duplicate_culture_ids() {
+        let result = MycologyCultureRegister::new(
+            catalog(),
+            vec![
+                record("CUL-DUP", None, 0, "MAT-1"),
+                record("CUL-DUP", None, 0, "MAT-2"),
+            ],
+        );
+        assert_eq!(result, Err(MycologyCultureRegisterError::DuplicateCultureId));
+    }
+
+    #[test]
+    fn register_rejects_unknown_strains() {
+        let mut unknown = record("CUL-UNKNOWN", None, 0, "MAT-1");
+        unknown.strain_id = StrainId::parse("ST-MISSING").unwrap();
+        let result = MycologyCultureRegister::new(catalog(), vec![unknown]);
+        assert_eq!(
+            result,
+            Err(MycologyCultureRegisterError::StrainNotFound)
+        );
+    }
+
+    #[test]
+    fn register_rejects_nonzero_root_generation() {
+        let result = MycologyCultureRegister::new(
+            catalog(),
+            vec![record("CUL-ROOT", None, 2, "MAT-1")],
+        );
+        assert_eq!(
+            result,
+            Err(MycologyCultureRegisterError::InvalidRootGeneration)
+        );
+    }
+
+    #[test]
+    fn register_rejects_parent_generation_mismatch() {
+        let result = MycologyCultureRegister::new(
+            catalog(),
+            vec![
+                record("CUL-PARENT", None, 0, "MAT-1"),
+                record("CUL-CHILD", Some("CUL-PARENT"), 3, "MAT-2"),
+            ],
+        );
+        assert_eq!(
+            result,
+            Err(MycologyCultureRegisterError::InvalidChildGeneration)
+        );
+    }
+
+    #[test]
+    fn register_preserves_input_order() {
+        let register = MycologyCultureRegister::new(
+            catalog(),
+            vec![
+                record("CUL-B", None, 0, "MAT-B"),
+                record("CUL-A", None, 0, "MAT-A"),
+            ],
+        )
+        .unwrap();
+        assert_eq!(
+            register.cultures().iter().map(|item| item.id.as_str()).collect::<Vec<_>>(),
+            vec!["CUL-B", "CUL-A"]
+        );
+    }
+}
