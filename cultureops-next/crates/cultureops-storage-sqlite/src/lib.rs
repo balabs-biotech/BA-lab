@@ -9,8 +9,8 @@ use cultureops_core::{
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
     MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
-    SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
-    SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
+    SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind,
+    SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -1725,7 +1725,10 @@ fn ensure_sync_scope(
 
 #[cfg(test)]
 mod tests {
-    use super::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
+    use super::{
+        LegacySyncPayloadMetadataRow, SqliteLocalStore, SqliteStorageError, SqliteTransaction,
+        StoredSyncOutboxRow,
+    };
     use cultureops_core::{
         decide_next_sync_delivery, ApplicationContext, ApplicationTransaction, CultureId,
         LocalStorageScope, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
