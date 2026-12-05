@@ -7,6 +7,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+pub use cultureops_laboratory::ProtocolStep;
+
 pub use cultureops_mycology::{
     Culture, CultureEvent as MycologyCultureEvent, CultureEventKind, CultureId, CultureRecord,
     EventId, MaterialReference, MycologyCultureRegister, MycologyCultureRegisterError,
@@ -544,33 +546,6 @@ fn target_matches_culture(
         ObservationTarget::Sample(id) => samples
             .sample(id)
             .is_ok_and(|sample| sample.culture_id() == culture_id),
-    }
-}
-
-/// One ordered action in an immutable protocol revision.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct ProtocolStep {
-    number: u32,
-    title: String,
-    instruction: String,
-}
-
-impl ProtocolStep {
-    pub fn new(number: u32, title: impl Into<String>, instruction: impl Into<String>) -> Self {
-        Self {
-            number,
-            title: title.into(),
-            instruction: instruction.into(),
-        }
-    }
-    pub fn number(&self) -> u32 {
-        self.number
-    }
-    pub fn title(&self) -> &str {
-        &self.title
-    }
-    pub fn instruction(&self) -> &str {
-        &self.instruction
     }
 }
 
