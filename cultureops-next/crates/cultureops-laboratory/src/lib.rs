@@ -186,3 +186,133 @@ mod measurement_record_tests {
         );
     }
 }
+
+
+/// Stable laboratory-owned identity for one numeric measurement.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct MeasurementId(String);
+
+impl MeasurementId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, MeasurementRecordError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(MeasurementRecordError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Validation failures for a numeric laboratory measurement.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasurementRecordError {
+    InvalidIdentifier,
+    InvalidVariableCode,
+    InvalidUnitCode,
+    NonFiniteValue,
+    InvalidMethodCode,
+    InvalidInstrumentId,
+}
+
+/// Immutable numeric reading. Descriptive biological observations belong to Mycology.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeasurementRecord {
+    id: MeasurementId,
+    subject: MeasurementSubject,
+    variable_code: String,
+    value: f64,
+    unit_code: String,
+    measured_at: i64,
+    method_code: Option<String>,
+    instrument_id: Option<String>,
+}
+
+impl MeasurementRecord {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        id: impl Into<String>,
+        subject: MeasurementSubject,
+        variable_code: impl Into<String>,
+        value: f64,
+        unit_code: impl Into<String>,
+        measured_at: i64,
+        method_code: Option<String>,
+        instrument_id: Option<String>,
+    ) -> Result<Self, MeasurementRecordError> {
+        let id = MeasurementId::parse(id)?;
+        let variable_code = variable_code.into();
+        let unit_code = unit_code.into();
+        if variable_code.trim().is_empty() {
+            return Err(MeasurementRecordError::InvalidVariableCode);
+        }
+        if unit_code.trim().is_empty() {
+            return Err(MeasurementRecordError::InvalidUnitCode);
+        }
+        if !value.is_finite() {
+            return Err(MeasurementRecordError::NonFiniteValue);
+        }
+        if method_code.as_deref().is_some_and(|code| code.trim().is_empty()) {
+            return Err(MeasurementRecordError::InvalidMethodCode);
+        }
+        if instrument_id.as_deref().is_some_and(|id| id.trim().is_empty()) {
+            return Err(MeasurementRecordError::InvalidInstrumentId);
+        }
+        Ok(Self {
+            id,
+            subject,
+            variable_code,
+            value,
+            unit_code,
+            measured_at,
+            method_code,
+            instrument_id,
+        })
+    }
+
+    pub fn id(&self) -> &str { self.id.as_str() }
+    pub fn subject(&self) -> &MeasurementSubject { &self.subject }
+    pub fn variable_code(&self) -> &str { &self.variable_code }
+    pub fn value(&self) -> f64 { self.value }
+    pub fn unit_code(&self) -> &str { &self.unit_code }
+    pub fn measured_at(&self) -> i64 { self.measured_at }
+    pub fn method_code(&self) -> Option<&str> { self.method_code.as_deref() }
+    pub fn instrument_id(&self) -> Option<&str> { self.instrument_id.as_deref() }
+}
+
+/// Register validates laboratory-owned identity and returns stable chronological views.
+/// It deliberately does not resolve the existence of biological subjects.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MeasurementRegister {
+    measurements: Vec<MeasurementRecord>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasurementRegisterError {
+    DuplicateMeasurementId,
+}
+
+impl MeasurementRegister {
+    pub fn new(measurements: Vec<MeasurementRecord>) -> Result<Self, MeasurementRegisterError> {
+        let mut ids = std::collections::HashSet::with_capacity(measurements.len());
+        for measurement in &measurements {
+            if !ids.insert(measurement.id.clone()) {
+                return Err(MeasurementRegisterError::DuplicateMeasurementId);
+            }
+        }
+        Ok(Self { measurements })
+    }
+
+    pub fn measurements(&self) -> &[MeasurementRecord] { &self.measurements }
+
+    /// Equal timestamps retain the original insertion order.
+    pub fn for_subject(&self, subject: &MeasurementSubject) -> Vec<&MeasurementRecord> {
+        let mut result = self.measurements.iter()
+            .filter(|measurement| &measurement.subject == subject)
+            .collect::<Vec<_>>();
+        result.sort_by_key(|measurement| measurement.measured_at);
+        result
+    }
+}
