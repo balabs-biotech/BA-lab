@@ -3,6 +3,7 @@
 //! This crate intentionally contains no laboratory catalogue, stock, storage,
 //! application, network, or Green Tech dependencies.
 
+use std::collections::HashMap;
 use std::fmt;
 
 /// Errors raised while parsing biological identity identifiers.
@@ -42,6 +43,98 @@ macro_rules! biological_id {
 
 biological_id!(SpeciesId, InvalidSpeciesId);
 biological_id!(StrainId, InvalidStrainId);
+
+
+/// Errors raised while validating the biological species and strain catalogue.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyCatalogError {
+    InvalidScientificName,
+    InvalidStrainDesignation,
+    DuplicateSpeciesId,
+    DuplicateStrainId,
+    SpeciesNotFound { strain: StrainId, species: SpeciesId },
+    SpeciesNotFoundForLookup,
+    StrainNotFound,
+}
+
+impl fmt::Display for MycologyCatalogError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidScientificName => formatter.write_str("scientific name must not be blank"),
+            Self::InvalidStrainDesignation => formatter.write_str("strain designation must not be blank"),
+            Self::DuplicateSpeciesId => formatter.write_str("species identifiers must be unique"),
+            Self::DuplicateStrainId => formatter.write_str("strain identifiers must be unique"),
+            Self::SpeciesNotFound { strain, species } => {
+                write!(formatter, "species {species} referenced by strain {strain} does not exist")
+            }
+            Self::SpeciesNotFoundForLookup => formatter.write_str("species was not found in this catalog"),
+            Self::StrainNotFound => formatter.write_str("strain was not found in this catalog"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyCatalogError {}
+
+/// Validated biological catalogue; input order is preserved for stable output.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct BiologicalCatalog {
+    species: Vec<Species>,
+    strains: Vec<Strain>,
+    species_positions: HashMap<SpeciesId, usize>,
+    strain_positions: HashMap<StrainId, usize>,
+}
+
+impl BiologicalCatalog {
+    pub fn new(
+        species: Vec<Species>,
+        strains: Vec<Strain>,
+    ) -> Result<Self, MycologyCatalogError> {
+        let mut species_positions = HashMap::with_capacity(species.len());
+        for (position, item) in species.iter().enumerate() {
+            if item.scientific_name.trim().is_empty() {
+                return Err(MycologyCatalogError::InvalidScientificName);
+            }
+            if species_positions.insert(item.id.clone(), position).is_some() {
+                return Err(MycologyCatalogError::DuplicateSpeciesId);
+            }
+        }
+
+        let mut strain_positions = HashMap::with_capacity(strains.len());
+        for (position, item) in strains.iter().enumerate() {
+            if item.designation.trim().is_empty() {
+                return Err(MycologyCatalogError::InvalidStrainDesignation);
+            }
+            if !species_positions.contains_key(&item.species_id) {
+                return Err(MycologyCatalogError::SpeciesNotFound {
+                    strain: item.id.clone(),
+                    species: item.species_id.clone(),
+                });
+            }
+            if strain_positions.insert(item.id.clone(), position).is_some() {
+                return Err(MycologyCatalogError::DuplicateStrainId);
+            }
+        }
+
+        Ok(Self { species, strains, species_positions, strain_positions })
+    }
+
+    pub fn species(&self) -> &[Species] { &self.species }
+    pub fn strains(&self) -> &[Strain] { &self.strains }
+
+    pub fn species_by_id(&self, id: &SpeciesId) -> Result<&Species, MycologyCatalogError> {
+        self.species_positions
+            .get(id)
+            .map(|position| &self.species[*position])
+            .ok_or(MycologyCatalogError::SpeciesNotFoundForLookup)
+    }
+
+    pub fn strain(&self, id: &StrainId) -> Result<&Strain, MycologyCatalogError> {
+        self.strain_positions
+            .get(id)
+            .map(|position| &self.strains[*position])
+            .ok_or(MycologyCatalogError::StrainNotFound)
+    }
+}
 
 /// A recognized biological species.
 #[derive(Clone, Debug, Eq, PartialEq)]
