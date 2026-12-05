@@ -254,4 +254,82 @@ mod tests {
             Err(ReferenceResolutionError::ContractMismatch)
         );
     }
+    #[test]
+    fn application_guard_resolves_all_references_before_returning_them() {
+        let culture = BiologicalReference::culture("culture:1").unwrap();
+        let sample = BiologicalReference::sample("sample:2").unwrap();
+        let resolver = SetResolver {
+            found: vec![culture.clone(), sample.clone()],
+            failure: None,
+        };
+
+        let resolved = require_resolved_references(&resolver, &[culture.clone(), sample.clone()])
+            .unwrap();
+
+        assert_eq!(resolved, vec![culture, sample]);
+    }
+
+    #[test]
+    fn application_guard_stops_on_the_first_unresolved_reference() {
+        let found = BiologicalReference::culture("culture:1").unwrap();
+        let missing = BiologicalReference::sample("sample:missing").unwrap();
+        let resolver = SetResolver {
+            found: vec![found.clone()],
+            failure: None,
+        };
+
+        assert_eq!(
+            require_resolved_references(&resolver, &[found, missing]),
+            Err(ReferenceResolutionError::NotFound)
+        );
+    }
+
+    #[test]
+    fn application_guard_propagates_authorization_failures_in_batch_resolution() {
+        let reference = BiologicalReference::culture("culture:1").unwrap();
+        let resolver = SetResolver {
+            found: vec![reference.clone()],
+            failure: Some(ReferenceResolutionError::Unauthorized),
+        };
+
+        assert_eq!(
+            require_resolved_references(&resolver, &[reference]),
+            Err(ReferenceResolutionError::Unauthorized)
+        );
+    }
+
+    #[test]
+    fn application_guard_accepts_an_empty_reference_batch() {
+        let resolver = SetResolver {
+            found: Vec::new(),
+            failure: None,
+        };
+
+        assert_eq!(require_resolved_references(&resolver, &[]), Ok(Vec::new()));
+    }
+
+    struct SetResolver {
+        found: Vec<BiologicalReference>,
+        failure: Option<ReferenceResolutionError>,
+    }
+
+    impl BiologicalReferenceResolver for SetResolver {
+        fn resolve(
+            &self,
+            reference: &BiologicalReference,
+        ) -> Result<ReferenceResolution, ReferenceResolutionError> {
+            if let Some(error) = self.failure {
+                return Err(error);
+            }
+            Ok(ReferenceResolution::new(
+                reference.clone(),
+                if self.found.contains(reference) {
+                    ReferenceResolutionStatus::Found
+                } else {
+                    ReferenceResolutionStatus::NotFound
+                },
+            ))
+        }
+    }
+
 }
