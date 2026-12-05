@@ -277,8 +277,8 @@ mod tests {
             failure: None,
         };
 
-        let resolved = require_resolved_references(&resolver, &[culture.clone(), sample.clone()])
-            .unwrap();
+        let resolved =
+            require_resolved_references(&resolver, &[culture.clone(), sample.clone()]).unwrap();
 
         assert_eq!(resolved, vec![culture, sample]);
     }
@@ -345,5 +345,4 @@ mod tests {
             ))
         }
     }
-
 }
