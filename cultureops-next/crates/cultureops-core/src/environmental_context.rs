@@ -16,7 +16,7 @@ mod tests {
             1_800_000_000,
             1_800_086_400,
             1_800_100_000,
-            Some(11_000.0),
+            Some(55_000.0),
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Accepted,
             "https://power.larc.nasa.gov/api/temporal/daily",
@@ -135,7 +135,10 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(record.provider(), EnvironmentalProvider::CopernicusSentinel2);
+        assert_eq!(
+            record.provider(),
+            EnvironmentalProvider::CopernicusSentinel2
+        );
         assert_eq!(
             record.kind(),
             EnvironmentalObservationKind::SatelliteDerivedAggregate
