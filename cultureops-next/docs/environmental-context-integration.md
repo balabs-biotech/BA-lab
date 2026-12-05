@@ -38,7 +38,7 @@ External observations must never be inserted as if they were manual measurements
 
 ### Rust domain and application boundaries
 
-Add a distinct environmental-context domain slice to `cultureops-core`:
+Maintain the environmental-context domain in the standalone `cultureops-green-tech` crate (extracted from the transitional `cultureops-core`):
 
 - typed location reference (do not overload `CultureId` or `SampleId`);
 - provider and dataset identity;
