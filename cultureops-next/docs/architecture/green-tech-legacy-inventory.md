@@ -59,6 +59,14 @@ Les recherches textuelles dans le dépôt sur les termes `OSINT`, `veille`, `int
 
 Cela ne suffit pas à conclure que l'ancienne application ne possède aucune fonctionnalité OSINT : elle peut être implémentée sous un autre vocabulaire ou dans un service externe. Avant de déclarer cette partie migrée, il faut continuer l'inventaire des écrans, appels réseau, fonctions Edge, tâches planifiées et sources externes de l'ancienne application. Ne pas remplacer cet audit par une liste théorique de fournisseurs.
 
+### Vérifications complémentaires réalisées
+
+Les modules `batch-tracker/environmental-data.js`, `batch-tracker/tracker.js`, `batch-tracker/workspace-interactions.js` et `batch-tracker/workspace.html` ont été inspectés pour leurs appels réseau et leurs intégrations. Dans les modules inspectés, les appels identifiés concernent NASA POWER, Copernicus Sentinel-2, Earth Search NDVI preview, NASA GIBS/MODIS, les données du workspace et la synchronisation Notion ; aucun flux RSS, collecteur web, moteur de veille scientifique ou connecteur OSINT autonome n'y a été identifié.
+
+Les occurrences de « alert » dans les migrations récentes consultées concernent l'approbation et la publication d'alertes du passeport produit (workflow qualité/traçabilité), pas un flux de veille environnementale ou OSINT. Cette distinction évite de réutiliser par erreur une fonction d'alerte métier comme moteur de veille.
+
+**Portée de cette vérification :** elle couvre les fichiers listés et les fonctions Edge repérées dans leurs appels ; elle ne prouve pas l'absence d'un service externe, d'une intégration non référencée ou d'un module dont le vocabulaire est différent. L'audit reste ouvert jusqu'à recoupement avec les écrans restants, les tâches planifiées et les services réellement utilisés dans l'ancienne application.
+
 ## 5. Plan d'intégration dans Green Tech
 
 1. Extraire les modèles et contrats Green Tech dans un crate autonome, sans dépendance vers Mycologie ou Laboratoire.
