@@ -7,6 +7,8 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+pub use cultureops_mycology::{Species, SpeciesId, Strain, StrainId};
+
 mod application_context;
 pub use application_context::*;
 
@@ -96,9 +98,6 @@ macro_rules! string_id {
         }
     };
 }
-
-string_id!(SpeciesId);
-string_id!(StrainId);
 
 string_id!(MaterialId);
 string_id!(MaterialLotId);
@@ -1664,21 +1663,6 @@ impl ExperimentStatusRegister {
             .map(|event| event.status)
             .unwrap_or(ExperimentStatus::Planned))
     }
-}
-
-/// Taxonomic identity used by the biological material catalogue.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Species {
-    pub id: SpeciesId,
-    pub scientific_name: String,
-}
-
-/// A strain is always attached to one known species.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Strain {
-    pub id: StrainId,
-    pub species_id: SpeciesId,
-    pub designation: String,
 }
 
 /// Validated in-memory catalogue; insertion order is preserved for stable UI/API output.
