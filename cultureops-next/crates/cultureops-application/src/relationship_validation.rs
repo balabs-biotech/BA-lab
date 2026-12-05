@@ -561,4 +561,48 @@ mod tests {
             Err(CrossDomainLinkValidationError::TargetNotFound)
         );
     }
+
+    #[test]
+    fn experiment_unit_evidence_rejects_same_culture_but_different_biological_target() {
+        let unit = reference(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "unit-sample",
+        );
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "experiment-sample",
+        );
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "observation-on-parent-culture",
+        );
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::ExperimentUnitEvidence,
+            unit.clone(),
+            observation.clone(),
+            Some(experiment.clone()),
+        )
+        .unwrap();
+        let resolver = resolver(vec![
+            (
+                unit,
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: versioned("experiment-sample"),
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (experiment, ResolvedApplicationReference::LaboratoryExperiment),
+            (
+                observation,
+                ResolvedApplicationReference::BiologicalObservation {
+                    culture: versioned("culture-1"),
+                },
+            ),
+        ]);
+
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Err(CrossDomainLinkValidationError::RelationshipMismatch)
+        );
+    }
 }
