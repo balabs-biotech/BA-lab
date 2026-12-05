@@ -2480,6 +2480,70 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_reopens_measurement_v1_canonical_bytes_without_reencoding_them() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("measurement-v1-user", "measurement-v1-org");
+        let measurement = MeasurementRecord::new(
+            MeasurementId::parse("measurement-v1-1").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("culture-v1-1").unwrap()),
+            "temperature",
+            24.5,
+            "Cel",
+            1_735_689_600,
+            Some("probe".to_owned()),
+            Some("sensor-1".to_owned()),
+        )
+        .unwrap();
+        let canonical_bytes =
+            cultureops_core::canonical_measurement_v1(&measurement).unwrap();
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
+            cultureops_core::MEASUREMENT_PAYLOAD_KIND_V1,
+            cultureops_core::MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1 as u16,
+            "sha256",
+            cultureops_core::MEASUREMENT_CANONICALIZATION_V1,
+            &canonical_bytes,
+        )
+        .unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("measurement-v1-operation").unwrap(),
+            partition.clone(),
+            "measurement-v1-1".to_owned(),
+            metadata,
+        );
+
+        let mut write = store.begin_local(&partition).unwrap();
+        assert_eq!(
+            store.enqueue(&mut write, &partition, operation).unwrap(),
+            SyncEnqueueOutcome::Queued
+        );
+        write.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let pending = reopened.pending(&mut read, &partition, 10).unwrap();
+        assert_eq!(pending.len(), 1);
+        let restored = pending[0].payload_metadata().unwrap();
+        assert_eq!(restored.payload_kind(), "measurement");
+        assert_eq!(restored.schema_version(), 1);
+        assert_eq!(restored.canonicalization(), "bal-measurement-bin-v1");
+        assert_eq!(
+            restored.canonical_payload_bytes(),
+            Some(canonical_bytes.as_slice())
+        );
+        assert_eq!(
+            restored.digest(),
+            &SyncPayloadDigest::sha256(&canonical_bytes)
+        );
+        assert!(restored.canonical_bytes_verified());
+        read.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn sqlite_rejects_canonical_bytes_that_no_longer_match_the_pinned_digest() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
