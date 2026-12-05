@@ -367,6 +367,23 @@ mod experiment_contract_tests {
     }
 
     #[test]
+    fn register_lookup_reports_a_missing_experiment() {
+        let register = ExperimentRegister::new(
+            vec![experiment(vec![unit(
+                "unit-1",
+                MeasurementSubject::culture("opaque:culture").unwrap(),
+                1,
+            )])],
+            &protocols(),
+        )
+        .unwrap();
+        assert_eq!(
+            register.experiment(&ExperimentId::parse("missing").unwrap()),
+            Err(ExperimentError::ExperimentNotFound)
+        );
+    }
+
+    #[test]
     fn register_keeps_biological_subjects_opaque_without_resolving_them() {
         let subject = MeasurementSubject::sample("external:sample/unknown-to-lab").unwrap();
         let register = ExperimentRegister::new(
