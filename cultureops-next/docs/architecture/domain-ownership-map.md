@@ -121,3 +121,6 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 
 **Extraction complémentaire — observations qualitatives :** `cultureops-mycology` possède maintenant les identifiants, cibles, catégories, enregistrements et validations des observations biologiques descriptives. `cultureops-core` ne conserve qu'une façade de compatibilité. Les mesures numériques et leurs unités restent hors de Mycologie et devront être prises en charge par Laboratoire.
+
+
+**Contrat de référence inter-domaines :** `cultureops-kernel` fournit `VersionedReference` (valeur opaque + version positive), sans résolution ni sémantique métier. Les contrats Mycology/Laboratoire/Green Tech donnent le sens à ces références dans leurs propres champs ; l'orchestration applicative en assure la résolution et l'autorisation.
