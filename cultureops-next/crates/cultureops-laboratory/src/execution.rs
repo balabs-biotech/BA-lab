@@ -85,10 +85,7 @@ impl ProtocolStepOutcome {
         {
             return Err(ProtocolExecutionError::InvalidActor);
         }
-        if note
-            .as_ref()
-            .is_some_and(|value| value.trim().is_empty())
-        {
+        if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
             return Err(ProtocolExecutionError::InvalidNote);
         }
         Ok(Self {
@@ -323,7 +320,8 @@ mod tests {
             100,
             None,
             None,
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(
             ProtocolExecutionRegister::new(vec![unknown_experiment], &experiments(), &protocols()),
             Err(ProtocolExecutionError::ExperimentNotFound)
@@ -332,8 +330,13 @@ mod tests {
             ProtocolStepExecutionId::parse("run-2").unwrap(),
             ExperimentId::parse("experiment-1").unwrap(),
             ExperimentalUnitId::parse("missing").unwrap(),
-            1, ProtocolStepStatus::Completed, 100, None, None
-        ).unwrap();
+            1,
+            ProtocolStepStatus::Completed,
+            100,
+            None,
+            None,
+        )
+        .unwrap();
         assert_eq!(
             ProtocolExecutionRegister::new(vec![unknown_unit], &experiments(), &protocols()),
             Err(ProtocolExecutionError::UnitNotFound)
