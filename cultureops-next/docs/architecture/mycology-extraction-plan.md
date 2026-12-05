@@ -1,0 +1,90 @@
+# Plan d'extraction Mycologie — découplage du registre de matériaux
+
+**Statut :** analyse préparatoire, aucune modification de comportement ni de schéma de données.
+**Référence de code :** `crates/cultureops-core/src/lib.rs` sur `cultureops-next/rust-first`.
+
+## 1. Constat vérifié
+
+Le registre biologique est encore couplé au catalogue des matériaux :
+
+- `CultureRecord.material_id` utilise `MaterialId`, déclaré dans le même module que les types de laboratoire.
+- `CultureRegister` stocke `Vec<Material>` et un index `material_positions`.
+- `CultureRegister::new(catalog, materials, cultures)` valide les noms et l'unicité des matériaux, puis refuse toute culture dont le matériau n'est pas dans la collection.
+- `CultureRegister::materials()` et `CultureRegister::material()` exposent les objets du catalogue au travers du registre biologique.
+- Les invariants de souche, parent, filiation et génération sont validés dans le même constructeur, mais ils appartiennent bien à Mycologie.
+
+Cette méthode fusionne donc deux décisions distinctes : « cette culture a une identité et une filiation biologiquement valides » et « le matériau référencé existe dans le catalogue Laboratoire ».
+
+## 2. Surface d'impact recensée
+
+Dans le fichier Rust principal, l'analyse trouve 25 appels à `CultureRegister::new` et 24 constructions littérales de `CultureRecord`. Les tests comprennent notamment :
+
+- acceptation d'une chaîne valide de générations ;
+- rejet d'identifiants de matériaux dupliqués ;
+- rejet de noms de matériaux vides ;
+- rejet d'une référence à un matériau inconnu ;
+- rejet d'une souche inconnue ;
+- contrôle des générations racines et filles ;
+- rejet d'une filiation entre souches différentes ;
+- consommation du registre par les journaux d'événements, observations, échantillons et expérimentations.
+
+Les quatre premiers contrôles ne doivent pas tous migrer ensemble : les contrôles de nom et d'unicité sont des invariants du catalogue Laboratoire ; la résolution d'une référence est un contrôle inter-domaines ; la filiation et les générations restent des invariants Mycologie.
+
+## 3. Contrat cible
+
+Mycologie doit conserver une référence opaque au matériau si le lien est nécessaire à l'historique biologique, mais ne doit plus importer ni stocker `Material` ou le registre Laboratoire.
+
+Le contrat cible doit :
+
+1. définir une référence de matériau opaque, stable et versionnée, sans exposer le modèle `Material` ;
+2. valider localement uniquement la syntaxe et la présence de cette référence, pas son existence dans le catalogue Laboratoire ;
+3. conserver les contrôles biologiques de souche, parent, génération, cycles et intégrité de filiation ;
+4. laisser l'application demander à Laboratoire la résolution de la référence, avec le scope d'organisation et l'autorisation correspondante ;
+5. préserver la distinction entre « référence inconnue », « matériau archivé » et « matériau indisponible en stock » : ces états ne sont pas équivalents ;
+6. éviter toute requête inter-domaines pendant la construction pure du registre biologique.
+
+Une résolution de référence ne doit pas être cachée dans `CultureRegister::new` : elle appartient au cas d'utilisation applicatif ou à un service de domaine de Laboratoire appelé via un port explicite.
+
+## 4. Migration par étapes réversibles
+
+### Étape A — contrat sans rupture
+
+- Introduire le type de référence opaque et son format/version.
+- Ajouter des tests pour les valeurs vides, la stabilité de sérialisation et la conservation de la référence.
+- Définir un port de résolution côté application, avec résultat explicite (résolu, inconnu, archivé) et erreur technique distincte.
+- Ne pas encore retirer `MaterialId`, `Material` ou l'ancien constructeur.
+
+### Étape B — bascule des appels
+
+- Ajouter un constructeur Mycologie qui valide catalogue biologique, identifiants de cultures et filiation sans recevoir de `Vec<Material>`.
+- Migrer d'abord les helpers et tests purement biologiques.
+- Déplacer les tests de nom/identifiant du matériau dans les tests du catalogue Laboratoire.
+- Ajouter des tests applicatifs pour le succès, la référence inconnue, l'archivage et l'erreur du port.
+- Garder temporairement l'ancien constructeur comme façade de compatibilité, avec dépréciation explicite.
+
+### Étape C — extraction physique
+
+- Déplacer les types biologiques, leurs erreurs et leurs tests dans `cultureops-mycology`.
+- Remplacer les erreurs mixtes `DomainError` par des erreurs Mycologie propres ; les erreurs de résolution de matériau restent hors du domaine biologique.
+- Mettre les références de culture exposées à Laboratoire sous forme opaque et versionnée.
+- Supprimer la collection de matériaux du registre biologique et retirer les exports de compatibilité après migration des consommateurs.
+
+### Étape D — garde-fous
+
+- Ajouter des contrôles CI interdisant à Mycologie d'importer Laboratoire, `cultureops-core`, les adaptateurs ou les SDK.
+- Vérifier que Mycologie n'a aucune dépendance directe à Green Tech.
+- Exécuter tests ciblés, workspace, rustfmt et Clippy sur la tête de branche.
+- Aucun changement de table, migration Supabase, RLS ou donnée ne fait partie de cette extraction sans approbation distincte.
+
+## 5. Critères d'acceptation
+
+- Le registre Mycologie peut être construit sans charger le catalogue des matériaux.
+- Une référence opaque est conservée exactement et peut être résolue hors du domaine.
+- L'invalidité de souche, de parent, de génération et de filiation continue d'être rejetée.
+- Laboratoire reste seul propriétaire des noms, catégories, lots et disponibilités des matériaux.
+- Une indisponibilité de Laboratoire ne corrompt ni n'invalide rétroactivement l'identité biologique d'une culture déjà enregistrée.
+- Le graphe de dépendances CI prouve l'absence de dépendance Mycologie → Laboratoire/Green Tech/Infrastructure.
+
+## 6. Hors périmètre
+
+Cette étape ne migre pas les observations, mesures, échantillons ou protocoles. Leur propriété doit être décidée séparément selon leur sens métier : preuve biologique, mesure de laboratoire ou exécution physique. Elle ne connecte pas non plus les fournisseurs Green Tech et ne modifie aucune table existante.
