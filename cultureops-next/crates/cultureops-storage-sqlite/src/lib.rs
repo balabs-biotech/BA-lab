@@ -5242,4 +5242,59 @@ mod tests {
         drop(reopened);
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn sqlite_outbox_accepts_and_reconstructs_typed_measurement_operations() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("measurement-user", "measurement-org");
+        let measurement = MeasurementRecord::new(
+            MeasurementId::parse("measurement-typed-1").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("culture-typed-1").unwrap()),
+            "temperature",
+            24.5,
+            "celsius",
+            1_800_000_000,
+            Some("probe".to_owned()),
+            Some("sensor-typed-1".to_owned()),
+        )
+        .unwrap();
+        let operation = cultureops_core::measurement_sync_operation_v1(
+            SyncOperationId::parse("operation-typed-measurement-1").unwrap(),
+            partition.clone(),
+            measurement.clone(),
+        )
+        .unwrap();
+
+        let mut write = store.begin_local(&partition).unwrap();
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord>>::enqueue(
+            &store,
+            &mut write,
+            &partition,
+            operation,
+        )
+        .unwrap();
+        write.commit().unwrap();
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let pending = <SqliteLocalStore as OfflineSyncQueuePort<
+            SqliteTransaction,
+            MeasurementRecord,
+        >>::pending(&reopened, &mut read, &partition, 10)
+        .unwrap();
+
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].payload(), &measurement);
+        assert_eq!(
+            pending[0].payload_metadata().unwrap().canonicalization(),
+            cultureops_core::MEASUREMENT_CANONICALIZATION_V1
+        );
+        assert!(pending[0]
+            .payload_metadata()
+            .unwrap()
+            .canonical_bytes_verified());
+        let _ = std::fs::remove_file(path);
+    }
+
 }
