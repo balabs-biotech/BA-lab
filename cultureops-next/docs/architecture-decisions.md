@@ -222,4 +222,4 @@ La structure actuelle du crate `cultureops-core` est une étape de transition, p
 **Conséquence immédiate :** les nouveaux développements environnementaux et OSINT sont conçus dans Green Tech. Ils ne sont pas ajoutés aux types de mycologie ou de laboratoire. Les fonctionnalités historiques sont réutilisées derrière des adaptateurs Green Tech, sans réécriture prématurée des services existants.
 
 
-**Cartographie des propriétaires :** voir [`domain-ownership-map.md`](domain-ownership-map.md) pour l'inventaire des types actuellement présents dans `cultureops-core`, leur propriétaire cible, les relations autorisées et les garde-fous d'extraction.
+**Cartographie des propriétaires :** voir [`domain-ownership-map.md` ](architecture/domain-ownership-map.md) pour l'inventaire des types actuellement présents dans `cultureops-core`, leur propriétaire cible, les relations autorisées et les garde-fous d'extraction.
