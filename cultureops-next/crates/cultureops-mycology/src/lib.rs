@@ -61,13 +61,17 @@ impl fmt::Display for MycologyCatalogError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidScientificName => formatter.write_str("scientific name must not be blank"),
-            Self::InvalidStrainDesignation => formatter.write_str("strain designation must not be blank"),
+            Self::InvalidStrainDesignation => {
+                formatter.write_str("strain designation must not be blank")
+            },
             Self::DuplicateSpeciesId => formatter.write_str("species identifiers must be unique"),
             Self::DuplicateStrainId => formatter.write_str("strain identifiers must be unique"),
             Self::SpeciesNotFound { strain, species } => {
                 write!(formatter, "species {species} referenced by strain {strain} does not exist")
             }
-            Self::SpeciesNotFoundForLookup => formatter.write_str("species was not found in this catalog"),
+            Self::SpeciesNotFoundForLookup => {
+                formatter.write_str("species was not found in this catalog")
+            },
             Self::StrainNotFound => formatter.write_str("strain was not found in this catalog"),
         }
     }
@@ -267,7 +271,11 @@ mod catalog_tests {
 
     #[test]
     fn catalog_lookup_reports_unknown_ids() {
-        let catalog = BiologicalCatalog::new(vec![species("SP-1", "Trichoderma harzianum")], vec![]).unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![species("SP-1", "Trichoderma harzianum")],
+            vec![],
+        )
+        .unwrap();
         assert_eq!(
             catalog.species_by_id(&SpeciesId::parse("SP-MISSING").unwrap()),
             Err(MycologyCatalogError::SpeciesNotFoundForLookup)
