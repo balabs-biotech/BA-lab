@@ -578,13 +578,13 @@ impl ProtocolDefinition {
         for (index, step) in steps.iter().enumerate() {
             let expected =
                 u32::try_from(index + 1).map_err(|_| DomainError::InvalidProtocolStepOrder)?;
-            if step.number != expected {
+            if step.number() != expected {
                 return Err(DomainError::InvalidProtocolStepOrder);
             }
-            if step.title.trim().is_empty() {
+            if step.title().trim().is_empty() {
                 return Err(DomainError::InvalidProtocolStepTitle);
             }
-            if step.instruction.trim().is_empty() {
+            if step.instruction().trim().is_empty() {
                 return Err(DomainError::InvalidProtocolStepInstruction);
             }
         }
@@ -1220,7 +1220,7 @@ impl ProtocolExecutionRegister {
             if !protocol
                 .steps
                 .iter()
-                .any(|step| step.number == outcome.step_number)
+                .any(|step| step.number() == outcome.step_number)
             {
                 return Err(DomainError::ExecutionStepNotFound);
             }
