@@ -220,7 +220,8 @@ mod tests {
             status,
             at,
             Some("operator".into()),
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]

@@ -1607,11 +1607,9 @@ impl ExperimentStatusRegister {
         experiments: &ExperimentRegister,
     ) -> Result<Self, DomainError> {
         let inner_events = events.iter().map(|event| event.inner.clone()).collect();
-        let inner = cultureops_laboratory::ExperimentStatusRegister::new(
-            inner_events,
-            &experiments.inner,
-        )
-        .map_err(map_laboratory_status_error)?;
+        let inner =
+            cultureops_laboratory::ExperimentStatusRegister::new(inner_events, &experiments.inner)
+                .map_err(map_laboratory_status_error)?;
         Ok(Self { events, inner })
     }
 
