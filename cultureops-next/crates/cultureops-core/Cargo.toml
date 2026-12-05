@@ -10,5 +10,6 @@ description = "Pure domain core for CultureOps Next"
 path = "src/lib.rs"
 
 [dependencies]
+cultureops-kernel = { path = "../cultureops-kernel" }
 cultureops-green-tech = { path = "../cultureops-green-tech" }
 sha2 = "0.10"
