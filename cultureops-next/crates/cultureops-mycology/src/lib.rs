@@ -981,7 +981,9 @@ pub enum MycologyEventError {
 impl fmt::Display for MycologyEventError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidActorIdentifier => formatter.write_str("actor identifier must not be blank"),
+            Self::InvalidActorIdentifier => {
+                formatter.write_str("actor identifier must not be blank")
+            }
         }
     }
 }
@@ -1107,6 +1109,12 @@ mod culture_event_tests {
             generation: 0,
         };
         MycologyCultureRegister::new(catalog, vec![culture]).unwrap()
+    }
+
+
+    #[test]
+    fn event_identifier_rejects_blank_values() {
+        assert_eq!(EventId::parse("  "), Err(MycologyIdError::InvalidEventId));
     }
 
     #[test]
