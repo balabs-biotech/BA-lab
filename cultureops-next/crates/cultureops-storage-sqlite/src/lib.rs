@@ -1718,10 +1718,7 @@ fn ensure_sync_scope(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SqliteLocalStore, SqliteStorageError, SqliteTransaction,
-        StoredSyncOutboxRow,
-    };
+    use super::{SqliteLocalStore, SqliteStorageError, SqliteTransaction, StoredSyncOutboxRow};
     use cultureops_core::{
         decide_next_sync_delivery, ApplicationContext, ApplicationTransaction, CultureId,
         LocalStorageScope, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
