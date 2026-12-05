@@ -389,3 +389,6 @@ impl MeasurementRegister {
         result
     }
 }
+
+mod protocol;
+pub use protocol::ProtocolStep;
