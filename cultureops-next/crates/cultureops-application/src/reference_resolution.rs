@@ -16,6 +16,7 @@ pub struct BiologicalReference {
     reference: VersionedReference,
 }
 
+/// Validation failures for an application-level biological reference.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum BiologicalReferenceError {
     InvalidIdentifier,
@@ -130,6 +131,7 @@ pub fn require_resolved_reference<R: BiologicalReferenceResolver>(
     if resolution.reference() != reference {
         return Err(ReferenceResolutionError::ContractMismatch);
     }
+
     match resolution.status() {
         ReferenceResolutionStatus::Found => Ok(reference.clone()),
         ReferenceResolutionStatus::NotFound => Err(ReferenceResolutionError::NotFound),
