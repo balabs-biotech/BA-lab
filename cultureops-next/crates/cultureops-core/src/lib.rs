@@ -12,6 +12,8 @@ pub use cultureops_mycology::{
     MycologyCultureRegister, MycologyCultureRegisterError, MycologyEventError,
     CultureEvent as MycologyCultureEvent, MycologyEventLog, MycologyEventLogError,
     MycologyIdError, MycologySampleRegister, MycologySampleRegisterError, SampleId,
+    MycologyObservationError, MycologyObservationRegister, MycologyObservationRegisterError,
+    ObservationId,
     SampleRecord, Species, SpeciesId, Strain, StrainId,
 };
 
@@ -91,7 +93,6 @@ string_id!(ProductionOperationId);
 string_id!(ProductionOperationEventId);
 string_id!(ProductionOutputId);
 string_id!(ProductionLossId);
-string_id!(ObservationId);
 string_id!(MeasurementId);
 string_id!(ProtocolId);
 string_id!(ExperimentId);
@@ -2685,33 +2686,13 @@ impl fmt::Display for DomainError {
     }
 }
 
-/// The biological object to which a qualitative observation is attached.
-#[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub enum ObservationTarget {
-    Culture(CultureId),
-    Sample(SampleId),
-}
+/// Biological observation types are implemented in Mycology; this façade preserves the
+/// existing application-core API while callers migrate to domain-specific ports.
+pub use cultureops_mycology::{ObservationKind, ObservationTarget};
 
-/// Controlled categories for qualitative records; free text remains the value.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum ObservationKind {
-    Morphology,
-    Color,
-    Odor,
-    ContaminationSuspected,
-    Note,
-    Other,
-}
-
-/// Immutable qualitative observation. Numeric readings belong to Measurement.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObservationRecord {
-    id: ObservationId,
-    target: ObservationTarget,
-    kind: ObservationKind,
-    value: String,
-    observed_at: i64,
-    observer_id: Option<String>,
+    biological: cultureops_mycology::ObservationRecord,
 }
 
 impl ObservationRecord {
@@ -2723,50 +2704,28 @@ impl ObservationRecord {
         observed_at: i64,
         observer_id: Option<String>,
     ) -> Result<Self, DomainError> {
-        let value = value.into();
-        if value.trim().is_empty() {
-            return Err(DomainError::InvalidObservationValue);
-        }
-        if observer_id
-            .as_ref()
-            .is_some_and(|value| value.trim().is_empty())
-        {
-            return Err(DomainError::InvalidActorIdentifier);
-        }
-        Ok(Self {
-            id,
-            target,
-            kind,
-            value,
-            observed_at,
-            observer_id,
-        })
+        let biological = cultureops_mycology::ObservationRecord::new(
+            id, target, kind, value, observed_at, observer_id,
+        ).map_err(|error| match error {
+            MycologyObservationError::InvalidObservationId => DomainError::InvalidIdentifier,
+            MycologyObservationError::InvalidValue => DomainError::InvalidObservationValue,
+            MycologyObservationError::InvalidObserverId => DomainError::InvalidActorIdentifier,
+        })?;
+        Ok(Self { biological })
     }
 
-    pub fn id(&self) -> &ObservationId {
-        &self.id
-    }
-    pub fn target(&self) -> &ObservationTarget {
-        &self.target
-    }
-    pub fn kind(&self) -> ObservationKind {
-        self.kind
-    }
-    pub fn value(&self) -> &str {
-        &self.value
-    }
-    pub fn observed_at(&self) -> i64 {
-        self.observed_at
-    }
-    pub fn observer_id(&self) -> Option<&str> {
-        self.observer_id.as_deref()
-    }
+    pub fn id(&self) -> &ObservationId { self.biological.id() }
+    pub fn target(&self) -> &ObservationTarget { self.biological.target() }
+    pub fn kind(&self) -> ObservationKind { self.biological.kind() }
+    pub fn value(&self) -> &str { self.biological.value() }
+    pub fn observed_at(&self) -> i64 { self.biological.observed_at() }
+    pub fn observer_id(&self) -> Option<&str> { self.biological.observer_id() }
 }
 
-/// Validated qualitative record collection with deterministic target timelines.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ObservationRegister {
     observations: Vec<ObservationRecord>,
+    biological: MycologyObservationRegister,
 }
 
 impl ObservationRegister {
@@ -2775,53 +2734,31 @@ impl ObservationRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        let mut ids = HashSet::with_capacity(observations.len());
-        for observation in &observations {
-            if !ids.insert(observation.id.clone()) {
-                return Err(DomainError::DuplicateObservationId);
-            }
-            match &observation.target {
-                ObservationTarget::Culture(culture_id) => {
-                    if cultures.culture(culture_id).is_err() {
-                        return Err(DomainError::ObservationCultureNotFound {
-                            observation: observation.id.clone(),
-                            culture: culture_id.clone(),
-                        });
-                    }
-                }
-                ObservationTarget::Sample(sample_id) => {
-                    if samples.sample(sample_id).is_err() {
-                        return Err(DomainError::ObservationSampleNotFound {
-                            observation: observation.id.clone(),
-                            sample: sample_id.clone(),
-                        });
-                    }
-                }
-            }
-        }
-        Ok(Self { observations })
+        let biological_records = observations.iter().map(|item| item.biological.clone()).collect();
+        let biological = MycologyObservationRegister::new(
+            biological_records, &cultures.biological, &samples.biological,
+        ).map_err(|error| match error {
+            MycologyObservationRegisterError::DuplicateObservationId => DomainError::DuplicateObservationId,
+            MycologyObservationRegisterError::CultureNotFound { observation, culture } =>
+                DomainError::ObservationCultureNotFound { observation, culture },
+            MycologyObservationRegisterError::SampleNotFound { observation, sample } =>
+                DomainError::ObservationSampleNotFound { observation, sample },
+            MycologyObservationRegisterError::ObservationNotFound => DomainError::ObservationNotFound,
+        })?;
+        Ok(Self { observations, biological })
     }
 
-    pub fn observations(&self) -> &[ObservationRecord] {
-        &self.observations
-    }
+    pub fn observations(&self) -> &[ObservationRecord] { &self.observations }
 
-    /// Returns observations chronologically; equal timestamps retain input order.
     pub fn for_target(&self, target: &ObservationTarget) -> Vec<&ObservationRecord> {
-        let mut result = self
-            .observations
-            .iter()
-            .filter(|observation| &observation.target == target)
-            .collect::<Vec<_>>();
-        result.sort_by_key(|observation| observation.observed_at);
-        result
+        self.biological.for_target(target).iter().filter_map(|item| {
+            self.observations.iter().find(|stored| stored.id() == item.id())
+        }).collect()
     }
 
     pub fn observation(&self, id: &ObservationId) -> Result<&ObservationRecord, DomainError> {
-        self.observations
-            .iter()
-            .find(|observation| &observation.id == id)
-            .ok_or(DomainError::ObservationNotFound)
+        self.biological.observation(id).map_err(|_| DomainError::ObservationNotFound)?;
+        self.observations.iter().find(|item| item.id() == id).ok_or(DomainError::ObservationNotFound)
     }
 }
 
