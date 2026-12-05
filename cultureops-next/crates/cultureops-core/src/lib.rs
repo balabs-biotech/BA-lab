@@ -22,6 +22,9 @@ pub use session_authentication::*;
 mod measurement_payload;
 pub use measurement_payload::*;
 
+mod environmental_context;
+pub use environmental_context::*;
+
 mod production;
 pub use production::*;
 
