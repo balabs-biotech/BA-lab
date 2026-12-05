@@ -99,4 +99,36 @@ mod tests {
 
         assert!(matches!(result, Err(EnvironmentalQueryError::EmptyPeriod)));
     }
+    #[test]
+    fn environmental_query_rejects_observations_at_exclusive_end() {
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            1_800_000_000,
+            1_800_086_400,
+        )
+        .unwrap();
+        let observation = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-exclusive-end").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "uv_index",
+            4.0,
+            "index",
+            1_800_086_400,
+            1_800_086_400,
+            1_800_100_000,
+            None,
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap();
+
+        assert!(matches!(
+            query.validate_results(&[observation]),
+            Err(EnvironmentalQueryError::ObservationOutsideRequestedPeriod)
+        ));
+    }
+
 }
