@@ -5268,10 +5268,7 @@ mod tests {
 
         let mut write = store.begin_local(&partition).unwrap();
         <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord>>::enqueue(
-            &store,
-            &mut write,
-            &partition,
-            operation,
+            &store, &mut write, &partition, operation,
         )
         .unwrap();
         write.commit().unwrap();
@@ -5296,5 +5293,4 @@ mod tests {
             .canonical_bytes_verified());
         let _ = std::fs::remove_file(path);
     }
-
 }
