@@ -184,7 +184,6 @@ fn target_of_evidence(
     }
 }
 
-
 /// Adapter that exposes normalized relationship validation through the general
 /// application link-validator port.
 pub struct ResolvedCrossDomainLinkValidator<R> {
