@@ -30,6 +30,8 @@ Le laboratoire peut référencer une culture ou une souche avec un identifiant o
 
 Les protocoles de culture spécialisés pourront être extraits en sous-module Mycologie si leurs invariants sont réellement biologiques. Les exécutions, opérateurs, équipements, mesures et preuves d'exécution restent sous responsabilité Laboratoire. Cette distinction devra être faite par les cas d'usage, pas uniquement par le nom « protocole ».
 
+**Couplage actuel à corriger avant l'extraction Mycologie/Laboratoire :** `CultureRegister` reçoit aujourd'hui une collection de `Material` et vérifie directement l'existence de chaque `MaterialId`, tandis que `CultureRecord` conserve ce même identifiant. Or le registre de stock et les définitions de matières relèvent de Laboratoire. L'extraction ne doit pas faire dépendre Mycologie du crate Laboratoire : remplacer cette validation interne par une référence opaque versionnée et un contrat de résolution fourni par Laboratoire/Application. Les invariants biologiques de culture restent validés localement ; la disponibilité ou l'existence d'un matériau est une vérification inter-contexte distincte.
+
 ### Green Tech — terrain et intelligence environnementale
 
 Propriétaire de :
