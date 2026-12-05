@@ -11,8 +11,8 @@ pub use cultureops_mycology::{
     Culture, CultureId, CultureRecord, CultureEventKind, EventId, MaterialReference,
     MycologyCultureRegister, MycologyCultureRegisterError, MycologyEventError,
     CultureEvent as MycologyCultureEvent, MycologyEventLog, MycologyEventLogError,
-    MycologyIdError, Species, SpeciesId, Strain,
-    StrainId,
+    MycologyIdError, MycologySampleRegister, MycologySampleRegisterError, SampleId,
+    SampleRecord, Species, SpeciesId, Strain, StrainId,
 };
 
 mod application_context;
@@ -3698,71 +3698,10 @@ mod tests {
 
 /// Stable identifier for a physical sample or subsample.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
-pub struct SampleId(String);
-
-impl SampleId {
-    pub fn parse(value: impl Into<String>) -> Result<Self, DomainError> {
-        let value = value.into();
-        if value.trim().is_empty() {
-            return Err(DomainError::InvalidIdentifier);
-        }
-        Ok(Self(value))
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
-}
-
-impl fmt::Display for SampleId {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str(&self.0)
-    }
-}
-
-/// Immutable provenance record for a sample taken from a culture.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SampleRecord {
-    id: SampleId,
-    culture_id: CultureId,
-    parent_sample_id: Option<SampleId>,
-    collected_at: i64,
-}
-
-impl SampleRecord {
-    pub fn new(
-        id: SampleId,
-        culture_id: CultureId,
-        parent_sample_id: Option<SampleId>,
-        collected_at: i64,
-    ) -> Self {
-        Self {
-            id,
-            culture_id,
-            parent_sample_id,
-            collected_at,
-        }
-    }
-
-    pub fn id(&self) -> &SampleId {
-        &self.id
-    }
-    pub fn culture_id(&self) -> &CultureId {
-        &self.culture_id
-    }
-    pub fn parent_sample_id(&self) -> Option<&SampleId> {
-        self.parent_sample_id.as_ref()
-    }
-    pub fn collected_at(&self) -> i64 {
-        self.collected_at
-    }
-}
-
-/// Validated sample register. Parent links preserve subsampling provenance.
+/// Compatibility façade preserving the original core sample API.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct SampleRegister {
-    samples: Vec<SampleRecord>,
-    positions: HashMap<SampleId, usize>,
+    biological: MycologySampleRegister,
 }
 
 impl SampleRegister {
@@ -3770,73 +3709,35 @@ impl SampleRegister {
         samples: Vec<SampleRecord>,
         cultures: &CultureRegister,
     ) -> Result<Self, DomainError> {
-        let mut positions = HashMap::with_capacity(samples.len());
-
-        for (position, sample) in samples.iter().enumerate() {
-            if positions.insert(sample.id.clone(), position).is_some() {
-                return Err(DomainError::DuplicateSampleId);
-            }
-            if cultures.culture(&sample.culture_id).is_err() {
-                return Err(DomainError::SampleCultureNotFound {
-                    sample: sample.id.clone(),
-                    culture: sample.culture_id.clone(),
-                });
-            }
-        }
-
-        for sample in &samples {
-            if let Some(parent_id) = sample.parent_sample_id.as_ref() {
-                let parent_position =
-                    positions
-                        .get(parent_id)
-                        .ok_or_else(|| DomainError::SampleParentNotFound {
-                            sample: sample.id.clone(),
-                            parent: parent_id.clone(),
-                        })?;
-                let parent = &samples[*parent_position];
-                if parent.culture_id != sample.culture_id {
-                    return Err(DomainError::SampleParentCultureMismatch {
-                        sample: sample.id.clone(),
-                        parent: parent_id.clone(),
-                    });
+        let biological = MycologySampleRegister::new(samples, &cultures.biological)
+            .map_err(|error| match error {
+                MycologySampleRegisterError::DuplicateSampleId => DomainError::DuplicateSampleId,
+                MycologySampleRegisterError::CultureNotFound { sample, culture } => {
+                    DomainError::SampleCultureNotFound { sample, culture }
                 }
-            }
-        }
-
-        for sample in &samples {
-            let mut visited = HashSet::new();
-            let mut current = sample;
-            while let Some(parent_id) = current.parent_sample_id.as_ref() {
-                if !visited.insert(current.id.clone()) || visited.contains(parent_id) {
-                    return Err(DomainError::SampleLineageCycle);
+                MycologySampleRegisterError::ParentNotFound { sample, parent } => {
+                    DomainError::SampleParentNotFound { sample, parent }
                 }
-                current = &samples[positions[parent_id]];
-            }
-        }
-
-        Ok(Self { samples, positions })
+                MycologySampleRegisterError::ParentCultureMismatch { sample, parent } => {
+                    DomainError::SampleParentCultureMismatch { sample, parent }
+                }
+                MycologySampleRegisterError::LineageCycle => DomainError::SampleLineageCycle,
+                MycologySampleRegisterError::SampleNotFound => DomainError::CultureNotFound,
+            })?;
+        Ok(Self { biological })
     }
 
     pub fn samples(&self) -> &[SampleRecord] {
-        &self.samples
+        self.biological.samples()
     }
 
-    /// Returns a culture's samples chronologically; ties retain insertion order.
     pub fn samples_for_culture(&self, culture_id: &CultureId) -> Vec<&SampleRecord> {
-        let mut result: Vec<&SampleRecord> = self
-            .samples
-            .iter()
-            .filter(|sample| &sample.culture_id == culture_id)
-            .collect();
-        result.sort_by_key(|sample| sample.collected_at);
-        result
+        self.biological.samples_for_culture(culture_id)
     }
 
     pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, DomainError> {
-        self.positions
-            .get(id)
-            .map(|position| &self.samples[*position])
-            .ok_or_else(|| DomainError::SampleNotFound(id.clone()))
+        self.biological.sample(id)
+            .map_err(|_| DomainError::SampleNotFound(id.clone()))
     }
 }
 
