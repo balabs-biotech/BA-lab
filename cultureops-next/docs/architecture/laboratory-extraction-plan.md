@@ -99,3 +99,12 @@ Une première tranche canonique est ajoutée dans `cultureops-laboratory/src/exe
 - les amendements append-only, les calculs de progression et les liens d'évidence restent dans Core pour cette tranche et ne sont pas déclarés extraits.
 
 Les tests de contrat couvrent les références d'expérience/unité, les étapes inconnues, les doublons et les champs acteur/note invalides. La validation du commit d'implémentation est encore en attente dans GitHub Actions. La prochaine étape est de faire de Core une façade de compatibilité qui délègue à ce modèle Laboratoire, puis d'extraire séparément les amendements et la progression.
+
+
+### Mise à jour — délégation des exécutions de protocole
+
+Core conserve désormais une façade de compatibilité pour `ProtocolStepOutcome` et `ProtocolExecutionRegister`, mais les validations canoniques sont déléguées au crate `cultureops-laboratory`. Les identifiants historiques Core sont convertis vers les identifiants Laboratoire ; les erreurs Laboratoire sont traduites vers les variantes `DomainError` existantes afin de préserver les appelants.
+
+Le registre Laboratoire contrôle donc les références d'expérience, d'unité et de révision/étape de protocole. Le calcul de progression reste provisoirement dans la façade Core car il dépend du registre d'amendements, qui n'a pas encore été extrait. Les liens d'évidence restent également dans Core puisqu'ils rapprochent des enregistrements Laboratoire et Mycology et doivent migrer vers Application.
+
+La suite de tests Core existante reste le garde-fou de compatibilité ; la validation CI de cette délégation est en cours.
