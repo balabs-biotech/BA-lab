@@ -1518,3 +1518,273 @@ mod sample_register_tests {
         );
     }
 }
+
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ObservationId(String);
+
+impl ObservationId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, MycologyObservationError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(MycologyObservationError::InvalidObservationId);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str { &self.0 }
+}
+
+impl std::fmt::Display for ObservationId {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub enum ObservationTarget {
+    Culture(CultureId),
+    Sample(SampleId),
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ObservationKind {
+    Morphology,
+    Color,
+    Odor,
+    ContaminationSuspected,
+    Note,
+    Other,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyObservationError {
+    InvalidObservationId,
+    InvalidValue,
+    InvalidObserverId,
+}
+
+impl std::fmt::Display for MycologyObservationError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::InvalidObservationId => formatter.write_str("observation identifier must not be blank"),
+            Self::InvalidValue => formatter.write_str("observation value must not be blank"),
+            Self::InvalidObserverId => formatter.write_str("observer identifier must not be blank"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyObservationError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ObservationRecord {
+    id: ObservationId,
+    target: ObservationTarget,
+    kind: ObservationKind,
+    value: String,
+    observed_at: i64,
+    observer_id: Option<String>,
+}
+
+impl ObservationRecord {
+    pub fn new(
+        id: ObservationId,
+        target: ObservationTarget,
+        kind: ObservationKind,
+        value: impl Into<String>,
+        observed_at: i64,
+        observer_id: Option<String>,
+    ) -> Result<Self, MycologyObservationError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(MycologyObservationError::InvalidValue);
+        }
+        if observer_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(MycologyObservationError::InvalidObserverId);
+        }
+        Ok(Self { id, target, kind, value, observed_at, observer_id })
+    }
+
+    pub fn id(&self) -> &ObservationId { &self.id }
+    pub fn target(&self) -> &ObservationTarget { &self.target }
+    pub fn kind(&self) -> ObservationKind { self.kind }
+    pub fn value(&self) -> &str { &self.value }
+    pub fn observed_at(&self) -> i64 { self.observed_at }
+    pub fn observer_id(&self) -> Option<&str> { self.observer_id.as_deref() }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyObservationRegisterError {
+    DuplicateObservationId,
+    CultureNotFound { observation: ObservationId, culture: CultureId },
+    SampleNotFound { observation: ObservationId, sample: SampleId },
+    ObservationNotFound,
+}
+
+impl std::fmt::Display for MycologyObservationRegisterError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::DuplicateObservationId => formatter.write_str("observation identifiers must be unique"),
+            Self::CultureNotFound { observation, culture } => write!(formatter, "culture {culture} referenced by observation {observation} does not exist"),
+            Self::SampleNotFound { observation, sample } => write!(formatter, "sample {sample} referenced by observation {observation} does not exist"),
+            Self::ObservationNotFound => formatter.write_str("observation was not found in this register"),
+        }
+    }
+}
+
+impl std::error::Error for MycologyObservationRegisterError {}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MycologyObservationRegister {
+    observations: Vec<ObservationRecord>,
+}
+
+impl MycologyObservationRegister {
+    pub fn new(
+        observations: Vec<ObservationRecord>,
+        cultures: &MycologyCultureRegister,
+        samples: &MycologySampleRegister,
+    ) -> Result<Self, MycologyObservationRegisterError> {
+        let mut ids = HashSet::with_capacity(observations.len());
+        for observation in &observations {
+            if !ids.insert(observation.id.clone()) {
+                return Err(MycologyObservationRegisterError::DuplicateObservationId);
+            }
+            match &observation.target {
+                ObservationTarget::Culture(culture_id) => {
+                    if cultures.culture(culture_id).is_err() {
+                        return Err(MycologyObservationRegisterError::CultureNotFound {
+                            observation: observation.id.clone(),
+                            culture: culture_id.clone(),
+                        });
+                    }
+                }
+                ObservationTarget::Sample(sample_id) => {
+                    if samples.sample(sample_id).is_err() {
+                        return Err(MycologyObservationRegisterError::SampleNotFound {
+                            observation: observation.id.clone(),
+                            sample: sample_id.clone(),
+                        });
+                    }
+                }
+            }
+        }
+        Ok(Self { observations })
+    }
+
+    pub fn observations(&self) -> &[ObservationRecord] { &self.observations }
+
+    pub fn for_target(&self, target: &ObservationTarget) -> Vec<&ObservationRecord> {
+        let mut result = self.observations.iter()
+            .filter(|observation| &observation.target == target)
+            .collect::<Vec<_>>();
+        result.sort_by_key(|observation| observation.observed_at);
+        result
+    }
+
+    pub fn observation(&self, id: &ObservationId) -> Result<&ObservationRecord, MycologyObservationRegisterError> {
+        self.observations.iter().find(|item| &item.id == id)
+            .ok_or(MycologyObservationRegisterError::ObservationNotFound)
+    }
+}
+
+#[cfg(test)]
+mod observation_register_tests {
+    use super::*;
+
+    fn cultures() -> MycologyCultureRegister {
+        let species_id = SpeciesId::parse("SP-OBS").unwrap();
+        let strain_id = StrainId::parse("ST-OBS").unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: species_id.clone(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: strain_id.clone(), species_id, designation: "PO-OBS".into() }],
+        ).unwrap();
+        MycologyCultureRegister::new(catalog, vec![CultureRecord {
+            id: CultureId::parse("CUL-OBS").unwrap(),
+            strain_id,
+            material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
+            parent_id: None,
+            generation: 0,
+        }]).unwrap()
+    }
+
+    fn observation(id: &str, target: ObservationTarget, value: &str, at: i64) -> ObservationRecord {
+        ObservationRecord::new(ObservationId::parse(id).unwrap(), target, ObservationKind::Morphology, value, at, None).unwrap()
+    }
+
+    #[test]
+    fn observation_register_accepts_culture_and_sample_targets() {
+        let cultures = cultures();
+        let samples = MycologySampleRegister::new(vec![SampleRecord::new(
+            SampleId::parse("S-OBS").unwrap(),
+            CultureId::parse("CUL-OBS").unwrap(),
+            None,
+            10,
+        )], &cultures).unwrap();
+        let register = MycologyObservationRegister::new(vec![
+            observation("O-C", ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap()), "white aerial growth", 20),
+            observation("O-S", ObservationTarget::Sample(SampleId::parse("S-OBS").unwrap()), "dense growth", 30),
+        ], &cultures, &samples).unwrap();
+        assert_eq!(register.observations().len(), 2);
+    }
+
+    #[test]
+    fn observation_register_rejects_duplicate_ids() {
+        let cultures = cultures();
+        let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap());
+        assert_eq!(
+            MycologyObservationRegister::new(vec![
+                observation("O-DUP", target.clone(), "white", 1),
+                observation("O-DUP", target, "cream", 2),
+            ], &cultures, &samples),
+            Err(MycologyObservationRegisterError::DuplicateObservationId)
+        );
+    }
+
+    #[test]
+    fn observation_rejects_blank_values_and_observer_ids() {
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap());
+        assert_eq!(
+            ObservationRecord::new(ObservationId::parse("O-1").unwrap(), target.clone(), ObservationKind::Note, " ", 1, None),
+            Err(MycologyObservationError::InvalidValue)
+        );
+        assert_eq!(
+            ObservationRecord::new(ObservationId::parse("O-1").unwrap(), target, ObservationKind::Note, "valid", 1, Some(" ".into())),
+            Err(MycologyObservationError::InvalidObserverId)
+        );
+    }
+
+    #[test]
+    fn observation_register_rejects_unknown_culture() {
+        let cultures = cultures();
+        let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
+        assert!(matches!(
+            MycologyObservationRegister::new(vec![observation("O-X", ObservationTarget::Culture(CultureId::parse("MISSING").unwrap()), "white", 1)], &cultures, &samples),
+            Err(MycologyObservationRegisterError::CultureNotFound { .. })
+        ));
+    }
+
+    #[test]
+    fn observation_register_rejects_unknown_sample() {
+        let cultures = cultures();
+        let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
+        assert!(matches!(
+            MycologyObservationRegister::new(vec![observation("O-X", ObservationTarget::Sample(SampleId::parse("MISSING").unwrap()), "white", 1)], &cultures, &samples),
+            Err(MycologyObservationRegisterError::SampleNotFound { .. })
+        ));
+    }
+
+    #[test]
+    fn observations_for_target_are_chronological_and_stable_for_ties() {
+        let cultures = cultures();
+        let samples = MycologySampleRegister::new(vec![], &cultures).unwrap();
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-OBS").unwrap());
+        let register = MycologyObservationRegister::new(vec![
+            observation("O-2", target.clone(), "second", 20),
+            observation("O-3", target.clone(), "third", 20),
+            observation("O-1", target.clone(), "first", 10),
+        ], &cultures, &samples).unwrap();
+        assert_eq!(register.for_target(&target).iter().map(|item| item.id().as_str()).collect::<Vec<_>>(), vec!["O-1", "O-2", "O-3"]);
+    }
+}
