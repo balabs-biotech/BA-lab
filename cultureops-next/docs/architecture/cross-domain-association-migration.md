@@ -110,3 +110,35 @@ This migration is complete only when:
 - the Core compatibility façade contains no duplicate cross-domain relationship policy, or is retired after consumers migrate.
 
 Until then, the Application contracts are foundations, not a completed migration.
+
+## Verified legacy API surface (2026-12-05)
+
+A source-level inspection of the current branch confirmed the following lookup surfaces. This is an API inventory, not yet an executable resolver:
+
+| Reference kind | Confirmed compatibility access |
+|---|---|
+| Mycology culture | `CultureRegister::culture(&CultureId)`; `CultureRecord::id` |
+| Mycology sample | `SampleRegister::sample(&SampleId)`; `SampleRecord::id()` and `culture_id()` |
+| Mycology biological event | `EventLog::event(&EventId)`; `CultureEvent::id()` and `culture_id()` |
+| Mycology observation | `ObservationRegister::observation(&ObservationId)`; `ObservationRecord::id()` and `target()` |
+| Laboratory measurement | `MeasurementRegister::measurements()`; `MeasurementRecord::id()` and `target()` |
+| Laboratory experiment | `ExperimentRegister::experiment(&ExperimentId)`; `ExperimentRecord::id()` and `units()` |
+| Laboratory experimental unit | `ExperimentRecord::units()`; `ExperimentalUnit::id()` and `target()` |
+| Laboratory protocol-step outcome | `ProtocolExecutionRegister::outcomes()`; `ProtocolStepOutcome::id()`, `experiment_id()` and `unit_id()` |
+
+The biological target type is re-exported by Core as `ObservationTarget`, with explicit `Culture` and `Sample` variants. Sample ownership is available from `SampleRecord::culture_id()`; no identifier-string parsing is needed to infer parentage.
+
+The current public reference contract carries a `VersionedReference` contract version. Legacy Core records do not expose a separate entity revision. The compatibility adapter must therefore validate the supported reference-contract version and must not claim that it is checking a database-record revision.
+
+### Remaining implementation checks
+
+Before the resolver can be considered complete, implementation and tests must still establish:
+
+- exact not-found mapping for all eight kinds, including source versus target error semantics at the calling boundary;
+- consistent conversion of each owner ID into the normalized opaque reference without changing its value;
+- experiment ownership for units and outcomes;
+- exact target preservation for sample versus parent-culture cases;
+- behavior for unsupported reference-contract versions;
+- parity with each of the five legacy link registers.
+
+No adapter implementation or migration completion is implied by this API inventory.
