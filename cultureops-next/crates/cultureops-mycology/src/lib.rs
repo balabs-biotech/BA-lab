@@ -63,7 +63,7 @@ impl fmt::Display for MycologyCatalogError {
             Self::InvalidScientificName => formatter.write_str("scientific name must not be blank"),
             Self::InvalidStrainDesignation => {
                 formatter.write_str("strain designation must not be blank")
-            },
+            }
             Self::DuplicateSpeciesId => formatter.write_str("species identifiers must be unique"),
             Self::DuplicateStrainId => formatter.write_str("strain identifiers must be unique"),
             Self::SpeciesNotFound { strain, species } => {
@@ -71,7 +71,7 @@ impl fmt::Display for MycologyCatalogError {
             }
             Self::SpeciesNotFoundForLookup => {
                 formatter.write_str("species was not found in this catalog")
-            },
+            }
             Self::StrainNotFound => formatter.write_str("strain was not found in this catalog"),
         }
     }
