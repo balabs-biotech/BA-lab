@@ -1674,31 +1674,53 @@ pub struct BiologicalCatalog {
 
 impl BiologicalCatalog {
     pub fn new(species: Vec<Species>, strains: Vec<Strain>) -> Result<Self, DomainError> {
-        let inner = cultureops_mycology::BiologicalCatalog::new(species, strains).map_err(|error| {
-            match error {
-                cultureops_mycology::MycologyCatalogError::InvalidScientificName => DomainError::InvalidScientificName,
-                cultureops_mycology::MycologyCatalogError::InvalidStrainDesignation => DomainError::InvalidStrainDesignation,
-                cultureops_mycology::MycologyCatalogError::DuplicateSpeciesId => DomainError::DuplicateSpeciesId,
-                cultureops_mycology::MycologyCatalogError::DuplicateStrainId => DomainError::DuplicateStrainId,
-                cultureops_mycology::MycologyCatalogError::SpeciesNotFound { strain, species } => {
-                    DomainError::SpeciesNotFound { strain, species }
+        let inner =
+            cultureops_mycology::BiologicalCatalog::new(species, strains).map_err(|error| {
+                match error {
+                    cultureops_mycology::MycologyCatalogError::InvalidScientificName => {
+                        DomainError::InvalidScientificName
+                    }
+                    cultureops_mycology::MycologyCatalogError::InvalidStrainDesignation => {
+                        DomainError::InvalidStrainDesignation
+                    }
+                    cultureops_mycology::MycologyCatalogError::DuplicateSpeciesId => {
+                        DomainError::DuplicateSpeciesId
+                    }
+                    cultureops_mycology::MycologyCatalogError::DuplicateStrainId => {
+                        DomainError::DuplicateStrainId
+                    }
+                    cultureops_mycology::MycologyCatalogError::SpeciesNotFound { strain, species } => {
+                        DomainError::SpeciesNotFound { strain, species }
+                    }
+                    cultureops_mycology::MycologyCatalogError::SpeciesNotFoundForLookup => {
+                        DomainError::SpeciesNotFoundForLookup
+                    }
+                    cultureops_mycology::MycologyCatalogError::StrainNotFound => {
+                        DomainError::StrainNotFound
+                    }
                 }
-                cultureops_mycology::MycologyCatalogError::SpeciesNotFoundForLookup => DomainError::SpeciesNotFoundForLookup,
-                cultureops_mycology::MycologyCatalogError::StrainNotFound => DomainError::StrainNotFound,
-            }
-        })?;
+            })?;
         Ok(Self { inner })
     }
 
-    pub fn species(&self) -> &[Species] { self.inner.species() }
-    pub fn strains(&self) -> &[Strain] { self.inner.strains() }
+    pub fn species(&self) -> &[Species] {
+        self.inner.species()
+    }
+
+    pub fn strains(&self) -> &[Strain] {
+        self.inner.strains()
+    }
 
     pub fn species_by_id(&self, id: &SpeciesId) -> Result<&Species, DomainError> {
-        self.inner.species_by_id(id).map_err(|_| DomainError::SpeciesNotFoundForLookup)
+        self.inner
+            .species_by_id(id)
+            .map_err(|_| DomainError::SpeciesNotFoundForLookup)
     }
 
     pub fn strain(&self, id: &StrainId) -> Result<&Strain, DomainError> {
-        self.inner.strain(id).map_err(|_| DomainError::StrainNotFound)
+        self.inner
+            .strain(id)
+            .map_err(|_| DomainError::StrainNotFound)
     }
 }
 
