@@ -1,4 +1,96 @@
-//! Stable, schema-specific encoding for synchronized measurement records.
+//! Canonical binary representation for the first synchronized measurement schema.
+//!
+//! The format is deliberately independent of serde and JSON canonicalization.
+//! All strings are UTF-8 with their exact stored bytes; no Unicode normalization,
+//! trimming, case folding or line-ending conversion is performed. Numeric
+//! readings use the exact IEEE-754 binary64 bit pattern in big-endian order,
+//! including the sign bit of zero. The domain constructor already rejects
+//! non-finite values.
+
+use crate::{MeasurementRecord, ObservationTarget};
+
+/// Stable payload-kind identifier for measurement records.
+pub const MEASUREMENT_PAYLOAD_KIND_V1: &str = "measurement";
+/// Stable schema version for the first measurement payload.
+pub const MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1: u32 = 1;
+/// Stable canonicalization identifier for the first measurement payload.
+pub const MEASUREMENT_CANONICALIZATION_V1: &str = "bal-measurement-bin-v1";
+
+/// Failure while producing the canonical measurement byte representation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasurementPayloadError {
+    FieldTooLarge,
+}
+
+/// Encodes one validated measurement using the immutable v1 binary contract.
+///
+/// Layout (all integers big-endian):
+///
+/// - magic/version: `BALM 00 01`;
+/// - measurement ID: u32 byte length + UTF-8 bytes;
+/// - target: u8 tag (0 culture, 1 sample) + length-prefixed target ID;
+/// - variable code: length-prefixed UTF-8;
+/// - value: IEEE-754 binary64 bits;
+/// - unit code: length-prefixed UTF-8;
+/// - measured-at: signed i64;
+/// - method and instrument: one-byte presence tag, then a length-prefixed
+///   UTF-8 value when present.
+///
+/// The order above is normative. Optional absence (tag 0) differs from
+/// presence (tag 1). This function does not include user/organization scope;
+/// that remains part of the outer synchronization idempotency key.
+pub fn canonical_measurement_v1(
+    measurement: &MeasurementRecord,
+) -> Result<Vec<u8>, MeasurementPayloadError> {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"BALM\0\x01");
+    append_string(&mut bytes, measurement.id().as_str())?;
+
+    match measurement.target() {
+        ObservationTarget::Culture(id) => {
+            bytes.push(0);
+            append_string(&mut bytes, id.as_str())?;
+        }
+        ObservationTarget::Sample(id) => {
+            bytes.push(1);
+            append_string(&mut bytes, id.as_str())?;
+        }
+    }
+
+    append_string(&mut bytes, measurement.variable_code())?;
+    bytes.extend_from_slice(&measurement.value().to_bits().to_be_bytes());
+    append_string(&mut bytes, measurement.unit_code())?;
+    bytes.extend_from_slice(&measurement.measured_at().to_be_bytes());
+
+    append_optional_string(&mut bytes, measurement.method_code())?;
+    append_optional_string(&mut bytes, measurement.instrument_id())?;
+
+    Ok(bytes)
+}
+
+fn append_string(bytes: &mut Vec<u8>, value: &str) -> Result<(), MeasurementPayloadError> {
+    let length =
+        u32::try_from(value.len()).map_err(|_| MeasurementPayloadError::FieldTooLarge)?;
+    bytes.extend_from_slice(&length.to_be_bytes());
+    bytes.extend_from_slice(value.as_bytes());
+    Ok(())
+}
+
+fn append_optional_string(
+    bytes: &mut Vec<u8>,
+    value: Option<&str>,
+) -> Result<(), MeasurementPayloadError> {
+    match value {
+        Some(value) => {
+            bytes.push(1);
+            append_string(bytes, value)
+        }
+        None => {
+            bytes.push(0);
+            Ok(())
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
