@@ -1,3 +1,141 @@
+//! Versioned application contracts for resolving references across bounded contexts.
+
+use cultureops_kernel::{VersionedReference, VersionedReferenceError};
+
+/// Biological entity kind named by an application-level integration contract.
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+pub enum BiologicalReferenceKind {
+    Culture,
+    Sample,
+}
+
+/// Opaque biological reference. It carries no Mycology entity or authorization.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct BiologicalReference {
+    kind: BiologicalReferenceKind,
+    reference: VersionedReference,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum BiologicalReferenceError {
+    InvalidIdentifier,
+    InvalidVersion,
+}
+
+impl From<VersionedReferenceError> for BiologicalReferenceError {
+    fn from(error: VersionedReferenceError) -> Self {
+        match error {
+            VersionedReferenceError::InvalidIdentifier => Self::InvalidIdentifier,
+            VersionedReferenceError::InvalidVersion => Self::InvalidVersion,
+        }
+    }
+}
+
+impl BiologicalReference {
+    pub fn culture(value: impl Into<String>) -> Result<Self, BiologicalReferenceError> {
+        Self::new(BiologicalReferenceKind::Culture, value)
+    }
+
+    pub fn sample(value: impl Into<String>) -> Result<Self, BiologicalReferenceError> {
+        Self::new(BiologicalReferenceKind::Sample, value)
+    }
+
+    pub fn new(
+        kind: BiologicalReferenceKind,
+        value: impl Into<String>,
+    ) -> Result<Self, BiologicalReferenceError> {
+        Ok(Self {
+            kind,
+            reference: VersionedReference::new(value)?,
+        })
+    }
+
+    pub fn from_versioned(
+        kind: BiologicalReferenceKind,
+        value: impl Into<String>,
+        version: u16,
+    ) -> Result<Self, BiologicalReferenceError> {
+        Ok(Self {
+            kind,
+            reference: VersionedReference::from_versioned(value, version)?,
+        })
+    }
+
+    pub fn kind(&self) -> BiologicalReferenceKind {
+        self.kind
+    }
+
+    pub fn reference(&self) -> &VersionedReference {
+        &self.reference
+    }
+}
+
+/// Result status returned by the adapter that owns biological reference lookup.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReferenceResolutionStatus {
+    Found,
+    NotFound,
+}
+
+/// Resolution result contains only the original contract reference and status.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ReferenceResolution {
+    reference: BiologicalReference,
+    status: ReferenceResolutionStatus,
+}
+
+impl ReferenceResolution {
+    pub fn new(
+        reference: BiologicalReference,
+        status: ReferenceResolutionStatus,
+    ) -> Self {
+        Self { reference, status }
+    }
+
+    pub fn reference(&self) -> &BiologicalReference {
+        &self.reference
+    }
+
+    pub fn status(&self) -> ReferenceResolutionStatus {
+        self.status
+    }
+}
+
+/// Failures at the application integration boundary.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReferenceResolutionError {
+    NotFound,
+    Unavailable,
+    ContractMismatch,
+    Unauthorized,
+}
+
+/// Port implemented by an application adapter/composition root.
+///
+/// Implementations may call the owning domain or an authorized repository,
+/// but this interface exposes no Mycology internals to Laboratory.
+pub trait BiologicalReferenceResolver {
+    fn resolve(
+        &self,
+        reference: &BiologicalReference,
+    ) -> Result<ReferenceResolution, ReferenceResolutionError>;
+}
+
+/// Requires a reference to resolve before a cross-domain use case proceeds.
+pub fn require_resolved_reference<R: BiologicalReferenceResolver>(
+    resolver: &R,
+    reference: &BiologicalReference,
+) -> Result<BiologicalReference, ReferenceResolutionError> {
+    let resolution = resolver.resolve(reference)?;
+    if resolution.reference() != reference {
+        return Err(ReferenceResolutionError::ContractMismatch);
+    }
+    match resolution.status() {
+        ReferenceResolutionStatus::Found => Ok(reference.clone()),
+        ReferenceResolutionStatus::NotFound => Err(ReferenceResolutionError::NotFound),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
