@@ -149,8 +149,7 @@ impl SyncCapabilityDocument {
         if supported_protocol_versions.is_empty() {
             return Err(SyncCapabilityValidationError::MissingProtocolVersions);
         }
-        if supported_protocol_versions.contains(&0)
-        {
+        if supported_protocol_versions.contains(&0) {
             return Err(SyncCapabilityValidationError::InvalidProtocolVersion);
         }
         let mut protocol_versions = HashSet::with_capacity(supported_protocol_versions.len());
