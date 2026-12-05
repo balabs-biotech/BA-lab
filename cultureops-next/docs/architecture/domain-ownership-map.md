@@ -131,3 +131,6 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent de
 
 
 **Extraction Laboratoire — étape protocoles :** le type valeur `ProtocolStep` est maintenant défini dans `cultureops-laboratory`. Core le réexporte temporairement pour préserver les imports historiques. La définition versionnée (`ProtocolDefinition`) et son registre restent encore dans Core : l'extraction du protocole n'est donc que partielle. Cette étape ne modifie ni les protocoles stockés ni les règles d'exécution.
+
+
+**Protocoles Laboratoire — extraction complète du modèle :** `ProtocolId`, `ProtocolDefinition`, `ProtocolRegister` et `ProtocolStep` sont désormais définis dans `cultureops-laboratory`. Le crate possède ses propres erreurs de validation (identifiant, version, titre, étapes, unicité et recherche de version). Core conserve une façade de compatibilité qui traduit ces erreurs vers `DomainError` pour les appels historiques. Les versions restent immuables et le registre reste indexé par le couple (identifiant, version). Les expériences de Core consomment encore la façade : leur migration vers des références de protocole indépendantes est une étape distincte.
