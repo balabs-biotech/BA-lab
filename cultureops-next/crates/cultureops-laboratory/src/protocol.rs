@@ -93,12 +93,15 @@ impl ProtocolDefinition {
     pub fn id(&self) -> &ProtocolId {
         &self.id
     }
+
     pub fn version(&self) -> u32 {
         self.version
     }
+
     pub fn title(&self) -> &str {
         &self.title
     }
+
     pub fn steps(&self) -> &[ProtocolStep] {
         &self.steps
     }
@@ -144,8 +147,6 @@ impl ProtocolRegister {
     }
 }
 
-// Tests-first contract for immutable laboratory protocol revisions.
-
 #[cfg(test)]
 mod protocol_contract_tests {
     use super::{
@@ -173,31 +174,91 @@ mod protocol_contract_tests {
     #[test]
     fn protocol_requires_positive_version_and_nonblank_title() {
         assert_eq!(
-            ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 0, "Protocol", vec![ProtocolStep::new(1, "Step", "Do")]),
+            ProtocolDefinition::new(
+                ProtocolId::parse("PR-01").unwrap(),
+                0,
+                "Protocol",
+                vec![ProtocolStep::new(1, "Step", "Do")],
+            ),
             Err(LaboratoryProtocolError::InvalidVersion)
         );
         assert_eq!(
-            ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "  ", vec![ProtocolStep::new(1, "Step", "Do")]),
+            ProtocolDefinition::new(
+                ProtocolId::parse("PR-01").unwrap(),
+                1,
+                "  ",
+                vec![ProtocolStep::new(1, "Step", "Do")],
+            ),
             Err(LaboratoryProtocolError::InvalidTitle)
         );
     }
 
     #[test]
     fn protocol_requires_ordered_nonempty_valid_steps() {
-        assert_eq!(ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "Protocol", vec![]), Err(LaboratoryProtocolError::RequiresStep));
-        assert_eq!(ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "Protocol", vec![ProtocolStep::new(2, "Step", "Do")]), Err(LaboratoryProtocolError::InvalidStepOrder));
-        assert_eq!(ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "Protocol", vec![ProtocolStep::new(1, " ", "Do")]), Err(LaboratoryProtocolError::InvalidStepTitle));
-        assert_eq!(ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "Protocol", vec![ProtocolStep::new(1, "Step", " ")]), Err(LaboratoryProtocolError::InvalidStepInstruction));
+        assert_eq!(
+            ProtocolDefinition::new(
+                ProtocolId::parse("PR-01").unwrap(),
+                1,
+                "Protocol",
+                vec![],
+            ),
+            Err(LaboratoryProtocolError::RequiresStep)
+        );
+        assert_eq!(
+            ProtocolDefinition::new(
+                ProtocolId::parse("PR-01").unwrap(),
+                1,
+                "Protocol",
+                vec![ProtocolStep::new(2, "Step", "Do")],
+            ),
+            Err(LaboratoryProtocolError::InvalidStepOrder)
+        );
+        assert_eq!(
+            ProtocolDefinition::new(
+                ProtocolId::parse("PR-01").unwrap(),
+                1,
+                "Protocol",
+                vec![ProtocolStep::new(1, " ", "Do")],
+            ),
+            Err(LaboratoryProtocolError::InvalidStepTitle)
+        );
+        assert_eq!(
+            ProtocolDefinition::new(
+                ProtocolId::parse("PR-01").unwrap(),
+                1,
+                "Protocol",
+                vec![ProtocolStep::new(1, "Step", " ")],
+            ),
+            Err(LaboratoryProtocolError::InvalidStepInstruction)
+        );
     }
 
     #[test]
     fn register_rejects_duplicate_id_and_version_and_supports_exact_lookup() {
         let first = valid_protocol();
-        let second = ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 2, "Preparation v2", vec![ProtocolStep::new(1, "Prepare", "Prepare")]).unwrap();
+        let second = ProtocolDefinition::new(
+            ProtocolId::parse("PR-01").unwrap(),
+            2,
+            "Preparation v2",
+            vec![ProtocolStep::new(1, "Prepare", "Prepare")],
+        )
+        .unwrap();
         let register = ProtocolRegister::new(vec![first.clone(), second]).unwrap();
         assert_eq!(register.protocols().len(), 2);
-        assert_eq!(register.version(&ProtocolId::parse("PR-01").unwrap(), 2).unwrap().version(), 2);
-        assert_eq!(ProtocolRegister::new(vec![first.clone(), first]), Err(LaboratoryProtocolError::DuplicateVersion));
-        assert_eq!(register.version(&ProtocolId::parse("PR-01").unwrap(), 3), Err(LaboratoryProtocolError::VersionNotFound));
+        assert_eq!(
+            register
+                .version(&ProtocolId::parse("PR-01").unwrap(), 2)
+                .unwrap()
+                .version(),
+            2
+        );
+        assert_eq!(
+            ProtocolRegister::new(vec![first.clone(), first]),
+            Err(LaboratoryProtocolError::DuplicateVersion)
+        );
+        assert_eq!(
+            register.version(&ProtocolId::parse("PR-01").unwrap(), 3),
+            Err(LaboratoryProtocolError::VersionNotFound)
+        );
     }
 }
