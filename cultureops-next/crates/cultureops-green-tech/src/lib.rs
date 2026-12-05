@@ -1,9 +1,9 @@
-mod environmental_query;
-pub use environmental_query::*;
-
 //! Domain contracts for provider-sourced environmental context.
 
 use std::fmt;
+
+mod environmental_query;
+pub use environmental_query::*;
 
 macro_rules! environmental_id {
     ($name:ident) => {
