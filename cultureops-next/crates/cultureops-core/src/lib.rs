@@ -19,6 +19,9 @@ pub use application_services::*;
 mod session_authentication;
 pub use session_authentication::*;
 
+mod measurement_payload;
+pub use measurement_payload::*;
+
 mod production;
 pub use production::*;
 
