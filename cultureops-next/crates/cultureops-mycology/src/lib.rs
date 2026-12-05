@@ -1204,3 +1204,160 @@ mod culture_event_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod sample_register_tests {
+    use super::*;
+
+    fn culture_register() -> MycologyCultureRegister {
+        let species_id = SpeciesId::parse("SP-SAMPLE").unwrap();
+        let strain_id = StrainId::parse("ST-SAMPLE").unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: species_id.clone(),
+                scientific_name: "Pleurotus ostreatus".to_owned(),
+            }],
+            vec![Strain {
+                id: strain_id.clone(),
+                species_id,
+                designation: "BA-SAMPLE".to_owned(),
+            }],
+        )
+        .unwrap();
+        let cultures = vec![
+            CultureRecord {
+                id: CultureId::parse("CUL-SAMPLE-A").unwrap(),
+                strain_id: strain_id.clone(),
+                material_id: MaterialReference::new("MAT-1").unwrap(),
+                parent_id: None,
+                generation: 0,
+            },
+            CultureRecord {
+                id: CultureId::parse("CUL-SAMPLE-B").unwrap(),
+                strain_id,
+                material_id: MaterialReference::new("MAT-1").unwrap(),
+                parent_id: Some(CultureId::parse("CUL-SAMPLE-A").unwrap()),
+                generation: 1,
+            },
+        ];
+        MycologyCultureRegister::new(catalog, cultures).unwrap()
+    }
+
+    fn sample(id: &str, culture: &str, parent: Option<&str>, at: i64) -> SampleRecord {
+        SampleRecord::new(
+            SampleId::parse(id).unwrap(),
+            CultureId::parse(culture).unwrap(),
+            parent.map(|value| SampleId::parse(value).unwrap()),
+            at,
+        )
+    }
+
+    #[test]
+    fn sample_register_accepts_subsamples_from_the_same_culture() {
+        let register = MycologySampleRegister::new(
+            vec![
+                sample("S-ROOT", "CUL-SAMPLE-A", None, 10),
+                sample("S-CHILD", "CUL-SAMPLE-A", Some("S-ROOT"), 20),
+            ],
+            &culture_register(),
+        )
+        .unwrap();
+        assert_eq!(register.samples().len(), 2);
+        assert_eq!(
+            register.sample(&SampleId::parse("S-CHILD").unwrap()).unwrap().parent_sample_id(),
+            Some(&SampleId::parse("S-ROOT").unwrap())
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_duplicate_sample_ids() {
+        assert_eq!(
+            MycologySampleRegister::new(
+                vec![
+                    sample("S-DUP", "CUL-SAMPLE-A", None, 10),
+                    sample("S-DUP", "CUL-SAMPLE-A", None, 20),
+                ],
+                &culture_register(),
+            ),
+            Err(MycologySampleRegisterError::DuplicateSampleId)
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_unknown_cultures() {
+        assert_eq!(
+            MycologySampleRegister::new(
+                vec![sample("S-UNKNOWN", "CUL-MISSING", None, 10)],
+                &culture_register(),
+            ),
+            Err(MycologySampleRegisterError::CultureNotFound {
+                sample: SampleId::parse("S-UNKNOWN").unwrap(),
+                culture: CultureId::parse("CUL-MISSING").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_missing_parent_samples() {
+        assert_eq!(
+            MycologySampleRegister::new(
+                vec![sample("S-CHILD", "CUL-SAMPLE-A", Some("S-MISSING"), 10)],
+                &culture_register(),
+            ),
+            Err(MycologySampleRegisterError::ParentNotFound {
+                sample: SampleId::parse("S-CHILD").unwrap(),
+                parent: SampleId::parse("S-MISSING").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_parent_from_another_culture() {
+        assert_eq!(
+            MycologySampleRegister::new(
+                vec![
+                    sample("S-ROOT", "CUL-SAMPLE-A", None, 10),
+                    sample("S-CHILD", "CUL-SAMPLE-B", Some("S-ROOT"), 20),
+                ],
+                &culture_register(),
+            ),
+            Err(MycologySampleRegisterError::ParentCultureMismatch {
+                sample: SampleId::parse("S-CHILD").unwrap(),
+                parent: SampleId::parse("S-ROOT").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn sample_register_rejects_parent_cycles() {
+        assert_eq!(
+            MycologySampleRegister::new(
+                vec![
+                    sample("S-A", "CUL-SAMPLE-A", Some("S-B"), 10),
+                    sample("S-B", "CUL-SAMPLE-A", Some("S-A"), 20),
+                ],
+                &culture_register(),
+            ),
+            Err(MycologySampleRegisterError::LineageCycle)
+        );
+    }
+
+    #[test]
+    fn samples_for_culture_are_chronological_and_stable_for_ties() {
+        let register = MycologySampleRegister::new(
+            vec![
+                sample("S-2", "CUL-SAMPLE-A", None, 20),
+                sample("S-3", "CUL-SAMPLE-A", None, 20),
+                sample("S-1", "CUL-SAMPLE-A", None, 10),
+            ],
+            &culture_register(),
+        )
+        .unwrap();
+        assert_eq!(
+            register.samples_for_culture(&CultureId::parse("CUL-SAMPLE-A").unwrap())
+                .iter().map(|item| item.id().as_str()).collect::<Vec<_>>(),
+            vec!["S-1", "S-2", "S-3"]
+        );
+    }
+}
