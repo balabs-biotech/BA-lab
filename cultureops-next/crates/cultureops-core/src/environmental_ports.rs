@@ -7,7 +7,11 @@ mod tests {
     #[test]
     fn environmental_query_keeps_location_and_requested_period() {
         let location = EnvironmentalLocationId::parse("field-north").unwrap();
-        let query = EnvironmentalContextQuery::new(location, 1_800_000_000, 1_800_086_400).unwrap();
+        let query = EnvironmentalContextQuery::new(
+            location,
+            1_800_000_000,
+            1_800_086_400,
+        ).unwrap();
 
         assert_eq!(query.location_id().as_str(), "field-north");
         assert_eq!(query.observed_from(), 1_800_000_000);
@@ -17,7 +21,11 @@ mod tests {
     #[test]
     fn environmental_query_rejects_reversed_periods() {
         let location = EnvironmentalLocationId::parse("field-south").unwrap();
-        let result = EnvironmentalContextQuery::new(location, 1_800_086_400, 1_800_000_000);
+        let result = EnvironmentalContextQuery::new(
+            location,
+            1_800_086_400,
+            1_800_000_000,
+        );
 
         assert!(matches!(
             result,
@@ -28,7 +36,11 @@ mod tests {
     #[test]
     fn environmental_query_rejects_empty_periods() {
         let location = EnvironmentalLocationId::parse("field-east").unwrap();
-        let result = EnvironmentalContextQuery::new(location, 1_800_000_000, 1_800_000_000);
+        let result = EnvironmentalContextQuery::new(
+            location,
+            1_800_000_000,
+            1_800_000_000,
+        );
 
         assert!(matches!(result, Err(EnvironmentalQueryError::EmptyPeriod)));
     }
