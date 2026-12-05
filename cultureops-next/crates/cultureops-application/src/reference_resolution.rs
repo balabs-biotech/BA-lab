@@ -135,6 +135,20 @@ pub fn require_resolved_reference<R: BiologicalReferenceResolver>(
     }
 }
 
+/// Resolves a complete set of cross-domain references before a use case proceeds.
+///
+/// The function returns no partial result: the first authorization, availability,
+/// contract, or existence failure aborts the batch.
+pub fn require_resolved_references<R: BiologicalReferenceResolver>(
+    resolver: &R,
+    references: &[BiologicalReference],
+) -> Result<Vec<BiologicalReference>, ReferenceResolutionError> {
+    references
+        .iter()
+        .map(|reference| require_resolved_reference(resolver, reference))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
