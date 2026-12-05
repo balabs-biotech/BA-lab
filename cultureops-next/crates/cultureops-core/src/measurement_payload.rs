@@ -244,4 +244,83 @@ mod tests {
             canonical_measurement_v1(&record).unwrap()
         );
     }
+
+    #[test]
+    fn measurement_sync_operation_v1_pins_the_canonical_bytes_and_digest() {
+        use crate::{
+            ApplicationContext, LocalStorageScope, OrganizationId, RequestId,
+            SyncOperationId, UserId,
+        };
+
+        let record = measurement(
+            "m-sync-1",
+            ObservationTarget::Culture(CultureId::parse("culture-1").unwrap()),
+            24.5,
+            Some("probe"),
+            None,
+        );
+        let expected_bytes = canonical_measurement_v1(&record).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("sync-user").unwrap(),
+            OrganizationId::parse("sync-org").unwrap(),
+            RequestId::parse("sync-request").unwrap(),
+        );
+
+        let operation = super::measurement_sync_operation_v1(
+            SyncOperationId::parse("operation-1").unwrap(),
+            LocalStorageScope::from_context(&context),
+            record.clone(),
+        )
+        .unwrap();
+
+        let metadata = operation.payload_metadata().unwrap();
+        assert_eq!(metadata.payload_kind(), super::MEASUREMENT_PAYLOAD_KIND_V1);
+        assert_eq!(
+            metadata.schema_version(),
+            super::MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1 as u16
+        );
+        assert_eq!(
+            metadata.canonicalization(),
+            super::MEASUREMENT_CANONICALIZATION_V1
+        );
+        assert_eq!(metadata.canonical_payload_bytes(), Some(expected_bytes.as_slice()));
+        assert_eq!(
+            metadata.digest().as_bytes(),
+            crate::SyncPayloadDigest::sha256(&expected_bytes).as_bytes()
+        );
+        assert_eq!(operation.payload(), &record);
+    }
+
+    #[test]
+    fn measurement_sync_operation_v1_keeps_the_caller_operation_id_and_scope() {
+        use crate::{
+            ApplicationContext, LocalStorageScope, OrganizationId, RequestId,
+            SyncOperationId, UserId,
+        };
+
+        let record = measurement(
+            "m-sync-2",
+            ObservationTarget::Culture(CultureId::parse("culture-2").unwrap()),
+            18.0,
+            None,
+            None,
+        );
+        let context = ApplicationContext::new(
+            UserId::parse("sync-user-2").unwrap(),
+            OrganizationId::parse("sync-org-2").unwrap(),
+            RequestId::parse("sync-request-2").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let operation_id = SyncOperationId::parse("stable-operation-id").unwrap();
+
+        let operation = super::measurement_sync_operation_v1(
+            operation_id.clone(),
+            scope.clone(),
+            record,
+        )
+        .unwrap();
+
+        assert_eq!(operation.id(), &operation_id);
+        assert_eq!(operation.scope(), &scope);
+    }
 }
