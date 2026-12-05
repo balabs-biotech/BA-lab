@@ -1,3 +1,6 @@
+mod environmental_query;
+pub use environmental_query::*;
+
 //! Domain contracts for provider-sourced environmental context.
 
 use std::fmt;
