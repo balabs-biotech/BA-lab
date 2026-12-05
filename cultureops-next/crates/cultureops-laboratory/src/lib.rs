@@ -392,8 +392,8 @@ impl MeasurementRegister {
 
 mod execution;
 pub use execution::{
-    ProtocolExecutionError, ProtocolStepExecutionId, ProtocolStepOutcome, ProtocolStepStatus,
-    ProtocolExecutionRegister,
+    ProtocolExecutionError, ProtocolExecutionRegister, ProtocolStepExecutionId,
+    ProtocolStepOutcome, ProtocolStepStatus,
 };
 
 mod experiment;
