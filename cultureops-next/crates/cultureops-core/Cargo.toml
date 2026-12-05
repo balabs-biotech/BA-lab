@@ -11,5 +11,6 @@ path = "src/lib.rs"
 
 [dependencies]
 cultureops-kernel = { path = "../cultureops-kernel" }
+cultureops-mycology = { path = "../cultureops-mycology" }
 cultureops-green-tech = { path = "../cultureops-green-tech" }
 sha2 = "0.10"
