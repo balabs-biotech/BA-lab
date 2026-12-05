@@ -1665,74 +1665,40 @@ impl ExperimentStatusRegister {
     }
 }
 
-/// Validated in-memory catalogue; insertion order is preserved for stable UI/API output.
+/// Compatibility façade for the biological catalogue now owned by cultureops-mycology.
+/// The legacy DomainError surface is preserved while new consumers use the Mycology crate directly.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BiologicalCatalog {
-    species: Vec<Species>,
-    strains: Vec<Strain>,
-    species_positions: HashMap<SpeciesId, usize>,
-    strain_positions: HashMap<StrainId, usize>,
+    inner: cultureops_mycology::BiologicalCatalog,
 }
 
 impl BiologicalCatalog {
     pub fn new(species: Vec<Species>, strains: Vec<Strain>) -> Result<Self, DomainError> {
-        let mut species_positions = HashMap::with_capacity(species.len());
-        for (position, item) in species.iter().enumerate() {
-            if item.scientific_name.trim().is_empty() {
-                return Err(DomainError::InvalidScientificName);
+        let inner = cultureops_mycology::BiologicalCatalog::new(species, strains).map_err(|error| {
+            match error {
+                cultureops_mycology::MycologyCatalogError::InvalidScientificName => DomainError::InvalidScientificName,
+                cultureops_mycology::MycologyCatalogError::InvalidStrainDesignation => DomainError::InvalidStrainDesignation,
+                cultureops_mycology::MycologyCatalogError::DuplicateSpeciesId => DomainError::DuplicateSpeciesId,
+                cultureops_mycology::MycologyCatalogError::DuplicateStrainId => DomainError::DuplicateStrainId,
+                cultureops_mycology::MycologyCatalogError::SpeciesNotFound { strain, species } => {
+                    DomainError::SpeciesNotFound { strain, species }
+                }
+                cultureops_mycology::MycologyCatalogError::SpeciesNotFoundForLookup => DomainError::SpeciesNotFoundForLookup,
+                cultureops_mycology::MycologyCatalogError::StrainNotFound => DomainError::StrainNotFound,
             }
-            if species_positions
-                .insert(item.id.clone(), position)
-                .is_some()
-            {
-                return Err(DomainError::DuplicateSpeciesId);
-            }
-        }
-
-        let mut strain_positions = HashMap::with_capacity(strains.len());
-        for (position, item) in strains.iter().enumerate() {
-            if item.designation.trim().is_empty() {
-                return Err(DomainError::InvalidStrainDesignation);
-            }
-            if !species_positions.contains_key(&item.species_id) {
-                return Err(DomainError::SpeciesNotFound {
-                    strain: item.id.clone(),
-                    species: item.species_id.clone(),
-                });
-            }
-            if strain_positions.insert(item.id.clone(), position).is_some() {
-                return Err(DomainError::DuplicateStrainId);
-            }
-        }
-
-        Ok(Self {
-            species,
-            strains,
-            species_positions,
-            strain_positions,
-        })
+        })?;
+        Ok(Self { inner })
     }
 
-    pub fn species(&self) -> &[Species] {
-        &self.species
-    }
-
-    pub fn strains(&self) -> &[Strain] {
-        &self.strains
-    }
+    pub fn species(&self) -> &[Species] { self.inner.species() }
+    pub fn strains(&self) -> &[Strain] { self.inner.strains() }
 
     pub fn species_by_id(&self, id: &SpeciesId) -> Result<&Species, DomainError> {
-        self.species_positions
-            .get(id)
-            .map(|position| &self.species[*position])
-            .ok_or(DomainError::SpeciesNotFoundForLookup)
+        self.inner.species_by_id(id).map_err(|_| DomainError::SpeciesNotFoundForLookup)
     }
 
     pub fn strain(&self, id: &StrainId) -> Result<&Strain, DomainError> {
-        self.strain_positions
-            .get(id)
-            .map(|position| &self.strains[*position])
-            .ok_or(DomainError::StrainNotFound)
+        self.inner.strain(id).map_err(|_| DomainError::StrainNotFound)
     }
 }
 
