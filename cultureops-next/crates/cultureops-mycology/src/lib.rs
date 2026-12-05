@@ -934,3 +934,121 @@ mod culture_register_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod culture_event_tests {
+    use super::*;
+
+    fn register() -> MycologyCultureRegister {
+        let species_id = SpeciesId::parse("SP-EVENT").unwrap();
+        let strain_id = StrainId::parse("ST-EVENT").unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: species_id.clone(),
+                scientific_name: "Pleurotus ostreatus".to_owned(),
+            }],
+            vec![Strain {
+                id: strain_id.clone(),
+                species_id,
+                designation: "BA-EVENT".to_owned(),
+            }],
+        )
+        .unwrap();
+        let culture = CultureRecord {
+            id: CultureId::parse("CUL-EVENT").unwrap(),
+            strain_id,
+            material_id: MaterialReference::new("LAB-MAT-REF").unwrap(),
+            parent_id: None,
+            generation: 0,
+        };
+        MycologyCultureRegister::new(catalog, vec![culture]).unwrap()
+    }
+
+    #[test]
+    fn event_log_accepts_known_cultures_and_orders_timeline_chronologically() {
+        let register = register();
+        let log = MycologyEventLog::new(
+            vec![
+                CultureEvent::new(
+                    EventId::parse("EV-LATE").unwrap(),
+                    CultureId::parse("CUL-EVENT").unwrap(),
+                    CultureEventKind::Stored,
+                    200,
+                    None,
+                ).unwrap(),
+                CultureEvent::new(
+                    EventId::parse("EV-EARLY").unwrap(),
+                    CultureId::parse("CUL-EVENT").unwrap(),
+                    CultureEventKind::Created,
+                    100,
+                    Some("operator-1".to_owned()),
+                ).unwrap(),
+            ],
+            &register,
+        ).unwrap();
+
+        let timeline = log.for_culture(&CultureId::parse("CUL-EVENT").unwrap());
+        assert_eq!(timeline.len(), 2);
+        assert_eq!(timeline[0].id().as_str(), "EV-EARLY");
+        assert_eq!(timeline[1].id().as_str(), "EV-LATE");
+    }
+
+    #[test]
+    fn event_log_rejects_duplicate_event_ids() {
+        let register = register();
+        let events = vec![
+            CultureEvent::new(
+                EventId::parse("EV-DUP").unwrap(),
+                CultureId::parse("CUL-EVENT").unwrap(),
+                CultureEventKind::Created,
+                100,
+                None,
+            ).unwrap(),
+            CultureEvent::new(
+                EventId::parse("EV-DUP").unwrap(),
+                CultureId::parse("CUL-EVENT").unwrap(),
+                CultureEventKind::Stored,
+                200,
+                None,
+            ).unwrap(),
+        ];
+        assert_eq!(
+            MycologyEventLog::new(events, &register),
+            Err(MycologyEventLogError::DuplicateEventId)
+        );
+    }
+
+    #[test]
+    fn event_log_rejects_unknown_culture_references() {
+        let register = register();
+        let event = CultureEvent::new(
+            EventId::parse("EV-UNKNOWN").unwrap(),
+            CultureId::parse("CUL-MISSING").unwrap(),
+            CultureEventKind::Created,
+            100,
+            None,
+        ).unwrap();
+        assert_eq!(
+            MycologyEventLog::new(vec![event], &register),
+            Err(MycologyEventLogError::CultureNotFound {
+                event: EventId::parse("EV-UNKNOWN").unwrap(),
+                culture: CultureId::parse("CUL-MISSING").unwrap(),
+            })
+        );
+    }
+
+    #[test]
+    fn culture_event_rejects_blank_actor_identifiers() {
+        assert_eq!(
+            CultureEvent::new(
+                EventId::parse("EV-ACTOR").unwrap(),
+                CultureId::parse("CUL-EVENT").unwrap(),
+                CultureEventKind::Created,
+                100,
+                Some("  ".to_owned()),
+            ),
+            Err(MycologyEventError::InvalidActorIdentifier)
+        );
+    }
+}
