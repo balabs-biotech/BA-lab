@@ -3126,16 +3126,12 @@ mod tests {
         assert_eq!(pending.len(), 1);
         assert_eq!(pending[0].id().as_str(), "replacement-new-id");
         assert_eq!(pending[0].payload(), "merged");
-        let expected_digest = versioned_sync_operation(
-            "replacement-new-id",
-            partition.clone(),
-            "merged",
-            0x33,
-        )
-        .payload_metadata()
-        .unwrap()
-        .digest()
-        .clone();
+        let expected_digest =
+            versioned_sync_operation("replacement-new-id", partition.clone(), "merged", 0x33)
+                .payload_metadata()
+                .unwrap()
+                .digest()
+                .clone();
         assert_eq!(
             pending[0].payload_metadata().unwrap().digest(),
             &expected_digest
