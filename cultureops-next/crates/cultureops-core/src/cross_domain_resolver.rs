@@ -214,11 +214,11 @@ impl CrossDomainReferenceResolver for CoreCrossDomainReferenceResolver<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{CoreCrossDomainReferenceResolver, ResolvedBiologicalTarget};
     use crate::*;
     use cultureops_application::{
-        ApplicationReference, ApplicationReferenceKind, CrossDomainReferenceResolver,
-        ResolvedApplicationReference,
+        ApplicationReference, ApplicationReferenceKind, CrossDomainLinkValidationError,
+        CrossDomainReferenceResolver, ResolvedApplicationReference,
     };
     use cultureops_kernel::VersionedReference;
 
@@ -479,5 +479,4 @@ mod tests {
             Err(CrossDomainLinkValidationError::ReferenceNotFound)
         );
     }
-
 }
