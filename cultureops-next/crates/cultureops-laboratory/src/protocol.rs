@@ -196,12 +196,7 @@ mod protocol_contract_tests {
     #[test]
     fn protocol_requires_ordered_nonempty_valid_steps() {
         assert_eq!(
-            ProtocolDefinition::new(
-                ProtocolId::parse("PR-01").unwrap(),
-                1,
-                "Protocol",
-                vec![],
-            ),
+            ProtocolDefinition::new(ProtocolId::parse("PR-01").unwrap(), 1, "Protocol", vec![]),
             Err(LaboratoryProtocolError::RequiresStep)
         );
         assert_eq!(
