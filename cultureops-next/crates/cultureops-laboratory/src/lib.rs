@@ -108,3 +108,81 @@ mod tests {
         assert_eq!(subject.reference().contract_version(), 2);
     }
 }
+
+#[cfg(test)]
+mod measurement_record_tests {
+    use super::*;
+
+    fn record(id: &str, subject: MeasurementSubject, value: f64, at: i64) -> MeasurementRecord {
+        MeasurementRecord::new(
+            id,
+            subject,
+            "temperature",
+            value,
+            "Cel",
+            at,
+            None,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn measurement_rejects_blank_identity_and_codes() {
+        assert_eq!(
+            MeasurementRecord::new("", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, "Cel", 1, None, None),
+            Err(MeasurementRecordError::InvalidIdentifier)
+        );
+        assert_eq!(
+            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), " ", 1.0, "Cel", 1, None, None),
+            Err(MeasurementRecordError::InvalidVariableCode)
+        );
+        assert_eq!(
+            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, " ", 1, None, None),
+            Err(MeasurementRecordError::InvalidUnitCode)
+        );
+    }
+
+    #[test]
+    fn measurement_rejects_non_finite_values_and_blank_optional_codes() {
+        assert_eq!(
+            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", f64::NAN, "Cel", 1, None, None),
+            Err(MeasurementRecordError::NonFiniteValue)
+        );
+        assert_eq!(
+            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, "Cel", 1, Some(" ".into()), None),
+            Err(MeasurementRecordError::InvalidMethodCode)
+        );
+        assert_eq!(
+            MeasurementRecord::new("m1", MeasurementSubject::culture("c1").unwrap(), "temp", 1.0, "Cel", 1, None, Some(" ".into())),
+            Err(MeasurementRecordError::InvalidInstrumentId)
+        );
+    }
+
+    #[test]
+    fn register_rejects_duplicate_measurement_ids() {
+        let subject = MeasurementSubject::culture("c1").unwrap();
+        let result = MeasurementRegister::new(vec![
+            record("m1", subject.clone(), 20.0, 2),
+            record("m1", subject, 21.0, 3),
+        ]);
+        assert_eq!(result, Err(MeasurementRegisterError::DuplicateMeasurementId));
+    }
+
+    #[test]
+    fn register_returns_subject_measurements_chronologically_and_stably() {
+        let subject = MeasurementSubject::sample("s1").unwrap();
+        let other = MeasurementSubject::culture("c1").unwrap();
+        let register = MeasurementRegister::new(vec![
+            record("m-late", subject.clone(), 22.0, 20),
+            record("m-first", subject.clone(), 19.0, 10),
+            record("m-second", subject.clone(), 20.0, 10),
+            record("m-other", other, 25.0, 5),
+        ]).unwrap();
+        let ordered = register.for_subject(&subject);
+        assert_eq!(
+            ordered.iter().map(|item| item.id()).collect::<Vec<_>>(),
+            vec!["m-first", "m-second", "m-late"]
+        );
+    }
+}
