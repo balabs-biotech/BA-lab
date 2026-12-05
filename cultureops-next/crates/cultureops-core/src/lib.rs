@@ -1256,6 +1256,28 @@ impl ProtocolExecutionRegister {
         experiments: &ExperimentRegister,
         protocols: &ProtocolRegister,
     ) -> Result<Self, DomainError> {
+        // Validate the compatibility façade's identifiers before delegating.
+        // Legacy fields may differ from the canonical inner record in Core adapters;
+        // the inner record must never mask a mismatch in the public compatibility view.
+        for outcome in &outcomes {
+            let experiment = experiments.experiment(&outcome.experiment_id)?;
+            if !experiment
+                .units()
+                .iter()
+                .any(|unit| unit.id() == &outcome.unit_id)
+            {
+                return Err(DomainError::ExecutionUnitNotFound);
+            }
+            let protocol = protocols.version(experiment.protocol_id(), experiment.protocol_version())?;
+            if !protocol
+                .steps()
+                .iter()
+                .any(|step| step.number() == outcome.step_number)
+            {
+                return Err(DomainError::ExecutionStepNotFound);
+            }
+        }
+
         let inner_outcomes = outcomes
             .iter()
             .map(|outcome| outcome.inner.clone())
