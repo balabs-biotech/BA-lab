@@ -1896,9 +1896,7 @@ fn encode_measurement_operation(
         .payload_metadata()
         .cloned()
         .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
-    let stored = operation
-        .payload()
-        .encode_for_storage(Some(&metadata))?;
+    let stored = operation.payload().encode_for_storage(Some(&metadata))?;
     Ok(SyncOperation::new_versioned(
         operation.id().clone(),
         operation.scope().clone(),
@@ -1935,7 +1933,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
     ) -> Result<SyncEnqueueOutcome, Self::Error> {
         let operation = encode_measurement_operation(operation)?;
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
-            self, transaction, scope, operation,
+            self,
+            transaction,
+            scope,
+            operation,
         )
     }
 
@@ -1946,7 +1947,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         limit: usize,
     ) -> Result<Vec<SyncOperation<MeasurementRecord>>, Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
-            self, transaction, scope, limit,
+            self,
+            transaction,
+            scope,
+            limit,
         )?
         .into_iter()
         .map(decode_measurement_operation)
@@ -1960,7 +1964,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         limit: usize,
     ) -> Result<Vec<SyncQueueEntry<MeasurementRecord>>, Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::pending_entries(
-            self, transaction, scope, limit,
+            self,
+            transaction,
+            scope,
+            limit,
         )?
         .into_iter()
         .map(|entry| {
@@ -1984,7 +1991,11 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         attempted_at: i64,
     ) -> Result<u32, Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::record_attempt(
-            self, transaction, scope, operation_id, attempted_at,
+            self,
+            transaction,
+            scope,
+            operation_id,
+            attempted_at,
         )
     }
 
@@ -1996,7 +2007,11 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         claimed_at: i64,
     ) -> Result<bool, Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::claim_delivery(
-            self, transaction, scope, lease, claimed_at,
+            self,
+            transaction,
+            scope,
+            lease,
+            claimed_at,
         )
     }
 
@@ -2008,7 +2023,11 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         acknowledged_at: i64,
     ) -> Result<(), Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::acknowledge_claimed(
-            self, transaction, scope, lease, acknowledged_at,
+            self,
+            transaction,
+            scope,
+            lease,
+            acknowledged_at,
         )
     }
 
@@ -2021,7 +2040,12 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         conflicted_at: i64,
     ) -> Result<(), Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_conflict_claimed(
-            self, transaction, scope, conflict, lease, conflicted_at,
+            self,
+            transaction,
+            scope,
+            conflict,
+            lease,
+            conflicted_at,
         )
     }
 
@@ -2032,7 +2056,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         acknowledgement: SyncAcknowledgement,
     ) -> Result<(), Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::acknowledge(
-            self, transaction, scope, acknowledgement,
+            self,
+            transaction,
+            scope,
+            acknowledgement,
         )
     }
 
@@ -2043,7 +2070,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
         conflict: SyncConflict,
     ) -> Result<(), Self::Error> {
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_conflict(
-            self, transaction, scope, conflict,
+            self,
+            transaction,
+            scope,
+            conflict,
         )
     }
 
@@ -2069,7 +2099,11 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteLocalS
             },
         };
         <Self as OfflineSyncQueuePort<SqliteTransaction, String>>::resolve_conflict(
-            self, transaction, scope, stored_resolution, resolved_at,
+            self,
+            transaction,
+            scope,
+            stored_resolution,
+            resolved_at,
         )
     }
 }
