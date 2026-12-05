@@ -308,7 +308,6 @@ mod tests {
         }
     }
 
-
     #[test]
     fn typed_resolution_rejects_a_result_from_another_reference_kind() {
         let reference = reference(ApplicationReferenceKind::MycologyCulture, "culture-1");
