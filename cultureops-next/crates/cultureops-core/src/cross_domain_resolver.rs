@@ -138,10 +138,7 @@ impl CrossDomainReferenceResolver for CoreCrossDomainReferenceResolver<'_> {
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
                 let (target, culture) =
                     self.resolve_biological_target(observation.target(), version)?;
-                Ok(ResolvedApplicationReference::BiologicalObservation {
-                    target,
-                    culture,
-                })
+                Ok(ResolvedApplicationReference::BiologicalObservation { target, culture })
             }
             ApplicationReferenceKind::LaboratoryExperiment => {
                 let id = ExperimentId::parse(value)
@@ -165,8 +162,7 @@ impl CrossDomainReferenceResolver for CoreCrossDomainReferenceResolver<'_> {
                 }
                 let (experiment, unit) =
                     found.ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
-                let (target, culture) =
-                    self.resolve_biological_target(unit.target(), version)?;
+                let (target, culture) = self.resolve_biological_target(unit.target(), version)?;
                 Ok(ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment: Self::versioned(experiment.id().as_str(), version)?,
                     target,
@@ -193,11 +189,13 @@ impl CrossDomainReferenceResolver for CoreCrossDomainReferenceResolver<'_> {
                     .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
                 let (target, culture) =
                     self.resolve_biological_target(unit.target(), version)?;
-                Ok(ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
-                    experiment: Self::versioned(experiment.id().as_str(), version)?,
-                    target,
-                    culture,
-                })
+                Ok(
+                    ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                        experiment: Self::versioned(experiment.id().as_str(), version)?,
+                        target,
+                        culture,
+                    },
+                )
             }
             ApplicationReferenceKind::LaboratoryMeasurement => {
                 let id = MeasurementId::parse(value)
@@ -210,10 +208,7 @@ impl CrossDomainReferenceResolver for CoreCrossDomainReferenceResolver<'_> {
                     .ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
                 let (target, culture) =
                     self.resolve_biological_target(measurement.target(), version)?;
-                Ok(ResolvedApplicationReference::LaboratoryMeasurement {
-                    target,
-                    culture,
-                })
+                Ok(ResolvedApplicationReference::LaboratoryMeasurement { target, culture })
             }
         }
     }

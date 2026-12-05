@@ -142,7 +142,8 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
                 Ok(resolved) => resolved,
                 Err(
                     CrossDomainLinkValidationError::SourceNotFound
-                    | CrossDomainLinkValidationError::TargetNotFound,
+                    | CrossDomainLinkValidationError::TargetNotFound
+                    | CrossDomainLinkValidationError::ReferenceNotFound,
                 ) => return Err(CrossDomainLinkValidationError::ContextNotFound),
                 Err(error) => return Err(error),
             };
@@ -181,7 +182,8 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
                 Ok(resolved) => resolved,
                 Err(
                     CrossDomainLinkValidationError::SourceNotFound
-                    | CrossDomainLinkValidationError::TargetNotFound,
+                    | CrossDomainLinkValidationError::TargetNotFound
+                    | CrossDomainLinkValidationError::ReferenceNotFound,
                 ) => return Err(CrossDomainLinkValidationError::ContextNotFound),
                 Err(error) => return Err(error),
             };
