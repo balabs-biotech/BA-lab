@@ -25,6 +25,9 @@ pub use measurement_payload::*;
 mod environmental_context;
 pub use environmental_context::*;
 
+mod environmental_ports;
+pub use environmental_ports::*;
+
 mod production;
 pub use production::*;
 
