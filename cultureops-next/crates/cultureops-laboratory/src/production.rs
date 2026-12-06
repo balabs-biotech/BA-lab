@@ -121,7 +121,10 @@ impl ProductionOperationEvent {
         actor_id: Option<String>,
         note: Option<String>,
     ) -> Result<Self, ProductionOperationError> {
-        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if actor_id
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err(ProductionOperationError::InvalidActorIdentifier);
         }
         if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
@@ -296,13 +299,28 @@ impl ProductionOperationRegister {
     fn transition_allowed(from: ProductionOperationStatus, to: ProductionOperationStatus) -> bool {
         matches!(
             (from, to),
-            (ProductionOperationStatus::Planned, ProductionOperationStatus::Running)
-                | (ProductionOperationStatus::Planned, ProductionOperationStatus::Cancelled)
-                | (ProductionOperationStatus::Running, ProductionOperationStatus::Suspended)
-                | (ProductionOperationStatus::Running, ProductionOperationStatus::Completed)
-                | (ProductionOperationStatus::Running, ProductionOperationStatus::Cancelled)
-                | (ProductionOperationStatus::Suspended, ProductionOperationStatus::Running)
-                | (ProductionOperationStatus::Suspended, ProductionOperationStatus::Cancelled)
+            (
+                ProductionOperationStatus::Planned,
+                ProductionOperationStatus::Running
+            ) | (
+                ProductionOperationStatus::Planned,
+                ProductionOperationStatus::Cancelled
+            ) | (
+                ProductionOperationStatus::Running,
+                ProductionOperationStatus::Suspended
+            ) | (
+                ProductionOperationStatus::Running,
+                ProductionOperationStatus::Completed
+            ) | (
+                ProductionOperationStatus::Running,
+                ProductionOperationStatus::Cancelled
+            ) | (
+                ProductionOperationStatus::Suspended,
+                ProductionOperationStatus::Running
+            ) | (
+                ProductionOperationStatus::Suspended,
+                ProductionOperationStatus::Cancelled
+            )
         )
     }
 }
