@@ -1,13 +1,330 @@
+use std::collections::{HashMap, HashSet};
+
 use crate::{
-    Material, MaterialCategory, MaterialLot, MaterialLotId, MaterialLotRegister, MaterialRegister,
-    ProductionInputLink, ProductionInputRegister, ProductionOperation, ProductionOperationEvent,
-    ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
-    ProductionOperationStatus, ProductionOutput, ProductionOutputId, ProductionOutputRegister,
-    StockAllocationEvent, StockAllocationEventId, StockAllocationEventKind, StockAllocationId,
-    StockAllocationRegister, StockLedger, StockMovement, StockMovementId, StockMovementKind,
-    StockReservationEvent, StockReservationEventId, StockReservationEventKind, StockReservationId,
-    StockReservationRegister,
+    MaterialLotRegister, ProductionInputRegister, ProductionOperationId, ProductionOutputId,
+    ProductionOutputRegister, StockLedger, StockMovementId, StockMovementKind,
 };
+
+/// Stable identity for one recorded production loss.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct ProductionLossId(String);
+
+impl ProductionLossId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, ProductionLossError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(ProductionLossError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A loss quantity attributed to a physical input consumption.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionLoss {
+    id: ProductionLossId,
+    operation_id: ProductionOperationId,
+    movement_id: StockMovementId,
+    quantity: f64,
+    occurred_at: i64,
+    reason: String,
+}
+
+impl ProductionLoss {
+    pub fn new(
+        id: impl Into<String>,
+        operation_id: ProductionOperationId,
+        movement_id: StockMovementId,
+        quantity: f64,
+        occurred_at: i64,
+        reason: impl Into<String>,
+    ) -> Result<Self, ProductionLossError> {
+        let id = ProductionLossId::parse(id)?;
+        let reason = reason.into();
+        if !quantity.is_finite() || quantity <= 0.0 {
+            return Err(ProductionLossError::InvalidQuantity);
+        }
+        if reason.trim().is_empty() {
+            return Err(ProductionLossError::InvalidReason);
+        }
+        Ok(Self {
+            id,
+            operation_id,
+            movement_id,
+            quantity,
+            occurred_at,
+            reason,
+        })
+    }
+
+    pub fn id(&self) -> &ProductionLossId {
+        &self.id
+    }
+
+    pub fn operation_id(&self) -> &ProductionOperationId {
+        &self.operation_id
+    }
+
+    pub fn movement_id(&self) -> &StockMovementId {
+        &self.movement_id
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProductionLossError {
+    InvalidIdentifier,
+    InvalidQuantity,
+    InvalidReason,
+    DuplicateLossId,
+    InputNotLinkedToOperation,
+    MovementNotFound,
+    MovementMustBeConsumption,
+    LossBeforeConsumption,
+    OutputAndLossExceedConsumption,
+}
+
+/// Validated loss records reconciled against output attribution and source movements.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionLossRegister {
+    losses: Vec<ProductionLoss>,
+}
+
+impl ProductionLossRegister {
+    pub fn new(
+        losses: Vec<ProductionLoss>,
+        outputs: &ProductionOutputRegister,
+        inputs: &ProductionInputRegister,
+        stock: &StockLedger,
+    ) -> Result<Self, ProductionLossError> {
+        let mut ids = HashSet::with_capacity(losses.len());
+        let mut loss_by_movement: HashMap<StockMovementId, f64> = HashMap::new();
+
+        for loss in &losses {
+            if !ids.insert(loss.id.clone()) {
+                return Err(ProductionLossError::DuplicateLossId);
+            }
+
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == &loss.movement_id)
+                .ok_or(ProductionLossError::MovementNotFound)?;
+            if movement.kind() != StockMovementKind::Consumed {
+                return Err(ProductionLossError::MovementMustBeConsumption);
+            }
+            if loss.occurred_at < movement.occurred_at() {
+                return Err(ProductionLossError::LossBeforeConsumption);
+            }
+
+            let mut linked_to_operation = false;
+            let mut attributed_to_outputs = 0.0;
+            for link in inputs
+                .links()
+                .iter()
+                .filter(|link| link.movement_id() == &loss.movement_id)
+            {
+                let output = outputs
+                    .outputs()
+                    .iter()
+                    .find(|output| output.id() == link.output_id())
+                    .ok_or(ProductionLossError::InputNotLinkedToOperation)?;
+                if output.operation_id() == &loss.operation_id {
+                    linked_to_operation = true;
+                    attributed_to_outputs += link.quantity();
+                }
+            }
+            if !linked_to_operation {
+                return Err(ProductionLossError::InputNotLinkedToOperation);
+            }
+
+            let total_loss = loss_by_movement
+                .entry(loss.movement_id.clone())
+                .or_insert(0.0);
+            *total_loss += loss.quantity;
+            if attributed_to_outputs + *total_loss
+                > -movement.quantity_delta() + f64::EPSILON
+            {
+                return Err(ProductionLossError::OutputAndLossExceedConsumption);
+            }
+        }
+
+        Ok(Self { losses })
+    }
+
+    pub fn losses(&self) -> &[ProductionLoss] {
+        &self.losses
+    }
+
+    pub fn losses_for_operation(
+        &self,
+        operation_id: &ProductionOperationId,
+    ) -> Vec<&ProductionLoss> {
+        self.losses
+            .iter()
+            .filter(|loss| &loss.operation_id == operation_id)
+            .collect()
+    }
+
+    pub fn total_loss_for_operation(&self, operation_id: &ProductionOperationId) -> f64 {
+        self.losses_for_operation(operation_id)
+            .iter()
+            .map(|loss| loss.quantity)
+            .sum()
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProductionYieldError {
+    NoInput,
+    NoOutput,
+    IncompatibleUnits,
+    LotNotFound,
+}
+
+/// Unit-safe production yield. Input quantity is counted once per physical movement.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionYield {
+    operation_id: ProductionOperationId,
+    unit_code: String,
+    input_quantity: f64,
+    output_quantity: f64,
+    loss_quantity: f64,
+}
+
+impl ProductionYield {
+    pub fn calculate(
+        operation_id: &ProductionOperationId,
+        outputs: &ProductionOutputRegister,
+        inputs: &ProductionInputRegister,
+        losses: &ProductionLossRegister,
+        stock: &StockLedger,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, ProductionYieldError> {
+        let mut unit_code: Option<String> = None;
+        let mut input_quantity = 0.0;
+        let mut output_quantity = 0.0;
+        let mut seen_movements = HashSet::new();
+
+        for link in inputs.links() {
+            let Some(output) = outputs
+                .outputs()
+                .iter()
+                .find(|output| output.id() == link.output_id())
+            else {
+                continue;
+            };
+            if output.operation_id() != operation_id || !seen_movements.insert(link.movement_id())
+            {
+                continue;
+            }
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == link.movement_id())
+                .ok_or(ProductionYieldError::LotNotFound)?;
+            let lot = lots
+                .lot(movement.lot_id())
+                .map_err(|_| ProductionYieldError::LotNotFound)?;
+            Self::add_unit(&mut unit_code, lot.unit_code())?;
+            input_quantity += -movement.quantity_delta();
+        }
+        if input_quantity <= 0.0 {
+            return Err(ProductionYieldError::NoInput);
+        }
+
+        for output in outputs
+            .outputs()
+            .iter()
+            .filter(|output| output.operation_id() == operation_id)
+        {
+            let lot = lots
+                .lot(output.lot_id())
+                .map_err(|_| ProductionYieldError::LotNotFound)?;
+            Self::add_unit(&mut unit_code, lot.unit_code())?;
+            output_quantity += lot.quantity();
+        }
+        if output_quantity <= 0.0 {
+            return Err(ProductionYieldError::NoOutput);
+        }
+
+        let mut loss_quantity = 0.0;
+        for loss in losses.losses_for_operation(operation_id) {
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == loss.movement_id())
+                .ok_or(ProductionYieldError::LotNotFound)?;
+            let lot = lots
+                .lot(movement.lot_id())
+                .map_err(|_| ProductionYieldError::LotNotFound)?;
+            Self::add_unit(&mut unit_code, lot.unit_code())?;
+            loss_quantity += loss.quantity();
+        }
+
+        Ok(Self {
+            operation_id: operation_id.clone(),
+            unit_code: unit_code.ok_or(ProductionYieldError::NoInput)?,
+            input_quantity,
+            output_quantity,
+            loss_quantity,
+        })
+    }
+
+    fn add_unit(expected: &mut Option<String>, actual: &str) -> Result<(), ProductionYieldError> {
+        match expected {
+            Some(expected) if expected != actual => Err(ProductionYieldError::IncompatibleUnits),
+            Some(_) => Ok(()),
+            None => {
+                *expected = Some(actual.to_owned());
+                Ok(())
+            }
+        }
+    }
+
+    pub fn operation_id(&self) -> &ProductionOperationId {
+        &self.operation_id
+    }
+
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+
+    pub fn input_quantity(&self) -> f64 {
+        self.input_quantity
+    }
+
+    pub fn output_quantity(&self) -> f64 {
+        self.output_quantity
+    }
+
+    pub fn loss_quantity(&self) -> f64 {
+        self.loss_quantity
+    }
+
+    pub fn ratio(&self) -> f64 {
+        self.output_quantity / self.input_quantity
+    }
+
+    pub fn percentage(&self) -> f64 {
+        self.ratio() * 100.0
+    }
+}
 
 #[cfg(test)]
 mod tests {
