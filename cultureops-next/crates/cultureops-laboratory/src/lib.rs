@@ -420,10 +420,14 @@ pub use protocol::{
 };
 
 mod production;
+mod production_output;
 pub use production::{
     ProductionOperation, ProductionOperationError, ProductionOperationEvent,
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
     ProductionOperationStatus,
+};
+pub use production_output::{
+    ProductionOutput, ProductionOutputError, ProductionOutputId, ProductionOutputRegister,
 };
 
 mod material;
