@@ -2535,10 +2535,7 @@ impl StockAllocationRegister {
         )
         .map_err(map_laboratory_stock_allocation_error)?;
         events.sort_by_key(|event| event.occurred_at);
-        Ok(Self {
-            events,
-            laboratory,
-        })
+        Ok(Self { events, laboratory })
     }
 
     pub fn events(&self) -> &[StockAllocationEvent] {
