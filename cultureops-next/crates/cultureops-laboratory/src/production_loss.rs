@@ -340,6 +340,13 @@ impl ProductionYield {
             .iter()
             .filter(|output| output.operation_id() == operation_id)
         {
+            if !inputs
+                .links()
+                .iter()
+                .any(|link| link.output_id() == output.id())
+            {
+                return Err(ProductionYieldError::OutputWithoutInputGenealogy);
+            }
             let lot = lots
                 .lot(output.lot_id())
                 .map_err(|_| ProductionYieldError::LotNotFound)?;
