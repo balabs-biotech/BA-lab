@@ -163,6 +163,32 @@ impl ProductionLossRegister {
             }
         }
 
+        let mut reconciled_movements = HashSet::new();
+        for link in inputs.links() {
+            if !reconciled_movements.insert(link.movement_id()) {
+                continue;
+            }
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == link.movement_id())
+                .ok_or(ProductionLossError::MovementNotFound)?;
+            let output_quantity = inputs.attributed_quantity_for_movement(link.movement_id());
+            let loss_quantity = loss_by_movement
+                .get(link.movement_id())
+                .copied()
+                .unwrap_or(0.0);
+            let accounted_quantity = output_quantity + loss_quantity;
+            let consumed_quantity = -movement.quantity_delta();
+
+            if accounted_quantity > consumed_quantity + f64::EPSILON {
+                return Err(ProductionLossError::OutputAndLossExceedConsumption);
+            }
+            if (accounted_quantity - consumed_quantity).abs() > f64::EPSILON {
+                return Err(ProductionLossError::UnreconciledConsumption);
+            }
+        }
+
         Ok(Self { losses })
     }
 
