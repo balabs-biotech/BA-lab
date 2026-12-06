@@ -203,6 +203,508 @@ impl StockLedger {
     }
 }
 
+
+/// Stable identity for one stock reservation.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct StockReservationId(String);
+
+/// Stable identity for one reservation lifecycle event.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct StockReservationEventId(String);
+
+macro_rules! impl_stock_id {
+    ($type:ty, $error:ty) => {
+        impl $type {
+            pub fn parse(value: impl Into<String>) -> Result<Self, $error> {
+                let value = value.into();
+                if value.trim().is_empty() {
+                    return Err(<$error>::InvalidIdentifier);
+                }
+                Ok(Self(value))
+            }
+
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+    };
+}
+
+impl_stock_id!(StockReservationId, StockReservationError);
+impl_stock_id!(StockReservationEventId, StockReservationError);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockReservationEventKind {
+    Reserved,
+    Released,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockReservationEvent {
+    id: StockReservationEventId,
+    reservation_id: StockReservationId,
+    lot_id: MaterialLotId,
+    kind: StockReservationEventKind,
+    quantity: f64,
+    occurred_at: i64,
+}
+
+impl StockReservationEvent {
+    pub fn new(
+        id: StockReservationEventId,
+        reservation_id: StockReservationId,
+        lot_id: MaterialLotId,
+        kind: StockReservationEventKind,
+        quantity: f64,
+        occurred_at: i64,
+    ) -> Result<Self, StockReservationError> {
+        if !quantity.is_finite()
+            || (kind == StockReservationEventKind::Reserved && quantity <= 0.0)
+            || (kind == StockReservationEventKind::Released && quantity != 0.0)
+        {
+            return Err(StockReservationError::InvalidQuantity);
+        }
+        Ok(Self {
+            id,
+            reservation_id,
+            lot_id,
+            kind,
+            quantity: if kind == StockReservationEventKind::Reserved {
+                quantity
+            } else {
+                0.0
+            },
+            occurred_at,
+        })
+    }
+
+    pub fn id(&self) -> &StockReservationEventId {
+        &self.id
+    }
+
+    pub fn reservation_id(&self) -> &StockReservationId {
+        &self.reservation_id
+    }
+
+    pub fn lot_id(&self) -> &MaterialLotId {
+        &self.lot_id
+    }
+
+    pub fn kind(&self) -> StockReservationEventKind {
+        self.kind
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockReservationError {
+    InvalidIdentifier,
+    InvalidQuantity,
+    DuplicateEventId,
+    DuplicateReservationId,
+    LotNotFound,
+    MovementBeforeReceipt,
+    ReservationNotActive,
+    LotMismatch,
+    ExceedsAvailable,
+    Stock(StockMovementError),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockReservationRegister {
+    events: Vec<StockReservationEvent>,
+    active: HashMap<StockReservationId, (MaterialLotId, f64)>,
+}
+
+impl StockReservationRegister {
+    pub fn new(
+        mut events: Vec<StockReservationEvent>,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+    ) -> Result<Self, StockReservationError> {
+        let mut event_ids = HashSet::with_capacity(events.len());
+        let mut seen_reservations = HashSet::new();
+        let mut active: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
+        events.sort_by_key(|event| event.occurred_at);
+
+        for event in &events {
+            if !event_ids.insert(event.id.clone()) {
+                return Err(StockReservationError::DuplicateEventId);
+            }
+            let lot = lots
+                .lot(&event.lot_id)
+                .map_err(|_| StockReservationError::LotNotFound)?;
+            if event.occurred_at < lot.received_at() {
+                return Err(StockReservationError::MovementBeforeReceipt);
+            }
+
+            match event.kind {
+                StockReservationEventKind::Reserved => {
+                    if !seen_reservations.insert(event.reservation_id.clone()) {
+                        return Err(StockReservationError::DuplicateReservationId);
+                    }
+                    let already_reserved: f64 = active
+                        .values()
+                        .filter(|(lot_id, _)| lot_id == &event.lot_id)
+                        .map(|(_, quantity)| *quantity)
+                        .sum();
+                    let on_hand = stock
+                        .balance_at(&event.lot_id, lots, event.occurred_at)
+                        .map_err(StockReservationError::Stock)?;
+                    if event.quantity() > on_hand - already_reserved + f64::EPSILON {
+                        return Err(StockReservationError::ExceedsAvailable);
+                    }
+                    active.insert(
+                        event.reservation_id.clone(),
+                        (event.lot_id.clone(), event.quantity()),
+                    );
+                }
+                StockReservationEventKind::Released => {
+                    let Some((reserved_lot, _)) = active.remove(&event.reservation_id) else {
+                        return Err(StockReservationError::ReservationNotActive);
+                    };
+                    if reserved_lot != event.lot_id {
+                        return Err(StockReservationError::LotMismatch);
+                    }
+                }
+            }
+        }
+
+        // A later physical movement must not consume quantity already held by
+        // an active reservation. Check every point where either ledger changes.
+        let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
+        checkpoints.extend(stock.movements().iter().map(StockMovement::occurred_at));
+        checkpoints.sort_unstable();
+        checkpoints.dedup();
+
+        for checkpoint in checkpoints {
+            let mut held: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
+            for event in events.iter().filter(|event| event.occurred_at <= checkpoint) {
+                match event.kind {
+                    StockReservationEventKind::Reserved => {
+                        held.insert(
+                            event.reservation_id.clone(),
+                            (event.lot_id.clone(), event.quantity()),
+                        );
+                    }
+                    StockReservationEventKind::Released => {
+                        held.remove(&event.reservation_id);
+                    }
+                }
+            }
+
+            let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
+            for (lot_id, quantity) in held.values() {
+                *held_by_lot.entry(lot_id.clone()).or_insert(0.0) += quantity;
+            }
+            for (lot_id, held_quantity) in held_by_lot {
+                let on_hand = stock
+                    .balance_at(&lot_id, lots, checkpoint)
+                    .map_err(StockReservationError::Stock)?;
+                if held_quantity > on_hand + f64::EPSILON {
+                    return Err(StockReservationError::ExceedsAvailable);
+                }
+            }
+        }
+
+        Ok(Self { events, active })
+    }
+
+    pub fn events(&self) -> &[StockReservationEvent] {
+        &self.events
+    }
+
+    pub fn reserved_quantity(&self, lot_id: &MaterialLotId) -> f64 {
+        self.active
+            .values()
+            .filter(|(active_lot, _)| active_lot == lot_id)
+            .map(|(_, quantity)| *quantity)
+            .sum()
+    }
+
+    pub fn available_quantity(
+        &self,
+        lot_id: &MaterialLotId,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+    ) -> Result<f64, StockReservationError> {
+        let on_hand = stock
+            .balance(lot_id, lots)
+            .map_err(StockReservationError::Stock)?;
+        Ok(on_hand - self.reserved_quantity(lot_id))
+    }
+
+    pub fn is_active(&self, reservation_id: &StockReservationId) -> bool {
+        self.active.contains_key(reservation_id)
+    }
+
+    pub fn active_reservation_at(
+        &self,
+        reservation_id: &StockReservationId,
+        at: i64,
+    ) -> Option<(MaterialLotId, f64)> {
+        let mut active = None;
+        for event in self
+            .events
+            .iter()
+            .filter(|event| &event.reservation_id == reservation_id && event.occurred_at <= at)
+        {
+            match event.kind {
+                StockReservationEventKind::Reserved => {
+                    active = Some((event.lot_id.clone(), event.quantity()));
+                }
+                StockReservationEventKind::Released => active = None,
+            }
+        }
+        active
+    }
+}
+
+/// Stable identity for one production allocation.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct StockAllocationId(String);
+
+/// Stable identity for one allocation lifecycle event.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct StockAllocationEventId(String);
+
+impl_stock_id!(StockAllocationId, StockAllocationError);
+impl_stock_id!(StockAllocationEventId, StockAllocationError);
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockAllocationEventKind {
+    Allocated,
+    Released,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockAllocationEvent {
+    id: StockAllocationEventId,
+    allocation_id: StockAllocationId,
+    reservation_id: StockReservationId,
+    operation_id: crate::ProductionOperationId,
+    kind: StockAllocationEventKind,
+    quantity: f64,
+    occurred_at: i64,
+}
+
+impl StockAllocationEvent {
+    pub fn new(
+        id: StockAllocationEventId,
+        allocation_id: StockAllocationId,
+        reservation_id: StockReservationId,
+        operation_id: crate::ProductionOperationId,
+        kind: StockAllocationEventKind,
+        quantity: f64,
+        occurred_at: i64,
+    ) -> Result<Self, StockAllocationError> {
+        if !quantity.is_finite()
+            || (kind == StockAllocationEventKind::Allocated && quantity <= 0.0)
+            || (kind == StockAllocationEventKind::Released && quantity != 0.0)
+        {
+            return Err(StockAllocationError::InvalidQuantity);
+        }
+        Ok(Self {
+            id,
+            allocation_id,
+            reservation_id,
+            operation_id,
+            kind,
+            quantity,
+            occurred_at,
+        })
+    }
+
+    pub fn id(&self) -> &StockAllocationEventId {
+        &self.id
+    }
+
+    pub fn allocation_id(&self) -> &StockAllocationId {
+        &self.allocation_id
+    }
+
+    pub fn reservation_id(&self) -> &StockReservationId {
+        &self.reservation_id
+    }
+
+    pub fn operation_id(&self) -> &crate::ProductionOperationId {
+        &self.operation_id
+    }
+
+    pub fn kind(&self) -> StockAllocationEventKind {
+        self.kind
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum StockAllocationError {
+    InvalidIdentifier,
+    InvalidQuantity,
+    DuplicateEventId,
+    DuplicateAllocationId,
+    ReservationNotActive,
+    ExceedsReservation,
+    OperationMismatch,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockAllocationRegister {
+    events: Vec<StockAllocationEvent>,
+    active: HashMap<
+        StockAllocationId,
+        (StockReservationId, crate::ProductionOperationId, f64),
+    >,
+}
+
+impl StockAllocationRegister {
+    pub fn new(
+        mut events: Vec<StockAllocationEvent>,
+        reservations: &StockReservationRegister,
+    ) -> Result<Self, StockAllocationError> {
+        let mut event_ids = HashSet::with_capacity(events.len());
+        let mut seen_allocations = HashSet::new();
+        let mut active: HashMap<
+            StockAllocationId,
+            (StockReservationId, crate::ProductionOperationId, f64),
+        > = HashMap::new();
+        events.sort_by_key(|event| event.occurred_at);
+
+        for event in &events {
+            if !event_ids.insert(event.id.clone()) {
+                return Err(StockAllocationError::DuplicateEventId);
+            }
+            match event.kind {
+                StockAllocationEventKind::Allocated => {
+                    let Some((_, reserved_quantity)) = reservations
+                        .active_reservation_at(&event.reservation_id, event.occurred_at)
+                    else {
+                        return Err(StockAllocationError::ReservationNotActive);
+                    };
+                    if !seen_allocations.insert(event.allocation_id.clone()) {
+                        return Err(StockAllocationError::DuplicateAllocationId);
+                    }
+                    let already_allocated: f64 = active
+                        .values()
+                        .filter(|(reservation_id, _, _)| reservation_id == &event.reservation_id)
+                        .map(|(_, _, quantity)| *quantity)
+                        .sum();
+                    if already_allocated + event.quantity > reserved_quantity + f64::EPSILON {
+                        return Err(StockAllocationError::ExceedsReservation);
+                    }
+                    active.insert(
+                        event.allocation_id.clone(),
+                        (
+                            event.reservation_id.clone(),
+                            event.operation_id.clone(),
+                            event.quantity,
+                        ),
+                    );
+                }
+                StockAllocationEventKind::Released => {
+                    let Some((reservation_id, operation_id, _)) =
+                        active.remove(&event.allocation_id)
+                    else {
+                        return Err(StockAllocationError::ReservationNotActive);
+                    };
+                    if reservation_id != event.reservation_id || operation_id != event.operation_id
+                    {
+                        return Err(StockAllocationError::OperationMismatch);
+                    }
+                }
+            }
+        }
+
+        // Allocations must not outlive the reservation that backs them.
+        let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
+        checkpoints.extend(reservations.events().iter().map(StockReservationEvent::occurred_at));
+        checkpoints.sort_unstable();
+        checkpoints.dedup();
+
+        for checkpoint in checkpoints {
+            let mut active_at_checkpoint: HashMap<
+                StockAllocationId,
+                (StockReservationId, crate::ProductionOperationId, f64),
+            > = HashMap::new();
+            for event in events.iter().filter(|event| event.occurred_at <= checkpoint) {
+                match event.kind {
+                    StockAllocationEventKind::Allocated => {
+                        active_at_checkpoint.insert(
+                            event.allocation_id.clone(),
+                            (
+                                event.reservation_id.clone(),
+                                event.operation_id.clone(),
+                                event.quantity,
+                            ),
+                        );
+                    }
+                    StockAllocationEventKind::Released => {
+                        active_at_checkpoint.remove(&event.allocation_id);
+                    }
+                }
+            }
+            for (reservation_id, _, _) in active_at_checkpoint.values() {
+                if reservations
+                    .active_reservation_at(reservation_id, checkpoint)
+                    .is_none()
+                {
+                    return Err(StockAllocationError::ReservationNotActive);
+                }
+            }
+        }
+
+        Ok(Self { events, active })
+    }
+
+    pub fn events(&self) -> &[StockAllocationEvent] {
+        &self.events
+    }
+
+    pub fn allocated_quantity(&self, operation_id: &crate::ProductionOperationId) -> f64 {
+        self.active
+            .values()
+            .filter(|(_, active_operation, _)| active_operation == operation_id)
+            .map(|(_, _, quantity)| *quantity)
+            .sum()
+    }
+
+    pub fn allocations_for_operation(
+        &self,
+        operation_id: &crate::ProductionOperationId,
+    ) -> Vec<&StockAllocationEvent> {
+        self.events
+            .iter()
+            .filter(|event| {
+                event.kind == StockAllocationEventKind::Allocated
+                    && &event.operation_id == operation_id
+                    && self.active.contains_key(&event.allocation_id)
+            })
+            .collect()
+    }
+
+    pub fn allocated_from_reservation(&self, reservation_id: &StockReservationId) -> f64 {
+        self.active
+            .values()
+            .filter(|(active_reservation, _, _)| active_reservation == reservation_id)
+            .map(|(_, _, quantity)| *quantity)
+            .sum()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
