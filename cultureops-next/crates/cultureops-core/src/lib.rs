@@ -1785,22 +1785,22 @@ impl MaterialLotRegister {
                         match material.category {
                             MaterialCategory::CultureMedium => {
                                 cultureops_laboratory::MaterialCategory::CultureMedium
-                            },
+                            }
                             MaterialCategory::Substrate => {
                                 cultureops_laboratory::MaterialCategory::Substrate
-                            },
+                            }
                             MaterialCategory::Spawn => {
                                 cultureops_laboratory::MaterialCategory::Spawn
-                            },
+                            }
                             MaterialCategory::Tissue => {
                                 cultureops_laboratory::MaterialCategory::Tissue
-                            },
+                            }
                             MaterialCategory::Reagent => {
                                 cultureops_laboratory::MaterialCategory::Reagent
-                            },
+                            }
                             MaterialCategory::Other => {
                                 cultureops_laboratory::MaterialCategory::Other
-                            },
+                            }
                         },
                     )
                     .map_err(|error| match error {
