@@ -3,6 +3,9 @@
 //! This crate depends on neutral kernel primitives only. It must not import
 //! Mycology, Laboratory, Green Tech, storage adapters, or provider SDKs.
 
+mod biological_use_case;
+pub use biological_use_case::*;
+
 mod reference_resolution;
 
 pub use reference_resolution::*;
