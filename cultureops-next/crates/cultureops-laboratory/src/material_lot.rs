@@ -70,13 +70,33 @@ impl MaterialLot {
         })
     }
 
-    pub fn id(&self) -> &MaterialLotId { &self.id }
-    pub fn material_id(&self) -> &MaterialId { &self.material_id }
-    pub fn lot_code(&self) -> &str { &self.lot_code }
-    pub fn received_at(&self) -> i64 { self.received_at }
-    pub fn expires_at(&self) -> Option<i64> { self.expires_at }
-    pub fn quantity(&self) -> f64 { self.quantity }
-    pub fn unit_code(&self) -> &str { &self.unit_code }
+    pub fn id(&self) -> &MaterialLotId {
+        &self.id
+    }
+
+    pub fn material_id(&self) -> &MaterialId {
+        &self.material_id
+    }
+
+    pub fn lot_code(&self) -> &str {
+        &self.lot_code
+    }
+
+    pub fn received_at(&self) -> i64 {
+        self.received_at
+    }
+
+    pub fn expires_at(&self) -> Option<i64> {
+        self.expires_at
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
 }
 
 /// Validation failures for physical material lots.
@@ -117,7 +137,9 @@ impl MaterialLotRegister {
         Ok(Self { lots, positions })
     }
 
-    pub fn lots(&self) -> &[MaterialLot] { &self.lots }
+    pub fn lots(&self) -> &[MaterialLot] {
+        &self.lots
+    }
 
     pub fn lot(&self, id: &MaterialLotId) -> Result<&MaterialLot, MaterialLotRegisterError> {
         self.positions
