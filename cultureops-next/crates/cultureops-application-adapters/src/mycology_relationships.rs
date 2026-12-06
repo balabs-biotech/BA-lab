@@ -6,9 +6,8 @@ use cultureops_application::{
 };
 use cultureops_kernel::VersionedReference;
 use cultureops_mycology::{
-    CultureId, EventId, MycologyCultureRegister, MycologyEventLog,
-    MycologyObservationRegister, MycologySampleRegister, ObservationId, ObservationTarget,
-    SampleId,
+    CultureId, EventId, MycologyCultureRegister, MycologyEventLog, MycologyObservationRegister,
+    MycologySampleRegister, ObservationId, ObservationTarget, SampleId,
 };
 
 /// Resolves Mycology-owned references for Application relationship validation.
@@ -240,11 +239,17 @@ mod tests {
         let resolver = fixture.resolver();
 
         assert!(matches!(
-            resolver.resolve(&reference(ApplicationReferenceKind::MycologyCulture, "CUL-LINK")),
+            resolver.resolve(&reference(
+                ApplicationReferenceKind::MycologyCulture,
+                "CUL-LINK"
+            )),
             Ok(ResolvedApplicationReference::BiologicalCulture { .. })
         ));
         assert_eq!(
-            resolver.resolve(&reference(ApplicationReferenceKind::MycologySample, "SMP-LINK")),
+            resolver.resolve(&reference(
+                ApplicationReferenceKind::MycologySample,
+                "SMP-LINK"
+            )),
             Ok(ResolvedApplicationReference::BiologicalSample {
                 reference: VersionedReference::new("SMP-LINK").unwrap(),
                 culture: VersionedReference::new("CUL-LINK").unwrap(),
@@ -266,7 +271,10 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(validate_cross_domain_link_relationship(&resolver, &link), Ok(()));
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Ok(())
+        );
     }
 
     #[test]
@@ -274,7 +282,10 @@ mod tests {
         let fixture = Fixture::new();
         let resolved = fixture
             .resolver()
-            .resolve(&reference(ApplicationReferenceKind::MycologyObservation, "OBS-SAMPLE"))
+            .resolve(&reference(
+                ApplicationReferenceKind::MycologyObservation,
+                "OBS-SAMPLE",
+            ))
             .unwrap();
 
         assert_eq!(
@@ -292,9 +303,10 @@ mod tests {
     fn reports_unknown_mycology_references_without_claiming_unavailability() {
         let fixture = Fixture::new();
         assert_eq!(
-            fixture
-                .resolver()
-                .resolve(&reference(ApplicationReferenceKind::MycologyBiologicalEvent, "EV-MISSING")),
+            fixture.resolver().resolve(&reference(
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                "EV-MISSING"
+            )),
             Err(CrossDomainLinkValidationError::ReferenceNotFound)
         );
     }
@@ -303,9 +315,10 @@ mod tests {
     fn leaves_laboratory_owned_references_to_the_laboratory_adapter() {
         let fixture = Fixture::new();
         assert_eq!(
-            fixture
-                .resolver()
-                .resolve(&reference(ApplicationReferenceKind::LaboratoryMeasurement, "MEAS-1")),
+            fixture.resolver().resolve(&reference(
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "MEAS-1"
+            )),
             Err(CrossDomainLinkValidationError::Unavailable)
         );
     }
