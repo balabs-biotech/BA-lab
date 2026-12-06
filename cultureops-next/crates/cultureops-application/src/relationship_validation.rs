@@ -922,7 +922,10 @@ mod tests {
 
     #[test]
     fn generic_missing_source_reference_maps_to_source_not_found() {
-        let observation = reference(\n            ApplicationReferenceKind::MycologyObservation,\n            "missing-observation",\n        );
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "missing-observation",
+        );
         let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event-1");
         let link = CrossDomainLink::new(
             CrossDomainRelation::ObservationOfBiologicalEvent,
@@ -950,7 +953,10 @@ mod tests {
 
     #[test]
     fn generic_missing_target_reference_maps_to_target_not_found() {
-        let observation = reference(\n            ApplicationReferenceKind::MycologyObservation,\n            "observation-1",\n        );
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "observation-1",
+        );
         let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "missing-event");
         let link = CrossDomainLink::new(
             CrossDomainRelation::ObservationOfBiologicalEvent,
