@@ -347,7 +347,6 @@ mod tests {
     }
 }
 
-
 /// Opaque reference to a Laboratory material definition.
 ///
 /// Application owns cross-domain resolution; this contract deliberately
@@ -386,10 +385,7 @@ pub struct MaterialCatalogResolution {
 }
 
 impl MaterialCatalogResolution {
-    pub fn new(
-        reference: MaterialCatalogReference,
-        status: ReferenceResolutionStatus,
-    ) -> Self {
+    pub fn new(reference: MaterialCatalogReference, status: ReferenceResolutionStatus) -> Self {
         Self { reference, status }
     }
 
@@ -452,8 +448,7 @@ mod material_resolution_tests {
 
     #[test]
     fn material_reference_preserves_opaque_id_and_contract_version() {
-        let reference =
-            MaterialCatalogReference::from_versioned("material:agar", 2).unwrap();
+        let reference = MaterialCatalogReference::from_versioned("material:agar", 2).unwrap();
 
         assert_eq!(reference.reference().as_str(), "material:agar");
         assert_eq!(reference.reference().contract_version(), 2);
