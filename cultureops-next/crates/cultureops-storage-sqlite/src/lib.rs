@@ -5803,3 +5803,239 @@ mod application_unit_of_work_tests {
         let _ = std::fs::remove_file(path);
     }
 }
+
+
+#[cfg(test)]
+mod mycology_measurement_use_case_tests {
+    use super::*;
+    use cultureops_application::{
+        execute_authorized_biological_use_case, BiologicalReference, BiologicalReferenceKind,
+        BiologicalReferenceResolver, ReferenceResolution, ReferenceResolutionError,
+        ReferenceResolutionStatus, UseCaseAuthorizationPort, UseCaseAuthorizationRequest,
+        UseCasePermission, UseCaseTransaction,
+    };
+    use cultureops_core::{
+        ApplicationContext, BiologicalCatalog, CultureId, CultureRecord, MeasurementId,
+        MeasurementRecord, ObservationTarget, OrganizationId, RequestId, UserId,
+    };
+    use cultureops_mycology::{
+        MaterialReference, MycologyCultureRegister, MycologyCultureRegisterError, Species,
+        SpeciesId, Strain, StrainId,
+    };
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+
+    fn database_path() -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-mycology-measurement-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("mycology-use-case-user").unwrap(),
+            OrganizationId::parse("mycology-use-case-org").unwrap(),
+            RequestId::parse("mycology-use-case-request").unwrap(),
+        )
+    }
+
+    fn cultures() -> MycologyCultureRegister {
+        let species_id = SpeciesId::parse("SP-SQLITE-USECASE").unwrap();
+        let strain_id = StrainId::parse("ST-SQLITE-USECASE").unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: species_id.clone(),
+                scientific_name: "Pleurotus ostreatus".to_owned(),
+            }],
+            vec![Strain {
+                id: strain_id.clone(),
+                species_id,
+                designation: "BA-SQLITE-USECASE".to_owned(),
+            }],
+        )
+        .unwrap();
+        MycologyCultureRegister::new(
+            catalog,
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-SQLITE-USECASE").unwrap(),
+                strain_id,
+                material_id: MaterialReference::new("MAT-OPAQUE-SQLITE").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap()
+    }
+
+    struct Resolver<'a> {
+        cultures: &'a MycologyCultureRegister,
+    }
+
+    impl BiologicalReferenceResolver for Resolver<'_> {
+        fn resolve(
+            &self,
+            reference: &BiologicalReference,
+        ) -> Result<ReferenceResolution, ReferenceResolutionError> {
+            let status = match reference.kind() {
+                BiologicalReferenceKind::Culture => {
+                    let id = CultureId::parse(reference.reference().as_str())
+                        .map_err(|_| ReferenceResolutionError::NotFound)?;
+                    match self.cultures.culture(&id) {
+                        Ok(_) => ReferenceResolutionStatus::Found,
+                        Err(MycologyCultureRegisterError::CultureNotFound) => {
+                            ReferenceResolutionStatus::NotFound
+                        }
+                        Err(_) => return Err(ReferenceResolutionError::Unavailable),
+                    }
+                }
+                BiologicalReferenceKind::Sample => {
+                    return Err(ReferenceResolutionError::NotFound);
+                }
+            };
+            Ok(ReferenceResolution::new(reference.clone(), status))
+        }
+    }
+
+    struct Allow;
+
+    impl UseCaseAuthorizationPort<SqliteTransaction> for Allow {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _: &mut SqliteTransaction,
+            _: &UseCaseAuthorizationRequest,
+        ) -> Result<bool, Self::Error> {
+            Ok(true)
+        }
+    }
+
+    fn authorization_request(context: ApplicationContext) -> UseCaseAuthorizationRequest {
+        UseCaseAuthorizationRequest::new(
+            context,
+            UseCasePermission::Create,
+            "measurement",
+            "MEAS-SQLITE-USECASE",
+        )
+        .unwrap()
+    }
+
+    fn measurement() -> MeasurementRecord {
+        MeasurementRecord::new(
+            MeasurementId::parse("MEAS-SQLITE-USECASE").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("CUL-SQLITE-USECASE").unwrap()),
+            "temperature",
+            24.5,
+            "Cel",
+            1_800_000_000,
+            Some("thermometer".to_owned()),
+            Some("INC-01".to_owned()),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn authorized_mycology_culture_measurement_is_committed_to_real_sqlite_history() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let cultures = cultures();
+        let resolver = Resolver {
+            cultures: &cultures,
+        };
+        let context = context();
+        let request = authorization_request(context.clone());
+        let biological_reference = BiologicalReference::culture("CUL-SQLITE-USECASE").unwrap();
+        let expected_measurement = measurement();
+
+        let recorded = execute_authorized_biological_use_case(
+            &store,
+            &Allow,
+            &resolver,
+            &request,
+            &biological_reference,
+            |transaction, resolved| {
+                assert_eq!(resolved.reference().as_str(), "CUL-SQLITE-USECASE");
+                let record = expected_measurement.clone();
+                store
+                    .append(transaction, &context, record.clone(), 0)
+                    .map_err(|_| "measurement persistence failed")?;
+                Ok::<_, &'static str>(record)
+            },
+        )
+        .unwrap();
+
+        assert_eq!(recorded, expected_measurement);
+
+        let target = ObservationTarget::Culture(
+            CultureId::parse("CUL-SQLITE-USECASE").unwrap(),
+        );
+        let mut read = store
+            .begin_local(&LocalStorageScope::from_context(&context))
+            .unwrap();
+        let history = store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .unwrap();
+        assert_eq!(history.revision(), 1);
+        assert_eq!(history.measurements(), &[expected_measurement]);
+        ApplicationTransaction::commit(read).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn failed_mycology_measurement_use_case_rolls_back_sqlite_history_append() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let cultures = cultures();
+        let resolver = Resolver {
+            cultures: &cultures,
+        };
+        let context = context();
+        let request = authorization_request(context.clone());
+        let biological_reference = BiologicalReference::culture("CUL-SQLITE-USECASE").unwrap();
+        let record = measurement();
+
+        let result = execute_authorized_biological_use_case(
+            &store,
+            &Allow,
+            &resolver,
+            &request,
+            &biological_reference,
+            |transaction, _| {
+                store
+                    .append(transaction, &context, record.clone(), 0)
+                    .map_err(|_| "measurement persistence failed")?;
+                Err::<(), _>("operation failed after append")
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(
+                cultureops_application::BiologicalUseCaseExecutionError::Operation(
+                    "operation failed after append"
+                )
+            )
+        );
+
+        let target = ObservationTarget::Culture(
+            CultureId::parse("CUL-SQLITE-USECASE").unwrap(),
+        );
+        let mut read = store
+            .begin_local(&LocalStorageScope::from_context(&context))
+            .unwrap();
+        assert!(store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .is_none());
+        ApplicationTransaction::commit(read).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+}
