@@ -110,8 +110,7 @@ mod tests {
     fn authorized_measurement_use_case_resolves_real_mycology_culture_before_recording() {
         use cultureops_application::{
             execute_authorized_biological_use_case, UseCaseAuthorizationPort,
-            UseCaseAuthorizationRequest, UseCasePermission, UseCaseTransaction,
-            UseCaseUnitOfWork,
+            UseCaseAuthorizationRequest, UseCasePermission, UseCaseTransaction, UseCaseUnitOfWork,
         };
         use cultureops_kernel::{ApplicationContext, OrganizationId, RequestId, UserId};
         use cultureops_laboratory::{MeasurementRecord, MeasurementSubject};
