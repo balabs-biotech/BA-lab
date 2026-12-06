@@ -163,8 +163,16 @@ mod material_lot_register_tests {
     }
 
     fn lot(id: &str, material_id: &str) -> MaterialLot {
-        MaterialLot::new(id, material_id, "SUPPLIER-BATCH-01", 100, Some(500), 2.5, "kg")
-            .unwrap()
+        MaterialLot::new(
+            id,
+            material_id,
+            "SUPPLIER-BATCH-01",
+            100,
+            Some(500),
+            2.5,
+            "kg",
+        )
+        .unwrap()
     }
 
     #[test]
