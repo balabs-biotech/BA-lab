@@ -11,6 +11,8 @@ path = "src/lib.rs"
 
 [dependencies]
 cultureops-kernel = { path = "../cultureops-kernel" }
+cultureops-core = { path = "../cultureops-core" }
+cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
 cultureops-application = { path = "../cultureops-application" }
 cultureops-laboratory = { path = "../cultureops-laboratory" }
 cultureops-mycology = { path = "../cultureops-mycology" }
