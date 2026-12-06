@@ -75,10 +75,10 @@ mod tests {
     }
 
     #[test]
-    fn core_adapter_does_not_accept_blank_or_malformed_material_ids() {
+    fn core_adapter_does_not_silently_normalize_material_ids() {
         let catalogue = catalogue();
         let resolver = CoreMaterialCatalogResolver::new(&catalogue);
-        let reference = MaterialCatalogReference::new("   ").unwrap();
+        let reference = MaterialCatalogReference::new("MAT-AGAR ").unwrap();
 
         assert_eq!(
             require_resolved_material(&resolver, &reference),
