@@ -76,3 +76,7 @@ Les exigences de sécurité, d'autorisation, de protection des sessions et de pr
 The first slice formalizes biological culture lineage: stable identifiers,
 unique nodes, existing parents, no self-parenting, no cycles, and deterministic
 ancestor/descendant traversal.
+
+## Progress tracking
+
+The weighted, evidence-based progress baseline is maintained in [progress-baseline.md](docs/progress-baseline.md). It defines fixed architecture weights, measurable milestones and the global calculation; do not replace it with informal averages.
