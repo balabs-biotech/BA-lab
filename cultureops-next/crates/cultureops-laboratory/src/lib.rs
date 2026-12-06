@@ -427,11 +427,9 @@ pub use production::{
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
     ProductionOperationStatus,
 };
+pub use production_input::{ProductionInputError, ProductionInputLink, ProductionInputRegister};
 pub use production_output::{
     ProductionOutput, ProductionOutputError, ProductionOutputId, ProductionOutputRegister,
-};
-pub use production_input::{
-    ProductionInputError, ProductionInputLink, ProductionInputRegister,
 };
 
 mod material;
