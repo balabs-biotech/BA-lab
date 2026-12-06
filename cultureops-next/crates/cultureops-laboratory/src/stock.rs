@@ -347,7 +347,6 @@ impl StockReservationRegister {
         stock: &StockLedger,
         validate_future_stock_coverage: bool,
     ) -> Result<Self, StockReservationError> {
-
         let mut event_ids = HashSet::with_capacity(events.len());
         let mut seen_reservations = HashSet::new();
         let mut active: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
@@ -436,7 +435,6 @@ impl StockReservationRegister {
                     }
                 }
             }
-
         }
 
         Ok(Self { events, active })
