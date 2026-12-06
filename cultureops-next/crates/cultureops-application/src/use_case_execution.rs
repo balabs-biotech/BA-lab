@@ -259,6 +259,45 @@ mod tests {
     }
 
     #[test]
+    fn authorization_service_failure_rolls_back_and_never_runs_operation() {
+        struct UnavailableAuthorization;
+
+        impl UseCaseAuthorizationPort<Transaction> for UnavailableAuthorization {
+            type Error = &'static str;
+
+            fn authorize(
+                &self,
+                _: &mut Transaction,
+                _: &UseCaseAuthorizationRequest,
+            ) -> Result<bool, Self::Error> {
+                Err("authorization unavailable")
+            }
+        }
+
+        let uow = UnitOfWork::default();
+        let mut called = false;
+        let result = execute_authorized_use_case(
+            &uow,
+            &UnavailableAuthorization,
+            &request(),
+            |_: &mut Transaction| {
+                called = true;
+                Ok::<_, &'static str>(())
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(UseCaseExecutionError::AuthorizationService(
+                "authorization unavailable"
+            ))
+        );
+        assert!(!called);
+        assert_eq!(uow.commits.load(Ordering::SeqCst), 0);
+        assert_eq!(uow.rollbacks.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
     fn invalid_resource_target_is_rejected_before_authorization() {
         let context = request().context().clone();
         assert_eq!(
