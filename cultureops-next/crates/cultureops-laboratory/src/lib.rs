@@ -427,6 +427,9 @@ pub use production::{
 };
 
 mod material;
+mod material_lot;
+pub use material_lot::{MaterialLot, MaterialLotId, MaterialLotRegister, MaterialLotRegisterError};
+
 pub use material::{
     Material, MaterialCategory, MaterialId, MaterialRegister, MaterialRegisterError,
 };
