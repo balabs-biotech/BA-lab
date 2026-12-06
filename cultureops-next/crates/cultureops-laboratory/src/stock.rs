@@ -644,7 +644,10 @@ impl StockAllocationRegister {
                 StockAllocationId,
                 (StockReservationId, crate::ProductionOperationId, f64),
             > = HashMap::new();
-            for event in events.iter().filter(|event| event.occurred_at <= checkpoint) {
+            for event in events
+                .iter()
+                .filter(|event| event.occurred_at <= checkpoint)
+            {
                 match event.kind {
                     StockAllocationEventKind::Allocated => {
                         active_at_checkpoint.insert(
@@ -893,7 +896,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod stock_commitment_tests {
     use super::*;
@@ -970,9 +972,27 @@ mod stock_commitment_tests {
         let (lots, lot_id, stock) = setup();
         let register = StockReservationRegister::new(
             vec![
-                reservation_event("RE-1", "RES-1", StockReservationEventKind::Reserved, 3.0, 110),
-                reservation_event("RE-2", "RES-1", StockReservationEventKind::Released, 0.0, 130),
-                reservation_event("RE-3", "RES-2", StockReservationEventKind::Reserved, 4.0, 140),
+                reservation_event(
+                    "RE-1",
+                    "RES-1",
+                    StockReservationEventKind::Reserved,
+                    3.0,
+                    110,
+                ),
+                reservation_event(
+                    "RE-2",
+                    "RES-1",
+                    StockReservationEventKind::Released,
+                    0.0,
+                    130,
+                ),
+                reservation_event(
+                    "RE-3",
+                    "RES-2",
+                    StockReservationEventKind::Reserved,
+                    4.0,
+                    140,
+                ),
             ],
             &lots,
             &stock,
@@ -980,8 +1000,10 @@ mod stock_commitment_tests {
         .unwrap();
 
         assert!((register.reserved_quantity(&lot_id) - 4.0).abs() < f64::EPSILON);
-        assert!((register.available_quantity(&lot_id, &lots, &stock).unwrap() - 6.0).abs()
-            < f64::EPSILON);
+        assert!(
+            (register.available_quantity(&lot_id, &lots, &stock).unwrap() - 6.0).abs()
+                < f64::EPSILON
+        );
         assert!((stock.balance(&lot_id, &lots).unwrap() - 10.0).abs() < f64::EPSILON);
         assert!(!register.is_active(&StockReservationId::parse("RES-1").unwrap()));
         assert!(register.is_active(&StockReservationId::parse("RES-2").unwrap()));
@@ -1147,11 +1169,12 @@ mod stock_commitment_tests {
 
         let operation_id = ProductionOperationId::parse("OP-1").unwrap();
         assert_eq!(allocations.allocated_quantity(&operation_id), 0.0);
-        assert!(allocations.allocations_for_operation(&operation_id).is_empty());
+        assert!(allocations
+            .allocations_for_operation(&operation_id)
+            .is_empty());
         assert_eq!(
-            allocations.allocated_from_reservation(
-                &StockReservationId::parse("RES-ALLOC").unwrap()
-            ),
+            allocations
+                .allocated_from_reservation(&StockReservationId::parse("RES-ALLOC").unwrap()),
             0.0
         );
     }
@@ -1230,8 +1253,20 @@ mod stock_commitment_tests {
         let (lots, _, stock) = setup();
         let reservations = StockReservationRegister::new(
             vec![
-                reservation_event("RE-1", "RES-ALLOC", StockReservationEventKind::Reserved, 6.0, 110),
-                reservation_event("RE-2", "RES-ALLOC", StockReservationEventKind::Released, 0.0, 130),
+                reservation_event(
+                    "RE-1",
+                    "RES-ALLOC",
+                    StockReservationEventKind::Reserved,
+                    6.0,
+                    110,
+                ),
+                reservation_event(
+                    "RE-2",
+                    "RES-ALLOC",
+                    StockReservationEventKind::Released,
+                    0.0,
+                    130,
+                ),
             ],
             &lots,
             &stock,
