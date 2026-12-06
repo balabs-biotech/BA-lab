@@ -5804,7 +5804,6 @@ mod application_unit_of_work_tests {
     }
 }
 
-
 #[cfg(test)]
 mod mycology_measurement_use_case_tests {
     use super::*;
@@ -5969,9 +5968,7 @@ mod mycology_measurement_use_case_tests {
 
         assert_eq!(recorded, expected_measurement);
 
-        let target = ObservationTarget::Culture(
-            CultureId::parse("CUL-SQLITE-USECASE").unwrap(),
-        );
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-SQLITE-USECASE").unwrap());
         let mut read = store
             .begin_local(&LocalStorageScope::from_context(&context))
             .unwrap();
