@@ -919,4 +919,107 @@ mod tests {
             Err(CrossDomainLinkValidationError::RelationshipMismatch)
         );
     }
+
+    #[test]
+    fn generic_missing_source_reference_maps_to_source_not_found() {
+        let observation = reference(ApplicationReferenceKind::MycologyObservation, "missing-observation");
+        let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event-1");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::ObservationOfBiologicalEvent,
+            observation.clone(),
+            event.clone(),
+            None,
+        )
+        .unwrap();
+        let mut resolver = resolver(vec![(
+            event,
+            ResolvedApplicationReference::BiologicalEvent {
+                culture: versioned("culture-1"),
+            },
+        )]);
+        resolver.failures.insert(
+            observation,
+            CrossDomainLinkValidationError::ReferenceNotFound,
+        );
+
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Err(CrossDomainLinkValidationError::SourceNotFound)
+        );
+    }
+
+    #[test]
+    fn generic_missing_target_reference_maps_to_target_not_found() {
+        let observation = reference(ApplicationReferenceKind::MycologyObservation, "observation-1");
+        let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "missing-event");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::ObservationOfBiologicalEvent,
+            observation.clone(),
+            event.clone(),
+            None,
+        )
+        .unwrap();
+        let mut resolver = resolver(vec![(
+            observation,
+            ResolvedApplicationReference::BiologicalObservation {
+                target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
+                culture: versioned("culture-1"),
+            },
+        )]);
+        resolver.failures.insert(
+            event,
+            CrossDomainLinkValidationError::ReferenceNotFound,
+        );
+
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Err(CrossDomainLinkValidationError::TargetNotFound)
+        );
+    }
+
+    #[test]
+    fn generic_missing_context_reference_maps_to_context_not_found() {
+        let unit = reference(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "unit-1",
+        );
+        let experiment = reference(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "missing-experiment",
+        );
+        let observation = reference(ApplicationReferenceKind::MycologyObservation, "observation-1");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::ExperimentUnitEvidence,
+            unit.clone(),
+            observation.clone(),
+            Some(experiment.clone()),
+        )
+        .unwrap();
+        let mut resolver = resolver(vec![
+            (
+                unit,
+                ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: versioned("experiment-1"),
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
+                    culture: versioned("culture-1"),
+                },
+            ),
+            (
+                observation,
+                ResolvedApplicationReference::BiologicalObservation {
+                    target: ResolvedBiologicalTarget::Culture(versioned("culture-1")),
+                    culture: versioned("culture-1"),
+                },
+            ),
+        ]);
+        resolver.failures.insert(
+            experiment,
+            CrossDomainLinkValidationError::ReferenceNotFound,
+        );
+
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Err(CrossDomainLinkValidationError::ContextNotFound)
+        );
+    }
 }
