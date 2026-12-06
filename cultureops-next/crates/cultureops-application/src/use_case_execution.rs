@@ -235,10 +235,7 @@ mod tests {
                 Ok::<_, &'static str>(())
             },
         );
-        assert_eq!(
-            result,
-            Err(UseCaseExecutionError::Denied)
-        );
+        assert_eq!(result, Err(UseCaseExecutionError::Denied));
         assert!(!called);
         assert_eq!(uow.commits.load(Ordering::SeqCst), 0);
         assert_eq!(uow.rollbacks.load(Ordering::SeqCst), 1);
