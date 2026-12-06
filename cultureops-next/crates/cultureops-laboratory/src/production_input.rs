@@ -65,6 +65,7 @@ pub enum ProductionInputError {
     InputConsumedAfterOutput,
     AttributionExceedsConsumption,
     ConsumptionExceedsAllocation,
+    MovementLinkedToMultipleAllocations,
 }
 
 /// Validated genealogy from physical source-lot consumption to produced lots.
@@ -90,6 +91,8 @@ impl ProductionInputRegister {
             StockAllocationId,
             (f64, HashSet<crate::StockMovementId>),
         > = HashMap::new();
+        let mut allocation_by_movement: HashMap<crate::StockMovementId, StockAllocationId> =
+            HashMap::new();
 
         for link in &links {
             if !unique.insert((
@@ -128,6 +131,12 @@ impl ProductionInputRegister {
                         && event.kind() == StockAllocationEventKind::Allocated
                 })
                 .ok_or(ProductionInputError::AllocationNotFound)?;
+            if allocation_by_movement
+                .insert(link.movement_id.clone(), link.allocation_id.clone())
+                .is_some_and(|allocation_id| allocation_id != link.allocation_id)
+            {
+                return Err(ProductionInputError::MovementLinkedToMultipleAllocations);
+            }
             let allocation_consumption = consumed_by_allocation
                 .entry(link.allocation_id.clone())
                 .or_insert_with(|| (0.0, HashSet::new()));
