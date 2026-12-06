@@ -12,7 +12,7 @@
 - `cultureops-laboratory` : créé ; possède `MeasurementSubject`, `MeasurementId`, `MeasurementRecord`, `MeasurementRegister`, `ProtocolId`, `ProtocolStep`, `ProtocolDefinition`, `ProtocolRegister`, `ExperimentId`, `ExperimentalUnitId`, `ExperimentalUnit`, `ExperimentRecord` et `ExperimentRegister`. Core conserve des façades de compatibilité ; la résolution croisée des références biologiques reste temporairement dans ces façades.
 - `cultureops-core` : reste transitoire et contient encore la façade de compatibilité `CultureRegister`, les modules applicatifs et la majorité des autres modèles. Cette façade conserve le contrôle historique du catalogue des matériaux puis délègue les invariants biologiques à `MycologyCultureRegister`. `CultureRecord`, `MycologyCultureRegister`, `EventId`, `CultureEvent`, `CultureEventKind`, `MycologyEventLog`, `SampleId`, `SampleRecord` et `MycologySampleRegister` sont ré-exportés depuis Mycologie. `cultureops-core::EventLog` est une façade de compatibilité qui délègue la validation et le tri chronologique au journal Mycologie. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
 - `cultureops-application` : créé ; possède les contrats de résolution des références biologiques et matériaux ainsi que leurs gardes unitaires et en lot. Il dépend uniquement du Kernel.
-- `cultureops-application-adapters` : créé ; première frontière de composition concrète. Il implémente le port `MaterialCatalogResolver` avec le registre possédé par Laboratoire. Les adaptateurs biologiques et les autres compositions inter-domaines restent à construire.
+- `cultureops-application-adapters` : créé ; frontière de composition concrète. Il implémente `MaterialCatalogResolver` avec le registre Laboratoire et `BiologicalReferenceResolver` avec les registres Mycology pour les références Culture et Sample. Les autres compositions inter-domaines restent à construire.
 
 ## 1. Propriétaires métier
 
@@ -20,7 +20,7 @@
 
 Propriétaire des concepts biologiques et de leurs invariants :
 - `CultureId`, `Species`, `Strain`, `BiologicalCatalog`
-- `Culture`, `CultureRecord`, `MycologyCultureRegister`, `Lineage`, `EventId`, `CultureEvent`, `CultureEventKind`, `MycologyEventLog`, `SampleId`, `SampleRecord`, `MycologySampleRegister`, `MaterialReference` (contrat de référence vers un matériau possédé par Laboratoire). Le registre biologique valide les cultures, souches, générations et filiations sans résoudre les références matériaux. La résolution reste provisoirement dans la façade de compatibilité core.
+- `Culture`, `CultureRecord`, `MycologyCultureRegister`, `Lineage`, `EventId`, `CultureEvent`, `CultureEventKind`, `MycologyEventLog`, `SampleId`, `SampleRecord`, `MycologySampleRegister`, `MaterialReference` (contrat de référence vers un matériau possédé par Laboratoire). Le registre biologique valide les cultures, souches, générations et filiations sans résoudre les références matériaux. La résolution des références biologiques est assurée par l'adaptateur applicatif composé avec les registres Mycology.
 - `CultureEventKind`, `CultureEvent`, `EventLog`
 - `ObservationEventLink`, `ObservationEventLinkRegister` lorsqu'ils décrivent l'historique biologique d'une culture
 - `EventSampleLink`, `EventSampleLinkRegister` lorsqu'ils relient un événement biologique à un échantillon biologique.
@@ -84,7 +84,7 @@ Aucune dépendance directe Mycologie ↔ Green Tech n'est autorisée. Un cas d'u
 6. `cultureops-application-adapters` : adaptateurs de ports applicatifs, composés avec les domaines propriétaires ; aucune dépendance vers le stockage ou le réseau.
 7. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
 
-État effectif au 6 décembre 2026 : `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-laboratory`, `cultureops-application` et `cultureops-application-adapters` sont membres du workspace. Application expose les ports de résolution biologiques et matériaux sans dépendre des domaines. L'adaptateur concret de catalogue matériaux est désormais dans `cultureops-application-adapters` ; Core ne conserve qu'un alias de compatibilité. Les adaptateurs biologiques et le déplacement des orchestrations restantes depuis Core restent à faire.
+État effectif au 6 décembre 2026 : `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-laboratory`, `cultureops-application` et `cultureops-application-adapters` sont membres du workspace. Application expose les ports de résolution biologiques et matériaux sans dépendre des domaines. Les adaptateurs concrets de catalogue matériaux et de références biologiques (Culture et Sample) sont dans `cultureops-application-adapters`. Le déplacement des orchestrations restantes depuis Core reste à faire.
 
 Graphe de dépendances visé :
 
@@ -129,7 +129,7 @@ Les domaines ne dépendent pas les uns des autres. Les adaptateurs applicatifs d
 **Contrat de référence inter-domaines :** `cultureops-kernel` fournit `VersionedReference` (valeur opaque + version positive), sans résolution ni sémantique métier. Les contrats Mycology/Laboratoire/Green Tech donnent le sens à ces références dans leurs propres champs ; l'orchestration applicative en assure la résolution et l'autorisation.
 
 
-**Première frontière Application :** `cultureops-application` possède `BiologicalReference` (type Culture/Sample + référence opaque versionnée), le port `BiologicalReferenceResolver`, le résultat de résolution et une garde qui distingue absence, indisponibilité, incompatibilité de contrat et refus d'autorisation. Le crate ne dépend d'aucun domaine ; les adaptateurs qui implémenteront ce port doivent être composés à l'extérieur des crates métier.
+**Frontière Application et adaptateurs biologiques :** `cultureops-application` possède `BiologicalReference` (type Culture/Sample + référence opaque versionnée), le port `BiologicalReferenceResolver`, le résultat de résolution et une garde qui distingue absence, indisponibilité, incompatibilité de contrat et refus d'autorisation. Le crate ne dépend d'aucun domaine. `cultureops-application-adapters` implémente ce port en consultant les registres Mycology propriétaires de Culture et Sample ; l'adaptateur ne duplique aucune règle biologique et ne modifie aucun registre.
 
 
 **Extraction Laboratoire — étape protocoles :** le type valeur `ProtocolStep` est maintenant défini dans `cultureops-laboratory`. Core le réexporte temporairement pour préserver les imports historiques. La définition versionnée (`ProtocolDefinition`) et son registre restent encore dans Core : l'extraction du protocole n'est donc que partielle. Cette étape ne modifie ni les protocoles stockés ni les règles d'exécution.

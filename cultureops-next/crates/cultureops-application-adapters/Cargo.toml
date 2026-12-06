@@ -12,3 +12,4 @@ path = "src/lib.rs"
 [dependencies]
 cultureops-application = { path = "../cultureops-application" }
 cultureops-laboratory = { path = "../cultureops-laboratory" }
+cultureops-mycology = { path = "../cultureops-mycology" }
