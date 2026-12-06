@@ -294,6 +294,13 @@ impl ProductionYield {
         let mut output_quantity = 0.0;
         let mut seen_movements = HashSet::new();
 
+        for output in outputs
+            .outputs()
+            .iter()
+            .filter(|output| output.operation_id() == operation_id)
+        {
+        }
+
         for link in inputs.links() {
             let Some(output) = outputs
                 .outputs()
