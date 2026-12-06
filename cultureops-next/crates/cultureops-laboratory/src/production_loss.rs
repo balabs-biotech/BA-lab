@@ -522,7 +522,7 @@ mod tests {
         .unwrap();
         let inputs = ProductionInputRegister::new(
             vec![
-                ProductionInputLink::new(output_id, allocation_id, movement_id.clone(), 2.0)
+                ProductionInputLink::new(output_id, allocation_id.clone(), movement_id.clone(), 2.0)
                     .unwrap(),
             ],
             &outputs,
