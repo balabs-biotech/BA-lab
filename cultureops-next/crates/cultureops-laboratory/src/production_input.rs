@@ -64,6 +64,7 @@ pub enum ProductionInputError {
     ReservationLotMismatch,
     InputConsumedAfterOutput,
     AttributionExceedsConsumption,
+    ConsumptionExceedsAllocation,
 }
 
 /// Validated genealogy from physical source-lot consumption to produced lots.
@@ -85,6 +86,7 @@ impl ProductionInputRegister {
     ) -> Result<Self, ProductionInputError> {
         let mut unique = HashSet::with_capacity(links.len());
         let mut attributed_by_movement: HashMap<crate::StockMovementId, f64> = HashMap::new();
+        let mut consumed_by_allocation: HashMap<StockAllocationId, (f64, HashSet<crate::StockMovementId>)> = HashMap::new();
 
         for link in &links {
             if !unique.insert((
@@ -123,6 +125,15 @@ impl ProductionInputRegister {
                         && event.kind() == StockAllocationEventKind::Allocated
                 })
                 .ok_or(ProductionInputError::AllocationNotFound)?;
+            let allocation_consumption = consumed_by_allocation
+                .entry(link.allocation_id.clone())
+                .or_insert_with(|| (0.0, HashSet::new()));
+            if allocation_consumption.1.insert(link.movement_id.clone()) {
+                allocation_consumption.0 += -movement.quantity_delta();
+            }
+            if allocation_consumption.0 > first_allocation.quantity() + f64::EPSILON {
+                return Err(ProductionInputError::ConsumptionExceedsAllocation);
+            }
             if first_allocation.operation_id() != output.operation_id() {
                 return Err(ProductionInputError::AllocationOperationMismatch);
             }
