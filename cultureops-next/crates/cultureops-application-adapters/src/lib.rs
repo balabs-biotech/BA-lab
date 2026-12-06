@@ -7,7 +7,9 @@
 mod biological_reference;
 mod material_catalog;
 mod mycology_relationships;
+mod sqlite_use_case;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
+pub use sqlite_use_case::{SqliteUseCaseTransaction, SqliteUseCaseUnitOfWork};
