@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernier recalcul :** validation du commit `36ce4bb4da3a8e89dffbe0c82d209ab165613250` ; jalons Application 7 et Laboratory 7 validés par le workflow Rust dédié.
+**Dernier recalcul :** validation du commit `80e94865caa6fccff00d9772efabc299c60b2b8b` ; jalons Application 7 et Laboratory 7 validés par le workflow Rust dédié. Le registre de sorties de production est validé, mais le jalon 8 reste incomplet.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
@@ -72,7 +72,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 9. Équipements et opérations de laboratoire.
 10. Retrait des façades et règles métier transitoires encore dans Core.
 
-État : **7/10**. Les cinq premiers jalons et le catalogue matériaux/lots sont représentés dans `cultureops-laboratory`. Le crate Laboratory possède maintenant le registre des mouvements et soldes de stock, les réservations et les allocations, avec tests directs des invariants : solde non négatif, chronologie, quantité disponible, libération, non-dépassement des réservations, rattachement à une opération et interdiction de conserver une allocation après libération de sa réservation. Les façades de compatibilité Core délèguent ces règles aux registres Laboratory. Le parcours de fulfillment lié à la production reste dans Core et sera traité avec le jalon production. Le workflow Rust dédié passe formatage, frontières de dépendances, tests métier et Clippy sur le commit `36ce4bb4da3a8e89dffbe0c82d209ab165613250`. Les jalons production, équipements et retrait des façades Core restent ouverts.
+État : **7/10**. Les cinq premiers jalons et le catalogue matériaux/lots sont représentés dans `cultureops-laboratory`. Le crate Laboratory possède maintenant le registre des mouvements et soldes de stock, les réservations et les allocations, avec tests directs des invariants : solde non négatif, chronologie, quantité disponible, libération, non-dépassement des réservations, rattachement à une opération et interdiction de conserver une allocation après libération de sa réservation. Les façades de compatibilité Core délèguent ces règles aux registres Laboratory. Le parcours de fulfillment lié à la production reste dans Core et sera traité avec le jalon production. Travail partiel non compté pour le jalon 8 : `ProductionOutputRegister` valide les lots produits, la quantité, l'unité, l'horodatage de production et l'état de l'opération ; ses tests passent sur le commit `80e94865caa6fccff00d9772efabc299c60b2b8b`. Le jalon 8 reste ouvert tant que les entrées, les sorties et leur rapprochement dans un flux de production complet ne sont pas validés. Le workflow Rust dédié passe formatage, frontières de dépendances, tests métier et Clippy sur le commit `80e94865caa6fccff00d9772efabc299c60b2b`. Les jalons production complet, équipements et retrait des façades Core restent ouverts.
 
 ### Green Tech — 7 jalons
 
