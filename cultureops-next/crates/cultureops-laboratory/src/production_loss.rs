@@ -299,6 +299,13 @@ impl ProductionYield {
             .iter()
             .filter(|output| output.operation_id() == operation_id)
         {
+            if !inputs
+                .links()
+                .iter()
+                .any(|link| link.output_id() == output.id())
+            {
+                return Err(ProductionYieldError::OutputWithoutInputGenealogy);
+            }
         }
 
         for link in inputs.links() {
