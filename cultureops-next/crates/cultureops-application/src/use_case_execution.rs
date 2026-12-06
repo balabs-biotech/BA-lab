@@ -297,6 +297,98 @@ mod tests {
         assert_eq!(uow.rollbacks.load(Ordering::SeqCst), 1);
     }
 
+    struct FailingBeginUnitOfWork;
+
+    impl UseCaseUnitOfWork for FailingBeginUnitOfWork {
+        type Error = &'static str;
+        type Transaction = Transaction;
+
+        fn begin(&self, _: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
+            Err("begin failure")
+        }
+    }
+
+    #[test]
+    fn begin_failure_is_reported_without_running_authorization_or_operation() {
+        let mut called = false;
+        let result = execute_authorized_use_case(
+            &FailingBeginUnitOfWork,
+            &Authorization { allowed: true },
+            &request(),
+            |_: &mut Transaction| {
+                called = true;
+                Ok::<_, &'static str>(())
+            },
+        );
+
+        assert_eq!(result, Err(UseCaseExecutionError::Begin("begin failure")));
+        assert!(!called);
+    }
+
+    struct CommitFailTransaction {
+        rollbacks: Arc<AtomicUsize>,
+    }
+
+    impl UseCaseTransaction for CommitFailTransaction {
+        type Error = &'static str;
+
+        fn commit(self) -> Result<(), Self::Error> {
+            Err("commit failure")
+        }
+    }
+
+    impl Drop for CommitFailTransaction {
+        fn drop(&mut self) {
+            self.rollbacks.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+
+    struct CommitFailUnitOfWork {
+        rollbacks: Arc<AtomicUsize>,
+    }
+
+    impl UseCaseUnitOfWork for CommitFailUnitOfWork {
+        type Error = &'static str;
+        type Transaction = CommitFailTransaction;
+
+        fn begin(&self, _: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
+            Ok(CommitFailTransaction {
+                rollbacks: self.rollbacks.clone(),
+            })
+        }
+    }
+
+    struct CommitFailAuthorization;
+
+    impl UseCaseAuthorizationPort<CommitFailTransaction> for CommitFailAuthorization {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _: &mut CommitFailTransaction,
+            _: &UseCaseAuthorizationRequest,
+        ) -> Result<bool, Self::Error> {
+            Ok(true)
+        }
+    }
+
+    #[test]
+    fn commit_failure_is_reported_and_uncommitted_transaction_is_dropped() {
+        let rollbacks = Arc::new(AtomicUsize::new(0));
+        let uow = CommitFailUnitOfWork {
+            rollbacks: rollbacks.clone(),
+        };
+        let result = execute_authorized_use_case(
+            &uow,
+            &CommitFailAuthorization,
+            &request(),
+            |_: &mut CommitFailTransaction| Ok::<_, &'static str>(()),
+        );
+
+        assert_eq!(result, Err(UseCaseExecutionError::Commit("commit failure")));
+        assert_eq!(rollbacks.load(Ordering::SeqCst), 1);
+    }
+
     #[test]
     fn invalid_resource_target_is_rejected_before_authorization() {
         let context = request().context().clone();
