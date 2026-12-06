@@ -1,0 +1,222 @@
+# CultureOps Next — référentiel de progression pondéré
+
+**Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
+**Date de référence :** 6 décembre 2026  
+**Statut :** première base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.
+
+Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
+
+## 1. Ce que mesure le pourcentage
+
+Le pourcentage mesure la part des jalons architecturaux acceptés qui est effectivement réalisée dans CultureOps Next. Il ne mesure ni le temps passé, ni le nombre de lignes, ni le nombre de fichiers.
+
+Un jalon est compté comme terminé uniquement si son implémentation est présente dans la branche Next et si les validations pertinentes existent. Une décision d'architecture, un inventaire historique, un contrat seulement documenté ou une fonctionnalité présente uniquement dans l'ancienne application ne valent pas une intégration terminée.
+
+Les façades de compatibilité dans `cultureops-core` sont considérées comme transitoires : elles permettent la continuité, mais ne prouvent pas que la séparation architecturale est achevée.
+
+Les pourcentages de chaque bloc sont calculés par jalons de poids égal à l'intérieur de ce bloc. Les poids globaux des blocs sont ceux du tableau ci-dessous et totalisent exactement 100 points.
+
+## 2. Poids fixes de l'architecture cible
+
+| Bloc architectural | Poids global |
+|---|---:|
+| Kernel Rust | 8 |
+| Mycology | 12 |
+| Laboratory | 14 |
+| Green Tech | 9 |
+| Application | 10 |
+| SQLite Android | 6 |
+| Synchronisation hors ligne | 10 |
+| Supabase | 8 |
+| Données satellitaires et environnementales historiques | 6 |
+| OSINT historique | 3 |
+| IndexedDB Web | 4 |
+| Runtime Android et Web | 5 |
+| Interfaces Next | 5 |
+| **Total** | **100** |
+
+Justification de la pondération : les domaines métier et l'orchestration portent les règles et les parcours fonctionnels centraux ; stockage et synchronisation portent la persistance multi-appareil et le fonctionnement hors ligne ; backend, runtimes, interfaces et capacités historiques représentent les couches d'intégration et de livraison. Les données satellitaires et OSINT sont isolées de Green Tech pour que la présence d'un contrat environnemental générique ne fasse pas artificiellement progresser les intégrations historiques.
+
+Ces poids ne changent pas parce qu'un bloc avance ou prend du retard. Ils ne peuvent être modifiés qu'en cas de changement explicite du périmètre architectural, avec historique de l'ancienne et de la nouvelle pondération.
+
+## 3. Jalons de calcul par bloc
+
+### Kernel Rust — 4 jalons
+
+1. Identifiants neutres utilisateur, organisation et requête.
+2. Contexte applicatif sans privilège implicite.
+3. Référence opaque et versionnée, validée.
+4. Crate indépendant, tests et absence de dépendance plateforme/infrastructure.
+
+État : **4/4**. Sources : `crates/cultureops-kernel/src/lib.rs`, ADR-009 et ADR-010 dans `docs/architecture-decisions.md`.
+
+### Mycology — 15 jalons
+
+Le dénominateur est celui de la checklist d'extraction Mycology déjà suivie dans `architecture/mycology-extraction-plan.md`. Elle contient 15 cases d'acceptation/migration, dont 12 terminées à la référence. Le résultat de cette checklist est donc 12/15.
+
+Attention : ce ratio mesure l'extraction documentée, pas la complétude de toutes les fonctions mycologiques imaginables. La façade de compatibilité `CultureRegister` et la résolution de référence matériau restent des points ouverts.
+
+État : **12/15**.
+
+### Laboratory — 10 jalons
+
+1. Mesures numériques et validation des unités.
+2. Définitions de protocoles versionnées.
+3. Expériences et unités expérimentales.
+4. Exécutions de protocoles et résultats.
+5. Historique d'état, amendements et progression dérivée.
+6. Catalogue des matériaux et lots.
+7. Mouvements de stock, réservations et allocations.
+8. Production, entrées et sorties.
+9. Équipements et opérations de laboratoire.
+10. Retrait des façades et règles métier transitoires encore dans Core.
+
+État : **5/10**. Les cinq premiers jalons sont représentés dans `cultureops-laboratory`. Les responsabilités de stock/production et les façades historiques restent encore dans Core ; les jalons 6 à 10 ne sont donc pas comptés comme terminés.
+
+### Green Tech — 7 jalons
+
+1. Crate autonome et frontière de dépendance.
+2. Contrat d'observation externe avec provenance, période, résolution et qualité.
+3. Registre complet des sites et contrats de capteurs/IoT.
+4. Collecte et lecture historique NASA POWER.
+5. Catalogue et traitement Sentinel-2, MODIS et données de télédétection.
+6. Intégration, cache et validation de provenance dans les adaptateurs.
+7. Audit OSINT environnemental achevé et capacités historiques identifiées.
+
+État : **2/7**. Le crate et les contrats d'observation externe existent. Les connecteurs fournisseurs, le cycle complet des sites/capteurs et les adaptateurs ne sont pas migrés. L'audit OSINT demeure ouvert et ne peut être déclaré absent sur la seule base des fichiers inspectés.
+
+### Application — 8 jalons
+
+1. Crate indépendant qui ne dépend que du Kernel.
+2. Port de résolution de références biologiques.
+3. Résolution en lot sans résultat partiel.
+4. Contrats opaques de relations inter-domaines.
+5. Validation typée des relations et invariants exacts culture/échantillon.
+6. Adaptateur concret de résolution branché dans la composition applicative cible.
+7. Cas d'usage orchestrés avec transactions et autorisation.
+8. Retrait des politiques et façades transitoires de Core.
+
+État : **5/8**. Les contrats et validations sont présents dans Application. Le résolveur concret actuel est encore un pont de compatibilité dans Core ; la composition applicative, les cas d'usage complets et le retrait des anciennes responsabilités restent ouverts.
+
+### SQLite Android — 6 jalons
+
+1. Crate SQLite dédié avec schéma versionné et migrations.
+2. Isolation persistante par utilisateur et organisation.
+3. Historique typé des mesures avec append-only et révisions.
+4. Outbox durable et ordre d'enqueue stable.
+5. Tentatives, leases, conflits et reprise après réouverture, couverts par tests.
+6. Adaptateur découplé de Core et branché dans le runtime Android cible.
+
+État : **5/6**. L'adaptateur possède déjà un schéma versionné, des migrations, l'isolation de scope, l'historique des mesures et une outbox avec leases et résolution de conflits. Il dépend encore de Core et n'est pas branché dans un runtime Android livré.
+
+### Synchronisation hors ligne — 6 jalons
+
+1. Identité stable des opérations, payloads versionnés et digest.
+2. Négociation des capacités et validation des enveloppes.
+3. Outbox locale durable, retries, claims et conflits.
+4. Worker de synchronisation réellement exécuté par les runtimes cibles.
+5. Adaptateur serveur transactionnel idempotent, authentifié et testé sur le backend réel.
+6. Parcours d'intégration complet Android/Web/serveur, y compris reprise et conflits.
+
+État : **3/6**. Les contrats Core, la négociation et l'outbox SQLite sont implémentés et testés. Les contrats du worker et du serveur sont documentés, mais les runtimes et l'adaptateur serveur ne sont pas encore livrés.
+
+### Supabase — 5 jalons
+
+1. Crate/adaptateur backend dédié.
+2. Authentification et contexte de session vérifié.
+3. Autorisation transactionnelle et intégration RLS vérifiée.
+4. Application idempotente des opérations et reçus persistants.
+5. Tests d'intégration sur environnement backend approuvé.
+
+État : **0/5** pour l'adaptateur Next. Le projet Supabase historique continue d'exister, mais le design PostgreSQL documenté n'est pas une implémentation. Aucune migration de schéma ou modification de données n'est autorisée par ce référentiel.
+
+### Données satellitaires et environnementales historiques — 5 jalons
+
+1. Lecture historique des observations NASA POWER.
+2. Import planifié NASA POWER.
+3. Recherche de scènes Sentinel-2 avec catalogue disponible.
+4. Aperçu NDVI et comparaison temporelle avec provenance et limites de résolution.
+5. Couches MODIS/NASA GIBS et distinction explicite des résolutions.
+
+État : **0/5** dans Next. L'inventaire historique est documenté dans `architecture/green-tech-legacy-inventory.md`, mais les flux ne sont pas encore migrés dans le nouveau produit. La documentation ne compte pas comme intégration.
+
+### OSINT historique — 4 jalons
+
+1. Inventaire complet des écrans et sources de l'ancienne application.
+2. Inventaire des appels réseau, fonctions Edge, tâches planifiées et services externes.
+3. Définition des sources et du modèle de provenance/veille réellement utilisés.
+4. Réimplémentation et tests dans le périmètre Green Tech ou un sous-module explicitement propriétaire.
+
+État : **0/4**. L'audit existant est partiel et reste ouvert. Zéro signifie qu'aucun jalon d'intégration OSINT Next n'est validé, pas que l'ancienne application n'a jamais eu de fonction de veille.
+
+### IndexedDB Web — 4 jalons
+
+1. Crate/adaptateur IndexedDB dédié.
+2. Isolation des données par utilisateur et organisation.
+3. Persistance locale et outbox hors ligne conforme aux contrats communs.
+4. Tests navigateur de migration, reprise, isolation et intégrité.
+
+État : **0/4**. Aucun adaptateur IndexedDB n'est présent dans le workspace Next.
+
+### Runtime Android et Web — 5 jalons
+
+1. Liaison du noyau Rust dans Android natif.
+2. Liaison du noyau Rust dans le navigateur.
+3. Cycle de vie, stockage sécurisé de session et gestion des erreurs par plateforme.
+4. Tests d'intégration sur appareils/ navigateurs cibles.
+5. Publication candidate et validation des parcours de lancement.
+
+État : **0/5**. Les plateformes cibles sont décidées par ADR-005, mais les runtimes ne sont pas implémentés.
+
+### Interfaces Next — 5 jalons
+
+1. Structure applicative web/mobile et navigation.
+2. Parcours Mycology.
+3. Parcours Laboratory.
+4. Parcours Green Tech, cartographie et données environnementales.
+5. Parcours transversaux, accessibilité et tests utilisateurs.
+
+État : **0/5**. Aucun parcours d'interface CultureOps Next n'est livré dans ce workspace.
+
+## 4. Calcul du global
+
+Pour chaque bloc :
+
+`Progression du bloc = jalons terminés / jalons totaux × 100`
+
+Pour le projet :
+
+`Global = somme(poids du bloc × progression du bloc) / 100`
+
+Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arrondi à une décimale. Un bloc à 0 % signifie que ses jalons Next ne sont pas livrés, même si une capacité existe dans l'application historique.
+
+## 5. État calculé à la référence
+
+| Bloc architectural | Poids | Jalons | Progression | Contribution au global |
+|---|---:|---:|---:|---:|
+| Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
+| Mycology | 12 | 12/15 | 80,0 % | 9,60 |
+| Laboratory | 14 | 5/10 | 50,0 % | 7,00 |
+| Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
+| Application | 10 | 5/8 | 62,5 % | 6,25 |
+| SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
+| Synchronisation hors ligne | 10 | 3/6 | 50,0 % | 5,00 |
+| Supabase | 8 | 0/5 | 0,0 % | 0,00 |
+| Données satellitaires et environnementales historiques | 6 | 0/5 | 0,0 % | 0,00 |
+| OSINT historique | 3 | 0/4 | 0,0 % | 0,00 |
+| IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
+| Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
+| Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
+| **Global pondéré** | **100** | — | — | **43,42 %** |
+
+Le global affiché est donc **43,4 %** à cette référence. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+
+## 6. Règles de mise à jour
+
+- Ne jamais modifier les poids pour améliorer artificiellement le global.
+- Ne cocher un jalon qu'avec une preuve dans le code, les tests ou une validation d'intégration adaptée.
+- Un test unitaire seul ne valide pas un adaptateur de production ; une documentation seule ne valide pas une intégration.
+- Garder les fonctionnalités historiques distinctes des fonctionnalités Next.
+- Recalculer le global après chaque changement de statut, avec les mêmes poids et le même dénominateur.
+- Si un jalon est subdivisé, conserver son poids total et documenter la subdivision avant de recalculer.
+- Conserver le SHA de référence pour que les chiffres puissent être reproduits.

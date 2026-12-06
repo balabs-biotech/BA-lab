@@ -1,0 +1,115 @@
+# Plan d'extraction Mycologie — découplage du registre de matériaux
+
+**Statut :** extraction physique réalisée pour les identifiants d'espèces, souches et cultures, le catalogue espèces/souches et le graphe de filiation. `cultureops-mycology` possède également `MaterialReference`, un contrat opaque versionné (v1), sans dépendance vers Laboratoire. `cultureops-core` conserve des façades de compatibilité pour `BiologicalCatalog` et `Lineage`. `CultureRecord.material_id` utilise maintenant `MaterialReference`. `MycologyCultureRegister` est extrait dans Mycologie ; `CultureRegister` dans core reste une façade de compatibilité qui ajoute uniquement la résolution historique vers `Material`. `EventId`, `CultureEvent`, `CultureEventKind`, `MycologyEventLog`, `SampleId`, `SampleRecord` et `MycologySampleRegister` sont également désormais possédés par Mycologie ; les façades `EventLog` et `SampleRegister` de core conservent les anciennes surfaces d'erreurs. Aucun schéma ni donnée n'a été modifié.
+**Référence de code :** `crates/cultureops-core/src/lib.rs` sur `cultureops-next/rust-first`.
+
+
+## État d'extraction au 5 décembre 2026
+
+`cultureops-mycology` possède `SpeciesId`, `StrainId`, `CultureId`, `Species`, `Strain`, `Culture`, `BiologicalCatalog`, `Lineage`, `MaterialReference` et les erreurs dédiées. `MaterialReference` stocke un identifiant opaque et une version de contrat explicite ; la version initiale est 1. Les tests couvrent les identifiants vides, la version zéro et la conservation d'une version reçue.
+
+`cultureops-core` conserve des façades `BiologicalCatalog` et `Lineage` pour préserver les appels historiques. `CultureRecord` est maintenant défini physiquement dans `cultureops-mycology` et utilise `MaterialReference` pour le lien opaque vers Laboratoire. `cultureops-core` le ré-exporte pour préserver les imports historiques. Les fixtures et constructions de cultures du fichier principal ont été migrées vers ce type. `MycologyCultureRegister` est maintenant le propriétaire du registre biologique : il valide l'unicité des cultures, l'existence des souches, les générations, les relations parent-enfant et l'intégrité du graphe, sans résoudre `MaterialReference`. `cultureops-core::CultureRegister` conserve une façade transitoire : elle valide les noms et l'unicité des matériaux, vérifie la résolution des références et délègue les invariants biologiques à Mycologie. Le nouveau crate ne dépend ni de Laboratoire, ni de Green Tech, ni de l'application ou d'un adaptateur.
+
+La signature de parsing de `SpeciesId` et `StrainId` expose désormais `MycologyIdError` au lieu du `DomainError` historique. Les appels internes observés utilisent ces parseurs principalement dans les fixtures/tests avec `unwrap`; cette évolution doit être signalée aux consommateurs externes éventuels avant de retirer la façade de compatibilité.
+
+## 1. Constat vérifié
+
+Le registre biologique est encore couplé au catalogue des matériaux :
+
+- `CultureRecord.material_id` utilise `MaterialId`, déclaré dans le même module que les types de laboratoire.
+- `CultureRegister` stocke `Vec<Material>` et un index `material_positions`.
+- `CultureRegister::new(catalog, materials, cultures)` valide les noms et l'unicité des matériaux, puis refuse toute culture dont le matériau n'est pas dans la collection.
+- `CultureRegister::materials()` et `CultureRegister::material()` exposent les objets du catalogue au travers du registre biologique.
+- Les invariants de souche, parent, filiation et génération sont validés dans le même constructeur, mais ils appartiennent bien à Mycologie.
+
+Cette méthode fusionne donc deux décisions distinctes : « cette culture a une identité et une filiation biologiquement valides » et « le matériau référencé existe dans le catalogue Laboratoire ».
+
+## 2. Surface d'impact recensée
+
+Dans le fichier Rust principal, l'analyse trouve 25 appels à `CultureRegister::new` et 24 constructions littérales de `CultureRecord`. Les tests comprennent notamment :
+
+- acceptation d'une chaîne valide de générations ;
+- rejet d'identifiants de matériaux dupliqués ;
+- rejet de noms de matériaux vides ;
+- rejet d'une référence à un matériau inconnu ;
+- rejet d'une souche inconnue ;
+- contrôle des générations racines et filles ;
+- rejet d'une filiation entre souches différentes ;
+- consommation du registre par les journaux d'événements, observations, échantillons et expérimentations.
+
+Les contrôles de nom et d'unicité du matériau sont des invariants du catalogue Laboratoire ; la résolution d'une référence est un contrôle inter-domaines ; la filiation et les générations restent des invariants Mycologie. `Lineage` est maintenant extrait physiquement et ne dépend plus du catalogue de matériaux.
+
+## 3. Contrat cible
+
+Mycologie doit conserver une référence opaque au matériau si le lien est nécessaire à l'historique biologique, mais ne doit plus importer ni stocker `Material` ou le registre Laboratoire.
+
+Le contrat cible doit :
+
+1. [x] définir `MaterialReference`, référence opaque et versionnée, sans exposer le modèle `Material` ;
+2. [x] remplacer `CultureRecord.material_id: MaterialId` par `MaterialReference` ; [x] extraire `MycologyCultureRegister` sans résolution de matériaux ; [ ] déplacer la résolution de référence hors de la façade `CultureRegister` ;
+3. conserver les contrôles biologiques de souche, parent, génération, cycles et intégrité de filiation ;
+4. laisser l'application demander à Laboratoire la résolution de la référence, avec le scope d'organisation et l'autorisation correspondante ;
+5. préserver la distinction entre « référence inconnue », « matériau archivé » et « matériau indisponible en stock » : ces états ne sont pas équivalents ;
+6. éviter toute requête inter-domaines pendant la construction pure du registre biologique.
+
+`MaterialReference` est maintenant utilisé par `CultureRecord`. La façade `CultureRegister` reste volontairement transitoire : elle garde les matériaux pour servir les anciens appels, et valide encore la présence des références. Le registre biologique, le journal des événements et la provenance des échantillons sont extraits. La prochaine étape sera de déplacer la résolution catalogue de la façade de compatibilité vers un port applicatif explicite. Les observations descriptives pourront ensuite être séparées des mesures instrumentales, qui ne doivent pas être absorbées par Mycologie.
+
+Une résolution de référence ne doit pas être cachée dans `CultureRegister::new` : elle appartient au cas d'utilisation applicatif ou à un service de domaine de Laboratoire appelé via un port explicite.
+
+## 4. Migration par étapes réversibles
+
+### Étape A — contrat sans rupture
+
+- Introduire le type de référence opaque et son format/version.
+- Ajouter des tests pour les valeurs vides, la stabilité de sérialisation et la conservation de la référence.
+- Définir un port de résolution côté application, avec résultat explicite (résolu, inconnu, archivé) et erreur technique distincte.
+- Ne pas encore retirer `MaterialId`, `Material` ou l'ancien constructeur.
+
+### Étape B — bascule des appels
+
+- Ajouter un constructeur Mycologie qui valide catalogue biologique, identifiants de cultures et filiation sans recevoir de `Vec<Material>`.
+- Migrer d'abord les helpers et tests purement biologiques.
+- Déplacer les tests de nom/identifiant du matériau dans les tests du catalogue Laboratoire.
+- Ajouter des tests applicatifs pour le succès, la référence inconnue, l'archivage et l'erreur du port.
+- Garder temporairement l'ancien constructeur comme façade de compatibilité, avec dépréciation explicite.
+
+### Étape C — extraction physique
+
+- [x] Déplacer `SpeciesId`, `StrainId`, `Species` et `Strain` dans `cultureops-mycology`.
+- [x] Déplacer `BiologicalCatalog` et ses validations dans `cultureops-mycology` avec `MycologyCatalogError` dédié.
+- [x] Déplacer `CultureId`, `Culture` et `Lineage` avec des erreurs propres et des tests de filiation.
+- [x] Conserver des façades core traduisant les erreurs vers `DomainError` pour préserver les consommateurs historiques.
+- [x] Déplacer `CultureRecord` et le registre biologique `MycologyCultureRegister` après introduction d'une référence matériau opaque ; la façade `CultureRegister` reste transitoire dans core.
+- [x] Mettre la référence matériau exposée par `CultureRecord` sous forme opaque et versionnée (`MaterialReference`).
+- [ ] Supprimer la façade `CultureRegister` qui conserve encore le catalogue `Material`, après migration des consommateurs.
+
+### Étape D — garde-fous
+
+- [x] Ajouter un contrôle CI interdisant à Mycologie d'importer Laboratoire, `cultureops-core`, Green Tech, les adaptateurs ou les SDK.
+- Vérifier que Mycologie n'a aucune dépendance directe à Green Tech.
+- Exécuter tests ciblés, workspace, rustfmt et Clippy sur la tête de branche.
+- Aucun changement de table, migration Supabase, RLS ou donnée ne fait partie de cette extraction sans approbation distincte.
+
+## 5. Critères d'acceptation
+
+- Le registre Mycologie peut être construit sans charger le catalogue des matériaux.
+- Une référence opaque est conservée exactement et peut être résolue hors du domaine.
+- L'invalidité de souche, de parent, de génération et de filiation continue d'être rejetée.
+- Laboratoire reste seul propriétaire des noms, catégories, lots et disponibilités des matériaux.
+- Une indisponibilité de Laboratoire ne corrompt ni n'invalide rétroactivement l'identité biologique d'une culture déjà enregistrée.
+- Le graphe de dépendances CI prouve l'absence de dépendance Mycologie → Laboratoire/Green Tech/Infrastructure.
+
+## 6. Hors périmètre
+
+Les observations qualitatives (morphologie, couleur, odeur, contamination suspectée et notes) sont désormais extraites dans `cultureops-mycology`. Les mesures numériques et leurs unités restent dans le modèle de mesure, à attribuer au périmètre Laboratoire ; les protocoles et exécutions physiques restent à extraire séparément. Cette étape ne connecte pas les fournisseurs Green Tech et ne modifie aucune table existante.
+
+
+## 7. Observations biologiques — extraction réalisée
+
+- [x] Déplacer `ObservationId`, `ObservationTarget`, `ObservationKind` et `ObservationRecord` dans `cultureops-mycology`.
+- [x] Déplacer les validations du registre : unicité des identifiants, existence de la culture ou de l'échantillon cible.
+- [x] Préserver les timelines chronologiques avec stabilité de l'ordre d'entrée en cas d'horodatages identiques.
+- [x] Conserver une façade `ObservationRegister` dans core pour les consommateurs historiques.
+- [x] Garder `MeasurementRecord` hors de Mycologie : les valeurs numériques, codes de variable, unités, méthodes et instruments ne sont pas des observations qualitatives.
+- [ ] Extraire les mesures et leur validation vers le périmètre Laboratoire, sans introduire de dépendance Mycologie → Laboratoire.
+- [ ] Exécuter les tests ciblés et workspace sur la tête courante ; CI encore en attente.
