@@ -233,9 +233,12 @@ mod tests {
             .unwrap(),
         ];
         let operations = ProductionOperationRegister::new(vec![operation], events).unwrap();
-        let materials = MaterialRegister::new(vec![
-            Material::new("MAT-SPAWN", "Grain spawn", MaterialCategory::Substrate).unwrap(),
-        ])
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-SPAWN",
+            "Grain spawn",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
         .unwrap();
         let lots = MaterialLotRegister::new(
             vec![MaterialLot::new(
@@ -275,9 +278,12 @@ mod tests {
     #[test]
     fn output_register_links_a_running_operation_to_its_exact_produced_lot() {
         let (operations, lots, operation_id) = fixture();
-        let register =
-            ProductionOutputRegister::new(vec![output(operation_id.clone(), 4.5, "kg", 140)], &operations, &lots)
-                .unwrap();
+        let register = ProductionOutputRegister::new(
+            vec![output(operation_id.clone(), 4.5, "kg", 140)],
+            &operations,
+            &lots,
+        )
+        .unwrap();
 
         assert_eq!(register.outputs().len(), 1);
         assert_eq!(register.outputs()[0].lot_id().as_str(), "LOT-SPAWN-01");
