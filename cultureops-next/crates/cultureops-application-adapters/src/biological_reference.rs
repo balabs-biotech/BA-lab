@@ -1,8 +1,8 @@
 //! Mycology-backed implementation of the Application biological reference port.
 
 use cultureops_application::{
-    BiologicalReference, BiologicalReferenceKind, BiologicalReferenceResolver,
-    ReferenceResolution, ReferenceResolutionError, ReferenceResolutionStatus,
+    BiologicalReference, BiologicalReferenceKind, BiologicalReferenceResolver, ReferenceResolution,
+    ReferenceResolutionError, ReferenceResolutionStatus,
 };
 use cultureops_mycology::{
     CultureId, MycologyCultureRegister, MycologyCultureRegisterError, MycologySampleRegister,
@@ -16,10 +16,7 @@ pub struct MycologyBiologicalReferenceResolver<'a> {
 }
 
 impl<'a> MycologyBiologicalReferenceResolver<'a> {
-    pub fn new(
-        cultures: &'a MycologyCultureRegister,
-        samples: &'a MycologySampleRegister,
-    ) -> Self {
+    pub fn new(cultures: &'a MycologyCultureRegister, samples: &'a MycologySampleRegister) -> Self {
         Self { cultures, samples }
     }
 }
