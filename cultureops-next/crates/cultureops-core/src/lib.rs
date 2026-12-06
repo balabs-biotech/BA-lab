@@ -133,6 +133,8 @@ pub struct CultureRegister {
 }
 
 impl CultureRegister {
+    /// Compatibility constructor for callers that still provide Laboratory
+    /// material definitions alongside biological cultures.
     pub fn new(
         catalog: BiologicalCatalog,
         materials: Vec<Material>,
@@ -161,6 +163,20 @@ impl CultureRegister {
             }
         }
 
+        let mut register = Self::from_biological(catalog, cultures)?;
+        register.materials = materials;
+        register.material_positions = material_positions;
+        Ok(register)
+    }
+
+    /// Builds the biological register without requiring a Laboratory catalogue.
+    ///
+    /// Material references remain opaque in Mycology; resolving them against
+    /// physical material definitions is an application/Laboratory concern.
+    pub fn from_biological(
+        catalog: BiologicalCatalog,
+        cultures: Vec<CultureRecord>,
+    ) -> Result<Self, DomainError> {
         let biological =
             MycologyCultureRegister::new(catalog.inner.clone(), cultures).map_err(|error| {
                 match error {
@@ -200,8 +216,8 @@ impl CultureRegister {
         Ok(Self {
             catalog,
             biological,
-            materials,
-            material_positions,
+            materials: Vec::new(),
+            material_positions: HashMap::new(),
         })
     }
 
