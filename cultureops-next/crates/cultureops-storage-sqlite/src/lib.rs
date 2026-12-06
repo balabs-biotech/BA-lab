@@ -5808,7 +5808,7 @@ mod application_unit_of_work_tests {
 mod mycology_measurement_use_case_tests {
     use super::*;
     use cultureops_application::{
-        execute_authorized_biological_use_case, BiologicalReference, BiologicalReferenceKind,
+        execute_authorized_biological_use_case, BiologicalReference,
         UseCaseAuthorizationPort, UseCaseAuthorizationRequest, UseCasePermission,
     };
     use cultureops_core::{
@@ -5866,9 +5866,7 @@ mod mycology_measurement_use_case_tests {
                 generation: 0,
             }],
         )
-        .unwrap()
-    }
-
+        .unwrap();
         let samples = MycologySampleRegister::new(
             vec![SampleRecord::new(
                 SampleId::parse("SMP-SQLITE-USECASE").unwrap(),
@@ -5970,10 +5968,8 @@ mod mycology_measurement_use_case_tests {
     fn failed_mycology_measurement_use_case_rolls_back_sqlite_history_append() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let cultures = cultures();
-        let resolver = Resolver {
-            cultures: &cultures,
-        };
+        let (cultures, samples) = registers();
+        let resolver = MycologyBiologicalReferenceResolver::new(&cultures, &samples);
         let context = context();
         let request = authorization_request(context.clone());
         let biological_reference = BiologicalReference::culture("CUL-SQLITE-USECASE").unwrap();
