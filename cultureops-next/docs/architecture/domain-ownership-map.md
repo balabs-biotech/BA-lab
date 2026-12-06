@@ -11,7 +11,8 @@
 - `cultureops-green-tech` : créé ; modèle et contrats environnementaux extraits.
 - `cultureops-laboratory` : créé ; possède `MeasurementSubject`, `MeasurementId`, `MeasurementRecord`, `MeasurementRegister`, `ProtocolId`, `ProtocolStep`, `ProtocolDefinition`, `ProtocolRegister`, `ExperimentId`, `ExperimentalUnitId`, `ExperimentalUnit`, `ExperimentRecord` et `ExperimentRegister`. Core conserve des façades de compatibilité ; la résolution croisée des références biologiques reste temporairement dans ces façades.
 - `cultureops-core` : reste transitoire et contient encore la façade de compatibilité `CultureRegister`, les modules applicatifs et la majorité des autres modèles. Cette façade conserve le contrôle historique du catalogue des matériaux puis délègue les invariants biologiques à `MycologyCultureRegister`. `CultureRecord`, `MycologyCultureRegister`, `EventId`, `CultureEvent`, `CultureEventKind`, `MycologyEventLog`, `SampleId`, `SampleRecord` et `MycologySampleRegister` sont ré-exportés depuis Mycologie. `cultureops-core::EventLog` est une façade de compatibilité qui délègue la validation et le tri chronologique au journal Mycologie. `BiologicalCatalog` et `Lineage` n'y subsistent que comme façades de compatibilité déléguant au crate Mycologie.
-- `cultureops-application` : créé ; possède le contrat `BiologicalReference`, le port `BiologicalReferenceResolver` et la garde `require_resolved_reference`. Il dépend uniquement du Kernel ; aucun adaptateur concret Mycology n'est encore raccordé.
+- `cultureops-application` : créé ; possède les contrats de résolution des références biologiques et matériaux ainsi que leurs gardes unitaires et en lot. Il dépend uniquement du Kernel.
+- `cultureops-application-adapters` : créé ; première frontière de composition concrète. Il implémente le port `MaterialCatalogResolver` avec le registre possédé par Laboratoire. Les adaptateurs biologiques et les autres compositions inter-domaines restent à construire.
 
 ## 1. Propriétaires métier
 
@@ -80,9 +81,10 @@ Aucune dépendance directe Mycologie ↔ Green Tech n'est autorisée. Un cas d'u
 3. `cultureops-laboratory` : production, stocks, équipements, mesures et expérimentation.
 4. `cultureops-green-tech` : sites, environnement, OSINT environnemental et télédétection.
 5. `cultureops-application` : orchestration, projections et contrats inter-domaines.
-6. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
+6. `cultureops-application-adapters` : adaptateurs de ports applicatifs, composés avec les domaines propriétaires ; aucune dépendance vers le stockage ou le réseau.
+7. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
 
-État effectif au 5 décembre 2026 : `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-laboratory` et `cultureops-application` sont membres du workspace. Application expose un premier port de résolution des références biologiques et ne dépend que du Kernel. Les implémentations d'adaptateurs et le déplacement des orchestrations depuis Core restent à faire.
+État effectif au 6 décembre 2026 : `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-laboratory`, `cultureops-application` et `cultureops-application-adapters` sont membres du workspace. Application expose les ports de résolution biologiques et matériaux sans dépendre des domaines. L'adaptateur concret de catalogue matériaux est désormais dans `cultureops-application-adapters` ; Core ne conserve qu'un alias de compatibilité. Les adaptateurs biologiques et le déplacement des orchestrations restantes depuis Core restent à faire.
 
 Graphe de dépendances visé :
 
@@ -99,7 +101,7 @@ Graphe de dépendances visé :
               infrastructure adapters
 ```
 
-Les domaines ne dépendent pas les uns des autres. Les adaptateurs dépendent des contrats du domaine et du noyau, jamais l'inverse.
+Les domaines ne dépendent pas les uns des autres. Les adaptateurs applicatifs dépendent des contrats Application et des domaines propriétaires ; les adaptateurs d'infrastructure dépendent des contrats nécessaires, jamais l'inverse. Aucun domaine ne dépend de ces adaptateurs.
 
 ## 5. Garde-fous obligatoires avant extraction
 
