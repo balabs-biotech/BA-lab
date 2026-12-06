@@ -3499,7 +3499,13 @@ mod tests {
     fn culture_register_can_build_biological_state_without_laboratory_catalog() {
         let register = CultureRegister::from_biological(
             valid_catalog(),
-            vec![culture_record("CUL-001", "STR-001", "MAT-EXTERNAL", None, 0)],
+            vec![culture_record(
+                "CUL-001",
+                "STR-001",
+                "MAT-EXTERNAL",
+                None,
+                0,
+            )],
         )
         .unwrap();
 
