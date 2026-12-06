@@ -1023,9 +1023,10 @@ mod tests {
                 },
             ),
         ]);
-        resolver
-            .failures
-            .insert(experiment, CrossDomainLinkValidationError::ReferenceNotFound);
+        resolver.failures.insert(
+            experiment,
+            CrossDomainLinkValidationError::ReferenceNotFound,
+        );
 
         assert_eq!(
             validate_cross_domain_link_relationship(&resolver, &link),
