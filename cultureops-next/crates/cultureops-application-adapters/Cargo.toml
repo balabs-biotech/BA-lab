@@ -10,6 +10,7 @@ description = "Concrete adapters connecting CultureOps application ports to boun
 path = "src/lib.rs"
 
 [dependencies]
+cultureops-kernel = { path = "../cultureops-kernel" }
 cultureops-application = { path = "../cultureops-application" }
 cultureops-laboratory = { path = "../cultureops-laboratory" }
 cultureops-mycology = { path = "../cultureops-mycology" }
