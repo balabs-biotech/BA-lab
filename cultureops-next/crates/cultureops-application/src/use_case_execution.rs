@@ -92,7 +92,7 @@ pub trait UseCaseAuthorizationPort<T: UseCaseTransaction> {
         &self,
         transaction: &mut T,
         request: &UseCaseAuthorizationRequest,
-    ) -> Result<(), Self::Error>;
+    ) -> Result<bool, Self::Error>;
 }
 
 #[derive(Debug, Eq, PartialEq)]
@@ -123,9 +123,12 @@ where
     let mut transaction = unit_of_work
         .begin(request.context())
         .map_err(UseCaseExecutionError::Begin)?;
-    authorization
+    let authorized = authorization
         .authorize(&mut transaction, request)
         .map_err(UseCaseExecutionError::AuthorizationService)?;
+    if !authorized {
+        return Err(UseCaseExecutionError::Denied);
+    }
     let result = operation(&mut transaction).map_err(UseCaseExecutionError::Operation)?;
     transaction
         .commit()
@@ -187,12 +190,8 @@ mod tests {
             &self,
             _: &mut Transaction,
             _: &UseCaseAuthorizationRequest,
-        ) -> Result<(), Self::Error> {
-            if self.allowed {
-                Ok(())
-            } else {
-                Err("denied")
-            }
+        ) -> Result<bool, Self::Error> {
+            Ok(self.allowed)
         }
     }
     fn request() -> UseCaseAuthorizationRequest {
@@ -238,7 +237,7 @@ mod tests {
         );
         assert_eq!(
             result,
-            Err(UseCaseExecutionError::AuthorizationService("denied"))
+            Err(UseCaseExecutionError::Denied)
         );
         assert!(!called);
         assert_eq!(uow.commits.load(Ordering::SeqCst), 0);
