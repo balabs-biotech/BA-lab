@@ -1767,28 +1767,118 @@ impl MaterialLot {
 pub struct MaterialLotRegister {
     lots: Vec<MaterialLot>,
     positions: HashMap<MaterialLotId, usize>,
+    laboratory: cultureops_laboratory::MaterialLotRegister,
 }
 
 impl MaterialLotRegister {
+    /// Compatibility constructor for callers that still hold a combined
+    /// CultureRegister. New code should pass Laboratory's catalogue directly.
     pub fn new(lots: Vec<MaterialLot>, materials: &CultureRegister) -> Result<Self, DomainError> {
+        let catalog = cultureops_laboratory::MaterialRegister::new(
+            materials
+                .materials()
+                .iter()
+                .map(|material| {
+                    cultureops_laboratory::Material::new(
+                        material.id.as_str(),
+                        material.name.clone(),
+                        match material.category {
+                            MaterialCategory::CultureMedium => cultureops_laboratory::MaterialCategory::CultureMedium,
+                            MaterialCategory::Substrate => cultureops_laboratory::MaterialCategory::Substrate,
+                            MaterialCategory::Spawn => cultureops_laboratory::MaterialCategory::Spawn,
+                            MaterialCategory::Tissue => cultureops_laboratory::MaterialCategory::Tissue,
+                            MaterialCategory::Reagent => cultureops_laboratory::MaterialCategory::Reagent,
+                            MaterialCategory::Other => cultureops_laboratory::MaterialCategory::Other,
+                        },
+                    )
+                    .map_err(|error| match error {
+                        cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => DomainError::InvalidIdentifier,
+                        cultureops_laboratory::MaterialRegisterError::InvalidName => DomainError::InvalidMaterialName,
+                        cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => DomainError::DuplicateMaterialId,
+                        cultureops_laboratory::MaterialRegisterError::MaterialNotFound => DomainError::MaterialNotFound,
+                    })
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+        )
+        .map_err(|error| match error {
+            cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => DomainError::InvalidIdentifier,
+            cultureops_laboratory::MaterialRegisterError::InvalidName => DomainError::InvalidMaterialName,
+            cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => DomainError::DuplicateMaterialId,
+            cultureops_laboratory::MaterialRegisterError::MaterialNotFound => DomainError::MaterialNotFound,
+        })?;
+        Self::from_catalog(lots, &catalog)
+    }
+
+    /// Constructs a lot register from Laboratory's catalogue alone. This is
+    /// the decoupled path and does not require biological/Mycology state.
+    pub fn from_catalog(
+        lots: Vec<MaterialLot>,
+        materials: &cultureops_laboratory::MaterialRegister,
+    ) -> Result<Self, DomainError> {
+        let laboratory_lots = lots
+            .iter()
+            .map(|lot| {
+                cultureops_laboratory::MaterialLot::new(
+                    lot.id.as_str(),
+                    lot.material_id.as_str(),
+                    lot.lot_code.clone(),
+                    lot.received_at,
+                    lot.expires_at,
+                    lot.quantity,
+                    lot.unit_code.clone(),
+                )
+                .map_err(map_material_lot_error)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        let laboratory = cultureops_laboratory::MaterialLotRegister::new(
+            laboratory_lots,
+            materials,
+        )
+        .map_err(map_material_lot_error)?;
+
         let mut positions = HashMap::with_capacity(lots.len());
         for (position, lot) in lots.iter().enumerate() {
-            materials.material(&lot.material_id)?;
-            if positions.insert(lot.id.clone(), position).is_some() {
-                return Err(DomainError::DuplicateMaterialLotId);
-            }
+            positions.insert(lot.id.clone(), position);
         }
-        Ok(Self { lots, positions })
+
+        Ok(Self {
+            lots,
+            positions,
+            laboratory,
+        })
     }
 
     pub fn lots(&self) -> &[MaterialLot] {
         &self.lots
     }
+
     pub fn lot(&self, id: &MaterialLotId) -> Result<&MaterialLot, DomainError> {
+        let laboratory_id = cultureops_laboratory::MaterialLotId::parse(id.as_str())
+            .map_err(map_material_lot_error)?;
+        self.laboratory
+            .lot(&laboratory_id)
+            .map_err(map_material_lot_error)?;
         self.positions
             .get(id)
             .map(|position| &self.lots[*position])
             .ok_or(DomainError::MaterialLotNotFound)
+    }
+}
+
+fn map_material_lot_error(
+    error: cultureops_laboratory::MaterialLotRegisterError,
+) -> DomainError {
+    match error {
+        cultureops_laboratory::MaterialLotRegisterError::InvalidIdentifier
+        | cultureops_laboratory::MaterialLotRegisterError::InvalidMaterialId => DomainError::InvalidIdentifier,
+        cultureops_laboratory::MaterialLotRegisterError::InvalidLotCode => DomainError::InvalidMaterialLotCode,
+        cultureops_laboratory::MaterialLotRegisterError::InvalidQuantity => DomainError::InvalidMaterialLotQuantity,
+        cultureops_laboratory::MaterialLotRegisterError::InvalidUnit => DomainError::InvalidMaterialLotUnit,
+        cultureops_laboratory::MaterialLotRegisterError::ExpiryBeforeReceipt => DomainError::MaterialLotExpiryBeforeReceipt,
+        cultureops_laboratory::MaterialLotRegisterError::DuplicateLotId => DomainError::DuplicateMaterialLotId,
+        cultureops_laboratory::MaterialLotRegisterError::MaterialNotFound => DomainError::MaterialNotFound,
+        cultureops_laboratory::MaterialLotRegisterError::LotNotFound => DomainError::MaterialLotNotFound,
     }
 }
 
