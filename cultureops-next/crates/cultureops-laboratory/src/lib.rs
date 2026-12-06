@@ -420,8 +420,8 @@ pub use protocol::{
 };
 
 mod production;
-mod production_output;
 mod production_input;
+mod production_output;
 pub use production::{
     ProductionOperation, ProductionOperationError, ProductionOperationEvent,
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
