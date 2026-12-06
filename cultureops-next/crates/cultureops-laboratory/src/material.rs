@@ -105,3 +105,58 @@ impl MaterialRegister {
             .ok_or(MaterialRegisterError::MaterialNotFound)
     }
 }
+
+#[cfg(test)]
+mod material_register_tests {
+    use super::*;
+
+    #[test]
+    fn material_definition_preserves_its_laboratory_identity_and_category() {
+        let material = Material::new("MAT-AGAR", "Agar", MaterialCategory::CultureMedium).unwrap();
+
+        assert_eq!(material.id().as_str(), "MAT-AGAR");
+        assert_eq!(material.name(), "Agar");
+        assert_eq!(material.category(), MaterialCategory::CultureMedium);
+    }
+
+    #[test]
+    fn material_definition_rejects_blank_identity_and_name() {
+        assert_eq!(
+            Material::new("  ", "Agar", MaterialCategory::CultureMedium),
+            Err(MaterialRegisterError::InvalidIdentifier)
+        );
+        assert_eq!(
+            Material::new("MAT-AGAR", "  ", MaterialCategory::CultureMedium),
+            Err(MaterialRegisterError::InvalidName)
+        );
+    }
+
+    #[test]
+    fn material_register_rejects_duplicate_ids_and_resolves_exact_ids() {
+        let agar = Material::new("MAT-AGAR", "Agar", MaterialCategory::CultureMedium).unwrap();
+        let duplicate = MaterialRegister::new(vec![agar.clone(), agar]);
+        assert_eq!(duplicate, Err(MaterialRegisterError::DuplicateMaterialId));
+
+        let register = MaterialRegister::new(vec![
+            Material::new("MAT-AGAR", "Agar", MaterialCategory::CultureMedium).unwrap(),
+            Material::new("MAT-GRAIN", "Grain", MaterialCategory::Substrate).unwrap(),
+        ])
+        .unwrap();
+
+        assert_eq!(
+            register
+                .material(&MaterialId::parse("MAT-AGAR").unwrap())
+                .unwrap()
+                .name(),
+            "Agar"
+        );
+        assert_eq!(
+            register.material(&MaterialId::parse("MAT-AGAR ").unwrap()),
+            Err(MaterialRegisterError::MaterialNotFound)
+        );
+        assert_eq!(
+            register.material(&MaterialId::parse("MAT-MISSING").unwrap()),
+            Err(MaterialRegisterError::MaterialNotFound)
+        );
+    }
+}
