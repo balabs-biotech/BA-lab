@@ -325,7 +325,7 @@ impl ProductionYield {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use crate::*;
 
     struct Fixture {
         inputs: ProductionInputRegister,
