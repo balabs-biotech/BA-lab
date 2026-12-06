@@ -957,7 +957,10 @@ mod tests {
             ApplicationReferenceKind::MycologyObservation,
             "observation-1",
         );
-        let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "missing-event");
+        let event = reference(
+            ApplicationReferenceKind::MycologyBiologicalEvent,
+            "missing-event",
+        );
         let link = CrossDomainLink::new(
             CrossDomainRelation::ObservationOfBiologicalEvent,
             observation.clone(),
@@ -972,10 +975,9 @@ mod tests {
                 culture: versioned("culture-1"),
             },
         )]);
-        resolver.failures.insert(
-            event,
-            CrossDomainLinkValidationError::ReferenceNotFound,
-        );
+        resolver
+            .failures
+            .insert(event, CrossDomainLinkValidationError::ReferenceNotFound);
 
         assert_eq!(
             validate_cross_domain_link_relationship(&resolver, &link),
@@ -993,7 +995,10 @@ mod tests {
             ApplicationReferenceKind::LaboratoryExperiment,
             "missing-experiment",
         );
-        let observation = reference(ApplicationReferenceKind::MycologyObservation, "observation-1");
+        let observation = reference(
+            ApplicationReferenceKind::MycologyObservation,
+            "observation-1",
+        );
         let link = CrossDomainLink::new(
             CrossDomainRelation::ExperimentUnitEvidence,
             unit.clone(),
@@ -1018,10 +1023,9 @@ mod tests {
                 },
             ),
         ]);
-        resolver.failures.insert(
-            experiment,
-            CrossDomainLinkValidationError::ReferenceNotFound,
-        );
+        resolver
+            .failures
+            .insert(experiment, CrossDomainLinkValidationError::ReferenceNotFound);
 
         assert_eq!(
             validate_cross_domain_link_relationship(&resolver, &link),
