@@ -399,13 +399,11 @@ impl StockReservationRegister {
         // A later physical movement must not consume quantity already held by
         // an active reservation. Check every point where either ledger changes.
         if validate_future_stock_coverage {
-            // A later physical movement must not consume quantity already held by
-            // an active reservation. Check every point where either ledger changes.
             let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
             checkpoints.extend(stock.movements().iter().map(StockMovement::occurred_at));
             checkpoints.sort_unstable();
             checkpoints.dedup();
-    
+
             for checkpoint in checkpoints {
                 let mut held: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
                 for event in events
@@ -424,7 +422,7 @@ impl StockReservationRegister {
                         }
                     }
                 }
-    
+
                 let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
                 for (lot_id, quantity) in held.values() {
                     *held_by_lot.entry(lot_id.clone()).or_insert(0.0) += quantity;
@@ -438,8 +436,8 @@ impl StockReservationRegister {
                     }
                 }
             }
-    
-    
+
+
         }
 
         Ok(Self { events, active })
