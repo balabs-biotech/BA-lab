@@ -1783,28 +1783,56 @@ impl MaterialLotRegister {
                         material.id.as_str(),
                         material.name.clone(),
                         match material.category {
-                            MaterialCategory::CultureMedium => cultureops_laboratory::MaterialCategory::CultureMedium,
-                            MaterialCategory::Substrate => cultureops_laboratory::MaterialCategory::Substrate,
-                            MaterialCategory::Spawn => cultureops_laboratory::MaterialCategory::Spawn,
-                            MaterialCategory::Tissue => cultureops_laboratory::MaterialCategory::Tissue,
-                            MaterialCategory::Reagent => cultureops_laboratory::MaterialCategory::Reagent,
-                            MaterialCategory::Other => cultureops_laboratory::MaterialCategory::Other,
+                            MaterialCategory::CultureMedium => {
+                                cultureops_laboratory::MaterialCategory::CultureMedium
+                            },
+                            MaterialCategory::Substrate => {
+                                cultureops_laboratory::MaterialCategory::Substrate
+                            },
+                            MaterialCategory::Spawn => {
+                                cultureops_laboratory::MaterialCategory::Spawn
+                            },
+                            MaterialCategory::Tissue => {
+                                cultureops_laboratory::MaterialCategory::Tissue
+                            },
+                            MaterialCategory::Reagent => {
+                                cultureops_laboratory::MaterialCategory::Reagent
+                            },
+                            MaterialCategory::Other => {
+                                cultureops_laboratory::MaterialCategory::Other
+                            },
                         },
                     )
                     .map_err(|error| match error {
-                        cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => DomainError::InvalidIdentifier,
-                        cultureops_laboratory::MaterialRegisterError::InvalidName => DomainError::InvalidMaterialName,
-                        cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => DomainError::DuplicateMaterialId,
-                        cultureops_laboratory::MaterialRegisterError::MaterialNotFound => DomainError::MaterialNotFound,
+                        cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => {
+                            DomainError::InvalidIdentifier
+                        }
+                        cultureops_laboratory::MaterialRegisterError::InvalidName => {
+                            DomainError::InvalidMaterialName
+                        }
+                        cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => {
+                            DomainError::DuplicateMaterialId
+                        }
+                        cultureops_laboratory::MaterialRegisterError::MaterialNotFound => {
+                            DomainError::MaterialNotFound
+                        }
                     })
                 })
                 .collect::<Result<Vec<_>, _>>()?,
         )
         .map_err(|error| match error {
-            cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => DomainError::InvalidIdentifier,
-            cultureops_laboratory::MaterialRegisterError::InvalidName => DomainError::InvalidMaterialName,
-            cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => DomainError::DuplicateMaterialId,
-            cultureops_laboratory::MaterialRegisterError::MaterialNotFound => DomainError::MaterialNotFound,
+            cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => {
+                DomainError::InvalidIdentifier
+            }
+            cultureops_laboratory::MaterialRegisterError::InvalidName => {
+                DomainError::InvalidMaterialName
+            }
+            cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => {
+                DomainError::DuplicateMaterialId
+            }
+            cultureops_laboratory::MaterialRegisterError::MaterialNotFound => {
+                DomainError::MaterialNotFound
+            }
         })?;
         Self::from_catalog(lots, &catalog)
     }
@@ -1831,11 +1859,9 @@ impl MaterialLotRegister {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        let laboratory = cultureops_laboratory::MaterialLotRegister::new(
-            laboratory_lots,
-            materials,
-        )
-        .map_err(map_material_lot_error)?;
+        let laboratory =
+            cultureops_laboratory::MaterialLotRegister::new(laboratory_lots, materials)
+                .map_err(map_material_lot_error)?;
 
         let mut positions = HashMap::with_capacity(lots.len());
         for (position, lot) in lots.iter().enumerate() {
@@ -1866,19 +1892,33 @@ impl MaterialLotRegister {
     }
 }
 
-fn map_material_lot_error(
-    error: cultureops_laboratory::MaterialLotRegisterError,
-) -> DomainError {
+fn map_material_lot_error(error: cultureops_laboratory::MaterialLotRegisterError) -> DomainError {
     match error {
         cultureops_laboratory::MaterialLotRegisterError::InvalidIdentifier
-        | cultureops_laboratory::MaterialLotRegisterError::InvalidMaterialId => DomainError::InvalidIdentifier,
-        cultureops_laboratory::MaterialLotRegisterError::InvalidLotCode => DomainError::InvalidMaterialLotCode,
-        cultureops_laboratory::MaterialLotRegisterError::InvalidQuantity => DomainError::InvalidMaterialLotQuantity,
-        cultureops_laboratory::MaterialLotRegisterError::InvalidUnit => DomainError::InvalidMaterialLotUnit,
-        cultureops_laboratory::MaterialLotRegisterError::ExpiryBeforeReceipt => DomainError::MaterialLotExpiryBeforeReceipt,
-        cultureops_laboratory::MaterialLotRegisterError::DuplicateLotId => DomainError::DuplicateMaterialLotId,
-        cultureops_laboratory::MaterialLotRegisterError::MaterialNotFound => DomainError::MaterialNotFound,
-        cultureops_laboratory::MaterialLotRegisterError::LotNotFound => DomainError::MaterialLotNotFound,
+        | cultureops_laboratory::MaterialLotRegisterError::InvalidMaterialId => {
+            DomainError::InvalidIdentifier
+        }
+        cultureops_laboratory::MaterialLotRegisterError::InvalidLotCode => {
+            DomainError::InvalidMaterialLotCode
+        }
+        cultureops_laboratory::MaterialLotRegisterError::InvalidQuantity => {
+            DomainError::InvalidMaterialLotQuantity
+        }
+        cultureops_laboratory::MaterialLotRegisterError::InvalidUnit => {
+            DomainError::InvalidMaterialLotUnit
+        }
+        cultureops_laboratory::MaterialLotRegisterError::ExpiryBeforeReceipt => {
+            DomainError::MaterialLotExpiryBeforeReceipt
+        }
+        cultureops_laboratory::MaterialLotRegisterError::DuplicateLotId => {
+            DomainError::DuplicateMaterialLotId
+        }
+        cultureops_laboratory::MaterialLotRegisterError::MaterialNotFound => {
+            DomainError::MaterialNotFound
+        }
+        cultureops_laboratory::MaterialLotRegisterError::LotNotFound => {
+            DomainError::MaterialLotNotFound
+        }
     }
 }
 
