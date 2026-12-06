@@ -261,6 +261,10 @@ mod tests {
     }
 
     fn fixture() -> Fixture {
+        fixture_with_allocation(5.0)
+    }
+
+    fn fixture_with_allocation(allocation_quantity: f64) -> Fixture {
         let operation_id = ProductionOperationId::parse("OP-INPUT").unwrap();
         let operation =
             ProductionOperation::new(operation_id.clone(), "Spawn production", 100, None, None)
@@ -325,7 +329,7 @@ mod tests {
                 reservation_id,
                 operation_id.clone(),
                 StockAllocationEventKind::Allocated,
-                5.0,
+                allocation_quantity,
                 120,
             )
             .unwrap()],
@@ -408,6 +412,23 @@ mod tests {
                 &f.lots,
             ),
             Err(ProductionInputError::DuplicateLink)
+        );
+    }
+
+    #[test]
+    fn production_input_register_rejects_physical_consumption_above_allocation() {
+        let f = fixture_with_allocation(2.0);
+        let result = ProductionInputRegister::new(
+            vec![link(&f, 1.0)],
+            &f.outputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+            &f.lots,
+        );
+        assert_eq!(
+            result,
+            Err(ProductionInputError::ConsumptionExceedsAllocation)
         );
     }
 
