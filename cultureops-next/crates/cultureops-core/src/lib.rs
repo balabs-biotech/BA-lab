@@ -2314,10 +2314,8 @@ impl StockReservationRegister {
                 cultureops_laboratory::StockReservationEvent::new(
                     cultureops_laboratory::StockReservationEventId::parse(event.id.as_str())
                         .map_err(|_| DomainError::InvalidIdentifier)?,
-                    cultureops_laboratory::StockReservationId::parse(
-                        event.reservation_id.as_str(),
-                    )
-                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockReservationId::parse(event.reservation_id.as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
                     lot_id,
                     match event.kind {
                         StockReservationEventKind::Reserved => {
@@ -2346,10 +2344,7 @@ impl StockReservationRegister {
         )
         .map_err(map_laboratory_stock_reservation_error)?;
         events.sort_by_key(|event| event.occurred_at);
-        Ok(Self {
-            events,
-            laboratory,
-        })
+        Ok(Self { events, laboratory })
     }
 
     pub fn events(&self) -> &[StockReservationEvent] {
@@ -2357,9 +2352,7 @@ impl StockReservationRegister {
     }
 
     pub fn reserved_quantity(&self, lot_id: &MaterialLotId) -> f64 {
-        let Ok(laboratory_id) =
-            cultureops_laboratory::MaterialLotId::parse(lot_id.as_str())
-        else {
+        let Ok(laboratory_id) = cultureops_laboratory::MaterialLotId::parse(lot_id.as_str()) else {
             return 0.0;
         };
         self.laboratory.reserved_quantity(&laboratory_id)
@@ -2374,7 +2367,11 @@ impl StockReservationRegister {
         let laboratory_id = cultureops_laboratory::MaterialLotId::parse(lot_id.as_str())
             .map_err(|_| DomainError::MaterialLotNotFound)?;
         self.laboratory
-            .available_quantity(&laboratory_id, lots.laboratory_register(), &stock.laboratory)
+            .available_quantity(
+                &laboratory_id,
+                lots.laboratory_register(),
+                &stock.laboratory,
+            )
             .map_err(map_laboratory_stock_reservation_error)
     }
 
@@ -2504,14 +2501,10 @@ impl StockAllocationRegister {
                 cultureops_laboratory::StockAllocationEvent::new(
                     cultureops_laboratory::StockAllocationEventId::parse(event.id.as_str())
                         .map_err(|_| DomainError::InvalidIdentifier)?,
-                    cultureops_laboratory::StockAllocationId::parse(
-                        event.allocation_id.as_str(),
-                    )
-                    .map_err(|_| DomainError::InvalidIdentifier)?,
-                    cultureops_laboratory::StockReservationId::parse(
-                        event.reservation_id.as_str(),
-                    )
-                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockAllocationId::parse(event.allocation_id.as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockReservationId::parse(event.reservation_id.as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
                     cultureops_laboratory::ProductionOperationId::parse(
                         event.operation_id.as_str(),
                     )
@@ -2536,9 +2529,11 @@ impl StockAllocationRegister {
             })
             .collect::<Result<Vec<_>, _>>()?;
 
-        let laboratory =
-            cultureops_laboratory::StockAllocationRegister::new(laboratory_events, &reservations.laboratory)
-                .map_err(map_laboratory_stock_allocation_error)?;
+        let laboratory = cultureops_laboratory::StockAllocationRegister::new(
+            laboratory_events,
+            &reservations.laboratory,
+        )
+        .map_err(map_laboratory_stock_allocation_error)?;
         events.sort_by_key(|event| event.occurred_at);
         Ok(Self {
             events,
