@@ -422,6 +422,20 @@ pub fn require_resolved_material<R: MaterialCatalogResolver>(
     }
 }
 
+/// Resolves a complete set of Laboratory material references before a use case proceeds.
+///
+/// The function returns no partial result: the first authorization, availability,
+/// contract, or existence failure aborts the batch.
+pub fn require_resolved_materials<R: MaterialCatalogResolver>(
+    resolver: &R,
+    references: &[MaterialCatalogReference],
+) -> Result<Vec<MaterialCatalogReference>, ReferenceResolutionError> {
+    references
+        .iter()
+        .map(|reference| require_resolved_material(resolver, reference))
+        .collect()
+}
+
 #[cfg(test)]
 mod material_resolution_tests {
     use super::*;
@@ -514,6 +528,57 @@ mod material_resolution_tests {
         assert_eq!(
             require_resolved_material(&UnavailableMaterialResolver, &reference),
             Err(ReferenceResolutionError::Unavailable)
+        );
+    }
+
+    #[test]
+    fn application_resolves_a_complete_material_reference_batch() {
+        let agar = MaterialCatalogReference::new("material:agar").unwrap();
+        let grain = MaterialCatalogReference::new("material:grain").unwrap();
+
+        let resolved = require_resolved_materials(
+            &MaterialResolver { found: true },
+            &[agar.clone(), grain.clone()],
+        )
+        .unwrap();
+
+        assert_eq!(resolved, vec![agar, grain]);
+    }
+
+    #[test]
+    fn application_aborts_material_batch_without_returning_partial_results() {
+        struct SelectiveResolver;
+
+        impl MaterialCatalogResolver for SelectiveResolver {
+            fn resolve(
+                &self,
+                reference: &MaterialCatalogReference,
+            ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
+                Ok(MaterialCatalogResolution::new(
+                    reference.clone(),
+                    if reference.reference().as_str() == "material:agar" {
+                        ReferenceResolutionStatus::Found
+                    } else {
+                        ReferenceResolutionStatus::NotFound
+                    },
+                ))
+            }
+        }
+
+        let agar = MaterialCatalogReference::new("material:agar").unwrap();
+        let missing = MaterialCatalogReference::new("material:missing").unwrap();
+
+        assert_eq!(
+            require_resolved_materials(&SelectiveResolver, &[agar, missing]),
+            Err(ReferenceResolutionError::NotFound)
+        );
+    }
+
+    #[test]
+    fn application_accepts_an_empty_material_reference_batch() {
+        assert_eq!(
+            require_resolved_materials(&MaterialResolver { found: true }, &[]),
+            Ok(Vec::new())
         );
     }
 }
