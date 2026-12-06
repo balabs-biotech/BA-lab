@@ -2425,7 +2425,7 @@ mod tests {
         );
         transaction.commit().unwrap();
 
-        let read = store.begin_local(&scope).unwrap();
+        let mut read = store.begin_local(&scope).unwrap();
         let snapshot = store
             .load_for_target(&mut read, &context, &target)
             .unwrap()
