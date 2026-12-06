@@ -346,3 +346,179 @@ mod tests {
         }
     }
 }
+
+
+/// Opaque reference to a Laboratory material definition.
+///
+/// Application owns cross-domain resolution; this contract deliberately
+/// contains no Laboratory catalogue type or inventory behavior.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct MaterialCatalogReference {
+    reference: VersionedReference,
+}
+
+impl MaterialCatalogReference {
+    pub fn new(value: impl Into<String>) -> Result<Self, BiologicalReferenceError> {
+        Ok(Self {
+            reference: VersionedReference::new(value)?,
+        })
+    }
+
+    pub fn from_versioned(
+        value: impl Into<String>,
+        version: u16,
+    ) -> Result<Self, BiologicalReferenceError> {
+        Ok(Self {
+            reference: VersionedReference::from_versioned(value, version)?,
+        })
+    }
+
+    pub fn reference(&self) -> &VersionedReference {
+        &self.reference
+    }
+}
+
+/// Resolution result for a Laboratory material definition.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MaterialCatalogResolution {
+    reference: MaterialCatalogReference,
+    status: ReferenceResolutionStatus,
+}
+
+impl MaterialCatalogResolution {
+    pub fn new(
+        reference: MaterialCatalogReference,
+        status: ReferenceResolutionStatus,
+    ) -> Self {
+        Self { reference, status }
+    }
+
+    pub fn reference(&self) -> &MaterialCatalogReference {
+        &self.reference
+    }
+
+    pub fn status(&self) -> ReferenceResolutionStatus {
+        self.status
+    }
+}
+
+/// Application port for resolving opaque material references against Laboratory.
+pub trait MaterialCatalogResolver {
+    fn resolve(
+        &self,
+        reference: &MaterialCatalogReference,
+    ) -> Result<MaterialCatalogResolution, ReferenceResolutionError>;
+}
+
+/// Requires a Laboratory material reference to resolve before a use case proceeds.
+pub fn require_resolved_material<R: MaterialCatalogResolver>(
+    resolver: &R,
+    reference: &MaterialCatalogReference,
+) -> Result<MaterialCatalogReference, ReferenceResolutionError> {
+    let resolution = resolver.resolve(reference)?;
+    if resolution.reference() != reference {
+        return Err(ReferenceResolutionError::ContractMismatch);
+    }
+
+    match resolution.status() {
+        ReferenceResolutionStatus::Found => Ok(reference.clone()),
+        ReferenceResolutionStatus::NotFound => Err(ReferenceResolutionError::NotFound),
+    }
+}
+
+#[cfg(test)]
+mod material_resolution_tests {
+    use super::*;
+
+    struct MaterialResolver {
+        found: bool,
+    }
+
+    impl MaterialCatalogResolver for MaterialResolver {
+        fn resolve(
+            &self,
+            reference: &MaterialCatalogReference,
+        ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
+            Ok(MaterialCatalogResolution::new(
+                reference.clone(),
+                if self.found {
+                    ReferenceResolutionStatus::Found
+                } else {
+                    ReferenceResolutionStatus::NotFound
+                },
+            ))
+        }
+    }
+
+    #[test]
+    fn material_reference_preserves_opaque_id_and_contract_version() {
+        let reference =
+            MaterialCatalogReference::from_versioned("material:agar", 2).unwrap();
+
+        assert_eq!(reference.reference().as_str(), "material:agar");
+        assert_eq!(reference.reference().contract_version(), 2);
+    }
+
+    #[test]
+    fn application_resolves_material_reference_without_laboratory_dependency() {
+        let reference = MaterialCatalogReference::new("material:agar").unwrap();
+
+        assert_eq!(
+            require_resolved_material(&MaterialResolver { found: true }, &reference),
+            Ok(reference)
+        );
+    }
+
+    #[test]
+    fn application_rejects_unknown_material_reference() {
+        let reference = MaterialCatalogReference::new("material:unknown").unwrap();
+
+        assert_eq!(
+            require_resolved_material(&MaterialResolver { found: false }, &reference),
+            Err(ReferenceResolutionError::NotFound)
+        );
+    }
+
+    #[test]
+    fn application_rejects_material_resolver_contract_mismatch() {
+        struct MismatchedMaterialResolver;
+
+        impl MaterialCatalogResolver for MismatchedMaterialResolver {
+            fn resolve(
+                &self,
+                _reference: &MaterialCatalogReference,
+            ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
+                Ok(MaterialCatalogResolution::new(
+                    MaterialCatalogReference::new("material:other").unwrap(),
+                    ReferenceResolutionStatus::Found,
+                ))
+            }
+        }
+
+        let reference = MaterialCatalogReference::new("material:agar").unwrap();
+        assert_eq!(
+            require_resolved_material(&MismatchedMaterialResolver, &reference),
+            Err(ReferenceResolutionError::ContractMismatch)
+        );
+    }
+
+    #[test]
+    fn application_propagates_material_catalog_unavailability() {
+        struct UnavailableMaterialResolver;
+
+        impl MaterialCatalogResolver for UnavailableMaterialResolver {
+            fn resolve(
+                &self,
+                _reference: &MaterialCatalogReference,
+            ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
+                Err(ReferenceResolutionError::Unavailable)
+            }
+        }
+
+        let reference = MaterialCatalogReference::new("material:agar").unwrap();
+        assert_eq!(
+            require_resolved_material(&UnavailableMaterialResolver, &reference),
+            Err(ReferenceResolutionError::Unavailable)
+        );
+    }
+}
