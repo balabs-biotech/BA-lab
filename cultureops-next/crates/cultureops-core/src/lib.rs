@@ -2134,6 +2134,22 @@ impl StockLedger {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        for movement in &movements {
+            let laboratory_lot_id =
+                cultureops_laboratory::MaterialLotId::parse(movement.lot_id.as_str())
+                    .map_err(|_| {
+                        DomainError::LinkedMaterialLotNotFound(movement.lot_id.clone())
+                    })?;
+            if lots
+                .laboratory_register()
+                .lot(&laboratory_lot_id)
+                .is_err()
+            {
+                return Err(DomainError::LinkedMaterialLotNotFound(
+                    movement.lot_id.clone(),
+                ));
+            }
+        }
         let laboratory = cultureops_laboratory::StockLedger::new(
             laboratory_movements,
             lots.laboratory_register(),
@@ -2143,21 +2159,7 @@ impl StockLedger {
                 DomainError::DuplicateStockMovementId
             }
             cultureops_laboratory::StockMovementError::LotNotFound => {
-                let id = movements
-                    .iter()
-                    .find(|movement| {
-                        lots.laboratory_register()
-                            .lot(
-                                &cultureops_laboratory::MaterialLotId::parse(
-                                    movement.lot_id.as_str(),
-                                )
-                                .unwrap(),
-                            )
-                            .is_err()
-                    })
-                    .map(|movement| movement.lot_id.clone())
-                    .unwrap_or_else(|| MaterialLotId::parse("unknown").unwrap());
-                DomainError::LinkedMaterialLotNotFound(id)
+                DomainError::MaterialLotNotFound
             }
             cultureops_laboratory::StockMovementError::MovementBeforeReceipt => {
                 DomainError::StockMovementBeforeReceipt
