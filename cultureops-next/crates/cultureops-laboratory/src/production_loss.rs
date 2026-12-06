@@ -97,6 +97,7 @@ pub enum ProductionLossError {
     MovementMustBeConsumption,
     LossBeforeConsumption,
     OutputAndLossExceedConsumption,
+    UnreconciledConsumption,
 }
 
 /// Validated loss records reconciled against output attribution and source movements.
@@ -481,6 +482,15 @@ mod tests {
         assert_eq!(yield_record.loss_quantity(), 1.0);
         assert_eq!(yield_record.unit_code(), "kg");
         assert!((yield_record.percentage() - (2.0 / 3.0 * 100.0)).abs() < 1e-10);
+    }
+
+    #[test]
+    fn production_loss_register_rejects_unclassified_consumed_quantity() {
+        let f = fixture("kg", "kg");
+        assert_eq!(
+            ProductionLossRegister::new(Vec::new(), &f.outputs, &f.inputs, &f.stock),
+            Err(ProductionLossError::UnreconciledConsumption)
+        );
     }
 
     #[test]
