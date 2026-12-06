@@ -324,10 +324,30 @@ pub struct StockReservationRegister {
 
 impl StockReservationRegister {
     pub fn new(
-        mut events: Vec<StockReservationEvent>,
+        events: Vec<StockReservationEvent>,
         lots: &MaterialLotRegister,
         stock: &StockLedger,
     ) -> Result<Self, StockReservationError> {
+        Self::build(events, lots, stock, true)
+    }
+
+    /// Builds reservation state for a production fulfillment calculation.
+    /// Stock coverage is deferred until linked consumption has been reconciled.
+    pub fn new_for_fulfillment(
+        events: Vec<StockReservationEvent>,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+    ) -> Result<Self, StockReservationError> {
+        Self::build(events, lots, stock, false)
+    }
+
+    fn build(
+        mut events: Vec<StockReservationEvent>,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+        validate_future_stock_coverage: bool,
+    ) -> Result<Self, StockReservationError> {
+
         let mut event_ids = HashSet::with_capacity(events.len());
         let mut seen_reservations = HashSet::new();
         let mut active: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
@@ -378,42 +398,48 @@ impl StockReservationRegister {
 
         // A later physical movement must not consume quantity already held by
         // an active reservation. Check every point where either ledger changes.
-        let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
-        checkpoints.extend(stock.movements().iter().map(StockMovement::occurred_at));
-        checkpoints.sort_unstable();
-        checkpoints.dedup();
-
-        for checkpoint in checkpoints {
-            let mut held: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
-            for event in events
-                .iter()
-                .filter(|event| event.occurred_at <= checkpoint)
-            {
-                match event.kind {
-                    StockReservationEventKind::Reserved => {
-                        held.insert(
-                            event.reservation_id.clone(),
-                            (event.lot_id.clone(), event.quantity()),
-                        );
+        if validate_future_stock_coverage {
+            // A later physical movement must not consume quantity already held by
+            // an active reservation. Check every point where either ledger changes.
+            let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
+            checkpoints.extend(stock.movements().iter().map(StockMovement::occurred_at));
+            checkpoints.sort_unstable();
+            checkpoints.dedup();
+    
+            for checkpoint in checkpoints {
+                let mut held: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
+                for event in events
+                    .iter()
+                    .filter(|event| event.occurred_at <= checkpoint)
+                {
+                    match event.kind {
+                        StockReservationEventKind::Reserved => {
+                            held.insert(
+                                event.reservation_id.clone(),
+                                (event.lot_id.clone(), event.quantity()),
+                            );
+                        }
+                        StockReservationEventKind::Released => {
+                            held.remove(&event.reservation_id);
+                        }
                     }
-                    StockReservationEventKind::Released => {
-                        held.remove(&event.reservation_id);
+                }
+    
+                let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
+                for (lot_id, quantity) in held.values() {
+                    *held_by_lot.entry(lot_id.clone()).or_insert(0.0) += quantity;
+                }
+                for (lot_id, held_quantity) in held_by_lot {
+                    let on_hand = stock
+                        .balance_at(&lot_id, lots, checkpoint)
+                        .map_err(StockReservationError::Stock)?;
+                    if held_quantity > on_hand + f64::EPSILON {
+                        return Err(StockReservationError::ExceedsAvailable);
                     }
                 }
             }
-
-            let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
-            for (lot_id, quantity) in held.values() {
-                *held_by_lot.entry(lot_id.clone()).or_insert(0.0) += quantity;
-            }
-            for (lot_id, held_quantity) in held_by_lot {
-                let on_hand = stock
-                    .balance_at(&lot_id, lots, checkpoint)
-                    .map_err(StockReservationError::Stock)?;
-                if held_quantity > on_hand + f64::EPSILON {
-                    return Err(StockReservationError::ExceedsAvailable);
-                }
-            }
+    
+    
         }
 
         Ok(Self { events, active })
