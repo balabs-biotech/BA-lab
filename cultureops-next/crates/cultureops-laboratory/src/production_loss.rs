@@ -265,6 +265,7 @@ impl ProductionLossRegister {
 pub enum ProductionYieldError {
     NoInput,
     NoOutput,
+    OutputWithoutInputGenealogy,
     IncompatibleUnits,
     LotNotFound,
 }
@@ -664,6 +665,41 @@ mod tests {
                 &f.stock,
             ),
             Err(ProductionLossError::OutputAndLossExceedConsumption)
+        );
+    }
+
+    #[test]
+    fn production_yield_rejects_output_without_input_genealogy() {
+        let f = fixture("kg", "kg");
+        let inputs = ProductionInputRegister::new(
+            Vec::new(),
+            &f.outputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+            &f.lots,
+        )
+        .unwrap();
+        let losses = ProductionLossRegister::new(
+            Vec::new(),
+            &f.outputs,
+            &inputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+        )
+        .unwrap();
+
+        assert_eq!(
+            ProductionYield::calculate(
+                &f.operation_id,
+                &f.outputs,
+                &inputs,
+                &losses,
+                &f.stock,
+                &f.lots,
+            ),
+            Err(ProductionYieldError::OutputWithoutInputGenealogy)
         );
     }
 
