@@ -2,7 +2,8 @@
 
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
-**Statut :** première base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.
+**Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
+**Dernier recalcul :** commit `f36b2a24957594c30adcdbdecc58ac82f82b090f` ; jalon Application 6 validé par les workflows Rust dédiés et workspace.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
@@ -96,7 +97,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 7. Cas d'usage orchestrés avec transactions et autorisation.
 8. Retrait des politiques et façades transitoires de Core.
 
-État : **5/8**. Les contrats et validations sont présents dans Application. Le résolveur concret actuel est encore un pont de compatibilité dans Core ; la composition applicative, les cas d'usage complets et le retrait des anciennes responsabilités restent ouverts.
+État : **6/8**. Les contrats et validations sont présents dans Application. Les adaptateurs concrets Mycology (Culture/Sample) et Laboratory (catalogue matériaux) sont maintenant implémentés dans `cultureops-application-adapters`, hors des crates métier, et validés par les workflows Rust. La composition des cas d'usage complets et le retrait des politiques/façades transitoires de Core restent ouverts.
 
 ### SQLite Android — 6 jalons
 
@@ -198,7 +199,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | Mycology | 12 | 12/15 | 80,0 % | 9,60 |
 | Laboratory | 14 | 5/10 | 50,0 % | 7,00 |
 | Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
-| Application | 10 | 5/8 | 62,5 % | 6,25 |
+| Application | 10 | 6/8 | 75,0 % | 7,50 |
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
 | Synchronisation hors ligne | 10 | 3/6 | 50,0 % | 5,00 |
 | Supabase | 8 | 0/5 | 0,0 % | 0,00 |
@@ -207,9 +208,9 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **43,42 %** |
+| **Global pondéré** | **100** | — | — | **44,67 %** |
 
-Le global affiché est donc **43,4 %** à cette référence. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **44,7 %** au dernier recalcul. La contribution Application passe de 6,25 à 7,50 points, soit +1,25 point global ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 

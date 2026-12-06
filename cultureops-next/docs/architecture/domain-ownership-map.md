@@ -84,7 +84,7 @@ Aucune dépendance directe Mycologie ↔ Green Tech n'est autorisée. Un cas d'u
 6. `cultureops-application-adapters` : adaptateurs de ports applicatifs, composés avec les domaines propriétaires ; aucune dépendance vers le stockage ou le réseau.
 7. `cultureops-storage-sqlite`, `cultureops-storage-indexeddb`, `cultureops-backend-supabase` : adaptateurs d'infrastructure.
 
-État effectif au 6 décembre 2026 : `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-laboratory`, `cultureops-application` et `cultureops-application-adapters` sont membres du workspace. Application expose les ports de résolution biologiques et matériaux sans dépendre des domaines. Les adaptateurs concrets de catalogue matériaux et de références biologiques (Culture et Sample) sont dans `cultureops-application-adapters`. Le déplacement des orchestrations restantes depuis Core reste à faire.
+État effectif au 6 décembre 2026 : `cultureops-kernel`, `cultureops-mycology`, `cultureops-green-tech`, `cultureops-laboratory`, `cultureops-application` et `cultureops-application-adapters` sont membres du workspace. Application expose les ports de résolution biologiques et matériaux sans dépendre des domaines. Les adaptateurs concrets de catalogue matériaux et de références biologiques (Culture et Sample) sont dans `cultureops-application-adapters` et passent les validations Rust workspace, formatage, dépendances et Clippy. Ces adaptateurs vérifient l'existence des références ; l'autorisation reste une décision distincte du cas d'usage, car une référence opaque ne confère aucun droit. Le déplacement des orchestrations restantes depuis Core reste à faire.
 
 Graphe de dépendances visé :
 

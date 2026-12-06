@@ -10,6 +10,9 @@ use cultureops_mycology::{
 };
 
 /// Resolves Culture and Sample references against their Mycology-owned registers.
+///
+/// This adapter checks existence only. Authorization remains a separate use-case
+/// decision; an opaque reference never grants access by itself.
 pub struct MycologyBiologicalReferenceResolver<'a> {
     cultures: &'a MycologyCultureRegister,
     samples: &'a MycologySampleRegister,
