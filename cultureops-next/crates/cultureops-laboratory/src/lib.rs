@@ -434,4 +434,6 @@ pub use material_lot::{MaterialLot, MaterialLotId, MaterialLotRegister, Material
 pub use material::{
     Material, MaterialCategory, MaterialId, MaterialRegister, MaterialRegisterError,
 };
-pub use stock::{StockLedger, StockMovement, StockMovementError, StockMovementId, StockMovementKind};
+pub use stock::{
+    StockLedger, StockMovement, StockMovementError, StockMovementId, StockMovementKind,
+};
