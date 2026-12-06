@@ -5809,18 +5809,17 @@ mod mycology_measurement_use_case_tests {
     use super::*;
     use cultureops_application::{
         execute_authorized_biological_use_case, BiologicalReference, BiologicalReferenceKind,
-        BiologicalReferenceResolver, ReferenceResolution, ReferenceResolutionError,
-        ReferenceResolutionStatus, UseCaseAuthorizationPort, UseCaseAuthorizationRequest,
-        UseCasePermission,
+        UseCaseAuthorizationPort, UseCaseAuthorizationRequest, UseCasePermission,
     };
     use cultureops_core::{
         ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
         OrganizationId, RequestId, UserId,
     };
+    use cultureops_application_adapters::MycologyBiologicalReferenceResolver;
     use cultureops_mycology::{
         BiologicalCatalog as MycologyBiologicalCatalog, CultureId as MycologyCultureId,
         CultureRecord as MycologyCultureRecord, MaterialReference, MycologyCultureRegister,
-        MycologyCultureRegisterError, Species, SpeciesId, Strain, StrainId,
+        MycologySampleRegister, SampleId, SampleRecord, Species, SpeciesId, Strain, StrainId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -5842,7 +5841,7 @@ mod mycology_measurement_use_case_tests {
         )
     }
 
-    fn cultures() -> MycologyCultureRegister {
+    fn registers() -> (MycologyCultureRegister, MycologySampleRegister) {
         let species_id = SpeciesId::parse("SP-SQLITE-USECASE").unwrap();
         let strain_id = StrainId::parse("ST-SQLITE-USECASE").unwrap();
         let catalog = MycologyBiologicalCatalog::new(
@@ -5857,7 +5856,7 @@ mod mycology_measurement_use_case_tests {
             }],
         )
         .unwrap();
-        MycologyCultureRegister::new(
+        let cultures = MycologyCultureRegister::new(
             catalog,
             vec![MycologyCultureRecord {
                 id: MycologyCultureId::parse("CUL-SQLITE-USECASE").unwrap(),
@@ -5870,33 +5869,17 @@ mod mycology_measurement_use_case_tests {
         .unwrap()
     }
 
-    struct Resolver<'a> {
-        cultures: &'a MycologyCultureRegister,
-    }
-
-    impl BiologicalReferenceResolver for Resolver<'_> {
-        fn resolve(
-            &self,
-            reference: &BiologicalReference,
-        ) -> Result<ReferenceResolution, ReferenceResolutionError> {
-            let status = match reference.kind() {
-                BiologicalReferenceKind::Culture => {
-                    let id = MycologyCultureId::parse(reference.reference().as_str())
-                        .map_err(|_| ReferenceResolutionError::NotFound)?;
-                    match self.cultures.culture(&id) {
-                        Ok(_) => ReferenceResolutionStatus::Found,
-                        Err(MycologyCultureRegisterError::CultureNotFound) => {
-                            ReferenceResolutionStatus::NotFound
-                        }
-                        Err(_) => return Err(ReferenceResolutionError::Unavailable),
-                    }
-                }
-                BiologicalReferenceKind::Sample => {
-                    return Err(ReferenceResolutionError::NotFound);
-                }
-            };
-            Ok(ReferenceResolution::new(reference.clone(), status))
-        }
+        let samples = MycologySampleRegister::new(
+            vec![SampleRecord::new(
+                SampleId::parse("SMP-SQLITE-USECASE").unwrap(),
+                MycologyCultureId::parse("CUL-SQLITE-USECASE").unwrap(),
+                None,
+                1_800_000_000,
+            )],
+            &cultures,
+        )
+        .unwrap();
+        (cultures, samples)
     }
 
     struct Allow;
@@ -5941,10 +5924,8 @@ mod mycology_measurement_use_case_tests {
     fn authorized_mycology_culture_measurement_is_committed_to_real_sqlite_history() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let cultures = cultures();
-        let resolver = Resolver {
-            cultures: &cultures,
-        };
+        let (cultures, samples) = registers();
+        let resolver = MycologyBiologicalReferenceResolver::new(&cultures, &samples);
         let context = context();
         let request = authorization_request(context.clone());
         let biological_reference = BiologicalReference::culture("CUL-SQLITE-USECASE").unwrap();
