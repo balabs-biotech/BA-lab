@@ -418,3 +418,10 @@ mod protocol;
 pub use protocol::{
     LaboratoryProtocolError, ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep,
 };
+
+mod production;
+pub use production::{
+    ProductionOperation, ProductionOperationError, ProductionOperationEvent,
+    ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
+    ProductionOperationStatus,
+};
