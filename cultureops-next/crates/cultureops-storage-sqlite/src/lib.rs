@@ -5894,6 +5894,20 @@ mod mycology_measurement_use_case_tests {
         }
     }
 
+    struct Deny;
+
+    impl UseCaseAuthorizationPort<SqliteTransaction> for Deny {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _: &mut SqliteTransaction,
+            _: &UseCaseAuthorizationRequest,
+        ) -> Result<bool, Self::Error> {
+            Ok(false)
+        }
+    }
+
     fn authorization_request(context: ApplicationContext) -> UseCaseAuthorizationRequest {
         UseCaseAuthorizationRequest::new(
             context,
@@ -5958,6 +5972,44 @@ mod mycology_measurement_use_case_tests {
             .unwrap();
         assert_eq!(history.revision(), 1);
         assert_eq!(history.measurements(), &[expected_measurement]);
+        ApplicationTransaction::commit(read).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn denied_mycology_measurement_never_resolves_or_persists_the_biological_reference() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let (cultures, samples) = registers();
+        let resolver = MycologyBiologicalReferenceResolver::new(&cultures, &samples);
+        let context = context();
+        let request = authorization_request(context.clone());
+        let biological_reference = BiologicalReference::culture("CUL-DOES-NOT-EXIST").unwrap();
+
+        let result = execute_authorized_biological_use_case(
+            &store,
+            &Deny,
+            &resolver,
+            &request,
+            &biological_reference,
+            |_, _| panic!("denied use case must not execute its operation"),
+        );
+
+        assert!(matches!(
+            result,
+            Err(cultureops_application::BiologicalUseCaseExecutionError::Denied)
+        ));
+
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-DOES-NOT-EXIST").unwrap());
+        let mut read = store
+            .begin_local(&LocalStorageScope::from_context(&context))
+            .unwrap();
+        assert!(store
+            .load_for_target(&mut read, &context, &target)
+            .unwrap()
+            .is_none());
         ApplicationTransaction::commit(read).unwrap();
 
         drop(store);
