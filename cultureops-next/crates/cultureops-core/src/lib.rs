@@ -6437,6 +6437,32 @@ mod material_lot_tests {
     }
 
     #[test]
+    fn material_lot_register_can_use_laboratory_catalog_without_biological_register() {
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-LOT-A",
+                "Agar medium",
+                cultureops_laboratory::MaterialCategory::CultureMedium,
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+
+        let lots = MaterialLotRegister::from_catalog(
+            vec![lot("LOT-1", "MAT-LOT-A", "SUP-2026-001", 100, Some(500), 2.5, "kg")],
+            &materials,
+        )
+        .unwrap();
+
+        assert_eq!(
+            lots.lot(&MaterialLotId::parse("LOT-1").unwrap())
+                .unwrap()
+                .lot_code(),
+            "SUP-2026-001"
+        );
+    }
+
+    #[test]
     fn material_lots_preserve_supplier_batch_and_inventory_metadata() {
         let cultures = setup();
         let lots = MaterialLotRegister::new(
