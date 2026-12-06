@@ -86,7 +86,10 @@ impl ProductionInputRegister {
     ) -> Result<Self, ProductionInputError> {
         let mut unique = HashSet::with_capacity(links.len());
         let mut attributed_by_movement: HashMap<crate::StockMovementId, f64> = HashMap::new();
-        let mut consumed_by_allocation: HashMap<StockAllocationId, (f64, HashSet<crate::StockMovementId>)> = HashMap::new();
+        let mut consumed_by_allocation: HashMap<
+            StockAllocationId,
+            (f64, HashSet<crate::StockMovementId>),
+        > = HashMap::new();
 
         for link in &links {
             if !unique.insert((
