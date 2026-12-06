@@ -5708,3 +5708,100 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 }
+
+
+// The SQLite infrastructure adapter owns the concrete implementation of the
+// Application transaction ports. The Application crate itself remains unaware
+// of SQLite and depends only on the neutral kernel.
+impl cultureops_application::UseCaseTransaction for SqliteTransaction {
+    type Error = SqliteStorageError;
+
+    fn commit(self) -> Result<(), Self::Error> {
+        ApplicationTransaction::commit(self)
+    }
+}
+
+impl cultureops_application::UseCaseUnitOfWork for SqliteLocalStore {
+    type Error = SqliteStorageError;
+    type Transaction = SqliteTransaction;
+
+    fn begin(
+        &self,
+        context: &ApplicationContext,
+    ) -> Result<Self::Transaction, Self::Error> {
+        let scope = LocalStorageScope::from_context(context);
+        self.begin_local(&scope)
+    }
+}
+
+#[cfg(test)]
+mod application_unit_of_work_tests {
+    use super::*;
+    use cultureops_application::{UseCaseTransaction, UseCaseUnitOfWork};
+    use cultureops_kernel::{OrganizationId, RequestId, UserId};
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+
+    fn database_path() -> PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-sqlite-application-uow-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("application-uow-user").unwrap(),
+            OrganizationId::parse("application-uow-org").unwrap(),
+            RequestId::parse("application-uow-request").unwrap(),
+        )
+    }
+
+    #[test]
+    fn application_unit_of_work_commits_sqlite_writes_durably() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        let mut transaction = UseCaseUnitOfWork::begin(&store, &context()).unwrap();
+        transaction
+            .put_record("application-use-case", "committed", "durable")
+            .unwrap();
+        UseCaseTransaction::commit(transaction).unwrap();
+
+        let scope = LocalStorageScope::from_context(&context());
+        let mut read = store.begin_local(&scope).unwrap();
+        assert_eq!(
+            read.get_record("application-use-case", "committed").unwrap(),
+            Some("durable".to_owned())
+        );
+        ApplicationTransaction::commit(read).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn dropping_application_transaction_rolls_back_sqlite_writes() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        let mut transaction = UseCaseUnitOfWork::begin(&store, &context()).unwrap();
+        transaction
+            .put_record("application-use-case", "rolled-back", "not-durable")
+            .unwrap();
+        drop(transaction);
+
+        let scope = LocalStorageScope::from_context(&context());
+        let mut read = store.begin_local(&scope).unwrap();
+        assert_eq!(
+            read.get_record("application-use-case", "rolled-back").unwrap(),
+            None
+        );
+        ApplicationTransaction::commit(read).unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+}
