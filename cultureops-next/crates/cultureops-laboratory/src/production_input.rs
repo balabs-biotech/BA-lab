@@ -2,8 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{
     MaterialLotRegister, ProductionOperationId, ProductionOutputId, ProductionOutputRegister,
-    StockAllocationEventKind, StockAllocationId, StockAllocationRegister, StockMovementKind,
-    StockLedger, StockReservationRegister,
+    StockAllocationEventKind, StockAllocationId, StockAllocationRegister, StockLedger,
+    StockMovementKind, StockReservationRegister,
 };
 
 /// Attributes a consumed stock movement to one produced output.
@@ -177,10 +177,7 @@ impl ProductionInputRegister {
         &self.links
     }
 
-    pub fn attributed_quantity_for_movement(
-        &self,
-        movement_id: &crate::StockMovementId,
-    ) -> f64 {
+    pub fn attributed_quantity_for_movement(&self, movement_id: &crate::StockMovementId) -> f64 {
         self.attributed_by_movement
             .get(movement_id)
             .copied()
@@ -193,7 +190,11 @@ impl ProductionInputRegister {
         stock: &StockLedger,
     ) -> Vec<crate::MaterialLotId> {
         let mut lot_ids = Vec::new();
-        for link in self.links.iter().filter(|link| &link.output_id == output_id) {
+        for link in self
+            .links
+            .iter()
+            .filter(|link| &link.output_id == output_id)
+        {
             if let Some(movement) = stock
                 .movements()
                 .iter()
@@ -215,10 +216,9 @@ impl ProductionInputRegister {
         self.links
             .iter()
             .filter(|link| {
-                outputs
-                    .outputs()
-                    .iter()
-                    .any(|output| output.id() == &link.output_id && output.operation_id() == operation_id)
+                outputs.outputs().iter().any(|output| {
+                    output.id() == &link.output_id && output.operation_id() == operation_id
+                })
             })
             .collect()
     }
@@ -228,13 +228,13 @@ impl ProductionInputRegister {
 mod tests {
     use super::*;
     use crate::{
-        Material, MaterialCategory, MaterialLot, MaterialRegister, ProductionOperation,
-        ProductionOperationEvent, ProductionOperationEventId, ProductionOperationStatus,
-        ProductionOutput, ProductionOutputId, ProductionOperationRegister, StockAllocationEvent,
-        StockAllocationEventId, StockAllocationId, StockAllocationRegister,
-        StockAllocationEventKind, StockLedger, StockMovement, StockMovementId, StockMovementKind,
-        StockReservationEvent, StockReservationEventId, StockReservationEventKind,
-        StockReservationId, StockReservationRegister, MaterialLotId,
+        Material, MaterialCategory, MaterialLot, MaterialLotId, MaterialRegister,
+        ProductionOperation, ProductionOperationEvent, ProductionOperationEventId,
+        ProductionOperationRegister, ProductionOperationStatus, ProductionOutput,
+        ProductionOutputId, StockAllocationEvent, StockAllocationEventId, StockAllocationEventKind,
+        StockAllocationId, StockAllocationRegister, StockLedger, StockMovement, StockMovementId,
+        StockMovementKind, StockReservationEvent, StockReservationEventId,
+        StockReservationEventKind, StockReservationId, StockReservationRegister,
     };
 
     struct Fixture {
@@ -250,7 +250,9 @@ mod tests {
 
     fn fixture() -> Fixture {
         let operation_id = ProductionOperationId::parse("OP-INPUT").unwrap();
-        let operation = ProductionOperation::new(operation_id.clone(), "Spawn production", 100, None, None).unwrap();
+        let operation =
+            ProductionOperation::new(operation_id.clone(), "Spawn production", 100, None, None)
+                .unwrap();
         let lifecycle = vec![ProductionOperationEvent::new(
             ProductionOperationEventId::parse("EV-START").unwrap(),
             operation_id.clone(),
@@ -258,69 +260,127 @@ mod tests {
             110,
             None,
             None,
-        ).unwrap()];
+        )
+        .unwrap()];
         let operations = ProductionOperationRegister::new(vec![operation], lifecycle).unwrap();
         let materials = MaterialRegister::new(vec![
             Material::new("MAT-IN", "Grain", MaterialCategory::Substrate).unwrap(),
             Material::new("MAT-OUT", "Spawn", MaterialCategory::Spawn).unwrap(),
-        ]).unwrap();
-        let lots = MaterialLotRegister::new(vec![
-            MaterialLot::new("LOT-IN", "MAT-IN", "SUP-1", 90, None, 10.0, "kg").unwrap(),
-            MaterialLot::new("LOT-OUT", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg").unwrap(),
-        ], &materials).unwrap();
+        ])
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![
+                MaterialLot::new("LOT-IN", "MAT-IN", "SUP-1", 90, None, 10.0, "kg").unwrap(),
+                MaterialLot::new("LOT-OUT", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg").unwrap(),
+            ],
+            &materials,
+        )
+        .unwrap();
         let movement_id = StockMovementId::parse("MOVE-IN").unwrap();
-        let stock = StockLedger::new(vec![StockMovement::new(
-            "MOVE-IN", "LOT-IN", StockMovementKind::Consumed, -3.0, 130, None,
-        ).unwrap()], &lots).unwrap();
+        let stock = StockLedger::new(
+            vec![StockMovement::new(
+                "MOVE-IN",
+                "LOT-IN",
+                StockMovementKind::Consumed,
+                -3.0,
+                130,
+                None,
+            )
+            .unwrap()],
+            &lots,
+        )
+        .unwrap();
         let reservation_id = StockReservationId::parse("RES-1").unwrap();
-        let reservations = StockReservationRegister::new(vec![StockReservationEvent::new(
-            StockReservationEventId::parse("RES-EV").unwrap(),
-            reservation_id.clone(),
-            MaterialLotId::parse("LOT-IN").unwrap(),
-            StockReservationEventKind::Reserved,
-            5.0,
-            115,
-        ).unwrap()], &lots, &stock).unwrap();
+        let reservations = StockReservationRegister::new(
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RES-EV").unwrap(),
+                reservation_id.clone(),
+                MaterialLotId::parse("LOT-IN").unwrap(),
+                StockReservationEventKind::Reserved,
+                5.0,
+                115,
+            )
+            .unwrap()],
+            &lots,
+            &stock,
+        )
+        .unwrap();
         let allocation_id = StockAllocationId::parse("ALLOC-1").unwrap();
-        let allocations = StockAllocationRegister::new(vec![StockAllocationEvent::new(
-            StockAllocationEventId::parse("ALLOC-EV").unwrap(),
-            allocation_id.clone(),
-            reservation_id,
-            operation_id.clone(),
-            StockAllocationEventKind::Allocated,
-            5.0,
-            120,
-        ).unwrap()], &reservations).unwrap();
+        let allocations = StockAllocationRegister::new(
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("ALLOC-EV").unwrap(),
+                allocation_id.clone(),
+                reservation_id,
+                operation_id.clone(),
+                StockAllocationEventKind::Allocated,
+                5.0,
+                120,
+            )
+            .unwrap()],
+            &reservations,
+        )
+        .unwrap();
         let output_id = ProductionOutputId::parse("OUT-1").unwrap();
-        let outputs = ProductionOutputRegister::new(vec![ProductionOutput::new(
-            output_id.clone(),
-            operation_id,
-            MaterialLotId::parse("LOT-OUT").unwrap(),
-            2.0,
-            "kg",
-            140,
-            None,
-        ).unwrap()], &operations, &lots).unwrap();
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutput::new(
+                output_id.clone(),
+                operation_id,
+                MaterialLotId::parse("LOT-OUT").unwrap(),
+                2.0,
+                "kg",
+                140,
+                None,
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+        )
+        .unwrap();
 
-        Fixture { outputs, allocations, reservations, stock, lots, output_id, allocation_id, movement_id }
+        Fixture {
+            outputs,
+            allocations,
+            reservations,
+            stock,
+            lots,
+            output_id,
+            allocation_id,
+            movement_id,
+        }
     }
 
     fn link(f: &Fixture, quantity: f64) -> ProductionInputLink {
         ProductionInputLink::new(
-            f.output_id.clone(), f.allocation_id.clone(), f.movement_id.clone(), quantity,
-        ).unwrap()
+            f.output_id.clone(),
+            f.allocation_id.clone(),
+            f.movement_id.clone(),
+            quantity,
+        )
+        .unwrap()
     }
 
     #[test]
     fn production_input_register_traces_output_to_consumed_source_lot() {
         let f = fixture();
         let register = ProductionInputRegister::new(
-            vec![link(&f, 2.5)], &f.outputs, &f.allocations, &f.reservations, &f.stock, &f.lots,
-        ).unwrap();
+            vec![link(&f, 2.5)],
+            &f.outputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+            &f.lots,
+        )
+        .unwrap();
 
         assert_eq!(register.links().len(), 1);
-        assert_eq!(register.attributed_quantity_for_movement(&f.movement_id), 2.5);
-        assert_eq!(register.source_lots_for_output(&f.output_id, &f.stock)[0].as_str(), "LOT-IN");
+        assert_eq!(
+            register.attributed_quantity_for_movement(&f.movement_id),
+            2.5
+        );
+        assert_eq!(
+            register.source_lots_for_output(&f.output_id, &f.stock)[0].as_str(),
+            "LOT-IN"
+        );
     }
 
     #[test]
