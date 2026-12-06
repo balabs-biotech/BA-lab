@@ -223,10 +223,7 @@ impl ProductionLossRegister {
                 .find(|movement| movement.id() == &movement_id)
                 .ok_or(ProductionLossError::MovementNotFound)?;
             let output_quantity = inputs.attributed_quantity_for_movement(&movement_id);
-            let loss_quantity = loss_by_movement
-                .get(&movement_id)
-                .copied()
-                .unwrap_or(0.0);
+            let loss_quantity = loss_by_movement.get(&movement_id).copied().unwrap_or(0.0);
             let accounted_quantity = output_quantity + loss_quantity;
             let consumed_quantity = -movement.quantity_delta();
             let tolerance = 1e-9 * consumed_quantity.abs().max(1.0);
@@ -562,16 +559,15 @@ mod tests {
             "Substrate discarded during preparation",
         )
         .unwrap();
-        let register =
-            ProductionLossRegister::new(
-                vec![loss],
-                &f.outputs,
-                &f.inputs,
-                &f.allocations,
-                &f.reservations,
-                &f.stock,
-            )
-            .unwrap();
+        let register = ProductionLossRegister::new(
+            vec![loss],
+            &f.outputs,
+            &f.inputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+        )
+        .unwrap();
         let yield_record = ProductionYield::calculate(
             &f.operation_id,
             &f.outputs,
