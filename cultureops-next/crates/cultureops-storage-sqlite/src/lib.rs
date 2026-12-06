@@ -6014,9 +6014,11 @@ mod mycology_measurement_use_case_tests {
 
         assert!(matches!(
             result,
-            Err(cultureops_application::BiologicalUseCaseExecutionError::Operation(
-                "operation failed after append"
-            ))
+            Err(
+                cultureops_application::BiologicalUseCaseExecutionError::Operation(
+                    "operation failed after append"
+                )
+            )
         ));
 
         let target = ObservationTarget::Culture(CultureId::parse("CUL-SQLITE-USECASE").unwrap());
