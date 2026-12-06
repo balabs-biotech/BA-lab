@@ -5709,7 +5709,6 @@ mod tests {
     }
 }
 
-
 // The SQLite infrastructure adapter owns the concrete implementation of the
 // Application transaction ports. The Application crate itself remains unaware
 // of SQLite and depends only on the neutral kernel.
@@ -5725,10 +5724,7 @@ impl cultureops_application::UseCaseUnitOfWork for SqliteLocalStore {
     type Error = SqliteStorageError;
     type Transaction = SqliteTransaction;
 
-    fn begin(
-        &self,
-        context: &ApplicationContext,
-    ) -> Result<Self::Transaction, Self::Error> {
+    fn begin(&self, context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
         let scope = LocalStorageScope::from_context(context);
         self.begin_local(&scope)
     }
@@ -5773,7 +5769,8 @@ mod application_unit_of_work_tests {
         let scope = LocalStorageScope::from_context(&context());
         let mut read = store.begin_local(&scope).unwrap();
         assert_eq!(
-            read.get_record("application-use-case", "committed").unwrap(),
+            read.get_record("application-use-case", "committed")
+                .unwrap(),
             Some("durable".to_owned())
         );
         ApplicationTransaction::commit(read).unwrap();
@@ -5796,7 +5793,8 @@ mod application_unit_of_work_tests {
         let scope = LocalStorageScope::from_context(&context());
         let mut read = store.begin_local(&scope).unwrap();
         assert_eq!(
-            read.get_record("application-use-case", "rolled-back").unwrap(),
+            read.get_record("application-use-case", "rolled-back")
+                .unwrap(),
             None
         );
         ApplicationTransaction::commit(read).unwrap();
