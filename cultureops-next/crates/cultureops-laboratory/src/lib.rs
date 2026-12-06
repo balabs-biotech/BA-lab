@@ -425,3 +425,6 @@ pub use production::{
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
     ProductionOperationStatus,
 };
+
+mod material;
+pub use material::{Material, MaterialCategory, MaterialId, MaterialRegister, MaterialRegisterError};
