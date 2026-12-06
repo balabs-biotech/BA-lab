@@ -5767,7 +5767,7 @@ mod application_unit_of_work_tests {
         UseCaseTransaction::commit(transaction).unwrap();
 
         let scope = LocalStorageScope::from_context(&context());
-        let mut read = store.begin_local(&scope).unwrap();
+        let read = store.begin_local(&scope).unwrap();
         assert_eq!(
             read.get_record("application-use-case", "committed")
                 .unwrap(),
@@ -5791,7 +5791,7 @@ mod application_unit_of_work_tests {
         drop(transaction);
 
         let scope = LocalStorageScope::from_context(&context());
-        let mut read = store.begin_local(&scope).unwrap();
+        let read = store.begin_local(&scope).unwrap();
         assert_eq!(
             read.get_record("application-use-case", "rolled-back")
                 .unwrap(),
@@ -5811,15 +5811,16 @@ mod mycology_measurement_use_case_tests {
         execute_authorized_biological_use_case, BiologicalReference, BiologicalReferenceKind,
         BiologicalReferenceResolver, ReferenceResolution, ReferenceResolutionError,
         ReferenceResolutionStatus, UseCaseAuthorizationPort, UseCaseAuthorizationRequest,
-        UseCasePermission, UseCaseTransaction,
+        UseCasePermission,
     };
     use cultureops_core::{
-        ApplicationContext, BiologicalCatalog, CultureId, CultureRecord, MeasurementId,
-        MeasurementRecord, ObservationTarget, OrganizationId, RequestId, UserId,
+        ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
+        OrganizationId, RequestId, UserId,
     };
     use cultureops_mycology::{
-        MaterialReference, MycologyCultureRegister, MycologyCultureRegisterError, Species,
-        SpeciesId, Strain, StrainId,
+        BiologicalCatalog as MycologyBiologicalCatalog, CultureId as MycologyCultureId,
+        CultureRecord as MycologyCultureRecord, MaterialReference, MycologyCultureRegister,
+        MycologyCultureRegisterError, Species, SpeciesId, Strain, StrainId,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -5844,7 +5845,7 @@ mod mycology_measurement_use_case_tests {
     fn cultures() -> MycologyCultureRegister {
         let species_id = SpeciesId::parse("SP-SQLITE-USECASE").unwrap();
         let strain_id = StrainId::parse("ST-SQLITE-USECASE").unwrap();
-        let catalog = BiologicalCatalog::new(
+        let catalog = MycologyBiologicalCatalog::new(
             vec![Species {
                 id: species_id.clone(),
                 scientific_name: "Pleurotus ostreatus".to_owned(),
@@ -5858,8 +5859,8 @@ mod mycology_measurement_use_case_tests {
         .unwrap();
         MycologyCultureRegister::new(
             catalog,
-            vec![CultureRecord {
-                id: CultureId::parse("CUL-SQLITE-USECASE").unwrap(),
+            vec![MycologyCultureRecord {
+                id: MycologyCultureId::parse("CUL-SQLITE-USECASE").unwrap(),
                 strain_id,
                 material_id: MaterialReference::new("MAT-OPAQUE-SQLITE").unwrap(),
                 parent_id: None,
@@ -5880,7 +5881,7 @@ mod mycology_measurement_use_case_tests {
         ) -> Result<ReferenceResolution, ReferenceResolutionError> {
             let status = match reference.kind() {
                 BiologicalReferenceKind::Culture => {
-                    let id = CultureId::parse(reference.reference().as_str())
+                    let id = MycologyCultureId::parse(reference.reference().as_str())
                         .map_err(|_| ReferenceResolutionError::NotFound)?;
                     match self.cultures.culture(&id) {
                         Ok(_) => ReferenceResolutionStatus::Found,
@@ -6011,14 +6012,12 @@ mod mycology_measurement_use_case_tests {
             },
         );
 
-        assert_eq!(
+        assert!(matches!(
             result,
-            Err(
-                cultureops_application::BiologicalUseCaseExecutionError::Operation(
-                    "operation failed after append"
-                )
-            )
-        );
+            Err(cultureops_application::BiologicalUseCaseExecutionError::Operation(
+                "operation failed after append"
+            ))
+        ));
 
         let target = ObservationTarget::Culture(CultureId::parse("CUL-SQLITE-USECASE").unwrap());
         let mut read = store
