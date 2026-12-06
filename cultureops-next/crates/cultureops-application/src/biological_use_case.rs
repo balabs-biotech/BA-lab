@@ -77,8 +77,8 @@ where
 mod tests {
     use super::*;
     use crate::{
-        BiologicalReferenceKind, ReferenceResolution, ReferenceResolutionStatus,
-        UseCasePermission, UseCaseTransaction,
+        BiologicalReferenceKind, ReferenceResolution, ReferenceResolutionStatus, UseCasePermission,
+        UseCaseTransaction,
     };
     use cultureops_kernel::{ApplicationContext, OrganizationId, RequestId, UserId};
     use std::sync::{
