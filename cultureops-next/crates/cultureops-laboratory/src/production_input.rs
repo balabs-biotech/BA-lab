@@ -313,44 +313,35 @@ mod tests {
     }
 
     #[test]
-    fn production_input_register_rejects_duplicate_and_over_attributed_consumption() {
+    fn production_input_register_rejects_duplicate_links() {
         let f = fixture();
         assert_eq!(
             ProductionInputRegister::new(
                 vec![link(&f, 1.0), link(&f, 1.0)],
-                &f.outputs, &f.allocations, &f.reservations, &f.stock, &f.lots,
+                &f.outputs,
+                &f.allocations,
+                &f.reservations,
+                &f.stock,
+                &f.lots,
             ),
             Err(ProductionInputError::DuplicateLink)
-        );
-        let mut second = link(&f, 2.0);
-        second.output_id = ProductionOutputId::parse("OUT-OTHER").unwrap();
-        assert_eq!(
-            ProductionInputRegister::new(
-                vec![link(&f, 2.0), second],
-                &f.outputs, &f.allocations, &f.reservations, &f.stock, &f.lots,
-            ),
-            Err(ProductionInputError::OutputNotFound)
-        );
-        let mut second = link(&f, 2.0);
-        second.output_id = ProductionOutputId::parse("OUT-2").unwrap();
-        assert_eq!(
-            ProductionInputRegister::new(
-                vec![link(&f, 2.0), second],
-                &f.outputs, &f.allocations, &f.reservations, &f.stock, &f.lots,
-            ),
-            Err(ProductionInputError::OutputNotFound)
         );
     }
 
     #[test]
     fn production_input_register_rejects_quantity_exceeding_consumption() {
         let f = fixture();
-        let mut over = link(&f, 2.0);
-        over.output_id = ProductionOutputId::parse("OUT-2").unwrap();
         let result = ProductionInputRegister::new(
-            vec![link(&f, 2.0), over],
-            &f.outputs, &f.allocations, &f.reservations, &f.stock, &f.lots,
+            vec![link(&f, 3.5)],
+            &f.outputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+            &f.lots,
         );
-        assert_eq!(result, Err(ProductionInputError::OutputNotFound));
+        assert_eq!(
+            result,
+            Err(ProductionInputError::AttributionExceedsConsumption)
+        );
     }
 }
