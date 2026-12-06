@@ -888,3 +888,366 @@ mod tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod stock_commitment_tests {
+    use super::*;
+    use crate::{Material, MaterialCategory, MaterialLot, MaterialRegister, ProductionOperationId};
+
+    fn setup() -> (MaterialLotRegister, MaterialLotId, StockLedger) {
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-COMMIT",
+            "Grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot_id = MaterialLotId::parse("LOT-COMMIT").unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![MaterialLot::new(
+                "LOT-COMMIT",
+                "MAT-COMMIT",
+                "SUPPLIER-BATCH-01",
+                100,
+                None,
+                10.0,
+                "kg",
+            )
+            .unwrap()],
+            &materials,
+        )
+        .unwrap();
+        let stock = StockLedger::new(vec![], &lots).unwrap();
+        (lots, lot_id, stock)
+    }
+
+    fn reservation_event(
+        event_id: &str,
+        reservation_id: &str,
+        kind: StockReservationEventKind,
+        quantity: f64,
+        at: i64,
+    ) -> StockReservationEvent {
+        StockReservationEvent::new(
+            StockReservationEventId::parse(event_id).unwrap(),
+            StockReservationId::parse(reservation_id).unwrap(),
+            MaterialLotId::parse("LOT-COMMIT").unwrap(),
+            kind,
+            quantity,
+            at,
+        )
+        .unwrap()
+    }
+
+    fn allocation_event(
+        event_id: &str,
+        allocation_id: &str,
+        reservation_id: &str,
+        operation_id: &str,
+        kind: StockAllocationEventKind,
+        quantity: f64,
+        at: i64,
+    ) -> StockAllocationEvent {
+        StockAllocationEvent::new(
+            StockAllocationEventId::parse(event_id).unwrap(),
+            StockAllocationId::parse(allocation_id).unwrap(),
+            StockReservationId::parse(reservation_id).unwrap(),
+            ProductionOperationId::parse(operation_id).unwrap(),
+            kind,
+            quantity,
+            at,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn reservations_reduce_available_quantity_and_release_in_event_order() {
+        let (lots, lot_id, stock) = setup();
+        let register = StockReservationRegister::new(
+            vec![
+                reservation_event("RE-1", "RES-1", StockReservationEventKind::Reserved, 3.0, 110),
+                reservation_event("RE-2", "RES-1", StockReservationEventKind::Released, 0.0, 130),
+                reservation_event("RE-3", "RES-2", StockReservationEventKind::Reserved, 4.0, 140),
+            ],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+
+        assert!((register.reserved_quantity(&lot_id) - 4.0).abs() < f64::EPSILON);
+        assert!((register.available_quantity(&lot_id, &lots, &stock).unwrap() - 6.0).abs()
+            < f64::EPSILON);
+        assert!((stock.balance(&lot_id, &lots).unwrap() - 10.0).abs() < f64::EPSILON);
+        assert!(!register.is_active(&StockReservationId::parse("RES-1").unwrap()));
+        assert!(register.is_active(&StockReservationId::parse("RES-2").unwrap()));
+        assert!(register
+            .active_reservation_at(&StockReservationId::parse("RES-1").unwrap(), 120)
+            .is_some());
+        assert!(register
+            .active_reservation_at(&StockReservationId::parse("RES-1").unwrap(), 130)
+            .is_none());
+    }
+
+    #[test]
+    fn reservations_reject_overcommit_duplicate_ids_and_invalid_release() {
+        let (lots, _, stock) = setup();
+        assert_eq!(
+            StockReservationRegister::new(
+                vec![reservation_event(
+                    "RE-OVER",
+                    "RES-OVER",
+                    StockReservationEventKind::Reserved,
+                    11.0,
+                    110,
+                )],
+                &lots,
+                &stock,
+            ),
+            Err(StockReservationError::ExceedsAvailable)
+        );
+        assert_eq!(
+            StockReservationRegister::new(
+                vec![
+                    reservation_event(
+                        "RE-DUP",
+                        "RES-A",
+                        StockReservationEventKind::Reserved,
+                        1.0,
+                        110,
+                    ),
+                    reservation_event(
+                        "RE-DUP",
+                        "RES-B",
+                        StockReservationEventKind::Reserved,
+                        1.0,
+                        120,
+                    ),
+                ],
+                &lots,
+                &stock,
+            ),
+            Err(StockReservationError::DuplicateEventId)
+        );
+        assert_eq!(
+            StockReservationRegister::new(
+                vec![
+                    reservation_event(
+                        "RE-A",
+                        "RES-A",
+                        StockReservationEventKind::Reserved,
+                        1.0,
+                        110,
+                    ),
+                    reservation_event(
+                        "RE-B",
+                        "RES-A",
+                        StockReservationEventKind::Reserved,
+                        1.0,
+                        120,
+                    ),
+                ],
+                &lots,
+                &stock,
+            ),
+            Err(StockReservationError::DuplicateReservationId)
+        );
+        assert_eq!(
+            StockReservationRegister::new(
+                vec![reservation_event(
+                    "RE-RELEASE",
+                    "RES-MISSING",
+                    StockReservationEventKind::Released,
+                    0.0,
+                    120,
+                )],
+                &lots,
+                &stock,
+            ),
+            Err(StockReservationError::ReservationNotActive)
+        );
+    }
+
+    #[test]
+    fn reservation_cannot_be_preserved_if_later_stock_movements_spend_its_quantity() {
+        let (lots, _, _) = setup();
+        let stock = StockLedger::new(
+            vec![StockMovement::new(
+                "M-CONSUME",
+                "LOT-COMMIT",
+                StockMovementKind::Consumed,
+                -8.0,
+                120,
+                None,
+            )
+            .unwrap()],
+            &lots,
+        )
+        .unwrap();
+
+        assert_eq!(
+            StockReservationRegister::new(
+                vec![reservation_event(
+                    "RE-HOLD",
+                    "RES-HOLD",
+                    StockReservationEventKind::Reserved,
+                    3.0,
+                    110,
+                )],
+                &lots,
+                &stock,
+            ),
+            Err(StockReservationError::ExceedsAvailable)
+        );
+    }
+
+    #[test]
+    fn allocations_consume_reserved_quantity_and_release_by_original_operation() {
+        let (lots, _, stock) = setup();
+        let reservations = StockReservationRegister::new(
+            vec![reservation_event(
+                "RE-RESERVE",
+                "RES-ALLOC",
+                StockReservationEventKind::Reserved,
+                6.0,
+                110,
+            )],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        let allocations = StockAllocationRegister::new(
+            vec![
+                allocation_event(
+                    "AE-ALLOC",
+                    "ALLOC-1",
+                    "RES-ALLOC",
+                    "OP-1",
+                    StockAllocationEventKind::Allocated,
+                    4.0,
+                    120,
+                ),
+                allocation_event(
+                    "AE-RELEASE",
+                    "ALLOC-1",
+                    "RES-ALLOC",
+                    "OP-1",
+                    StockAllocationEventKind::Released,
+                    0.0,
+                    130,
+                ),
+            ],
+            &reservations,
+        )
+        .unwrap();
+
+        let operation_id = ProductionOperationId::parse("OP-1").unwrap();
+        assert_eq!(allocations.allocated_quantity(&operation_id), 0.0);
+        assert!(allocations.allocations_for_operation(&operation_id).is_empty());
+        assert_eq!(
+            allocations.allocated_from_reservation(
+                &StockReservationId::parse("RES-ALLOC").unwrap()
+            ),
+            0.0
+        );
+    }
+
+    #[test]
+    fn allocations_reject_excess_quantity_and_operation_mismatch_on_release() {
+        let (lots, _, stock) = setup();
+        let reservations = StockReservationRegister::new(
+            vec![reservation_event(
+                "RE-RESERVE",
+                "RES-ALLOC",
+                StockReservationEventKind::Reserved,
+                6.0,
+                110,
+            )],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        assert_eq!(
+            StockAllocationRegister::new(
+                vec![
+                    allocation_event(
+                        "AE-1",
+                        "ALLOC-1",
+                        "RES-ALLOC",
+                        "OP-1",
+                        StockAllocationEventKind::Allocated,
+                        4.0,
+                        120,
+                    ),
+                    allocation_event(
+                        "AE-2",
+                        "ALLOC-2",
+                        "RES-ALLOC",
+                        "OP-2",
+                        StockAllocationEventKind::Allocated,
+                        3.0,
+                        130,
+                    ),
+                ],
+                &reservations,
+            ),
+            Err(StockAllocationError::ExceedsReservation)
+        );
+        assert_eq!(
+            StockAllocationRegister::new(
+                vec![
+                    allocation_event(
+                        "AE-1",
+                        "ALLOC-1",
+                        "RES-ALLOC",
+                        "OP-1",
+                        StockAllocationEventKind::Allocated,
+                        2.0,
+                        120,
+                    ),
+                    allocation_event(
+                        "AE-2",
+                        "ALLOC-1",
+                        "RES-ALLOC",
+                        "OP-2",
+                        StockAllocationEventKind::Released,
+                        0.0,
+                        130,
+                    ),
+                ],
+                &reservations,
+            ),
+            Err(StockAllocationError::OperationMismatch)
+        );
+    }
+
+    #[test]
+    fn allocation_cannot_outlive_its_backing_reservation() {
+        let (lots, _, stock) = setup();
+        let reservations = StockReservationRegister::new(
+            vec![
+                reservation_event("RE-1", "RES-ALLOC", StockReservationEventKind::Reserved, 6.0, 110),
+                reservation_event("RE-2", "RES-ALLOC", StockReservationEventKind::Released, 0.0, 130),
+            ],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+
+        assert_eq!(
+            StockAllocationRegister::new(
+                vec![allocation_event(
+                    "AE-1",
+                    "ALLOC-1",
+                    "RES-ALLOC",
+                    "OP-1",
+                    StockAllocationEventKind::Allocated,
+                    2.0,
+                    120,
+                )],
+                &reservations,
+            ),
+            Err(StockAllocationError::ReservationNotActive)
+        );
+    }
+}
