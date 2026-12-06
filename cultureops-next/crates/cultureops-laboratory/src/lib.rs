@@ -435,5 +435,9 @@ pub use material::{
     Material, MaterialCategory, MaterialId, MaterialRegister, MaterialRegisterError,
 };
 pub use stock::{
-    StockLedger, StockMovement, StockMovementError, StockMovementId, StockMovementKind,
+    StockAllocationError, StockAllocationEvent, StockAllocationEventId, StockAllocationEventKind,
+    StockAllocationId, StockAllocationRegister, StockLedger, StockMovement, StockMovementError,
+    StockMovementId, StockMovementKind, StockReservationError, StockReservationEvent,
+    StockReservationEventId, StockReservationEventKind, StockReservationId,
+    StockReservationRegister,
 };
