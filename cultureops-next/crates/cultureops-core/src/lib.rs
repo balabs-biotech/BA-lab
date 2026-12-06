@@ -21,6 +21,9 @@ pub use cultureops_mycology::{
 mod cross_domain_resolver;
 pub use cross_domain_resolver::*;
 
+mod material_catalog_resolver;
+pub use material_catalog_resolver::*;
+
 mod application_context;
 pub use application_context::*;
 
