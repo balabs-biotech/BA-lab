@@ -437,7 +437,6 @@ impl StockReservationRegister {
                 }
             }
 
-
         }
 
         Ok(Self { events, active })
