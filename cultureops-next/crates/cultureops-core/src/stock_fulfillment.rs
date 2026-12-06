@@ -377,51 +377,59 @@ fn reservation_register_for_fulfillment(
     lots: &MaterialLotRegister,
     stock: &StockLedger,
 ) -> Result<StockReservationRegister, StockFulfillmentError> {
-    let mut event_ids = HashSet::with_capacity(events.len());
-    let mut seen_reservations = HashSet::new();
-    let mut active: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
-    events.sort_by_key(StockReservationEvent::occurred_at);
-
+    let mut laboratory_events = Vec::with_capacity(events.len());
     for event in &events {
-        if !event_ids.insert(event.id().clone()) {
-            return Err(DomainError::DuplicateStockReservationEventId.into());
+        let lot_id = cultureops_laboratory::MaterialLotId::parse(event.lot_id().as_str())
+            .map_err(|_| {
+                StockFulfillmentError::Domain(DomainError::LinkedMaterialLotNotFound(
+                    event.lot_id().clone(),
+                ))
+            })?;
+        if lots.laboratory_register().lot(&lot_id).is_err() {
+            return Err(DomainError::LinkedMaterialLotNotFound(event.lot_id().clone()).into());
         }
-        let lot = lots.lot(event.lot_id())?;
-        if event.occurred_at() < lot.received_at() {
-            return Err(DomainError::StockMovementBeforeReceipt.into());
-        }
-
-        match event.kind() {
-            StockReservationEventKind::Reserved => {
-                if !seen_reservations.insert(event.reservation_id().clone()) {
-                    return Err(DomainError::DuplicateStockReservationId.into());
+        laboratory_events.push(
+            cultureops_laboratory::StockReservationEvent::new(
+                cultureops_laboratory::StockReservationEventId::parse(event.id().as_str())
+                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                cultureops_laboratory::StockReservationId::parse(
+                    event.reservation_id().as_str(),
+                )
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+                lot_id,
+                match event.kind() {
+                    StockReservationEventKind::Reserved => {
+                        cultureops_laboratory::StockReservationEventKind::Reserved
+                    }
+                    StockReservationEventKind::Released => {
+                        cultureops_laboratory::StockReservationEventKind::Released
+                    }
+                },
+                event.quantity(),
+                event.occurred_at(),
+            )
+            .map_err(|error| match error {
+                cultureops_laboratory::StockReservationError::InvalidQuantity => {
+                    DomainError::InvalidStockReservationQuantity
                 }
-                let already_reserved: f64 = active
-                    .values()
-                    .filter(|(lot_id, _)| lot_id == event.lot_id())
-                    .map(|(_, quantity)| *quantity)
-                    .sum();
-                let on_hand = stock.balance_at(event.lot_id(), lots, event.occurred_at())?;
-                if event.quantity() > on_hand - already_reserved + f64::EPSILON {
-                    return Err(DomainError::StockReservationExceedsAvailable.into());
-                }
-                active.insert(
-                    event.reservation_id().clone(),
-                    (event.lot_id().clone(), event.quantity()),
-                );
-            }
-            StockReservationEventKind::Released => {
-                let Some((reserved_lot, _)) = active.remove(event.reservation_id()) else {
-                    return Err(DomainError::StockReservationNotActive.into());
-                };
-                if reserved_lot != *event.lot_id() {
-                    return Err(DomainError::StockReservationLotMismatch.into());
-                }
-            }
-        }
+                _ => DomainError::InvalidIdentifier,
+            })?,
+        );
     }
 
-    Ok(StockReservationRegister { events, active })
+    let laboratory = cultureops_laboratory::StockReservationRegister::new_for_fulfillment(
+        laboratory_events,
+        lots.laboratory_register(),
+        &stock.laboratory,
+    )
+    .map_err(super::map_laboratory_stock_reservation_error)
+    .map_err(StockFulfillmentError::Domain)?;
+
+    events.sort_by_key(StockReservationEvent::occurred_at);
+    Ok(StockReservationRegister {
+        events,
+        laboratory,
+    })
 }
 
 #[cfg(test)]
