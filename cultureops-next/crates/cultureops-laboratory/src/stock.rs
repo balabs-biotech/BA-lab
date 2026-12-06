@@ -50,8 +50,7 @@ impl StockMovement {
         reason: Option<String>,
     ) -> Result<Self, StockMovementError> {
         let id = StockMovementId::parse(id)?;
-        let lot_id = MaterialLotId::parse(lot_id)
-            .map_err(|_| StockMovementError::InvalidLotId)?;
+        let lot_id = MaterialLotId::parse(lot_id).map_err(|_| StockMovementError::InvalidLotId)?;
         if !quantity_delta.is_finite()
             || quantity_delta == 0.0
             || (kind != StockMovementKind::Adjustment && quantity_delta >= 0.0)
@@ -129,12 +128,11 @@ impl StockLedger {
             if !unique.insert(movement.id.clone()) {
                 return Err(StockMovementError::DuplicateMovementId);
             }
-            lots.lot(&movement.lot_id)
-                .map_err(|error| match error {
-                    MaterialLotRegisterError::LotNotFound
-                    | MaterialLotRegisterError::MaterialNotFound => StockMovementError::LotNotFound,
-                    _ => StockMovementError::LotNotFound,
-                })?;
+            lots.lot(&movement.lot_id).map_err(|error| match error {
+                MaterialLotRegisterError::LotNotFound
+                | MaterialLotRegisterError::MaterialNotFound => StockMovementError::LotNotFound,
+                _ => StockMovementError::LotNotFound,
+            })?;
         }
 
         movements.sort_by_key(|movement| movement.occurred_at);
@@ -211,9 +209,12 @@ mod tests {
     use crate::{Material, MaterialCategory, MaterialLot, MaterialRegister};
 
     fn setup() -> (MaterialLotRegister, MaterialLotId) {
-        let materials = MaterialRegister::new(vec![
-            Material::new("MAT-STOCK", "Grain", MaterialCategory::Substrate).unwrap(),
-        ])
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK",
+            "Grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
         .unwrap();
         let lot_id = MaterialLotId::parse("LOT-STOCK").unwrap();
         let lots = MaterialLotRegister::new(
@@ -233,12 +234,7 @@ mod tests {
         (lots, lot_id)
     }
 
-    fn movement(
-        id: &str,
-        kind: StockMovementKind,
-        delta: f64,
-        at: i64,
-    ) -> StockMovement {
+    fn movement(id: &str, kind: StockMovementKind, delta: f64, at: i64) -> StockMovement {
         StockMovement::new(
             id,
             "LOT-STOCK",
@@ -295,7 +291,12 @@ mod tests {
         let (lots, _) = setup();
         assert_eq!(
             StockLedger::new(
-                vec![movement("OVERDRAW", StockMovementKind::Consumed, -11.0, 110)],
+                vec![movement(
+                    "OVERDRAW",
+                    StockMovementKind::Consumed,
+                    -11.0,
+                    110
+                )],
                 &lots
             ),
             Err(StockMovementError::BalanceWouldBecomeNegative)
