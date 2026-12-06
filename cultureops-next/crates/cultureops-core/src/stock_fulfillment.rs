@@ -379,8 +379,8 @@ fn reservation_register_for_fulfillment(
 ) -> Result<StockReservationRegister, StockFulfillmentError> {
     let mut laboratory_events = Vec::with_capacity(events.len());
     for event in &events {
-        let lot_id = cultureops_laboratory::MaterialLotId::parse(event.lot_id().as_str())
-            .map_err(|_| {
+        let lot_id =
+            cultureops_laboratory::MaterialLotId::parse(event.lot_id().as_str()).map_err(|_| {
                 StockFulfillmentError::Domain(DomainError::LinkedMaterialLotNotFound(
                     event.lot_id().clone(),
                 ))
@@ -392,10 +392,8 @@ fn reservation_register_for_fulfillment(
             cultureops_laboratory::StockReservationEvent::new(
                 cultureops_laboratory::StockReservationEventId::parse(event.id().as_str())
                     .map_err(|_| DomainError::InvalidIdentifier)?,
-                cultureops_laboratory::StockReservationId::parse(
-                    event.reservation_id().as_str(),
-                )
-                .map_err(|_| DomainError::InvalidIdentifier)?,
+                cultureops_laboratory::StockReservationId::parse(event.reservation_id().as_str())
+                    .map_err(|_| DomainError::InvalidIdentifier)?,
                 lot_id,
                 match event.kind() {
                     StockReservationEventKind::Reserved => {
@@ -426,10 +424,7 @@ fn reservation_register_for_fulfillment(
     .map_err(StockFulfillmentError::Domain)?;
 
     events.sort_by_key(StockReservationEvent::occurred_at);
-    Ok(StockReservationRegister {
-        events,
-        laboratory,
-    })
+    Ok(StockReservationRegister { events, laboratory })
 }
 
 #[cfg(test)]
