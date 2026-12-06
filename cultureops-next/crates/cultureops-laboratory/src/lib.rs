@@ -421,6 +421,7 @@ pub use protocol::{
 
 mod production;
 mod production_output;
+mod production_input;
 pub use production::{
     ProductionOperation, ProductionOperationError, ProductionOperationEvent,
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
@@ -428,6 +429,9 @@ pub use production::{
 };
 pub use production_output::{
     ProductionOutput, ProductionOutputError, ProductionOutputId, ProductionOutputRegister,
+};
+pub use production_input::{
+    ProductionInputError, ProductionInputLink, ProductionInputRegister,
 };
 
 mod material;
