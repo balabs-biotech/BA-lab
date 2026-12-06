@@ -2425,7 +2425,7 @@ mod tests {
         );
         transaction.commit().unwrap();
 
-        let mut read = store.begin_local(&scope).unwrap();
+        let read = store.begin_local(&scope).unwrap();
         let snapshot = store
             .load_for_target(&mut read, &context, &target)
             .unwrap()
@@ -5734,7 +5734,7 @@ impl cultureops_application::UseCaseUnitOfWork for SqliteLocalStore {
 mod application_unit_of_work_tests {
     use super::*;
     use cultureops_application::{UseCaseTransaction, UseCaseUnitOfWork};
-    use cultureops_kernel::{OrganizationId, RequestId, UserId};
+    use cultureops_core::{OrganizationId, RequestId, UserId};
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
