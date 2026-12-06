@@ -3496,6 +3496,26 @@ mod tests {
     }
 
     #[test]
+    fn culture_register_can_build_biological_state_without_laboratory_catalog() {
+        let register = CultureRegister::from_biological(
+            valid_catalog(),
+            vec![culture_record("CUL-001", "STR-001", "MAT-EXTERNAL", None, 0)],
+        )
+        .unwrap();
+
+        assert_eq!(register.cultures().len(), 1);
+        assert_eq!(
+            register
+                .culture(&CultureId::parse("CUL-001").unwrap())
+                .unwrap()
+                .material_id
+                .as_str(),
+            "MAT-EXTERNAL"
+        );
+        assert!(register.materials().is_empty());
+    }
+
+    #[test]
     fn culture_register_rejects_duplicate_material_ids() {
         let result = CultureRegister::new(
             valid_catalog(),
