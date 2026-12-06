@@ -203,7 +203,6 @@ impl StockLedger {
     }
 }
 
-
 /// Stable identity for one stock reservation.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct StockReservationId(String);
@@ -386,7 +385,10 @@ impl StockReservationRegister {
 
         for checkpoint in checkpoints {
             let mut held: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
-            for event in events.iter().filter(|event| event.occurred_at <= checkpoint) {
+            for event in events
+                .iter()
+                .filter(|event| event.occurred_at <= checkpoint)
+            {
                 match event.kind {
                     StockReservationEventKind::Reserved => {
                         held.insert(
@@ -565,10 +567,7 @@ pub enum StockAllocationError {
 #[derive(Clone, Debug, PartialEq)]
 pub struct StockAllocationRegister {
     events: Vec<StockAllocationEvent>,
-    active: HashMap<
-        StockAllocationId,
-        (StockReservationId, crate::ProductionOperationId, f64),
-    >,
+    active: HashMap<StockAllocationId, (StockReservationId, crate::ProductionOperationId, f64)>,
 }
 
 impl StockAllocationRegister {
@@ -631,7 +630,12 @@ impl StockAllocationRegister {
 
         // Allocations must not outlive the reservation that backs them.
         let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
-        checkpoints.extend(reservations.events().iter().map(StockReservationEvent::occurred_at));
+        checkpoints.extend(
+            reservations
+                .events()
+                .iter()
+                .map(StockReservationEvent::occurred_at),
+        );
         checkpoints.sort_unstable();
         checkpoints.dedup();
 
