@@ -77,11 +77,8 @@ fn material_lot_register_requires_catalogued_material_and_unique_ids() {
 
 #[test]
 fn material_lot_register_looks_up_lots_by_id() {
-    let register = MaterialLotRegister::new(
-        vec![lot("lot-1", "agar", "B-1", 1.0)],
-        &materials(),
-    )
-    .unwrap();
+    let register =
+        MaterialLotRegister::new(vec![lot("lot-1", "agar", "B-1", 1.0)], &materials()).unwrap();
     assert_eq!(
         register
             .lot(&MaterialLotId::parse("lot-1").unwrap())
