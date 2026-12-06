@@ -5994,7 +5994,9 @@ mod mycology_measurement_use_case_tests {
             &resolver,
             &request,
             &biological_reference,
-            |_, _| panic!("denied use case must not execute its operation"),
+            |_, _| -> Result<(), &'static str> {
+                panic!("denied use case must not execute its operation")
+            },
         );
 
         assert!(matches!(
