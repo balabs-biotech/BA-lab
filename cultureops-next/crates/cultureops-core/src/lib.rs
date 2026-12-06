@@ -94,8 +94,6 @@ string_id!(StockReservationId);
 string_id!(StockReservationEventId);
 string_id!(StockAllocationId);
 string_id!(StockAllocationEventId);
-string_id!(ProductionOperationId);
-string_id!(ProductionOperationEventId);
 string_id!(ProductionOutputId);
 string_id!(ProductionLossId);
 string_id!(MeasurementId);
