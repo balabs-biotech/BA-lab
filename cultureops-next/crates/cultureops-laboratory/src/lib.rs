@@ -428,8 +428,10 @@ pub use production::{
 
 mod material;
 mod material_lot;
+mod stock;
 pub use material_lot::{MaterialLot, MaterialLotId, MaterialLotRegister, MaterialLotRegisterError};
 
 pub use material::{
     Material, MaterialCategory, MaterialId, MaterialRegister, MaterialRegisterError,
 };
+pub use stock::{StockLedger, StockMovement, StockMovementError, StockMovementId, StockMovementKind};
