@@ -148,7 +148,7 @@ impl ProductionOutputRegister {
                 .map_err(|_| ProductionOutputError::OperationNotFound)?
                 .into_iter()
                 .filter(|event| event.occurred_at() <= output.produced_at)
-                .last()
+                .next_back()
                 .map(|event| event.status())
                 .unwrap_or(ProductionOperationStatus::Planned);
             if status != ProductionOperationStatus::Running
