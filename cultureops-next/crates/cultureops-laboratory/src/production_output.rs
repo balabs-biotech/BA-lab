@@ -309,7 +309,7 @@ mod tests {
         let (operations, lots, operation_id) = fixture();
         assert_eq!(
             ProductionOutputRegister::new(
-                vec![output(operation_id.clone(), 4.5, "kg", 105)],
+                vec![output(operation_id.clone(), 4.5, "kg", 95)],
                 &operations,
                 &lots
             ),
