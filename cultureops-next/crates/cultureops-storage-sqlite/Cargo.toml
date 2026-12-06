@@ -12,4 +12,5 @@ cultureops-application = { path = "../cultureops-application" }
 rusqlite = { version = "0.32", features = ["bundled"] }
 
 [dev-dependencies]
+cultureops-application-adapters = { path = "../cultureops-application-adapters" }
 cultureops-mycology = { path = "../cultureops-mycology" }
