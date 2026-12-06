@@ -6020,9 +6020,7 @@ mod mycology_measurement_use_case_tests {
             )
         );
 
-        let target = ObservationTarget::Culture(
-            CultureId::parse("CUL-SQLITE-USECASE").unwrap(),
-        );
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-SQLITE-USECASE").unwrap());
         let mut read = store
             .begin_local(&LocalStorageScope::from_context(&context))
             .unwrap();
