@@ -427,4 +427,6 @@ pub use production::{
 };
 
 mod material;
-pub use material::{Material, MaterialCategory, MaterialId, MaterialRegister, MaterialRegisterError};
+pub use material::{
+    Material, MaterialCategory, MaterialId, MaterialRegister, MaterialRegisterError,
+};

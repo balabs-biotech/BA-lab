@@ -88,7 +88,10 @@ impl MaterialRegister {
                 return Err(MaterialRegisterError::DuplicateMaterialId);
             }
         }
-        Ok(Self { materials, positions })
+        Ok(Self {
+            materials,
+            positions,
+        })
     }
 
     pub fn materials(&self) -> &[Material] {
