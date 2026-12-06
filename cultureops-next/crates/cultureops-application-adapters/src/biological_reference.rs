@@ -107,6 +107,108 @@ mod tests {
     }
 
     #[test]
+    fn authorized_measurement_use_case_resolves_real_mycology_culture_before_recording() {
+        use cultureops_application::{
+            execute_authorized_biological_use_case, UseCaseAuthorizationPort,
+            UseCaseAuthorizationRequest, UseCasePermission, UseCaseTransaction,
+            UseCaseUnitOfWork,
+        };
+        use cultureops_kernel::{ApplicationContext, OrganizationId, RequestId, UserId};
+        use cultureops_laboratory::{MeasurementRecord, MeasurementSubject};
+        use std::sync::{
+            atomic::{AtomicUsize, Ordering},
+            Arc,
+        };
+
+        struct Transaction {
+            commits: Arc<AtomicUsize>,
+            committed: bool,
+        }
+        impl UseCaseTransaction for Transaction {
+            type Error = &'static str;
+            fn commit(mut self) -> Result<(), Self::Error> {
+                self.commits.fetch_add(1, Ordering::SeqCst);
+                self.committed = true;
+                Ok(())
+            }
+        }
+        impl Drop for Transaction {
+            fn drop(&mut self) {
+                // A real storage adapter performs rollback on drop.
+            }
+        }
+        struct UnitOfWork(Arc<AtomicUsize>);
+        impl UseCaseUnitOfWork for UnitOfWork {
+            type Error = &'static str;
+            type Transaction = Transaction;
+            fn begin(&self, _: &ApplicationContext) -> Result<Transaction, Self::Error> {
+                Ok(Transaction {
+                    commits: self.0.clone(),
+                    committed: false,
+                })
+            }
+        }
+        struct Allow;
+        impl UseCaseAuthorizationPort<Transaction> for Allow {
+            type Error = &'static str;
+            fn authorize(
+                &self,
+                _: &mut Transaction,
+                _: &UseCaseAuthorizationRequest,
+            ) -> Result<bool, Self::Error> {
+                Ok(true)
+            }
+        }
+
+        let (cultures, samples) = registers();
+        let resolver = MycologyBiologicalReferenceResolver::new(&cultures, &samples);
+        let commits = Arc::new(AtomicUsize::new(0));
+        let unit_of_work = UnitOfWork(commits.clone());
+        let context = ApplicationContext::new(
+            UserId::parse("user-1").unwrap(),
+            OrganizationId::parse("org-1").unwrap(),
+            RequestId::parse("request-1").unwrap(),
+        );
+        let authorization_request = UseCaseAuthorizationRequest::new(
+            context,
+            UseCasePermission::Create,
+            "measurement",
+            "MEAS-ADAPTER",
+        )
+        .unwrap();
+        let biological_reference = BiologicalReference::culture("CUL-ADAPTER").unwrap();
+
+        let measurement = execute_authorized_biological_use_case(
+            &unit_of_work,
+            &Allow,
+            &resolver,
+            &authorization_request,
+            &biological_reference,
+            |_: &mut Transaction, resolved| {
+                let subject = MeasurementSubject::culture(resolved.reference().as_str())
+                    .map_err(|_| "invalid biological subject")?;
+                MeasurementRecord::new(
+                    "MEAS-ADAPTER",
+                    subject,
+                    "temperature",
+                    24.5,
+                    "Cel",
+                    1_800_000_000,
+                    Some("thermometer".to_owned()),
+                    Some("INC-01".to_owned()),
+                )
+                .map_err(|_| "invalid measurement")
+            },
+        )
+        .unwrap();
+
+        assert_eq!(measurement.id(), "MEAS-ADAPTER");
+        assert_eq!(measurement.subject().reference().as_str(), "CUL-ADAPTER");
+        assert_eq!(measurement.value(), 24.5);
+        assert_eq!(commits.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
     fn resolves_culture_reference_and_preserves_contract_version() {
         let (cultures, samples) = registers();
         let resolver = MycologyBiologicalReferenceResolver::new(&cultures, &samples);
