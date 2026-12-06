@@ -1,7 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-    MaterialLotRegister, ProductionInputRegister, ProductionOperationId, ProductionOutputRegister, StockLedger, StockMovementId, StockMovementKind,
+    MaterialLotRegister, ProductionInputRegister, ProductionOperationId, ProductionOutputRegister,
+    StockLedger, StockMovementId, StockMovementKind,
 };
 
 /// Stable identity for one recorded production loss.
