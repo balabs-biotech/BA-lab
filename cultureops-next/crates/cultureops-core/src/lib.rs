@@ -2232,12 +2232,31 @@ impl StockReservationEvent {
         quantity: f64,
         occurred_at: i64,
     ) -> Result<Self, DomainError> {
-        if !quantity.is_finite()
-            || (kind == StockReservationEventKind::Reserved && quantity <= 0.0)
-            || (kind == StockReservationEventKind::Released && quantity != 0.0)
-        {
-            return Err(DomainError::InvalidStockReservationQuantity);
-        }
+        let laboratory_event = cultureops_laboratory::StockReservationEvent::new(
+            cultureops_laboratory::StockReservationEventId::parse(id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            cultureops_laboratory::StockReservationId::parse(reservation_id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            cultureops_laboratory::MaterialLotId::parse(lot_id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            match kind {
+                StockReservationEventKind::Reserved => {
+                    cultureops_laboratory::StockReservationEventKind::Reserved
+                }
+                StockReservationEventKind::Released => {
+                    cultureops_laboratory::StockReservationEventKind::Released
+                }
+            },
+            quantity,
+            occurred_at,
+        );
+        laboratory_event.map_err(|error| match error {
+            cultureops_laboratory::StockReservationError::InvalidQuantity => {
+                DomainError::InvalidStockReservationQuantity
+            }
+            _ => DomainError::InvalidIdentifier,
+        })?;
+
         Ok(Self {
             id,
             reservation_id,
@@ -2275,7 +2294,7 @@ impl StockReservationEvent {
 #[derive(Clone, Debug, PartialEq)]
 pub struct StockReservationRegister {
     events: Vec<StockReservationEvent>,
-    active: HashMap<StockReservationId, (MaterialLotId, f64)>,
+    laboratory: cultureops_laboratory::StockReservationRegister,
 }
 
 impl StockReservationRegister {
@@ -2284,89 +2303,53 @@ impl StockReservationRegister {
         lots: &MaterialLotRegister,
         stock: &StockLedger,
     ) -> Result<Self, DomainError> {
-        let mut event_ids = HashSet::with_capacity(events.len());
-        let mut seen_reservations = HashSet::new();
-        let mut active: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
-        events.sort_by_key(|event| event.occurred_at);
+        let mut laboratory_events = Vec::with_capacity(events.len());
         for event in &events {
-            if !event_ids.insert(event.id.clone()) {
-                return Err(DomainError::DuplicateStockReservationEventId);
-            }
-            let lot = lots
-                .lot(&event.lot_id)
+            let lot_id = cultureops_laboratory::MaterialLotId::parse(event.lot_id.as_str())
                 .map_err(|_| DomainError::LinkedMaterialLotNotFound(event.lot_id.clone()))?;
-            if event.occurred_at < lot.received_at {
-                return Err(DomainError::StockMovementBeforeReceipt);
+            if lots.laboratory_register().lot(&lot_id).is_err() {
+                return Err(DomainError::LinkedMaterialLotNotFound(event.lot_id.clone()));
             }
-            match event.kind {
-                StockReservationEventKind::Reserved => {
-                    if !seen_reservations.insert(event.reservation_id.clone()) {
-                        return Err(DomainError::DuplicateStockReservationId);
+            laboratory_events.push(
+                cultureops_laboratory::StockReservationEvent::new(
+                    cultureops_laboratory::StockReservationEventId::parse(event.id.as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockReservationId::parse(
+                        event.reservation_id.as_str(),
+                    )
+                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    lot_id,
+                    match event.kind {
+                        StockReservationEventKind::Reserved => {
+                            cultureops_laboratory::StockReservationEventKind::Reserved
+                        }
+                        StockReservationEventKind::Released => {
+                            cultureops_laboratory::StockReservationEventKind::Released
+                        }
+                    },
+                    event.quantity,
+                    event.occurred_at,
+                )
+                .map_err(|error| match error {
+                    cultureops_laboratory::StockReservationError::InvalidQuantity => {
+                        DomainError::InvalidStockReservationQuantity
                     }
-                    let already_reserved: f64 = active
-                        .values()
-                        .filter(|(lot_id, _)| lot_id == &event.lot_id)
-                        .map(|(_, quantity)| *quantity)
-                        .sum();
-                    let on_hand = stock.balance_at(&event.lot_id, lots, event.occurred_at)?;
-                    if event.quantity() > on_hand - already_reserved + f64::EPSILON {
-                        return Err(DomainError::StockReservationExceedsAvailable);
-                    }
-                    active.insert(
-                        event.reservation_id.clone(),
-                        (event.lot_id.clone(), event.quantity()),
-                    );
-                }
-                StockReservationEventKind::Released => {
-                    let Some((reserved_lot, _)) = active.remove(&event.reservation_id) else {
-                        return Err(DomainError::StockReservationNotActive);
-                    };
-                    if reserved_lot != event.lot_id {
-                        return Err(DomainError::StockReservationLotMismatch);
-                    }
-                }
-            }
+                    _ => DomainError::InvalidIdentifier,
+                })?,
+            );
         }
-        // A later physical stock movement must not consume quantity already
-        // held by an active reservation. Check every point where either ledger changes.
-        let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
-        checkpoints.extend(
-            stock
-                .movements()
-                .iter()
-                .map(|movement| movement.occurred_at),
-        );
-        checkpoints.sort_unstable();
-        checkpoints.dedup();
-        for checkpoint in checkpoints {
-            let mut held: HashMap<StockReservationId, (MaterialLotId, f64)> = HashMap::new();
-            for event in events
-                .iter()
-                .filter(|event| event.occurred_at <= checkpoint)
-            {
-                match event.kind {
-                    StockReservationEventKind::Reserved => {
-                        held.insert(
-                            event.reservation_id.clone(),
-                            (event.lot_id.clone(), event.quantity()),
-                        );
-                    }
-                    StockReservationEventKind::Released => {
-                        held.remove(&event.reservation_id);
-                    }
-                }
-            }
-            let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
-            for (lot_id, quantity) in held.values() {
-                *held_by_lot.entry(lot_id.clone()).or_insert(0.0) += quantity;
-            }
-            for (lot_id, held_quantity) in held_by_lot {
-                if held_quantity > stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON {
-                    return Err(DomainError::StockReservationExceedsAvailable);
-                }
-            }
-        }
-        Ok(Self { events, active })
+
+        let laboratory = cultureops_laboratory::StockReservationRegister::new(
+            laboratory_events,
+            lots.laboratory_register(),
+            &stock.laboratory,
+        )
+        .map_err(map_laboratory_stock_reservation_error)?;
+        events.sort_by_key(|event| event.occurred_at);
+        Ok(Self {
+            events,
+            laboratory,
+        })
     }
 
     pub fn events(&self) -> &[StockReservationEvent] {
@@ -2374,11 +2357,12 @@ impl StockReservationRegister {
     }
 
     pub fn reserved_quantity(&self, lot_id: &MaterialLotId) -> f64 {
-        self.active
-            .values()
-            .filter(|(active_lot, _)| active_lot == lot_id)
-            .map(|(_, quantity)| *quantity)
-            .sum()
+        let Ok(laboratory_id) =
+            cultureops_laboratory::MaterialLotId::parse(lot_id.as_str())
+        else {
+            return 0.0;
+        };
+        self.laboratory.reserved_quantity(&laboratory_id)
     }
 
     pub fn available_quantity(
@@ -2387,11 +2371,20 @@ impl StockReservationRegister {
         lots: &MaterialLotRegister,
         stock: &StockLedger,
     ) -> Result<f64, DomainError> {
-        Ok(stock.balance(lot_id, lots)? - self.reserved_quantity(lot_id))
+        let laboratory_id = cultureops_laboratory::MaterialLotId::parse(lot_id.as_str())
+            .map_err(|_| DomainError::MaterialLotNotFound)?;
+        self.laboratory
+            .available_quantity(&laboratory_id, lots.laboratory_register(), &stock.laboratory)
+            .map_err(map_laboratory_stock_reservation_error)
     }
 
     pub fn is_active(&self, reservation_id: &StockReservationId) -> bool {
-        self.active.contains_key(reservation_id)
+        let Ok(laboratory_id) =
+            cultureops_laboratory::StockReservationId::parse(reservation_id.as_str())
+        else {
+            return false;
+        };
+        self.laboratory.is_active(&laboratory_id)
     }
 
     pub fn active_reservation_at(
@@ -2399,24 +2392,13 @@ impl StockReservationRegister {
         reservation_id: &StockReservationId,
         at: i64,
     ) -> Option<(MaterialLotId, f64)> {
-        let mut active = None;
-        for event in self
-            .events
-            .iter()
-            .filter(|event| &event.reservation_id == reservation_id && event.occurred_at <= at)
-        {
-            match event.kind {
-                StockReservationEventKind::Reserved => {
-                    active = Some((event.lot_id.clone(), event.quantity()));
-                }
-                StockReservationEventKind::Released => active = None,
-            }
-        }
-        active
+        let laboratory_id =
+            cultureops_laboratory::StockReservationId::parse(reservation_id.as_str()).ok()?;
+        let (lot_id, quantity) = self.laboratory.active_reservation_at(&laboratory_id, at)?;
+        Some((MaterialLotId::parse(lot_id.as_str()).ok()?, quantity))
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StockAllocationEventKind {
     Allocated,
     Released,
@@ -2443,12 +2425,33 @@ impl StockAllocationEvent {
         quantity: f64,
         occurred_at: i64,
     ) -> Result<Self, DomainError> {
-        if !quantity.is_finite()
-            || (kind == StockAllocationEventKind::Allocated && quantity <= 0.0)
-            || (kind == StockAllocationEventKind::Released && quantity != 0.0)
-        {
-            return Err(DomainError::InvalidStockAllocationQuantity);
-        }
+        cultureops_laboratory::StockAllocationEvent::new(
+            cultureops_laboratory::StockAllocationEventId::parse(id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            cultureops_laboratory::StockAllocationId::parse(allocation_id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            cultureops_laboratory::StockReservationId::parse(reservation_id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            cultureops_laboratory::ProductionOperationId::parse(operation_id.as_str())
+                .map_err(|_| DomainError::InvalidIdentifier)?,
+            match kind {
+                StockAllocationEventKind::Allocated => {
+                    cultureops_laboratory::StockAllocationEventKind::Allocated
+                }
+                StockAllocationEventKind::Released => {
+                    cultureops_laboratory::StockAllocationEventKind::Released
+                }
+            },
+            quantity,
+            occurred_at,
+        )
+        .map_err(|error| match error {
+            cultureops_laboratory::StockAllocationError::InvalidQuantity => {
+                DomainError::InvalidStockAllocationQuantity
+            }
+            _ => DomainError::InvalidIdentifier,
+        })?;
+
         Ok(Self {
             id,
             allocation_id,
@@ -2486,7 +2489,7 @@ impl StockAllocationEvent {
 #[derive(Clone, Debug, PartialEq)]
 pub struct StockAllocationRegister {
     events: Vec<StockAllocationEvent>,
-    active: HashMap<StockAllocationId, (StockReservationId, ProductionOperationId, f64)>,
+    laboratory: cultureops_laboratory::StockAllocationRegister,
 }
 
 impl StockAllocationRegister {
@@ -2494,98 +2497,52 @@ impl StockAllocationRegister {
         mut events: Vec<StockAllocationEvent>,
         reservations: &StockReservationRegister,
     ) -> Result<Self, DomainError> {
-        let mut event_ids = HashSet::with_capacity(events.len());
-        let mut seen_allocations = HashSet::new();
-        let mut active: HashMap<
-            StockAllocationId,
-            (StockReservationId, ProductionOperationId, f64),
-        > = HashMap::new();
-        events.sort_by_key(|event| event.occurred_at);
-        for event in &events {
-            if !event_ids.insert(event.id.clone()) {
-                return Err(DomainError::DuplicateStockAllocationEventId);
-            }
-            match event.kind {
-                StockAllocationEventKind::Allocated => {
-                    let Some((_, reserved_quantity)) = reservations
-                        .active_reservation_at(&event.reservation_id, event.occurred_at)
-                    else {
-                        return Err(DomainError::StockAllocationReservationNotActive);
-                    };
-                    if !seen_allocations.insert(event.allocation_id.clone()) {
-                        return Err(DomainError::DuplicateStockAllocationId);
+        let laboratory_events = events
+            .iter()
+            .map(|event| {
+                cultureops_laboratory::StockAllocationEvent::new(
+                    cultureops_laboratory::StockAllocationEventId::parse(event.id.as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockAllocationId::parse(
+                        event.allocation_id.as_str(),
+                    )
+                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockReservationId::parse(
+                        event.reservation_id.as_str(),
+                    )
+                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::ProductionOperationId::parse(
+                        event.operation_id.as_str(),
+                    )
+                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    match event.kind {
+                        StockAllocationEventKind::Allocated => {
+                            cultureops_laboratory::StockAllocationEventKind::Allocated
+                        }
+                        StockAllocationEventKind::Released => {
+                            cultureops_laboratory::StockAllocationEventKind::Released
+                        }
+                    },
+                    event.quantity,
+                    event.occurred_at,
+                )
+                .map_err(|error| match error {
+                    cultureops_laboratory::StockAllocationError::InvalidQuantity => {
+                        DomainError::InvalidStockAllocationQuantity
                     }
-                    let already_allocated: f64 = active
-                        .values()
-                        .filter(|(reservation_id, _, _)| reservation_id == &event.reservation_id)
-                        .map(|(_, _, quantity)| *quantity)
-                        .sum();
-                    if already_allocated + event.quantity > reserved_quantity + f64::EPSILON {
-                        return Err(DomainError::StockAllocationExceedsReservation);
-                    }
-                    active.insert(
-                        event.allocation_id.clone(),
-                        (
-                            event.reservation_id.clone(),
-                            event.operation_id.clone(),
-                            event.quantity,
-                        ),
-                    );
-                }
-                StockAllocationEventKind::Released => {
-                    let Some((reservation_id, operation_id, _)) =
-                        active.remove(&event.allocation_id)
-                    else {
-                        return Err(DomainError::StockAllocationReservationNotActive);
-                    };
-                    if reservation_id != event.reservation_id || operation_id != event.operation_id
-                    {
-                        return Err(DomainError::StockAllocationOperationMismatch);
-                    }
-                }
-            }
-        }
+                    _ => DomainError::InvalidIdentifier,
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
 
-        // Allocations must not outlive the reservation that backs them.
-        let mut checkpoints: Vec<i64> = events.iter().map(|event| event.occurred_at).collect();
-        checkpoints.extend(reservations.events().iter().map(|event| event.occurred_at));
-        checkpoints.sort_unstable();
-        checkpoints.dedup();
-        for checkpoint in checkpoints {
-            let mut active_at_checkpoint: HashMap<
-                StockAllocationId,
-                (StockReservationId, ProductionOperationId, f64),
-            > = HashMap::new();
-            for event in events
-                .iter()
-                .filter(|event| event.occurred_at <= checkpoint)
-            {
-                match event.kind {
-                    StockAllocationEventKind::Allocated => {
-                        active_at_checkpoint.insert(
-                            event.allocation_id.clone(),
-                            (
-                                event.reservation_id.clone(),
-                                event.operation_id.clone(),
-                                event.quantity,
-                            ),
-                        );
-                    }
-                    StockAllocationEventKind::Released => {
-                        active_at_checkpoint.remove(&event.allocation_id);
-                    }
-                }
-            }
-            for (reservation_id, _, _) in active_at_checkpoint.values() {
-                if reservations
-                    .active_reservation_at(reservation_id, checkpoint)
-                    .is_none()
-                {
-                    return Err(DomainError::StockAllocationReservationNotActive);
-                }
-            }
-        }
-        Ok(Self { events, active })
+        let laboratory =
+            cultureops_laboratory::StockAllocationRegister::new(laboratory_events, &reservations.laboratory)
+                .map_err(map_laboratory_stock_allocation_error)?;
+        events.sort_by_key(|event| event.occurred_at);
+        Ok(Self {
+            events,
+            laboratory,
+        })
     }
 
     pub fn events(&self) -> &[StockAllocationEvent] {
@@ -2593,33 +2550,136 @@ impl StockAllocationRegister {
     }
 
     pub fn allocated_quantity(&self, operation_id: &ProductionOperationId) -> f64 {
-        self.active
-            .values()
-            .filter(|(_, active_operation, _)| active_operation == operation_id)
-            .map(|(_, _, quantity)| *quantity)
-            .sum()
+        let Ok(laboratory_id) =
+            cultureops_laboratory::ProductionOperationId::parse(operation_id.as_str())
+        else {
+            return 0.0;
+        };
+        self.laboratory.allocated_quantity(&laboratory_id)
     }
 
     pub fn allocations_for_operation(
         &self,
         operation_id: &ProductionOperationId,
     ) -> Vec<&StockAllocationEvent> {
+        let Ok(laboratory_id) =
+            cultureops_laboratory::ProductionOperationId::parse(operation_id.as_str())
+        else {
+            return Vec::new();
+        };
+        let active_ids: HashSet<&str> = self
+            .laboratory
+            .allocations_for_operation(&laboratory_id)
+            .iter()
+            .map(|event| event.id().as_str())
+            .collect();
         self.events
             .iter()
             .filter(|event| {
                 event.kind == StockAllocationEventKind::Allocated
                     && &event.operation_id == operation_id
-                    && self.active.contains_key(&event.allocation_id)
+                    && active_ids.contains(event.id.as_str())
             })
             .collect()
     }
 
     pub fn allocated_from_reservation(&self, reservation_id: &StockReservationId) -> f64 {
-        self.active
-            .values()
-            .filter(|(active_reservation, _, _)| active_reservation == reservation_id)
-            .map(|(_, _, quantity)| *quantity)
-            .sum()
+        let Ok(laboratory_id) =
+            cultureops_laboratory::StockReservationId::parse(reservation_id.as_str())
+        else {
+            return 0.0;
+        };
+        self.laboratory.allocated_from_reservation(&laboratory_id)
+    }
+}
+
+fn map_laboratory_stock_movement_error(
+    error: cultureops_laboratory::StockMovementError,
+) -> DomainError {
+    match error {
+        cultureops_laboratory::StockMovementError::InvalidIdentifier
+        | cultureops_laboratory::StockMovementError::InvalidLotId => DomainError::InvalidIdentifier,
+        cultureops_laboratory::StockMovementError::InvalidDelta => {
+            DomainError::InvalidStockMovementDelta
+        }
+        cultureops_laboratory::StockMovementError::InvalidAdjustmentReason => {
+            DomainError::InvalidStockMovementReason
+        }
+        cultureops_laboratory::StockMovementError::DuplicateMovementId => {
+            DomainError::DuplicateStockMovementId
+        }
+        cultureops_laboratory::StockMovementError::LotNotFound => DomainError::MaterialLotNotFound,
+        cultureops_laboratory::StockMovementError::MovementBeforeReceipt => {
+            DomainError::StockMovementBeforeReceipt
+        }
+        cultureops_laboratory::StockMovementError::BalanceWouldBecomeNegative => {
+            DomainError::StockBalanceWouldBecomeNegative
+        }
+    }
+}
+
+fn map_laboratory_stock_reservation_error(
+    error: cultureops_laboratory::StockReservationError,
+) -> DomainError {
+    match error {
+        cultureops_laboratory::StockReservationError::InvalidIdentifier => {
+            DomainError::InvalidIdentifier
+        }
+        cultureops_laboratory::StockReservationError::InvalidQuantity => {
+            DomainError::InvalidStockReservationQuantity
+        }
+        cultureops_laboratory::StockReservationError::DuplicateEventId => {
+            DomainError::DuplicateStockReservationEventId
+        }
+        cultureops_laboratory::StockReservationError::DuplicateReservationId => {
+            DomainError::DuplicateStockReservationId
+        }
+        cultureops_laboratory::StockReservationError::LotNotFound => {
+            DomainError::MaterialLotNotFound
+        }
+        cultureops_laboratory::StockReservationError::MovementBeforeReceipt => {
+            DomainError::StockMovementBeforeReceipt
+        }
+        cultureops_laboratory::StockReservationError::ReservationNotActive => {
+            DomainError::StockReservationNotActive
+        }
+        cultureops_laboratory::StockReservationError::LotMismatch => {
+            DomainError::StockReservationLotMismatch
+        }
+        cultureops_laboratory::StockReservationError::ExceedsAvailable => {
+            DomainError::StockReservationExceedsAvailable
+        }
+        cultureops_laboratory::StockReservationError::Stock(error) => {
+            map_laboratory_stock_movement_error(error)
+        }
+    }
+}
+
+fn map_laboratory_stock_allocation_error(
+    error: cultureops_laboratory::StockAllocationError,
+) -> DomainError {
+    match error {
+        cultureops_laboratory::StockAllocationError::InvalidIdentifier => {
+            DomainError::InvalidIdentifier
+        }
+        cultureops_laboratory::StockAllocationError::InvalidQuantity => {
+            DomainError::InvalidStockAllocationQuantity
+        }
+        cultureops_laboratory::StockAllocationError::DuplicateEventId => {
+            DomainError::DuplicateStockAllocationEventId
+        }
+        cultureops_laboratory::StockAllocationError::DuplicateAllocationId => {
+            DomainError::DuplicateStockAllocationId
+        }
+        cultureops_laboratory::StockAllocationError::ReservationNotActive => {
+            DomainError::StockAllocationReservationNotActive
+        }
+        cultureops_laboratory::StockAllocationError::ExceedsReservation => {
+            DomainError::StockAllocationExceedsReservation
+        }
+        cultureops_laboratory::StockAllocationError::OperationMismatch => {
+            DomainError::StockAllocationOperationMismatch
+        }
     }
 }
 
