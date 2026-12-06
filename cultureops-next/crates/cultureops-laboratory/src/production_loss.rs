@@ -2,7 +2,8 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{
     MaterialLotRegister, ProductionInputRegister, ProductionOperationId, ProductionOutputRegister,
-    StockLedger, StockMovementId, StockMovementKind,
+    StockAllocationId, StockAllocationRegister, StockLedger, StockMovementId, StockMovementKind,
+    StockReservationRegister,
 };
 
 /// Stable identity for one recorded production loss.
@@ -28,6 +29,7 @@ impl ProductionLossId {
 pub struct ProductionLoss {
     id: ProductionLossId,
     operation_id: ProductionOperationId,
+    allocation_id: StockAllocationId,
     movement_id: StockMovementId,
     quantity: f64,
     occurred_at: i64,
@@ -38,6 +40,7 @@ impl ProductionLoss {
     pub fn new(
         id: impl Into<String>,
         operation_id: ProductionOperationId,
+        allocation_id: StockAllocationId,
         movement_id: StockMovementId,
         quantity: f64,
         occurred_at: i64,
@@ -54,6 +57,7 @@ impl ProductionLoss {
         Ok(Self {
             id,
             operation_id,
+            allocation_id,
             movement_id,
             quantity,
             occurred_at,
@@ -67,6 +71,10 @@ impl ProductionLoss {
 
     pub fn operation_id(&self) -> &ProductionOperationId {
         &self.operation_id
+    }
+
+    pub fn allocation_id(&self) -> &StockAllocationId {
+        &self.allocation_id
     }
 
     pub fn movement_id(&self) -> &StockMovementId {
@@ -98,6 +106,11 @@ pub enum ProductionLossError {
     LossBeforeConsumption,
     OutputAndLossExceedConsumption,
     UnreconciledConsumption,
+    AllocationNotFound,
+    AllocationOperationMismatch,
+    AllocationNotActiveAtConsumption,
+    ReservationNotActiveAtConsumption,
+    ReservationLotMismatch,
 }
 
 /// Validated loss records reconciled against output attribution and source movements.
@@ -111,6 +124,8 @@ impl ProductionLossRegister {
         losses: Vec<ProductionLoss>,
         outputs: &ProductionOutputRegister,
         inputs: &ProductionInputRegister,
+        allocations: &StockAllocationRegister,
+        reservations: &StockReservationRegister,
         stock: &StockLedger,
     ) -> Result<Self, ProductionLossError> {
         let mut ids = HashSet::with_capacity(losses.len());
@@ -133,25 +148,56 @@ impl ProductionLossRegister {
                 return Err(ProductionLossError::LossBeforeConsumption);
             }
 
-            let mut linked_to_operation = false;
+            let first_allocation = allocations
+                .events()
+                .iter()
+                .find(|event| {
+                    event.allocation_id() == &loss.allocation_id
+                        && event.kind() == crate::StockAllocationEventKind::Allocated
+                })
+                .ok_or(ProductionLossError::AllocationNotFound)?;
+            if first_allocation.operation_id() != &loss.operation_id {
+                return Err(ProductionLossError::AllocationOperationMismatch);
+            }
+
+            let allocation_at_consumption = allocations.events().iter().rfind(|event| {
+                event.allocation_id() == &loss.allocation_id
+                    && event.occurred_at() <= movement.occurred_at()
+            });
+            let Some(allocation_event) = allocation_at_consumption else {
+                return Err(ProductionLossError::AllocationNotActiveAtConsumption);
+            };
+            if allocation_event.kind() != crate::StockAllocationEventKind::Allocated {
+                return Err(ProductionLossError::AllocationNotActiveAtConsumption);
+            }
+
+            let Some((reserved_lot_id, _)) = reservations
+                .active_reservation_at(allocation_event.reservation_id(), movement.occurred_at())
+            else {
+                return Err(ProductionLossError::ReservationNotActiveAtConsumption);
+            };
+            if reserved_lot_id != *movement.lot_id() {
+                return Err(ProductionLossError::ReservationLotMismatch);
+            }
+
             let mut attributed_to_outputs = 0.0;
             for link in inputs
                 .links()
                 .iter()
                 .filter(|link| link.movement_id() == &loss.movement_id)
             {
+                if link.allocation_id() != &loss.allocation_id {
+                    return Err(ProductionLossError::AllocationOperationMismatch);
+                }
                 let output = outputs
                     .outputs()
                     .iter()
                     .find(|output| output.id() == link.output_id())
                     .ok_or(ProductionLossError::InputNotLinkedToOperation)?;
-                if output.operation_id() == &loss.operation_id {
-                    linked_to_operation = true;
-                    attributed_to_outputs += link.quantity();
+                if output.operation_id() != &loss.operation_id {
+                    return Err(ProductionLossError::InputNotLinkedToOperation);
                 }
-            }
-            if !linked_to_operation {
-                return Err(ProductionLossError::InputNotLinkedToOperation);
+                attributed_to_outputs += link.quantity();
             }
 
             let total_loss = loss_by_movement
@@ -165,26 +211,30 @@ impl ProductionLossRegister {
 
         let mut reconciled_movements = HashSet::new();
         for link in inputs.links() {
-            if !reconciled_movements.insert(link.movement_id()) {
-                continue;
-            }
+            reconciled_movements.insert(link.movement_id().clone());
+        }
+        for loss in &losses {
+            reconciled_movements.insert(loss.movement_id.clone());
+        }
+        for movement_id in reconciled_movements {
             let movement = stock
                 .movements()
                 .iter()
-                .find(|movement| movement.id() == link.movement_id())
+                .find(|movement| movement.id() == &movement_id)
                 .ok_or(ProductionLossError::MovementNotFound)?;
-            let output_quantity = inputs.attributed_quantity_for_movement(link.movement_id());
+            let output_quantity = inputs.attributed_quantity_for_movement(&movement_id);
             let loss_quantity = loss_by_movement
-                .get(link.movement_id())
+                .get(&movement_id)
                 .copied()
                 .unwrap_or(0.0);
             let accounted_quantity = output_quantity + loss_quantity;
             let consumed_quantity = -movement.quantity_delta();
+            let tolerance = 1e-9 * consumed_quantity.abs().max(1.0);
 
-            if accounted_quantity > consumed_quantity + f64::EPSILON {
+            if accounted_quantity > consumed_quantity + tolerance {
                 return Err(ProductionLossError::OutputAndLossExceedConsumption);
             }
-            if (accounted_quantity - consumed_quantity).abs() > f64::EPSILON {
+            if (accounted_quantity - consumed_quantity).abs() > tolerance {
                 return Err(ProductionLossError::UnreconciledConsumption);
             }
         }
@@ -261,6 +311,21 @@ impl ProductionYield {
                 .movements()
                 .iter()
                 .find(|movement| movement.id() == link.movement_id())
+                .ok_or(ProductionYieldError::LotNotFound)?;
+            let lot = lots
+                .lot(movement.lot_id())
+                .map_err(|_| ProductionYieldError::LotNotFound)?;
+            Self::add_unit(&mut unit_code, lot.unit_code())?;
+            input_quantity += -movement.quantity_delta();
+        }
+        for loss in losses.losses_for_operation(operation_id) {
+            if !seen_movements.insert(loss.movement_id()) {
+                continue;
+            }
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == loss.movement_id())
                 .ok_or(ProductionYieldError::LotNotFound)?;
             let lot = lots
                 .lot(movement.lot_id())
@@ -361,6 +426,9 @@ mod tests {
         lots: MaterialLotRegister,
         operation_id: ProductionOperationId,
         movement_id: StockMovementId,
+        allocation_id: StockAllocationId,
+        allocations: StockAllocationRegister,
+        reservations: StockReservationRegister,
     }
 
     fn fixture(input_unit: &str, output_unit: &str) -> Fixture {
@@ -475,6 +543,9 @@ mod tests {
             lots,
             operation_id,
             movement_id,
+            allocation_id,
+            allocations,
+            reservations,
         }
     }
 
@@ -484,6 +555,7 @@ mod tests {
         let loss = ProductionLoss::new(
             "LOSS-1",
             f.operation_id.clone(),
+            f.allocation_id.clone(),
             f.movement_id.clone(),
             1.0,
             135,
@@ -491,7 +563,15 @@ mod tests {
         )
         .unwrap();
         let register =
-            ProductionLossRegister::new(vec![loss], &f.outputs, &f.inputs, &f.stock).unwrap();
+            ProductionLossRegister::new(
+                vec![loss],
+                &f.outputs,
+                &f.inputs,
+                &f.allocations,
+                &f.reservations,
+                &f.stock,
+            )
+            .unwrap();
         let yield_record = ProductionYield::calculate(
             &f.operation_id,
             &f.outputs,
@@ -511,10 +591,53 @@ mod tests {
     }
 
     #[test]
+    fn production_loss_register_accepts_consumption_fully_lost_without_output_link() {
+        let f = fixture("kg", "kg");
+        let inputs = ProductionInputRegister::new(
+            Vec::new(),
+            &f.outputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+            &f.lots,
+        )
+        .unwrap();
+        let loss = ProductionLoss::new(
+            "LOSS-ONLY",
+            f.operation_id.clone(),
+            f.allocation_id.clone(),
+            f.movement_id.clone(),
+            3.0,
+            135,
+            "Entire consumed input discarded",
+        )
+        .unwrap();
+
+        let register = ProductionLossRegister::new(
+            vec![loss],
+            &f.outputs,
+            &inputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+        )
+        .unwrap();
+
+        assert_eq!(register.total_loss_for_operation(&f.operation_id), 3.0);
+    }
+
+    #[test]
     fn production_loss_register_rejects_unclassified_consumed_quantity() {
         let f = fixture("kg", "kg");
         assert_eq!(
-            ProductionLossRegister::new(Vec::new(), &f.outputs, &f.inputs, &f.stock),
+            ProductionLossRegister::new(
+                Vec::new(),
+                &f.outputs,
+                &f.inputs,
+                &f.allocations,
+                &f.reservations,
+                &f.stock,
+            ),
             Err(ProductionLossError::UnreconciledConsumption)
         );
     }
@@ -525,6 +648,7 @@ mod tests {
         let loss = ProductionLoss::new(
             "LOSS-1",
             f.operation_id,
+            f.allocation_id,
             f.movement_id,
             1.1,
             135,
@@ -532,7 +656,14 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            ProductionLossRegister::new(vec![loss], &f.outputs, &f.inputs, &f.stock),
+            ProductionLossRegister::new(
+                vec![loss],
+                &f.outputs,
+                &f.inputs,
+                &f.allocations,
+                &f.reservations,
+                &f.stock,
+            ),
             Err(ProductionLossError::OutputAndLossExceedConsumption)
         );
     }
@@ -544,6 +675,7 @@ mod tests {
             vec![ProductionLoss::new(
                 "LOSS-1",
                 f.operation_id.clone(),
+                f.allocation_id,
                 f.movement_id,
                 1.0,
                 135,
@@ -552,6 +684,8 @@ mod tests {
             .unwrap()],
             &f.outputs,
             &f.inputs,
+            &f.allocations,
+            &f.reservations,
             &f.stock,
         )
         .unwrap();
