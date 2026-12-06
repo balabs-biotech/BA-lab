@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernier recalcul :** validation du commit `55f3ccd63a27188b7b8a34b34ee143c3c2979ae2` ; jalons Application 7 et Laboratory 6 validés par le workflow Rust dédié.
+**Dernier recalcul :** validation du commit `36ce4bb4da3a8e89dffbe0c82d209ab165613250` ; jalons Application 7 et Laboratory 7 validés par le workflow Rust dédié.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
@@ -72,7 +72,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 9. Équipements et opérations de laboratoire.
 10. Retrait des façades et règles métier transitoires encore dans Core.
 
-État : **6/10**. Les cinq premiers jalons sont représentés dans `cultureops-laboratory`. Le catalogue des matériaux et les lots physiques sont maintenant testés directement dans le crate Laboratory : unicité des identifiants, résolution exacte, intégrité des références matériau/lot, quantité finie positive, dates de péremption et conservation des métadonnées. Le workflow Rust dédié passe formatage, contrôle des frontières de dépendances, tests métier et Clippy sur le commit `55f3ccd63a27188b7b8a34b34ee143c3c2979ae2`. Les mouvements de stock, réservations/allocation, production, équipements et retrait des façades Core restent ouverts.
+État : **7/10**. Les cinq premiers jalons et le catalogue matériaux/lots sont représentés dans `cultureops-laboratory`. Le crate Laboratory possède maintenant le registre des mouvements et soldes de stock, les réservations et les allocations, avec tests directs des invariants : solde non négatif, chronologie, quantité disponible, libération, non-dépassement des réservations, rattachement à une opération et interdiction de conserver une allocation après libération de sa réservation. Les façades de compatibilité Core délèguent ces règles aux registres Laboratory. Le parcours de fulfillment lié à la production reste dans Core et sera traité avec le jalon production. Le workflow Rust dédié passe formatage, frontières de dépendances, tests métier et Clippy sur le commit `36ce4bb4da3a8e89dffbe0c82d209ab165613250`. Les jalons production, équipements et retrait des façades Core restent ouverts.
 
 ### Green Tech — 7 jalons
 
@@ -197,7 +197,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 |---|---:|---:|---:|---:|
 | Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
 | Mycology | 12 | 12/15 | 80,0 % | 9,60 |
-| Laboratory | 14 | 6/10 | 60,0 % | 8,40 |
+| Laboratory | 14 | 7/10 | 70,0 % | 9,80 |
 | Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
 | Application | 10 | 7/8 | 87,5 % | 8,75 |
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
@@ -208,9 +208,9 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **47,32 %** |
+| **Global pondéré** | **100** | — | — | **48,72 %** |
 
-Le global affiché est donc **47,3 %** au dernier recalcul. La contribution Application passe de 7,50 à 8,75 points (+1,25 point global) et Laboratory de 7,00 à 8,40 points (+1,40 point global) ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **48,7 %** au dernier recalcul. La contribution Application est de 8,75 points et Laboratory passe de 8,40 à 9,80 points (+1,40 point global) ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 
