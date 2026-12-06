@@ -57,10 +57,21 @@ impl UseCaseAuthorizationRequest {
         Ok(Self { context, permission, resource_kind, resource_id })
     }
 
-    pub fn context(&self) -> &ApplicationContext { &self.context }
-    pub fn permission(&self) -> UseCasePermission { self.permission }
-    pub fn resource_kind(&self) -> &str { &self.resource_kind }
-    pub fn resource_id(&self) -> &str { &self.resource_id }
+    pub fn context(&self) -> &ApplicationContext {
+        &self.context
+    }
+
+    pub fn permission(&self) -> UseCasePermission {
+        self.permission
+    }
+
+    pub fn resource_kind(&self) -> &str {
+        &self.resource_kind
+    }
+
+    pub fn resource_id(&self) -> &str {
+        &self.resource_id
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -111,7 +122,9 @@ where
         .authorize(&mut transaction, request)
         .map_err(UseCaseExecutionError::AuthorizationService)?;
     let result = operation(&mut transaction).map_err(UseCaseExecutionError::Operation)?;
-    transaction.commit().map_err(UseCaseExecutionError::Commit)?;
+    transaction
+        .commit()
+        .map_err(UseCaseExecutionError::Commit)?;
     Ok(result)
 }
 
@@ -119,7 +132,10 @@ where
 mod tests {
     use super::*;
     use cultureops_kernel::{OrganizationId, RequestId, UserId};
-    use std::sync::{Arc, atomic::{AtomicUsize, Ordering}};
+    use std::sync::{
+        atomic::{AtomicUsize, Ordering},
+        Arc,
+    };
 
     #[derive(Clone, Default)]
     struct UnitOfWork {
@@ -141,7 +157,9 @@ mod tests {
     }
     impl Drop for Transaction {
         fn drop(&mut self) {
-            if !self.committed { self.rollbacks.fetch_add(1, Ordering::SeqCst); }
+            if !self.committed {
+                self.rollbacks.fetch_add(1, Ordering::SeqCst);
+            }
         }
     }
     impl UseCaseUnitOfWork for UnitOfWork {
@@ -155,11 +173,21 @@ mod tests {
             })
         }
     }
-    struct Authorization { allowed: bool }
+    struct Authorization {
+        allowed: bool,
+    }
     impl UseCaseAuthorizationPort<Transaction> for Authorization {
         type Error = &'static str;
-        fn authorize(&self, _: &mut Transaction, _: &UseCaseAuthorizationRequest) -> Result<(), Self::Error> {
-            if self.allowed { Ok(()) } else { Err("denied") }
+        fn authorize(
+            &self,
+            _: &mut Transaction,
+            _: &UseCaseAuthorizationRequest,
+        ) -> Result<(), Self::Error> {
+            if self.allowed {
+                Ok(())
+            } else {
+                Err("denied")
+            }
         }
     }
     fn request() -> UseCaseAuthorizationRequest {
@@ -172,13 +200,19 @@ mod tests {
             UseCasePermission::Create,
             "culture",
             "culture-1",
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
     fn authorized_operation_commits_once_after_success() {
         let uow = UnitOfWork::default();
-        let result = execute_authorized_use_case(&uow, &Authorization { allowed: true }, &request(), |_: &mut Transaction| Ok::<_, &'static str>(42));
+        let result = execute_authorized_use_case(
+            &uow,
+            &Authorization { allowed: true },
+            &request(),
+            |_: &mut Transaction| Ok::<_, &'static str>(42),
+        );
         assert_eq!(result, Ok(42));
         assert_eq!(uow.commits.load(Ordering::SeqCst), 1);
         assert_eq!(uow.rollbacks.load(Ordering::SeqCst), 0);
@@ -188,11 +222,19 @@ mod tests {
     fn denied_operation_is_never_run_and_transaction_rolls_back() {
         let uow = UnitOfWork::default();
         let mut called = false;
-        let result = execute_authorized_use_case(&uow, &Authorization { allowed: false }, &request(), |_: &mut Transaction| {
-            called = true;
-            Ok::<_, &'static str>(())
-        });
-        assert_eq!(result, Err(UseCaseExecutionError::AuthorizationService("denied")));
+        let result = execute_authorized_use_case(
+            &uow,
+            &Authorization { allowed: false },
+            &request(),
+            |_: &mut Transaction| {
+                called = true;
+                Ok::<_, &'static str>(())
+            },
+        );
+        assert_eq!(
+            result,
+            Err(UseCaseExecutionError::AuthorizationService("denied"))
+        );
         assert!(!called);
         assert_eq!(uow.commits.load(Ordering::SeqCst), 0);
         assert_eq!(uow.rollbacks.load(Ordering::SeqCst), 1);
@@ -201,8 +243,16 @@ mod tests {
     #[test]
     fn operation_failure_rolls_back_without_commit() {
         let uow = UnitOfWork::default();
-        let result = execute_authorized_use_case(&uow, &Authorization { allowed: true }, &request(), |_: &mut Transaction| Err::<(), _>("domain failure"));
-        assert_eq!(result, Err(UseCaseExecutionError::Operation("domain failure")));
+        let result = execute_authorized_use_case(
+            &uow,
+            &Authorization { allowed: true },
+            &request(),
+            |_: &mut Transaction| Err::<(), _>("domain failure"),
+        );
+        assert_eq!(
+            result,
+            Err(UseCaseExecutionError::Operation("domain failure"))
+        );
         assert_eq!(uow.commits.load(Ordering::SeqCst), 0);
         assert_eq!(uow.rollbacks.load(Ordering::SeqCst), 1);
     }
