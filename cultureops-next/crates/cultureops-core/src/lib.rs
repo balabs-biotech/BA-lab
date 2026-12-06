@@ -1894,6 +1894,11 @@ impl MaterialLotRegister {
         })
     }
 
+    /// Exposes the canonical Laboratory register to transitional Core adapters.
+    pub fn laboratory_register(&self) -> &cultureops_laboratory::MaterialLotRegister {
+        &self.laboratory
+    }
+
     pub fn lots(&self) -> &[MaterialLot] {
         &self.lots
     }
@@ -2031,19 +2036,32 @@ impl StockMovement {
         occurred_at: i64,
         reason: Option<String>,
     ) -> Result<Self, DomainError> {
-        if !quantity_delta.is_finite()
-            || quantity_delta == 0.0
-            || (kind != StockMovementKind::Adjustment && quantity_delta >= 0.0)
-        {
-            return Err(DomainError::InvalidStockMovementDelta);
-        }
-        if kind == StockMovementKind::Adjustment
-            && reason
-                .as_ref()
-                .map_or(true, |value| value.trim().is_empty())
-        {
-            return Err(DomainError::InvalidStockMovementReason);
-        }
+        let laboratory_kind = match kind {
+            StockMovementKind::Consumed => cultureops_laboratory::StockMovementKind::Consumed,
+            StockMovementKind::Lost => cultureops_laboratory::StockMovementKind::Lost,
+            StockMovementKind::Adjustment => cultureops_laboratory::StockMovementKind::Adjustment,
+        };
+        cultureops_laboratory::StockMovement::new(
+            id.as_str(),
+            lot_id.as_str(),
+            laboratory_kind,
+            quantity_delta,
+            occurred_at,
+            reason.clone(),
+        )
+        .map_err(|error| match error {
+            cultureops_laboratory::StockMovementError::InvalidIdentifier
+            | cultureops_laboratory::StockMovementError::InvalidLotId => {
+                DomainError::InvalidIdentifier
+            }
+            cultureops_laboratory::StockMovementError::InvalidDelta => {
+                DomainError::InvalidStockMovementDelta
+            }
+            cultureops_laboratory::StockMovementError::InvalidAdjustmentReason => {
+                DomainError::InvalidStockMovementReason
+            }
+            _ => DomainError::InvalidIdentifier,
+        })?;
         Ok(Self {
             id,
             lot_id,
@@ -2077,6 +2095,7 @@ impl StockMovement {
 #[derive(Clone, Debug, PartialEq)]
 pub struct StockLedger {
     movements: Vec<StockMovement>,
+    laboratory: cultureops_laboratory::StockLedger,
 }
 
 impl StockLedger {
@@ -2084,30 +2103,75 @@ impl StockLedger {
         mut movements: Vec<StockMovement>,
         lots: &MaterialLotRegister,
     ) -> Result<Self, DomainError> {
-        let mut unique = HashSet::with_capacity(movements.len());
-        for movement in &movements {
-            if !unique.insert(movement.id.clone()) {
-                return Err(DomainError::DuplicateStockMovementId);
+        let laboratory_movements = movements
+            .iter()
+            .map(|movement| {
+                let kind = match movement.kind {
+                    StockMovementKind::Consumed => {
+                        cultureops_laboratory::StockMovementKind::Consumed
+                    }
+                    StockMovementKind::Lost => cultureops_laboratory::StockMovementKind::Lost,
+                    StockMovementKind::Adjustment => {
+                        cultureops_laboratory::StockMovementKind::Adjustment
+                    }
+                };
+                cultureops_laboratory::StockMovement::new(
+                    movement.id.as_str(),
+                    movement.lot_id.as_str(),
+                    kind,
+                    movement.quantity_delta,
+                    movement.occurred_at,
+                    movement.reason.clone(),
+                )
+                .map_err(|error| match error {
+                    cultureops_laboratory::StockMovementError::InvalidDelta => {
+                        DomainError::InvalidStockMovementDelta
+                    }
+                    cultureops_laboratory::StockMovementError::InvalidAdjustmentReason => {
+                        DomainError::InvalidStockMovementReason
+                    }
+                    _ => DomainError::InvalidIdentifier,
+                })
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let laboratory = cultureops_laboratory::StockLedger::new(
+            laboratory_movements,
+            lots.laboratory_register(),
+        )
+        .map_err(|error| match error {
+            cultureops_laboratory::StockMovementError::DuplicateMovementId => {
+                DomainError::DuplicateStockMovementId
             }
-            lots.lot(&movement.lot_id)
-                .map_err(|_| DomainError::LinkedMaterialLotNotFound(movement.lot_id.clone()))?;
-        }
+            cultureops_laboratory::StockMovementError::LotNotFound => {
+                let id = movements
+                    .iter()
+                    .find(|movement| {
+                        lots.laboratory_register()
+                            .lot(
+                                &cultureops_laboratory::MaterialLotId::parse(
+                                    movement.lot_id.as_str(),
+                                )
+                                .unwrap(),
+                            )
+                            .is_err()
+                    })
+                    .map(|movement| movement.lot_id.clone())
+                    .unwrap_or_else(|| MaterialLotId::parse("unknown").unwrap());
+                DomainError::LinkedMaterialLotNotFound(id)
+            }
+            cultureops_laboratory::StockMovementError::MovementBeforeReceipt => {
+                DomainError::StockMovementBeforeReceipt
+            }
+            cultureops_laboratory::StockMovementError::BalanceWouldBecomeNegative => {
+                DomainError::StockBalanceWouldBecomeNegative
+            }
+            _ => DomainError::InvalidIdentifier,
+        })?;
         movements.sort_by_key(|movement| movement.occurred_at);
-        let mut balances: HashMap<MaterialLotId, f64> = HashMap::new();
-        for movement in &movements {
-            let lot = lots.lot(&movement.lot_id)?;
-            if movement.occurred_at < lot.received_at {
-                return Err(DomainError::StockMovementBeforeReceipt);
-            }
-            let balance = balances
-                .entry(movement.lot_id.clone())
-                .or_insert(lot.quantity);
-            *balance += movement.quantity_delta;
-            if *balance < -f64::EPSILON {
-                return Err(DomainError::StockBalanceWouldBecomeNegative);
-            }
-        }
-        Ok(Self { movements })
+        Ok(Self {
+            movements,
+            laboratory,
+        })
     }
 
     pub fn movements(&self) -> &[StockMovement] {
@@ -2127,14 +2191,11 @@ impl StockLedger {
         lots: &MaterialLotRegister,
         at: i64,
     ) -> Result<f64, DomainError> {
-        let lot = lots.lot(lot_id)?;
-        Ok(self
-            .movements
-            .iter()
-            .filter(|movement| &movement.lot_id == lot_id && movement.occurred_at <= at)
-            .fold(lot.quantity, |balance, movement| {
-                balance + movement.quantity_delta
-            }))
+        let laboratory_id = cultureops_laboratory::MaterialLotId::parse(lot_id.as_str())
+            .map_err(|_| DomainError::MaterialLotNotFound)?;
+        self.laboratory
+            .balance_at(&laboratory_id, lots.laboratory_register(), at)
+            .map_err(|_| DomainError::MaterialLotNotFound)
     }
 
     pub fn balance(
@@ -2142,14 +2203,11 @@ impl StockLedger {
         lot_id: &MaterialLotId,
         lots: &MaterialLotRegister,
     ) -> Result<f64, DomainError> {
-        let lot = lots.lot(lot_id)?;
-        Ok(self
-            .movements
-            .iter()
-            .filter(|movement| &movement.lot_id == lot_id)
-            .fold(lot.quantity, |balance, movement| {
-                balance + movement.quantity_delta
-            }))
+        let laboratory_id = cultureops_laboratory::MaterialLotId::parse(lot_id.as_str())
+            .map_err(|_| DomainError::MaterialLotNotFound)?;
+        self.laboratory
+            .balance(&laboratory_id, lots.laboratory_register())
+            .map_err(|_| DomainError::MaterialLotNotFound)
     }
 }
 
