@@ -54,7 +54,12 @@ impl UseCaseAuthorizationRequest {
         {
             return Err(UseCaseAuthorizationError::InvalidTarget);
         }
-        Ok(Self { context, permission, resource_kind, resource_id })
+        Ok(Self {
+            context,
+            permission,
+            resource_kind,
+            resource_id,
+        })
     }
 
     pub fn context(&self) -> &ApplicationContext {
