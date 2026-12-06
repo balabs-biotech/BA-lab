@@ -148,3 +148,84 @@ impl MaterialLotRegister {
             .ok_or(MaterialLotRegisterError::LotNotFound)
     }
 }
+
+#[cfg(test)]
+mod material_lot_register_tests {
+    use super::*;
+    use crate::{Material, MaterialCategory};
+
+    fn catalogue() -> MaterialRegister {
+        MaterialRegister::new(vec![
+            Material::new("MAT-AGAR", "Agar", MaterialCategory::CultureMedium).unwrap(),
+            Material::new("MAT-GRAIN", "Grain", MaterialCategory::Substrate).unwrap(),
+        ])
+        .unwrap()
+    }
+
+    fn lot(id: &str, material_id: &str) -> MaterialLot {
+        MaterialLot::new(id, material_id, "SUPPLIER-BATCH-01", 100, Some(500), 2.5, "kg")
+            .unwrap()
+    }
+
+    #[test]
+    fn material_lot_preserves_supplier_batch_receipt_expiry_quantity_and_unit() {
+        let materials = catalogue();
+        let lots = MaterialLotRegister::new(vec![lot("LOT-01", "MAT-AGAR")], &materials).unwrap();
+        let found = lots.lot(&MaterialLotId::parse("LOT-01").unwrap()).unwrap();
+
+        assert_eq!(found.id().as_str(), "LOT-01");
+        assert_eq!(found.material_id().as_str(), "MAT-AGAR");
+        assert_eq!(found.lot_code(), "SUPPLIER-BATCH-01");
+        assert_eq!(found.received_at(), 100);
+        assert_eq!(found.expires_at(), Some(500));
+        assert_eq!(found.quantity(), 2.5);
+        assert_eq!(found.unit_code(), "kg");
+    }
+
+    #[test]
+    fn material_lot_rejects_nonpositive_or_nonfinite_quantity() {
+        for quantity in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                MaterialLot::new("LOT-01", "MAT-AGAR", "BATCH-01", 100, None, quantity, "kg"),
+                Err(MaterialLotRegisterError::InvalidQuantity)
+            );
+        }
+    }
+
+    #[test]
+    fn material_lot_rejects_blank_codes_units_and_expiry_before_receipt() {
+        assert_eq!(
+            MaterialLot::new("LOT-01", "MAT-AGAR", "  ", 100, None, 1.0, "kg"),
+            Err(MaterialLotRegisterError::InvalidLotCode)
+        );
+        assert_eq!(
+            MaterialLot::new("LOT-01", "MAT-AGAR", "BATCH-01", 100, None, 1.0, " "),
+            Err(MaterialLotRegisterError::InvalidUnit)
+        );
+        assert_eq!(
+            MaterialLot::new("LOT-01", "MAT-AGAR", "BATCH-01", 100, Some(99), 1.0, "kg"),
+            Err(MaterialLotRegisterError::ExpiryBeforeReceipt)
+        );
+    }
+
+    #[test]
+    fn material_lot_register_rejects_unknown_materials_and_duplicate_lot_ids() {
+        let materials = catalogue();
+        assert_eq!(
+            MaterialLotRegister::new(vec![lot("LOT-01", "MAT-MISSING")], &materials),
+            Err(MaterialLotRegisterError::MaterialNotFound)
+        );
+        assert_eq!(
+            MaterialLotRegister::new(
+                vec![lot("LOT-01", "MAT-AGAR"), lot("LOT-01", "MAT-GRAIN")],
+                &materials
+            ),
+            Err(MaterialLotRegisterError::DuplicateLotId)
+        );
+        let lots = MaterialLotRegister::new(vec![lot("LOT-01", "MAT-AGAR")], &materials).unwrap();
+        assert_eq!(
+            lots.lot(&MaterialLotId::parse("LOT-MISSING").unwrap()),
+            Err(MaterialLotRegisterError::LotNotFound)
+        );
+    }
+}
