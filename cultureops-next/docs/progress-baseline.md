@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernier recalcul :** validation du commit `b1bb2488c42d6bdec1f7b231b5e8b3ce1181eef7` ; jalon Application 7 validé par les workflows Rust dédiés et workspace.
+**Dernier recalcul :** validation du commit `55f3ccd63a27188b7b8a34b34ee143c3c2979ae2` ; jalons Application 7 et Laboratory 6 validés par le workflow Rust dédié.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
@@ -72,7 +72,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 9. Équipements et opérations de laboratoire.
 10. Retrait des façades et règles métier transitoires encore dans Core.
 
-État : **5/10**. Les cinq premiers jalons sont représentés dans `cultureops-laboratory`. Les responsabilités de stock/production et les façades historiques restent encore dans Core ; les jalons 6 à 10 ne sont donc pas comptés comme terminés.
+État : **6/10**. Les cinq premiers jalons sont représentés dans `cultureops-laboratory`. Le catalogue des matériaux et les lots physiques sont maintenant testés directement dans le crate Laboratory : unicité des identifiants, résolution exacte, intégrité des références matériau/lot, quantité finie positive, dates de péremption et conservation des métadonnées. Le workflow Rust dédié passe formatage, contrôle des frontières de dépendances, tests métier et Clippy sur le commit `55f3ccd63a27188b7b8a34b34ee143c3c2979ae2`. Les mouvements de stock, réservations/allocation, production, équipements et retrait des façades Core restent ouverts.
 
 ### Green Tech — 7 jalons
 
@@ -197,7 +197,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 |---|---:|---:|---:|---:|
 | Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
 | Mycology | 12 | 12/15 | 80,0 % | 9,60 |
-| Laboratory | 14 | 5/10 | 50,0 % | 7,00 |
+| Laboratory | 14 | 6/10 | 60,0 % | 8,40 |
 | Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
 | Application | 10 | 7/8 | 87,5 % | 8,75 |
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
@@ -208,9 +208,9 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **45,92 %** |
+| **Global pondéré** | **100** | — | — | **47,32 %** |
 
-Le global affiché est donc **45,9 %** au dernier recalcul. La contribution Application passe de 7,50 à 8,75 points, soit +1,25 point global ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **47,3 %** au dernier recalcul. La contribution Application passe de 7,50 à 8,75 points (+1,25 point global) et Laboratory de 7,00 à 8,40 points (+1,40 point global) ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 
