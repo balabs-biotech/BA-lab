@@ -2137,14 +2137,8 @@ impl StockLedger {
         for movement in &movements {
             let laboratory_lot_id =
                 cultureops_laboratory::MaterialLotId::parse(movement.lot_id.as_str())
-                    .map_err(|_| {
-                        DomainError::LinkedMaterialLotNotFound(movement.lot_id.clone())
-                    })?;
-            if lots
-                .laboratory_register()
-                .lot(&laboratory_lot_id)
-                .is_err()
-            {
+                    .map_err(|_| DomainError::LinkedMaterialLotNotFound(movement.lot_id.clone()))?;
+            if lots.laboratory_register().lot(&laboratory_lot_id).is_err() {
                 return Err(DomainError::LinkedMaterialLotNotFound(
                     movement.lot_id.clone(),
                 ));
