@@ -6449,7 +6449,15 @@ mod material_lot_tests {
         .unwrap();
 
         let lots = MaterialLotRegister::from_catalog(
-            vec![lot("LOT-1", "MAT-LOT-A", "SUP-2026-001", 100, Some(500), 2.5, "kg")],
+            vec![lot(
+                "LOT-1",
+                "MAT-LOT-A",
+                "SUP-2026-001",
+                100,
+                Some(500),
+                2.5,
+                "kg",
+            )],
             &materials,
         )
         .unwrap();
