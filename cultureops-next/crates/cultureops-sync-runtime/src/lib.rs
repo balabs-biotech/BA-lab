@@ -766,7 +766,7 @@ mod inspection_tests {
         let receipt = SyncApplyReceipt::new(
             scope(),
             SyncOperationId::parse("fifo-head").unwrap(),
-            digest.clone(),
+            digest,
             4,
             123,
         );
@@ -807,7 +807,7 @@ mod inspection_tests {
         let receipt = SyncApplyReceipt::new(
             scope(),
             SyncOperationId::parse("fifo-head").unwrap(),
-            digest.clone(),
+            digest,
             4,
             123,
         );
@@ -823,12 +823,14 @@ mod inspection_tests {
             persist_sync_apply_outcome(
                 &unit,
                 &queue,
-                &scope(),
-                &operation,
-                &digest,
-                &SyncApplyOutcome::Applied(receipt),
-                &lease,
-                110,
+                SyncRuntimeApplyRequest {
+                    scope: &scope(),
+                    operation: &operation,
+                    expected_digest: &digest,
+                    outcome: &SyncApplyOutcome::Applied(receipt),
+                    lease: &lease,
+                    now: 110,
+                },
             ),
             Err(SyncRuntimeApplyError::Storage {
                 stage: SyncRuntimeStorageStage::CommitAcknowledge,
