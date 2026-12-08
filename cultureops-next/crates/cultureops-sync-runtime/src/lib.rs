@@ -698,14 +698,18 @@ mod inspection_tests {
         )
         .unwrap();
 
-        let result = persist_sync_apply_outcome(&unit, &queue, SyncRuntimeApplyRequest {
+        let result = persist_sync_apply_outcome(
+            &unit,
+            &queue,
+            SyncRuntimeApplyRequest {
                 scope: &scope(),
                 operation: &operation,
                 expected_digest: &digest,
                 outcome: &outcome,
                 lease: &lease,
                 now: 110,
-            });
+            },
+        );
 
         assert_eq!(
             result,
@@ -738,14 +742,18 @@ mod inspection_tests {
         .unwrap();
 
         assert_eq!(
-            persist_sync_apply_outcome(&unit, &queue, SyncRuntimeApplyRequest {
-                scope: &scope(),
-                operation: &operation,
-                expected_digest: &digest,
-                outcome: &SyncApplyOutcome::PayloadMismatch,
-                lease: &lease,
-                now: 110,
-            }),
+            persist_sync_apply_outcome(
+                &unit,
+                &queue,
+                SyncRuntimeApplyRequest {
+                    scope: &scope(),
+                    operation: &operation,
+                    expected_digest: &digest,
+                    outcome: &SyncApplyOutcome::PayloadMismatch,
+                    lease: &lease,
+                    now: 110,
+                },
+            ),
             Ok(SyncRuntimeApplyResult::PayloadMismatch)
         );
         assert!(!*queue.acknowledge_called.lock().unwrap());
@@ -779,14 +787,18 @@ mod inspection_tests {
         .unwrap();
 
         assert_eq!(
-            persist_sync_apply_outcome(&unit, &queue, SyncRuntimeApplyRequest {
-                scope: &scope(),
-                operation: &operation,
-                expected_digest: &digest,
-                outcome: &SyncApplyOutcome::Applied(receipt),
-                lease: &lease,
-                now: 110,
-            }),
+            persist_sync_apply_outcome(
+                &unit,
+                &queue,
+                SyncRuntimeApplyRequest {
+                    scope: &scope(),
+                    operation: &operation,
+                    expected_digest: &digest,
+                    outcome: &SyncApplyOutcome::Applied(receipt),
+                    lease: &lease,
+                    now: 110,
+                },
+            ),
             Err(SyncRuntimeApplyError::LeaseExpired)
         );
         assert!(!*queue.acknowledge_called.lock().unwrap());
