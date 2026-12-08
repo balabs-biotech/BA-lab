@@ -12,7 +12,9 @@ use cultureops_core::{
     decide_ambiguous_sync_acknowledgement_recovery, decide_ambiguous_sync_claim_recovery,
     decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
     SyncApplyOutcome, SyncCapabilityDocument, SyncClaimRecoveryDecision, SyncConflict,
-    SyncDeliveryDecision, SyncOperation, SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
+    SyncConflictKind, SyncDeliveryDecision, SyncOperation, SyncPayloadDigest, SyncQueueEntryError,
+    SyncRetryPolicy, SyncServerAuthorizationCode, SyncServerConflictCode, SyncServerRejectionCode,
+    SyncServerResponse, SyncServerResponseIntegrityError, SyncServerTransientCode,
     SyncTransportEnvelope, SyncTransportEnvelopeValidationError,
 };
 
@@ -523,7 +525,7 @@ pub fn send_validated_envelope<T: SyncTransportPort>(
     lease: &SyncDeliveryLease,
     now: i64,
     capabilities: &SyncCapabilityDocument,
-) -> Result<SyncApplyOutcome, SyncRuntimeTransportError<T::Error>> {
+) -> Result<SyncServerResponse, SyncRuntimeTransportError<T::Error>> {
     if operation.scope() != scope || envelope.organization_id() != scope.organization_id() {
         return Err(SyncRuntimeTransportError::ScopeMismatch);
     }
@@ -565,7 +567,9 @@ pub struct SyncRuntimeDispatchRequest<'a> {
 #[derive(Debug, Eq, PartialEq)]
 pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
     Transport(SyncRuntimeTransportError<TransportError>),
+    ResponseIntegrity(SyncServerResponseIntegrityError),
     Persistence(SyncRuntimeApplyError<StorageError>),
+    ConflictPersistence(SyncRuntimeConflictError<StorageError>),
 }
 
 /// Executes one claimed delivery end to end.
@@ -609,19 +613,69 @@ where
     )
     .map_err(SyncRuntimeDispatchError::Transport)?;
 
-    persist_sync_apply_outcome(
-        unit_of_work,
-        queue,
-        SyncRuntimeApplyRequest {
-            scope,
-            operation,
-            expected_digest,
-            outcome: &outcome,
-            lease,
-            now: persistence_now,
-        },
-    )
-    .map_err(SyncRuntimeDispatchError::Persistence)
+    match outcome {
+        SyncServerResponse::Applied(receipt) | SyncServerResponse::AlreadyApplied(receipt) => {
+            let apply_outcome = if matches!(outcome, SyncServerResponse::Applied(_)) {
+                SyncApplyOutcome::Applied(receipt)
+            } else {
+                SyncApplyOutcome::AlreadyApplied(receipt)
+            };
+            persist_sync_apply_outcome(
+                unit_of_work,
+                queue,
+                SyncRuntimeApplyRequest {
+                    scope,
+                    operation,
+                    expected_digest,
+                    outcome: &apply_outcome,
+                    lease,
+                    now: persistence_now,
+                },
+            )
+            .map_err(SyncRuntimeDispatchError::Persistence)
+        }
+        SyncServerResponse::Conflict(conflict) => {
+            let validated = SyncServerResponse::Conflict(conflict.clone())
+                .validate_conflict_for(operation.id())
+                .map_err(SyncRuntimeDispatchError::ResponseIntegrity)?;
+            let kind = match validated.code() {
+                SyncServerConflictCode::ConcurrentModification => SyncConflictKind::ConcurrentModification,
+                SyncServerConflictCode::DeletedRemotely => SyncConflictKind::DeletedRemotely,
+                SyncServerConflictCode::PermissionRevoked => SyncConflictKind::PermissionRevoked,
+            };
+            let local_conflict = SyncConflict::new(operation.id().clone(), kind);
+            persist_sync_conflict(
+                unit_of_work,
+                queue,
+                SyncRuntimeConflictRequest {
+                    scope,
+                    operation,
+                    conflict: &local_conflict,
+                    lease,
+                    now: persistence_now,
+                    conflicted_at: persistence_now,
+                },
+            )
+            .map_err(SyncRuntimeDispatchError::ConflictPersistence)?;
+            Ok(SyncRuntimeApplyResult::ConflictRecorded {
+                kind,
+                conflicted_at: persistence_now,
+            })
+        }
+        SyncServerResponse::Unauthorized(response) => Ok(SyncRuntimeApplyResult::Unauthorized {
+            code: response.code(),
+            reauthentication_required: response.reauthentication_required(),
+        }),
+        SyncServerResponse::RetryableFailure(response) => {
+            Ok(SyncRuntimeApplyResult::RetryableFailure {
+                code: response.code(),
+                retry_after_seconds: response.retry_after_seconds(),
+            })
+        }
+        SyncServerResponse::Rejected(response) => Ok(SyncRuntimeApplyResult::Rejected {
+            code: response.code(),
+        }),
+    }
 }
 
 /// A validated server outcome. Payload mismatch is a rejection, never an acknowledgement.
@@ -630,6 +684,21 @@ pub enum SyncRuntimeApplyResult {
     Accepted {
         acknowledged_at: i64,
         server_revision: u64,
+    },
+    ConflictRecorded {
+        kind: SyncConflictKind,
+        conflicted_at: i64,
+    },
+    Unauthorized {
+        code: SyncServerAuthorizationCode,
+        reauthentication_required: bool,
+    },
+    RetryableFailure {
+        code: SyncServerTransientCode,
+        retry_after_seconds: Option<u64>,
+    },
+    Rejected {
+        code: SyncServerRejectionCode,
     },
     PayloadMismatch,
 }
