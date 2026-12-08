@@ -604,7 +604,7 @@ mod inspection_tests {
 
     #[test]
     fn inspection_never_returns_dispatch_when_snapshot_commit_fails() {
-        let committed = Arc::new(Mutex::new(false));
+        let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
         let unit = FakeUnitOfWork {
             committed,
