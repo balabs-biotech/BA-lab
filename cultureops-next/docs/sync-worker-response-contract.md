@@ -1,0 +1,80 @@
+# CultureOps Next — contrat de traitement des réponses du worker
+
+Ce document prépare la sous-étape 4/5 du worker de synchronisation. Il ne constitue pas une preuve d'implémentation et ne modifie pas les pourcentages officiels.
+
+## Invariant non négociable
+
+Une réponse de transport ne peut jamais acquitter une opération par sa seule présence ou par un statut HTTP favorable. L'outbox ne passe à un état terminal que si le résultat est validé contre l'opération réclamée et si l'écriture locale est commitée sous le lease exact qui a autorisé l'envoi.
+
+Le worker ne doit jamais reconstruire un payload canonique ni recalculer une identité d'opération à partir d'un objet de réponse non fiable.
+
+## Préconditions avant envoi
+
+1. La lecture FIFO a été commitée.
+2. Le claim de l'opération FIFO a été commité dans une transaction distincte.
+3. Le lease retourné correspond à l'identifiant de l'opération.
+4. L'enveloppe est construite à partir des métadonnées versionnées et des octets canoniques épinglés à l'enqueue.
+5. L'enveloppe passe `validate_for_dispatch` contre le document de capacités obtenu par l'adaptateur.
+6. Le transport reste fourni par la plateforme ; le crate runtime ne dépend d'aucun client HTTP, SDK Android, SDK navigateur ou SDK Supabase.
+
+Une opération legacy sans octets canoniques vérifiés, un protocole non supporté, un schéma absent, une taille excessive ou un digest incorrect ne doit pas être envoyé.
+
+## Résultats et transitions locales
+
+| Résultat du transport | Validation obligatoire | Transition locale |
+|---|---|---|
+| `Applied(receipt)` | scope, operation_id et payload_digest identiques à la demande ; date d'accusé non négative | `acknowledge_claimed` puis commit |
+| `AlreadyApplied(receipt)` | mêmes contrôles stricts que `Applied` ; le reçu idempotent doit être celui de la même opération et du même digest | `acknowledge_claimed` puis commit |
+| Conflit métier explicite | identifiant du conflit identique à l'opération réclamée ; scope fourni par le contexte local vérifié ; lease encore valide | `mark_conflict_claimed` puis commit |
+| `PayloadMismatch` ou reçu malformé | aucune acceptation implicite | ne pas acquitter ; conserver l'opération pour diagnostic/reprise contrôlée |
+| Erreur réseau, délai dépassé ou réponse inconnue | aucune preuve d'application durable | ne pas acquitter ; conserver l'état réclamé jusqu'à expiration/récupération du lease |
+| Échec de transaction locale après réponse valide | le serveur peut avoir appliqué l'opération | ne pas simuler un commit ; conserver la possibilité de rejouer avec la même clé idempotente |
+
+## Ordre de persistance
+
+Pour une acceptation validée :
+1. ouvrir une transaction locale sur le même `LocalStorageScope` ;
+2. appeler `acknowledge_claimed` avec le lease exact et l'horodatage du reçu ;
+3. commit ;
+4. ne déclarer la livraison terminée qu'après le succès du commit.
+
+Pour un conflit métier validé :
+1. ouvrir une transaction locale sur le même scope ;
+2. appeler `mark_conflict_claimed` avec le conflit et le lease exact ;
+3. commit ;
+4. ne déclarer le conflit enregistré qu'après le succès du commit.
+
+Si le lease a expiré ou a été remplacé pendant l'appel réseau, l'adaptateur doit refuser la mutation. Une réponse tardive ne doit jamais écraser le propriétaire courant.
+
+## Matrice TDD minimale
+
+Les tests doivent être écrits avant l'implémentation de l'orchestrateur de réponse.
+
+- Un reçu exact `Applied` est acquitté après commit.
+- Un reçu exact `AlreadyApplied` est traité comme une réussite idempotente.
+- Un reçu d'un autre scope n'acquitte rien.
+- Un reçu d'un autre operation_id n'acquitte rien.
+- Un reçu avec un digest différent n'acquitte rien.
+- Un reçu avec un horodatage négatif n'acquitte rien.
+- Un conflit portant un autre operation_id n'est pas enregistré.
+- Une erreur de transport ne déclenche aucune mutation terminale.
+- Un échec de commit local ne produit pas un résultat runtime « terminé ».
+- Un lease expiré ou remplacé ne permet aucune mutation.
+- Les opérations suivantes restent bloquées tant que la tête FIFO n'a pas reçu un résultat terminal durable.
+
+## Frontière d'architecture
+
+Le runtime orchestre les décisions et les transactions. Les adaptateurs fournissent :
+- le document de capacités authentifié et sa stratégie de cache ;
+- la construction de l'enveloppe depuis le contexte de session vérifié ;
+- le transport et le décodage strict de la réponse ;
+- le stockage local et l'horloge.
+
+Le serveur reste responsable de l'authentification, de l'autorisation, de l'isolation du tenant, de l'idempotence atomique et de l'émission du reçu durable. Un document de capacités ne vaut jamais autorisation.
+
+## Statut
+
+- Contrats Core disponibles : `SyncTransportEnvelope`, `SyncCapabilityDocument`, `SyncApplyOutcome`, `SyncApplyReceipt`, `OfflineSyncQueuePort::acknowledge_claimed` et `mark_conflict_claimed`.
+- Sous-étape 4/5 : **non implémentée**.
+- Sous-étape 5/5 : **non implémentée**.
+- Ce document est une spécification de test et de comportement ; il ne fait pas progresser le 60 % interne.
