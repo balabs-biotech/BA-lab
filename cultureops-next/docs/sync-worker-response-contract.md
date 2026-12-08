@@ -75,6 +75,6 @@ Le serveur reste responsable de l'authentification, de l'autorisation, de l'isol
 ## Statut
 
 - Contrats Core disponibles : `SyncTransportEnvelope`, `SyncCapabilityDocument`, `SyncApplyOutcome`, `SyncApplyReceipt`, `OfflineSyncQueuePort::acknowledge_claimed` et `mark_conflict_claimed`.
-- Sous-étape 4/5 : **non implémentée**.
+- Sous-étape 4/5 : **partiellement implémentée**. `validate_sync_apply_outcome` vérifie le scope, l'identifiant, le digest et l'horodatage ; `persist_sync_apply_outcome` persiste l'acquittement avec le lease exact et ne retourne une réussite qu'après commit. Tests de validation et de persistance ajoutés. Le transport de plateforme, le décodage strict de la réponse distante et l'orchestration d'envoi restent à intégrer.
 - Sous-étape 5/5 : **non implémentée**.
-- Ce document est une spécification de test et de comportement ; il ne fait pas progresser le 60 % interne.
+- CI `CultureOps Rust Core` réussie sur le commit `066f0bfbba5b8e30b3dd5304e0d068ba3315faeb` : formatage, frontières, tests métier et Clippy. La validation de ce sous-ensemble ne termine pas la sous-étape 4/5 et ne modifie pas le 60 % interne.
