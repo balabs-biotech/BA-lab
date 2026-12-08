@@ -91,13 +91,8 @@ impl SyncRuntimePolicy {
         self.validate_lease_duration(lease_duration_seconds)
             .map_err(SyncRuntimeLeaseError::Policy)?;
 
-        SyncDeliveryLease::from_duration(
-            operation_id,
-            owner_token,
-            now,
-            lease_duration_seconds,
-        )
-        .map_err(SyncRuntimeLeaseError::Lease)
+        SyncDeliveryLease::from_duration(operation_id, owner_token, now, lease_duration_seconds)
+            .map_err(SyncRuntimeLeaseError::Lease)
     }
 
     pub fn maximum_lease_seconds(&self) -> i64 {
