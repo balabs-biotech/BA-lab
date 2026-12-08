@@ -1499,7 +1499,11 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                    digest_algorithm, canonicalization, payload_digest, canonical_payload
             FROM sync_outbox
             WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
-            ORDER BY sequence ASC
+               AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                   WHERE r.user_id = sync_outbox.user_id
+                     AND r.organization_id = sync_outbox.organization_id
+                     AND r.operation_id = sync_outbox.operation_id)
+             ORDER BY sequence ASC
             LIMIT ?3
             ",
         )?;
@@ -1559,7 +1563,11 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                    payload_digest, canonical_payload, claim_expires_at
             FROM sync_outbox
             WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
-            ORDER BY sequence ASC
+               AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                   WHERE r.user_id = sync_outbox.user_id
+                     AND r.organization_id = sync_outbox.organization_id
+                     AND r.operation_id = sync_outbox.operation_id)
+             ORDER BY sequence ASC
             LIMIT ?3
             ",
         )?;
