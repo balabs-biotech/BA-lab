@@ -638,11 +638,14 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
         }
     );
 
-    let mut transaction = store.begin_local(&scope).unwrap();
-    let phase = store
+    drop(store);
+    let reopened = SqliteLocalStore::open(&path).unwrap();
+    let mut transaction = reopened.begin_local(&scope).unwrap();
+    let phase = reopened
         .operation_phase(&mut transaction, &scope, &operation_id)
         .unwrap();
-    let pending = store.pending_entries(&mut transaction, &scope, 16).unwrap();
+    let pending = reopened.pending_entries(&mut transaction, &scope, 16).unwrap();
+    let pending_operations = reopened.pending(&mut transaction, &scope, 16).unwrap();
     transaction.commit().unwrap();
     assert_eq!(
         phase,
@@ -653,9 +656,13 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
     );
     assert!(
         pending.is_empty(),
-        "a permanently rejected operation must leave the automatic delivery queue"
+        "a permanently rejected operation must leave the retry metadata queue"
+    );
+    assert!(
+        pending_operations.is_empty(),
+        "a permanently rejected operation must leave the operation queue"
     );
 
-    drop(store);
+    drop(reopened);
     let _ = std::fs::remove_file(path);
 }
