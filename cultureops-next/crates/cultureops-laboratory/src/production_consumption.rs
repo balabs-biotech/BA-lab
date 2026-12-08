@@ -70,8 +70,10 @@ impl ProductionConsumptionRegister {
         stock: &StockLedger,
     ) -> Result<Self, ProductionConsumptionError> {
         let mut seen_movements = HashSet::with_capacity(consumptions.len());
-        let mut consumed_by_allocation: HashMap<StockAllocationId, (f64, HashSet<StockMovementId>)> =
-            HashMap::new();
+        let mut consumed_by_allocation: HashMap<
+            StockAllocationId,
+            (f64, HashSet<StockMovementId>),
+        > = HashMap::new();
 
         for consumption in &consumptions {
             if !seen_movements.insert(consumption.movement_id.clone()) {
@@ -110,10 +112,9 @@ impl ProductionConsumptionRegister {
                 return Err(ProductionConsumptionError::AllocationNotActiveAtConsumption);
             }
 
-            let Some((reserved_lot_id, _)) = reservations.active_reservation_at(
-                active_allocation.reservation_id(),
-                movement.occurred_at(),
-            ) else {
+            let Some((reserved_lot_id, _)) = reservations
+                .active_reservation_at(active_allocation.reservation_id(), movement.occurred_at())
+            else {
                 return Err(ProductionConsumptionError::ReservationNotActiveAtConsumption);
             };
             if reserved_lot_id != *movement.lot_id() {
@@ -220,7 +221,10 @@ impl ProductionConsumptionRegister {
 mod tests {
     use crate::*;
 
-    fn fixture(allocation_quantity: f64, movement_quantities: &[f64]) -> (
+    fn fixture(
+        allocation_quantity: f64,
+        movement_quantities: &[f64],
+    ) -> (
         ProductionOperationId,
         StockAllocationId,
         StockLedger,
@@ -228,9 +232,12 @@ mod tests {
         StockReservationRegister,
     ) {
         let operation_id = ProductionOperationId::parse("OP-CONSUMPTION").unwrap();
-        let materials = MaterialRegister::new(vec![
-            Material::new("MAT-IN", "Input grain", MaterialCategory::Substrate).unwrap(),
-        ])
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-IN",
+            "Input grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
         .unwrap();
         let lots = MaterialLotRegister::new(
             vec![MaterialLot::new("LOT-IN", "MAT-IN", "SUP-1", 90, None, 20.0, "kg").unwrap()],
@@ -286,7 +293,13 @@ mod tests {
             &reservations,
         )
         .unwrap();
-        (operation_id, allocation_id, stock, allocations, reservations)
+        (
+            operation_id,
+            allocation_id,
+            stock,
+            allocations,
+            reservations,
+        )
     }
 
     #[test]
