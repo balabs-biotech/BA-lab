@@ -74,7 +74,13 @@ fn sqlite_reopen_recovers_a_committed_lease_and_reclaims_only_after_expiry() {
     let first_claim = claim_next_delivery(
         &store,
         &store,
-        claim_request(&scope, 100, "worker-before-crash", &retry_policy, &runtime_policy),
+        claim_request(
+            &scope,
+            100,
+            "worker-before-crash",
+            &retry_policy,
+            &runtime_policy,
+        ),
     )
     .unwrap();
     match first_claim {
@@ -111,7 +117,13 @@ fn sqlite_reopen_recovers_a_committed_lease_and_reclaims_only_after_expiry() {
         claim_next_delivery(
             &reopened,
             &reopened,
-            claim_request(&scope, 120, "worker-during-live-lease", &retry_policy, &runtime_policy),
+            claim_request(
+                &scope,
+                120,
+                "worker-during-live-lease",
+                &retry_policy,
+                &runtime_policy,
+            ),
         )
         .unwrap(),
         SyncRuntimeClaimOutcome::WaitUntil(190)
@@ -137,7 +149,13 @@ fn sqlite_reopen_recovers_a_committed_lease_and_reclaims_only_after_expiry() {
     let replacement_claim = claim_next_delivery(
         &reopened,
         &reopened,
-        claim_request(&scope, 190, "worker-after-expiry", &retry_policy, &runtime_policy),
+        claim_request(
+            &scope,
+            190,
+            "worker-after-expiry",
+            &retry_policy,
+            &runtime_policy,
+        ),
     )
     .unwrap();
     match replacement_claim {
