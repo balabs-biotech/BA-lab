@@ -93,9 +93,21 @@ pub enum SyncRuntimeClaimOutcome<Payload> {
     WaitUntil(i64),
     ClaimUnavailable,
     Claimed {
-        operation: SyncOperation<Payload>,
+        operation: Box<SyncOperation<Payload>>,
         lease: SyncDeliveryLease,
     },
+}
+
+/// Inputs required to inspect and durably claim the next FIFO operation.
+pub struct SyncRuntimeClaimRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub read_limit: usize,
+    pub now: i64,
+    pub retry_policy: &'a SyncRetryPolicy,
+    pub server_minimum_delay_seconds: Option<u64>,
+    pub policy: &'a SyncRuntimePolicy,
+    pub owner_token: SyncDeliveryOwnerToken,
+    pub lease_duration_seconds: i64,
 }
 
 /// Transaction or scheduling failure while attempting a durable delivery claim.
@@ -116,19 +128,23 @@ pub enum SyncRuntimeClaimError<E> {
 pub fn claim_next_delivery<U, Q>(
     unit_of_work: &U,
     queue: &Q,
-    scope: &LocalStorageScope,
-    read_limit: usize,
-    now: i64,
-    retry_policy: &SyncRetryPolicy,
-    server_minimum_delay_seconds: Option<u64>,
-    policy: &SyncRuntimePolicy,
-    owner_token: SyncDeliveryOwnerToken,
-    lease_duration_seconds: i64,
+    request: SyncRuntimeClaimRequest<'_>,
 ) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeClaimError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
 {
+    let SyncRuntimeClaimRequest {
+        scope,
+        read_limit,
+        now,
+        retry_policy,
+        server_minimum_delay_seconds,
+        policy,
+        owner_token,
+        lease_duration_seconds,
+    } = request;
+
     let mut read_transaction =
         unit_of_work
             .begin_local(scope)
@@ -200,7 +216,10 @@ where
         return Ok(SyncRuntimeClaimOutcome::ClaimUnavailable);
     }
 
-    Ok(SyncRuntimeClaimOutcome::Claimed { operation, lease })
+    Ok(SyncRuntimeClaimOutcome::Claimed {
+        operation: Box::new(operation),
+        lease,
+    })
 }
 
 /// Bounds a delivery lease against its request deadline and safety margin.
@@ -548,14 +567,16 @@ mod inspection_tests {
         let result = claim_next_delivery(
             &unit,
             &queue,
-            &scope(),
-            16,
-            100,
-            &SyncRetryPolicy::new(5, 60).unwrap(),
-            None,
-            &SyncRuntimePolicy::new(120, 60, 10).unwrap(),
-            SyncDeliveryOwnerToken::parse("runtime-owner").unwrap(),
-            90,
+            SyncRuntimeClaimRequest {
+                scope: &scope(),
+                read_limit: 16,
+                now: 100,
+                retry_policy: &SyncRetryPolicy::new(5, 60).unwrap(),
+                server_minimum_delay_seconds: None,
+                policy: &SyncRuntimePolicy::new(120, 60, 10).unwrap(),
+                owner_token: SyncDeliveryOwnerToken::parse("runtime-owner").unwrap(),
+                lease_duration_seconds: 90,
+            },
         )
         .unwrap();
 
@@ -588,14 +609,16 @@ mod inspection_tests {
         let result = claim_next_delivery(
             &unit,
             &queue,
-            &scope(),
-            16,
-            100,
-            &SyncRetryPolicy::new(5, 60).unwrap(),
-            None,
-            &SyncRuntimePolicy::new(120, 60, 10).unwrap(),
-            SyncDeliveryOwnerToken::parse("runtime-owner").unwrap(),
-            90,
+            SyncRuntimeClaimRequest {
+                scope: &scope(),
+                read_limit: 16,
+                now: 100,
+                retry_policy: &SyncRetryPolicy::new(5, 60).unwrap(),
+                server_minimum_delay_seconds: None,
+                policy: &SyncRuntimePolicy::new(120, 60, 10).unwrap(),
+                owner_token: SyncDeliveryOwnerToken::parse("runtime-owner").unwrap(),
+                lease_duration_seconds: 90,
+            },
         )
         .unwrap();
 
