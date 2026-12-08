@@ -378,7 +378,7 @@ mod inspection_tests {
 
     struct FakeQueue {
         entries: Vec<SyncQueueEntry<String>>,
-        committed: Arc<Mutex<bool>>,
+        committed: Arc<Mutex<usize>>,
         read_after_commit: Arc<Mutex<bool>>,
         claim_called: Arc<Mutex<bool>>,
         claim_allowed: bool,
@@ -533,7 +533,7 @@ mod inspection_tests {
             "the read occurs inside the transaction"
         );
         assert!(
-            *committed.lock().unwrap(),
+            *committed.lock().unwrap() > 0,
             "the read transaction is committed before dispatch is returned"
         );
     }
@@ -576,7 +576,7 @@ mod inspection_tests {
 
     #[test]
     fn claim_unavailable_never_returns_an_operation_for_transport() {
-        let committed = Arc::new(Mutex::new(false));
+        let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
         let unit = FakeUnitOfWork {
             committed: Arc::clone(&committed),
