@@ -742,7 +742,7 @@ mod tests {
                     "MOVE-IN",
                     "LOT-IN",
                     StockMovementKind::Consumed,
-                    -3.0,
+                    -2.5,
                     130,
                     None,
                 )
@@ -767,7 +767,7 @@ mod tests {
                 reservation_id.clone(),
                 MaterialLotId::parse("LOT-IN").unwrap(),
                 StockReservationEventKind::Reserved,
-                6.0,
+                5.0,
                 115,
             )
             .unwrap()],
@@ -782,7 +782,7 @@ mod tests {
                 reservation_id,
                 f.operation_id.clone(),
                 StockAllocationEventKind::Allocated,
-                5.0,
+                4.0,
                 120,
             )
             .unwrap()],
@@ -794,7 +794,7 @@ mod tests {
                 ProductionOutputId::parse("OUT-1").unwrap(),
                 f.allocation_id.clone(),
                 StockMovementId::parse("MOVE-IN").unwrap(),
-                2.0,
+                1.5,
             )
             .unwrap()],
             &f.outputs,
@@ -820,7 +820,7 @@ mod tests {
                 f.operation_id.clone(),
                 f.allocation_id.clone(),
                 StockMovementId::parse("MOVE-IN-2").unwrap(),
-                3.0,
+                2.5,
                 136,
                 "Entire second consumption discarded",
             )
