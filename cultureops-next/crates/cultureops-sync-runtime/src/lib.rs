@@ -1207,6 +1207,68 @@ mod inspection_tests {
     }
 }
 
+
+    #[test]
+    fn ambiguous_claim_recovery_waits_for_the_durable_lease_from_a_fresh_snapshot() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        queue.entries[0] = SyncQueueEntry::new(operation.clone(), 1, Some(150)).unwrap();
+
+        let result = recover_ambiguous_claim(
+            &unit,
+            &queue,
+            SyncRuntimeClaimRecoveryRequest {
+                scope: &scope(),
+                operation_id: operation.id(),
+                previous_attempt_count: 0,
+                read_limit: 16,
+                now: 120,
+            },
+        );
+
+        assert_eq!(
+            result,
+            Ok(cultureops_core::SyncClaimRecoveryDecision::WaitUntil(150))
+        );
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn ambiguous_claim_recovery_reevaluates_only_when_attempt_count_is_unchanged() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+
+        let result = recover_ambiguous_claim(
+            &unit,
+            &queue,
+            SyncRuntimeClaimRecoveryRequest {
+                scope: &scope(),
+                operation_id: operation.id(),
+                previous_attempt_count: 0,
+                read_limit: 16,
+                now: 120,
+            },
+        );
+
+        assert_eq!(
+            result,
+            Ok(cultureops_core::SyncClaimRecoveryDecision::ReevaluateQueue)
+        );
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
+
 #[cfg(test)]
 mod tests {
     use super::*;
