@@ -1,6 +1,6 @@
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort,
-    OrganizationId, RequestId, SyncApplyOutcome, SyncApplyReceipt, SyncApplyRequest,
+    OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest, SyncServerResponse,
     SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncDigestCapability, SyncOperation,
     SyncOperationId, SyncPayloadDigest, SyncPayloadMetadata, SyncPayloadSchemaCapability,
     SyncProtocolVersion, SyncRetryPolicy, SyncTransportEnvelope, UserId,
@@ -16,13 +16,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static NEXT_DATABASE_ID: AtomicU64 = AtomicU64::new(1);
 
 struct AcceptedTransport {
-    outcome: SyncApplyOutcome,
+    outcome: SyncServerResponse,
 }
 
 impl SyncTransportPort for AcceptedTransport {
     type Error = &'static str;
 
-    fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncApplyOutcome, Self::Error> {
+    fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
         Ok(self.outcome.clone())
     }
 }
@@ -110,7 +110,7 @@ fn sqlite_dispatch_sends_then_persists_acknowledgement_under_the_claimed_lease()
     assert_eq!(claimed_operation.id(), &operation_id);
 
     let transport = AcceptedTransport {
-        outcome: SyncApplyOutcome::Applied(SyncApplyReceipt::new(
+        outcome: SyncServerResponse::Applied(SyncApplyReceipt::new(
             scope.clone(),
             operation_id.clone(),
             digest,
