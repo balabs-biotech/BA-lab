@@ -235,7 +235,9 @@ fn sqlite_dispatch_keeps_unauthorized_operation_pending() {
     assert_eq!(claimed_operation.id(), &operation_id);
 
     let transport = AcceptedTransport {
-        outcome: SyncServerResponse::Unauthorized(cultureops_core::SyncServerUnauthorized::new(\n            cultureops_core::SyncServerAuthorizationCode::SessionExpired, true,\n        )),
+        outcome: SyncServerResponse::Unauthorized(cultureops_core::SyncServerUnauthorized::new(
+            cultureops_core::SyncServerAuthorizationCode::SessionExpired, true,
+        )),
     };
     let result = dispatch_claimed_delivery(
         &store,
@@ -354,7 +356,12 @@ fn sqlite_dispatch_persists_conflict_without_acknowledging() {
     assert_eq!(claimed_operation.id(), &operation_id);
 
     let transport = AcceptedTransport {
-        outcome: SyncServerResponse::Conflict(cultureops_core::SyncServerConflict::new(\n            operation_id.clone(),\n            cultureops_core::SyncServerConflictCode::ConcurrentModification,\n            Some(8),\n            None,\n        )),
+        outcome: SyncServerResponse::Conflict(cultureops_core::SyncServerConflict::new(
+            operation_id.clone(),
+            cultureops_core::SyncServerConflictCode::ConcurrentModification,
+            Some(8),
+            None,
+        )),
     };
     let result = dispatch_claimed_delivery(
         &store,
@@ -478,7 +485,9 @@ fn sqlite_dispatch_keeps_unauthorized_operation_pending() {
     assert_eq!(claimed_operation.id(), &operation_id);
 
     let transport = AcceptedTransport {
-        outcome: SyncServerResponse::Unauthorized(cultureops_core::SyncServerUnauthorized::new(\n            cultureops_core::SyncServerAuthorizationCode::SessionExpired, true,\n        )),
+        outcome: SyncServerResponse::Unauthorized(cultureops_core::SyncServerUnauthorized::new(
+            cultureops_core::SyncServerAuthorizationCode::SessionExpired, true,
+        )),
     };
     let result = dispatch_claimed_delivery(
         &store,
