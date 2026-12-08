@@ -1907,7 +1907,7 @@ mod transport_port_tests {
     impl SyncTransportPort for FakeTransport {
         type Error = &'static str;
 
-        fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncApplyOutcome, Self::Error> {
+        fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             Ok(self.outcome.clone())
         }
@@ -1980,7 +1980,8 @@ mod transport_port_tests {
         let transport = FakeTransport {
             calls: AtomicUsize::new(0),
             outcome: SyncServerResponse::Rejected(cultureops_core::SyncServerRejected::new(
-                cultureops_core::SyncServerRejectionCode::InvalidEnvelope, None,
+                cultureops_core::SyncServerRejectionCode::InvalidEnvelope,
+                None,
             )),
         };
         let unsupported = SyncCapabilityDocument::new(
