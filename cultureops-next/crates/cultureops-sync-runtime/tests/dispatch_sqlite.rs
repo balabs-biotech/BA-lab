@@ -639,12 +639,21 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
     );
 
     let mut transaction = store.begin_local(&scope).unwrap();
+    let phase = store
+        .operation_phase(&mut transaction, &scope, &operation_id)
+        .unwrap();
     let pending = store.pending_entries(&mut transaction, &scope, 16).unwrap();
     transaction.commit().unwrap();
     assert_eq!(
-        pending.len(),
-        1,
-        "a rejection must never be persisted as an acknowledgement"
+        phase,
+        Some(cultureops_core::SyncOperationPhaseKind::Rejected {
+            code: cultureops_core::SyncServerRejectionCode::InvalidEnvelope,
+        }),
+        "a permanent rejection must survive as its own terminal phase"
+    );
+    assert!(
+        pending.is_empty(),
+        "a permanently rejected operation must leave the automatic delivery queue"
     );
 
     drop(store);
