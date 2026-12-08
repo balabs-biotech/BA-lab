@@ -642,7 +642,7 @@ where
             let kind = match validated.code() {
                 SyncServerConflictCode::ConcurrentModification => {
                     SyncConflictKind::ConcurrentModification
-                },
+                }
                 SyncServerConflictCode::DeletedRemotely => SyncConflictKind::DeletedRemotely,
                 SyncServerConflictCode::PermissionRevoked => SyncConflictKind::PermissionRevoked,
             };
