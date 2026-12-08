@@ -546,6 +546,7 @@ mod inspection_tests {
         read_after_commit: Arc<Mutex<bool>>,
         claim_called: Arc<Mutex<bool>>,
         acknowledge_called: Arc<Mutex<bool>>,
+        conflict_called: Arc<Mutex<bool>>,
         claim_allowed: bool,
     }
 
@@ -616,7 +617,8 @@ mod inspection_tests {
             _lease: &SyncDeliveryLease,
             _at: i64,
         ) -> Result<(), Self::Error> {
-            unreachable!()
+            *self.conflict_called.lock().unwrap() = true;
+            Ok(())
         }
         fn acknowledge(
             &self,
@@ -667,6 +669,7 @@ mod inspection_tests {
             read_after_commit,
             claim_called: Arc::new(Mutex::new(false)),
             acknowledge_called: Arc::new(Mutex::new(false)),
+            conflict_called: Arc::new(Mutex::new(false)),
             claim_allowed: true,
         }
     }
@@ -850,6 +853,131 @@ mod inspection_tests {
             })
         );
         assert!(*queue.acknowledge_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 0);
+    }
+
+    #[test]
+    fn persists_a_matching_conflict_only_after_transaction_commit() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("conflict-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+        let conflict = SyncConflict::new(
+            operation.id().clone(),
+            cultureops_core::SyncConflictKind::ConcurrentModification,
+        );
+
+        let result = persist_sync_conflict(
+            &unit,
+            &queue,
+            SyncRuntimeConflictRequest {
+                scope: &scope(),
+                operation: &operation,
+                conflict: &conflict,
+                lease: &lease,
+                now: 110,
+                conflicted_at: 111,
+            },
+        );
+
+        assert_eq!(result, Ok(()));
+        assert!(*queue.conflict_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn rejects_a_conflict_for_another_operation_without_mutating_the_queue() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("conflict-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+        let conflict = SyncConflict::new(
+            SyncOperationId::parse("different-operation").unwrap(),
+            cultureops_core::SyncConflictKind::ConcurrentModification,
+        );
+
+        assert_eq!(
+            persist_sync_conflict(
+                &unit,
+                &queue,
+                SyncRuntimeConflictRequest {
+                    scope: &scope(),
+                    operation: &operation,
+                    conflict: &conflict,
+                    lease: &lease,
+                    now: 110,
+                    conflicted_at: 111,
+                },
+            ),
+            Err(SyncRuntimeConflictError::OperationMismatch)
+        );
+        assert!(!*queue.conflict_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 0);
+    }
+
+    #[test]
+    fn does_not_report_a_conflict_when_local_commit_fails() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: true,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("conflict-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+        let conflict = SyncConflict::new(
+            operation.id().clone(),
+            cultureops_core::SyncConflictKind::ConcurrentModification,
+        );
+
+        assert_eq!(
+            persist_sync_conflict(
+                &unit,
+                &queue,
+                SyncRuntimeConflictRequest {
+                    scope: &scope(),
+                    operation: &operation,
+                    conflict: &conflict,
+                    lease: &lease,
+                    now: 110,
+                    conflicted_at: 111,
+                },
+            ),
+            Err(SyncRuntimeConflictError::Storage {
+                stage: SyncRuntimeStorageStage::CommitConflict,
+                source: "commit failed",
+            })
+        );
+        assert!(*queue.conflict_called.lock().unwrap());
         assert_eq!(*committed.lock().unwrap(), 0);
     }
 
