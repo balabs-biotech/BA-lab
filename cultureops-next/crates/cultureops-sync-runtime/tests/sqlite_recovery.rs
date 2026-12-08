@@ -46,15 +46,17 @@ fn claim_request<'a>(
     scope: &'a LocalStorageScope,
     now: i64,
     owner: &'static str,
+    retry_policy: &'a SyncRetryPolicy,
+    policy: &'a SyncRuntimePolicy,
 ) -> SyncRuntimeClaimRequest<'a> {
     // Retry and lease policy are deterministic; owner tokens are unique per attempt.
     SyncRuntimeClaimRequest {
         scope,
         read_limit: 16,
         now,
-        retry_policy: &SyncRetryPolicy::new(5, 60).unwrap(),
+        retry_policy,
         server_minimum_delay_seconds: None,
-        policy: &SyncRuntimePolicy::new(120, 60, 10).unwrap(),
+        policy,
         owner_token: SyncDeliveryOwnerToken::parse(owner).unwrap(),
         lease_duration_seconds: 90,
     }
@@ -66,11 +68,13 @@ fn sqlite_reopen_recovers_a_committed_lease_and_reclaims_only_after_expiry() {
     let scope = scope();
     let store = SqliteLocalStore::open(&path).unwrap();
     let operation_id = seed_pending_operation(&store, &scope);
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
 
     let first_claim = claim_next_delivery(
         &store,
         &store,
-        claim_request(&scope, 100, "worker-before-crash"),
+        claim_request(&scope, 100, "worker-before-crash", &retry_policy, &runtime_policy),
     )
     .unwrap();
     match first_claim {
@@ -107,7 +111,7 @@ fn sqlite_reopen_recovers_a_committed_lease_and_reclaims_only_after_expiry() {
         claim_next_delivery(
             &reopened,
             &reopened,
-            claim_request(&scope, 120, "worker-during-live-lease"),
+            claim_request(&scope, 120, "worker-during-live-lease", &retry_policy, &runtime_policy),
         )
         .unwrap(),
         SyncRuntimeClaimOutcome::WaitUntil(190)
@@ -133,7 +137,7 @@ fn sqlite_reopen_recovers_a_committed_lease_and_reclaims_only_after_expiry() {
     let replacement_claim = claim_next_delivery(
         &reopened,
         &reopened,
-        claim_request(&scope, 190, "worker-after-expiry"),
+        claim_request(&scope, 190, "worker-after-expiry", &retry_policy, &runtime_policy),
     )
     .unwrap();
     match replacement_claim {
