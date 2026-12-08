@@ -12,7 +12,7 @@ use cultureops_core::{
     decide_ambiguous_sync_acknowledgement_recovery, decide_ambiguous_sync_claim_recovery,
     decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
     SyncApplyOutcome, SyncClaimRecoveryDecision, SyncConflict, SyncDeliveryDecision, SyncOperation,
-    SyncOperationPhaseKind, SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
+    SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
