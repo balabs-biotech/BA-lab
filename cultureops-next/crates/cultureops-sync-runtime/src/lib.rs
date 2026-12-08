@@ -10,7 +10,7 @@ use cultureops_core::{
 
 use cultureops_core::{
     decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
-    SyncDeliveryDecision, SyncQueueEntryError, SyncRetryPolicy,
+    SyncDeliveryDecision, SyncOperation, SyncQueueEntryError, SyncRetryPolicy,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
@@ -19,6 +19,9 @@ pub enum SyncRuntimeStorageStage {
     BeginRead,
     ReadPendingEntries,
     CommitRead,
+    BeginClaim,
+    ClaimDelivery,
+    CommitClaim,
 }
 
 /// Failure while reading and scheduling the next FIFO outbox operation.
@@ -81,6 +84,126 @@ where
         server_minimum_delay_seconds,
     )
     .map_err(SyncRuntimeInspectionError::Scheduling)
+}
+
+/// Result of evaluating and, when eligible, durably claiming the FIFO head.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SyncRuntimeClaimOutcome<Payload> {
+    Idle,
+    WaitUntil(i64),
+    ClaimUnavailable,
+    Claimed {
+        operation: SyncOperation<Payload>,
+        lease: SyncDeliveryLease,
+    },
+}
+
+/// Transaction or scheduling failure while attempting a durable delivery claim.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeClaimError<E> {
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+    Scheduling(SyncQueueEntryError),
+    Lease(SyncRuntimeLeaseError),
+    DispatchEntryMissing,
+}
+
+/// Reads the FIFO snapshot, commits that read, then claims the selected head in
+/// a separate transaction. A Claimed result is returned only after the claim
+/// transaction commits; callers must not send before receiving that result.
+pub fn claim_next_delivery<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    scope: &LocalStorageScope,
+    read_limit: usize,
+    now: i64,
+    retry_policy: &SyncRetryPolicy,
+    server_minimum_delay_seconds: Option<u64>,
+    policy: &SyncRuntimePolicy,
+    owner_token: SyncDeliveryOwnerToken,
+    lease_duration_seconds: i64,
+) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeClaimError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    let mut read_transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::BeginRead,
+            source,
+        })?;
+    let entries = queue
+        .pending_entries(&mut read_transaction, scope, read_limit)
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::ReadPendingEntries,
+            source,
+        })?;
+    read_transaction
+        .commit()
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::CommitRead,
+            source,
+        })?;
+
+    let decision = decide_next_sync_delivery(
+        scope,
+        &entries,
+        now,
+        retry_policy,
+        server_minimum_delay_seconds,
+    )
+    .map_err(SyncRuntimeClaimError::Scheduling)?;
+
+    let operation_id = match decision {
+        SyncDeliveryDecision::Idle => return Ok(SyncRuntimeClaimOutcome::Idle),
+        SyncDeliveryDecision::WaitUntil(deadline) => {
+            return Ok(SyncRuntimeClaimOutcome::WaitUntil(deadline));
+        }
+        SyncDeliveryDecision::Dispatch(operation_id) => operation_id,
+    };
+
+    let operation = entries
+        .iter()
+        .find(|entry| entry.operation().id() == &operation_id)
+        .map(|entry| entry.operation().clone())
+        .ok_or(SyncRuntimeClaimError::DispatchEntryMissing)?;
+
+    let lease = policy
+        .create_delivery_lease(
+            operation_id,
+            owner_token,
+            now,
+            lease_duration_seconds,
+        )
+        .map_err(SyncRuntimeClaimError::Lease)?;
+
+    let mut claim_transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::BeginClaim,
+            source,
+        })?;
+    let claimed = queue
+        .claim_delivery(&mut claim_transaction, scope, &lease, now)
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::ClaimDelivery,
+            source,
+        })?;
+    claim_transaction
+        .commit()
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::CommitClaim,
+            source,
+        })?;
+
+    if !claimed {
+        return Ok(SyncRuntimeClaimOutcome::ClaimUnavailable);
+    }
+
+    Ok(SyncRuntimeClaimOutcome::Claimed { operation, lease })
 }
 
 /// Bounds a delivery lease against its request deadline and safety margin.
