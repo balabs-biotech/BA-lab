@@ -493,7 +493,7 @@ pub enum SyncRuntimePolicyError {
 pub trait SyncTransportPort {
     type Error;
 
-    fn send(&self, envelope: &SyncTransportEnvelope) -> Result<SyncApplyOutcome, Self::Error>;
+    fn send(&self, envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error>;
 }
 
 /// Errors that prevent a claimed operation from reaching the transport.
@@ -1820,7 +1820,7 @@ mod receipt_validation_tests {
 mod transport_port_tests {
     use super::*;
     use cultureops_core::{
-        ApplicationContext, OrganizationId, RequestId, SyncApplyOutcome, SyncApplyReceipt,
+        ApplicationContext, OrganizationId, RequestId, SyncApplyOutcome, SyncApplyReceipt, SyncServerResponse,
         SyncCapabilityDocument, SyncDigestCapability, SyncOperationId, SyncPayloadDigest,
         SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion,
         SyncTransportEnvelope, UserId,
@@ -1829,7 +1829,7 @@ mod transport_port_tests {
 
     struct FakeTransport {
         calls: AtomicUsize,
-        outcome: SyncApplyOutcome,
+        outcome: SyncServerResponse,
     }
 
     impl SyncTransportPort for FakeTransport {
@@ -1907,7 +1907,7 @@ mod transport_port_tests {
         let (scope, operation, digest, envelope, lease, _) = fixture();
         let transport = FakeTransport {
             calls: AtomicUsize::new(0),
-            outcome: SyncApplyOutcome::PayloadMismatch,
+            outcome: SyncServerResponse::Rejected(cultureops_core::SyncServerRejected::new(\n                cultureops_core::SyncServerRejectionCode::InvalidEnvelope, None,\n            )),
         };
         let unsupported = SyncCapabilityDocument::new(
             1,
@@ -1950,7 +1950,7 @@ mod transport_port_tests {
         let receipt = SyncApplyReceipt::new(scope.clone(), operation.id().clone(), digest, 7, 110);
         let transport = FakeTransport {
             calls: AtomicUsize::new(0),
-            outcome: SyncApplyOutcome::Applied(receipt),
+            outcome: SyncServerResponse::Applied(receipt),
         };
 
         let result = send_validated_envelope(
@@ -1964,7 +1964,7 @@ mod transport_port_tests {
             &capabilities,
         );
 
-        assert!(matches!(result, Ok(SyncApplyOutcome::Applied(_))));
+        assert!(matches!(result, Ok(SyncServerResponse::Applied(_))));
         assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
     }
 }
