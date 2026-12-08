@@ -4,7 +4,8 @@
 //! transports are supplied by Android/Web adapters.
 
 use cultureops_core::{
-    SyncDeliveryLease, SyncDeliveryLeaseError, SyncDeliveryOwnerToken, SyncOperationId,
+    ApplicationTransaction, SyncDeliveryLease, SyncDeliveryLeaseError, SyncDeliveryOwnerToken,
+    SyncOperationId,
 };
 
 use cultureops_core::{
