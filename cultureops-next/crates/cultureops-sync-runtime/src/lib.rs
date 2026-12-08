@@ -1979,7 +1979,9 @@ mod transport_port_tests {
         let (scope, operation, digest, envelope, lease, _) = fixture();
         let transport = FakeTransport {
             calls: AtomicUsize::new(0),
-            outcome: SyncServerResponse::Rejected(cultureops_core::SyncServerRejected::new(\n                cultureops_core::SyncServerRejectionCode::InvalidEnvelope, None,\n            )),
+            outcome: SyncServerResponse::Rejected(cultureops_core::SyncServerRejected::new(
+                cultureops_core::SyncServerRejectionCode::InvalidEnvelope, None,
+            )),
         };
         let unsupported = SyncCapabilityDocument::new(
             1,
