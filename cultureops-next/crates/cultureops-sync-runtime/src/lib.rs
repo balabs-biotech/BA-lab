@@ -580,10 +580,7 @@ pub fn dispatch_claimed_delivery<U, Q, T>(
     queue: &Q,
     transport: &T,
     request: SyncRuntimeDispatchRequest<'_>,
-) -> Result<
-    SyncRuntimeApplyResult,
-    SyncRuntimeDispatchError<T::Error, U::Error>,
->
+) -> Result<SyncRuntimeApplyResult, SyncRuntimeDispatchError<T::Error, U::Error>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
