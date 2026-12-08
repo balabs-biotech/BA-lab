@@ -695,7 +695,7 @@ where
             )
             .map_err(SyncRuntimeDispatchError::RejectionPersistence)?;
             Ok(SyncRuntimeApplyResult::Rejected { code })
-        },
+        }
     }
 }
 
@@ -929,12 +929,13 @@ where
         return Err(SyncRuntimeRejectionError::InvalidRejectionTimestamp);
     }
 
-    let mut transaction = unit_of_work
-        .begin_local(scope)
-        .map_err(|source| SyncRuntimeRejectionError::Storage {
-            stage: SyncRuntimeStorageStage::BeginRejection,
-            source,
-        })?;
+    let mut transaction =
+        unit_of_work
+            .begin_local(scope)
+            .map_err(|source| SyncRuntimeRejectionError::Storage {
+                stage: SyncRuntimeStorageStage::BeginRejection,
+                source,
+            })?;
     queue
         .mark_rejected_claimed(
             &mut transaction,
