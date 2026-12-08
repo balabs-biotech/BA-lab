@@ -630,9 +630,7 @@ where
     };
 
     match outcome {
-        SyncServerResponse::Applied(receipt) => {
-            persist_success(SyncApplyOutcome::Applied(receipt))
-        }
+        SyncServerResponse::Applied(receipt) => persist_success(SyncApplyOutcome::Applied(receipt)),
         SyncServerResponse::AlreadyApplied(receipt) => {
             persist_success(SyncApplyOutcome::AlreadyApplied(receipt))
         }
@@ -642,7 +640,9 @@ where
                 .validate_conflict_for(operation.id())
                 .map_err(SyncRuntimeDispatchError::ResponseIntegrity)?;
             let kind = match validated.code() {
-                SyncServerConflictCode::ConcurrentModification => SyncConflictKind::ConcurrentModification,
+                SyncServerConflictCode::ConcurrentModification => {
+                    SyncConflictKind::ConcurrentModification
+                },
                 SyncServerConflictCode::DeletedRemotely => SyncConflictKind::DeletedRemotely,
                 SyncServerConflictCode::PermissionRevoked => SyncConflictKind::PermissionRevoked,
             };
@@ -1892,9 +1892,9 @@ mod receipt_validation_tests {
 mod transport_port_tests {
     use super::*;
     use cultureops_core::{
-        ApplicationContext, OrganizationId, RequestId, SyncApplyReceipt, SyncServerResponse,
-        SyncCapabilityDocument, SyncDigestCapability, SyncOperationId, SyncPayloadDigest,
-        SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion,
+        ApplicationContext, OrganizationId, RequestId, SyncApplyReceipt, SyncCapabilityDocument,
+        SyncDigestCapability, SyncOperationId, SyncPayloadDigest, SyncPayloadMetadata,
+        SyncPayloadSchemaCapability, SyncProtocolVersion, SyncServerResponse,
         SyncTransportEnvelope, UserId,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1907,7 +1907,10 @@ mod transport_port_tests {
     impl SyncTransportPort for FakeTransport {
         type Error = &'static str;
 
-        fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
+        fn send(
+            &self,
+            _envelope: &SyncTransportEnvelope,
+        ) -> Result<SyncServerResponse, Self::Error> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             Ok(self.outcome.clone())
         }
