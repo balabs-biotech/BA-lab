@@ -7,6 +7,80 @@ use cultureops_core::{
     SyncDeliveryLease, SyncDeliveryLeaseError, SyncDeliveryOwnerToken, SyncOperationId,
 };
 
+use cultureops_core::{
+    LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort, SyncDeliveryDecision,
+    SyncQueueEntryError, SyncRetryPolicy, decide_next_sync_delivery,
+};
+
+/// Identifies the storage phase that failed while taking an outbox snapshot.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncRuntimeStorageStage {
+    BeginRead,
+    ReadPendingEntries,
+    CommitRead,
+}
+
+/// Failure while reading and scheduling the next FIFO outbox operation.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeInspectionError<E> {
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+    Scheduling(SyncQueueEntryError),
+}
+
+/// Reads a scope-isolated FIFO snapshot, commits its read transaction, then
+/// computes the next scheduling decision.
+///
+/// The returned Dispatch is only permission for the caller to proceed to the
+/// separate claim transaction. It is not permission to send a network request:
+/// the caller must still durably claim the exact operation and commit that
+/// claim before invoking a transport.
+pub fn inspect_next_delivery<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    scope: &LocalStorageScope,
+    read_limit: usize,
+    now: i64,
+    retry_policy: &SyncRetryPolicy,
+    server_minimum_delay_seconds: Option<u64>,
+) -> Result<SyncDeliveryDecision, SyncRuntimeInspectionError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    let mut transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeInspectionError::Storage {
+            stage: SyncRuntimeStorageStage::BeginRead,
+            source,
+        })?;
+
+    let pending_entries = queue
+        .pending_entries(&mut transaction, scope, read_limit)
+        .map_err(|source| SyncRuntimeInspectionError::Storage {
+            stage: SyncRuntimeStorageStage::ReadPendingEntries,
+            source,
+        })?;
+
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeInspectionError::Storage {
+            stage: SyncRuntimeStorageStage::CommitRead,
+            source,
+        })?;
+
+    decide_next_sync_delivery(
+        scope,
+        &pending_entries,
+        now,
+        retry_policy,
+        server_minimum_delay_seconds,
+    )
+    .map_err(SyncRuntimeInspectionError::Scheduling)
+}
+
 /// Bounds a delivery lease against its request deadline and safety margin.
 ///
 /// A lease must outlive the request timeout plus the configured margin. The
