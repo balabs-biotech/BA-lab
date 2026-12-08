@@ -36,6 +36,9 @@ pub enum SyncRuntimeStorageStage {
     BeginConflict,
     MarkConflict,
     CommitConflict,
+    BeginRejection,
+    MarkRejection,
+    CommitRejection,
     BeginAcknowledgementRecoveryRead,
     ReadAcknowledgementRecoveryPhase,
     CommitAcknowledgementRecoveryRead,
@@ -570,6 +573,7 @@ pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
     ResponseIntegrity(SyncServerResponseIntegrityError),
     Persistence(SyncRuntimeApplyError<StorageError>),
     ConflictPersistence(SyncRuntimeConflictError<StorageError>),
+    RejectionPersistence(SyncRuntimeRejectionError<StorageError>),
 }
 
 /// Executes one claimed delivery end to end.
@@ -675,9 +679,23 @@ where
                 retry_after_seconds: response.retry_after_seconds(),
             })
         }
-        SyncServerResponse::Rejected(response) => Ok(SyncRuntimeApplyResult::Rejected {
-            code: response.code(),
-        }),
+        SyncServerResponse::Rejected(response) => {
+            let code = response.code();
+            persist_sync_rejection(
+                unit_of_work,
+                queue,
+                SyncRuntimeRejectionRequest {
+                    scope,
+                    operation,
+                    code,
+                    lease,
+                    now: persistence_now,
+                    rejected_at: persistence_now,
+                },
+            )
+            .map_err(SyncRuntimeDispatchError::RejectionPersistence)?;
+            Ok(SyncRuntimeApplyResult::Rejected { code })
+        },
     }
 }
 
@@ -849,6 +867,91 @@ where
         .commit()
         .map_err(|source| SyncRuntimeConflictError::Storage {
             stage: SyncRuntimeStorageStage::CommitConflict,
+            source,
+        })?;
+
+    Ok(())
+}
+
+/// Failure while persisting a permanent server rejection.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeRejectionError<E> {
+    ScopeMismatch,
+    OperationMismatch,
+    LeaseExpired,
+    InvalidRejectionTimestamp,
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+}
+
+/// Inputs used to persist one permanent server rejection.
+pub struct SyncRuntimeRejectionRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation: &'a SyncOperation<String>,
+    pub code: SyncServerRejectionCode,
+    pub lease: &'a SyncDeliveryLease,
+    pub now: i64,
+    pub rejected_at: i64,
+}
+
+/// Persists a permanent rejection only for the exact operation and live lease.
+/// A successful result is returned only after the local transaction commits.
+pub fn persist_sync_rejection<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeRejectionRequest<'_>,
+) -> Result<(), SyncRuntimeRejectionError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    let SyncRuntimeRejectionRequest {
+        scope,
+        operation,
+        code,
+        lease,
+        now,
+        rejected_at,
+    } = request;
+
+    if operation.scope() != scope {
+        return Err(SyncRuntimeRejectionError::ScopeMismatch);
+    }
+    if lease.operation_id() != operation.id() {
+        return Err(SyncRuntimeRejectionError::OperationMismatch);
+    }
+    if !lease.is_live_at(now) {
+        return Err(SyncRuntimeRejectionError::LeaseExpired);
+    }
+    if rejected_at < 0 {
+        return Err(SyncRuntimeRejectionError::InvalidRejectionTimestamp);
+    }
+
+    let mut transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeRejectionError::Storage {
+            stage: SyncRuntimeStorageStage::BeginRejection,
+            source,
+        })?;
+    queue
+        .mark_rejected_claimed(
+            &mut transaction,
+            scope,
+            operation.id(),
+            code,
+            lease,
+            rejected_at,
+        )
+        .map_err(|source| SyncRuntimeRejectionError::Storage {
+            stage: SyncRuntimeStorageStage::MarkRejection,
+            source,
+        })?;
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeRejectionError::Storage {
+            stage: SyncRuntimeStorageStage::CommitRejection,
             source,
         })?;
 
