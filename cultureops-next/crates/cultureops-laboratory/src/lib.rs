@@ -420,6 +420,10 @@ pub use protocol::{
 };
 
 mod production;
+mod production_consumption;
+pub use production_consumption::{
+    ProductionConsumption, ProductionConsumptionError, ProductionConsumptionRegister,
+};
 mod production_input;
 mod production_loss;
 mod production_output;
