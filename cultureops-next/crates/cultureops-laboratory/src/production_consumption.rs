@@ -167,7 +167,8 @@ impl ProductionConsumptionRegister {
         let consumption = self
             .for_movement(movement_id)
             .ok_or(ProductionConsumptionError::MovementNotRegistered)?;
-        if consumption.operation_id != *operation_id || consumption.allocation_id != *allocation_id {
+        if consumption.operation_id != *operation_id || consumption.allocation_id != *allocation_id
+        {
             return Err(ProductionConsumptionError::AttributionMismatch);
         }
         Ok(())
