@@ -10,8 +10,8 @@ use cultureops_core::{
 
 use cultureops_core::{
     decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
-    SyncApplyOutcome, SyncDeliveryDecision, SyncOperation, SyncPayloadDigest, SyncQueueEntryError,
-    SyncRetryPolicy,
+    SyncApplyOutcome, SyncConflict, SyncDeliveryDecision, SyncOperation, SyncPayloadDigest,
+    SyncQueueEntryError, SyncRetryPolicy,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
@@ -367,6 +367,7 @@ pub enum SyncRuntimeReceiptValidationError {
     OperationMismatch,
     PayloadDigestMismatch,
     InvalidAcknowledgementTimestamp,
+    InvalidServerRevision,
 }
 
 /// Validates an untrusted server outcome before any local outbox mutation.
@@ -395,6 +396,9 @@ pub fn validate_sync_apply_outcome<Payload>(
     }
     if receipt.acknowledged_at() < 0 {
         return Err(SyncRuntimeReceiptValidationError::InvalidAcknowledgementTimestamp);
+    }
+    if receipt.server_revision() == 0 {
+        return Err(SyncRuntimeReceiptValidationError::InvalidServerRevision);
     }
 
     Ok(SyncRuntimeApplyResult::Accepted {
