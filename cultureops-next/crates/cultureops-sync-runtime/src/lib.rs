@@ -4,15 +4,16 @@
 //! transports are supplied by Android/Web adapters.
 
 use cultureops_core::{
-    ApplicationTransaction, SyncDeliveryLease, SyncDeliveryLeaseError, SyncDeliveryOwnerToken,
-    SyncOperationId,
+    ApplicationTransaction, SyncAcknowledgementRecoveryDecision,
+    SyncDeliveryLease, SyncDeliveryLeaseError, SyncDeliveryOwnerToken, SyncOperationId,
 };
 
 use cultureops_core::{
+    decide_ambiguous_sync_acknowledgement_recovery,
     decide_ambiguous_sync_claim_recovery, decide_next_sync_delivery, LocalStorageScope,
     LocalStorageUnitOfWork, OfflineSyncQueuePort, SyncApplyOutcome, SyncClaimRecoveryDecision,
-    SyncConflict, SyncDeliveryDecision, SyncOperation, SyncPayloadDigest, SyncQueueEntryError,
-    SyncRetryPolicy,
+    SyncConflict, SyncDeliveryDecision, SyncOperation, SyncOperationPhaseKind,
+    SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
@@ -33,6 +34,9 @@ pub enum SyncRuntimeStorageStage {
     BeginConflict,
     MarkConflict,
     CommitConflict,
+    BeginAcknowledgementRecoveryRead,
+    ReadAcknowledgementRecoveryPhase,
+    CommitAcknowledgementRecoveryRead,
 }
 
 /// Failure while reading and scheduling the next FIFO outbox operation.
@@ -168,6 +172,60 @@ where
         now,
     )
     .map_err(SyncRuntimeClaimRecoveryError::Scheduling)
+}
+
+/// Failure while inspecting durable state after an ambiguous acknowledgement commit.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeAcknowledgementRecoveryError<E> {
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+}
+
+/// Inputs for recovering a local acknowledgement whose commit result was ambiguous.
+pub struct SyncRuntimeAcknowledgementRecoveryRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation_id: &'a SyncOperationId,
+}
+
+/// Reloads the durable lifecycle phase in a fresh transaction after an
+/// acknowledgement commit returned an ambiguous result. Acknowledged rows are
+/// complete locally; pending rows may re-enter normal FIFO scheduling; missing
+/// or conflicted rows pause for reconciliation. No network request is made here.
+pub fn recover_ambiguous_acknowledgement<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeAcknowledgementRecoveryRequest<'_>,
+) -> Result<
+    SyncAcknowledgementRecoveryDecision,
+    SyncRuntimeAcknowledgementRecoveryError<U::Error>,
+>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    let SyncRuntimeAcknowledgementRecoveryRequest { scope, operation_id } = request;
+    let mut transaction = unit_of_work.begin_local(scope).map_err(|source| {
+        SyncRuntimeAcknowledgementRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::BeginAcknowledgementRecoveryRead,
+            source,
+        }
+    })?;
+    let phase = queue
+        .operation_phase(&mut transaction, scope, operation_id)
+        .map_err(|source| SyncRuntimeAcknowledgementRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::ReadAcknowledgementRecoveryPhase,
+            source,
+        })?;
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeAcknowledgementRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::CommitAcknowledgementRecoveryRead,
+            source,
+        })?;
+
+    Ok(decide_ambiguous_sync_acknowledgement_recovery(phase))
 }
 
 /// Result of evaluating and, when eligible, durably claiming the FIFO head.
