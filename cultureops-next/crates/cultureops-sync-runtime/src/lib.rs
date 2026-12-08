@@ -1344,6 +1344,23 @@ mod receipt_validation_tests {
     }
 
     #[test]
+    fn rejects_receipt_with_a_zero_server_revision() {
+        let operation = operation();
+        let outcome = SyncApplyOutcome::Applied(SyncApplyReceipt::new(
+            operation.scope().clone(),
+            operation.id().clone(),
+            digest(),
+            0,
+            123,
+        ));
+
+        assert_eq!(
+            validate_sync_apply_outcome(&operation, &digest(), &outcome),
+            Err(SyncRuntimeReceiptValidationError::InvalidServerRevision)
+        );
+    }
+
+    #[test]
     fn rejects_receipt_with_a_negative_acknowledgement_timestamp() {
         let operation = operation();
         let outcome = SyncApplyOutcome::Applied(receipt(
