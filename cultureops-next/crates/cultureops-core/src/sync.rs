@@ -2152,6 +2152,28 @@ mod tests {
     }
 
     #[test]
+    fn permanent_rejection_is_terminal_and_retains_its_reason() {
+        let mut lifecycle = SyncOperationLifecycle::pending();
+        lifecycle.record_attempt(100).unwrap();
+        lifecycle
+            .mark_rejected(SyncServerRejectionCode::InvalidEnvelope, 105)
+            .unwrap();
+        assert_eq!(
+            lifecycle.phase(),
+            SyncOperationPhase::Rejected {
+                code: SyncServerRejectionCode::InvalidEnvelope,
+                at: 105
+            }
+        );
+        assert!(!lifecycle.is_retryable());
+        assert_eq!(
+            lifecycle.record_attempt(120),
+            Err(SyncLifecycleError::AlreadyTerminal)
+        );
+    }
+
+
+    #[test]
     fn terminal_transition_requires_an_attempt_and_non_regressing_time() {
         let mut untouched = SyncOperationLifecycle::pending();
         assert_eq!(
