@@ -26,6 +26,9 @@ pub enum SyncRuntimeStorageStage {
     BeginAcknowledge,
     Acknowledge,
     CommitAcknowledge,
+    BeginConflict,
+    MarkConflict,
+    CommitConflict,
 }
 
 /// Failure while reading and scheduling the next FIFO outbox operation.
@@ -417,6 +420,85 @@ pub enum SyncRuntimeApplyError<E> {
 ///
 /// A server rejection returns without opening a write transaction. An accepted
 /// receipt is acknowledged only after the local transaction commits.
+/// Failure while persisting a validated server conflict.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeConflictError<E> {
+    ScopeMismatch,
+    OperationMismatch,
+    LeaseExpired,
+    InvalidConflictTimestamp,
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+}
+
+/// Inputs used to validate and persist one server conflict.
+pub struct SyncRuntimeConflictRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation: &'a SyncOperation<String>,
+    pub conflict: &'a SyncConflict,
+    pub lease: &'a SyncDeliveryLease,
+    pub now: i64,
+    pub conflicted_at: i64,
+}
+
+/// Persists a conflict only for the exact claimed operation and live lease.
+/// A successful result is returned only after the local transaction commits.
+pub fn persist_sync_conflict<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeConflictRequest<'_>,
+) -> Result<(), SyncRuntimeConflictError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    let SyncRuntimeConflictRequest {
+        scope,
+        operation,
+        conflict,
+        lease,
+        now,
+        conflicted_at,
+    } = request;
+
+    if operation.scope() != scope {
+        return Err(SyncRuntimeConflictError::ScopeMismatch);
+    }
+    if conflict.operation_id() != operation.id() || lease.operation_id() != operation.id() {
+        return Err(SyncRuntimeConflictError::OperationMismatch);
+    }
+    if !lease.is_live_at(now) {
+        return Err(SyncRuntimeConflictError::LeaseExpired);
+    }
+    if conflicted_at < 0 {
+        return Err(SyncRuntimeConflictError::InvalidConflictTimestamp);
+    }
+
+    let mut transaction =
+        unit_of_work
+            .begin_local(scope)
+            .map_err(|source| SyncRuntimeConflictError::Storage {
+                stage: SyncRuntimeStorageStage::BeginConflict,
+                source,
+            })?;
+    queue
+        .mark_conflict_claimed(&mut transaction, scope, conflict.clone(), lease, conflicted_at)
+        .map_err(|source| SyncRuntimeConflictError::Storage {
+            stage: SyncRuntimeStorageStage::MarkConflict,
+            source,
+        })?;
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeConflictError::Storage {
+            stage: SyncRuntimeStorageStage::CommitConflict,
+            source,
+        })?;
+
+    Ok(())
+}
+
 /// Inputs used to validate and persist one server result.
 pub struct SyncRuntimeApplyRequest<'a> {
     pub scope: &'a LocalStorageScope,
