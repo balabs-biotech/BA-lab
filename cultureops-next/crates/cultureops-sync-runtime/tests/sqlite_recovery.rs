@@ -1,5 +1,5 @@
 use cultureops_core::{
-    ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
+    ApplicationContext, ApplicationTransaction, LocalStorageScope,
     OfflineSyncQueuePort, OrganizationId, RequestId, SyncDeliveryOwnerToken, SyncOperation,
     SyncOperationId, SyncRetryPolicy, UserId,
 };
