@@ -498,8 +498,13 @@ impl<Payload> SyncConflictResolution<Payload> {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncOperationPhase {
     Pending,
-    Acknowledged { at: i64 },
-    Conflicted { kind: SyncConflictKind, at: i64 },
+    Acknowledged {
+        at: i64,
+    },
+    Conflicted {
+        kind: SyncConflictKind,
+        at: i64,
+    },
     Rejected {
         code: SyncServerRejectionCode,
         at: i64,
@@ -1620,7 +1625,7 @@ pub fn decide_ambiguous_sync_acknowledgement_recovery(
         }
         Some(SyncOperationPhaseKind::Conflicted { .. })
         | Some(SyncOperationPhaseKind::Rejected { .. })
-        | None => SyncAcknowledgementRecoveryDecision::Pause
+        | None => SyncAcknowledgementRecoveryDecision::Pause,
     }
 }
 
@@ -2187,7 +2192,6 @@ mod tests {
             Err(SyncLifecycleError::AlreadyTerminal)
         );
     }
-
 
     #[test]
     fn terminal_transition_requires_an_attempt_and_non_regressing_time() {
