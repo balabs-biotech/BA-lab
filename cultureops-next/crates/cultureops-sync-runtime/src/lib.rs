@@ -380,6 +380,8 @@ mod inspection_tests {
         entries: Vec<SyncQueueEntry<String>>,
         committed: Arc<Mutex<bool>>,
         read_after_commit: Arc<Mutex<bool>>,
+        claim_called: Arc<Mutex<bool>>,
+        claim_allowed: bool,
     }
 
     impl OfflineSyncQueuePort<FakeTransaction, String> for FakeQueue {
@@ -428,7 +430,8 @@ mod inspection_tests {
             _lease: &SyncDeliveryLease,
             _at: i64,
         ) -> Result<bool, Self::Error> {
-            unreachable!()
+            *self.claim_called.lock().unwrap() = true;
+            Ok(self.claim_allowed)
         }
         fn acknowledge_claimed(
             &self,
@@ -496,6 +499,8 @@ mod inspection_tests {
             entries: vec![SyncQueueEntry::new(operation, 0, None).unwrap()],
             committed,
             read_after_commit,
+            claim_called: Arc::new(Mutex::new(false)),
+            claim_allowed: true,
         }
     }
 
@@ -531,6 +536,69 @@ mod inspection_tests {
             *committed.lock().unwrap(),
             "the read transaction is committed before dispatch is returned"
         );
+    }
+
+    #[test]
+    fn claim_is_returned_only_after_the_queue_accepts_the_durable_claim() {
+        let committed = Arc::new(Mutex::new(false));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(Arc::clone(&committed), read_after_commit);
+        let claim_called = Arc::clone(&queue.claim_called);
+        let result = claim_next_delivery(
+            &unit,
+            &queue,
+            &scope(),
+            16,
+            100,
+            &SyncRetryPolicy::new(5, 60).unwrap(),
+            None,
+            &SyncRuntimePolicy::new(120, 60, 10).unwrap(),
+            SyncDeliveryOwnerToken::parse("runtime-owner").unwrap(),
+            90,
+        )
+        .unwrap();
+
+        assert!(*claim_called.lock().unwrap());
+        assert!(*committed.lock().unwrap());
+        match result {
+            SyncRuntimeClaimOutcome::Claimed { operation, lease } => {
+                assert_eq!(operation.id().as_str(), "fifo-head");
+                assert_eq!(lease.operation_id().as_str(), "fifo-head");
+                assert_eq!(lease.expires_at(), 190);
+            }
+            other => panic!("expected a committed claim, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn claim_unavailable_never_returns_an_operation_for_transport() {
+        let committed = Arc::new(Mutex::new(false));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(Arc::clone(&committed), read_after_commit);
+        queue.claim_allowed = false;
+        let result = claim_next_delivery(
+            &unit,
+            &queue,
+            &scope(),
+            16,
+            100,
+            &SyncRetryPolicy::new(5, 60).unwrap(),
+            None,
+            &SyncRuntimePolicy::new(120, 60, 10).unwrap(),
+            SyncDeliveryOwnerToken::parse("runtime-owner").unwrap(),
+            90,
+        )
+        .unwrap();
+
+        assert_eq!(result, SyncRuntimeClaimOutcome::ClaimUnavailable);
     }
 
     #[test]
