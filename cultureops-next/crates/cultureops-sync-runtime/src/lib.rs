@@ -10,7 +10,8 @@ use cultureops_core::{
 
 use cultureops_core::{
     decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
-    SyncDeliveryDecision, SyncOperation, SyncQueueEntryError, SyncRetryPolicy,
+    SyncApplyOutcome, SyncDeliveryDecision, SyncOperation, SyncPayloadDigest, SyncQueueEntryError,
+    SyncRetryPolicy,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
@@ -341,6 +342,59 @@ pub enum SyncRuntimePolicyError {
     InvalidLeaseDuration,
     LeaseExceedsMaximum,
     InsufficientLeaseWindow,
+}
+
+/// A validated server outcome. Payload mismatch is a rejection, never an acknowledgement.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncRuntimeApplyResult {
+    Accepted {
+        acknowledged_at: i64,
+        server_revision: u64,
+    },
+    PayloadMismatch,
+}
+
+/// Rejects any receipt that is not bound to the exact local operation and digest.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncRuntimeReceiptValidationError {
+    ScopeMismatch,
+    OperationMismatch,
+    PayloadDigestMismatch,
+    InvalidAcknowledgementTimestamp,
+}
+
+/// Validates an untrusted server outcome before any local outbox mutation.
+///
+/// Both Applied and AlreadyApplied require the same strict receipt checks.
+/// The caller must persist acknowledgement under the original live lease and
+/// commit that transaction before reporting delivery completion.
+pub fn validate_sync_apply_outcome<Payload>(
+    operation: &SyncOperation<Payload>,
+    expected_digest: &SyncPayloadDigest,
+    outcome: &SyncApplyOutcome,
+) -> Result<SyncRuntimeApplyResult, SyncRuntimeReceiptValidationError> {
+    let receipt = match outcome {
+        SyncApplyOutcome::Applied(receipt) | SyncApplyOutcome::AlreadyApplied(receipt) => receipt,
+        SyncApplyOutcome::PayloadMismatch => return Ok(SyncRuntimeApplyResult::PayloadMismatch),
+    };
+
+    if receipt.scope() != operation.scope() {
+        return Err(SyncRuntimeReceiptValidationError::ScopeMismatch);
+    }
+    if receipt.operation_id() != operation.id() {
+        return Err(SyncRuntimeReceiptValidationError::OperationMismatch);
+    }
+    if receipt.payload_digest() != expected_digest {
+        return Err(SyncRuntimeReceiptValidationError::PayloadDigestMismatch);
+    }
+    if receipt.acknowledged_at() < 0 {
+        return Err(SyncRuntimeReceiptValidationError::InvalidAcknowledgementTimestamp);
+    }
+
+    Ok(SyncRuntimeApplyResult::Accepted {
+        acknowledged_at: receipt.acknowledged_at(),
+        server_revision: receipt.server_revision(),
+    })
 }
 
 #[cfg(test)]
