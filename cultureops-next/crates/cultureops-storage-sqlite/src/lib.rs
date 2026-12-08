@@ -838,15 +838,13 @@ impl SqliteLocalStore {
             let code = match code {
                 "unsupported_protocol_version" => {
                     SyncServerRejectionCode::UnsupportedProtocolVersion
-                },
-                "unsupported_payload_schema" => {
-                    SyncServerRejectionCode::UnsupportedPayloadSchema
-                },
+                }
+                "unsupported_payload_schema" => SyncServerRejectionCode::UnsupportedPayloadSchema,
                 "invalid_envelope" => SyncServerRejectionCode::InvalidEnvelope,
                 "payload_digest_mismatch" => SyncServerRejectionCode::PayloadDigestMismatch,
                 "operation_id_payload_mismatch" => {
                     SyncServerRejectionCode::OperationIdPayloadMismatch
-                },
+                }
                 _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
             };
             SyncOperationPhaseKind::Rejected { code }
