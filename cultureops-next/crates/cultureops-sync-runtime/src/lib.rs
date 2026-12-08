@@ -340,7 +340,7 @@ mod inspection_tests {
     use std::sync::{Arc, Mutex};
 
     struct FakeTransaction {
-        committed: Arc<Mutex<bool>>,
+        committed: Arc<Mutex<usize>>,
         fail_commit: bool,
     }
 
@@ -351,7 +351,7 @@ mod inspection_tests {
             if self.fail_commit {
                 return Err("commit failed");
             }
-            *self.committed.lock().unwrap() = true;
+            *self.committed.lock().unwrap() += 1;
             Ok(())
         }
     }
@@ -410,7 +410,7 @@ mod inspection_tests {
             _scope: &LocalStorageScope,
             limit: usize,
         ) -> Result<Vec<SyncQueueEntry<String>>, Self::Error> {
-            *self.read_after_commit.lock().unwrap() = *self.committed.lock().unwrap();
+            *self.read_after_commit.lock().unwrap() = *self.committed.lock().unwrap() > 0;
             Ok(self.entries.iter().take(limit).cloned().collect())
         }
 
@@ -506,7 +506,7 @@ mod inspection_tests {
 
     #[test]
     fn inspection_commits_the_snapshot_transaction_before_returning_dispatch() {
-        let committed = Arc::new(Mutex::new(false));
+        let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
         let unit = FakeUnitOfWork {
             committed: Arc::clone(&committed),
@@ -546,7 +546,7 @@ mod inspection_tests {
             committed: Arc::clone(&committed),
             fail_commit: false,
         };
-        let mut queue = queue(Arc::clone(&committed), read_after_commit);
+        let queue = queue(Arc::clone(&committed), read_after_commit);
         let claim_called = Arc::clone(&queue.claim_called);
         let result = claim_next_delivery(
             &unit,
@@ -563,7 +563,7 @@ mod inspection_tests {
         .unwrap();
 
         assert!(*claim_called.lock().unwrap());
-        assert!(*committed.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 2, "snapshot and claim transactions both commit");
         match result {
             SyncRuntimeClaimOutcome::Claimed { operation, lease } => {
                 assert_eq!(operation.id().as_str(), "fifo-head");
@@ -609,7 +609,7 @@ mod inspection_tests {
             committed,
             fail_commit: true,
         };
-        let queue = queue(Arc::new(Mutex::new(false)), read_after_commit);
+        let queue = queue(Arc::new(Mutex::new(0)), read_after_commit);
         let result = inspect_next_delivery(
             &unit,
             &queue,
