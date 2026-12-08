@@ -4,16 +4,15 @@
 //! transports are supplied by Android/Web adapters.
 
 use cultureops_core::{
-    ApplicationTransaction, SyncAcknowledgementRecoveryDecision,
-    SyncDeliveryLease, SyncDeliveryLeaseError, SyncDeliveryOwnerToken, SyncOperationId,
+    ApplicationTransaction, SyncAcknowledgementRecoveryDecision, SyncDeliveryLease,
+    SyncDeliveryLeaseError, SyncDeliveryOwnerToken, SyncOperationId,
 };
 
 use cultureops_core::{
-    decide_ambiguous_sync_acknowledgement_recovery,
-    decide_ambiguous_sync_claim_recovery, decide_next_sync_delivery, LocalStorageScope,
-    LocalStorageUnitOfWork, OfflineSyncQueuePort, SyncApplyOutcome, SyncClaimRecoveryDecision,
-    SyncConflict, SyncDeliveryDecision, SyncOperation, SyncOperationPhaseKind,
-    SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
+    decide_ambiguous_sync_acknowledgement_recovery, decide_ambiguous_sync_claim_recovery,
+    decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
+    SyncApplyOutcome, SyncClaimRecoveryDecision, SyncConflict, SyncDeliveryDecision, SyncOperation,
+    SyncOperationPhaseKind, SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
@@ -197,15 +196,15 @@ pub fn recover_ambiguous_acknowledgement<U, Q>(
     unit_of_work: &U,
     queue: &Q,
     request: SyncRuntimeAcknowledgementRecoveryRequest<'_>,
-) -> Result<
-    SyncAcknowledgementRecoveryDecision,
-    SyncRuntimeAcknowledgementRecoveryError<U::Error>,
->
+ ) -> Result<SyncAcknowledgementRecoveryDecision, SyncRuntimeAcknowledgementRecoveryError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
 {
-    let SyncRuntimeAcknowledgementRecoveryRequest { scope, operation_id } = request;
+    let SyncRuntimeAcknowledgementRecoveryRequest {
+        scope,
+        operation_id,
+    } = request;
     let mut transaction = unit_of_work.begin_local(scope).map_err(|source| {
         SyncRuntimeAcknowledgementRecoveryError::Storage {
             stage: SyncRuntimeStorageStage::BeginAcknowledgementRecoveryRead,
