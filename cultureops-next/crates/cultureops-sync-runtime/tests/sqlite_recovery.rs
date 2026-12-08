@@ -203,9 +203,14 @@ fn sqlite_reopen_recognizes_acknowledgement_after_ambiguous_commit_without_redel
 
     // Simulate the local acknowledgement commit succeeding while its result is lost.
     let mut transaction = store.begin_local(&scope).unwrap();
-    store
-        .acknowledge_claimed(&mut transaction, &scope, &lease, 110)
-        .unwrap();
+    <SqliteLocalStore as OfflineSyncQueuePort<_, String>>::acknowledge_claimed(
+        &store,
+        &mut transaction,
+        &scope,
+        &lease,
+        110,
+    )
+    .unwrap();
     transaction.commit().unwrap();
     drop(store);
 
