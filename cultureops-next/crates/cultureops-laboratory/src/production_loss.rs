@@ -136,6 +136,13 @@ impl ProductionLossRegister {
             if !ids.insert(loss.id.clone()) {
                 return Err(ProductionLossError::DuplicateLossId);
             }
+            if losses.iter().any(|other| {
+                other.movement_id == loss.movement_id
+                    && (other.allocation_id != loss.allocation_id
+                        || other.operation_id != loss.operation_id)
+            }) {
+                return Err(ProductionLossError::AllocationOperationMismatch);
+            }
 
             let movement = stock
                 .movements()
@@ -653,6 +660,45 @@ mod tests {
         assert_eq!(yield_record.loss_quantity(), 1.0);
         assert_eq!(yield_record.unit_code(), "kg");
         assert!((yield_record.percentage() - (2.0 / 3.0 * 100.0)).abs() < 1e-10);
+    }
+
+    #[test]
+    fn one_physical_movement_cannot_be_assigned_to_multiple_allocations() {
+        let f = fixture("kg", "kg");
+        let losses = vec![
+            ProductionLoss::new(
+                "LOSS-1",
+                f.operation_id.clone(),
+                f.allocation_id.clone(),
+                f.movement_id.clone(),
+                1.5,
+                135,
+                "First loss attribution",
+            )
+            .unwrap(),
+            ProductionLoss::new(
+                "LOSS-2",
+                f.operation_id.clone(),
+                StockAllocationId::parse("ALLOC-OTHER").unwrap(),
+                f.movement_id.clone(),
+                1.5,
+                135,
+                "Conflicting loss attribution",
+            )
+            .unwrap(),
+        ];
+
+        assert_eq!(
+            ProductionLossRegister::new(
+                losses,
+                &f.outputs,
+                &f.inputs,
+                &f.allocations,
+                &f.reservations,
+                &f.stock,
+            ),
+            Err(ProductionLossError::AllocationOperationMismatch)
+        );
     }
 
     #[test]
