@@ -272,7 +272,6 @@ fn sqlite_dispatch_keeps_unauthorized_operation_pending() {
     let _ = std::fs::remove_file(path);
 }
 
-
 #[test]
 fn sqlite_dispatch_keeps_retryable_operation_pending() {
     let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
