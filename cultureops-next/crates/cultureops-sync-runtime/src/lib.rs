@@ -23,6 +23,9 @@ pub enum SyncRuntimeStorageStage {
     BeginClaim,
     ClaimDelivery,
     CommitClaim,
+    BeginAcknowledge,
+    Acknowledge,
+    CommitAcknowledge,
 }
 
 /// Failure while reading and scheduling the next FIFO outbox operation.
@@ -397,6 +400,82 @@ pub fn validate_sync_apply_outcome<Payload>(
     })
 }
 
+/// Failure while persisting a validated server acknowledgement.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeApplyError<E> {
+    ScopeMismatch,
+    LeaseOperationMismatch,
+    LeaseExpired,
+    InvalidReceipt(SyncRuntimeReceiptValidationError),
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+}
+
+/// Persists an accepted receipt under the exact live lease that authorized delivery.
+///
+/// A server rejection returns without opening a write transaction. An accepted
+/// receipt is acknowledged only after the local transaction commits.
+pub fn persist_sync_apply_outcome<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    scope: &LocalStorageScope,
+    operation: &SyncOperation<String>,
+    expected_digest: &SyncPayloadDigest,
+    outcome: &SyncApplyOutcome,
+    lease: &SyncDeliveryLease,
+    now: i64,
+) -> Result<SyncRuntimeApplyResult, SyncRuntimeApplyError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    if operation.scope() != scope {
+        return Err(SyncRuntimeApplyError::ScopeMismatch);
+    }
+    if lease.operation_id() != operation.id() {
+        return Err(SyncRuntimeApplyError::LeaseOperationMismatch);
+    }
+    if !lease.is_live_at(now) {
+        return Err(SyncRuntimeApplyError::LeaseExpired);
+    }
+
+    let validated = validate_sync_apply_outcome(operation, expected_digest, outcome)
+        .map_err(SyncRuntimeApplyError::InvalidReceipt)?;
+    let SyncRuntimeApplyResult::Accepted {
+        acknowledged_at,
+        server_revision,
+    } = validated
+    else {
+        return Ok(SyncRuntimeApplyResult::PayloadMismatch);
+    };
+
+    let mut transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeApplyError::Storage {
+            stage: SyncRuntimeStorageStage::BeginAcknowledge,
+            source,
+        })?;
+    queue
+        .acknowledge_claimed(&mut transaction, scope, lease, acknowledged_at)
+        .map_err(|source| SyncRuntimeApplyError::Storage {
+            stage: SyncRuntimeStorageStage::Acknowledge,
+            source,
+        })?;
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeApplyError::Storage {
+            stage: SyncRuntimeStorageStage::CommitAcknowledge,
+            source,
+        })?;
+
+    Ok(SyncRuntimeApplyResult::Accepted {
+        acknowledged_at,
+        server_revision,
+    })
+}
+
 #[cfg(test)]
 mod inspection_tests {
     use super::*;
@@ -405,6 +484,7 @@ mod inspection_tests {
         OfflineSyncQueuePort, OrganizationId, RequestId, SyncAcknowledgement, SyncConflict,
         SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryDecision,
         SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncQueueEntry,
+        SyncApplyOutcome, SyncApplyReceipt, SyncDeliveryOwnerToken, SyncPayloadDigest,
         SyncRetryPolicy, UserId,
     };
     use std::sync::{Arc, Mutex};
@@ -451,6 +531,7 @@ mod inspection_tests {
         committed: Arc<Mutex<usize>>,
         read_after_commit: Arc<Mutex<bool>>,
         claim_called: Arc<Mutex<bool>>,
+        acknowledge_called: Arc<Mutex<bool>>,
         claim_allowed: bool,
     }
 
@@ -510,7 +591,8 @@ mod inspection_tests {
             _lease: &SyncDeliveryLease,
             _at: i64,
         ) -> Result<(), Self::Error> {
-            unreachable!()
+            *self.acknowledge_called.lock().unwrap() = true;
+            Ok(())
         }
         fn mark_conflict_claimed(
             &self,
@@ -570,8 +652,176 @@ mod inspection_tests {
             committed,
             read_after_commit,
             claim_called: Arc::new(Mutex::new(false)),
+            acknowledge_called: Arc::new(Mutex::new(false)),
             claim_allowed: true,
         }
+    }
+
+    #[test]
+    fn persists_only_a_valid_receipt_and_reports_success_after_commit() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let digest = SyncPayloadDigest::sha256(b"canonical-payload");
+        let receipt = SyncApplyReceipt::new(
+            scope(),
+            SyncOperationId::parse("fifo-head").unwrap(),
+            digest.clone(),
+            4,
+            123,
+        );
+        let outcome = SyncApplyOutcome::Applied(receipt);
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("ack-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+
+        let result = persist_sync_apply_outcome(
+            &unit, &queue, &scope(), &operation, &digest, &outcome, &lease, 110,
+        );
+
+        assert_eq!(
+            result,
+            Ok(SyncRuntimeApplyResult::Accepted {
+                acknowledged_at: 123,
+                server_revision: 4,
+            })
+        );
+        assert!(*queue.acknowledge_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn does_not_acknowledge_a_server_payload_mismatch() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let digest = SyncPayloadDigest::sha256(b"canonical-payload");
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("ack-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+
+        assert_eq!(
+            persist_sync_apply_outcome(
+                &unit,
+                &queue,
+                &scope(),
+                &operation,
+                &digest,
+                &SyncApplyOutcome::PayloadMismatch,
+                &lease,
+                110,
+            ),
+            Ok(SyncRuntimeApplyResult::PayloadMismatch)
+        );
+        assert!(!*queue.acknowledge_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 0);
+    }
+
+    #[test]
+    fn rejects_a_late_receipt_after_the_delivery_lease_expires() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let digest = SyncPayloadDigest::sha256(b"canonical-payload");
+        let receipt = SyncApplyReceipt::new(
+            scope(),
+            SyncOperationId::parse("fifo-head").unwrap(),
+            digest.clone(),
+            4,
+            123,
+        );
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("ack-owner").unwrap(),
+            100,
+            10,
+        )
+        .unwrap();
+
+        assert_eq!(
+            persist_sync_apply_outcome(
+                &unit,
+                &queue,
+                &scope(),
+                &operation,
+                &digest,
+                &SyncApplyOutcome::Applied(receipt),
+                &lease,
+                110,
+            ),
+            Err(SyncRuntimeApplyError::LeaseExpired)
+        );
+        assert!(!*queue.acknowledge_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 0);
+    }
+
+    #[test]
+    fn does_not_report_success_when_acknowledgement_commit_fails() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: true,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let digest = SyncPayloadDigest::sha256(b"canonical-payload");
+        let receipt = SyncApplyReceipt::new(
+            scope(),
+            SyncOperationId::parse("fifo-head").unwrap(),
+            digest.clone(),
+            4,
+            123,
+        );
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("ack-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+
+        assert_eq!(
+            persist_sync_apply_outcome(
+                &unit,
+                &queue,
+                &scope(),
+                &operation,
+                &digest,
+                &SyncApplyOutcome::Applied(receipt),
+                &lease,
+                110,
+            ),
+            Err(SyncRuntimeApplyError::Storage {
+                stage: SyncRuntimeStorageStage::CommitAcknowledge,
+                source: "commit failed",
+            })
+        );
+        assert!(*queue.acknowledge_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 0);
     }
 
     #[test]
