@@ -51,6 +51,9 @@ pub enum ProductionConsumptionError {
     ReservationNotActiveAtConsumption,
     ReservationLotMismatch,
     ConsumptionExceedsAllocation,
+    MovementNotRegistered,
+    AttributionMismatch,
+    UnclassifiedConsumption,
 }
 
 /// Canonical production ownership of physical stock-consumption movements.
@@ -150,6 +153,66 @@ impl ProductionConsumptionRegister {
             .iter()
             .filter(|consumption| &consumption.operation_id == operation_id)
             .collect()
+    }
+
+    /// Verifies that a downstream genealogy record uses the canonical owner
+    /// of its physical movement.
+    pub fn validate_attribution(
+        &self,
+        movement_id: &StockMovementId,
+        operation_id: &ProductionOperationId,
+        allocation_id: &StockAllocationId,
+    ) -> Result<(), ProductionConsumptionError> {
+        let consumption = self
+            .for_movement(movement_id)
+            .ok_or(ProductionConsumptionError::MovementNotRegistered)?;
+        if consumption.operation_id != *operation_id
+            || consumption.allocation_id != *allocation_id
+        {
+            return Err(ProductionConsumptionError::AttributionMismatch);
+        }
+        Ok(())
+    }
+
+    /// Checks that every output/loss attribution points back to this register
+    /// and that no registered production consumption remains unclassified.
+    pub fn validate_genealogy(
+        &self,
+        inputs: &crate::ProductionInputRegister,
+        outputs: &crate::ProductionOutputRegister,
+        losses: &crate::ProductionLossRegister,
+    ) -> Result<(), ProductionConsumptionError> {
+        for link in inputs.links() {
+            let output = outputs
+                .outputs()
+                .iter()
+                .find(|output| output.id() == link.output_id())
+                .ok_or(ProductionConsumptionError::AttributionMismatch)?;
+            self.validate_attribution(link.movement_id(), output.operation_id(), link.allocation_id())?;
+        }
+
+        for loss in losses.losses() {
+            self.validate_attribution(
+                loss.movement_id(),
+                loss.operation_id(),
+                loss.allocation_id(),
+            )?;
+        }
+
+        for consumption in &self.consumptions {
+            let has_input = inputs
+                .links()
+                .iter()
+                .any(|link| link.movement_id() == &consumption.movement_id);
+            let has_loss = losses
+                .losses()
+                .iter()
+                .any(|loss| loss.movement_id() == &consumption.movement_id);
+            if !has_input && !has_loss {
+                return Err(ProductionConsumptionError::UnclassifiedConsumption);
+            }
+        }
+        Ok(())
     }
 }
 
