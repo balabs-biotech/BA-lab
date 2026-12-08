@@ -129,12 +129,13 @@ where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
 {
-    let mut read_transaction = unit_of_work
-        .begin_local(scope)
-        .map_err(|source| SyncRuntimeClaimError::Storage {
-            stage: SyncRuntimeStorageStage::BeginRead,
-            source,
-        })?;
+    let mut read_transaction =
+        unit_of_work
+            .begin_local(scope)
+            .map_err(|source| SyncRuntimeClaimError::Storage {
+                stage: SyncRuntimeStorageStage::BeginRead,
+                source,
+            })?;
     let entries = queue
         .pending_entries(&mut read_transaction, scope, read_limit)
         .map_err(|source| SyncRuntimeClaimError::Storage {
@@ -172,20 +173,16 @@ where
         .ok_or(SyncRuntimeClaimError::DispatchEntryMissing)?;
 
     let lease = policy
-        .create_delivery_lease(
-            operation_id,
-            owner_token,
-            now,
-            lease_duration_seconds,
-        )
+        .create_delivery_lease(operation_id, owner_token, now, lease_duration_seconds)
         .map_err(SyncRuntimeClaimError::Lease)?;
 
-    let mut claim_transaction = unit_of_work
-        .begin_local(scope)
-        .map_err(|source| SyncRuntimeClaimError::Storage {
-            stage: SyncRuntimeStorageStage::BeginClaim,
-            source,
-        })?;
+    let mut claim_transaction =
+        unit_of_work
+            .begin_local(scope)
+            .map_err(|source| SyncRuntimeClaimError::Storage {
+                stage: SyncRuntimeStorageStage::BeginClaim,
+                source,
+            })?;
     let claimed = queue
         .claim_delivery(&mut claim_transaction, scope, &lease, now)
         .map_err(|source| SyncRuntimeClaimError::Storage {
@@ -563,7 +560,11 @@ mod inspection_tests {
         .unwrap();
 
         assert!(*claim_called.lock().unwrap());
-        assert_eq!(*committed.lock().unwrap(), 2, "snapshot and claim transactions both commit");
+        assert_eq!(
+            *committed.lock().unwrap(),
+            2,
+            "snapshot and claim transactions both commit"
+        );
         match result {
             SyncRuntimeClaimOutcome::Claimed { operation, lease } => {
                 assert_eq!(operation.id().as_str(), "fifo-head");
