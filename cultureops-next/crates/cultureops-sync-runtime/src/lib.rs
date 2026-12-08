@@ -428,10 +428,13 @@ mod inspection_tests {
             None,
         );
 
-        assert!(matches!(result, Err(SyncRuntimeInspectionError::Storage {
+        assert!(matches!(
+            result,
+            Err(SyncRuntimeInspectionError::Storage {
                 stage: SyncRuntimeStorageStage::CommitRead,
                 source: "commit failed",
-            })));
+            })
+        ));
     }
 }
 
