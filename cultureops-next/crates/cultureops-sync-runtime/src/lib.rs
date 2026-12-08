@@ -451,12 +451,13 @@ where
         return Ok(SyncRuntimeApplyResult::PayloadMismatch);
     };
 
-    let mut transaction = unit_of_work
-        .begin_local(scope)
-        .map_err(|source| SyncRuntimeApplyError::Storage {
-            stage: SyncRuntimeStorageStage::BeginAcknowledge,
-            source,
-        })?;
+    let mut transaction =
+        unit_of_work
+            .begin_local(scope)
+            .map_err(|source| SyncRuntimeApplyError::Storage {
+                stage: SyncRuntimeStorageStage::BeginAcknowledge,
+                source,
+            })?;
     queue
         .acknowledge_claimed(&mut transaction, scope, lease, acknowledged_at)
         .map_err(|source| SyncRuntimeApplyError::Storage {
@@ -481,11 +482,10 @@ mod inspection_tests {
     use super::*;
     use cultureops_core::{
         ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
-        OfflineSyncQueuePort, OrganizationId, RequestId, SyncAcknowledgement, SyncConflict,
-        SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryDecision,
-        SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncQueueEntry,
-        SyncApplyOutcome, SyncApplyReceipt, SyncDeliveryOwnerToken, SyncPayloadDigest,
-        SyncRetryPolicy, UserId,
+        OfflineSyncQueuePort, OrganizationId, RequestId, SyncAcknowledgement, SyncApplyOutcome,
+        SyncApplyReceipt, SyncConflict, SyncConflictResolution, SyncConflictResolutionOutcome,
+        SyncDeliveryDecision, SyncDeliveryLease, SyncDeliveryOwnerToken, SyncEnqueueOutcome,
+        SyncOperation, SyncOperationId, SyncPayloadDigest, SyncQueueEntry, SyncRetryPolicy, UserId,
     };
     use std::sync::{Arc, Mutex};
 
@@ -685,7 +685,14 @@ mod inspection_tests {
         .unwrap();
 
         let result = persist_sync_apply_outcome(
-            &unit, &queue, &scope(), &operation, &digest, &outcome, &lease, 110,
+            &unit,
+            &queue,
+            &scope(),
+            &operation,
+            &digest,
+            &outcome,
+            &lease,
+            110,
         );
 
         assert_eq!(
