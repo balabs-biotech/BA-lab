@@ -11,8 +11,7 @@ use cultureops_core::{
     OfflineSyncQueuePort, SampleId, SyncAcknowledgement, SyncConflict, SyncConflictKind,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease, SyncEnqueueOutcome,
     SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata,
-    SyncServerRejectionCode,
-    SyncQueueEntry,
+    SyncQueueEntry, SyncServerRejectionCode,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -837,28 +836,34 @@ impl SqliteLocalStore {
         };
         let phase = if let Some(code) = rejection_code.as_deref() {
             let code = match code {
-                "unsupported_protocol_version" => SyncServerRejectionCode::UnsupportedProtocolVersion,
-                "unsupported_payload_schema" => SyncServerRejectionCode::UnsupportedPayloadSchema,
+                "unsupported_protocol_version" => {
+                    SyncServerRejectionCode::UnsupportedProtocolVersion
+                },
+                "unsupported_payload_schema" => {
+                    SyncServerRejectionCode::UnsupportedPayloadSchema
+                },
                 "invalid_envelope" => SyncServerRejectionCode::InvalidEnvelope,
                 "payload_digest_mismatch" => SyncServerRejectionCode::PayloadDigestMismatch,
-                "operation_id_payload_mismatch" => SyncServerRejectionCode::OperationIdPayloadMismatch,
+                "operation_id_payload_mismatch" => {
+                    SyncServerRejectionCode::OperationIdPayloadMismatch
+                },
                 _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
             };
             SyncOperationPhaseKind::Rejected { code }
         } else {
             match state.as_str() {
-            "pending" if conflict_kind.is_none() => SyncOperationPhaseKind::Pending,
-            "acknowledged" if conflict_kind.is_none() => SyncOperationPhaseKind::Acknowledged,
-            "conflicted" => {
-                let kind = match conflict_kind.as_deref() {
-                    Some("concurrent_modification") => SyncConflictKind::ConcurrentModification,
-                    Some("deleted_remotely") => SyncConflictKind::DeletedRemotely,
-                    Some("permission_revoked") => SyncConflictKind::PermissionRevoked,
-                    _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
-                };
-                SyncOperationPhaseKind::Conflicted { kind }
-            }
-            _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
+                "pending" if conflict_kind.is_none() => SyncOperationPhaseKind::Pending,
+                "acknowledged" if conflict_kind.is_none() => SyncOperationPhaseKind::Acknowledged,
+                "conflicted" => {
+                    let kind = match conflict_kind.as_deref() {
+                        Some("concurrent_modification") => SyncConflictKind::ConcurrentModification,
+                        Some("deleted_remotely") => SyncConflictKind::DeletedRemotely,
+                        Some("permission_revoked") => SyncConflictKind::PermissionRevoked,
+                        _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
+                    };
+                    SyncOperationPhaseKind::Conflicted { kind }
+                }
+                _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
             }
         };
         Ok(Some(phase))
@@ -1078,7 +1083,11 @@ impl SqliteLocalStore {
         transaction.connection.execute(
             "UPDATE sync_outbox SET claim_token = NULL, claim_expires_at = NULL
              WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
-            params![transaction.user_id, transaction.organization_id, operation_id.as_str()],
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                operation_id.as_str()
+            ],
         )?;
         Ok(())
     }
