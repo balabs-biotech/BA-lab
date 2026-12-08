@@ -2471,7 +2471,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_new_database_applies_current_schema_version_eight() {
+    fn opening_a_new_database_applies_current_schema_version_nine() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
@@ -2480,7 +2480,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -3183,7 +3183,7 @@ mod tests {
         assert!(matches!(
             SqliteLocalStore::open(&path),
             Err(SqliteStorageError::SchemaVersionMetadataMismatch {
-                user_version: 8,
+                user_version: 9,
                 metadata_version: Some(6),
             })
         ));
@@ -3192,7 +3192,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v1_to_v8_migration_applies_every_intermediate_step_and_preserves_records() {
+    fn sqlite_v1_to_v9_migration_applies_every_intermediate_step_and_preserves_records() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -3264,14 +3264,14 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(user_version, 8);
-        assert_eq!(metadata_version, "8");
+        assert_eq!(user_version, 9);
+        assert_eq!(metadata_version, "9");
         drop(connection);
         let _ = std::fs::remove_file(path);
     }
 
     #[test]
-    fn sqlite_v6_to_v8_migration_updates_both_schema_version_markers_and_preserves_rows() {
+    fn sqlite_v6_to_v9_migration_updates_both_schema_version_markers_and_preserves_rows() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -4917,7 +4917,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v7_to_v8_migration_adds_claim_columns_and_preserves_outbox_rows() {
+    fn sqlite_v7_to_v9_migration_adds_claim_columns_and_preserves_outbox_rows() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("v7-lease-user", "v7-lease-org");
