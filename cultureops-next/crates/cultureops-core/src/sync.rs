@@ -1731,6 +1731,19 @@ pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
         limit: usize,
     ) -> Result<Vec<SyncQueueEntry<Payload>>, Self::Error>;
 
+    /// Reads the durable lifecycle phase for an operation, including terminal rows.
+    ///
+    /// Adapters that cannot inspect terminal rows safely return None. Recovery
+    /// treats that result conservatively and pauses instead of assuming success.
+    fn operation_phase(
+        &self,
+        _transaction: &mut T,
+        _scope: &LocalStorageScope,
+        _operation_id: &SyncOperationId,
+    ) -> Result<Option<SyncOperationPhaseKind>, Self::Error> {
+        Ok(None)
+    }
+
     /// Durably records one delivery attempt for an unclaimed pending operation.
     ///
     /// Attempt timestamps are Unix seconds and must never move backwards for
