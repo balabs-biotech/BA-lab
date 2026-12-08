@@ -111,6 +111,7 @@ pub enum ProductionLossError {
     AllocationNotActiveAtConsumption,
     ReservationNotActiveAtConsumption,
     ReservationLotMismatch,
+    ConsumptionExceedsAllocation,
 }
 
 /// Validated loss records reconciled against output attribution and source movements.
@@ -216,6 +217,12 @@ impl ProductionLossRegister {
         for loss in &losses {
             reconciled_movements.insert(loss.movement_id.clone());
         }
+
+        let mut consumed_by_allocation: HashMap<
+            StockAllocationId,
+            (f64, HashSet<StockMovementId>),
+        > = HashMap::new();
+
         for movement_id in reconciled_movements {
             let movement = stock
                 .movements()
@@ -233,6 +240,43 @@ impl ProductionLossRegister {
             }
             if (accounted_quantity - consumed_quantity).abs() > tolerance {
                 return Err(ProductionLossError::UnreconciledConsumption);
+            }
+
+            let input_allocation = inputs
+                .links()
+                .iter()
+                .find(|link| link.movement_id() == &movement_id)
+                .map(|link| link.allocation_id());
+            let loss_allocation = losses
+                .iter()
+                .find(|loss| loss.movement_id() == &movement_id)
+                .map(|loss| &loss.allocation_id);
+            let allocation_id = match (input_allocation, loss_allocation) {
+                (Some(input_id), Some(loss_id)) if input_id != loss_id => {
+                    return Err(ProductionLossError::AllocationOperationMismatch);
+                }
+                (Some(input_id), _) => input_id,
+                (_, Some(loss_id)) => loss_id,
+                (None, None) => continue,
+            };
+
+            let allocation = allocations
+                .events()
+                .iter()
+                .find(|event| {
+                    event.allocation_id() == allocation_id
+                        && event.kind() == crate::StockAllocationEventKind::Allocated
+                })
+                .ok_or(ProductionLossError::AllocationNotFound)?;
+            let entry = consumed_by_allocation
+                .entry(allocation_id.clone())
+                .or_insert_with(|| (0.0, HashSet::new()));
+            if entry.1.insert(movement_id) {
+                entry.0 += consumed_quantity;
+            }
+            let allocation_tolerance = 1e-9 * allocation.quantity().abs().max(1.0);
+            if entry.0 > allocation.quantity() + allocation_tolerance {
+                return Err(ProductionLossError::ConsumptionExceedsAllocation);
             }
         }
 
