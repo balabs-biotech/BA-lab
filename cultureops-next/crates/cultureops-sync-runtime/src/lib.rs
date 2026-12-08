@@ -1739,7 +1739,6 @@ mod receipt_validation_tests {
     }
 }
 
-
 #[cfg(test)]
 mod transport_port_tests {
     use super::*;
