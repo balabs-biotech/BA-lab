@@ -751,7 +751,7 @@ mod tests {
                     "MOVE-IN-2",
                     "LOT-IN",
                     StockMovementKind::Consumed,
-                    -3.0,
+                    -2.5,
                     131,
                     None,
                 )
