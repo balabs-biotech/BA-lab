@@ -527,7 +527,6 @@ fn sqlite_dispatch_persists_conflict_without_acknowledging() {
     let _ = std::fs::remove_file(path);
 }
 
-
 #[test]
 fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
     let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
@@ -642,7 +641,11 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
     let mut transaction = store.begin_local(&scope).unwrap();
     let pending = store.pending_entries(&mut transaction, &scope, 16).unwrap();
     transaction.commit().unwrap();
-    assert_eq!(pending.len(), 1, "a rejection must never be persisted as an acknowledgement");
+    assert_eq!(
+        pending.len(),
+        1,
+        "a rejection must never be persisted as an acknowledgement"
+    );
 
     drop(store);
     let _ = std::fs::remove_file(path);
