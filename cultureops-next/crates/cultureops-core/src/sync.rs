@@ -500,6 +500,10 @@ pub enum SyncOperationPhase {
     Pending,
     Acknowledged { at: i64 },
     Conflicted { kind: SyncConflictKind, at: i64 },
+    Rejected {
+        code: SyncServerRejectionCode,
+        at: i64,
+    },
 }
 
 /// Durable phase classification used by storage adapters when reading an outbox row.
@@ -510,6 +514,7 @@ pub enum SyncOperationPhaseKind {
     Pending,
     Acknowledged,
     Conflicted { kind: SyncConflictKind },
+    Rejected { code: SyncServerRejectionCode },
 }
 
 /// Invalid state transitions for a queued synchronization operation.
@@ -571,6 +576,17 @@ impl SyncOperationLifecycle {
     ) -> Result<(), SyncLifecycleError> {
         self.ensure_terminal_transition_time(at)?;
         self.phase = SyncOperationPhase::Conflicted { kind, at };
+        Ok(())
+    }
+
+    /// Permanently rejects an operation. Unchanged payloads must not be retried.
+    pub fn mark_rejected(
+        &mut self,
+        code: SyncServerRejectionCode,
+        at: i64,
+    ) -> Result<(), SyncLifecycleError> {
+        self.ensure_terminal_transition_time(at)?;
+        self.phase = SyncOperationPhase::Rejected { code, at };
         Ok(())
     }
 
@@ -1602,9 +1618,9 @@ pub fn decide_ambiguous_sync_acknowledgement_recovery(
         Some(SyncOperationPhaseKind::Pending) => {
             SyncAcknowledgementRecoveryDecision::ReevaluateQueue
         }
-        Some(SyncOperationPhaseKind::Conflicted { .. }) | None => {
-            SyncAcknowledgementRecoveryDecision::Pause
-        }
+        Some(SyncOperationPhaseKind::Conflicted { .. })
+        | Some(SyncOperationPhaseKind::Rejected { .. })
+        | None => SyncAcknowledgementRecoveryDecision::Pause
     }
 }
 
