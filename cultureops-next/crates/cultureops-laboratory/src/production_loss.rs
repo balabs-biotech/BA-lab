@@ -692,13 +692,25 @@ mod tests {
             "Substrate discarded during preparation",
         )
         .unwrap();
-        let register = ProductionLossRegister::new(
+        let consumptions = ProductionConsumptionRegister::new(
+            vec![ProductionConsumption::new(
+                f.operation_id.clone(),
+                f.allocation_id.clone(),
+                f.movement_id.clone(),
+            )],
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+        )
+        .unwrap();
+        let register = ProductionLossRegister::new_with_consumptions(
             vec![loss],
             &f.outputs,
             &f.inputs,
             &f.allocations,
             &f.reservations,
             &f.stock,
+            &consumptions,
         )
         .unwrap();
         let yield_record = ProductionYield::calculate(
