@@ -1812,6 +1812,18 @@ pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
         conflicted_at: i64,
     ) -> Result<(), Self::Error>;
 
+    /// Permanently rejects an operation only while this exact lease is live.
+    /// Rejected operations are terminal and must leave automatic retry.
+    fn mark_rejected_claimed(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        code: SyncServerRejectionCode,
+        lease: &SyncDeliveryLease,
+        rejected_at: i64,
+    ) -> Result<(), Self::Error>;
+
     fn acknowledge(
         &self,
         transaction: &mut T,
