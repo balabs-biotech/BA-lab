@@ -1675,3 +1675,166 @@ mod receipt_validation_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod transport_port_tests {
+    use super::*;
+    use cultureops_core::{
+        ApplicationContext, OrganizationId, RequestId, SyncApplyOutcome, SyncApplyReceipt,
+        SyncCapabilityDocument, SyncDigestCapability, SyncOperationId, SyncPayloadDigest,
+        SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion,
+        SyncTransportEnvelope, SyncUserId, UserId,
+    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    struct FakeTransport {
+        calls: AtomicUsize,
+        outcome: SyncApplyOutcome,
+    }
+
+    impl SyncTransportPort for FakeTransport {
+        type Error = &'static str;
+
+        fn send(
+            &self,
+            _envelope: &SyncTransportEnvelope,
+        ) -> Result<SyncApplyOutcome, Self::Error> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(self.outcome.clone())
+        }
+    }
+
+    fn fixture() -> (
+        LocalStorageScope,
+        SyncOperation<String>,
+        SyncPayloadDigest,
+        SyncTransportEnvelope,
+        SyncDeliveryLease,
+        SyncCapabilityDocument,
+    ) {
+        let context = ApplicationContext::new(
+            UserId::parse("transport-user").unwrap(),
+            OrganizationId::parse("transport-org").unwrap(),
+            RequestId::parse("transport-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let bytes = b"measurement:temperature=22.5";
+        let digest = SyncPayloadDigest::sha256(bytes);
+        let metadata = SyncPayloadMetadata::from_canonical_bytes(
+            "measurement",
+            1,
+            "sha256",
+            "measurement-utf8-v1",
+            bytes,
+        )
+        .unwrap();
+        let operation = SyncOperation::new_versioned(
+            SyncOperationId::parse("transport-op-1").unwrap(),
+            scope.clone(),
+            String::from_utf8(bytes.to_vec()).unwrap(),
+            metadata,
+        );
+        let apply_request =
+            cultureops_core::SyncApplyRequest::new(context, operation.clone(), digest).unwrap();
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            apply_request,
+            SyncProtocolVersion::CURRENT,
+            1,
+            None,
+        )
+        .unwrap();
+        let lease = SyncDeliveryLease::from_duration(
+            operation.id().clone(),
+            SyncDeliveryOwnerToken::parse("transport-owner").unwrap(),
+            100,
+            90,
+        )
+        .unwrap();
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+        (scope, operation, digest, envelope, lease, capabilities)
+    }
+
+    #[test]
+    fn refuses_unadvertised_envelope_without_calling_transport() {
+        let (scope, operation, digest, envelope, lease, _) = fixture();
+        let transport = FakeTransport {
+            calls: AtomicUsize::new(0),
+            outcome: SyncApplyOutcome::PayloadMismatch,
+        };
+        let unsupported = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![2]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+
+        let result = send_validated_envelope(
+            &transport,
+            &scope,
+            &operation,
+            &digest,
+            &envelope,
+            &lease,
+            110,
+            &unsupported,
+        );
+
+        assert!(matches!(
+            result,
+            Err(SyncRuntimeTransportError::EnvelopeValidation(
+                cultureops_core::SyncTransportEnvelopeValidationError::Capability(
+                    cultureops_core::SyncTransportEnvelopeCapabilityError::UnsupportedPayloadSchema
+                )
+            ))
+        ));
+        assert_eq!(transport.calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn sends_only_after_envelope_capability_and_lease_validation() {
+        let (scope, operation, digest, envelope, lease, capabilities) = fixture();
+        let receipt = SyncApplyReceipt::new(
+            scope.clone(),
+            operation.id().clone(),
+            digest,
+            7,
+            110,
+        );
+        let transport = FakeTransport {
+            calls: AtomicUsize::new(0),
+            outcome: SyncApplyOutcome::Applied(receipt),
+        };
+
+        let result = send_validated_envelope(
+            &transport,
+            &scope,
+            &operation,
+            &digest,
+            &envelope,
+            &lease,
+            110,
+            &capabilities,
+        );
+
+        assert!(matches!(result, Ok(SyncApplyOutcome::Applied(_))));
+        assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
+    }
+}
