@@ -7,3 +7,6 @@ rust-version.workspace = true
 
 [dependencies]
 cultureops-core = { path = "../cultureops-core" }
+
+[dev-dependencies]
+cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
