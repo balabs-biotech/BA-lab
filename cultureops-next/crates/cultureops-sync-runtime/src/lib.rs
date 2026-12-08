@@ -357,7 +357,7 @@ mod inspection_tests {
     }
 
     struct FakeUnitOfWork {
-        committed: Arc<Mutex<bool>>,
+        committed: Arc<Mutex<usize>>,
         fail_commit: bool,
     }
 
@@ -488,7 +488,7 @@ mod inspection_tests {
         LocalStorageScope::from_context(&context)
     }
 
-    fn queue(committed: Arc<Mutex<bool>>, read_after_commit: Arc<Mutex<bool>>) -> FakeQueue {
+    fn queue(committed: Arc<Mutex<usize>>, read_after_commit: Arc<Mutex<bool>>) -> FakeQueue {
         let scope = scope();
         let operation = SyncOperation::new(
             SyncOperationId::parse("fifo-head").unwrap(),
@@ -540,7 +540,7 @@ mod inspection_tests {
 
     #[test]
     fn claim_is_returned_only_after_the_queue_accepts_the_durable_claim() {
-        let committed = Arc::new(Mutex::new(false));
+        let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
         let unit = FakeUnitOfWork {
             committed: Arc::clone(&committed),
