@@ -767,7 +767,7 @@ mod tests {
                 reservation_id.clone(),
                 MaterialLotId::parse("LOT-IN").unwrap(),
                 StockReservationEventKind::Reserved,
-                5.0,
+                6.0,
                 115,
             )
             .unwrap()],
