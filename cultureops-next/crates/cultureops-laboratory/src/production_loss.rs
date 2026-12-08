@@ -112,6 +112,7 @@ pub enum ProductionLossError {
     ReservationNotActiveAtConsumption,
     ReservationLotMismatch,
     ConsumptionExceedsAllocation,
+    ConsumptionRegistration(crate::ProductionConsumptionError),
 }
 
 /// Validated loss records reconciled against output attribution and source movements.
@@ -121,6 +122,22 @@ pub struct ProductionLossRegister {
 }
 
 impl ProductionLossRegister {
+    pub fn new_with_consumptions(
+        losses: Vec<ProductionLoss>,
+        outputs: &ProductionOutputRegister,
+        inputs: &ProductionInputRegister,
+        allocations: &StockAllocationRegister,
+        reservations: &StockReservationRegister,
+        stock: &StockLedger,
+        consumptions: &crate::ProductionConsumptionRegister,
+    ) -> Result<Self, ProductionLossError> {
+        let register = Self::new(losses, outputs, inputs, allocations, reservations, stock)?;
+        consumptions
+            .validate_genealogy(inputs, outputs, &register)
+            .map_err(ProductionLossError::ConsumptionRegistration)?;
+        Ok(register)
+    }
+
     pub fn new(
         losses: Vec<ProductionLoss>,
         outputs: &ProductionOutputRegister,
@@ -620,6 +637,46 @@ mod tests {
             allocations,
             reservations,
         }
+    }
+
+    #[test]
+    fn canonical_consumption_register_rejects_unclassified_production_movement() {
+        let f = fixture("kg", "kg");
+        let inputs = ProductionInputRegister::new(
+            Vec::new(),
+            &f.outputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+            &f.lots,
+        )
+        .unwrap();
+        let consumptions = ProductionConsumptionRegister::new(
+            vec![ProductionConsumption::new(
+                f.operation_id.clone(),
+                f.allocation_id.clone(),
+                f.movement_id.clone(),
+            )],
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+        )
+        .unwrap();
+
+        assert_eq!(
+            ProductionLossRegister::new_with_consumptions(
+                Vec::new(),
+                &f.outputs,
+                &inputs,
+                &f.allocations,
+                &f.reservations,
+                &f.stock,
+                &consumptions,
+            ),
+            Err(ProductionLossError::ConsumptionRegistration(
+                ProductionConsumptionError::UnclassifiedConsumption
+            ))
+        );
     }
 
     #[test]
