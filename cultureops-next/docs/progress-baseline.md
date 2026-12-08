@@ -225,19 +225,21 @@ Le global affiché est donc **48,7 %** au dernier recalcul. La contribution Appl
 
 ### Suivi interne du jalon 4 — worker de synchronisation (non comptabilisé)
 
-Le jalon 4 reste officiellement ouvert tant que le worker complet n'est pas exécuté et validé. Pour rendre son avancement visible sans modifier le dénominateur officiel, son implémentation est suivie en cinq sous-étapes de même taille :
+Le jalon 4 reste officiellement ouvert tant que le worker complet n'est pas exécuté et validé dans les runtimes cibles. Pour suivre le chantier sans modifier le dénominateur officiel, l'implémentation est suivie en cinq sous-étapes de même poids, avec fractionnement explicite des étapes partielles :
 
-| Sous-étape du worker | État |
-|---|---:|
-| 1. Crate runtime et politique de durée des leases | **1/1 — terminé** |
-| 2. Lecture transactionnelle de l'outbox et orchestration FIFO | **1/1 — validé** |
-| 3. Claim SQLite commité avant tout appel réseau | **1/1 — validé** |
-| 4. Transport et validation des réponses/reçus | 0/1 |
-| 5. Reprise après crash et tests d'intégration du worker | 0/1 |
-| **Sous-avancement interne** | **3/5 — 60 %** |
+| Sous-étape du worker | État | Avancement |
+|---|---|---:|
+| 1. Crate runtime et politique de durée des leases | Validé | 1,00/1 |
+| 2. Lecture transactionnelle de l'outbox et orchestration FIFO | Validé | 1,00/1 |
+| 3. Claim exclusif commité avant tout appel réseau | Validé | 1,00/1 |
+| 4. Transport, validation des reçus et persistance des outcomes | Partiel : validation/persistance présentes ; transport réel absent | 0,50/1 |
+| 5. Reprise après crash et intégration | Partiel : relecture durable après commit ambigu et tests runtime ; intégration SQLite/runtime encore absente | 0,25/1 |
+| **Sous-avancement interne** | **3,75/5** | **75,0 %** |
 
-Les sous-étapes 1 à 3 sont implémentées dans `crates/cultureops-sync-runtime` : (1) politique de durée et construction du lease à partir d'un token fourni par la plateforme ; (2) lecture d'un instantané FIFO dans une transaction de lecture séparée et commitée avant décision ; (3) claim de l'opération sélectionnée dans une seconde transaction, commitée avant que le runtime ne puisse recevoir le résultat `Claimed`. Le token propriétaire n'est pas généré par le crate : il doit venir d'un fournisseur cryptographiquement sûr de la plateforme.
+Les trois premières sous-étapes sont implémentées dans `crates/cultureops-sync-runtime` : politique de durée et création du lease à partir d'un token fourni par la plateforme ; lecture FIFO dans une transaction séparée et commitée avant décision ; claim dans une seconde transaction commitée avant de retourner `Claimed`. Les tests SQLite de stockage couvrent déjà l'exclusivité, les leases durables, la récupération après réouverture et le rejet d'un ancien propriétaire. Le token propriétaire doit toujours venir d'un fournisseur cryptographiquement sûr de la plateforme.
 
-Preuves : commit initial du lease `b60bd0709fb26cc10da7a6fd5ea1a99657dc5a96`, puis lecture/claim et tests sur `c220656e9b7758206f6ab6a00e9d27c12e6ab954`, correction Clippy sur `360d050ca414b219a746f7493f02e071b3bfc656`. Sur ce dernier commit, les workflows `CultureOps Rust Core` et `CI` ont réussi : formatage, frontières de dépendances, tests métier/workspace et Clippy avec avertissements interdits.
+La sous-étape 4 reste partielle : `validate_sync_apply_outcome`, `persist_sync_apply_outcome` et `persist_sync_conflict` vérifient et enregistrent les réponses sous lease. Aucun transport concret ni boucle de dispatch n'est encore câblé dans le worker ; le jalon ne peut donc pas être considéré comme complet.
 
-Ce 60 % interne ne vaut pas encore un jalon architectural terminé : transport, validation des reçus et reprise après crash restent à faire. La synchronisation reste donc à **3/6 = 50,0 %**, et le global reste à **48,72 %** jusqu'à validation complète du worker.
+La sous-étape 5 a maintenant une première implémentation runtime : `recover_ambiguous_claim` recharge les entrées dans une nouvelle transaction, la committe, puis délègue la décision conservatrice au noyau. Deux tests couvrent le lease encore actif (`WaitUntil`) et l'absence de tentative durable (`ReevaluateQueue`). Le workflow **CultureOps Rust Core** a validé formatage, frontières, tests et Clippy sur le commit `0e135e04b1f1588dfaefde71e041ff3fee662f82`. Il manque encore les tests d'intégration du chemin runtime avec le véritable adaptateur SQLite et les scénarios de crash/ambiguité complets.
+
+Le 75,0 % interne n'est pas un jalon officiel terminé : transport réel, intégration runtime/SQLite et validation complète de reprise restent à faire. La synchronisation hors ligne reste à **3/6 = 50,0 %**, et le global pondéré reste à **48,72 %** jusqu'à validation complète du worker et des autres jalons.
