@@ -613,29 +613,32 @@ where
     )
     .map_err(SyncRuntimeDispatchError::Transport)?;
 
+    let persist_success = |apply_outcome: SyncApplyOutcome| {
+        persist_sync_apply_outcome(
+            unit_of_work,
+            queue,
+            SyncRuntimeApplyRequest {
+                scope,
+                operation,
+                expected_digest,
+                outcome: &apply_outcome,
+                lease,
+                now: persistence_now,
+            },
+        )
+        .map_err(SyncRuntimeDispatchError::Persistence)
+    };
+
     match outcome {
-        SyncServerResponse::Applied(receipt) | SyncServerResponse::AlreadyApplied(receipt) => {
-            let apply_outcome = if matches!(outcome, SyncServerResponse::Applied(_)) {
-                SyncApplyOutcome::Applied(receipt)
-            } else {
-                SyncApplyOutcome::AlreadyApplied(receipt)
-            };
-            persist_sync_apply_outcome(
-                unit_of_work,
-                queue,
-                SyncRuntimeApplyRequest {
-                    scope,
-                    operation,
-                    expected_digest,
-                    outcome: &apply_outcome,
-                    lease,
-                    now: persistence_now,
-                },
-            )
-            .map_err(SyncRuntimeDispatchError::Persistence)
+        SyncServerResponse::Applied(receipt) => {
+            persist_success(SyncApplyOutcome::Applied(receipt))
+        }
+        SyncServerResponse::AlreadyApplied(receipt) => {
+            persist_success(SyncApplyOutcome::AlreadyApplied(receipt))
         }
         SyncServerResponse::Conflict(conflict) => {
-            let validated = SyncServerResponse::Conflict(conflict.clone())
+            let response = SyncServerResponse::Conflict(conflict);
+            let validated = response
                 .validate_conflict_for(operation.id())
                 .map_err(SyncRuntimeDispatchError::ResponseIntegrity)?;
             let kind = match validated.code() {
@@ -1889,7 +1892,7 @@ mod receipt_validation_tests {
 mod transport_port_tests {
     use super::*;
     use cultureops_core::{
-        ApplicationContext, OrganizationId, RequestId, SyncApplyOutcome, SyncApplyReceipt, SyncServerResponse,
+        ApplicationContext, OrganizationId, RequestId, SyncApplyReceipt, SyncServerResponse,
         SyncCapabilityDocument, SyncDigestCapability, SyncOperationId, SyncPayloadDigest,
         SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion,
         SyncTransportEnvelope, UserId,
