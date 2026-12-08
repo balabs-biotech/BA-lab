@@ -9,8 +9,10 @@ use cultureops_core::{
 };
 
 use cultureops_core::{
-    decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
-    SyncApplyOutcome, SyncConflict, SyncDeliveryDecision, SyncOperation, SyncPayloadDigest,
+    decide_ambiguous_sync_claim_recovery, decide_next_sync_delivery, LocalStorageScope,
+    LocalStorageUnitOfWork, OfflineSyncQueuePort,
+    SyncApplyOutcome, SyncClaimRecoveryDecision, SyncConflict, SyncDeliveryDecision,
+    SyncOperation, SyncPayloadDigest,
     SyncQueueEntryError, SyncRetryPolicy,
 };
 
@@ -20,6 +22,9 @@ pub enum SyncRuntimeStorageStage {
     BeginRead,
     ReadPendingEntries,
     CommitRead,
+    BeginRecoveryRead,
+    ReadRecoveryEntries,
+    CommitRecoveryRead,
     BeginClaim,
     ClaimDelivery,
     CommitClaim,
@@ -91,6 +96,79 @@ where
         server_minimum_delay_seconds,
     )
     .map_err(SyncRuntimeInspectionError::Scheduling)
+}
+
+/// Failure while reloading durable queue state after an ambiguous claim commit.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeClaimRecoveryError<E> {
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+    Scheduling(SyncQueueEntryError),
+}
+
+/// Inputs for conservative recovery after a claim transaction has an ambiguous commit result.
+pub struct SyncRuntimeClaimRecoveryRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation_id: &'a SyncOperationId,
+    pub previous_attempt_count: u32,
+    pub read_limit: usize,
+    pub now: i64,
+}
+
+/// Reloads the exact scope in a fresh transaction before interpreting an ambiguous claim.
+///
+/// This function never authorizes transport. ReevaluateQueue means the caller
+/// must run the normal FIFO scheduler and claim path again; WaitUntil and
+/// Pause must not dispatch the operation.
+pub fn recover_ambiguous_claim<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeClaimRecoveryRequest<'_>,
+) -> Result<SyncClaimRecoveryDecision, SyncRuntimeClaimRecoveryError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    let SyncRuntimeClaimRecoveryRequest {
+        scope,
+        operation_id,
+        previous_attempt_count,
+        read_limit,
+        now,
+    } = request;
+
+    let mut transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeClaimRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::BeginRecoveryRead,
+            source,
+        })?;
+    let entries = queue
+        .pending_entries(&mut transaction, scope, read_limit)
+        .map_err(|source| SyncRuntimeClaimRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::ReadRecoveryEntries,
+            source,
+        })?;
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeClaimRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::CommitRecoveryRead,
+            source,
+        })?;
+
+    let refreshed_entry = entries
+        .iter()
+        .find(|entry| entry.operation().id() == operation_id);
+    decide_ambiguous_sync_claim_recovery(
+        scope,
+        operation_id,
+        previous_attempt_count,
+        refreshed_entry,
+        now,
+    )
+    .map_err(SyncRuntimeClaimRecoveryError::Scheduling)
 }
 
 /// Result of evaluating and, when eligible, durably claiming the FIFO head.
