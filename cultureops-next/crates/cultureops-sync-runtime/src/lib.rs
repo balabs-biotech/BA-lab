@@ -10,10 +10,9 @@ use cultureops_core::{
 
 use cultureops_core::{
     decide_ambiguous_sync_claim_recovery, decide_next_sync_delivery, LocalStorageScope,
-    LocalStorageUnitOfWork, OfflineSyncQueuePort,
-    SyncApplyOutcome, SyncClaimRecoveryDecision, SyncConflict, SyncDeliveryDecision,
-    SyncOperation, SyncPayloadDigest,
-    SyncQueueEntryError, SyncRetryPolicy,
+    LocalStorageUnitOfWork, OfflineSyncQueuePort, SyncApplyOutcome, SyncClaimRecoveryDecision,
+    SyncConflict, SyncDeliveryDecision, SyncOperation, SyncPayloadDigest, SyncQueueEntryError,
+    SyncRetryPolicy,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
@@ -139,12 +138,12 @@ where
         now,
     } = request;
 
-    let mut transaction = unit_of_work
-        .begin_local(scope)
-        .map_err(|source| SyncRuntimeClaimRecoveryError::Storage {
+    let mut transaction = unit_of_work.begin_local(scope).map_err(|source| {
+        SyncRuntimeClaimRecoveryError::Storage {
             stage: SyncRuntimeStorageStage::BeginRecoveryRead,
             source,
-        })?;
+        }
+    })?;
     let entries = queue
         .pending_entries(&mut transaction, scope, read_limit)
         .map_err(|source| SyncRuntimeClaimRecoveryError::Storage {
@@ -1283,8 +1282,6 @@ mod inspection_tests {
             })
         ));
     }
-}
-
 
     #[test]
     fn ambiguous_claim_recovery_waits_for_the_durable_lease_from_a_fresh_snapshot() {
@@ -1346,6 +1343,8 @@ mod inspection_tests {
         );
         assert_eq!(*committed.lock().unwrap(), 1);
     }
+
+}
 
 #[cfg(test)]
 mod tests {
