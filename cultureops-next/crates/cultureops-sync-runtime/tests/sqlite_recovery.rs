@@ -5,7 +5,8 @@ use cultureops_core::{
 };
 use cultureops_storage_sqlite::SqliteLocalStore;
 use cultureops_sync_runtime::{
-    claim_next_delivery, recover_ambiguous_claim, SyncRuntimeClaimOutcome,
+    claim_next_delivery, recover_ambiguous_acknowledgement, recover_ambiguous_claim,
+    SyncRuntimeAcknowledgementRecoveryRequest, SyncRuntimeClaimOutcome,
     SyncRuntimeClaimRecoveryRequest, SyncRuntimeClaimRequest, SyncRuntimePolicy,
 };
 use std::path::PathBuf;
@@ -166,6 +167,71 @@ fn sqlite_reopen_recovers_a_committed_lease_and_reclaims_only_after_expiry() {
         }
         other => panic!("expected replacement claim after expiry, got {other:?}"),
     }
+
+    drop(reopened);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn sqlite_reopen_recognizes_acknowledgement_after_ambiguous_commit_without_redelivery() {
+    let path = database_path();
+    let scope = scope();
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let operation_id = seed_pending_operation(&store, &scope);
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+
+    let claimed = claim_next_delivery(
+        &store,
+        &store,
+        claim_request(
+            &scope,
+            100,
+            "worker-acknowledging",
+            &retry_policy,
+            &runtime_policy,
+        ),
+    )
+    .unwrap();
+    let lease = match claimed {
+        SyncRuntimeClaimOutcome::Claimed { operation, lease } => {
+            assert_eq!(operation.id(), &operation_id);
+            lease
+        }
+        other => panic!("expected claim before acknowledgement, got {other:?}"),
+    };
+
+    // Simulate the local acknowledgement commit succeeding while its result is lost.
+    let mut transaction = store.begin_local(&scope).unwrap();
+    store
+        .acknowledge_claimed(&mut transaction, &scope, &lease, 110)
+        .unwrap();
+    transaction.commit().unwrap();
+    drop(store);
+
+    let reopened = SqliteLocalStore::open(&path).unwrap();
+    let recovery = recover_ambiguous_acknowledgement(
+        &reopened,
+        &reopened,
+        SyncRuntimeAcknowledgementRecoveryRequest {
+            scope: &scope,
+            operation_id: &operation_id,
+        },
+    )
+    .unwrap();
+
+    assert_eq!(
+        recovery,
+        cultureops_core::SyncAcknowledgementRecoveryDecision::CompleteLocally
+    );
+
+    // A terminal operation must no longer appear in the pending FIFO.
+    let mut transaction = reopened.begin_local(&scope).unwrap();
+    let pending = reopened
+        .pending_entries(&mut transaction, &scope, 16)
+        .unwrap();
+    transaction.commit().unwrap();
+    assert!(pending.is_empty());
 
     drop(reopened);
     let _ = std::fs::remove_file(path);
