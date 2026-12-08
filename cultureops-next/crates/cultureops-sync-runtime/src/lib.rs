@@ -493,10 +493,7 @@ pub enum SyncRuntimePolicyError {
 pub trait SyncTransportPort {
     type Error;
 
-    fn send(
-        &self,
-        envelope: &SyncTransportEnvelope,
-    ) -> Result<SyncApplyOutcome, Self::Error>;
+    fn send(&self, envelope: &SyncTransportEnvelope) -> Result<SyncApplyOutcome, Self::Error>;
 }
 
 /// Errors that prevent a claimed operation from reaching the transport.
