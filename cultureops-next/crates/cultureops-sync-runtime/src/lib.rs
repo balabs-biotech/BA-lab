@@ -129,6 +129,130 @@ pub enum SyncRuntimePolicyError {
 }
 
 #[cfg(test)]
+mod inspection_tests {
+    use super::*;
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
+        OfflineSyncQueuePort, SyncAcknowledgement, SyncConflict, SyncConflictResolution,
+        SyncConflictResolutionOutcome, SyncDeliveryDecision, SyncDeliveryLease, SyncEnqueueOutcome,
+        SyncOperation, SyncOperationId, SyncQueueEntry, SyncRetryPolicy, UserId, OrganizationId,
+        RequestId,
+    };
+    use std::sync::{Arc, Mutex};
+
+    struct FakeTransaction {
+        committed: Arc<Mutex<bool>>,
+        fail_commit: bool,
+    }
+
+    impl ApplicationTransaction for FakeTransaction {
+        type Error = &'static str;
+
+        fn commit(self) -> Result<(), Self::Error> {
+            if self.fail_commit {
+                return Err("commit failed");
+            }
+            *self.committed.lock().unwrap() = true;
+            Ok(())
+        }
+    }
+
+    struct FakeUnitOfWork {
+        committed: Arc<Mutex<bool>>,
+        fail_commit: bool,
+    }
+
+    impl LocalStorageUnitOfWork for FakeUnitOfWork {
+        type Error = &'static str;
+        type Transaction = FakeTransaction;
+
+        fn begin_local(&self, _scope: &LocalStorageScope) -> Result<Self::Transaction, Self::Error> {
+            Ok(FakeTransaction {
+                committed: Arc::clone(&self.committed),
+                fail_commit: self.fail_commit,
+            })
+        }
+    }
+
+    struct FakeQueue {
+        entries: Vec<SyncQueueEntry<String>>,
+        committed: Arc<Mutex<bool>>,
+        read_after_commit: Arc<Mutex<bool>>,
+    }
+
+    impl OfflineSyncQueuePort<FakeTransaction, String> for FakeQueue {
+        type Error = &'static str;
+
+        fn enqueue(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _operation: SyncOperation<String>) -> Result<SyncEnqueueOutcome, Self::Error> { unreachable!() }
+        fn pending(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _limit: usize) -> Result<Vec<SyncOperation<String>>, Self::Error> { unreachable!() }
+
+        fn pending_entries(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, limit: usize) -> Result<Vec<SyncQueueEntry<String>>, Self::Error> {
+            *self.read_after_commit.lock().unwrap() = *self.committed.lock().unwrap();
+            Ok(self.entries.iter().take(limit).cloned().collect())
+        }
+
+        fn record_attempt(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _id: &SyncOperationId, _at: i64) -> Result<u32, Self::Error> { unreachable!() }
+        fn claim_delivery(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _lease: &SyncDeliveryLease, _at: i64) -> Result<bool, Self::Error> { unreachable!() }
+        fn acknowledge_claimed(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _lease: &SyncDeliveryLease, _at: i64) -> Result<(), Self::Error> { unreachable!() }
+        fn mark_conflict_claimed(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _conflict: SyncConflict, _lease: &SyncDeliveryLease, _at: i64) -> Result<(), Self::Error> { unreachable!() }
+        fn acknowledge(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _ack: SyncAcknowledgement) -> Result<(), Self::Error> { unreachable!() }
+        fn mark_conflict(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _conflict: SyncConflict) -> Result<(), Self::Error> { unreachable!() }
+        fn resolve_conflict(&self, _tx: &mut FakeTransaction, _scope: &LocalStorageScope, _resolution: SyncConflictResolution<String>, _at: i64) -> Result<SyncConflictResolutionOutcome, Self::Error> { unreachable!() }
+    }
+
+    fn scope() -> LocalStorageScope {
+        let context = ApplicationContext::new(
+            UserId::parse("runtime-user").unwrap(),
+            OrganizationId::parse("runtime-org").unwrap(),
+            RequestId::parse("runtime-request").unwrap(),
+        );
+        LocalStorageScope::from_context(&context)
+    }
+
+    fn queue(committed: Arc<Mutex<bool>>, read_after_commit: Arc<Mutex<bool>>) -> FakeQueue {
+        let scope = scope();
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            scope,
+            "payload".to_owned(),
+        );
+        FakeQueue {
+            entries: vec![SyncQueueEntry::new(operation, 0, None).unwrap()],
+            committed,
+            read_after_commit,
+        }
+    }
+
+    #[test]
+    fn inspection_commits_the_snapshot_transaction_before_returning_dispatch() {
+        let committed = Arc::new(Mutex::new(false));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork { committed: Arc::clone(&committed), fail_commit: false };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let result = inspect_next_delivery(
+            &unit, &queue, &scope(), 16, 100, &SyncRetryPolicy::new(5, 60).unwrap(), None,
+        ).unwrap();
+
+        assert_eq!(result, SyncDeliveryDecision::Dispatch(SyncOperationId::parse("fifo-head").unwrap()));
+        assert!(!*read_after_commit.lock().unwrap(), "the read occurs inside the transaction");
+        assert!(*committed.lock().unwrap(), "the read transaction is committed before dispatch is returned");
+    }
+
+    #[test]
+    fn inspection_never_returns_dispatch_when_snapshot_commit_fails() {
+        let committed = Arc::new(Mutex::new(false));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork { committed, fail_commit: true };
+        let queue = queue(Arc::new(Mutex::new(false)), read_after_commit);
+        let result = inspect_next_delivery(
+            &unit, &queue, &scope(), 16, 100, &SyncRetryPolicy::new(5, 60).unwrap(), None,
+        );
+
+        assert!(matches!(result, Err(SyncRuntimeInspectionError::Commit("commit failed"))));
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
