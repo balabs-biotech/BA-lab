@@ -221,3 +221,23 @@ Le global affiché est donc **48,7 %** au dernier recalcul. La contribution Appl
 - Recalculer le global après chaque changement de statut, avec les mêmes poids et le même dénominateur.
 - Si un jalon est subdivisé, conserver son poids total et documenter la subdivision avant de recalculer.
 - Conserver le SHA de référence pour que les chiffres puissent être reproduits.
+
+
+### Suivi interne du jalon 4 — worker de synchronisation (non comptabilisé)
+
+Le jalon 4 reste officiellement ouvert tant que le worker complet n'est pas exécuté et validé. Pour rendre son avancement visible sans modifier le dénominateur officiel, son implémentation est suivie en cinq sous-étapes de même taille :
+
+| Sous-étape du worker | État |
+|---|---:|
+| 1. Crate runtime et politique de durée des leases | **1/1 — terminé** |
+| 2. Lecture transactionnelle de l'outbox et orchestration FIFO | 0/1 |
+| 3. Claim SQLite commité avant tout appel réseau | 0/1 |
+| 4. Transport et validation des réponses/reçus | 0/1 |
+| 5. Reprise après crash et tests d'intégration du worker | 0/1 |
+| **Sous-avancement interne** | **1/5 — 20 %** |
+
+La sous-étape 1 est implémentée dans `crates/cultureops-sync-runtime` : configuration du délai maximal, délai de requête, marge de sécurité, validation stricte de la fenêtre et construction du `SyncDeliveryLease` existant du Core. Ne génère pas elle-même le token propriétaire : celui-ci doit venir d'un fournisseur cryptographiquement sûr de la plateforme.
+
+Preuve : commit `b60bd0709fb26cc10da7a6fd5ea1a99657dc5a96`. Sur ce commit, le workflow `CultureOps Rust Core` a validé `cargo fmt --all -- --check`, les frontières de dépendances, `cargo test --workspace --all-targets` et `cargo clippy --workspace --all-targets -- -D warnings`.
+
+Ce 20 % interne ne vaut pas un jalon architectural terminé. La synchronisation reste donc à **3/6 = 50,0 %**, et le global reste à **48,72 %** jusqu'à validation complète du worker.
