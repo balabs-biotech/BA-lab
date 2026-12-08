@@ -1750,7 +1750,7 @@ mod transport_port_tests {
         ApplicationContext, OrganizationId, RequestId, SyncApplyOutcome, SyncApplyReceipt,
         SyncCapabilityDocument, SyncDigestCapability, SyncOperationId, SyncPayloadDigest,
         SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion,
-        SyncTransportEnvelope, SyncUserId, UserId,
+        SyncTransportEnvelope, UserId,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -1762,10 +1762,7 @@ mod transport_port_tests {
     impl SyncTransportPort for FakeTransport {
         type Error = &'static str;
 
-        fn send(
-            &self,
-            _envelope: &SyncTransportEnvelope,
-        ) -> Result<SyncApplyOutcome, Self::Error> {
+        fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncApplyOutcome, Self::Error> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             Ok(self.outcome.clone())
         }
@@ -1877,13 +1874,7 @@ mod transport_port_tests {
     #[test]
     fn sends_only_after_envelope_capability_and_lease_validation() {
         let (scope, operation, digest, envelope, lease, capabilities) = fixture();
-        let receipt = SyncApplyReceipt::new(
-            scope.clone(),
-            operation.id().clone(),
-            digest,
-            7,
-            110,
-        );
+        let receipt = SyncApplyReceipt::new(scope.clone(), operation.id().clone(), digest, 7, 110);
         let transport = FakeTransport {
             calls: AtomicUsize::new(0),
             outcome: SyncApplyOutcome::Applied(receipt),
