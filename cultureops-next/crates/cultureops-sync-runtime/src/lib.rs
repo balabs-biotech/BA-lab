@@ -770,3 +770,142 @@ mod tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod receipt_validation_tests {
+    use super::*;
+    use cultureops_core::{
+        ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncApplyOutcome,
+        SyncApplyReceipt, SyncOperation, SyncOperationId, SyncPayloadDigest, UserId,
+    };
+
+    fn scope(user: &str, organization: &str) -> LocalStorageScope {
+        let context = ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse(organization).unwrap(),
+            RequestId::parse("receipt-validation-request").unwrap(),
+        );
+        LocalStorageScope::from_context(&context)
+    }
+
+    fn operation() -> SyncOperation<String> {
+        SyncOperation::new(
+            SyncOperationId::parse("receipt-validation-operation").unwrap(),
+            scope("receipt-user", "receipt-org"),
+            "payload".to_owned(),
+        )
+    }
+
+    fn digest() -> SyncPayloadDigest {
+        SyncPayloadDigest::sha256(b"canonical-payload")
+    }
+
+    fn receipt(
+        receipt_scope: LocalStorageScope,
+        operation_id: &str,
+        receipt_digest: SyncPayloadDigest,
+        acknowledged_at: i64,
+    ) -> SyncApplyReceipt {
+        SyncApplyReceipt::new(
+            receipt_scope,
+            SyncOperationId::parse(operation_id).unwrap(),
+            receipt_digest,
+            7,
+            acknowledged_at,
+        )
+    }
+
+    #[test]
+    fn accepts_applied_receipt_only_when_scope_operation_and_digest_match() {
+        let operation = operation();
+        let outcome = SyncApplyOutcome::Applied(receipt(
+            operation.scope().clone(),
+            operation.id().as_str().to_owned().as_str(),
+            digest(),
+            123,
+        ));
+
+        assert_eq!(
+            validate_sync_apply_outcome(&operation, &digest(), &outcome),
+            Ok(SyncRuntimeApplyResult::Accepted {
+                acknowledged_at: 123,
+                server_revision: 7,
+            })
+        );
+    }
+
+    #[test]
+    fn rejects_receipt_from_another_user_or_organization_scope() {
+        let operation = operation();
+        let outcome = SyncApplyOutcome::Applied(receipt(
+            scope("other-user", "receipt-org"),
+            "receipt-validation-operation",
+            digest(),
+            123,
+        ));
+
+        assert_eq!(
+            validate_sync_apply_outcome(&operation, &digest(), &outcome),
+            Err(SyncRuntimeReceiptValidationError::ScopeMismatch)
+        );
+    }
+
+    #[test]
+    fn rejects_receipt_for_another_operation() {
+        let operation = operation();
+        let outcome = SyncApplyOutcome::Applied(receipt(
+            operation.scope().clone(),
+            "different-operation",
+            digest(),
+            123,
+        ));
+
+        assert_eq!(
+            validate_sync_apply_outcome(&operation, &digest(), &outcome),
+            Err(SyncRuntimeReceiptValidationError::OperationMismatch)
+        );
+    }
+
+    #[test]
+    fn rejects_receipt_with_a_different_payload_digest() {
+        let operation = operation();
+        let outcome = SyncApplyOutcome::AlreadyApplied(receipt(
+            operation.scope().clone(),
+            "receipt-validation-operation",
+            SyncPayloadDigest::sha256(b"different-payload"),
+            123,
+        ));
+
+        assert_eq!(
+            validate_sync_apply_outcome(&operation, &digest(), &outcome),
+            Err(SyncRuntimeReceiptValidationError::PayloadDigestMismatch)
+        );
+    }
+
+    #[test]
+    fn rejects_receipt_with_a_negative_acknowledgement_timestamp() {
+        let operation = operation();
+        let outcome = SyncApplyOutcome::Applied(receipt(
+            operation.scope().clone(),
+            "receipt-validation-operation",
+            digest(),
+            -1,
+        ));
+
+        assert_eq!(
+            validate_sync_apply_outcome(&operation, &digest(), &outcome),
+            Err(SyncRuntimeReceiptValidationError::InvalidAcknowledgementTimestamp)
+        );
+    }
+
+    #[test]
+    fn preserves_payload_mismatch_as_a_non_acknowledging_server_rejection() {
+        let operation = operation();
+
+        assert_eq!(
+            validate_sync_apply_outcome(&operation, &digest(), &SyncApplyOutcome::PayloadMismatch),
+            Ok(SyncRuntimeApplyResult::PayloadMismatch)
+        );
+    }
+}
