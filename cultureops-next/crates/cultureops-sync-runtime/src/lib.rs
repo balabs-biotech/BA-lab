@@ -104,6 +104,45 @@ mod tests {
     use super::*;
 
     #[test]
+    fn builds_a_core_lease_only_after_runtime_window_validation() {
+        use cultureops_core::{SyncDeliveryOwnerToken, SyncOperationId};
+
+        let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let lease = policy
+            .create_delivery_lease(
+                SyncOperationId::parse("runtime-op-1").unwrap(),
+                SyncDeliveryOwnerToken::parse("owner-token-1").unwrap(),
+                100,
+                90,
+            )
+            .unwrap();
+
+        assert_eq!(lease.expires_at(), 190);
+        assert!(lease.is_live_at(189));
+        assert!(!lease.is_live_at(190));
+    }
+
+    #[test]
+    fn rejects_invalid_clock_values_when_building_a_core_lease() {
+        use cultureops_core::{SyncDeliveryLeaseError, SyncDeliveryOwnerToken, SyncOperationId};
+
+        let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let result = policy.create_delivery_lease(
+            SyncOperationId::parse("runtime-op-2").unwrap(),
+            SyncDeliveryOwnerToken::parse("owner-token-2").unwrap(),
+            -1,
+            90,
+        );
+
+        assert_eq!(
+            result,
+            Err(SyncRuntimeLeaseError::Lease(
+                SyncDeliveryLeaseError::InvalidExpiration
+            ))
+        );
+    }
+
+    #[test]
     fn accepts_a_lease_with_timeout_and_safety_margin_inside_its_window() {
         let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
 
