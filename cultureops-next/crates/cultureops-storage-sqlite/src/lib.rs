@@ -1736,6 +1736,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             SET attempt_count = attempt_count + 1, last_attempt_at = ?4
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
+              AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                  WHERE r.user_id = sync_outbox.user_id
+                    AND r.organization_id = sync_outbox.organization_id
+                    AND r.operation_id = sync_outbox.operation_id)
               AND claim_token IS NULL
               AND attempt_count < 4294967295
               AND (last_attempt_at IS NULL OR last_attempt_at <= ?4)
@@ -1828,6 +1832,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             SET state = 'acknowledged'
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
+              AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                  WHERE r.user_id = sync_outbox.user_id
+                    AND r.organization_id = sync_outbox.organization_id
+                    AND r.operation_id = sync_outbox.operation_id)
               AND claim_token IS NULL
             ",
             params![
@@ -1876,6 +1884,10 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             SET state = 'conflicted', conflict_kind = ?4
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
+              AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                  WHERE r.user_id = sync_outbox.user_id
+                    AND r.organization_id = sync_outbox.organization_id
+                    AND r.operation_id = sync_outbox.operation_id)
               AND claim_token IS NULL
             ",
             params![
