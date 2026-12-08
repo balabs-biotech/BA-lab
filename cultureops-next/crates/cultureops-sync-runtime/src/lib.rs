@@ -196,7 +196,7 @@ pub fn recover_ambiguous_acknowledgement<U, Q>(
     unit_of_work: &U,
     queue: &Q,
     request: SyncRuntimeAcknowledgementRecoveryRequest<'_>,
- ) -> Result<SyncAcknowledgementRecoveryDecision, SyncRuntimeAcknowledgementRecoveryError<U::Error>>
+) -> Result<SyncAcknowledgementRecoveryDecision, SyncRuntimeAcknowledgementRecoveryError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
