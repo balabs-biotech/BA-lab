@@ -1005,6 +1005,10 @@ impl SqliteLocalStore {
                 claim_token = NULL, claim_expires_at = NULL
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
+              AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                  WHERE r.user_id = sync_outbox.user_id
+                    AND r.organization_id = sync_outbox.organization_id
+                    AND r.operation_id = sync_outbox.operation_id)
               AND claim_token = ?4 AND claim_expires_at > ?6
               AND last_attempt_at <= ?6
             ",
