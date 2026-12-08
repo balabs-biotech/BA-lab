@@ -11,8 +11,9 @@ use cultureops_core::{
 use cultureops_core::{
     decide_ambiguous_sync_acknowledgement_recovery, decide_ambiguous_sync_claim_recovery,
     decide_next_sync_delivery, LocalStorageScope, LocalStorageUnitOfWork, OfflineSyncQueuePort,
-    SyncApplyOutcome, SyncClaimRecoveryDecision, SyncConflict, SyncDeliveryDecision, SyncOperation,
-    SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
+    SyncApplyOutcome, SyncCapabilityDocument, SyncClaimRecoveryDecision, SyncConflict,
+    SyncDeliveryDecision, SyncOperation, SyncPayloadDigest, SyncQueueEntryError, SyncRetryPolicy,
+    SyncTransportEnvelope, SyncTransportEnvelopeValidationError,
 };
 
 /// Identifies the storage phase that failed while taking an outbox snapshot.
@@ -482,6 +483,71 @@ pub enum SyncRuntimePolicyError {
     InvalidLeaseDuration,
     LeaseExceedsMaximum,
     InsufficientLeaseWindow,
+}
+
+/// Platform-provided transport boundary for one already-validated sync envelope.
+///
+/// Implementations perform the actual authenticated network exchange and must
+/// decode the response strictly into the domain outcome. They must not mutate
+/// local outbox state; persistence remains a separate runtime transaction.
+pub trait SyncTransportPort {
+    type Error;
+
+    fn send(
+        &self,
+        envelope: &SyncTransportEnvelope,
+    ) -> Result<SyncApplyOutcome, Self::Error>;
+}
+
+/// Errors that prevent a claimed operation from reaching the transport.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeTransportError<E> {
+    ScopeMismatch,
+    LeaseOperationMismatch,
+    LeaseExpired,
+    EnvelopeOperationMismatch,
+    EnvelopeDigestMismatch,
+    EnvelopeValidation(SyncTransportEnvelopeValidationError),
+    Transport(E),
+}
+
+/// Sends one envelope only after checking its exact operation, digest, scope,
+/// live lease, advertised capabilities and canonical-byte integrity.
+///
+/// The returned outcome is still untrusted. The caller must pass it through
+/// `persist_sync_apply_outcome` before treating the operation as complete.
+#[allow(clippy::too_many_arguments)]
+pub fn send_validated_envelope<T: SyncTransportPort>(
+    transport: &T,
+    scope: &LocalStorageScope,
+    operation: &SyncOperation<String>,
+    expected_digest: &SyncPayloadDigest,
+    envelope: &SyncTransportEnvelope,
+    lease: &SyncDeliveryLease,
+    now: i64,
+    capabilities: &SyncCapabilityDocument,
+) -> Result<SyncApplyOutcome, SyncRuntimeTransportError<T::Error>> {
+    if operation.scope() != scope || envelope.organization_id() != scope.organization_id() {
+        return Err(SyncRuntimeTransportError::ScopeMismatch);
+    }
+    if lease.operation_id() != operation.id() {
+        return Err(SyncRuntimeTransportError::LeaseOperationMismatch);
+    }
+    if !lease.is_live_at(now) {
+        return Err(SyncRuntimeTransportError::LeaseExpired);
+    }
+    if envelope.operation_id() != operation.id() {
+        return Err(SyncRuntimeTransportError::EnvelopeOperationMismatch);
+    }
+    if envelope.payload_digest() != expected_digest {
+        return Err(SyncRuntimeTransportError::EnvelopeDigestMismatch);
+    }
+    envelope
+        .validate_for_dispatch(capabilities)
+        .map_err(SyncRuntimeTransportError::EnvelopeValidation)?;
+    transport
+        .send(envelope)
+        .map_err(SyncRuntimeTransportError::Transport)
 }
 
 /// A validated server outcome. Payload mismatch is a rejection, never an acknowledgement.
