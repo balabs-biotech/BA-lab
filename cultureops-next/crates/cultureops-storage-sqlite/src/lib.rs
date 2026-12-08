@@ -11,6 +11,7 @@ use cultureops_core::{
     OfflineSyncQueuePort, SampleId, SyncAcknowledgement, SyncConflict, SyncConflictKind,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease, SyncEnqueueOutcome,
     SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata,
+    SyncServerRejectionCode,
     SyncQueueEntry,
 };
 use rusqlite::{params, Connection, OptionalExtension};
@@ -467,7 +468,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 8;
+const CURRENT_SCHEMA_VERSION: i64 = 9;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -730,6 +731,34 @@ impl SqliteLocalStore {
             migration.pragma_update(None, "user_version", 8)?;
         }
 
+        if schema_version < 9 {
+            migration.execute_batch(
+                "
+                CREATE TABLE sync_outbox_rejections (
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    operation_id TEXT NOT NULL,
+                    rejection_code TEXT NOT NULL CHECK(rejection_code IN (
+                        'unsupported_protocol_version',
+                        'unsupported_payload_schema',
+                        'invalid_envelope',
+                        'payload_digest_mismatch',
+                        'operation_id_payload_mismatch'
+                    )),
+                    rejected_at INTEGER NOT NULL CHECK(rejected_at >= 0),
+                    PRIMARY KEY (user_id, organization_id, operation_id),
+                    FOREIGN KEY (user_id, organization_id, operation_id)
+                        REFERENCES sync_outbox(user_id, organization_id, operation_id)
+                        ON DELETE CASCADE
+                ) WITHOUT ROWID;
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '9')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", 9)?;
+        }
+
         let metadata_version: Option<String> = migration
             .query_row(
                 "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
@@ -784,24 +813,40 @@ impl SqliteLocalStore {
         operation_id: &SyncOperationId,
     ) -> Result<Option<SyncOperationPhaseKind>, SqliteStorageError> {
         ensure_sync_scope(transaction, scope)?;
-        let row: Option<(String, Option<String>)> = transaction
+        let row: Option<(String, Option<String>, Option<String>)> = transaction
             .connection
             .query_row(
-                "SELECT state, conflict_kind FROM sync_outbox
-             WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
+                "SELECT state, conflict_kind,
+                    (SELECT rejection_code FROM sync_outbox_rejections
+                     WHERE user_id = sync_outbox.user_id
+                       AND organization_id = sync_outbox.organization_id
+                       AND operation_id = sync_outbox.operation_id)
+                 FROM sync_outbox
+                 WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
                 params![
                     transaction.user_id,
                     transaction.organization_id,
                     operation_id.as_str()
                 ],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()?;
 
-        let Some((state, conflict_kind)) = row else {
+        let Some((state, conflict_kind, rejection_code)) = row else {
             return Ok(None);
         };
-        let phase = match state.as_str() {
+        let phase = if let Some(code) = rejection_code.as_deref() {
+            let code = match code {
+                "unsupported_protocol_version" => SyncServerRejectionCode::UnsupportedProtocolVersion,
+                "unsupported_payload_schema" => SyncServerRejectionCode::UnsupportedPayloadSchema,
+                "invalid_envelope" => SyncServerRejectionCode::InvalidEnvelope,
+                "payload_digest_mismatch" => SyncServerRejectionCode::PayloadDigestMismatch,
+                "operation_id_payload_mismatch" => SyncServerRejectionCode::OperationIdPayloadMismatch,
+                _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
+            };
+            SyncOperationPhaseKind::Rejected { code }
+        } else {
+            match state.as_str() {
             "pending" if conflict_kind.is_none() => SyncOperationPhaseKind::Pending,
             "acknowledged" if conflict_kind.is_none() => SyncOperationPhaseKind::Acknowledged,
             "conflicted" => {
@@ -814,6 +859,7 @@ impl SqliteLocalStore {
                 SyncOperationPhaseKind::Conflicted { kind }
             }
             _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
+            }
         };
         Ok(Some(phase))
     }
@@ -854,6 +900,10 @@ impl SqliteLocalStore {
                 last_attempt_at = ?6
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
+              AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                  WHERE r.user_id = sync_outbox.user_id
+                    AND r.organization_id = sync_outbox.organization_id
+                    AND r.operation_id = sync_outbox.operation_id)
               AND attempt_count < 4294967295
               AND (last_attempt_at IS NULL OR last_attempt_at <= ?6)
               AND (claim_token IS NULL OR claim_expires_at <= ?6)
@@ -862,6 +912,10 @@ impl SqliteLocalStore {
                   WHERE earlier.user_id = sync_outbox.user_id
                     AND earlier.organization_id = sync_outbox.organization_id
                     AND earlier.state = 'pending'
+                    AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                        WHERE r.user_id = earlier.user_id
+                          AND r.organization_id = earlier.organization_id
+                          AND r.operation_id = earlier.operation_id)
                     AND earlier.sequence < sync_outbox.sequence
               )
             ",
@@ -901,6 +955,10 @@ impl SqliteLocalStore {
             SET state = 'acknowledged', claim_token = NULL, claim_expires_at = NULL
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
+              AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                  WHERE r.user_id = sync_outbox.user_id
+                    AND r.organization_id = sync_outbox.organization_id
+                    AND r.operation_id = sync_outbox.operation_id)
               AND claim_token = ?4 AND claim_expires_at > ?5
               AND last_attempt_at <= ?5
             ",
@@ -964,6 +1022,61 @@ impl SqliteLocalStore {
         } else {
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         }
+    }
+
+    /// Persists a permanent server rejection separately from conflict state.
+    /// The marker is durable, scope-bound, and excludes the operation from all retries.
+    pub fn mark_rejected_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        owner_token: &str,
+        code: SyncServerRejectionCode,
+        rejected_at: i64,
+    ) -> Result<(), SqliteStorageError> {
+        ensure_sync_scope(transaction, scope)?;
+        if owner_token.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidSyncDeliveryClaim);
+        }
+        if rejected_at < 0 {
+            return Err(SqliteStorageError::InvalidSyncAttemptTimestamp);
+        }
+        let rejection_code = match code {
+            SyncServerRejectionCode::UnsupportedProtocolVersion => "unsupported_protocol_version",
+            SyncServerRejectionCode::UnsupportedPayloadSchema => "unsupported_payload_schema",
+            SyncServerRejectionCode::InvalidEnvelope => "invalid_envelope",
+            SyncServerRejectionCode::PayloadDigestMismatch => "payload_digest_mismatch",
+            SyncServerRejectionCode::OperationIdPayloadMismatch => "operation_id_payload_mismatch",
+        };
+        let changed = transaction.connection.execute(
+            "
+            INSERT INTO sync_outbox_rejections
+                (user_id, organization_id, operation_id, rejection_code, rejected_at)
+            SELECT user_id, organization_id, operation_id, ?5, ?6
+            FROM sync_outbox
+            WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3
+              AND state = 'pending' AND claim_token = ?4
+              AND claim_expires_at > ?6 AND last_attempt_at <= ?6
+            ",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                operation_id.as_str(),
+                owner_token,
+                rejection_code,
+                rejected_at
+            ],
+        )?;
+        if changed != 1 {
+            return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
+        }
+        transaction.connection.execute(
+            "UPDATE sync_outbox SET claim_token = NULL, claim_expires_at = NULL
+             WHERE user_id = ?1 AND organization_id = ?2 AND operation_id = ?3",
+            params![transaction.user_id, transaction.organization_id, operation_id.as_str()],
+        )?;
+        Ok(())
     }
 }
 
@@ -1569,6 +1682,29 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         )
     }
 
+    fn mark_rejected_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        code: SyncServerRejectionCode,
+        lease: &SyncDeliveryLease,
+        rejected_at: i64,
+    ) -> Result<(), Self::Error> {
+        if operation_id != lease.operation_id() || !lease.is_live_at(rejected_at) {
+            return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
+        }
+        SqliteLocalStore::mark_rejected_claimed(
+            self,
+            transaction,
+            scope,
+            operation_id,
+            lease.owner_token().as_str(),
+            code,
+            rejected_at,
+        )
+    }
+
     fn operation_phase(
         &self,
         transaction: &mut SqliteTransaction,
@@ -1653,6 +1789,26 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             return Err(SqliteStorageError::SyncAttemptTimestampRegression);
         }
         Err(SqliteStorageError::InvalidStoredSyncOperation)
+    }
+
+    fn mark_rejected_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        code: SyncServerRejectionCode,
+        lease: &SyncDeliveryLease,
+        rejected_at: i64,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_rejected_claimed(
+            self.store,
+            transaction,
+            scope,
+            operation_id,
+            code,
+            lease,
+            rejected_at,
+        )
     }
 
     fn acknowledge(
