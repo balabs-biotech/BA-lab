@@ -1343,7 +1343,6 @@ mod inspection_tests {
         );
         assert_eq!(*committed.lock().unwrap(), 1);
     }
-
 }
 
 #[cfg(test)]
