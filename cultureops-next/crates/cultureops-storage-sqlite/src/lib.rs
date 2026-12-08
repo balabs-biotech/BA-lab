@@ -1569,6 +1569,15 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         )
     }
 
+    fn operation_phase(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+    ) -> Result<Option<SyncOperationPhaseKind>, Self::Error> {
+        self.sync_operation_phase(transaction, scope, operation_id)
+    }
+
     fn record_attempt(
         &self,
         transaction: &mut SqliteTransaction,
