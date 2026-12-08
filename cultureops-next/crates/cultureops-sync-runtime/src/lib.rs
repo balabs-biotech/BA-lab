@@ -3,6 +3,102 @@
 //! This crate owns runtime orchestration policy; platform schedulers and
 //! transports are supplied by Android/Web adapters.
 
+/// Bounds a delivery lease against its request deadline and safety margin.
+///
+/// A lease must outlive the request timeout plus the configured margin. The
+/// maximum prevents a runtime configuration from accidentally reserving an
+/// outbox row for an unbounded period.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SyncRuntimePolicy {
+    maximum_lease_seconds: i64,
+    request_timeout_seconds: i64,
+    safety_margin_seconds: i64,
+}
+
+impl SyncRuntimePolicy {
+    /// Creates a policy with a positive maximum lease and request timeout.
+    ///
+    /// The safety margin may be zero, but cannot be negative. The sum of the
+    /// request timeout and safety margin must fit strictly inside the maximum
+    /// lease window.
+    pub fn new(
+        maximum_lease_seconds: i64,
+        request_timeout_seconds: i64,
+        safety_margin_seconds: i64,
+    ) -> Result<Self, SyncRuntimePolicyError> {
+        if maximum_lease_seconds <= 0 {
+            return Err(SyncRuntimePolicyError::InvalidMaximumLease);
+        }
+        if request_timeout_seconds <= 0 {
+            return Err(SyncRuntimePolicyError::InvalidRequestTimeout);
+        }
+        if safety_margin_seconds < 0 {
+            return Err(SyncRuntimePolicyError::InvalidSafetyMargin);
+        }
+
+        let required_window = request_timeout_seconds
+            .checked_add(safety_margin_seconds)
+            .ok_or(SyncRuntimePolicyError::PolicyWindowOverflow)?;
+        if required_window >= maximum_lease_seconds {
+            return Err(SyncRuntimePolicyError::InvalidPolicyWindow);
+        }
+
+        Ok(Self {
+            maximum_lease_seconds,
+            request_timeout_seconds,
+            safety_margin_seconds,
+        })
+    }
+
+    /// Checks whether one selected lease duration can safely contain a request.
+    pub fn validate_lease_duration(
+        &self,
+        lease_duration_seconds: i64,
+    ) -> Result<(), SyncRuntimePolicyError> {
+        if lease_duration_seconds <= 0 {
+            return Err(SyncRuntimePolicyError::InvalidLeaseDuration);
+        }
+        if lease_duration_seconds > self.maximum_lease_seconds {
+            return Err(SyncRuntimePolicyError::LeaseExceedsMaximum);
+        }
+
+        let required_window = self
+            .request_timeout_seconds
+            .checked_add(self.safety_margin_seconds)
+            .ok_or(SyncRuntimePolicyError::PolicyWindowOverflow)?;
+        if required_window >= lease_duration_seconds {
+            return Err(SyncRuntimePolicyError::InsufficientLeaseWindow);
+        }
+
+        Ok(())
+    }
+
+    pub fn maximum_lease_seconds(&self) -> i64 {
+        self.maximum_lease_seconds
+    }
+
+    pub fn request_timeout_seconds(&self) -> i64 {
+        self.request_timeout_seconds
+    }
+
+    pub fn safety_margin_seconds(&self) -> i64 {
+        self.safety_margin_seconds
+    }
+}
+
+/// Configuration or validation error for a synchronization lease policy.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncRuntimePolicyError {
+    InvalidMaximumLease,
+    InvalidRequestTimeout,
+    InvalidSafetyMargin,
+    InvalidPolicyWindow,
+    PolicyWindowOverflow,
+    InvalidLeaseDuration,
+    LeaseExceedsMaximum,
+    InsufficientLeaseWindow,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -42,6 +138,10 @@ mod tests {
             policy.validate_lease_duration(0),
             Err(SyncRuntimePolicyError::InvalidLeaseDuration)
         );
+        assert_eq!(
+            policy.validate_lease_duration(-1),
+            Err(SyncRuntimePolicyError::InvalidLeaseDuration)
+        );
     }
 
     #[test]
@@ -65,6 +165,14 @@ mod tests {
         assert_eq!(
             SyncRuntimePolicy::new(70, 60, 10),
             Err(SyncRuntimePolicyError::InvalidPolicyWindow)
+        );
+    }
+
+    #[test]
+    fn rejects_request_window_arithmetic_overflow() {
+        assert_eq!(
+            SyncRuntimePolicy::new(i64::MAX, i64::MAX, 1),
+            Err(SyncRuntimePolicyError::PolicyWindowOverflow)
         );
     }
 }
