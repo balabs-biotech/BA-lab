@@ -6,7 +6,7 @@ use cultureops_core::{
 use cultureops_storage_sqlite::SqliteLocalStore;
 use cultureops_sync_runtime::{
     claim_next_delivery, recover_ambiguous_claim, SyncRuntimeClaimOutcome,
-    SyncRuntimeClaimRequest, SyncRuntimeClaimRecoveryRequest, SyncRuntimePolicy,
+    SyncRuntimeClaimRecoveryRequest, SyncRuntimeClaimRequest, SyncRuntimePolicy,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
