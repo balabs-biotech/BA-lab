@@ -417,20 +417,34 @@ pub enum SyncRuntimeApplyError<E> {
 ///
 /// A server rejection returns without opening a write transaction. An accepted
 /// receipt is acknowledged only after the local transaction commits.
+/// Inputs used to validate and persist one server result.
+pub struct SyncRuntimeApplyRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation: &'a SyncOperation<String>,
+    pub expected_digest: &'a SyncPayloadDigest,
+    pub outcome: &'a SyncApplyOutcome,
+    pub lease: &'a SyncDeliveryLease,
+    pub now: i64,
+}
+
 pub fn persist_sync_apply_outcome<U, Q>(
     unit_of_work: &U,
     queue: &Q,
-    scope: &LocalStorageScope,
-    operation: &SyncOperation<String>,
-    expected_digest: &SyncPayloadDigest,
-    outcome: &SyncApplyOutcome,
-    lease: &SyncDeliveryLease,
-    now: i64,
+    request: SyncRuntimeApplyRequest<'_>,
 ) -> Result<SyncRuntimeApplyResult, SyncRuntimeApplyError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
 {
+    let SyncRuntimeApplyRequest {
+        scope,
+        operation,
+        expected_digest,
+        outcome,
+        lease,
+        now,
+    } = request;
+
     if operation.scope() != scope {
         return Err(SyncRuntimeApplyError::ScopeMismatch);
     }
@@ -671,7 +685,7 @@ mod inspection_tests {
         let receipt = SyncApplyReceipt::new(
             scope(),
             SyncOperationId::parse("fifo-head").unwrap(),
-            digest.clone(),
+            digest,
             4,
             123,
         );
@@ -684,16 +698,14 @@ mod inspection_tests {
         )
         .unwrap();
 
-        let result = persist_sync_apply_outcome(
-            &unit,
-            &queue,
-            &scope(),
-            &operation,
-            &digest,
-            &outcome,
-            &lease,
-            110,
-        );
+        let result = persist_sync_apply_outcome(&unit, &queue, SyncRuntimeApplyRequest {
+                scope: &scope(),
+                operation: &operation,
+                expected_digest: &digest,
+                outcome: &outcome,
+                lease: &lease,
+                now: 110,
+            });
 
         assert_eq!(
             result,
@@ -726,16 +738,14 @@ mod inspection_tests {
         .unwrap();
 
         assert_eq!(
-            persist_sync_apply_outcome(
-                &unit,
-                &queue,
-                &scope(),
-                &operation,
-                &digest,
-                &SyncApplyOutcome::PayloadMismatch,
-                &lease,
-                110,
-            ),
+            persist_sync_apply_outcome(&unit, &queue, SyncRuntimeApplyRequest {
+                scope: &scope(),
+                operation: &operation,
+                expected_digest: &digest,
+                outcome: &SyncApplyOutcome::PayloadMismatch,
+                lease: &lease,
+                now: 110,
+            }),
             Ok(SyncRuntimeApplyResult::PayloadMismatch)
         );
         assert!(!*queue.acknowledge_called.lock().unwrap());
@@ -769,16 +779,14 @@ mod inspection_tests {
         .unwrap();
 
         assert_eq!(
-            persist_sync_apply_outcome(
-                &unit,
-                &queue,
-                &scope(),
-                &operation,
-                &digest,
-                &SyncApplyOutcome::Applied(receipt),
-                &lease,
-                110,
-            ),
+            persist_sync_apply_outcome(&unit, &queue, SyncRuntimeApplyRequest {
+                scope: &scope(),
+                operation: &operation,
+                expected_digest: &digest,
+                outcome: &SyncApplyOutcome::Applied(receipt),
+                lease: &lease,
+                now: 110,
+            }),
             Err(SyncRuntimeApplyError::LeaseExpired)
         );
         assert!(!*queue.acknowledge_called.lock().unwrap());
