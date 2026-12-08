@@ -484,7 +484,13 @@ where
                 source,
             })?;
     queue
-        .mark_conflict_claimed(&mut transaction, scope, conflict.clone(), lease, conflicted_at)
+        .mark_conflict_claimed(
+            &mut transaction,
+            scope,
+            conflict.clone(),
+            lease,
+            conflicted_at,
+        )
         .map_err(|source| SyncRuntimeConflictError::Storage {
             stage: SyncRuntimeStorageStage::MarkConflict,
             source,
