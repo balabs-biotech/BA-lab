@@ -322,7 +322,10 @@ mod inspection_tests {
             &unit, &queue, &scope(), 16, 100, &SyncRetryPolicy::new(5, 60).unwrap(), None,
         );
 
-        assert!(matches!(result, Err(SyncRuntimeInspectionError::Commit("commit failed"))));
+        assert!(matches!(result, Err(SyncRuntimeInspectionError::Storage {
+                stage: SyncRuntimeStorageStage::CommitRead,
+                source: "commit failed",
+            })));
     }
 }
 
