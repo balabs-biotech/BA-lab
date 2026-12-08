@@ -167,9 +167,7 @@ impl ProductionConsumptionRegister {
         let consumption = self
             .for_movement(movement_id)
             .ok_or(ProductionConsumptionError::MovementNotRegistered)?;
-        if consumption.operation_id != *operation_id
-            || consumption.allocation_id != *allocation_id
-        {
+        if consumption.operation_id != *operation_id || consumption.allocation_id != *allocation_id {
             return Err(ProductionConsumptionError::AttributionMismatch);
         }
         Ok(())
@@ -189,7 +187,11 @@ impl ProductionConsumptionRegister {
                 .iter()
                 .find(|output| output.id() == link.output_id())
                 .ok_or(ProductionConsumptionError::AttributionMismatch)?;
-            self.validate_attribution(link.movement_id(), output.operation_id(), link.allocation_id())?;
+            self.validate_attribution(
+                link.movement_id(),
+                output.operation_id(),
+                link.allocation_id(),
+            )?;
         }
 
         for loss in losses.losses() {
