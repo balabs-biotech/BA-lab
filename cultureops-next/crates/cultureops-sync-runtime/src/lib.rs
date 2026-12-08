@@ -771,7 +771,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod receipt_validation_tests {
     use super::*;
