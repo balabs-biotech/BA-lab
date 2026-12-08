@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernier recalcul :** commit `74182674278fe3187573ac97b4a7753470bfd7d4` ; le workflow Rust dédié valide formatage, frontières de dépendances, tests métier et Clippy. Les jalons Application 7 et Laboratory 7 restent inchangés.
+**Dernière validation worker :** commit `360d050ca414b219a746f7493f02e071b3bfc656` ; les workflows Rust dédié et CI ont validé formatage, frontières de dépendances, tests du workspace et Clippy. Les poids, jalons officiels et le global de référence restent inchangés.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
@@ -230,14 +230,14 @@ Le jalon 4 reste officiellement ouvert tant que le worker complet n'est pas exé
 | Sous-étape du worker | État |
 |---|---:|
 | 1. Crate runtime et politique de durée des leases | **1/1 — terminé** |
-| 2. Lecture transactionnelle de l'outbox et orchestration FIFO | 0/1 |
-| 3. Claim SQLite commité avant tout appel réseau | 0/1 |
+| 2. Lecture transactionnelle de l'outbox et orchestration FIFO | **1/1 — validé** |
+| 3. Claim SQLite commité avant tout appel réseau | **1/1 — validé** |
 | 4. Transport et validation des réponses/reçus | 0/1 |
 | 5. Reprise après crash et tests d'intégration du worker | 0/1 |
-| **Sous-avancement interne** | **1/5 — 20 %** |
+| **Sous-avancement interne** | **3/5 — 60 %** |
 
-La sous-étape 1 est implémentée dans `crates/cultureops-sync-runtime` : configuration du délai maximal, délai de requête, marge de sécurité, validation stricte de la fenêtre et construction du `SyncDeliveryLease` existant du Core. Ne génère pas elle-même le token propriétaire : celui-ci doit venir d'un fournisseur cryptographiquement sûr de la plateforme.
+Les sous-étapes 1 à 3 sont implémentées dans `crates/cultureops-sync-runtime` : (1) politique de durée et construction du lease à partir d'un token fourni par la plateforme ; (2) lecture d'un instantané FIFO dans une transaction de lecture séparée et commitée avant décision ; (3) claim de l'opération sélectionnée dans une seconde transaction, commitée avant que le runtime ne puisse recevoir le résultat `Claimed`. Le token propriétaire n'est pas généré par le crate : il doit venir d'un fournisseur cryptographiquement sûr de la plateforme.
 
-Preuve : commit `b60bd0709fb26cc10da7a6fd5ea1a99657dc5a96`. Sur ce commit, le workflow `CultureOps Rust Core` a validé `cargo fmt --all -- --check`, les frontières de dépendances, `cargo test --workspace --all-targets` et `cargo clippy --workspace --all-targets -- -D warnings`.
+Preuves : commit initial du lease `b60bd0709fb26cc10da7a6fd5ea1a99657dc5a96`, puis lecture/claim et tests sur `c220656e9b7758206f6ab6a00e9d27c12e6ab954`, correction Clippy sur `360d050ca414b219a746f7493f02e071b3bfc656`. Sur ce dernier commit, les workflows `CultureOps Rust Core` et `CI` ont réussi : formatage, frontières de dépendances, tests métier/workspace et Clippy avec avertissements interdits.
 
-Ce 20 % interne ne vaut pas un jalon architectural terminé. La synchronisation reste donc à **3/6 = 50,0 %**, et le global reste à **48,72 %** jusqu'à validation complète du worker.
+Ce 60 % interne ne vaut pas encore un jalon architectural terminé : transport, validation des reçus et reprise après crash restent à faire. La synchronisation reste donc à **3/6 = 50,0 %**, et le global reste à **48,72 %** jusqu'à validation complète du worker.
