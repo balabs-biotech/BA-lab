@@ -547,6 +547,86 @@ pub fn send_validated_envelope<T: SyncTransportPort>(
         .map_err(SyncRuntimeTransportError::Transport)
 }
 
+/// Inputs for one end-to-end claimed delivery attempt.
+pub struct SyncRuntimeDispatchRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation: &'a SyncOperation<String>,
+    pub expected_digest: &'a SyncPayloadDigest,
+    pub envelope: &'a SyncTransportEnvelope,
+    pub lease: &'a SyncDeliveryLease,
+    /// Timestamp immediately before invoking the platform transport.
+    pub dispatch_now: i64,
+    /// Fresh timestamp taken after the transport returns and before local persistence.
+    pub persistence_now: i64,
+    pub capabilities: &'a SyncCapabilityDocument,
+}
+
+/// Failure while sending a claimed operation and persisting its server result.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
+    Transport(SyncRuntimeTransportError<TransportError>),
+    Persistence(SyncRuntimeApplyError<StorageError>),
+}
+
+/// Executes one claimed delivery end to end.
+///
+/// The caller must pass the operation and lease returned by
+/// `claim_next_delivery`. The transport is invoked only after all envelope
+/// checks pass. A successful response is persisted in a fresh local
+/// transaction, with the lease checked again using `persistence_now` so a
+/// response arriving after lease expiry cannot acknowledge the queue item.
+pub fn dispatch_claimed_delivery<U, Q, T>(
+    unit_of_work: &U,
+    queue: &Q,
+    transport: &T,
+    request: SyncRuntimeDispatchRequest<'_>,
+) -> Result<
+    SyncRuntimeApplyResult,
+    SyncRuntimeDispatchError<T::Error, U::Error>,
+>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    T: SyncTransportPort,
+{
+    let SyncRuntimeDispatchRequest {
+        scope,
+        operation,
+        expected_digest,
+        envelope,
+        lease,
+        dispatch_now,
+        persistence_now,
+        capabilities,
+    } = request;
+
+    let outcome = send_validated_envelope(
+        transport,
+        scope,
+        operation,
+        expected_digest,
+        envelope,
+        lease,
+        dispatch_now,
+        capabilities,
+    )
+    .map_err(SyncRuntimeDispatchError::Transport)?;
+
+    persist_sync_apply_outcome(
+        unit_of_work,
+        queue,
+        SyncRuntimeApplyRequest {
+            scope,
+            operation,
+            expected_digest,
+            outcome: &outcome,
+            lease,
+            now: persistence_now,
+        },
+    )
+    .map_err(SyncRuntimeDispatchError::Persistence)
+}
+
 /// A validated server outcome. Payload mismatch is a rejection, never an acknowledgement.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncRuntimeApplyResult {
