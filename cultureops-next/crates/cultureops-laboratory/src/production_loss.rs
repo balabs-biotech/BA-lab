@@ -690,6 +690,113 @@ mod tests {
     }
 
     #[test]
+    fn production_losses_reject_combined_consumption_above_allocation() {
+        let f = fixture("kg", "kg");
+        let stock = StockLedger::new(
+            vec![
+                StockMovement::new(
+                    "MOVE-IN",
+                    "LOT-IN",
+                    StockMovementKind::Consumed,
+                    -3.0,
+                    130,
+                    None,
+                )
+                .unwrap(),
+                StockMovement::new(
+                    "MOVE-IN-2",
+                    "LOT-IN",
+                    StockMovementKind::Consumed,
+                    -3.0,
+                    131,
+                    None,
+                )
+                .unwrap(),
+            ],
+            &f.lots,
+        )
+        .unwrap();
+        let reservation_id = StockReservationId::parse("RES-1").unwrap();
+        let reservations = StockReservationRegister::new(
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RES-EV").unwrap(),
+                reservation_id.clone(),
+                MaterialLotId::parse("LOT-IN").unwrap(),
+                StockReservationEventKind::Reserved,
+                5.0,
+                115,
+            )
+            .unwrap()],
+            &f.lots,
+            &stock,
+        )
+        .unwrap();
+        let allocations = StockAllocationRegister::new(
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("ALLOC-EV").unwrap(),
+                f.allocation_id.clone(),
+                reservation_id,
+                f.operation_id.clone(),
+                StockAllocationEventKind::Allocated,
+                5.0,
+                120,
+            )
+            .unwrap()],
+            &reservations,
+        )
+        .unwrap();
+        let inputs = ProductionInputRegister::new(
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                f.allocation_id.clone(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                2.0,
+            )
+            .unwrap()],
+            &f.outputs,
+            &allocations,
+            &reservations,
+            &stock,
+            &f.lots,
+        )
+        .unwrap();
+        let losses = vec![
+            ProductionLoss::new(
+                "LOSS-1",
+                f.operation_id.clone(),
+                f.allocation_id.clone(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.0,
+                135,
+                "Preparation loss",
+            )
+            .unwrap(),
+            ProductionLoss::new(
+                "LOSS-2",
+                f.operation_id.clone(),
+                f.allocation_id.clone(),
+                StockMovementId::parse("MOVE-IN-2").unwrap(),
+                3.0,
+                136,
+                "Entire second consumption discarded",
+            )
+            .unwrap(),
+        ];
+
+        assert_eq!(
+            ProductionLossRegister::new(
+                losses,
+                &f.outputs,
+                &inputs,
+                &allocations,
+                &reservations,
+                &stock,
+            ),
+            Err(ProductionLossError::ConsumptionExceedsAllocation)
+        );
+    }
+
+    #[test]
     fn production_yield_rejects_output_without_input_genealogy() {
         let f = fixture("kg", "kg");
         let inputs = ProductionInputRegister::new(
