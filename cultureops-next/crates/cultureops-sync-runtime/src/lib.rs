@@ -1051,12 +1051,10 @@ where
         Err(error)
             if matches!(
                 &error,
-                SyncRuntimeDispatchError::Persistence(
-                    SyncRuntimeApplyError::Storage {
-                        stage: SyncRuntimeStorageStage::CommitAcknowledge,
-                        ..
-                    }
-                )
+                SyncRuntimeDispatchError::Persistence(SyncRuntimeApplyError::Storage {
+                    stage: SyncRuntimeStorageStage::CommitAcknowledge,
+                    ..
+                })
             ) =>
         {
             let recovery = recover_ambiguous_acknowledgement(
