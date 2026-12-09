@@ -1863,11 +1863,7 @@ mod inspection_tests {
     #[test]
     fn terminal_outcome_persistence_never_reports_success_when_commit_fails() {
         let operation_id = SyncOperationId::parse("fifo-head").unwrap();
-        let operation = SyncOperation::new(
-            operation_id.clone(),
-            scope(),
-            "payload".to_owned(),
-        );
+        let operation = SyncOperation::new(operation_id.clone(), scope(), "payload".to_owned());
         let lease = SyncDeliveryLease::from_duration(
             operation_id.clone(),
             SyncDeliveryOwnerToken::parse("outcome-owner").unwrap(),
@@ -1877,22 +1873,13 @@ mod inspection_tests {
         .unwrap();
 
         let accepted_committed = Arc::new(Mutex::new(0));
-        let accepted_queue = queue(
-            Arc::clone(&accepted_committed),
-            Arc::new(Mutex::new(false)),
-        );
+        let accepted_queue = queue(Arc::clone(&accepted_committed), Arc::new(Mutex::new(false)));
         let accepted_unit = FakeUnitOfWork {
             committed: accepted_committed,
             fail_commit: true,
         };
         let digest = SyncPayloadDigest::sha256(b"canonical-payload");
-        let receipt = SyncApplyReceipt::new(
-            scope(),
-            operation_id.clone(),
-            digest,
-            4,
-            123,
-        );
+        let receipt = SyncApplyReceipt::new(scope(), operation_id.clone(), digest, 4, 123);
         let accepted = persist_sync_apply_outcome(
             &accepted_unit,
             &accepted_queue,
@@ -1915,10 +1902,7 @@ mod inspection_tests {
         assert!(*accepted_queue.acknowledge_called.lock().unwrap());
 
         let conflict_committed = Arc::new(Mutex::new(0));
-        let conflict_queue = queue(
-            Arc::clone(&conflict_committed),
-            Arc::new(Mutex::new(false)),
-        );
+        let conflict_queue = queue(Arc::clone(&conflict_committed), Arc::new(Mutex::new(false)));
         let conflict_unit = FakeUnitOfWork {
             committed: conflict_committed,
             fail_commit: true,
@@ -1949,10 +1933,7 @@ mod inspection_tests {
         assert!(*conflict_queue.conflict_called.lock().unwrap());
 
         let rejection_committed = Arc::new(Mutex::new(0));
-        let rejection_queue = queue(
-            Arc::clone(&rejection_committed),
-            Arc::new(Mutex::new(false)),
-        );
+        let rejection_queue = queue(Arc::clone(&rejection_committed), Arc::new(Mutex::new(false)));
         let rejection_unit = FakeUnitOfWork {
             committed: rejection_committed,
             fail_commit: true,
