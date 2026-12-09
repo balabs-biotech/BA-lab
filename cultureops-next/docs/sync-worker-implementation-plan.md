@@ -137,13 +137,13 @@ evidence of a production worker.
 | Typed dispatch outcomes | Implemented | Applied, AlreadyApplied, Conflict, Unauthorized, RetryableFailure, Rejected |
 | Durable success/conflict/permanent rejection | Implemented | owner-checked SQLite transitions; schema v9 rejection table |
 | Permanent rejection after restart | Implemented and CI-tested | `dispatch_sqlite.rs` closes/reopens SQLite and verifies terminal phase plus exclusion from pending views |
-| Full one-shot worker orchestration | Partial implementation present; CI verification pending | `run_one_sync_worker_invocation` composes lazy FIFO claim, claimed-operation envelope preparation, dispatch and outcome persistence; platform clock injection and broader acceptance coverage remain open |
+| Full one-shot worker orchestration | Partial implementation present; Rust CI passed on `14a2b8fa6ac9242405e988382aaa9f71c8983ef1` | `run_one_sync_worker_invocation` composes lazy FIFO claim, claimed-operation envelope preparation, clocked dispatch and outcome persistence; platform transport/scheduler integration and remaining acceptance coverage are open |
 | Concrete HTTP/Supabase transport | Not yet implemented | platform adapter boundary only |
 | Android/Web scheduler integration | Deferred | no platform worker is activated |
 
-The Rust Core workflow on commit `c16fde046b7de00ec3ff82cef4bcb87016fa0265`
+The Rust Core workflow on commit `14a2b8fa6ac9242405e988382aaa9f71c8983ef1`
 passed formatting, dependency-boundary checks, all workspace tests and Clippy.
-The run reported 660 passing tests and zero failures.
+The run includes the clock-boundary and late-response SQLite regression tests.
 
 ## Next implementation slice: one-shot worker orchestration
 
@@ -169,6 +169,10 @@ again. A later FIFO operation must never be dispatched in the same invocation.
 
 ## One-shot orchestration — implementation in progress
 
-The runtime now contains `run_one_sync_worker_invocation`, which composes the existing lazy FIFO claim, an envelope factory receiving only the durably claimed operation, the validated transport dispatch, and the durable outcome handling. Each call returns after at most one operation; `Idle`, `WaitUntil` and `ClaimUnavailable` stop before envelope preparation or transport. The new regression test specifies that a declined claim must not invoke the envelope factory or transport.
+The runtime contains `run_one_sync_worker_invocation`, composing lazy FIFO selection, a durable claim, envelope preparation from the claimed operation, validated transport dispatch and outcome persistence. Each invocation processes at most one operation. Idle, deferred and declined claims stop before envelope preparation or transport.
 
-This is not yet a completed worker milestone. The current API still receives dispatch and persistence timestamps as values rather than sampling them through a clock port at the required boundaries. The remaining acceptance tests (claim-commit ordering, exact operation passed to the factory, post-transport persistence timestamp, outcome-commit reporting and late-response expiry) and GitHub Actions validation of this implementation are still pending. The official synchronization and global percentages therefore remain unchanged.
+The worker receives a platform clock closure. The dispatch path validates the envelope first, samples the clock immediately before transport, then samples it again after the transport returns and before local outcome persistence. The compatibility dispatch API remains available for existing callers.
+
+CI-tested evidence on commit `14a2b8fa6ac9242405e988382aaa9f71c8983ef1` includes: no clock read when claim is declined; dispatch clock sampled after validation and before transport; real SQLite late-response test where a response after lease expiry cannot persist an acknowledgement and the operation remains pending. Rust formatting, dependency boundaries, workspace tests and Clippy passed.
+
+This is still not a production worker milestone. Remaining work includes a test proving that only the exact committed operation is passed to the envelope factory, explicit outcome-commit reporting coverage for each terminal response, a concrete HTTP/Supabase transport, and Android/Web scheduler integration. The official synchronization and global percentages therefore remain unchanged.
