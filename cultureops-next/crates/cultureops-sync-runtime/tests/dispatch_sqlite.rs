@@ -1,9 +1,9 @@
 use cultureops_core::{
-    ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort,
-    OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest, SyncCapabilityDocument,
-    SyncDeliveryOwnerToken, SyncDigestCapability, SyncOperation, SyncOperationId,
-    SyncPayloadDigest, SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion, LocalStorageUnitOfWork,
-    SyncRetryPolicy, SyncServerResponse, SyncTransportEnvelope, UserId,
+    ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
+    OfflineSyncQueuePort, OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest,
+    SyncCapabilityDocument, SyncDeliveryOwnerToken, SyncDigestCapability, SyncOperation,
+    SyncOperationId, SyncPayloadDigest, SyncPayloadMetadata, SyncPayloadSchemaCapability,
+    SyncProtocolVersion, SyncRetryPolicy, SyncServerResponse, SyncTransportEnvelope, UserId,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use cultureops_sync_runtime::{
@@ -794,7 +794,6 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
     let _ = std::fs::remove_file(path);
 }
 
-
 /// Injects a lost commit confirmation only after SQLite has durably committed.
 /// This exercises the ambiguous-commit boundary without replacing SQLite itself.
 #[derive(Debug)]
@@ -842,10 +841,7 @@ impl LocalStorageUnitOfWork for AmbiguousCommitUnitOfWork<'_> {
     type Error = AmbiguousCommitError;
     type Transaction = AmbiguousCommitTransaction;
 
-    fn begin_local(
-        &self,
-        scope: &LocalStorageScope,
-    ) -> Result<Self::Transaction, Self::Error> {
+    fn begin_local(&self, scope: &LocalStorageScope) -> Result<Self::Transaction, Self::Error> {
         Ok(AmbiguousCommitTransaction {
             inner: Some(
                 self.store
@@ -862,9 +858,7 @@ struct AmbiguousCommitQueue<'a> {
 }
 
 impl AmbiguousCommitQueue<'_> {
-    fn inner<'a>(
-        transaction: &'a mut AmbiguousCommitTransaction,
-    ) -> &'a mut SqliteTransaction {
+    fn inner<'a>(transaction: &'a mut AmbiguousCommitTransaction) -> &'a mut SqliteTransaction {
         transaction
             .inner
             .as_mut()
@@ -964,7 +958,13 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         conflicted_at: i64,
     ) -> Result<(), Self::Error> {
         self.store
-            .mark_conflict_claimed(Self::inner(transaction), scope, conflict, lease, conflicted_at)
+            .mark_conflict_claimed(
+                Self::inner(transaction),
+                scope,
+                conflict,
+                lease,
+                conflicted_at,
+            )
             .map_err(Into::into)
     }
 
@@ -978,7 +978,14 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         rejected_at: i64,
     ) -> Result<(), Self::Error> {
         self.store
-            .mark_rejected_claimed(Self::inner(transaction), scope, operation_id, code, lease, rejected_at)
+            .mark_rejected_claimed(
+                Self::inner(transaction),
+                scope,
+                operation_id,
+                code,
+                lease,
+                rejected_at,
+            )
             .map_err(Into::into)
     }
 
@@ -1047,8 +1054,8 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
     use cultureops_sync_runtime::{
         recover_ambiguous_acknowledgement, run_one_sync_worker_invocation,
         SyncRuntimeAcknowledgementRecoveryRequest, SyncRuntimeDispatchError,
-        SyncRuntimeStorageStage, SyncRuntimeWorkerError,
-        SyncRuntimeWorkerRequest, SyncRuntimeTokenClaimRequest,
+        SyncRuntimeStorageStage, SyncRuntimeTokenClaimRequest, SyncRuntimeWorkerError,
+        SyncRuntimeWorkerRequest,
     };
 
     let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
@@ -1087,8 +1094,7 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
     );
     enqueue.commit().unwrap();
 
-    let lose_next_confirmation =
-        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let lose_next_confirmation = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let unit = AmbiguousCommitUnitOfWork {
         store: &store,
         lose_next_confirmation: std::sync::Arc::clone(&lose_next_confirmation),
@@ -1134,12 +1140,8 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
         },
         || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("ambiguous-worker-owner").unwrap()),
         |claimed_operation| {
-            let request = SyncApplyRequest::new(
-                context.clone(),
-                claimed_operation.clone(),
-                digest,
-            )
-            .map_err(|_| "could not create apply request")?;
+            let request = SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                .map_err(|_| "could not create apply request")?;
             let envelope = SyncTransportEnvelope::from_apply_request(
                 request,
                 SyncProtocolVersion::CURRENT,
@@ -1184,10 +1186,15 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
 
     let mut read = store.begin_local(&scope).unwrap();
     assert_eq!(
-        store.operation_phase(&mut read, &scope, &operation_id).unwrap(),
+        store
+            .operation_phase(&mut read, &scope, &operation_id)
+            .unwrap(),
         Some(cultureops_core::SyncOperationPhaseKind::Acknowledged)
     );
-    assert!(store.pending_entries(&mut read, &scope, 16).unwrap().is_empty());
+    assert!(store
+        .pending_entries(&mut read, &scope, 16)
+        .unwrap()
+        .is_empty());
     read.commit().unwrap();
     assert_eq!(transport.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
 
