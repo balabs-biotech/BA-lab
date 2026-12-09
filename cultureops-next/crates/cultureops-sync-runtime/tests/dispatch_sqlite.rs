@@ -20,14 +20,19 @@ fn block_on<F: std::future::Future>(future: F) -> F::Output {
     use std::sync::Arc;
     use std::task::{Context, Poll, Wake, Waker};
     struct TestWake;
-    impl Wake for TestWake { fn wake(self: Arc<Self>) {} }
+    impl Wake for TestWake {
+        fn wake(self: Arc<Self>) {}
+    }
+
     let waker = Waker::from(Arc::new(TestWake));
     let mut context = Context::from_waker(&waker);
     let mut future = Box::pin(future);
-    loop { match future.as_mut().poll(&mut context) {
-        Poll::Ready(output) => return output,
-        Poll::Pending => std::thread::yield_now(),
-    }}
+    loop {
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(output) => return output,
+            Poll::Pending => std::thread::yield_now(),
+        }
+    }
 }
 
 struct AcceptedTransport {
@@ -37,7 +42,10 @@ struct AcceptedTransport {
 impl SyncTransportPort for AcceptedTransport {
     type Error = &'static str;
 
-    async fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
+    async fn send(
+        &self,
+        _envelope: &SyncTransportEnvelope,
+    ) -> Result<SyncServerResponse, Self::Error> {
         Ok(self.outcome.clone())
     }
 }
@@ -1068,7 +1076,10 @@ struct LostConfirmationTransport {
 impl SyncTransportPort for LostConfirmationTransport {
     type Error = &'static str;
 
-    async fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
+    async fn send(
+        &self,
+        _envelope: &SyncTransportEnvelope,
+    ) -> Result<SyncServerResponse, Self::Error> {
         self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.lose_next_confirmation
             .store(true, std::sync::atomic::Ordering::SeqCst);
