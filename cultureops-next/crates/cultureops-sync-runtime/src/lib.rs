@@ -865,6 +865,107 @@ pub enum SyncRuntimeApplyResult {
     PayloadMismatch,
 }
 
+/// A prepared, immutable envelope for the exact operation selected by the worker.
+pub struct SyncRuntimePreparedEnvelope {
+    pub expected_digest: SyncPayloadDigest,
+    pub envelope: SyncTransportEnvelope,
+}
+
+/// Inputs for one platform-independent worker invocation.
+pub struct SyncRuntimeWorkerRequest<'a> {
+    pub claim: SyncRuntimeTokenClaimRequest<'a>,
+    /// Timestamp sampled by the platform immediately before dispatch.
+    pub dispatch_now: i64,
+    /// Fresh timestamp sampled by the platform after transport returns.
+    pub persistence_now: i64,
+    pub capabilities: &'a SyncCapabilityDocument,
+}
+
+/// Result of one invocation. At most one operation can be dispatched.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SyncRuntimeWorkerOutcome {
+    Idle,
+    WaitUntil(i64),
+    ClaimUnavailable,
+    Delivered(SyncRuntimeApplyResult),
+}
+
+/// Failure while selecting, preparing, dispatching or persisting one delivery.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeWorkerError<StorageError, TokenError, EnvelopeError, TransportError> {
+    Claim(SyncRuntimeTokenClaimError<StorageError, TokenError>),
+    Envelope(EnvelopeError),
+    Dispatch(SyncRuntimeDispatchError<TransportError, StorageError>),
+}
+
+/// Runs exactly one FIFO worker invocation: inspect, claim, prepare, send and
+/// persist. The envelope factory receives only the operation returned by the
+/// committed claim. No subsequent FIFO entry is processed in this invocation.
+pub fn run_one_sync_worker_invocation<U, Q, T, TokenProvider, EnvelopeFactory, TokenError, EnvelopeError>(
+    unit_of_work: &U,
+    queue: &Q,
+    transport: &T,
+    request: SyncRuntimeWorkerRequest<'_>,
+    token_provider: TokenProvider,
+    envelope_factory: EnvelopeFactory,
+) -> Result<
+    SyncRuntimeWorkerOutcome,
+    SyncRuntimeWorkerError<U::Error, TokenError, EnvelopeError, T::Error>,
+>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    T: SyncTransportPort,
+    TokenProvider: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
+    EnvelopeFactory: FnOnce(&SyncOperation<String>) -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
+{
+    let SyncRuntimeWorkerRequest {
+        claim,
+        dispatch_now,
+        persistence_now,
+        capabilities,
+    } = request;
+
+    let claimed = claim_next_delivery_with_provider(
+        unit_of_work,
+        queue,
+        claim,
+        token_provider,
+    )
+    .map_err(SyncRuntimeWorkerError::Claim)?;
+
+    let (operation, lease) = match claimed {
+        SyncRuntimeClaimOutcome::Idle => return Ok(SyncRuntimeWorkerOutcome::Idle),
+        SyncRuntimeClaimOutcome::WaitUntil(deadline) => {
+            return Ok(SyncRuntimeWorkerOutcome::WaitUntil(deadline));
+        }
+        SyncRuntimeClaimOutcome::ClaimUnavailable => {
+            return Ok(SyncRuntimeWorkerOutcome::ClaimUnavailable);
+        }
+        SyncRuntimeClaimOutcome::Claimed { operation, lease } => (*operation, lease),
+    };
+
+    let prepared = envelope_factory(&operation).map_err(SyncRuntimeWorkerError::Envelope)?;
+    let result = dispatch_claimed_delivery(
+        unit_of_work,
+        queue,
+        transport,
+        SyncRuntimeDispatchRequest {
+            scope: claim.scope,
+            operation: &operation,
+            expected_digest: &prepared.expected_digest,
+            envelope: &prepared.envelope,
+            lease: &lease,
+            dispatch_now,
+            persistence_now,
+            capabilities,
+        },
+    )
+    .map_err(SyncRuntimeWorkerError::Dispatch)?;
+
+    Ok(SyncRuntimeWorkerOutcome::Delivered(result))
+}
+
 /// Rejects any receipt that is not bound to the exact local operation and digest.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncRuntimeReceiptValidationError {
