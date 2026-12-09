@@ -964,6 +964,8 @@ pub enum SyncRuntimeWorkerOutcome {
     WaitUntil(i64),
     ClaimUnavailable,
     Delivered(SyncRuntimeApplyResult),
+    /// The server accepted the operation and SQLite confirms it is already acknowledged.
+    RecoveredAcknowledgement,
 }
 
 /// Failure while selecting, preparing, dispatching or persisting one delivery.
@@ -972,6 +974,7 @@ pub enum SyncRuntimeWorkerError<StorageError, TokenError, EnvelopeError, Transpo
     Claim(SyncRuntimeTokenClaimError<StorageError, TokenError>),
     Envelope(EnvelopeError),
     Dispatch(SyncRuntimeDispatchError<TransportError, StorageError>),
+    AcknowledgementRecovery(SyncRuntimeAcknowledgementRecoveryError<StorageError>),
 }
 
 /// Runs exactly one FIFO worker invocation: inspect, claim, prepare, send and
@@ -1041,8 +1044,43 @@ where
             capabilities,
         },
         clock,
-    )
-    .map_err(SyncRuntimeWorkerError::Dispatch)?;
+    );
+
+    let result = match result {
+        Ok(result) => result,
+        Err(error)
+            if matches!(
+                &error,
+                SyncRuntimeDispatchError::Persistence(
+                    SyncRuntimeApplyError::Storage {
+                        stage: SyncRuntimeStorageStage::CommitAcknowledge,
+                        ..
+                    }
+                )
+            ) =>
+        {
+            let recovery = recover_ambiguous_acknowledgement(
+                unit_of_work,
+                queue,
+                SyncRuntimeAcknowledgementRecoveryRequest {
+                    scope,
+                    operation_id: operation.id(),
+                },
+            )
+            .map_err(SyncRuntimeWorkerError::AcknowledgementRecovery)?;
+
+            match recovery {
+                SyncAcknowledgementRecoveryDecision::CompleteLocally => {
+                    return Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement);
+                }
+                SyncAcknowledgementRecoveryDecision::ReevaluateQueue
+                | SyncAcknowledgementRecoveryDecision::Pause => {
+                    return Err(SyncRuntimeWorkerError::Dispatch(error));
+                }
+            }
+        }
+        Err(error) => return Err(SyncRuntimeWorkerError::Dispatch(error)),
+    };
 
     Ok(SyncRuntimeWorkerOutcome::Delivered(result))
 }
