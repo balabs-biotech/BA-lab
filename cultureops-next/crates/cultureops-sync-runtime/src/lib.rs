@@ -1861,6 +1861,125 @@ mod inspection_tests {
     }
 
     #[test]
+    fn terminal_outcome_persistence_never_reports_success_when_commit_fails() {
+        let operation_id = SyncOperationId::parse("fifo-head").unwrap();
+        let operation = SyncOperation::new(
+            operation_id.clone(),
+            scope(),
+            "payload".to_owned(),
+        );
+        let lease = SyncDeliveryLease::from_duration(
+            operation_id.clone(),
+            SyncDeliveryOwnerToken::parse("outcome-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+
+        let accepted_committed = Arc::new(Mutex::new(0));
+        let accepted_queue = queue(
+            Arc::clone(&accepted_committed),
+            Arc::new(Mutex::new(false)),
+        );
+        let accepted_unit = FakeUnitOfWork {
+            committed: accepted_committed,
+            fail_commit: true,
+        };
+        let digest = SyncPayloadDigest::sha256(b"canonical-payload");
+        let receipt = SyncApplyReceipt::new(
+            scope(),
+            operation_id.clone(),
+            digest,
+            4,
+            123,
+        );
+        let accepted = persist_sync_apply_outcome(
+            &accepted_unit,
+            &accepted_queue,
+            SyncRuntimeApplyRequest {
+                scope: &scope(),
+                operation: &operation,
+                expected_digest: &digest,
+                outcome: &SyncApplyOutcome::Applied(receipt),
+                lease: &lease,
+                now: 110,
+            },
+        );
+        assert!(matches!(
+            accepted,
+            Err(SyncRuntimeApplyError::Storage {
+                stage: SyncRuntimeStorageStage::CommitAcknowledge,
+                source: "commit failed",
+            })
+        ));
+        assert!(*accepted_queue.acknowledge_called.lock().unwrap());
+
+        let conflict_committed = Arc::new(Mutex::new(0));
+        let conflict_queue = queue(
+            Arc::clone(&conflict_committed),
+            Arc::new(Mutex::new(false)),
+        );
+        let conflict_unit = FakeUnitOfWork {
+            committed: conflict_committed,
+            fail_commit: true,
+        };
+        let conflict = SyncConflict::new(
+            operation_id.clone(),
+            cultureops_core::SyncConflictKind::ConcurrentModification,
+        );
+        let conflict_result = persist_sync_conflict(
+            &conflict_unit,
+            &conflict_queue,
+            SyncRuntimeConflictRequest {
+                scope: &scope(),
+                operation: &operation,
+                conflict: &conflict,
+                lease: &lease,
+                now: 110,
+                conflicted_at: 110,
+            },
+        );
+        assert!(matches!(
+            conflict_result,
+            Err(SyncRuntimeConflictError::Storage {
+                stage: SyncRuntimeStorageStage::CommitConflict,
+                source: "commit failed",
+            })
+        ));
+        assert!(*conflict_queue.conflict_called.lock().unwrap());
+
+        let rejection_committed = Arc::new(Mutex::new(0));
+        let rejection_queue = queue(
+            Arc::clone(&rejection_committed),
+            Arc::new(Mutex::new(false)),
+        );
+        let rejection_unit = FakeUnitOfWork {
+            committed: rejection_committed,
+            fail_commit: true,
+        };
+        let rejection_result = persist_sync_rejection(
+            &rejection_unit,
+            &rejection_queue,
+            SyncRuntimeRejectionRequest {
+                scope: &scope(),
+                operation: &operation,
+                code: SyncServerRejectionCode::InvalidEnvelope,
+                lease: &lease,
+                now: 110,
+                rejected_at: 110,
+            },
+        );
+        assert!(matches!(
+            rejection_result,
+            Err(SyncRuntimeRejectionError::Storage {
+                stage: SyncRuntimeStorageStage::CommitRejection,
+                source: "commit failed",
+            })
+        ));
+        assert!(*rejection_queue.rejection_called.lock().unwrap());
+    }
+
+    #[test]
     fn persists_permanent_rejection_only_after_commit() {
         let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
