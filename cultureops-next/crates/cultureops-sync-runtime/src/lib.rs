@@ -1635,6 +1635,101 @@ mod inspection_tests {
     }
 
     #[test]
+    fn one_shot_worker_prepares_only_the_exact_fifo_operation_that_was_claimed() {
+        use cultureops_core::{SyncDigestCapability, SyncPayloadSchemaCapability};
+
+        struct NeverTransport;
+        impl SyncTransportPort for NeverTransport {
+            type Error = &'static str;
+
+            fn send(
+                &self,
+                _envelope: &SyncTransportEnvelope,
+            ) -> Result<SyncServerResponse, Self::Error> {
+                panic!("transport must not run when envelope preparation fails");
+            }
+        }
+
+        let committed = Arc::new(Mutex::new(0));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
+        let later_operation = SyncOperation::new(
+            SyncOperationId::parse("fifo-later").unwrap(),
+            scope(),
+            "later-payload".to_owned(),
+        );
+        queue
+            .entries
+            .push(SyncQueueEntry::new(later_operation, 0, None).unwrap());
+
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let prepared_operation_ids = Arc::new(Mutex::new(Vec::new()));
+
+        let result = run_one_sync_worker_invocation(
+            &unit,
+            &queue,
+            &NeverTransport,
+            SyncRuntimeWorkerRequest {
+                claim: SyncRuntimeTokenClaimRequest {
+                    scope: &scope(),
+                    read_limit: 16,
+                    now: 100,
+                    retry_policy: &retry_policy,
+                    server_minimum_delay_seconds: None,
+                    policy: &runtime_policy,
+                    lease_duration_seconds: 90,
+                },
+                capabilities: &capabilities,
+            },
+            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("worker-owner").unwrap()),
+            {
+                let prepared_operation_ids = Arc::clone(&prepared_operation_ids);
+                move |operation| {
+                    prepared_operation_ids
+                        .lock()
+                        .unwrap()
+                        .push(operation.id().clone());
+                    Err::<SyncRuntimePreparedEnvelope, _>("stop after checking claimed operation")
+                }
+            },
+            || 110,
+        );
+
+        assert_eq!(
+            result,
+            Err(SyncRuntimeWorkerError::Envelope(
+                "stop after checking claimed operation"
+            ))
+        );
+        assert_eq!(
+            *prepared_operation_ids.lock().unwrap(),
+            vec![SyncOperationId::parse("fifo-head").unwrap()],
+            "the envelope factory must receive only the exact FIFO operation whose claim committed"
+        );
+        assert_eq!(
+            *committed.lock().unwrap(),
+            2,
+            "the read snapshot and the exclusive claim must both commit before preparation"
+        );
+    }
+
+    #[test]
     fn idle_queue_does_not_request_a_delivery_owner_token() {
         let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
