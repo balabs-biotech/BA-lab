@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernière validation worker :** commit `360d050ca414b219a746f7493f02e071b3bfc656` ; les workflows Rust dédié et CI ont validé formatage, frontières de dépendances, tests du workspace et Clippy. Les poids, jalons officiels et le global de référence restent inchangés.
+**Dernière validation worker :** commit `29f8b38dc5a8f246372d795978d6e4563778e3ad` ; les workflows Rust dédié et CI ont validé formatage, frontières de dépendances, tests du workspace et Clippy. Les poids, jalons officiels et le global de référence restent inchangés.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
