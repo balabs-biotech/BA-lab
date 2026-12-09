@@ -131,6 +131,7 @@ evidence of a production worker.
 | Slice | State | Evidence |
 |---|---|---|
 | FIFO inspection and scheduling | Implemented | `inspect_next_delivery`, `claim_next_delivery` |
+| Lazy secure owner-token acquisition | Implemented and CI-tested | `claim_next_delivery_with_provider` does not call the provider for idle/deferred queues; provider failure leaves the selected operation unclaimed |
 | Exclusive durable claim before network | Implemented | SQLite owner token, expiry and transaction commit |
 | Envelope capability/digest validation | Implemented | `send_validated_envelope` |
 | Typed dispatch outcomes | Implemented | Applied, AlreadyApplied, Conflict, Unauthorized, RetryableFailure, Rejected |
@@ -140,9 +141,9 @@ evidence of a production worker.
 | Concrete HTTP/Supabase transport | Not yet implemented | platform adapter boundary only |
 | Android/Web scheduler integration | Deferred | no platform worker is activated |
 
-The Rust Core workflow on commit `29f8b38dc5a8f246372d795978d6e4563778e3ad`
+The Rust Core workflow on commit `c16fde046b7de00ec3ff82cef4bcb87016fa0265`
 passed formatting, dependency-boundary checks, all workspace tests and Clippy.
-The run reported 658 passing tests and zero failures.
+The run reported 660 passing tests and zero failures.
 
 ## Next implementation slice: one-shot worker orchestration
 
@@ -152,12 +153,13 @@ Before implementing it, add failing tests for:
 
 1. A declined claim returns without invoking the transport.
 2. A claimed operation is the only operation passed to the envelope factory.
-3. The transport is never called until the claim commit is confirmed.
-4. The dispatch timestamp is sampled immediately before transport; the
+3. The secure owner-token provider is called only after FIFO selection; provider failure leaves the operation unclaimed.
+4. The transport is never called until the claim commit is confirmed.
+5. The dispatch timestamp is sampled immediately before transport; the
    persistence timestamp is sampled only after transport returns.
-5. A successful/rejected/conflict response is reported only after its local
+6. A successful/rejected/conflict response is reported only after its local
    outcome transaction commits.
-6. A late response after lease expiry cannot persist any terminal outcome.
+7. A late response after lease expiry cannot persist any terminal outcome.
 
 The runtime should receive platform ports for clock, secure owner-token
 generation and envelope construction. The core must remain unaware of these
