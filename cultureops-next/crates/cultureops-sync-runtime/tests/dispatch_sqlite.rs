@@ -793,3 +793,404 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
     drop(reopened);
     let _ = std::fs::remove_file(path);
 }
+
+
+/// Injects a lost commit confirmation only after SQLite has durably committed.
+/// This exercises the ambiguous-commit boundary without replacing SQLite itself.
+#[derive(Debug)]
+enum AmbiguousCommitError {
+    Storage(SqliteStorageError),
+    LostCommitConfirmation,
+}
+
+impl From<SqliteStorageError> for AmbiguousCommitError {
+    fn from(error: SqliteStorageError) -> Self {
+        Self::Storage(error)
+    }
+}
+
+struct AmbiguousCommitTransaction {
+    inner: Option<SqliteTransaction>,
+    lose_next_confirmation: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl ApplicationTransaction for AmbiguousCommitTransaction {
+    type Error = AmbiguousCommitError;
+
+    fn commit(mut self) -> Result<(), Self::Error> {
+        self.inner
+            .take()
+            .expect("transaction is committed only once")
+            .commit()
+            .map_err(AmbiguousCommitError::Storage)?;
+        if self
+            .lose_next_confirmation
+            .swap(false, std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AmbiguousCommitError::LostCommitConfirmation);
+        }
+        Ok(())
+    }
+}
+
+struct AmbiguousCommitUnitOfWork<'a> {
+    store: &'a SqliteLocalStore,
+    lose_next_confirmation: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+impl LocalStorageUnitOfWork for AmbiguousCommitUnitOfWork<'_> {
+    type Error = AmbiguousCommitError;
+    type Transaction = AmbiguousCommitTransaction;
+
+    fn begin_local(
+        &self,
+        scope: &LocalStorageScope,
+    ) -> Result<Self::Transaction, Self::Error> {
+        Ok(AmbiguousCommitTransaction {
+            inner: Some(
+                self.store
+                    .begin_local(scope)
+                    .map_err(AmbiguousCommitError::Storage)?,
+            ),
+            lose_next_confirmation: std::sync::Arc::clone(&self.lose_next_confirmation),
+        })
+    }
+}
+
+struct AmbiguousCommitQueue<'a> {
+    store: &'a SqliteLocalStore,
+}
+
+impl AmbiguousCommitQueue<'_> {
+    fn inner<'a>(
+        transaction: &'a mut AmbiguousCommitTransaction,
+    ) -> &'a mut SqliteTransaction {
+        transaction
+            .inner
+            .as_mut()
+            .expect("queue operation requires an active SQLite transaction")
+    }
+}
+
+impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommitQueue<'_> {
+    type Error = AmbiguousCommitError;
+
+    fn enqueue(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        operation: SyncOperation<String>,
+    ) -> Result<cultureops_core::SyncEnqueueOutcome, Self::Error> {
+        self.store
+            .enqueue(Self::inner(transaction), scope, operation)
+            .map_err(Into::into)
+    }
+
+    fn pending(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncOperation<String>>, Self::Error> {
+        self.store
+            .pending(Self::inner(transaction), scope, limit)
+            .map_err(Into::into)
+    }
+
+    fn pending_entries(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<cultureops_core::SyncQueueEntry<String>>, Self::Error> {
+        self.store
+            .pending_entries(Self::inner(transaction), scope, limit)
+            .map_err(Into::into)
+    }
+
+    fn operation_phase(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+    ) -> Result<Option<cultureops_core::SyncOperationPhaseKind>, Self::Error> {
+        self.store
+            .operation_phase(Self::inner(transaction), scope, operation_id)
+            .map_err(Into::into)
+    }
+
+    fn record_attempt(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        attempted_at: i64,
+    ) -> Result<u32, Self::Error> {
+        self.store
+            .record_attempt(Self::inner(transaction), scope, operation_id, attempted_at)
+            .map_err(Into::into)
+    }
+
+    fn claim_delivery(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        lease: &cultureops_core::SyncDeliveryLease,
+        claimed_at: i64,
+    ) -> Result<bool, Self::Error> {
+        self.store
+            .claim_delivery(Self::inner(transaction), scope, lease, claimed_at)
+            .map_err(Into::into)
+    }
+
+    fn acknowledge_claimed(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        lease: &cultureops_core::SyncDeliveryLease,
+        acknowledged_at: i64,
+    ) -> Result<(), Self::Error> {
+        self.store
+            .acknowledge_claimed(Self::inner(transaction), scope, lease, acknowledged_at)
+            .map_err(Into::into)
+    }
+
+    fn mark_conflict_claimed(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        conflict: cultureops_core::SyncConflict,
+        lease: &cultureops_core::SyncDeliveryLease,
+        conflicted_at: i64,
+    ) -> Result<(), Self::Error> {
+        self.store
+            .mark_conflict_claimed(Self::inner(transaction), scope, conflict, lease, conflicted_at)
+            .map_err(Into::into)
+    }
+
+    fn mark_rejected_claimed(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        code: cultureops_core::SyncServerRejectionCode,
+        lease: &cultureops_core::SyncDeliveryLease,
+        rejected_at: i64,
+    ) -> Result<(), Self::Error> {
+        self.store
+            .mark_rejected_claimed(Self::inner(transaction), scope, operation_id, code, lease, rejected_at)
+            .map_err(Into::into)
+    }
+
+    fn acknowledge(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        acknowledgement: cultureops_core::SyncAcknowledgement,
+    ) -> Result<(), Self::Error> {
+        self.store
+            .acknowledge(Self::inner(transaction), scope, acknowledgement)
+            .map_err(Into::into)
+    }
+
+    fn mark_conflict(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        conflict: cultureops_core::SyncConflict,
+    ) -> Result<(), Self::Error> {
+        self.store
+            .mark_conflict(Self::inner(transaction), scope, conflict)
+            .map_err(Into::into)
+    }
+
+    fn resolve_conflict(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        resolution: cultureops_core::SyncConflictResolution<String>,
+        resolved_at: i64,
+    ) -> Result<cultureops_core::SyncConflictResolutionOutcome, Self::Error> {
+        self.store
+            .resolve_conflict(Self::inner(transaction), scope, resolution, resolved_at)
+            .map_err(Into::into)
+    }
+}
+
+struct LostConfirmationTransport {
+    lose_next_confirmation: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    calls: std::sync::atomic::AtomicUsize,
+    scope: LocalStorageScope,
+    operation_id: SyncOperationId,
+    digest: SyncPayloadDigest,
+}
+
+impl SyncTransportPort for LostConfirmationTransport {
+    type Error = &'static str;
+
+    fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
+        self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.lose_next_confirmation
+            .store(true, std::sync::atomic::Ordering::SeqCst);
+        Ok(SyncServerResponse::Applied(SyncApplyReceipt::new(
+            self.scope.clone(),
+            self.operation_id.clone(),
+            self.digest,
+            7,
+            115,
+        )))
+    }
+}
+
+#[test]
+fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_is_lost() {
+    use cultureops_sync_runtime::{
+        recover_ambiguous_acknowledgement, run_one_sync_worker_invocation,
+        SyncRuntimeAcknowledgementRecoveryRequest, SyncRuntimeDispatchError,
+        SyncRuntimeStorageStage, SyncRuntimeWorkerError, SyncRuntimeWorkerOutcome,
+        SyncRuntimeWorkerRequest, SyncRuntimeTokenClaimRequest,
+    };
+
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path: PathBuf = std::env::temp_dir().join(format!(
+        "cultureops-sync-ambiguous-worker-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let context = ApplicationContext::new(
+        UserId::parse("ambiguous-worker-user").unwrap(),
+        OrganizationId::parse("ambiguous-worker-org").unwrap(),
+        RequestId::parse("ambiguous-worker-request").unwrap(),
+    );
+    let scope = LocalStorageScope::from_context(&context);
+    let bytes = b"measurement:temperature=22.5";
+    let digest = SyncPayloadDigest::sha256(bytes);
+    let metadata = SyncPayloadMetadata::from_canonical_bytes(
+        "measurement",
+        1,
+        "sha256",
+        "measurement-utf8-v1",
+        bytes,
+    )
+    .unwrap();
+    let operation_id = SyncOperationId::parse("ambiguous-worker-operation").unwrap();
+    let operation = SyncOperation::new_versioned(
+        operation_id.clone(),
+        scope.clone(),
+        String::from_utf8(bytes.to_vec()).unwrap(),
+        metadata,
+    );
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let mut enqueue = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.enqueue(&mut enqueue, &scope, operation).unwrap(),
+        cultureops_core::SyncEnqueueOutcome::Queued
+    );
+    enqueue.commit().unwrap();
+
+    let lose_next_confirmation =
+        std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let unit = AmbiguousCommitUnitOfWork {
+        store: &store,
+        lose_next_confirmation: std::sync::Arc::clone(&lose_next_confirmation),
+    };
+    let queue = AmbiguousCommitQueue { store: &store };
+    let transport = LostConfirmationTransport {
+        lose_next_confirmation,
+        calls: std::sync::atomic::AtomicUsize::new(0),
+        scope: scope.clone(),
+        operation_id: operation_id.clone(),
+        digest,
+    };
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    let capabilities = SyncCapabilityDocument::new(
+        1,
+        vec![1],
+        vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+        false,
+        1,
+        1024,
+        128,
+        vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+        vec!["per-item-results".into()],
+    )
+    .unwrap();
+
+    let dispatched = run_one_sync_worker_invocation(
+        &unit,
+        &queue,
+        &transport,
+        SyncRuntimeWorkerRequest {
+            claim: SyncRuntimeTokenClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 100,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                lease_duration_seconds: 90,
+            },
+            capabilities: &capabilities,
+        },
+        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("ambiguous-worker-owner").unwrap()),
+        |claimed_operation| {
+            let request = SyncApplyRequest::new(
+                context.clone(),
+                claimed_operation.clone(),
+                digest,
+            )
+            .map_err(|_| "could not create apply request")?;
+            let envelope = SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                1,
+                None,
+            )
+            .map_err(|_| "could not create transport envelope")?;
+            Ok::<_, &'static str>(cultureops_sync_runtime::SyncRuntimePreparedEnvelope {
+                expected_digest: digest,
+                envelope,
+            })
+        },
+        || 110,
+    );
+
+    assert!(matches!(
+        dispatched,
+        Err(SyncRuntimeWorkerError::Dispatch(
+            SyncRuntimeDispatchError::Persistence(
+                cultureops_sync_runtime::SyncRuntimeApplyError::Storage {
+                    stage: SyncRuntimeStorageStage::CommitAcknowledge,
+                    source: AmbiguousCommitError::LostCommitConfirmation,
+                }
+            )
+        ))
+    ));
+    assert_eq!(transport.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+    let recovered = recover_ambiguous_acknowledgement(
+        &unit,
+        &queue,
+        SyncRuntimeAcknowledgementRecoveryRequest {
+            scope: &scope,
+            operation_id: &operation_id,
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        recovered,
+        cultureops_core::SyncAcknowledgementRecoveryDecision::CompleteLocally
+    );
+
+    let mut read = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.operation_phase(&mut read, &scope, &operation_id).unwrap(),
+        Some(cultureops_core::SyncOperationPhaseKind::Acknowledged)
+    );
+    assert!(store.pending_entries(&mut read, &scope, 16).unwrap().is_empty());
+    read.commit().unwrap();
+    assert_eq!(transport.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
+
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
