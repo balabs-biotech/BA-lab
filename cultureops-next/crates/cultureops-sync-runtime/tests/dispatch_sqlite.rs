@@ -247,8 +247,7 @@ fn sqlite_dispatch_rejects_a_response_received_after_lease_expiry() {
         &store,
         &store,
         &transport,
-        SyncRuntimeClockDispatchRequest {            scope: &scope,
-            operation: &claimed_operation,
+        SyncRuntimeClockDispatchRequest {            scope: &scope,            operation: &claimed_operation,
             expected_digest: &digest,
             envelope: &envelope,
             lease: &lease,
@@ -497,8 +496,7 @@ fn sqlite_dispatch_keeps_retryable_operation_pending() {
             operation: &claimed_operation,
             expected_digest: &digest,
             envelope: &envelope,            lease: &lease,
-            dispatch_now: 110,
-            persistence_now: 120,
+            dispatch_now: 110,            persistence_now: 120,
             capabilities: &capabilities,
         },
     )
@@ -747,8 +745,7 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
             operation: &claimed_operation,
             expected_digest: &digest,            envelope: &envelope,
             lease: &lease,
-            dispatch_now: 110,
-            persistence_now: 120,
+            dispatch_now: 110,            persistence_now: 120,
             capabilities: &capabilities,
         },
     )
@@ -809,7 +806,9 @@ impl std::fmt::Display for AmbiguousCommitError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Storage(error) => write!(formatter, "SQLite storage error: {error}"),
-            Self::LostCommitConfirmation => formatter.write_str("SQLite commit confirmation was lost"),
+            Self::LostCommitConfirmation => {
+                formatter.write_str("SQLite commit confirmation was lost")
+            }
         }
     }
 }
@@ -997,8 +996,7 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
             self.store,
             Self::inner(transaction),
             scope,
-            operation_id,
-            code,
+            operation_id,            code,
             lease,
             rejected_at,
         )
