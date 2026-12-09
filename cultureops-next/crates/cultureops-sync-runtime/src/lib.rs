@@ -1933,7 +1933,10 @@ mod inspection_tests {
         assert!(*conflict_queue.conflict_called.lock().unwrap());
 
         let rejection_committed = Arc::new(Mutex::new(0));
-        let rejection_queue = queue(Arc::clone(&rejection_committed), Arc::new(Mutex::new(false)));
+        let rejection_queue = queue(
+            Arc::clone(&rejection_committed),
+            Arc::new(Mutex::new(false)),
+        );
         let rejection_unit = FakeUnitOfWork {
             committed: rejection_committed,
             fail_commit: true,
