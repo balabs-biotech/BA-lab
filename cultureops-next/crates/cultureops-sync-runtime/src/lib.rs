@@ -1372,6 +1372,87 @@ mod inspection_tests {
     }
 
     #[test]
+    fn one_shot_worker_stops_when_claim_is_declined_without_preparing_or_sending() {
+        struct NeverTransport(Arc<Mutex<bool>>);
+        impl SyncTransportPort for NeverTransport {
+            type Error = &'static str;
+
+            fn send(
+                &self,
+                _envelope: &SyncTransportEnvelope,
+            ) -> Result<SyncServerResponse, Self::Error> {
+                *self.0.lock().unwrap() = true;
+                Err("transport must not be called")
+            }
+        }
+
+        let committed = Arc::new(Mutex::new(0));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(
+            Arc::clone(&committed),
+            Arc::new(Mutex::new(false)),
+        );
+        queue.claim_allowed = false;
+        let transport_called = Arc::new(Mutex::new(false));
+        let transport = NeverTransport(Arc::clone(&transport_called));
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let mut token_requests = 0;
+        let mut envelope_preparations = 0;
+
+        let result = run_one_sync_worker_invocation(
+            &unit,
+            &queue,
+            &transport,
+            SyncRuntimeWorkerRequest {
+                claim: SyncRuntimeTokenClaimRequest {
+                    scope: &scope(),
+                    read_limit: 16,
+                    now: 100,
+                    retry_policy: &retry_policy,
+                    server_minimum_delay_seconds: None,
+                    policy: &runtime_policy,
+                    lease_duration_seconds: 90,
+                },
+                dispatch_now: 110,
+                persistence_now: 120,
+                capabilities: &capabilities,
+            },
+            || {
+                token_requests += 1;
+                Ok::<_, &'static str>(
+                    SyncDeliveryOwnerToken::parse("worker-owner").unwrap(),
+                )
+            },
+            |_operation| {
+                envelope_preparations += 1;
+                Err::<SyncRuntimePreparedEnvelope, _>("must not prepare")
+            },
+        );
+
+        assert_eq!(result, Ok(SyncRuntimeWorkerOutcome::ClaimUnavailable));
+        assert_eq!(token_requests, 1);
+        assert_eq!(envelope_preparations, 0);
+        assert!(!*transport_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 2);
+    }
+
+    #[test]
     fn idle_queue_does_not_request_a_delivery_owner_token() {
         let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
