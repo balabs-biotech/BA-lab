@@ -260,9 +260,11 @@ fn sqlite_dispatch_rejects_a_response_received_after_lease_expiry() {
 
     assert!(matches!(
         result,
-        Err(cultureops_sync_runtime::SyncRuntimeDispatchError::Persistence(
-            cultureops_sync_runtime::SyncRuntimeApplyError::LeaseExpired
-        ))
+        Err(
+            cultureops_sync_runtime::SyncRuntimeDispatchError::Persistence(
+                cultureops_sync_runtime::SyncRuntimeApplyError::LeaseExpired
+            )
+        )
     ));
 
     let mut transaction = store.begin_local(&scope).unwrap();
