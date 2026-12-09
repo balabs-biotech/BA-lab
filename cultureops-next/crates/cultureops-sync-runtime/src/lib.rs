@@ -670,14 +670,39 @@ pub fn send_validated_envelope<T: SyncTransportPort>(
     now: i64,
     capabilities: &SyncCapabilityDocument,
 ) -> Result<SyncServerResponse, SyncRuntimeTransportError<T::Error>> {
+    send_validated_envelope_with_clock(
+        transport,
+        scope,
+        operation,
+        expected_digest,
+        envelope,
+        lease,
+        capabilities,
+        || now,
+    )
+}
+
+/// Validates the immutable envelope before sampling the dispatch clock and
+/// invoking the transport. The clock is sampled at the transport boundary.
+fn send_validated_envelope_with_clock<T, Clock>(
+    transport: &T,
+    scope: &LocalStorageScope,
+    operation: &SyncOperation<String>,
+    expected_digest: &SyncPayloadDigest,
+    envelope: &SyncTransportEnvelope,
+    lease: &SyncDeliveryLease,
+    capabilities: &SyncCapabilityDocument,
+    mut clock: Clock,
+) -> Result<SyncServerResponse, SyncRuntimeTransportError<T::Error>>
+where
+    T: SyncTransportPort,
+    Clock: FnMut() -> i64,
+{
     if operation.scope() != scope || envelope.organization_id() != scope.organization_id() {
         return Err(SyncRuntimeTransportError::ScopeMismatch);
     }
     if lease.operation_id() != operation.id() {
         return Err(SyncRuntimeTransportError::LeaseOperationMismatch);
-    }
-    if !lease.is_live_at(now) {
-        return Err(SyncRuntimeTransportError::LeaseExpired);
     }
     if envelope.operation_id() != operation.id() {
         return Err(SyncRuntimeTransportError::EnvelopeOperationMismatch);
@@ -688,6 +713,12 @@ pub fn send_validated_envelope<T: SyncTransportPort>(
     envelope
         .validate_for_dispatch(capabilities)
         .map_err(SyncRuntimeTransportError::EnvelopeValidation)?;
+
+    let dispatch_now = clock();
+    if !lease.is_live_at(dispatch_now) {
+        return Err(SyncRuntimeTransportError::LeaseExpired);
+    }
+
     transport
         .send(envelope)
         .map_err(SyncRuntimeTransportError::Transport)
@@ -735,28 +766,52 @@ where
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
     T: SyncTransportPort,
 {
+    let dispatch_now = request.dispatch_now;
+    let persistence_now = request.persistence_now;
+    let mut timestamps = [dispatch_now, persistence_now].into_iter();
+    dispatch_claimed_delivery_with_clock(unit_of_work, queue, transport, request, || {
+        timestamps.next().unwrap_or(persistence_now)
+    })
+}
+
+/// Dispatches one claimed operation using a platform clock sampled immediately
+/// before transport and immediately after the transport returns.
+pub fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock>(
+    unit_of_work: &U,
+    queue: &Q,
+    transport: &T,
+    request: SyncRuntimeDispatchRequest<'_>,
+    mut clock: Clock,
+) -> Result<SyncRuntimeApplyResult, SyncRuntimeDispatchError<T::Error, U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    T: SyncTransportPort,
+    Clock: FnMut() -> i64,
+{
     let SyncRuntimeDispatchRequest {
         scope,
         operation,
         expected_digest,
         envelope,
         lease,
-        dispatch_now,
-        persistence_now,
         capabilities,
+        ..
     } = request;
 
-    let outcome = send_validated_envelope(
+    let outcome = send_validated_envelope_with_clock(
         transport,
         scope,
         operation,
         expected_digest,
         envelope,
         lease,
-        dispatch_now,
         capabilities,
+        &mut clock,
     )
     .map_err(SyncRuntimeDispatchError::Transport)?;
+
+    let persistence_now = clock();
 
     let persist_success = |apply_outcome: SyncApplyOutcome| {
         persist_sync_apply_outcome(
@@ -874,10 +929,6 @@ pub struct SyncRuntimePreparedEnvelope {
 /// Inputs for one platform-independent worker invocation.
 pub struct SyncRuntimeWorkerRequest<'a> {
     pub claim: SyncRuntimeTokenClaimRequest<'a>,
-    /// Timestamp sampled by the platform immediately before dispatch.
-    pub dispatch_now: i64,
-    /// Fresh timestamp sampled by the platform after transport returns.
-    pub persistence_now: i64,
     pub capabilities: &'a SyncCapabilityDocument,
 }
 
@@ -909,12 +960,14 @@ pub fn run_one_sync_worker_invocation<
     EnvelopeFactory,
     TokenError,
     EnvelopeError,
+    Clock,
 >(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
     request: SyncRuntimeWorkerRequest<'_>,
     token_provider: TokenProvider,
+    clock: Clock,
     envelope_factory: EnvelopeFactory,
 ) -> Result<
     SyncRuntimeWorkerOutcome,
@@ -927,11 +980,10 @@ where
     TokenProvider: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
     EnvelopeFactory:
         FnOnce(&SyncOperation<String>) -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
+    Clock: FnMut() -> i64,
 {
     let SyncRuntimeWorkerRequest {
         claim,
-        dispatch_now,
-        persistence_now,
         capabilities,
     } = request;
 
@@ -951,7 +1003,7 @@ where
     };
 
     let prepared = envelope_factory(&operation).map_err(SyncRuntimeWorkerError::Envelope)?;
-    let result = dispatch_claimed_delivery(
+    let result = dispatch_claimed_delivery_with_clock(
         unit_of_work,
         queue,
         transport,
@@ -961,10 +1013,11 @@ where
             expected_digest: &prepared.expected_digest,
             envelope: &prepared.envelope,
             lease: &lease,
-            dispatch_now,
-            persistence_now,
+            dispatch_now: 0,
+            persistence_now: 0,
             capabilities,
         },
+        clock,
     )
     .map_err(SyncRuntimeWorkerError::Dispatch)?;
 
@@ -1518,6 +1571,7 @@ mod inspection_tests {
         let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
         let mut token_requests = 0;
         let mut envelope_preparations = 0;
+        let mut clock_reads = 0;
 
         let result = run_one_sync_worker_invocation(
             &unit,
@@ -1545,11 +1599,16 @@ mod inspection_tests {
                 envelope_preparations += 1;
                 Err::<SyncRuntimePreparedEnvelope, _>("must not prepare")
             },
+            || {
+                clock_reads += 1;
+                100
+            },
         );
 
         assert_eq!(result, Ok(SyncRuntimeWorkerOutcome::ClaimUnavailable));
         assert_eq!(token_requests, 1);
         assert_eq!(envelope_preparations, 0);
+        assert_eq!(clock_reads, 0);
         assert!(!*transport_called.lock().unwrap());
         assert_eq!(*committed.lock().unwrap(), 2);
     }
