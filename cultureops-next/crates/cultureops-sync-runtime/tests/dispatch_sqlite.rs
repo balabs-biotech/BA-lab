@@ -7,8 +7,9 @@ use cultureops_core::{
 };
 use cultureops_storage_sqlite::SqliteLocalStore;
 use cultureops_sync_runtime::{
-    claim_next_delivery, dispatch_claimed_delivery, SyncRuntimeClaimOutcome,
-    SyncRuntimeClaimRequest, SyncRuntimeDispatchRequest, SyncRuntimePolicy, SyncTransportPort,
+    claim_next_delivery, dispatch_claimed_delivery, dispatch_claimed_delivery_with_clock,
+    SyncRuntimeClaimOutcome, SyncRuntimeClaimRequest, SyncRuntimeClockDispatchRequest,
+    SyncRuntimeDispatchRequest, SyncRuntimePolicy, SyncTransportPort,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -146,6 +147,128 @@ fn sqlite_dispatch_sends_then_persists_acknowledgement_under_the_claimed_lease()
     let pending = store.pending_entries(&mut transaction, &scope, 16).unwrap();
     transaction.commit().unwrap();
     assert!(pending.is_empty());
+
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn sqlite_dispatch_rejects_a_response_received_after_lease_expiry() {
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path: PathBuf = std::env::temp_dir().join(format!(
+        "cultureops-sync-late-response-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let context = ApplicationContext::new(
+        UserId::parse("dispatch-user").unwrap(),
+        OrganizationId::parse("dispatch-org").unwrap(),
+        RequestId::parse("dispatch-request").unwrap(),
+    );
+    let scope = LocalStorageScope::from_context(&context);
+    let bytes = b"measurement:temperature=22.5";
+    let digest = SyncPayloadDigest::sha256(bytes);
+    let metadata = SyncPayloadMetadata::from_canonical_bytes(
+        "measurement",
+        1,
+        "sha256",
+        "measurement-utf8-v1",
+        bytes,
+    )
+    .unwrap();
+    let operation_id = SyncOperationId::parse("late-response-operation").unwrap();
+    let operation = SyncOperation::new_versioned(
+        operation_id.clone(),
+        scope.clone(),
+        String::from_utf8(bytes.to_vec()).unwrap(),
+        metadata,
+    );
+    let apply_request = SyncApplyRequest::new(context, operation.clone(), digest).unwrap();
+    let envelope = SyncTransportEnvelope::from_apply_request(
+        apply_request,
+        SyncProtocolVersion::CURRENT,
+        1,
+        None,
+    )
+    .unwrap();
+    let capabilities = SyncCapabilityDocument::new(
+        1,
+        vec![1],
+        vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+        false,
+        1,
+        1024,
+        128,
+        vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+        vec!["per-item-results".into()],
+    )
+    .unwrap();
+
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let mut transaction = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.enqueue(&mut transaction, &scope, operation).unwrap(),
+        cultureops_core::SyncEnqueueOutcome::Queued
+    );
+    transaction.commit().unwrap();
+
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    let claimed = claim_next_delivery(
+        &store,
+        &store,
+        SyncRuntimeClaimRequest {
+            scope: &scope,
+            read_limit: 16,
+            now: 100,
+            retry_policy: &retry_policy,
+            server_minimum_delay_seconds: None,
+            policy: &runtime_policy,
+            owner_token: SyncDeliveryOwnerToken::parse("late-response-owner").unwrap(),
+            lease_duration_seconds: 90,
+        },
+    )
+    .unwrap();
+    let (claimed_operation, lease) = match claimed {
+        SyncRuntimeClaimOutcome::Claimed { operation, lease } => (*operation, lease),
+        other => panic!("expected durable claim, got {other:?}"),
+    };
+
+    let transport = AcceptedTransport {
+        outcome: SyncServerResponse::Applied(SyncApplyReceipt::new(
+            scope.clone(),
+            operation_id,
+            digest,
+            7,
+            115,
+        )),
+    };
+    let mut clock_values = [110, 200].into_iter();
+    let result = dispatch_claimed_delivery_with_clock(
+        &store,
+        &store,
+        &transport,
+        SyncRuntimeClockDispatchRequest {
+            scope: &scope,
+            operation: &claimed_operation,
+            expected_digest: &digest,
+            envelope: &envelope,
+            lease: &lease,
+            capabilities: &capabilities,
+        },
+        || clock_values.next().unwrap(),
+    );
+
+    assert!(matches!(
+        result,
+        Err(cultureops_sync_runtime::SyncRuntimeDispatchError::Persistence(
+            cultureops_sync_runtime::SyncRuntimeApplyError::LeaseExpired
+        ))
+    ));
+
+    let mut transaction = store.begin_local(&scope).unwrap();
+    let pending = store.pending_entries(&mut transaction, &scope, 16).unwrap();
+    transaction.commit().unwrap();
+    assert_eq!(pending.len(), 1);
 
     drop(store);
     let _ = std::fs::remove_file(path);
