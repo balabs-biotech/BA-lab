@@ -46,6 +46,21 @@ impl SyncTransportPort for AcceptedTransport {
         &self,
         _envelope: &SyncTransportEnvelope,
     ) -> Result<SyncServerResponse, Self::Error> {
+        // Model a browser-style future: it suspends once and is deliberately !Send.
+        let local_only_state = std::rc::Rc::new(());
+        let mut suspended = false;
+        std::future::poll_fn(|context| {
+            if suspended {
+                std::task::Poll::Ready(())
+            } else {
+                suspended = true;
+                context.waker().wake_by_ref();
+                std::task::Poll::Pending
+            }
+        })
+        .await;
+        assert_eq!(std::rc::Rc::strong_count(&local_only_state), 1);
+
         Ok(self.outcome.clone())
     }
 }
