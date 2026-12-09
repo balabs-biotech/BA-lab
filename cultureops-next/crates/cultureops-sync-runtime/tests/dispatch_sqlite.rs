@@ -932,9 +932,14 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         lease: &cultureops_core::SyncDeliveryLease,
         claimed_at: i64,
     ) -> Result<bool, Self::Error> {
-        self.store
-            .claim_delivery(Self::inner(transaction), scope, lease, claimed_at)
-            .map_err(Into::into)
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::claim_delivery(
+            self.store,
+            Self::inner(transaction),
+            scope,
+            lease,
+            claimed_at,
+        )
+        .map_err(Into::into)
     }
 
     fn acknowledge_claimed(
@@ -944,9 +949,14 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         lease: &cultureops_core::SyncDeliveryLease,
         acknowledged_at: i64,
     ) -> Result<(), Self::Error> {
-        self.store
-            .acknowledge_claimed(Self::inner(transaction), scope, lease, acknowledged_at)
-            .map_err(Into::into)
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::acknowledge_claimed(
+            self.store,
+            Self::inner(transaction),
+            scope,
+            lease,
+            acknowledged_at,
+        )
+        .map_err(Into::into)
     }
 
     fn mark_conflict_claimed(
@@ -957,15 +967,15 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         lease: &cultureops_core::SyncDeliveryLease,
         conflicted_at: i64,
     ) -> Result<(), Self::Error> {
-        self.store
-            .mark_conflict_claimed(
-                Self::inner(transaction),
-                scope,
-                conflict,
-                lease,
-                conflicted_at,
-            )
-            .map_err(Into::into)
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_conflict_claimed(
+            self.store,
+            Self::inner(transaction),
+            scope,
+            conflict,
+            lease,
+            conflicted_at,
+        )
+        .map_err(Into::into)
     }
 
     fn mark_rejected_claimed(
@@ -977,16 +987,16 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         lease: &cultureops_core::SyncDeliveryLease,
         rejected_at: i64,
     ) -> Result<(), Self::Error> {
-        self.store
-            .mark_rejected_claimed(
-                Self::inner(transaction),
-                scope,
-                operation_id,
-                code,
-                lease,
-                rejected_at,
-            )
-            .map_err(Into::into)
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_rejected_claimed(
+            self.store,
+            Self::inner(transaction),
+            scope,
+            operation_id,
+            code,
+            lease,
+            rejected_at,
+        )
+        .map_err(Into::into)
     }
 
     fn acknowledge(
