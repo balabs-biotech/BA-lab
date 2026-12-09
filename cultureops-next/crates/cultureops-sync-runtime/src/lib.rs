@@ -269,9 +269,94 @@ pub enum SyncRuntimeClaimError<E> {
     DispatchEntryMissing,
 }
 
-/// Reads the FIFO snapshot, commits that read, then claims the selected head in
-/// a separate transaction. A Claimed result is returned only after the claim
-/// transaction commits; callers must not send before receiving that result.
+/// Inputs required to inspect and durably claim the next FIFO operation.
+pub struct SyncRuntimeClaimRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub read_limit: usize,
+    pub now: i64,
+    pub retry_policy: &'a SyncRetryPolicy,
+    pub server_minimum_delay_seconds: Option<u64>,
+    pub policy: &'a SyncRuntimePolicy,
+    pub owner_token: SyncDeliveryOwnerToken,
+    pub lease_duration_seconds: i64,
+}
+
+/// Inputs for lazy secure-token acquisition. The provider is called only when
+/// the FIFO scheduler has selected an operation for delivery.
+pub struct SyncRuntimeTokenClaimRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub read_limit: usize,
+    pub now: i64,
+    pub retry_policy: &'a SyncRetryPolicy,
+    pub server_minimum_delay_seconds: Option<u64>,
+    pub policy: &'a SyncRuntimePolicy,
+    pub lease_duration_seconds: i64,
+}
+
+/// Failure while claiming when secure owner-token acquisition is fallible.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeTokenClaimError<StorageError, TokenError> {
+    Storage(SyncRuntimeClaimError<StorageError>),
+    Token(TokenError),
+}
+
+fn claim_selected_delivery<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    scope: &LocalStorageScope,
+    entries: &[cultureops_core::SyncQueueEntry<String>],
+    operation_id: SyncOperationId,
+    owner_token: SyncDeliveryOwnerToken,
+    now: i64,
+    policy: &SyncRuntimePolicy,
+    lease_duration_seconds: i64,
+) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeClaimError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+{
+    let operation = entries
+        .iter()
+        .find(|entry| entry.operation().id() == &operation_id)
+        .map(|entry| entry.operation().clone())
+        .ok_or(SyncRuntimeClaimError::DispatchEntryMissing)?;
+
+    let lease = policy
+        .create_delivery_lease(operation_id, owner_token, now, lease_duration_seconds)
+        .map_err(SyncRuntimeClaimError::Lease)?;
+
+    let mut claim_transaction =
+        unit_of_work
+            .begin_local(scope)
+            .map_err(|source| SyncRuntimeClaimError::Storage {
+                stage: SyncRuntimeStorageStage::BeginClaim,
+                source,
+            })?;
+    let claimed = queue
+        .claim_delivery(&mut claim_transaction, scope, &lease, now)
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::ClaimDelivery,
+            source,
+        })?;
+    claim_transaction
+        .commit()
+        .map_err(|source| SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::CommitClaim,
+            source,
+        })?;
+
+    if !claimed {
+        return Ok(SyncRuntimeClaimOutcome::ClaimUnavailable);
+    }
+
+    Ok(SyncRuntimeClaimOutcome::Claimed {
+        operation: Box::new(operation),
+        lease,
+    })
+}
+
+/// Reads the FIFO snapshot, commits it, then claims the selected head in a
+/// separate transaction. A Claimed result is returned only after claim commit.
 pub fn claim_next_delivery<U, Q>(
     unit_of_work: &U,
     queue: &Q,
@@ -329,44 +414,103 @@ where
         SyncDeliveryDecision::Dispatch(operation_id) => operation_id,
     };
 
-    let operation = entries
-        .iter()
-        .find(|entry| entry.operation().id() == &operation_id)
-        .map(|entry| entry.operation().clone())
-        .ok_or(SyncRuntimeClaimError::DispatchEntryMissing)?;
+    claim_selected_delivery(
+        unit_of_work,
+        queue,
+        scope,
+        &entries,
+        operation_id,
+        owner_token,
+        now,
+        policy,
+        lease_duration_seconds,
+    )
+}
 
-    let lease = policy
-        .create_delivery_lease(operation_id, owner_token, now, lease_duration_seconds)
-        .map_err(SyncRuntimeClaimError::Lease)?;
+/// Acquires a secure owner token lazily, only after a committed FIFO snapshot
+/// selects an operation. No token is generated for idle or deferred queues.
+pub fn claim_next_delivery_with_provider<U, Q, F, TokenError>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeTokenClaimRequest<'_>,
+    token_provider: F,
+) -> Result<
+    SyncRuntimeClaimOutcome<String>,
+    SyncRuntimeTokenClaimError<U::Error, TokenError>,
+>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    F: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
+{
+    let SyncRuntimeTokenClaimRequest {
+        scope,
+        read_limit,
+        now,
+        retry_policy,
+        server_minimum_delay_seconds,
+        policy,
+        lease_duration_seconds,
+    } = request;
 
-    let mut claim_transaction =
+    let mut read_transaction =
         unit_of_work
             .begin_local(scope)
-            .map_err(|source| SyncRuntimeClaimError::Storage {
-                stage: SyncRuntimeStorageStage::BeginClaim,
+            .map_err(|source| SyncRuntimeTokenClaimError::Storage(
+                SyncRuntimeClaimError::Storage {
+                    stage: SyncRuntimeStorageStage::BeginRead,
+                    source,
+                },
+            ))?;
+    let entries = queue
+        .pending_entries(&mut read_transaction, scope, read_limit)
+        .map_err(|source| SyncRuntimeTokenClaimError::Storage(
+            SyncRuntimeClaimError::Storage {
+                stage: SyncRuntimeStorageStage::ReadPendingEntries,
                 source,
-            })?;
-    let claimed = queue
-        .claim_delivery(&mut claim_transaction, scope, &lease, now)
-        .map_err(|source| SyncRuntimeClaimError::Storage {
-            stage: SyncRuntimeStorageStage::ClaimDelivery,
-            source,
-        })?;
-    claim_transaction
+            },
+        ))?;
+    read_transaction
         .commit()
-        .map_err(|source| SyncRuntimeClaimError::Storage {
-            stage: SyncRuntimeStorageStage::CommitClaim,
-            source,
-        })?;
+        .map_err(|source| SyncRuntimeTokenClaimError::Storage(
+            SyncRuntimeClaimError::Storage {
+                stage: SyncRuntimeStorageStage::CommitRead,
+                source,
+            },
+        ))?;
 
-    if !claimed {
-        return Ok(SyncRuntimeClaimOutcome::ClaimUnavailable);
-    }
+    let decision = decide_next_sync_delivery(
+        scope,
+        &entries,
+        now,
+        retry_policy,
+        server_minimum_delay_seconds,
+    )
+    .map_err(|error| SyncRuntimeTokenClaimError::Storage(
+        SyncRuntimeClaimError::Scheduling(error),
+    ))?;
 
-    Ok(SyncRuntimeClaimOutcome::Claimed {
-        operation: Box::new(operation),
-        lease,
-    })
+    let operation_id = match decision {
+        SyncDeliveryDecision::Idle => return Ok(SyncRuntimeClaimOutcome::Idle),
+        SyncDeliveryDecision::WaitUntil(deadline) => {
+            return Ok(SyncRuntimeClaimOutcome::WaitUntil(deadline));
+        }
+        SyncDeliveryDecision::Dispatch(operation_id) => operation_id,
+    };
+
+    let owner_token = token_provider().map_err(SyncRuntimeTokenClaimError::Token)?;
+    claim_selected_delivery(
+        unit_of_work,
+        queue,
+        scope,
+        &entries,
+        operation_id,
+        owner_token,
+        now,
+        policy,
+        lease_duration_seconds,
+    )
+    .map_err(SyncRuntimeTokenClaimError::Storage)
 }
 
 /// Bounds a delivery lease against its request deadline and safety margin.
