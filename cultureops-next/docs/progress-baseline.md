@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernière validation worker :** commit `29f8b38dc5a8f246372d795978d6e4563778e3ad` ; les workflows Rust dédié et CI ont validé formatage, frontières de dépendances, tests du workspace et Clippy. Les poids, jalons officiels et le global de référence restent inchangés.
+**Dernière validation worker :** commit `c16fde046b7de00ec3ff82cef4bcb87016fa0265` ; le workflow Rust dédié a validé formatage, frontières de dépendances, 660 tests du workspace et Clippy. La CI générale est encore en cours de vérification. Les poids, jalons officiels et le global de référence restent inchangés.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
@@ -233,7 +233,7 @@ Le jalon 4 reste officiellement ouvert tant que le worker complet n'est pas exé
 | 2. Lecture transactionnelle de l'outbox et orchestration FIFO | Validé | 1,00/1 |
 | 3. Claim exclusif commité avant tout appel réseau | Validé | 1,00/1 |
 | 4. Transport, validation des reçus et persistance des outcomes | Partiel : dispatch typé, succès/conflit/rejet permanent persistés sous lease et test SQLite après redémarrage ; adaptateur réseau concret absent | 0,85/1 |
-| 5. Reprise après crash et intégration | Partiel : récupération de claim et d'acquittement testée sur SQLite réel ; boucle worker et intégration runtime cible absentes | 0,50/1 |
+| 5. Reprise après crash et intégration | Partiel : récupération de claim/acquittement sur SQLite réel et acquisition paresseuse du jeton propriétaire (idle/error testés) ; boucle worker complète et intégration runtime cible absentes | 0,50/1 |
 | **Sous-avancement interne** | **4,35/5** | **87,0 %** |
 
 Les trois premières sous-étapes sont implémentées dans `crates/cultureops-sync-runtime` : politique de durée et création du lease à partir d'un token fourni par la plateforme ; lecture FIFO dans une transaction séparée et commitée avant décision ; claim dans une seconde transaction commitée avant de retourner `Claimed`. Les tests SQLite de stockage couvrent l'exclusivité, les leases durables, la récupération après réouverture et le rejet d'un ancien propriétaire. Le token propriétaire doit toujours venir d'un fournisseur cryptographiquement sûr de la plateforme.
