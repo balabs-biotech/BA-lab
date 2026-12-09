@@ -2532,7 +2532,7 @@ mod tests {
             result,
             Err(super::SqliteStorageError::UnsupportedSchemaVersion {
                 found: 999,
-                supported: 8
+                supported: 9
             })
         ));
 
@@ -2886,7 +2886,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 8);
+        assert_eq!(version, 9);
         assert_eq!(history_table_count, 1);
         assert_eq!(sync_outbox_table_count, 1);
         assert_eq!(conflict_resolution_table_count, 1);
@@ -3386,8 +3386,8 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(user_version, 8);
-        assert_eq!(metadata_version, "8");
+        assert_eq!(user_version, 9);
+        assert_eq!(metadata_version, "9");
         assert_eq!(
             preserved,
             (
@@ -4209,6 +4209,7 @@ mod tests {
                 "
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
+                DROP TABLE IF EXISTS sync_outbox_rejections;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
@@ -4971,6 +4972,7 @@ mod tests {
                 "
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
+            DROP TABLE IF EXISTS sync_outbox_rejections;
             ALTER TABLE sync_outbox DROP COLUMN claim_token;
             ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
             UPDATE local_storage_metadata SET value = '7'
