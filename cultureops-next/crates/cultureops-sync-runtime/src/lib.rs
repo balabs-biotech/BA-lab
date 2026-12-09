@@ -640,7 +640,10 @@ pub enum SyncRuntimePolicyError {
 pub trait SyncTransportPort {
     type Error;
 
-    async fn send(&self, envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error>;
+    async fn send(
+        &self,
+        envelope: &SyncTransportEnvelope,
+    ) -> Result<SyncServerResponse, Self::Error>;
 }
 
 /// Errors that prevent a claimed operation from reaching the transport.
@@ -1403,14 +1406,19 @@ fn test_block_on<F: std::future::Future>(future: F) -> F::Output {
     use std::sync::Arc;
     use std::task::{Context, Poll, Wake, Waker};
     struct TestWake;
-    impl Wake for TestWake { fn wake(self: Arc<Self>) {} }
+    impl Wake for TestWake {
+        fn wake(self: Arc<Self>) {}
+    }
+
     let waker = Waker::from(Arc::new(TestWake));
     let mut context = Context::from_waker(&waker);
     let mut future = Box::pin(future);
-    loop { match future.as_mut().poll(&mut context) {
-        Poll::Ready(output) => return output,
-        Poll::Pending => std::thread::yield_now(),
-    }}
+    loop {
+        match future.as_mut().poll(&mut context) {
+            Poll::Ready(output) => return output,
+            Poll::Pending => std::thread::yield_now(),
+        }
+    }
 }
 
 #[cfg(test)]
