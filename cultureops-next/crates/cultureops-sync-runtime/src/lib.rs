@@ -938,7 +938,7 @@ where
     let scope = claim.scope;
     let claimed =
         claim_next_delivery_with_provider(unit_of_work, queue, claim, token_provider)
-    .map_err(SyncRuntimeWorkerError::Claim)?;
+            .map_err(SyncRuntimeWorkerError::Claim)?;
 
     let (operation, lease) = match claimed {
         SyncRuntimeClaimOutcome::Idle => return Ok(SyncRuntimeWorkerOutcome::Idle),
@@ -1498,10 +1498,7 @@ mod inspection_tests {
             committed: Arc::clone(&committed),
             fail_commit: false,
         };
-        let mut queue = queue(
-            Arc::clone(&committed),
-            Arc::new(Mutex::new(false)),
-        );
+        let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
         queue.claim_allowed = false;
         let transport_called = Arc::new(Mutex::new(false));
         let transport = NeverTransport(Arc::clone(&transport_called));
@@ -1542,9 +1539,7 @@ mod inspection_tests {
             },
             || {
                 token_requests += 1;
-                Ok::<_, &'static str>(
-                    SyncDeliveryOwnerToken::parse("worker-owner").unwrap(),
-                )
+                Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("worker-owner").unwrap())
             },
             |_operation| {
                 envelope_preparations += 1;
