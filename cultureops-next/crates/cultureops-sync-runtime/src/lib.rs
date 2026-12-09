@@ -901,7 +901,15 @@ pub enum SyncRuntimeWorkerError<StorageError, TokenError, EnvelopeError, Transpo
 /// Runs exactly one FIFO worker invocation: inspect, claim, prepare, send and
 /// persist. The envelope factory receives only the operation returned by the
 /// committed claim. No subsequent FIFO entry is processed in this invocation.
-pub fn run_one_sync_worker_invocation<U, Q, T, TokenProvider, EnvelopeFactory, TokenError, EnvelopeError>(
+pub fn run_one_sync_worker_invocation<
+    U,
+    Q,
+    T,
+    TokenProvider,
+    EnvelopeFactory,
+    TokenError,
+    EnvelopeError,
+>(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
@@ -917,7 +925,8 @@ where
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
     T: SyncTransportPort,
     TokenProvider: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
-    EnvelopeFactory: FnOnce(&SyncOperation<String>) -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
+    EnvelopeFactory: FnOnce(&SyncOperation<String>)
+        -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
 {
     let SyncRuntimeWorkerRequest {
         claim,
@@ -927,12 +936,8 @@ where
     } = request;
 
     let scope = claim.scope;
-    let claimed = claim_next_delivery_with_provider(
-        unit_of_work,
-        queue,
-        claim,
-        token_provider,
-    )
+    let claimed =
+        claim_next_delivery_with_provider(unit_of_work, queue, claim, token_provider)
     .map_err(SyncRuntimeWorkerError::Claim)?;
 
     let (operation, lease) = match claimed {
