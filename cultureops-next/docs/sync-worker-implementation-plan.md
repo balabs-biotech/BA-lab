@@ -2,7 +2,7 @@
 
 Status: implementation plan for the first platform-independent worker.
 Target branch: `cultureops-next/rust-first`.
-This document does not claim that a production worker or network transport exists.
+This document does not claim that a production worker or concrete network transport exists.
 
 ## Goal
 
@@ -78,9 +78,12 @@ schedulers.
   before reporting completion.
 - Persist a typed conflict with `mark_conflict_claimed`; stop this scope for
   explicit resolution.
-- Unauthorized, retryable, timeout, disconnect, malformed, truncated,
-  unsupported and unknown outcomes must not be acknowledged. Preserve the
-  operation identity and let the lease expire under the current contract.
+- Persist permanent rejection with `mark_rejected_claimed`; the code and
+  timestamp are stored separately from conflict/acknowledgement state, and the
+  rejected operation leaves automatic retry.
+- Unauthorized, retryable, timeout, disconnect, malformed, truncated and
+  unknown outcomes must not be acknowledged. Preserve the operation identity
+  and let the lease expire under the current contract.
 - If the outcome commit is ambiguous, inspect the durable phase using a fresh
   transaction and `decide_ambiguous_sync_acknowledgement_recovery`. Reload the
   complete FIFO before any retry.
@@ -110,7 +113,7 @@ schedulers.
 - Browser/IndexedDB worker integration.
 - Batch transport.
 - Lease renewal or early release.
-- New terminal rejection/pause states.
+- Android background scheduling and browser/IndexedDB worker integration.
 - Supabase schema, policies or data changes.
 - Automatic conflict resolution.
 
@@ -122,3 +125,43 @@ The first runtime slice is complete only when its focused tests and the full
 workspace checks pass in CI, and when the test suite proves that no network
 request occurs before the durable lease claim. A green core-only build is not
 evidence of a production worker.
+
+## Current implementation status — 9 December 2026
+
+| Slice | State | Evidence |
+|---|---|---|
+| FIFO inspection and scheduling | Implemented | `inspect_next_delivery`, `claim_next_delivery` |
+| Exclusive durable claim before network | Implemented | SQLite owner token, expiry and transaction commit |
+| Envelope capability/digest validation | Implemented | `send_validated_envelope` |
+| Typed dispatch outcomes | Implemented | Applied, AlreadyApplied, Conflict, Unauthorized, RetryableFailure, Rejected |
+| Durable success/conflict/permanent rejection | Implemented | owner-checked SQLite transitions; schema v9 rejection table |
+| Permanent rejection after restart | Implemented and CI-tested | `dispatch_sqlite.rs` closes/reopens SQLite and verifies terminal phase plus exclusion from pending views |
+| Full one-shot worker orchestration | Not yet implemented | caller still composes claim, envelope preparation, dispatch and recovery |
+| Concrete HTTP/Supabase transport | Not yet implemented | platform adapter boundary only |
+| Android/Web scheduler integration | Deferred | no platform worker is activated |
+
+The Rust Core workflow on commit `29f8b38dc5a8f246372d795978d6e4563778e3ad`
+passed formatting, dependency-boundary checks, all workspace tests and Clippy.
+The run reported 658 passing tests and zero failures.
+
+## Next implementation slice: one-shot worker orchestration
+
+The next code slice should compose exactly one claim and at most one dispatch
+per invocation. It must not introduce a loop that drains the entire queue.
+Before implementing it, add failing tests for:
+
+1. A declined claim returns without invoking the transport.
+2. A claimed operation is the only operation passed to the envelope factory.
+3. The transport is never called until the claim commit is confirmed.
+4. The dispatch timestamp is sampled immediately before transport; the
+   persistence timestamp is sampled only after transport returns.
+5. A successful/rejected/conflict response is reported only after its local
+   outcome transaction commits.
+6. A late response after lease expiry cannot persist any terminal outcome.
+
+The runtime should receive platform ports for clock, secure owner-token
+generation and envelope construction. The core must remain unaware of these
+providers. The invocation returns `Idle`, `WaitUntil`, `ClaimUnavailable`,
+or one typed delivery result; a platform scheduler decides when to invoke it
+again. A later FIFO operation must never be dispatched in the same invocation.
+
