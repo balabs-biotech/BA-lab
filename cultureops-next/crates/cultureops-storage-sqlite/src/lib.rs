@@ -2257,26 +2257,6 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteMeasur
         )
     }
 
-    fn mark_rejected_claimed(
-        &self,
-        transaction: &mut SqliteTransaction,
-        scope: &LocalStorageScope,
-        operation_id: &SyncOperationId,
-        code: SyncServerRejectionCode,
-        lease: &SyncDeliveryLease,
-        rejected_at: i64,
-    ) -> Result<(), Self::Error> {
-        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_rejected_claimed(
-            self.store,
-            transaction,
-            scope,
-            operation_id,
-            code,
-            lease,
-            rejected_at,
-        )
-    }
-
     fn acknowledge(
         &self,
         transaction: &mut SqliteTransaction,
