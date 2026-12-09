@@ -1,39 +1,40 @@
 # Synchronisation — modèle d'exécution du transport
 
-**Statut :** frontière asynchrone implémentée dans le runtime ; adaptateurs réseau et contrat wire restent à définir.  
+**Statut :** frontière asynchrone implémentée et validée par le workflow Rust Core ; adaptateurs réseau et contrat wire restent à définir.  
 **Périmètre :** CultureOps Next, branche `cultureops-next/rust-first`.  
 **Effet :** changement de l'API Rust du port et des fonctions de dispatch ; aucun client HTTP, codec JSON ou backend n'est ajouté.
 
 ## Constat vérifié
 
-Le runtime expose actuellement :
+Le runtime expose désormais un port asynchrone :
 
 ```rust
+#[allow(async_fn_in_trait)]
 pub trait SyncTransportPort {
     type Error;
 
-    fn send(
+    async fn send(
         &self,
         envelope: &SyncTransportEnvelope,
     ) -> Result<SyncServerResponse, Self::Error>;
 }
 ```
 
-Les fonctions `send_validated_envelope` et `dispatch_claimed_delivery` appellent ce port de manière synchrone. Le worker one-shot propage lui aussi ce modèle d'appel.
+`send_validated_envelope`, `send_validated_envelope_with_clock`, `dispatch_claimed_delivery`, `dispatch_claimed_delivery_with_clock` et `run_one_sync_worker_invocation` propagent l'attente asynchrone. Les tests unitaires utilisent un exécuteur minimal réservé à `cfg(test)` ; le runtime de production n'introduit aucun exécuteur.
 
 Le workspace cible Rust 1.77. Les plateformes décidées pour CultureOps Next sont Android natif et Web navigateur. Le port est générique (dispatch statique) et le runtime ne dépend actuellement d'aucun exécuteur asynchrone ni client HTTP.
 
-## Problème
+## Problème résolu et limite restante
 
-Un transport HTTP natif peut être exposé par un client bloquant, mais l'API Fetch du navigateur est asynchrone. Faire attendre le navigateur sur une fonction synchrone n'est pas une abstraction portable. Ajouter un client HTTP bloquant dans le runtime commun lierait également le cœur de synchronisation à un modèle d'exécution qui ne convient pas à toutes les plateformes.
+L'ancienne interface synchrone ne convenait pas à Fetch côté navigateur. Cette incompatibilité est résolue par le port asynchrone : chaque plateforme peut maintenant attendre son propre transport sans bloquer le runtime partagé.
 
-Le problème précède le choix du client HTTP : même avec un format wire approuvé, le port actuel impose une méthode synchrone à chaque adaptateur.
+La frontière wire reste toutefois absente : aucune route, méthode HTTP, convention d'en-têtes, représentation JSON, encodage des octets canoniques ou correspondance normative entre statuts HTTP et `SyncServerResponse` n'est approuvée. Aucun adaptateur réseau réel ne doit être présenté comme compatible avant cette décision.
 
 ## Décision technique mise en œuvre
 
-Faire évoluer le port de transport et la chaîne de dispatch vers un modèle asynchrone, sans introduire d'exécuteur dans les crates métier ou dans le runtime commun.
+Le port de transport et la chaîne de dispatch ont été convertis en modèle asynchrone, sans introduire d'exécuteur dans les crates métier ou dans le runtime commun.
 
-Forme minimale envisagée, compatible avec la version minimale Rust déclarée :
+Forme implémentée :
 
 ```rust
 pub trait SyncTransportPort {
@@ -46,7 +47,7 @@ pub trait SyncTransportPort {
 }
 ```
 
-La fonction de dispatch et le worker one-shot deviennent eux aussi asynchrones et attendent ce port. Le runtime reste générique sur l'implémentation concrète ; aucun objet `dyn SyncTransportPort` n'est requis par l'architecture actuelle.
+Les fonctions de dispatch et le worker one-shot sont eux aussi asynchrones et attendent ce port. Le runtime reste générique sur l'implémentation concrète ; aucun objet `dyn SyncTransportPort` n'est requis par l'architecture actuelle.
 
 ### Contraintes de conception
 
@@ -69,17 +70,18 @@ La fonction de dispatch et le worker one-shot deviennent eux aussi asynchrones e
 
 ## Migration restante après la conversion asynchrone
 
-1. **Terminé :** convertir `SyncTransportPort`, `send_validated_envelope`, `dispatch_claimed_delivery`, `dispatch_claimed_delivery_with_clock` et le worker one-shot en fonctions asynchrones, sans modifier l'ordre read → claim commit → network → outcome commit.
+1. **Terminé :** convertir `SyncTransportPort`, les fonctions de dispatch et le worker one-shot en fonctions asynchrones, sans modifier l'ordre read → claim commit → network → outcome commit.
 2. **Terminé :** adapter les tests unitaires et SQLite ; un transport de test suspend sa future une fois et conserve un état `Rc` non-`Send` à travers l'attente, démontrant que le runtime n'impose pas `Send` aux futures de plateforme.
-3. Ajouter des tests de timeout/annulation et de réponse tardive : résultat inconnu, aucune persistance de succès, récupération par la même identité d'opération.
-4. Vérifier explicitement le workspace avec le Rust minimum 1.77 ; la CI actuelle utilise le toolchain stable, tandis que le manifeste déclare 1.77.
-5. Définir et approuver le codec wire versionné, puis implémenter les adaptateurs HTTP natifs/navigateur sur ce contrat.
+3. **À faire :** ajouter des tests de timeout/annulation et de réponse tardive : résultat inconnu, aucune persistance de succès, récupération par la même identité d'opération.
+4. **À faire :** vérifier explicitement le workspace avec le Rust minimum 1.77 ; la CI observée utilise le toolchain stable, tandis que le manifeste déclare 1.77.
+5. **À faire :** définir et approuver le codec wire versionné, puis implémenter les adaptateurs HTTP natifs/navigateur sur ce contrat.
 
 ## Validation de la conversion asynchrone
 
-- Commit `ebd7cb41f5589ab5e41768f238b0a3d97c1ac08a` : workflow **CultureOps Rust Core** réussi ; formatage, frontières de dépendances, tests workspace et Clippy réussis.
-- Le test SQLite de dispatch traverse désormais un transport asynchrone qui suspend une fois avant de retourner sa réponse. Le future transporte un `Rc`, donc n'est pas `Send` ; la validation confirme que le runtime partagé n'impose pas cette contrainte.
-- La CI générale du commit `ebd7cb4` est encore en cours lors de cette mise à jour.
+- Commit `ebd7cb41f5589ab5e41768f238b0a3d97c1ac08a` : workflows **CultureOps Rust Core** et **CI** généraux réussis ; les deux runs se sont terminés avec succès.
+- Le workflow **CultureOps Rust Core** run `48227287411` est également terminé avec succès : formatage, frontières de dépendances, tests du workspace et Clippy réussis.
+- Le test SQLite de dispatch traverse un transport asynchrone qui suspend une fois avant de retourner sa réponse. Le future transporte un `Rc`, donc n'est pas `Send` ; la validation confirme que le runtime partagé n'impose pas cette contrainte.
+- Cette validation Rust Core ne remplace pas une validation sous Rust 1.77, ni une CI générale du même commit documentaire.
 
 ## Critères d'acceptation
 
