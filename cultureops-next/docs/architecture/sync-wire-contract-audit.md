@@ -47,3 +47,28 @@ Il serait incorrect d'inventer ces éléments dans un client HTTP et de le prés
 5. Exécuter les tests d'intégration sur un environnement Supabase approuvé avant de compter les jalons Supabase ou Sync.
 
 **Effet sur la progression :** aucun jalon n'est ajouté par cet audit documentaire. Le contrat wire et le transport réel restent à livrer.
+
+## Matrice de conformité à implémenter avec les fixtures wire
+
+Cette matrice reprend les variantes métier existantes. Les statuts HTTP et les noms de champs restent volontairement à fixer dans le contrat versionné ; aucune correspondance n'est présumée ici.
+
+| Cas de fixture | Vérification obligatoire côté adaptateur | Résultat métier attendu |
+|---|---|---|
+| Reçu Applied correspondant | scope, operation ID, digest, révision non nulle, timestamp valide | Applied |
+| Reçu AlreadyApplied correspondant | mêmes contrôles que Applied | AlreadyApplied |
+| Reçu avec scope différent | rejet strict, aucun acquittement | erreur d'intégrité |
+| Reçu avec operation ID différent | rejet strict, aucun acquittement | erreur d'intégrité |
+| Reçu avec digest différent | rejet strict, aucun acquittement | erreur d'intégrité |
+| Conflit pour une autre opération | rejet strict, ne pas bloquer la mauvaise entrée FIFO | erreur d'intégrité |
+| Session expirée / scope interdit / action interdite | préserver le code d'autorisation et l'indication de réauthentification | Unauthorized |
+| Indisponibilité / limitation de débit / transaction annulée | préserver le code et le délai serveur ; ne jamais transformer en succès | RetryableFailure |
+| Version, schéma, enveloppe ou digest rejeté | préserver le code permanent ; ne pas réessayer la même enveloppe inchangée | Rejected |
+| Corps vide, JSON invalide, variante inconnue ou champs obligatoires absents | ne jamais fabriquer une réponse métier par défaut | erreur de décodage non ambiguë |
+| Statut HTTP et corps contradictoires | refuser la réponse ; ne pas choisir silencieusement l'un des deux | erreur de protocole |
+| Réponse reçue après expiration de lease | ne pas acquitter localement avec une lease expirée | refus de persistance / récupération |
+
+## Couverture déjà présente dans le runtime
+
+Le runtime actuel contrôle déjà, avant l'appel du port transport, le scope, l'identifiant d'opération, le digest, les capacités annoncées et la validité temporelle de la lease. Après le transport, il valide le reçu et traite séparément les variantes Applied, AlreadyApplied, Conflict, Unauthorized, RetryableFailure et Rejected. Des tests couvrent notamment le refus d'une enveloppe non annoncée et le refus d'un reçu qui ne correspond pas à l'opération.
+
+La future couche HTTP doit donc se limiter à une traduction wire stricte vers ces types existants. Elle ne doit pas déplacer la politique d'outbox ou les décisions métier dans l'adaptateur.
