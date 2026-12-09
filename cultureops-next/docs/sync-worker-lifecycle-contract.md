@@ -1,4 +1,4 @@
-# Sync worker lifecycle contract (version 1)
+# Sync worker lifecycle contract (version 2)
 
 This document defines the runtime boundary for delivering one FIFO outbox operation.
 It is a release contract, not evidence that an Android, Web, or Supabase worker exists.
@@ -67,10 +67,11 @@ later operation while the FIFO head is unresolved.
    missing item results are not success.
 8. **Persist outcome.** In a new local transaction, use only the owner-checked
    outcome method for this lease. A validated success uses
-   `acknowledge_claimed`; a validated conflict uses `mark_conflict_claimed`.
-   The adapter must atomically verify the same owner token and that the lease
-   is still live at the outcome timestamp, then persist the terminal state and
-   clear the claim. Commit before reporting completion to the runtime.
+   `acknowledge_claimed`; a validated conflict uses `mark_conflict_claimed`;
+   a permanent rejection uses `mark_rejected_claimed` with its typed rejection
+   code. The adapter must atomically verify the same owner token and that the
+   lease is still live at the outcome timestamp, then persist the terminal state
+   and clear the claim. Commit before reporting completion to the runtime.
 9. **Stop or continue.** Continue to the next FIFO head only after the previous
    outcome commit is confirmed. Any ambiguous local commit result stops the
    run; reload state rather than assuming either success or failure.
@@ -84,7 +85,7 @@ later operation while the FIFO head is unresolved.
 | Unauthorized/session invalid | Preserve pending operation and claim until expiry | Pause this scope; do not refresh into another identity |
 | Retryable server response | Preserve pending operation and retry metadata; do not acknowledge | Stop; retry after retry deadline and lease expiry |
 | Timeout, disconnect, truncated or otherwise unknown response | Preserve exact operation identity and payload; do not acknowledge or mark conflict | Stop; replay later with same ID and digest |
-| Permanent rejection or unsupported payload | Preserve the operation and diagnostic evidence; do not silently discard or acknowledge | Pause this scope pending an explicit correction/replacement policy |
+| Permanent rejection or unsupported payload | Persist a distinct terminal `Rejected { code }` phase and retain the original operation plus diagnostic code; never acknowledge it | Pause this scope; require an explicit corrected replacement/new operation before resuming |
 | Claim returns false | No network request and no attempt-side action by the worker | Reload and reschedule |
 | Owner-checked outcome rejected because lease expired/replaced | Do not fall back to legacy acknowledge/conflict methods | Stop; a later owner replays the same operation |
 
@@ -92,13 +93,13 @@ A transport-level HTTP success is not an application acknowledgement. Only a
 validated typed success receipt followed by a committed owner-checked local
 transition completes delivery.
 
-The current core lifecycle has terminal acknowledgement and conflict states,
-but no general permanent-rejection terminal state or lease-release operation.
-Therefore unauthorized, retryable, unknown, and permanent-rejection outcomes
-must remain pending under the existing contract; the lease is allowed to expire.
-Adding a release/pause state or a rejected terminal state requires a separate
-explicit domain/API decision and tests. A runtime must not emulate either by
-calling legacy methods against a claimed row.
+The core lifecycle has terminal acknowledgement, conflict, and permanent
+rejection states. A permanent rejection is recorded separately from conflict
+state, with its typed code and timestamp; it is terminal and excluded from
+automatic retry while retaining the original outbox payload for diagnosis.
+Unauthorized, retryable, and unknown outcomes remain pending and their lease
+is allowed to expire. There is still no lease-release operation. A runtime
+must not emulate release by calling legacy methods against a claimed row.
 
 ## Crash and ambiguity rules
 
@@ -113,6 +114,7 @@ calling legacy methods against a claimed row.
 | Response arrives after lease expiry or replacement | Owner-checked local outcome must fail; do not use an unclaimed legacy outcome |
 | Local outcome commit is ambiguous | Stop and reload; server idempotency makes replay safe |
 | After acknowledgement commit | Operation is terminal locally and must not be sent again |
+| After permanent rejection commit | Rejection code and terminal phase survive restart; operation is excluded from automatic retry |
 
 The runtime must never clear retry metadata, change payload identity, generate a
 replacement ID for an ambiguous outcome, or acknowledge based on an uncommitted
@@ -163,27 +165,27 @@ and a missing/unreadable row; an empty pending-list result alone is insufficient
 because it cannot distinguish acknowledgement from conflict or deletion.
 
 The core helper `decide_ambiguous_sync_acknowledgement_recovery` maps that
-phase read to three conservative decisions:
+phase read to conservative decisions:
 
 - `Acknowledged` means `CompleteLocally`: do not send this operation again.
 - `Pending` means `ReevaluateQueue`: reload the complete FIFO and use normal
   retry/lease scheduling. If it is dispatched again, preserve the exact
   operation ID, canonical payload bytes, schema identity and digest. Server
   idempotency must return the original receipt rather than apply the change twice.
-- `Conflicted`, missing, or unreadable state means `Pause`: do not infer
-  acknowledgement and do not silently replace or discard the operation.
+- `Conflicted` or `Rejected`, missing, or unreadable state means `Pause`:
+  do not infer acknowledgement and do not silently replace or discard the operation.
 
 The SQLite adapter now exposes `sync_operation_phase` for a scope-bound read
-inside a caller-owned fresh transaction. It distinguishes `Pending`,
-`Acknowledged`, `Conflicted` (including its conflict kind), and a missing row.
-The method intentionally returns a phase *kind*, not a terminal timestamp:
-schema v8 did not persist acknowledgement/conflict timestamps, and this read
-must not fabricate them. The SQLite tests cover a committed acknowledgement after restart, a rolled-back
-acknowledgement remaining pending after restart, conflict versus missing, and
-foreign-scope rejection. They are written but remain unexecuted until a Rust
-toolchain is available. Runtime recovery is
-still not implemented; the worker must use this read after an ambiguous commit,
-then follow the core decision and reload the complete FIFO before any retry.
+inside a caller-owned fresh transaction. It distinguishes `Pending`, `Acknowledged`, `Conflicted` (including its
+conflict kind), `Rejected` (including its typed rejection code), and a missing
+row. The method intentionally returns a phase *kind*, not a terminal timestamp:
+schema v9 persists the rejection timestamp in its dedicated table, while
+acknowledgement/conflict timestamps are not stored in the outbox phase read. The SQLite tests cover a committed acknowledgement after restart, a rolled-back
+acknowledgement remaining pending after restart, conflict versus missing,
+foreign-scope rejection, and a permanent rejection surviving a store close/reopen
+while disappearing from both pending queue views. Runtime recovery after an
+ambiguous commit still needs broader worker-level integration; it must use this
+read and reload the complete FIFO before any retry.
 
 ## Lease timing and clock rules
 
@@ -229,8 +231,12 @@ single head lease authorizes later rows.
    timestamp) never acknowledges the row.
 7. A stale/expired owner cannot acknowledge or mark conflict, including after
    another worker reclaims the row.
-8. Retryable, unauthorized, permanent-rejection and unknown outcomes never
-   become successful acknowledgements.
+8. Retryable, unauthorized and unknown outcomes never become successful
+   acknowledgements; permanent rejection is committed as a distinct terminal
+   state and never re-enters automatic delivery. The SQLite integration test
+   `sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged`
+   verifies the typed rejection after reopening the database and confirms both
+   pending queue views are empty.
 9. A lost response after server commit replays the same operation ID and
    digest and accepts only the original validated receipt.
 10. Crash injection at every boundary in the crash table preserves operation
