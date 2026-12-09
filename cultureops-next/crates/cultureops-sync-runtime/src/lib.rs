@@ -288,21 +288,34 @@ pub enum SyncRuntimeTokenClaimError<StorageError, TokenError> {
     Token(TokenError),
 }
 
-fn claim_selected_delivery<U, Q>(
-    unit_of_work: &U,
-    queue: &Q,
-    scope: &LocalStorageScope,
-    entries: &[cultureops_core::SyncQueueEntry<String>],
+struct SyncRuntimeSelectedClaim<'a> {
+    scope: &'a LocalStorageScope,
+    entries: &'a [cultureops_core::SyncQueueEntry<String>],
     operation_id: SyncOperationId,
     owner_token: SyncDeliveryOwnerToken,
     now: i64,
-    policy: &SyncRuntimePolicy,
+    policy: &'a SyncRuntimePolicy,
     lease_duration_seconds: i64,
+}
+
+fn claim_selected_delivery<U, Q>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeSelectedClaim<'_>,
 ) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeClaimError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
 {
+    let SyncRuntimeSelectedClaim {
+        scope,
+        entries,
+        operation_id,
+        owner_token,
+        now,
+        policy,
+        lease_duration_seconds,
+    } = request;
     let operation = entries
         .iter()
         .find(|entry| entry.operation().id() == &operation_id)
@@ -405,13 +418,15 @@ where
     claim_selected_delivery(
         unit_of_work,
         queue,
-        scope,
-        &entries,
-        operation_id,
-        owner_token,
-        now,
-        policy,
-        lease_duration_seconds,
+        SyncRuntimeSelectedClaim {
+            scope,
+            entries: &entries,
+            operation_id,
+            owner_token,
+            now,
+            policy,
+            lease_duration_seconds,
+        },
     )
 }
 
@@ -482,13 +497,15 @@ where
     claim_selected_delivery(
         unit_of_work,
         queue,
-        scope,
-        &entries,
-        operation_id,
-        owner_token,
-        now,
-        policy,
-        lease_duration_seconds,
+        SyncRuntimeSelectedClaim {
+            scope,
+            entries: &entries,
+            operation_id,
+            owner_token,
+            now,
+            policy,
+            lease_duration_seconds,
+        },
     )
     .map_err(SyncRuntimeTokenClaimError::Storage)
 }
