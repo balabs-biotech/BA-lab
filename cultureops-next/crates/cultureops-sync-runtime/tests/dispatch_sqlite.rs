@@ -16,6 +16,20 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_DATABASE_ID: AtomicU64 = AtomicU64::new(1);
 
+fn block_on<F: std::future::Future>(future: F) -> F::Output {
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+    struct TestWake;
+    impl Wake for TestWake { fn wake(self: Arc<Self>) {} }
+    let waker = Waker::from(Arc::new(TestWake));
+    let mut context = Context::from_waker(&waker);
+    let mut future = Box::pin(future);
+    loop { match future.as_mut().poll(&mut context) {
+        Poll::Ready(output) => return output,
+        Poll::Pending => std::thread::yield_now(),
+    }}
+}
+
 struct AcceptedTransport {
     outcome: SyncServerResponse,
 }
@@ -23,7 +37,7 @@ struct AcceptedTransport {
 impl SyncTransportPort for AcceptedTransport {
     type Error = &'static str;
 
-    fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
+    async fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
         Ok(self.outcome.clone())
     }
 }
@@ -119,7 +133,7 @@ fn sqlite_dispatch_sends_then_persists_acknowledgement_under_the_claimed_lease()
             115,
         )),
     };
-    let result = dispatch_claimed_delivery(
+    let result = block_on(dispatch_claimed_delivery(
         &store,
         &store,
         &transport,
@@ -133,7 +147,7 @@ fn sqlite_dispatch_sends_then_persists_acknowledgement_under_the_claimed_lease()
             persistence_now: 120,
             capabilities: &capabilities,
         },
-    )
+    ))
     .unwrap();
     assert_eq!(
         result,
@@ -243,7 +257,7 @@ fn sqlite_dispatch_rejects_a_response_received_after_lease_expiry() {
         )),
     };
     let mut clock_values = [110, 200].into_iter();
-    let result = dispatch_claimed_delivery_with_clock(
+    let result = block_on(dispatch_claimed_delivery_with_clock(
         &store,
         &store,
         &transport,
@@ -256,7 +270,7 @@ fn sqlite_dispatch_rejects_a_response_received_after_lease_expiry() {
             capabilities: &capabilities,
         },
         || clock_values.next().unwrap(),
-    );
+    ));
 
     assert!(matches!(
         result,
@@ -364,7 +378,7 @@ fn sqlite_dispatch_keeps_unauthorized_operation_pending() {
             true,
         )),
     };
-    let result = dispatch_claimed_delivery(
+    let result = block_on(dispatch_claimed_delivery(
         &store,
         &store,
         &transport,
@@ -378,7 +392,7 @@ fn sqlite_dispatch_keeps_unauthorized_operation_pending() {
             persistence_now: 120,
             capabilities: &capabilities,
         },
-    )
+    ))
     .unwrap();
     assert_eq!(
         result,
@@ -489,7 +503,7 @@ fn sqlite_dispatch_keeps_retryable_operation_pending() {
             .unwrap(),
         ),
     };
-    let result = dispatch_claimed_delivery(
+    let result = block_on(dispatch_claimed_delivery(
         &store,
         &store,
         &transport,
@@ -503,7 +517,7 @@ fn sqlite_dispatch_keeps_retryable_operation_pending() {
             persistence_now: 120,
             capabilities: &capabilities,
         },
-    )
+    ))
     .unwrap();
     assert_eq!(
         result,
@@ -612,7 +626,7 @@ fn sqlite_dispatch_persists_conflict_without_acknowledging() {
             None,
         )),
     };
-    let result = dispatch_claimed_delivery(
+    let result = block_on(dispatch_claimed_delivery(
         &store,
         &store,
         &transport,
@@ -626,7 +640,7 @@ fn sqlite_dispatch_persists_conflict_without_acknowledging() {
             persistence_now: 120,
             capabilities: &capabilities,
         },
-    )
+    ))
     .unwrap();
     assert_eq!(
         result,
@@ -740,7 +754,7 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
             None,
         )),
     };
-    let result = dispatch_claimed_delivery(
+    let result = block_on(dispatch_claimed_delivery(
         &store,
         &store,
         &transport,
@@ -754,7 +768,7 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
             persistence_now: 120,
             capabilities: &capabilities,
         },
-    )
+    ))
     .unwrap();
     assert_eq!(
         result,
@@ -1054,7 +1068,7 @@ struct LostConfirmationTransport {
 impl SyncTransportPort for LostConfirmationTransport {
     type Error = &'static str;
 
-    fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
+    async fn send(&self, _envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error> {
         self.calls.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         self.lose_next_confirmation
             .store(true, std::sync::atomic::Ordering::SeqCst);
@@ -1138,7 +1152,7 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
     )
     .unwrap();
 
-    let dispatched = run_one_sync_worker_invocation(
+    let dispatched = block_on(run_one_sync_worker_invocation(
         &unit,
         &queue,
         &transport,
@@ -1171,7 +1185,7 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
             })
         },
         || 110,
-    );
+    ));
 
     assert_eq!(
         dispatched.unwrap(),
