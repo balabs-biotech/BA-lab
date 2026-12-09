@@ -2536,6 +2536,7 @@ mod transport_port_tests {
         SyncTransportEnvelope, UserId,
     };
     use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
 
     struct FakeTransport {
         calls: AtomicUsize,
