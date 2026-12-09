@@ -926,6 +926,7 @@ where
         capabilities,
     } = request;
 
+    let scope = claim.scope;
     let claimed = claim_next_delivery_with_provider(
         unit_of_work,
         queue,
@@ -951,7 +952,7 @@ where
         queue,
         transport,
         SyncRuntimeDispatchRequest {
-            scope: claim.scope,
+            scope,
             operation: &operation,
             expected_digest: &prepared.expected_digest,
             envelope: &prepared.envelope,
