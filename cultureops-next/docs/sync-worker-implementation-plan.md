@@ -137,7 +137,7 @@ evidence of a production worker.
 | Typed dispatch outcomes | Implemented | Applied, AlreadyApplied, Conflict, Unauthorized, RetryableFailure, Rejected |
 | Durable success/conflict/permanent rejection | Implemented | owner-checked SQLite transitions; schema v9 rejection table |
 | Permanent rejection after restart | Implemented and CI-tested | `dispatch_sqlite.rs` closes/reopens SQLite and verifies terminal phase plus exclusion from pending views |
-| Full one-shot worker orchestration | Not yet implemented | caller still composes claim, envelope preparation, dispatch and recovery |
+| Full one-shot worker orchestration | Partial implementation present; CI verification pending | `run_one_sync_worker_invocation` composes lazy FIFO claim, claimed-operation envelope preparation, dispatch and outcome persistence; platform clock injection and broader acceptance coverage remain open |
 | Concrete HTTP/Supabase transport | Not yet implemented | platform adapter boundary only |
 | Android/Web scheduler integration | Deferred | no platform worker is activated |
 
@@ -167,3 +167,8 @@ providers. The invocation returns `Idle`, `WaitUntil`, `ClaimUnavailable`,
 or one typed delivery result; a platform scheduler decides when to invoke it
 again. A later FIFO operation must never be dispatched in the same invocation.
 
+## One-shot orchestration — implementation in progress
+
+The runtime now contains `run_one_sync_worker_invocation`, which composes the existing lazy FIFO claim, an envelope factory receiving only the durably claimed operation, the validated transport dispatch, and the durable outcome handling. Each call returns after at most one operation; `Idle`, `WaitUntil` and `ClaimUnavailable` stop before envelope preparation or transport. The new regression test specifies that a declined claim must not invoke the envelope factory or transport.
+
+This is not yet a completed worker milestone. The current API still receives dispatch and persistence timestamps as values rather than sampling them through a clock port at the required boundaries. The remaining acceptance tests (claim-commit ordering, exact operation passed to the factory, post-transport persistence timestamp, outcome-commit reporting and late-response expiry) and GitHub Actions validation of this implementation are still pending. The official synchronization and global percentages therefore remain unchanged.
