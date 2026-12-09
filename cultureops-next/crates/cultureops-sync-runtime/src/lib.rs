@@ -434,10 +434,7 @@ pub fn claim_next_delivery_with_provider<U, Q, F, TokenError>(
     queue: &Q,
     request: SyncRuntimeTokenClaimRequest<'_>,
     token_provider: F,
-) -> Result<
-    SyncRuntimeClaimOutcome<String>,
-    SyncRuntimeTokenClaimError<U::Error, TokenError>,
->
+) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeTokenClaimError<U::Error, TokenError>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
@@ -453,31 +450,26 @@ where
         lease_duration_seconds,
     } = request;
 
-    let mut read_transaction =
-        unit_of_work
-            .begin_local(scope)
-            .map_err(|source| SyncRuntimeTokenClaimError::Storage(
-                SyncRuntimeClaimError::Storage {
-                    stage: SyncRuntimeStorageStage::BeginRead,
-                    source,
-                },
-            ))?;
+    let mut read_transaction = unit_of_work.begin_local(scope).map_err(|source| {
+        SyncRuntimeTokenClaimError::Storage(SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::BeginRead,
+            source,
+        })
+    })?;
     let entries = queue
         .pending_entries(&mut read_transaction, scope, read_limit)
-        .map_err(|source| SyncRuntimeTokenClaimError::Storage(
-            SyncRuntimeClaimError::Storage {
+        .map_err(|source| {
+            SyncRuntimeTokenClaimError::Storage(SyncRuntimeClaimError::Storage {
                 stage: SyncRuntimeStorageStage::ReadPendingEntries,
                 source,
-            },
-        ))?;
-    read_transaction
-        .commit()
-        .map_err(|source| SyncRuntimeTokenClaimError::Storage(
-            SyncRuntimeClaimError::Storage {
-                stage: SyncRuntimeStorageStage::CommitRead,
-                source,
-            },
-        ))?;
+            })
+        })?;
+    read_transaction.commit().map_err(|source| {
+        SyncRuntimeTokenClaimError::Storage(SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::CommitRead,
+            source,
+        })
+    })?;
 
     let decision = decide_next_sync_delivery(
         scope,
@@ -486,9 +478,9 @@ where
         retry_policy,
         server_minimum_delay_seconds,
     )
-    .map_err(|error| SyncRuntimeTokenClaimError::Storage(
-        SyncRuntimeClaimError::Scheduling(error),
-    ))?;
+    .map_err(|error| {
+        SyncRuntimeTokenClaimError::Storage(SyncRuntimeClaimError::Scheduling(error))
+    })?;
 
     let operation_id = match decision {
         SyncDeliveryDecision::Idle => return Ok(SyncRuntimeClaimOutcome::Idle),
