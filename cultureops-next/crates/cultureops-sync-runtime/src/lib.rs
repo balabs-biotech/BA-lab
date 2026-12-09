@@ -2956,7 +2956,7 @@ mod transport_port_tests {
             clock_reads: Arc::clone(&clock_reads),
         };
 
-        let result = send_validated_envelope_with_clock(
+        let result = crate::test_block_on(send_validated_envelope_with_clock(
             &transport,
             SyncRuntimeClockDispatchRequest {
                 scope: &scope,
@@ -2970,7 +2970,7 @@ mod transport_port_tests {
                 clock_reads.fetch_add(1, Ordering::SeqCst);
                 110
             },
-        );
+        ));
 
         assert!(matches!(result, Ok(SyncServerResponse::Rejected(_))));
         assert_eq!(clock_reads.load(Ordering::SeqCst), 1);
