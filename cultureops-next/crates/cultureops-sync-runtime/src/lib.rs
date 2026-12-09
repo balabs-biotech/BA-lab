@@ -269,18 +269,6 @@ pub enum SyncRuntimeClaimError<E> {
     DispatchEntryMissing,
 }
 
-/// Inputs required to inspect and durably claim the next FIFO operation.
-pub struct SyncRuntimeClaimRequest<'a> {
-    pub scope: &'a LocalStorageScope,
-    pub read_limit: usize,
-    pub now: i64,
-    pub retry_policy: &'a SyncRetryPolicy,
-    pub server_minimum_delay_seconds: Option<u64>,
-    pub policy: &'a SyncRuntimePolicy,
-    pub owner_token: SyncDeliveryOwnerToken,
-    pub lease_duration_seconds: i64,
-}
-
 /// Inputs for lazy secure-token acquisition. The provider is called only when
 /// the FIFO scheduler has selected an operation for delivery.
 pub struct SyncRuntimeTokenClaimRequest<'a> {
