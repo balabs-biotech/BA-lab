@@ -1,8 +1,8 @@
 # Synchronisation — modèle d'exécution du transport
 
-**Statut :** décision technique proposée, à valider avant modification de l'API runtime.  
+**Statut :** frontière asynchrone implémentée dans le runtime ; adaptateurs réseau et contrat wire restent à définir.  
 **Périmètre :** CultureOps Next, branche `cultureops-next/rust-first`.  
-**Effet immédiat :** aucun changement de code, de backend ou de progression.
+**Effet :** changement de l'API Rust du port et des fonctions de dispatch ; aucun client HTTP, codec JSON ou backend n'est ajouté.
 
 ## Constat vérifié
 
@@ -29,7 +29,7 @@ Un transport HTTP natif peut être exposé par un client bloquant, mais l'API Fe
 
 Le problème précède le choix du client HTTP : même avec un format wire approuvé, le port actuel impose une méthode synchrone à chaque adaptateur.
 
-## Décision proposée
+## Décision technique mise en œuvre
 
 Faire évoluer le port de transport et la chaîne de dispatch vers un modèle asynchrone, sans introduire d'exécuteur dans les crates métier ou dans le runtime commun.
 
@@ -67,13 +67,19 @@ La fonction de dispatch et le worker one-shot deviennent eux aussi asynchrones e
 | Ajouter immédiatement Tokio ou un exécuteur au runtime | Déplace une décision de plateforme dans une crate commune et ajoute une dépendance non nécessaire au contrat |
 | Ajouter maintenant un adaptateur HTTP avec des champs JSON supposés | Le contrat wire et le mapping des réponses ne sont pas approuvés ; risque de fausse compatibilité |
 
-## Plan de migration si la décision est approuvée
+## Migration restante après la conversion asynchrone
 
-1. Ajouter des tests de contrat asynchrone avec un transport fake retournant des futures immédiatement prêtes ; vérifier qu'aucun appel ne se produit avant validation de l'enveloppe et du lease.
-2. Convertir `SyncTransportPort`, `send_validated_envelope`, `dispatch_claimed_delivery` et le worker one-shot en fonctions asynchrones, sans modifier l'ordre read → claim commit → network → outcome commit.
+1. **Terminé :** convertir `SyncTransportPort`, `send_validated_envelope`, `dispatch_claimed_delivery`, `dispatch_claimed_delivery_with_clock` et le worker one-shot en fonctions asynchrones, sans modifier l'ordre read → claim commit → network → outcome commit.
+2. **Terminé :** adapter les tests unitaires et SQLite ; un transport de test suspend sa future une fois et conserve un état `Rc` non-`Send` à travers l'attente, démontrant que le runtime n'impose pas `Send` aux futures de plateforme.
 3. Ajouter des tests de timeout/annulation et de réponse tardive : résultat inconnu, aucune persistance de succès, récupération par la même identité d'opération.
-4. Vérifier le workspace avec le Rust minimum 1.77, rustfmt, tous les tests et Clippy.
-5. Seulement ensuite, implémenter le codec wire versionné et les adaptateurs HTTP natifs/navigateur sur un contrat approuvé.
+4. Vérifier explicitement le workspace avec le Rust minimum 1.77 ; la CI actuelle utilise le toolchain stable, tandis que le manifeste déclare 1.77.
+5. Définir et approuver le codec wire versionné, puis implémenter les adaptateurs HTTP natifs/navigateur sur ce contrat.
+
+## Validation de la conversion asynchrone
+
+- Commit `ebd7cb41f5589ab5e41768f238b0a3d97c1ac08a` : workflow **CultureOps Rust Core** réussi ; formatage, frontières de dépendances, tests workspace et Clippy réussis.
+- Le test SQLite de dispatch traverse désormais un transport asynchrone qui suspend une fois avant de retourner sa réponse. Le future transporte un `Rc`, donc n'est pas `Send` ; la validation confirme que le runtime partagé n'impose pas cette contrainte.
+- La CI générale du commit `ebd7cb4` est encore en cours lors de cette mise à jour.
 
 ## Critères d'acceptation
 
@@ -86,4 +92,4 @@ La fonction de dispatch et le worker one-shot deviennent eux aussi asynchrones e
 
 ## Incidence sur la progression
 
-Aucun jalon n'est crédité par cette proposition. Le worker interne reste à **87,0 %**, la synchronisation officielle à **50,0 %** et le global pondéré à **48,72 %**. Le transport HTTP concret, le serveur idempotent et les intégrations Android/Web restent non livrés.
+La conversion asynchrone est livrée, mais ne clôt pas le jalon transport : le transport HTTP concret, le serveur idempotent et les intégrations Android/Web restent non livrés. Les scores ne changent donc pas : worker interne **87,0 %**, synchronisation officielle **50,0 %** et global pondéré **48,72 %**.
