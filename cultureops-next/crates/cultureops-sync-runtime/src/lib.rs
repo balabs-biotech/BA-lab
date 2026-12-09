@@ -1479,6 +1479,7 @@ mod inspection_tests {
 
     #[test]
     fn one_shot_worker_stops_when_claim_is_declined_without_preparing_or_sending() {
+        use cultureops_core::{SyncDigestCapability, SyncPayloadSchemaCapability};
         struct NeverTransport(Arc<Mutex<bool>>);
         impl SyncTransportPort for NeverTransport {
             type Error = &'static str;
