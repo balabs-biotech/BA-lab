@@ -803,8 +803,9 @@ impl SqliteLocalStore {
 
 impl SqliteLocalStore {
     /// Reads the durable phase of one operation inside the caller's fresh transaction.
-    /// The result distinguishes an acknowledged row from a conflict or a missing row;
-    /// terminal timestamps are not fabricated because schema v8 does not persist them.
+    /// The result distinguishes pending, acknowledged, conflicted, rejected, and missing
+    /// operations. Only rejection timestamps are stored in schema v9; this phase-kind
+    /// projection never fabricates acknowledgement or conflict timestamps.
     pub fn sync_operation_phase(
         &self,
         transaction: &mut SqliteTransaction,
