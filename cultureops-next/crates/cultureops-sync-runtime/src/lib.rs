@@ -1587,8 +1587,6 @@ mod inspection_tests {
                     policy: &runtime_policy,
                     lease_duration_seconds: 90,
                 },
-                dispatch_now: 110,
-                persistence_now: 120,
                 capabilities: &capabilities,
             },
             || {
