@@ -238,6 +238,23 @@ fn sqlite_reopen_recognizes_acknowledgement_after_ambiguous_commit_without_redel
     transaction.commit().unwrap();
     assert!(pending.is_empty());
 
+    // Recovery must not make the acknowledged operation eligible for another claim.
+    assert_eq!(
+        claim_next_delivery(
+            &reopened,
+            &reopened,
+            claim_request(
+                &scope,
+                120,
+                "worker-after-ambiguous-ack",
+                &retry_policy,
+                &runtime_policy,
+            ),
+        )
+        .unwrap(),
+        SyncRuntimeClaimOutcome::Idle
+    );
+
     drop(reopened);
     let _ = std::fs::remove_file(path);
 }
