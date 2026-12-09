@@ -1231,6 +1231,44 @@ mod inspection_tests {
     }
 
     #[test]
+    fn idle_queue_does_not_request_a_delivery_owner_token() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        queue.entries.clear();
+        let mut token_requests = 0;
+        let policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+
+        let result = claim_next_delivery_with_provider(
+            &unit,
+            &queue,
+            SyncRuntimeTokenClaimRequest {
+                scope: &scope(),
+                read_limit: 16,
+                now: 100,
+                retry_policy: &policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                lease_duration_seconds: 90,
+            },
+            || {
+                token_requests += 1;
+                Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("unused-owner").unwrap())
+            },
+        );
+
+        assert_eq!(result, Ok(SyncRuntimeClaimOutcome::Idle));
+        assert_eq!(token_requests, 0);
+        assert_eq!(*committed.lock().unwrap(), 1);
+        assert!(!*queue.claim_called.lock().unwrap());
+    }
+
+    #[test]
     fn persists_only_a_valid_receipt_and_reports_success_after_commit() {
         let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
