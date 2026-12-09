@@ -644,7 +644,9 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
     let phase = reopened
         .operation_phase(&mut transaction, &scope, &operation_id)
         .unwrap();
-    let pending = reopened.pending_entries(&mut transaction, &scope, 16).unwrap();
+    let pending = reopened
+        .pending_entries(&mut transaction, &scope, 16)
+        .unwrap();
     let pending_operations = reopened.pending(&mut transaction, &scope, 16).unwrap();
     transaction.commit().unwrap();
     assert_eq!(
