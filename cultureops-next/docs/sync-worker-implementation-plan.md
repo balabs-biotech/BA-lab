@@ -141,9 +141,10 @@ evidence of a production worker.
 | Concrete HTTP/Supabase transport | Not yet implemented | platform adapter boundary only |
 | Android/Web scheduler integration | Deferred | no platform worker is activated |
 
-The Rust Core workflow on commit `14a2b8fa6ac9242405e988382aaa9f71c8983ef1`
+The Rust Core workflow on commit `bf06eddfa69d7b77f25ce10abacf5a4251729785`
 passed formatting, dependency-boundary checks, all workspace tests and Clippy.
-The run includes the clock-boundary and late-response SQLite regression tests.
+The run includes the clock-boundary, late-response SQLite, exact-claimed-operation
+factory, and terminal-outcome commit-failure regression tests.
 
 ## Next implementation slice: one-shot worker orchestration
 
@@ -175,4 +176,4 @@ The worker receives a platform clock closure. The dispatch path validates the en
 
 CI-tested evidence on commit `14a2b8fa6ac9242405e988382aaa9f71c8983ef1` includes: no clock read when claim is declined; dispatch clock sampled after validation and before transport; real SQLite late-response test where a response after lease expiry cannot persist an acknowledgement and the operation remains pending. Rust formatting, dependency boundaries, workspace tests and Clippy passed.
 
-This is still not a production worker milestone. The exact-operation factory test is now CI-validated on commit `aeaa0b20e627223697de486170099f849cf8cb51`: with two FIFO entries present, the envelope factory receives only `fifo-head`, and preparation occurs only after the read snapshot and exclusive claim transactions commit. Remaining work includes explicit outcome-commit reporting coverage for each terminal response, a concrete HTTP/Supabase transport, and Android/Web scheduler integration. The official synchronization and global percentages therefore remain unchanged.
+This is still not a production worker milestone. The exact-operation factory test is now CI-validated on commit `aeaa0b20e627223697de486170099f849cf8cb51`: with two FIFO entries present, the envelope factory receives only `fifo-head`, and preparation occurs only after the read snapshot and exclusive claim transactions commit. CI now also validates `terminal_outcome_persistence_never_reports_success_when_commit_fails` on commit `bf06eddfa69d7b77f25ce10abacf5a4251729785`: Accepted, Conflict and Rejected persistence each return a commit-stage error rather than reporting a successful terminal outcome when the local transaction commit fails. Remaining work includes an end-to-end dispatch-level ambiguous-commit recovery test, a concrete HTTP/Supabase transport, and Android/Web scheduler integration. The official synchronization and global percentages therefore remain unchanged.
