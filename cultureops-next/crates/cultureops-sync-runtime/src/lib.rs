@@ -636,10 +636,11 @@ pub enum SyncRuntimePolicyError {
 /// Implementations perform the actual authenticated network exchange and must
 /// decode the response strictly into the domain outcome. They must not mutate
 /// local outbox state; persistence remains a separate runtime transaction.
+#[allow(async_fn_in_trait)]
 pub trait SyncTransportPort {
     type Error;
 
-    fn send(&self, envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error>;
+    async async fn send(&self, envelope: &SyncTransportEnvelope) -> Result<SyncServerResponse, Self::Error>;
 }
 
 /// Errors that prevent a claimed operation from reaching the transport.
@@ -660,7 +661,7 @@ pub enum SyncRuntimeTransportError<E> {
 /// The returned outcome is still untrusted. The caller must pass it through
 /// `persist_sync_apply_outcome` before treating the operation as complete.
 #[allow(clippy::too_many_arguments)]
-pub fn send_validated_envelope<T: SyncTransportPort>(
+pub async fn send_validated_envelope<T: SyncTransportPort>(
     transport: &T,
     scope: &LocalStorageScope,
     operation: &SyncOperation<String>,
@@ -682,6 +683,7 @@ pub fn send_validated_envelope<T: SyncTransportPort>(
         },
         || now,
     )
+    .await
 }
 
 /// Data required to dispatch one claimed operation with a live platform clock.
@@ -696,7 +698,7 @@ pub struct SyncRuntimeClockDispatchRequest<'a> {
 
 /// Validates the immutable envelope before sampling the dispatch clock and
 /// invoking the transport. The clock is sampled at the transport boundary.
-fn send_validated_envelope_with_clock<T, Clock>(
+async fn send_validated_envelope_with_clock<T, Clock>(
     transport: &T,
     request: SyncRuntimeClockDispatchRequest<'_>,
     mut clock: Clock,
@@ -737,6 +739,7 @@ where
 
     transport
         .send(envelope)
+        .await
         .map_err(SyncRuntimeTransportError::Transport)
 }
 
@@ -771,7 +774,7 @@ pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
 /// checks pass. A successful response is persisted in a fresh local
 /// transaction, with the lease checked again using `persistence_now` so a
 /// response arriving after lease expiry cannot acknowledge the queue item.
-pub fn dispatch_claimed_delivery<U, Q, T>(
+pub async fn dispatch_claimed_delivery<U, Q, T>(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
@@ -796,11 +799,12 @@ where
     dispatch_claimed_delivery_with_clock(unit_of_work, queue, transport, clock_request, || {
         timestamps.next().unwrap_or(persistence_now)
     })
+    .await
 }
 
 /// Dispatches one claimed operation using a platform clock sampled immediately
 /// before transport and immediately after the transport returns.
-pub fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock>(
+pub async fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock>(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
@@ -834,6 +838,7 @@ where
         },
         &mut clock,
     )
+    .await
     .map_err(SyncRuntimeDispatchError::Transport)?;
 
     let persistence_now = clock();
@@ -980,7 +985,7 @@ pub enum SyncRuntimeWorkerError<StorageError, TokenError, EnvelopeError, Transpo
 /// Runs exactly one FIFO worker invocation: inspect, claim, prepare, send and
 /// persist. The envelope factory receives only the operation returned by the
 /// committed claim. No subsequent FIFO entry is processed in this invocation.
-pub fn run_one_sync_worker_invocation<
+pub async fn run_one_sync_worker_invocation<
     U,
     Q,
     T,
@@ -1044,7 +1049,8 @@ where
             capabilities,
         },
         clock,
-    );
+    )
+    .await;
 
     let result = match result {
         Ok(result) => result,
@@ -1393,6 +1399,21 @@ where
 }
 
 #[cfg(test)]
+fn test_block_on<F: std::future::Future>(future: F) -> F::Output {
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+    struct TestWake;
+    impl Wake for TestWake { fn wake(self: Arc<Self>) {} }
+    let waker = Waker::from(Arc::new(TestWake));
+    let mut context = Context::from_waker(&waker);
+    let mut future = Box::pin(future);
+    loop { match future.as_mut().poll(&mut context) {
+        Poll::Ready(output) => return output,
+        Poll::Pending => std::thread::yield_now(),
+    }}
+}
+
+#[cfg(test)]
 mod inspection_tests {
     use super::*;
     use cultureops_core::{
@@ -1596,7 +1617,7 @@ mod inspection_tests {
         impl SyncTransportPort for NeverTransport {
             type Error = &'static str;
 
-            fn send(
+            async fn send(
                 &self,
                 _envelope: &SyncTransportEnvelope,
             ) -> Result<SyncServerResponse, Self::Error> {
@@ -1632,7 +1653,7 @@ mod inspection_tests {
         let mut envelope_preparations = 0;
         let mut clock_reads = 0;
 
-        let result = run_one_sync_worker_invocation(
+        let result = crate::test_block_on(run_one_sync_worker_invocation(
             &unit,
             &queue,
             &transport,
@@ -1660,7 +1681,7 @@ mod inspection_tests {
                 clock_reads += 1;
                 100
             },
-        );
+        ));
 
         assert_eq!(result, Ok(SyncRuntimeWorkerOutcome::ClaimUnavailable));
         assert_eq!(token_requests, 1);
@@ -1678,7 +1699,7 @@ mod inspection_tests {
         impl SyncTransportPort for NeverTransport {
             type Error = &'static str;
 
-            fn send(
+            async fn send(
                 &self,
                 _envelope: &SyncTransportEnvelope,
             ) -> Result<SyncServerResponse, Self::Error> {
@@ -1717,7 +1738,7 @@ mod inspection_tests {
         let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
         let prepared_operation_ids = Arc::new(Mutex::new(Vec::new()));
 
-        let result = run_one_sync_worker_invocation(
+        let result = crate::test_block_on(run_one_sync_worker_invocation(
             &unit,
             &queue,
             &NeverTransport,
@@ -1745,7 +1766,7 @@ mod inspection_tests {
                 }
             },
             || 110,
-        );
+        ));
 
         assert_eq!(
             result,
@@ -2780,7 +2801,7 @@ mod transport_port_tests {
     impl SyncTransportPort for FakeTransport {
         type Error = &'static str;
 
-        fn send(
+        async fn send(
             &self,
             _envelope: &SyncTransportEnvelope,
         ) -> Result<SyncServerResponse, Self::Error> {
@@ -2873,7 +2894,7 @@ mod transport_port_tests {
         )
         .unwrap();
 
-        let result = send_validated_envelope(
+        let result = crate::test_block_on(send_validated_envelope(
             &transport,
             &scope,
             &operation,
@@ -2882,7 +2903,7 @@ mod transport_port_tests {
             &lease,
             110,
             &unsupported,
-        );
+        ));
 
         assert!(matches!(
             result,
@@ -2905,7 +2926,7 @@ mod transport_port_tests {
         impl SyncTransportPort for ClockObservingTransport {
             type Error = &'static str;
 
-            fn send(
+            async fn send(
                 &self,
                 _envelope: &SyncTransportEnvelope,
             ) -> Result<SyncServerResponse, Self::Error> {
@@ -2957,7 +2978,7 @@ mod transport_port_tests {
             outcome: SyncServerResponse::Applied(receipt),
         };
 
-        let result = send_validated_envelope(
+        let result = crate::test_block_on(send_validated_envelope(
             &transport,
             &scope,
             &operation,
@@ -2966,7 +2987,7 @@ mod transport_port_tests {
             &lease,
             110,
             &capabilities,
-        );
+        ));
 
         assert!(matches!(result, Ok(SyncServerResponse::Applied(_))));
         assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
