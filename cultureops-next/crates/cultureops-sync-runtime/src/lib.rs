@@ -967,8 +967,8 @@ pub fn run_one_sync_worker_invocation<
     transport: &T,
     request: SyncRuntimeWorkerRequest<'_>,
     token_provider: TokenProvider,
-    clock: Clock,
     envelope_factory: EnvelopeFactory,
+    clock: Clock,
 ) -> Result<
     SyncRuntimeWorkerOutcome,
     SyncRuntimeWorkerError<U::Error, TokenError, EnvelopeError, T::Error>,
