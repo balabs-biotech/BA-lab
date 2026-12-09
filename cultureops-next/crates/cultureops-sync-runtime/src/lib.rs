@@ -682,22 +682,36 @@ pub fn send_validated_envelope<T: SyncTransportPort>(
     )
 }
 
+/// Data required to dispatch one claimed operation with a live platform clock.
+pub struct SyncRuntimeClockDispatchRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation: &'a SyncOperation<String>,
+    pub expected_digest: &'a SyncPayloadDigest,
+    pub envelope: &'a SyncTransportEnvelope,
+    pub lease: &'a SyncDeliveryLease,
+    pub capabilities: &'a SyncCapabilityDocument,
+}
+
 /// Validates the immutable envelope before sampling the dispatch clock and
 /// invoking the transport. The clock is sampled at the transport boundary.
 fn send_validated_envelope_with_clock<T, Clock>(
     transport: &T,
-    scope: &LocalStorageScope,
-    operation: &SyncOperation<String>,
-    expected_digest: &SyncPayloadDigest,
-    envelope: &SyncTransportEnvelope,
-    lease: &SyncDeliveryLease,
-    capabilities: &SyncCapabilityDocument,
+    request: SyncRuntimeClockDispatchRequest<'_>,
     mut clock: Clock,
 ) -> Result<SyncServerResponse, SyncRuntimeTransportError<T::Error>>
 where
     T: SyncTransportPort,
     Clock: FnMut() -> i64,
 {
+    let SyncRuntimeClockDispatchRequest {
+        scope,
+        operation,
+        expected_digest,
+        envelope,
+        lease,
+        capabilities,
+    } = request;
+
     if operation.scope() != scope || envelope.organization_id() != scope.organization_id() {
         return Err(SyncRuntimeTransportError::ScopeMismatch);
     }
@@ -769,7 +783,15 @@ where
     let dispatch_now = request.dispatch_now;
     let persistence_now = request.persistence_now;
     let mut timestamps = [dispatch_now, persistence_now].into_iter();
-    dispatch_claimed_delivery_with_clock(unit_of_work, queue, transport, request, || {
+    let clock_request = SyncRuntimeClockDispatchRequest {
+        scope: request.scope,
+        operation: request.operation,
+        expected_digest: request.expected_digest,
+        envelope: request.envelope,
+        lease: request.lease,
+        capabilities: request.capabilities,
+    };
+    dispatch_claimed_delivery_with_clock(unit_of_work, queue, transport, clock_request, || {
         timestamps.next().unwrap_or(persistence_now)
     })
 }
@@ -780,7 +802,7 @@ pub fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock>(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
-    request: SyncRuntimeDispatchRequest<'_>,
+    request: SyncRuntimeClockDispatchRequest<'_>,
     mut clock: Clock,
 ) -> Result<SyncRuntimeApplyResult, SyncRuntimeDispatchError<T::Error, U::Error>>
 where
@@ -789,24 +811,25 @@ where
     T: SyncTransportPort,
     Clock: FnMut() -> i64,
 {
-    let SyncRuntimeDispatchRequest {
+    let SyncRuntimeClockDispatchRequest {
         scope,
         operation,
         expected_digest,
         envelope,
         lease,
         capabilities,
-        ..
     } = request;
 
     let outcome = send_validated_envelope_with_clock(
         transport,
-        scope,
-        operation,
-        expected_digest,
-        envelope,
-        lease,
-        capabilities,
+        SyncRuntimeClockDispatchRequest {
+            scope,
+            operation,
+            expected_digest,
+            envelope,
+            lease,
+            capabilities,
+        },
         &mut clock,
     )
     .map_err(SyncRuntimeDispatchError::Transport)?;
@@ -1007,14 +1030,12 @@ where
         unit_of_work,
         queue,
         transport,
-        SyncRuntimeDispatchRequest {
+        SyncRuntimeClockDispatchRequest {
             scope,
             operation: &operation,
             expected_digest: &prepared.expected_digest,
             envelope: &prepared.envelope,
             lease: &lease,
-            dispatch_now: 0,
-            persistence_now: 0,
             capabilities,
         },
         clock,
