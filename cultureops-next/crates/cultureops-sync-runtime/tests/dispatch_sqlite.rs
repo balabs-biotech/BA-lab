@@ -1071,10 +1071,7 @@ impl SyncTransportPort for LostConfirmationTransport {
 #[test]
 fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_is_lost() {
     use cultureops_sync_runtime::{
-        recover_ambiguous_acknowledgement, run_one_sync_worker_invocation,
-        SyncRuntimeAcknowledgementRecoveryRequest, SyncRuntimeDispatchError,
-        SyncRuntimeStorageStage, SyncRuntimeTokenClaimRequest, SyncRuntimeWorkerError,
-        SyncRuntimeWorkerRequest,
+        run_one_sync_worker_invocation, SyncRuntimeTokenClaimRequest, SyncRuntimeWorkerRequest,
     };
 
     let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
@@ -1176,32 +1173,11 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
         || 110,
     );
 
-    assert!(matches!(
-        dispatched,
-        Err(SyncRuntimeWorkerError::Dispatch(
-            SyncRuntimeDispatchError::Persistence(
-                cultureops_sync_runtime::SyncRuntimeApplyError::Storage {
-                    stage: SyncRuntimeStorageStage::CommitAcknowledge,
-                    source: AmbiguousCommitError::LostCommitConfirmation,
-                }
-            )
-        ))
-    ));
-    assert_eq!(transport.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
-
-    let recovered = recover_ambiguous_acknowledgement(
-        &unit,
-        &queue,
-        SyncRuntimeAcknowledgementRecoveryRequest {
-            scope: &scope,
-            operation_id: &operation_id,
-        },
-    )
-    .unwrap();
     assert_eq!(
-        recovered,
-        cultureops_core::SyncAcknowledgementRecoveryDecision::CompleteLocally
+        dispatched.unwrap(),
+        cultureops_sync_runtime::SyncRuntimeWorkerOutcome::RecoveredAcknowledgement
     );
+    assert_eq!(transport.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
 
     let mut read = store.begin_local(&scope).unwrap();
     assert_eq!(
