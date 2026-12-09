@@ -1814,26 +1814,6 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         Err(SqliteStorageError::InvalidStoredSyncOperation)
     }
 
-    fn mark_rejected_claimed(
-        &self,
-        transaction: &mut SqliteTransaction,
-        scope: &LocalStorageScope,
-        operation_id: &SyncOperationId,
-        code: SyncServerRejectionCode,
-        lease: &SyncDeliveryLease,
-        rejected_at: i64,
-    ) -> Result<(), Self::Error> {
-        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_rejected_claimed(
-            self.store,
-            transaction,
-            scope,
-            operation_id,
-            code,
-            lease,
-            rejected_at,
-        )
-    }
-
     fn acknowledge(
         &self,
         transaction: &mut SqliteTransaction,
@@ -2254,6 +2234,26 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteMeasur
             conflict,
             lease,
             conflicted_at,
+        )
+    }
+
+    fn mark_rejected_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        code: SyncServerRejectionCode,
+        lease: &SyncDeliveryLease,
+        rejected_at: i64,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_rejected_claimed(
+            self.store,
+            transaction,
+            scope,
+            operation_id,
+            code,
+            lease,
+            rejected_at,
         )
     }
 
