@@ -672,12 +672,14 @@ pub fn send_validated_envelope<T: SyncTransportPort>(
 ) -> Result<SyncServerResponse, SyncRuntimeTransportError<T::Error>> {
     send_validated_envelope_with_clock(
         transport,
-        scope,
-        operation,
-        expected_digest,
-        envelope,
-        lease,
-        capabilities,
+        SyncRuntimeClockDispatchRequest {
+            scope,
+            operation,
+            expected_digest,
+            envelope,
+            lease,
+            capabilities,
+        },
         || now,
     )
 }
