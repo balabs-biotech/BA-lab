@@ -2661,6 +2661,59 @@ mod transport_port_tests {
     }
 
     #[test]
+    fn clocked_transport_samples_dispatch_time_after_validation_and_before_send() {
+        struct ClockObservingTransport {
+            calls: AtomicUsize,
+            clock_reads: Arc<AtomicUsize>,
+        }
+
+        impl SyncTransportPort for ClockObservingTransport {
+            type Error = &'static str;
+
+            fn send(
+                &self,
+                _envelope: &SyncTransportEnvelope,
+            ) -> Result<SyncServerResponse, Self::Error> {
+                assert_eq!(self.clock_reads.load(Ordering::SeqCst), 1);
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Ok(SyncServerResponse::Rejected(
+                    cultureops_core::SyncServerRejected::new(
+                        cultureops_core::SyncServerRejectionCode::InvalidEnvelope,
+                        None,
+                    ),
+                ))
+            }
+        }
+
+        let (scope, operation, digest, envelope, lease, capabilities) = fixture();
+        let clock_reads = Arc::new(AtomicUsize::new(0));
+        let transport = ClockObservingTransport {
+            calls: AtomicUsize::new(0),
+            clock_reads: Arc::clone(&clock_reads),
+        };
+
+        let result = send_validated_envelope_with_clock(
+            &transport,
+            SyncRuntimeClockDispatchRequest {
+                scope: &scope,
+                operation: &operation,
+                expected_digest: &digest,
+                envelope: &envelope,
+                lease: &lease,
+                capabilities: &capabilities,
+            },
+            || {
+                clock_reads.fetch_add(1, Ordering::SeqCst);
+                110
+            },
+        );
+
+        assert!(matches!(result, Ok(SyncServerResponse::Rejected(_))));
+        assert_eq!(clock_reads.load(Ordering::SeqCst), 1);
+        assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
     fn sends_only_after_envelope_capability_and_lease_validation() {
         let (scope, operation, digest, envelope, lease, capabilities) = fixture();
         let receipt = SyncApplyReceipt::new(scope.clone(), operation.id().clone(), digest, 7, 110);
