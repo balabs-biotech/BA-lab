@@ -925,8 +925,8 @@ where
     Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
     T: SyncTransportPort,
     TokenProvider: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
-    EnvelopeFactory: FnOnce(&SyncOperation<String>)
-        -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
+    EnvelopeFactory:
+        FnOnce(&SyncOperation<String>) -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
 {
     let SyncRuntimeWorkerRequest {
         claim,
@@ -936,9 +936,8 @@ where
     } = request;
 
     let scope = claim.scope;
-    let claimed =
-        claim_next_delivery_with_provider(unit_of_work, queue, claim, token_provider)
-            .map_err(SyncRuntimeWorkerError::Claim)?;
+    let claimed = claim_next_delivery_with_provider(unit_of_work, queue, claim, token_provider)
+        .map_err(SyncRuntimeWorkerError::Claim)?;
 
     let (operation, lease) = match claimed {
         SyncRuntimeClaimOutcome::Idle => return Ok(SyncRuntimeWorkerOutcome::Idle),
