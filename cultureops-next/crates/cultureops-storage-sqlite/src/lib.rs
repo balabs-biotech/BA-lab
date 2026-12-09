@@ -4263,13 +4263,14 @@ mod tests {
         let initial = SqliteLocalStore::open(&path).unwrap();
         drop(initial);
 
-        // Rewind only the test fixture to v6 so all workers race to apply v7.
+        // Rewind only the test fixture to v6 so all workers race through v9.
         let fixture = rusqlite::Connection::open(&path).unwrap();
         fixture
             .execute_batch(
                 "
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
+                DROP TABLE IF EXISTS sync_outbox_rejections;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
