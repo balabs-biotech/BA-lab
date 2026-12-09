@@ -247,8 +247,7 @@ fn sqlite_dispatch_rejects_a_response_received_after_lease_expiry() {
         &store,
         &store,
         &transport,
-        SyncRuntimeClockDispatchRequest {
-            scope: &scope,
+        SyncRuntimeClockDispatchRequest {            scope: &scope,
             operation: &claimed_operation,
             expected_digest: &digest,
             envelope: &envelope,
@@ -497,8 +496,7 @@ fn sqlite_dispatch_keeps_retryable_operation_pending() {
             scope: &scope,
             operation: &claimed_operation,
             expected_digest: &digest,
-            envelope: &envelope,
-            lease: &lease,
+            envelope: &envelope,            lease: &lease,
             dispatch_now: 110,
             persistence_now: 120,
             capabilities: &capabilities,
@@ -747,8 +745,7 @@ fn sqlite_dispatch_keeps_permanently_rejected_operation_unacknowledged() {
         SyncRuntimeDispatchRequest {
             scope: &scope,
             operation: &claimed_operation,
-            expected_digest: &digest,
-            envelope: &envelope,
+            expected_digest: &digest,            envelope: &envelope,
             lease: &lease,
             dispatch_now: 110,
             persistence_now: 120,
@@ -808,6 +805,15 @@ impl From<SqliteStorageError> for AmbiguousCommitError {
     }
 }
 
+impl std::fmt::Display for AmbiguousCommitError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Storage(error) => write!(formatter, "SQLite storage error: {error}"),
+            Self::LostCommitConfirmation => formatter.write_str("SQLite commit confirmation was lost"),
+        }
+    }
+}
+
 struct AmbiguousCommitTransaction {
     inner: Option<SqliteTransaction>,
     lose_next_confirmation: std::sync::Arc<std::sync::atomic::AtomicBool>,
@@ -858,7 +864,7 @@ struct AmbiguousCommitQueue<'a> {
 }
 
 impl AmbiguousCommitQueue<'_> {
-    fn inner<'a>(transaction: &'a mut AmbiguousCommitTransaction) -> &'a mut SqliteTransaction {
+    fn inner(transaction: &mut AmbiguousCommitTransaction) -> &mut SqliteTransaction {
         transaction
             .inner
             .as_mut()
@@ -998,7 +1004,6 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         )
         .map_err(Into::into)
     }
-
     fn acknowledge(
         &self,
         transaction: &mut AmbiguousCommitTransaction,
