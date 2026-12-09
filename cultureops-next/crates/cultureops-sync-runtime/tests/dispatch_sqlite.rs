@@ -2,10 +2,10 @@ use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, OfflineSyncQueuePort,
     OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest, SyncCapabilityDocument,
     SyncDeliveryOwnerToken, SyncDigestCapability, SyncOperation, SyncOperationId,
-    SyncPayloadDigest, SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion,
+    SyncPayloadDigest, SyncPayloadMetadata, SyncPayloadSchemaCapability, SyncProtocolVersion, LocalStorageUnitOfWork,
     SyncRetryPolicy, SyncServerResponse, SyncTransportEnvelope, UserId,
 };
-use cultureops_storage_sqlite::SqliteLocalStore;
+use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use cultureops_sync_runtime::{
     claim_next_delivery, dispatch_claimed_delivery, dispatch_claimed_delivery_with_clock,
     SyncRuntimeClaimOutcome, SyncRuntimeClaimRequest, SyncRuntimeClockDispatchRequest,
@@ -1047,7 +1047,7 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
     use cultureops_sync_runtime::{
         recover_ambiguous_acknowledgement, run_one_sync_worker_invocation,
         SyncRuntimeAcknowledgementRecoveryRequest, SyncRuntimeDispatchError,
-        SyncRuntimeStorageStage, SyncRuntimeWorkerError, SyncRuntimeWorkerOutcome,
+        SyncRuntimeStorageStage, SyncRuntimeWorkerError,
         SyncRuntimeWorkerRequest, SyncRuntimeTokenClaimRequest,
     };
 
