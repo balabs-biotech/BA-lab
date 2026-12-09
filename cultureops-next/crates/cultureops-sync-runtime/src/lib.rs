@@ -1089,6 +1089,7 @@ mod inspection_tests {
         claim_called: Arc<Mutex<bool>>,
         acknowledge_called: Arc<Mutex<bool>>,
         conflict_called: Arc<Mutex<bool>>,
+        rejection_called: Arc<Mutex<bool>>,
         claim_allowed: bool,
     }
 
@@ -1162,6 +1163,18 @@ mod inspection_tests {
             *self.conflict_called.lock().unwrap() = true;
             Ok(())
         }
+        fn mark_rejected_claimed(
+            &self,
+            _tx: &mut FakeTransaction,
+            _scope: &LocalStorageScope,
+            _operation_id: &SyncOperationId,
+            _code: SyncServerRejectionCode,
+            _lease: &SyncDeliveryLease,
+            _at: i64,
+        ) -> Result<(), Self::Error> {
+            *self.rejection_called.lock().unwrap() = true;
+            Ok(())
+        }
         fn acknowledge(
             &self,
             _tx: &mut FakeTransaction,
@@ -1212,6 +1225,7 @@ mod inspection_tests {
             claim_called: Arc::new(Mutex::new(false)),
             acknowledge_called: Arc::new(Mutex::new(false)),
             conflict_called: Arc::new(Mutex::new(false)),
+            rejection_called: Arc::new(Mutex::new(false)),
             claim_allowed: true,
         }
     }
@@ -1264,6 +1278,42 @@ mod inspection_tests {
             })
         );
         assert!(*queue.acknowledge_called.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn persists_permanent_rejection_only_after_commit() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        let lease = SyncDeliveryLease::from_duration(
+            SyncOperationId::parse("fifo-head").unwrap(),
+            SyncDeliveryOwnerToken::parse("reject-owner").unwrap(),
+            100,
+            60,
+        )
+        .unwrap();
+
+        let result = persist_sync_rejection(
+            &unit,
+            &queue,
+            SyncRuntimeRejectionRequest {
+                scope: &scope(),
+                operation: &operation,
+                code: SyncServerRejectionCode::InvalidEnvelope,
+                lease: &lease,
+                now: 110,
+                rejected_at: 115,
+            },
+        );
+
+        assert_eq!(result, Ok(()));
+        assert!(*queue.rejection_called.lock().unwrap());
         assert_eq!(*committed.lock().unwrap(), 1);
     }
 
