@@ -5,10 +5,10 @@
 //! revisions, append order, and domain validation stay explicit.
 
 use cultureops_core::{
-    ApplicationContext, ApplicationTransaction, CultureId, LocalStorageScope,
+    ApplicationContext, ApplicationTransaction, LocalStorageScope,
     LocalStorageUnitOfWork, MeasurementHistoryPort, MeasurementHistorySnapshot,
     MeasurementHistorySnapshotError, MeasurementId, MeasurementRecord, ObservationTarget,
-    OfflineSyncQueuePort, SampleId, SyncAcknowledgement, SyncConflict, SyncConflictKind,
+    OfflineSyncQueuePort, SyncAcknowledgement, SyncConflict, SyncConflictKind,
     SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease, SyncEnqueueOutcome,
     SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata,
     SyncQueueEntry, SyncServerRejectionCode,
