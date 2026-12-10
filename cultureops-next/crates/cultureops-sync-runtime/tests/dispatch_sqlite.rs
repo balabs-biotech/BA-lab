@@ -1442,3 +1442,224 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
     drop(reopened);
     let _ = std::fs::remove_file(path);
 }
+
+
+#[test]
+fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
+    use std::future::Future;
+    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
+    use std::sync::{Arc, Mutex};
+    use std::task::{Context, Poll, Wake, Waker};
+
+    struct AcceptThenLoseResponse {
+        accepted: Mutex<Option<(SyncOperationId, SyncPayloadDigest)>>,
+        calls: AtomicUsize,
+        scope: LocalStorageScope,
+    }
+
+    impl SyncTransportPort for AcceptThenLoseResponse {
+        type Error = &'static str;
+
+        async fn send(
+            &self,
+            envelope: &SyncTransportEnvelope,
+        ) -> Result<SyncServerResponse, Self::Error> {
+            let identity = (envelope.operation_id().clone(), *envelope.payload_digest());
+            let call = self.calls.fetch_add(1, AtomicOrdering::SeqCst);
+            if call == 0 {
+                *self.accepted.lock().unwrap() = Some(identity);
+                // The simulated server has committed the operation, but its
+                // response is lost while the client future remains pending.
+                std::future::pending::<Result<SyncServerResponse, Self::Error>>().await
+            } else {
+                assert_eq!(*self.accepted.lock().unwrap(), Some(identity.clone()));
+                Ok(SyncServerResponse::AlreadyApplied(SyncApplyReceipt::new(
+                    self.scope.clone(),
+                    identity.0,
+                    identity.1,
+                    12,
+                    205,
+                )))
+            }
+        }
+    }
+
+    struct TestWake;
+    impl Wake for TestWake {
+        fn wake(self: Arc<Self>) {}
+    }
+
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path: PathBuf = std::env::temp_dir().join(format!(
+        "cultureops-sync-lost-response-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let context = ApplicationContext::new(
+        UserId::parse("lost-response-user").unwrap(),
+        OrganizationId::parse("lost-response-org").unwrap(),
+        RequestId::parse("lost-response-request").unwrap(),
+    );
+    let scope = LocalStorageScope::from_context(&context);
+    let bytes = b"measurement:temperature=22.5";
+    let digest = SyncPayloadDigest::sha256(bytes);
+    let metadata = SyncPayloadMetadata::from_canonical_bytes(
+        "measurement",
+        1,
+        "sha256",
+        "measurement-utf8-v1",
+        bytes,
+    )
+    .unwrap();
+    let operation_id = SyncOperationId::parse("lost-response-operation").unwrap();
+    let operation = SyncOperation::new_versioned(
+        operation_id.clone(),
+        scope.clone(),
+        String::from_utf8(bytes.to_vec()).unwrap(),
+        metadata,
+    );
+
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let mut transaction = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.enqueue(&mut transaction, &scope, operation).unwrap(),
+        cultureops_core::SyncEnqueueOutcome::Queued
+    );
+    transaction.commit().unwrap();
+
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    let capabilities = SyncCapabilityDocument::new(
+        1,
+        vec![1],
+        vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+        false,
+        1,
+        1024,
+        128,
+        vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+        vec!["per-item-results".into()],
+    )
+    .unwrap();
+    let transport = AcceptThenLoseResponse {
+        accepted: Mutex::new(None),
+        calls: AtomicUsize::new(0),
+        scope: scope.clone(),
+    };
+
+    let mut first_worker = Box::pin(run_one_sync_worker_invocation(
+        &store,
+        &store,
+        &transport,
+        SyncRuntimeWorkerRequest {
+            claim: SyncRuntimeTokenClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 100,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                lease_duration_seconds: 90,
+            },
+            capabilities: &capabilities,
+        },
+        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("lost-response-owner-1").unwrap()),
+        |claimed_operation| {
+            let request = SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                .map_err(|_| "could not create apply request")?;
+            let envelope = SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                1,
+                None,
+            )
+            .map_err(|_| "could not create transport envelope")?;
+            Ok::<_, &'static str>(cultureops_sync_runtime::SyncRuntimePreparedEnvelope {
+                expected_digest: digest,
+                envelope,
+            })
+        },
+        || 110,
+    ));
+
+    let waker = Waker::from(Arc::new(TestWake));
+    let mut task_context = Context::from_waker(&waker);
+    assert!(matches!(
+        first_worker.as_mut().poll(&mut task_context),
+        Poll::Pending
+    ));
+    assert_eq!(transport.calls.load(AtomicOrdering::SeqCst), 1);
+    assert_eq!(
+        *transport.accepted.lock().unwrap(),
+        Some((operation_id.clone(), digest))
+    );
+
+    // The server has accepted the first request; cancel the client before its
+    // response arrives. The durable local operation remains unacknowledged.
+    drop(first_worker);
+    let mut transaction = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.operation_phase(&mut transaction, &scope, &operation_id).unwrap(),
+        Some(cultureops_core::SyncOperationPhaseKind::Pending)
+    );
+    transaction.commit().unwrap();
+
+    // After lease expiry, the worker retries the same operation. The server
+    // recognizes its stable identity and digest and returns AlreadyApplied.
+    let retried = block_on(run_one_sync_worker_invocation(
+        &store,
+        &store,
+        &transport,
+        SyncRuntimeWorkerRequest {
+            claim: SyncRuntimeTokenClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 190,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                lease_duration_seconds: 90,
+            },
+            capabilities: &capabilities,
+        },
+        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("lost-response-owner-2").unwrap()),
+        |claimed_operation| {
+            let request = SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                .map_err(|_| "could not create apply request")?;
+            let envelope = SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                1,
+                None,
+            )
+            .map_err(|_| "could not create transport envelope")?;
+            Ok::<_, &'static str>(cultureops_sync_runtime::SyncRuntimePreparedEnvelope {
+                expected_digest: digest,
+                envelope,
+            })
+        },
+        || 200,
+    ))
+    .unwrap();
+
+    assert_eq!(transport.calls.load(AtomicOrdering::SeqCst), 2);
+    assert!(matches!(
+        retried,
+        cultureops_sync_runtime::SyncRuntimeWorkerOutcome::Dispatched(
+            cultureops_sync_runtime::SyncRuntimeApplyResult::Accepted {
+                server_revision: 12,
+                ..
+            }
+        )
+    ));
+
+    let mut transaction = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.operation_phase(&mut transaction, &scope, &operation_id).unwrap(),
+        Some(cultureops_core::SyncOperationPhaseKind::Acknowledged)
+    );
+    assert!(store.pending_entries(&mut transaction, &scope, 16).unwrap().is_empty());
+    transaction.commit().unwrap();
+
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
