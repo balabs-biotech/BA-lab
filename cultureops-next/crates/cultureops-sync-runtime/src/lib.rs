@@ -2804,6 +2804,18 @@ mod tests {
             sent_bytes: std::sync::Arc::clone(&sent_bytes),
         };
 
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "bal-measurement-bin-v1").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
         let mut clock_values = [1_800_000_011, 1_800_000_021].into_iter();
         let result = crate::test_block_on(run_one_sync_worker_invocation(
             &store,
