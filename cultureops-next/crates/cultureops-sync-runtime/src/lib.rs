@@ -2746,7 +2746,7 @@ mod tests {
                 Ok(SyncServerResponse::Applied(SyncApplyReceipt::new(
                     self.scope.clone(),
                     envelope.operation_id().clone(),
-                    envelope.payload_digest().clone(),
+                    *envelope.payload_digest(),
                     7,
                     1_800_000_020,
                 )))
@@ -2789,7 +2789,7 @@ mod tests {
             .canonical_payload_bytes()
             .unwrap()
             .to_vec();
-        let expected_digest = operation.payload_metadata().unwrap().digest().clone();
+        let expected_digest = *operation.payload_metadata().unwrap().digest();
 
         let queue = SqliteMeasurementSyncQueue::new(&store);
         let mut enqueue = store.begin_local(&partition).unwrap();
@@ -2838,7 +2838,7 @@ mod tests {
                 let request = SyncApplyRequest::new(
                     context.clone(),
                     claimed_operation.clone(),
-                    expected_digest.clone(),
+                    expected_digest,
                 )
                 .unwrap();
                 let envelope = SyncTransportEnvelope::from_apply_request(
@@ -2849,7 +2849,7 @@ mod tests {
                 )
                 .unwrap();
                 Ok::<_, &'static str>(SyncRuntimePreparedEnvelope {
-                    expected_digest: expected_digest.clone(),
+                    expected_digest: expected_digest,
                     envelope,
                 })
             },
