@@ -56,7 +56,7 @@ Les éléments suivants ne sont pas déductibles des types Rust et doivent être
 - endpoint(s), méthodes et négociation des capacités ;
 - noms et types des champs JSON, enveloppe et reçus ;
 - représentation des 32 octets du digest (hexadécimal, Base64 ou autre) ;
-- représentation des octets canoniques (JSON brut, Base64 ou autre) et règle de canonicalisation normative ;
+- représentation wire des octets canoniques (Base64, tableau d'octets ou autre) ; pour le payload mesure v1, la canonicalisation binaire `bal-measurement-bin-v1` existe déjà dans `cultureops-core/src/measurement_payload.rs` et ne doit pas être redéfinie ; la prise en charge des autres payloads reste à spécifier ;
 - format des erreurs, identifiants de corrélation et politique de compatibilité des variantes inconnues ;
 - mapping exhaustif entre statuts HTTP et variantes métier ;
 - sémantique exacte du délai de retry et de l'en-tête éventuel ;
@@ -93,3 +93,32 @@ Ce dossier clarifie le périmètre et les tests à écrire, mais n'ajoute ni tra
 - La PR #438 est toujours ouverte, en brouillon et non fusionnée au moment de cette vérification.
 - Cette validation porte sur l'état de la branche et ses contrôles automatisés ; elle n'approuve aucune décision wire et ne valide aucun échange HTTP/JSON, serveur idempotent ou adaptateur de plateforme.
 - Aucun jalon de progression n'est ajouté par cette documentation : synchronisation officielle **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+## 9. Canonicalisation déjà implémentée pour les mesures v1
+
+Le Core possède déjà un encodeur dédié dans `cultureops-core/src/measurement_payload.rs`. Il ne s'agit pas d'une canonicalisation JSON.
+
+| Élément | Contrat Rust existant |
+|---|---|
+| Type | `measurement` |
+| Version de schéma | `1` |
+| Canonicalisation | `bal-measurement-bin-v1` |
+| Empreinte | SHA-256 sur les octets binaires exacts |
+| Texte | UTF-8 exact, longueur en `u32` big-endian, sans normalisation Unicode |
+| Cible | tag 0 = culture, tag 1 = échantillon, puis identifiant |
+| Valeur | bits IEEE-754 binary64 big-endian ; `-0.0` distinct de `+0.0` |
+| Date de mesure | `i64` signé big-endian |
+| Champs optionnels | tag de présence 0/1, puis texte si présent |
+| Préfixe | `BALM\0\x01` |
+
+L'ordre exact des champs et les fonctions d'encodage sont définis par `canonical_measurement_v1`. Les tests Core existants couvrent un vecteur hexadécimal de référence, la distinction culture/échantillon, la présence des champs optionnels, le zéro signé, l'UTF-8 Unicode et le lien entre octets, métadonnées et digest.
+
+Conséquences :
+
+- Le serveur doit traiter les octets canoniques comme une séquence opaque pour le transport, puis les décoder strictement selon la version 1 ; il ne doit pas les re-sérialiser avant de recalculer le digest.
+- Le choix Base64/tableau d'octets et les DTO restent des décisions wire ouvertes.
+- Un décodeur serveur indépendant doit tester les entrées tronquées, longueurs invalides, tags inconnus, UTF-8 invalide, octets résiduels, préfixes/version inconnus et limites de taille.
+- Les autres types de payload ne sont pas couverts par cette canonicalisation.
+
+Le format binaire v1 existe donc déjà côté Core ; ce qui manque est son transport interopérable et son décodeur serveur, pas une deuxième définition des octets canoniques.
