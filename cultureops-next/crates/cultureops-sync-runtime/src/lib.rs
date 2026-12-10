@@ -2845,7 +2845,6 @@ mod tests {
         ))
         .unwrap();
 
-
         assert_eq!(
             result,
             SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Accepted {
