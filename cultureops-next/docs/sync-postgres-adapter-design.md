@@ -233,15 +233,15 @@ The canonical measurement v1 encoder exists, and SQLite already knows how to per
 - Its `MeasurementRecord` implementation verifies the v1 kind/version/canonicalization and checks that stored canonical bytes match the re-encoded record.
 - The Core now owns the public, dependency-light `decode_measurement_v1` implementation. It validates the magic/version, target tag, UTF-8 strings, optional-field tags, complete consumption (no trailing bytes), and domain constructor invariants. SQLite delegates to this shared decoder instead of maintaining a second implementation.
 - `cultureops-sync-runtime` claim, inspection, recovery, dispatch, worker, conflict, rejection and acknowledgement entry points are now generic over `Payload` rather than hard-coded to `String`.
-- A runtime integration test now enqueues a real `measurement_sync_operation_v1` through `SqliteMeasurementSyncQueue` and requires `claim_next_delivery` to return the original typed `MeasurementRecord`, with its `bal-measurement-bin-v1` canonicalization and verified canonical bytes intact. This test is added but has not yet been confirmed by CI.
-- Existing dispatch integration tests still use a String fixture and a separate `measurement-utf8-v1` canonicalization label; they do not yet prove typed measurement transport and acknowledgement end to end.
+- A runtime integration test enqueues a real `measurement_sync_operation_v1` through `SqliteMeasurementSyncQueue` and requires `claim_next_delivery` to return the original typed `MeasurementRecord`, with its `bal-measurement-bin-v1` canonicalization and verified canonical bytes intact.
+- A second integration test now takes that typed operation through durable claim, `SyncApplyRequest`, immutable `SyncTransportEnvelope`, a transport response, receipt validation and committed SQLite acknowledgement. It asserts that the exact canonical binary bytes observed by the transport equal the bytes pinned at enqueue time, and that the operation phase is `Acknowledged` afterward. Both new tests are awaiting CI execution.
 
 ### Required bridge before claiming measurement sync is integrated
 
 1. **Completed in code:** the strict v1 decoder is in the shared pure Core payload module, and SQLite now calls it instead of keeping a duplicate implementation.
 2. **Added, pending CI execution:** round-trip and malformed-input tests cover truncated bytes, unknown target tags, invalid UTF-8, trailing bytes, and unsupported magic/version.
 3. **Implemented, pending CI execution:** runtime lifecycle APIs now carry generic payload types, and the typed SQLite measurement queue reaches the committed claim boundary without converting the domain record to String.
-4. Prove one typed measurement operation from enqueue through envelope construction, transport, receipt validation, and acknowledgement persistence using the same `bal-measurement-bin-v1` metadata.
+4. **Added, pending CI execution:** the typed measurement lifecycle test now covers enqueue through envelope construction, transport, receipt validation, and acknowledgement persistence using the same `bal-measurement-bin-v1` metadata.
 5. Keep SQLite local-storage behavior and any future PostgreSQL server adapter separately tested; sharing the codec must not couple the domain Core to SQLite, PostgreSQL, or HTTP.
 
-This is a real integration prerequisite, not merely a naming cleanup. Until it is closed, the measurement encoder and SQLite typed storage support are implemented components, but the generic sync worker's current String specialization prevents us from claiming a typed measurement vertical slice is end-to-end complete.
+This is a real integration prerequisite, not merely a naming cleanup. The runtime APIs now carry generic payload types, and the end-to-end typed measurement test is in place; the vertical slice remains unverified until CI passes and the worker orchestration path is exercised with the typed queue.
