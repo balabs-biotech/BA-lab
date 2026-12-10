@@ -302,7 +302,7 @@ fn claim_selected_delivery<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
     request: SyncRuntimeSelectedClaim<'_, Payload>,
- ) -> Result<SyncRuntimeClaimOutcome<Payload>, SyncRuntimeClaimError<U::Error>>
+) -> Result<SyncRuntimeClaimOutcome<Payload>, SyncRuntimeClaimError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
