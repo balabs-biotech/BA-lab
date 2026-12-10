@@ -360,4 +360,101 @@ mod tests {
         assert_eq!(operation.id(), &operation_id);
         assert_eq!(operation.scope(), &scope);
     }
+    #[test]
+    fn decode_measurement_v1_round_trips_the_canonical_record() {
+        let original = measurement(
+            "round-trip-1",
+            ObservationTarget::Sample(crate::SampleId::parse("sample-1").unwrap()),
+            -0.0,
+            Some("méthode"),
+            Some("instrument-温度"),
+        );
+
+        let bytes = canonical_measurement_v1(&original).unwrap();
+        let decoded = super::decode_measurement_v1(&bytes).unwrap();
+
+        assert_eq!(decoded, original);
+        assert_eq!(
+            canonical_measurement_v1(&decoded).unwrap(),
+            bytes
+        );
+    }
+
+    #[test]
+    fn decode_measurement_v1_rejects_truncated_input() {
+        let original = measurement(
+            "truncated-1",
+            ObservationTarget::Culture(CultureId::parse("culture-1").unwrap()),
+            20.0,
+            None,
+            None,
+        );
+        let mut bytes = canonical_measurement_v1(&original).unwrap();
+        bytes.pop();
+
+        assert!(super::decode_measurement_v1(&bytes).is_err());
+    }
+
+    #[test]
+    fn decode_measurement_v1_rejects_unknown_target_tags() {
+        let original = measurement(
+            "bad-target-1",
+            ObservationTarget::Culture(CultureId::parse("culture-1").unwrap()),
+            20.0,
+            None,
+            None,
+        );
+        let mut bytes = canonical_measurement_v1(&original).unwrap();
+        let target_tag_offset = 6 + 4 + original.id().as_str().len();
+        bytes[target_tag_offset] = 9;
+
+        assert!(super::decode_measurement_v1(&bytes).is_err());
+    }
+
+    #[test]
+    fn decode_measurement_v1_rejects_invalid_utf8() {
+        let original = measurement(
+            "invalid-utf8-1",
+            ObservationTarget::Culture(CultureId::parse("culture-1").unwrap()),
+            20.0,
+            None,
+            None,
+        );
+        let mut bytes = canonical_measurement_v1(&original).unwrap();
+        let first_id_byte_offset = 6 + 4;
+        bytes[first_id_byte_offset] = 0xff;
+
+        assert!(super::decode_measurement_v1(&bytes).is_err());
+    }
+
+    #[test]
+    fn decode_measurement_v1_rejects_trailing_bytes() {
+        let original = measurement(
+            "trailing-1",
+            ObservationTarget::Culture(CultureId::parse("culture-1").unwrap()),
+            20.0,
+            None,
+            None,
+        );
+        let mut bytes = canonical_measurement_v1(&original).unwrap();
+        bytes.push(0);
+
+        assert!(super::decode_measurement_v1(&bytes).is_err());
+    }
+
+    #[test]
+    fn decode_measurement_v1_rejects_unknown_magic_or_version() {
+        let original = measurement(
+            "magic-1",
+            ObservationTarget::Culture(CultureId::parse("culture-1").unwrap()),
+            20.0,
+            None,
+            None,
+        );
+        let mut bytes = canonical_measurement_v1(&original).unwrap();
+        bytes[5] = 2;
+
+        assert!(super::decode_measurement_v1(&bytes).is_err());
+    }
+
 }
