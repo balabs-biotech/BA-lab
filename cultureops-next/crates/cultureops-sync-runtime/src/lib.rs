@@ -61,7 +61,7 @@ pub enum SyncRuntimeInspectionError<E> {
 /// separate claim transaction. It is not permission to send a network request:
 /// the caller must still durably claim the exact operation and commit that
 /// claim before invoking a transport.
-pub fn inspect_next_delivery<U, Q>(
+pub fn inspect_next_delivery<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
     scope: &LocalStorageScope,
@@ -72,7 +72,7 @@ pub fn inspect_next_delivery<U, Q>(
 ) -> Result<SyncDeliveryDecision, SyncRuntimeInspectionError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
 {
     let mut transaction =
         unit_of_work
@@ -130,14 +130,14 @@ pub struct SyncRuntimeClaimRecoveryRequest<'a> {
 /// This function never authorizes transport. ReevaluateQueue means the caller
 /// must run the normal FIFO scheduler and claim path again; WaitUntil and
 /// Pause must not dispatch the operation.
-pub fn recover_ambiguous_claim<U, Q>(
+pub fn recover_ambiguous_claim<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
     request: SyncRuntimeClaimRecoveryRequest<'_>,
 ) -> Result<SyncClaimRecoveryDecision, SyncRuntimeClaimRecoveryError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
 {
     let SyncRuntimeClaimRecoveryRequest {
         scope,
@@ -288,9 +288,9 @@ pub enum SyncRuntimeTokenClaimError<StorageError, TokenError> {
     Token(TokenError),
 }
 
-struct SyncRuntimeSelectedClaim<'a> {
+struct SyncRuntimeSelectedClaim<'a, Payload> {
     scope: &'a LocalStorageScope,
-    entries: &'a [cultureops_core::SyncQueueEntry<String>],
+    entries: &'a [cultureops_core::SyncQueueEntry<Payload>],
     operation_id: SyncOperationId,
     owner_token: SyncDeliveryOwnerToken,
     now: i64,
@@ -298,14 +298,15 @@ struct SyncRuntimeSelectedClaim<'a> {
     lease_duration_seconds: i64,
 }
 
-fn claim_selected_delivery<U, Q>(
+fn claim_selected_delivery<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
-    request: SyncRuntimeSelectedClaim<'_>,
-) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeClaimError<U::Error>>
+    request: SyncRuntimeSelectedClaim<'_, Payload>,
+ ) -> Result<SyncRuntimeClaimOutcome<Payload>, SyncRuntimeClaimError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
+    Payload: Clone,
 {
     let SyncRuntimeSelectedClaim {
         scope,
@@ -358,14 +359,15 @@ where
 
 /// Reads the FIFO snapshot, commits it, then claims the selected head in a
 /// separate transaction. A Claimed result is returned only after claim commit.
-pub fn claim_next_delivery<U, Q>(
+pub fn claim_next_delivery<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
     request: SyncRuntimeClaimRequest<'_>,
-) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeClaimError<U::Error>>
+) -> Result<SyncRuntimeClaimOutcome<Payload>, SyncRuntimeClaimError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
+    Payload: Clone,
 {
     let SyncRuntimeClaimRequest {
         scope,
@@ -432,15 +434,16 @@ where
 
 /// Acquires a secure owner token lazily, only after a committed FIFO snapshot
 /// selects an operation. No token is generated for idle or deferred queues.
-pub fn claim_next_delivery_with_provider<U, Q, F, TokenError>(
+pub fn claim_next_delivery_with_provider<U, Q, Payload, F, TokenError>(
     unit_of_work: &U,
     queue: &Q,
     request: SyncRuntimeTokenClaimRequest<'_>,
     token_provider: F,
-) -> Result<SyncRuntimeClaimOutcome<String>, SyncRuntimeTokenClaimError<U::Error, TokenError>>
+) -> Result<SyncRuntimeClaimOutcome<Payload>, SyncRuntimeTokenClaimError<U::Error, TokenError>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
+    Payload: Clone,
     F: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
 {
     let SyncRuntimeTokenClaimRequest {
