@@ -2632,6 +2632,82 @@ mod tests {
             Err(SyncRuntimePolicyError::PolicyWindowOverflow)
         );
     }
+
+    #[test]
+    fn runtime_claims_a_typed_measurement_without_string_conversion() {
+        use cultureops_core::{
+            CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
+        };
+        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-runtime-typed-claim-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope();
+        let measurement = MeasurementRecord::new(
+            MeasurementId::parse("runtime-typed-measurement").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("runtime-typed-culture").unwrap()),
+            "temperature",
+            24.5,
+            "celsius",
+            1_800_000_000,
+            Some("probe".to_owned()),
+            Some("sensor-runtime-typed".to_owned()),
+        )
+        .unwrap();
+        let operation = cultureops_core::measurement_sync_operation_v1(
+            SyncOperationId::parse("runtime-typed-operation").unwrap(),
+            partition.clone(),
+            measurement.clone(),
+        )
+        .unwrap();
+        let queue = SqliteMeasurementSyncQueue::new(&store);
+        let mut enqueue = store.begin_local(&partition).unwrap();
+        queue.enqueue(&mut enqueue, &partition, operation).unwrap();
+        enqueue.commit().unwrap();
+
+        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let outcome = claim_next_delivery(
+            &store,
+            &queue,
+            SyncRuntimeClaimRequest {
+                scope: &partition,
+                read_limit: 10,
+                now: 1_800_000_010,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &policy,
+                owner_token: SyncDeliveryOwnerToken::parse("runtime-typed-owner").unwrap(),
+                lease_duration_seconds: 90,
+            },
+        )
+        .unwrap();
+
+        match outcome {
+            SyncRuntimeClaimOutcome::Claimed { operation, .. } => {
+                assert_eq!(operation.payload(), &measurement);
+                assert_eq!(
+                    operation.payload_metadata().unwrap().canonicalization(),
+                    cultureops_core::MEASUREMENT_CANONICALIZATION_V1
+                );
+                assert!(operation
+                    .payload_metadata()
+                    .unwrap()
+                    .canonical_bytes_verified());
+            }
+            other => panic!("expected a typed measurement claim, got {other:?}"),
+        }
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
 
 #[cfg(test)]
