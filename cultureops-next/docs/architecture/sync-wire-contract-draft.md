@@ -83,3 +83,13 @@ Le dossier devient un contrat normatif seulement lorsque les décisions de la se
 ## 7. Incidence sur la progression
 
 Ce dossier clarifie le périmètre et les tests à écrire, mais n'ajoute ni transport, ni serveur, ni intégration de plateforme. Il ne modifie donc aucun jalon de progression : synchronisation officielle **50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+## 8. Validation documentaire du commit 9f8bf46 — 10 décembre 2026
+
+- Le dossier de décision a été ajouté sur le commit `9f8bf464fb4304ec98b9451ef58034d61823d97d`.
+- GitHub Actions **CultureOps Rust Core** : run `48228497938`, terminé avec succès.
+- GitHub Actions **CI** : run `48228498014`, terminé avec succès.
+- La PR #438 est toujours ouverte, en brouillon et non fusionnée au moment de cette vérification.
+- Cette validation porte sur l'état de la branche et ses contrôles automatisés ; elle n'approuve aucune décision wire et ne valide aucun échange HTTP/JSON, serveur idempotent ou adaptateur de plateforme.
+- Aucun jalon de progression n'est ajouté par cette documentation : synchronisation officielle **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
