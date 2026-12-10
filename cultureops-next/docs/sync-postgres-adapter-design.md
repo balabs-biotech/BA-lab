@@ -62,6 +62,39 @@ The receipt and domain mutation must commit or roll back together. A separately 
 - Deadlock and serialization failures must be classified separately from permanent constraint violations and payload mismatch.
 - Retry after a confirmed rollback preserves the same operation ID and digest.
 
+## Audit of existing Supabase idempotency patterns
+
+The repository already contains two useful PostgreSQL precedents. They are evidence that the project uses atomic RPCs and digest-bound duplicate detection elsewhere; neither is the CultureOps sync server adapter, and neither may be reused as if its identity or receipt contract were equivalent.
+
+### BAL-JSON ingestion
+
+Sources: `supabase/migrations/20261111160000_add_bal_json_atomic_ingestion.sql`, `supabase/functions/bal-json-ingest/index.ts`, and `supabase/tests/bal-json-ingestion-rpc-security.test.sql`.
+
+- The receipt key is `(organization_id, record_id)`, with a database primary key.
+- The receipt stores `payload_sha256`, `record_type`, `event_id`, and `created_at`.
+- The RPC checks organization membership, inserts the receipt, invokes the domain write RPC, and fills `event_id` within the same PostgreSQL function transaction.
+- An identical replay returns the original `event_id`; a different digest or record type for the same key is rejected.
+- The Edge Function computes SHA-256 over its received raw JSON text and passes that digest to the RPC.
+
+This is the closest existing precedent for a receipt plus atomic domain write. It is still not a sync adapter: its key omits authenticated `user_id` and uses `record_id` rather than the Rust `operation_id`; the receipt does not retain the Rust digest-algorithm/canonicalization pair, an immutable server revision, or an acknowledgement timestamp. Its response is an ingestion event identifier, not a `SyncApplyReceipt`. The Edge Function and RPC also implement BAL-JSON domain validation and must not be repurposed as an unreviewed generic sync endpoint.
+
+### IoT ingestion
+
+Sources: `supabase/migrations/20261025130100_reject_iot_message_id_payload_mismatch.sql`, `supabase/migrations/20261022080000_add_atomic_iot_ingestion_rpc.sql`, and `supabase/tests/iot_ingestion_idempotency_contract.test.sql`.
+
+- The receipt identity is `(device_id, message_id)`, not a user/organization/operation identity.
+- The service-role-only RPC serializes on the device row, reserves a receipt, writes measurements, and marks the receipt processed in one transaction.
+- The later migration compares the stored and incoming payload SHA-256 values; reusing a message ID with a different digest is rejected.
+- The duplicate response is a status plus message ID; it does not return an immutable sync revision/timestamp receipt.
+
+This is a useful precedent for device-authenticated ingestion, not a substitute for authenticated user sync. Its service-role boundary, device identity, and measurement-specific payload contract differ from the Rust authorization and tenant scope.
+
+### Evidence limit
+
+The current SQL tests for these two paths primarily inspect function definitions, privileges, and required clauses. They do not establish the concurrent race, rollback, cross-tenant, or lost-commit-confirmation guarantees required by the sync adapter. Those guarantees still require integration tests against an isolated PostgreSQL instance using the actual adapter and driver.
+
+**Conclusion:** reuse the engineering lessons—database-enforced uniqueness, digest mismatch rejection, transactionally coupled receipt/domain writes, and restricted execution privileges—but define and test a separate sync-specific adapter. No existing receipt table, RPC, or Edge Function currently satisfies the complete key and receipt contract above.
+
 ## Supabase-specific deployment gate
 
 No SQL migration, table, index, RLS policy, function, trigger, or production data is changed by this design. Before implementing against the existing Supabase project, obtain explicit approval for the proposed schema and security changes, then review the current schema and policies. The adapter must be tested against an isolated PostgreSQL test database first.
