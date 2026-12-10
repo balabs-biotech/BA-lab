@@ -1600,7 +1600,9 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
     drop(first_worker);
     let mut transaction = store.begin_local(&scope).unwrap();
     assert_eq!(
-        store.operation_phase(&mut transaction, &scope, &operation_id).unwrap(),
+        store
+            .operation_phase(&mut transaction, &scope, &operation_id)
+            .unwrap(),
         Some(cultureops_core::SyncOperationPhaseKind::Pending)
     );
     transaction.commit().unwrap();
@@ -1659,7 +1661,10 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
         store.operation_phase(&mut transaction, &scope, &operation_id).unwrap(),
         Some(cultureops_core::SyncOperationPhaseKind::Acknowledged)
     );
-    assert!(store.pending_entries(&mut transaction, &scope, 16).unwrap().is_empty());
+    assert!(store
+        .pending_entries(&mut transaction, &scope, 16)
+        .unwrap()
+        .is_empty());
     transaction.commit().unwrap();
 
     drop(store);
