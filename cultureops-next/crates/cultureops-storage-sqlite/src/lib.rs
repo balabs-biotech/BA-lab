@@ -182,118 +182,13 @@ impl SqliteSyncPayload for MeasurementRecord {
         let bytes = metadata
             .canonical_payload_bytes()
             .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
-        let measurement = decode_measurement_v1(bytes)?;
+        let measurement = cultureops_core::decode_measurement_v1(bytes)
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
         if measurement.id().as_str() != stored {
             return Err(SqliteStorageError::SyncOperationPayloadMismatch);
         }
         Ok(measurement)
     }
-}
-
-struct MeasurementPayloadReader<'a> {
-    bytes: &'a [u8],
-    offset: usize,
-}
-
-impl<'a> MeasurementPayloadReader<'a> {
-    fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, offset: 0 }
-    }
-
-    fn take(&mut self, length: usize) -> Result<&'a [u8], SqliteStorageError> {
-        let end = self
-            .offset
-            .checked_add(length)
-            .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
-        let value = self
-            .bytes
-            .get(self.offset..end)
-            .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
-        self.offset = end;
-        Ok(value)
-    }
-
-    fn byte(&mut self) -> Result<u8, SqliteStorageError> {
-        Ok(self.take(1)?[0])
-    }
-
-    fn u32(&mut self) -> Result<u32, SqliteStorageError> {
-        let bytes: [u8; 4] = self
-            .take(4)?
-            .try_into()
-            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-        Ok(u32::from_be_bytes(bytes))
-    }
-
-    fn string(&mut self) -> Result<String, SqliteStorageError> {
-        let length = usize::try_from(self.u32()?)
-            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-        let value = std::str::from_utf8(self.take(length)?)
-            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-        Ok(value.to_owned())
-    }
-
-    fn optional_string(&mut self) -> Result<Option<String>, SqliteStorageError> {
-        match self.byte()? {
-            0 => Ok(None),
-            1 => Ok(Some(self.string()?)),
-            _ => Err(SqliteStorageError::InvalidStoredSyncOperation),
-        }
-    }
-
-    fn finished(&self) -> bool {
-        self.offset == self.bytes.len()
-    }
-}
-
-fn decode_measurement_v1(bytes: &[u8]) -> Result<MeasurementRecord, SqliteStorageError> {
-    let mut reader = MeasurementPayloadReader::new(bytes);
-    if reader.take(6)? != b"BALM\0\x01" {
-        return Err(SqliteStorageError::InvalidStoredSyncOperation);
-    }
-    let id = MeasurementId::parse(reader.string()?)
-        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-    let target_kind = reader.byte()?;
-    let target_id = reader.string()?;
-    let target = match target_kind {
-        0 => ObservationTarget::Culture(
-            CultureId::parse(target_id)
-                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
-        ),
-        1 => ObservationTarget::Sample(
-            SampleId::parse(target_id)
-                .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?,
-        ),
-        _ => return Err(SqliteStorageError::InvalidStoredSyncOperation),
-    };
-    let variable_code = reader.string()?;
-    let value_bytes: [u8; 8] = reader
-        .take(8)?
-        .try_into()
-        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-    let value = f64::from_bits(u64::from_be_bytes(value_bytes));
-    let unit_code = reader.string()?;
-    let measured_at_bytes: [u8; 8] = reader
-        .take(8)?
-        .try_into()
-        .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-    let measured_at = i64::from_be_bytes(measured_at_bytes);
-    let method_code = reader.optional_string()?;
-    let instrument_id = reader.optional_string()?;
-    if !reader.finished() {
-        return Err(SqliteStorageError::InvalidStoredSyncOperation);
-    }
-    MeasurementRecord::new(
-        id,
-        target,
-        variable_code,
-        value,
-        unit_code,
-        measured_at,
-        method_code,
-        instrument_id,
-    )
-    .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)
 }
 
 fn build_sync_operation<Payload: SqliteSyncPayload>(
