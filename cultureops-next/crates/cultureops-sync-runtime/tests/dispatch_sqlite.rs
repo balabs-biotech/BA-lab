@@ -9,7 +9,8 @@ use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTran
 use cultureops_sync_runtime::{
     claim_next_delivery, dispatch_claimed_delivery, dispatch_claimed_delivery_with_clock,
     SyncRuntimeClaimOutcome, SyncRuntimeClaimRequest, SyncRuntimeClockDispatchRequest,
-    SyncRuntimeDispatchRequest, SyncRuntimePolicy, SyncTransportPort,
+    SyncRuntimeDispatchRequest, SyncRuntimePolicy, SyncRuntimeTokenClaimRequest,
+    SyncRuntimeWorkerRequest, SyncTransportPort, run_one_sync_worker_invocation,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -1234,5 +1235,209 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
     assert_eq!(transport.calls.load(std::sync::atomic::Ordering::SeqCst), 1);
 
     drop(store);
+    let _ = std::fs::remove_file(path);
+}
+
+
+#[test]
+fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lease_expiry() {
+    use std::future::Future;
+    use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
+    use std::sync::Arc;
+    use std::task::{Context, Poll, Wake, Waker};
+
+    struct PendingTransport {
+        started: Arc<AtomicBool>,
+    }
+
+    impl SyncTransportPort for PendingTransport {
+        type Error = &'static str;
+
+        async fn send(
+            &self,
+            _envelope: &SyncTransportEnvelope,
+        ) -> Result<SyncServerResponse, Self::Error> {
+            self.started.store(true, AtomicOrdering::SeqCst);
+            std::future::pending::<Result<SyncServerResponse, Self::Error>>().await
+        }
+    }
+
+    struct TestWake;
+    impl Wake for TestWake {
+        fn wake(self: Arc<Self>) {}
+    }
+
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path: PathBuf = std::env::temp_dir().join(format!(
+        "cultureops-sync-cancelled-transport-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let context = ApplicationContext::new(
+        UserId::parse("cancel-user").unwrap(),
+        OrganizationId::parse("cancel-org").unwrap(),
+        RequestId::parse("cancel-request").unwrap(),
+    );
+    let scope = LocalStorageScope::from_context(&context);
+    let bytes = b"measurement:temperature=22.5";
+    let digest = SyncPayloadDigest::sha256(bytes);
+    let metadata = SyncPayloadMetadata::from_canonical_bytes(
+        "measurement",
+        1,
+        "sha256",
+        "measurement-utf8-v1",
+        bytes,
+    )
+    .unwrap();
+    let operation_id = SyncOperationId::parse("cancelled-transport-operation").unwrap();
+    let operation = SyncOperation::new_versioned(
+        operation_id.clone(),
+        scope.clone(),
+        String::from_utf8(bytes.to_vec()).unwrap(),
+        metadata,
+    );
+
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let mut transaction = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.enqueue(&mut transaction, &scope, operation).unwrap(),
+        cultureops_core::SyncEnqueueOutcome::Queued
+    );
+    transaction.commit().unwrap();
+
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    let capabilities = SyncCapabilityDocument::new(
+        1,
+        vec![1],
+        vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+        false,
+        1,
+        1024,
+        128,
+        vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+        vec!["per-item-results".into()],
+    )
+    .unwrap();
+    let started = Arc::new(AtomicBool::new(false));
+    let transport = PendingTransport {
+        started: Arc::clone(&started),
+    };
+
+    let mut worker = Box::pin(run_one_sync_worker_invocation(
+        &store,
+        &store,
+        &transport,
+        SyncRuntimeWorkerRequest {
+            claim: SyncRuntimeTokenClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 100,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                lease_duration_seconds: 90,
+            },
+            capabilities: &capabilities,
+        },
+        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("cancelled-worker-owner").unwrap()),
+        |claimed_operation| {
+            let request = SyncApplyRequest::new(
+                context.clone(),
+                claimed_operation.clone(),
+                digest,
+            )
+            .map_err(|_| "could not create apply request")?;
+            let envelope = SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                1,
+                None,
+            )
+            .map_err(|_| "could not create transport envelope")?;
+            Ok::<_, &'static str>(cultureops_sync_runtime::SyncRuntimePreparedEnvelope {
+                expected_digest: digest,
+                envelope,
+            })
+        },
+        || 110,
+    ));
+
+    let waker = Waker::from(Arc::new(TestWake));
+    let mut context = Context::from_waker(&waker);
+    assert!(
+        matches!(worker.as_mut().poll(&mut context), Poll::Pending),
+        "the worker must be suspended inside the in-flight transport"
+    );
+    assert!(
+        started.load(AtomicOrdering::SeqCst),
+        "the transport must have started before cancellation"
+    );
+
+    // Dropping the worker future models task cancellation while the network
+    // result is unknown. The durable claim must survive; no local success is
+    // written merely because the future was dropped.
+    drop(worker);
+    drop(store);
+
+    let reopened = SqliteLocalStore::open(&path).unwrap();
+    let mut transaction = reopened.begin_local(&scope).unwrap();
+    let pending = reopened
+        .pending_entries(&mut transaction, &scope, 16)
+        .unwrap();
+    transaction.commit().unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].operation().id(), &operation_id);
+
+    // A second worker must wait for the original committed lease to expire.
+    assert_eq!(
+        claim_next_delivery(
+            &reopened,
+            &reopened,
+            SyncRuntimeClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 120,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                owner_token: SyncDeliveryOwnerToken::parse("worker-during-cancelled-lease")
+                    .unwrap(),
+                lease_duration_seconds: 90,
+            },
+        )
+        .unwrap(),
+        SyncRuntimeClaimOutcome::WaitUntil(190)
+    );
+
+    // Once the lease expires, the same durable operation (and therefore the
+    // same operation identity and payload digest) becomes claimable again.
+    let replacement = claim_next_delivery(
+        &reopened,
+        &reopened,
+        SyncRuntimeClaimRequest {
+            scope: &scope,
+            read_limit: 16,
+            now: 190,
+            retry_policy: &retry_policy,
+            server_minimum_delay_seconds: None,
+            policy: &runtime_policy,
+            owner_token: SyncDeliveryOwnerToken::parse("worker-after-cancelled-lease").unwrap(),
+            lease_duration_seconds: 90,
+        },
+    )
+    .unwrap();
+    match replacement {
+        SyncRuntimeClaimOutcome::Claimed {
+            operation: claimed_operation,
+            lease,
+        } => {
+            assert_eq!(claimed_operation.id(), &operation_id);
+            assert_eq!(lease.owner_token().as_str(), "worker-after-cancelled-lease");
+            assert_eq!(SyncPayloadDigest::sha256(bytes), digest);
+        }
+        other => panic!("expected the same operation to be reclaimable, got {other:?}"),
+    }
+
+    drop(reopened);
     let _ = std::fs::remove_file(path);
 }
