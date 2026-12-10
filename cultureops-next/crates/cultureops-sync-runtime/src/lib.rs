@@ -198,14 +198,14 @@ pub struct SyncRuntimeAcknowledgementRecoveryRequest<'a> {
 /// acknowledgement commit returned an ambiguous result. Acknowledged rows are
 /// complete locally; pending rows may re-enter normal FIFO scheduling; missing
 /// or conflicted rows pause for reconciliation. No network request is made here.
-pub fn recover_ambiguous_acknowledgement<U, Q>(
+pub fn recover_ambiguous_acknowledgement<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
     request: SyncRuntimeAcknowledgementRecoveryRequest<'_>,
 ) -> Result<SyncAcknowledgementRecoveryDecision, SyncRuntimeAcknowledgementRecoveryError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
 {
     let SyncRuntimeAcknowledgementRecoveryRequest {
         scope,
@@ -667,10 +667,10 @@ pub enum SyncRuntimeTransportError<E> {
 /// The returned outcome is still untrusted. The caller must pass it through
 /// `persist_sync_apply_outcome` before treating the operation as complete.
 #[allow(clippy::too_many_arguments)]
-pub async fn send_validated_envelope<T: SyncTransportPort>(
+pub async fn send_validated_envelope<T: SyncTransportPort, Payload>(
     transport: &T,
     scope: &LocalStorageScope,
-    operation: &SyncOperation<String>,
+    operation: &SyncOperation<Payload>,
     expected_digest: &SyncPayloadDigest,
     envelope: &SyncTransportEnvelope,
     lease: &SyncDeliveryLease,
@@ -693,9 +693,9 @@ pub async fn send_validated_envelope<T: SyncTransportPort>(
 }
 
 /// Data required to dispatch one claimed operation with a live platform clock.
-pub struct SyncRuntimeClockDispatchRequest<'a> {
+pub struct SyncRuntimeClockDispatchRequest<'a, Payload = String> {
     pub scope: &'a LocalStorageScope,
-    pub operation: &'a SyncOperation<String>,
+    pub operation: &'a SyncOperation<Payload>,
     pub expected_digest: &'a SyncPayloadDigest,
     pub envelope: &'a SyncTransportEnvelope,
     pub lease: &'a SyncDeliveryLease,
@@ -704,9 +704,9 @@ pub struct SyncRuntimeClockDispatchRequest<'a> {
 
 /// Validates the immutable envelope before sampling the dispatch clock and
 /// invoking the transport. The clock is sampled at the transport boundary.
-async fn send_validated_envelope_with_clock<T, Clock>(
+async fn send_validated_envelope_with_clock<T, Clock, Payload>(
     transport: &T,
-    request: SyncRuntimeClockDispatchRequest<'_>,
+    request: SyncRuntimeClockDispatchRequest<'_, Payload>,
     mut clock: Clock,
 ) -> Result<SyncServerResponse, SyncRuntimeTransportError<T::Error>>
 where
@@ -750,9 +750,9 @@ where
 }
 
 /// Inputs for one end-to-end claimed delivery attempt.
-pub struct SyncRuntimeDispatchRequest<'a> {
+pub struct SyncRuntimeDispatchRequest<'a, Payload = String> {
     pub scope: &'a LocalStorageScope,
-    pub operation: &'a SyncOperation<String>,
+    pub operation: &'a SyncOperation<Payload>,
     pub expected_digest: &'a SyncPayloadDigest,
     pub envelope: &'a SyncTransportEnvelope,
     pub lease: &'a SyncDeliveryLease,
@@ -780,15 +780,15 @@ pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
 /// checks pass. A successful response is persisted in a fresh local
 /// transaction, with the lease checked again using `persistence_now` so a
 /// response arriving after lease expiry cannot acknowledge the queue item.
-pub async fn dispatch_claimed_delivery<U, Q, T>(
+pub async fn dispatch_claimed_delivery<U, Q, T, Payload>(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
-    request: SyncRuntimeDispatchRequest<'_>,
+    request: SyncRuntimeDispatchRequest<'_, Payload>,
 ) -> Result<SyncRuntimeApplyResult, SyncRuntimeDispatchError<T::Error, U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
     T: SyncTransportPort,
 {
     let dispatch_now = request.dispatch_now;
@@ -810,7 +810,7 @@ where
 
 /// Dispatches one claimed operation using a platform clock sampled immediately
 /// before transport and immediately after the transport returns.
-pub async fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock>(
+pub async fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock, Payload>(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
@@ -819,7 +819,7 @@ pub async fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock>(
 ) -> Result<SyncRuntimeApplyResult, SyncRuntimeDispatchError<T::Error, U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
     T: SyncTransportPort,
     Clock: FnMut() -> i64,
 {
@@ -1000,6 +1000,7 @@ pub async fn run_one_sync_worker_invocation<
     TokenError,
     EnvelopeError,
     Clock,
+    Payload,
 >(
     unit_of_work: &U,
     queue: &Q,
@@ -1014,11 +1015,11 @@ pub async fn run_one_sync_worker_invocation<
 >
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
     T: SyncTransportPort,
     TokenProvider: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
     EnvelopeFactory:
-        FnOnce(&SyncOperation<String>) -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
+        FnOnce(&SyncOperation<Payload>) -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
     Clock: FnMut() -> i64,
 {
     let SyncRuntimeWorkerRequest {
@@ -1173,9 +1174,9 @@ pub enum SyncRuntimeConflictError<E> {
 }
 
 /// Inputs used to validate and persist one server conflict.
-pub struct SyncRuntimeConflictRequest<'a> {
+pub struct SyncRuntimeConflictRequest<'a, Payload = String> {
     pub scope: &'a LocalStorageScope,
-    pub operation: &'a SyncOperation<String>,
+    pub operation: &'a SyncOperation<Payload>,
     pub conflict: &'a SyncConflict,
     pub lease: &'a SyncDeliveryLease,
     pub now: i64,
@@ -1184,14 +1185,14 @@ pub struct SyncRuntimeConflictRequest<'a> {
 
 /// Persists a conflict only for the exact claimed operation and live lease.
 /// A successful result is returned only after the local transaction commits.
-pub fn persist_sync_conflict<U, Q>(
+pub fn persist_sync_conflict<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
-    request: SyncRuntimeConflictRequest<'_>,
+    request: SyncRuntimeConflictRequest<'_, Payload>,
 ) -> Result<(), SyncRuntimeConflictError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
 {
     let SyncRuntimeConflictRequest {
         scope,
@@ -1258,9 +1259,9 @@ pub enum SyncRuntimeRejectionError<E> {
 }
 
 /// Inputs used to persist one permanent server rejection.
-pub struct SyncRuntimeRejectionRequest<'a> {
+pub struct SyncRuntimeRejectionRequest<'a, Payload = String> {
     pub scope: &'a LocalStorageScope,
-    pub operation: &'a SyncOperation<String>,
+    pub operation: &'a SyncOperation<Payload>,
     pub code: SyncServerRejectionCode,
     pub lease: &'a SyncDeliveryLease,
     pub now: i64,
@@ -1269,14 +1270,14 @@ pub struct SyncRuntimeRejectionRequest<'a> {
 
 /// Persists a permanent rejection only for the exact operation and live lease.
 /// A successful result is returned only after the local transaction commits.
-pub fn persist_sync_rejection<U, Q>(
+pub fn persist_sync_rejection<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
-    request: SyncRuntimeRejectionRequest<'_>,
+    request: SyncRuntimeRejectionRequest<'_, Payload>,
 ) -> Result<(), SyncRuntimeRejectionError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
 {
     let SyncRuntimeRejectionRequest {
         scope,
@@ -1331,23 +1332,23 @@ where
 }
 
 /// Inputs used to validate and persist one server result.
-pub struct SyncRuntimeApplyRequest<'a> {
+pub struct SyncRuntimeApplyRequest<'a, Payload = String> {
     pub scope: &'a LocalStorageScope,
-    pub operation: &'a SyncOperation<String>,
+    pub operation: &'a SyncOperation<Payload>,
     pub expected_digest: &'a SyncPayloadDigest,
     pub outcome: &'a SyncApplyOutcome,
     pub lease: &'a SyncDeliveryLease,
     pub now: i64,
 }
 
-pub fn persist_sync_apply_outcome<U, Q>(
+pub fn persist_sync_apply_outcome<U, Q, Payload>(
     unit_of_work: &U,
     queue: &Q,
-    request: SyncRuntimeApplyRequest<'_>,
+    request: SyncRuntimeApplyRequest<'_, Payload>,
 ) -> Result<SyncRuntimeApplyResult, SyncRuntimeApplyError<U::Error>>
 where
     U: LocalStorageUnitOfWork,
-    Q: OfflineSyncQueuePort<U::Transaction, String, Error = U::Error>,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
 {
     let SyncRuntimeApplyRequest {
         scope,
