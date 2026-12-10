@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernière validation de branche :** commit documentaire `9f8bf464fb4304ec98b9451ef58034d61823d97d`. GitHub Actions **CultureOps Rust Core** (run `48228497938`) et **CI** générale (run `48228498014`) ont tous deux terminé avec succès. Les validations de code antérieures couvrent notamment le worker one-shot, les commits d'outcomes et la récupération SQLite ; ce dernier commit ajoute le dossier de décision wire sans modifier le comportement. La PR #438 reste ouverte, en brouillon et non fusionnée. Les poids, jalons officiels et le global restent inchangés.
+**Dernière validation CI complète du code :** commit `9f8bf464fb4304ec98b9451ef58034d61823d97d`. GitHub Actions **CultureOps Rust Core** (run `48228497938`) et **CI** générale (run `48228498014`) ont tous deux terminé avec succès. Le job `cultureops-rust` de la CI générale installe explicitement Rust `1.77.0` et a validé les tests du workspace, le formatage et Clippy ; le MSRV déclaré est donc vérifié sur ce commit. Le commit documentaire `f73a1ce` actualise l'ADR pour consigner cette preuve sans modifier le comportement. La PR #438 reste ouverte, en brouillon et non fusionnée. Les poids, jalons officiels et le global restent inchangés.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
