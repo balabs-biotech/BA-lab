@@ -2640,7 +2640,10 @@ mod tests {
 
     #[test]
     fn runtime_claims_a_typed_measurement_without_string_conversion() {
-        use cultureops_core::{CultureId, MeasurementId, MeasurementRecord, ObservationTarget};
+        use cultureops_core::{
+            ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
+            OrganizationId, RequestId, UserId,
+        };
         use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
         use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -2651,7 +2654,12 @@ mod tests {
             NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
         ));
         let store = SqliteLocalStore::open(&path).unwrap();
-        let partition = scope();
+        let context = ApplicationContext::new(
+            UserId::parse("runtime-typed-user").unwrap(),
+            OrganizationId::parse("runtime-typed-org").unwrap(),
+            RequestId::parse("runtime-typed-request").unwrap(),
+        );
+        let partition = LocalStorageScope::from_context(&context);
         let measurement = MeasurementRecord::new(
             MeasurementId::parse("runtime-typed-measurement").unwrap(),
             ObservationTarget::Culture(CultureId::parse("runtime-typed-culture").unwrap()),
