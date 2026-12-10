@@ -8,9 +8,9 @@ use cultureops_core::{
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError, SqliteTransaction};
 use cultureops_sync_runtime::{
     claim_next_delivery, dispatch_claimed_delivery, dispatch_claimed_delivery_with_clock,
-    SyncRuntimeClaimOutcome, SyncRuntimeClaimRequest, SyncRuntimeClockDispatchRequest,
-    SyncRuntimeDispatchRequest, SyncRuntimePolicy, SyncRuntimeTokenClaimRequest,
-    SyncRuntimeWorkerRequest, SyncTransportPort, run_one_sync_worker_invocation,
+    run_one_sync_worker_invocation, SyncRuntimeClaimOutcome, SyncRuntimeClaimRequest,
+    SyncRuntimeClockDispatchRequest, SyncRuntimeDispatchRequest, SyncRuntimePolicy,
+    SyncRuntimeTokenClaimRequest, SyncRuntimeWorkerRequest, SyncTransportPort,
 };
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -1238,7 +1238,6 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
     let _ = std::fs::remove_file(path);
 }
 
-
 #[test]
 fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lease_expiry() {
     use std::future::Future;
@@ -1339,14 +1338,14 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
             },
             capabilities: &capabilities,
         },
-        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("cancelled-worker-owner").unwrap()),
-        |claimed_operation| {
-            let request = SyncApplyRequest::new(
-                context.clone(),
-                claimed_operation.clone(),
-                digest,
+        || {
+            Ok::<_, &'static str>(
+                SyncDeliveryOwnerToken::parse("cancelled-worker-owner").unwrap(),
             )
-            .map_err(|_| "could not create apply request")?;
+        },
+        |claimed_operation| {
+            let request = SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                .map_err(|_| "could not create apply request")?;
             let envelope = SyncTransportEnvelope::from_apply_request(
                 request,
                 SyncProtocolVersion::CURRENT,
