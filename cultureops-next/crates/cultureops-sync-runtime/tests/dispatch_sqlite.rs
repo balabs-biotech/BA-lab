@@ -1387,7 +1387,10 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
     assert_eq!(pending[0].delivery_lease_expires_at(), Some(190));
     let restored_metadata = pending[0].operation().payload_metadata().unwrap();
     assert_eq!(restored_metadata.digest(), &digest);
-    assert_eq!(restored_metadata.canonical_payload_bytes(), Some(bytes.as_slice()));
+    assert_eq!(
+        restored_metadata.canonical_payload_bytes(),
+        Some(bytes.as_slice())
+    );
 
     // A second worker must wait for the original committed lease to expire.
     assert_eq!(
