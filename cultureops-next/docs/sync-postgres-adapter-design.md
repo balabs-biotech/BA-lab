@@ -178,7 +178,7 @@ Within one PostgreSQL transaction:
 - No decision yet on SQL table names, column types, indexes, RLS policy text, RPC/function shape, HTTP route, request JSON, or digest canonicalization.
 - No migration against the connected Supabase project.
 
-Before implementation, the slice still needs a concrete typed sync payload mapping and a canonical byte representation pinned to a schema version. The current generic `SyncOperation<Payload>` and caller-supplied canonical bytes deliberately do not define either. The candidate must also be confirmed against the intended product workflow before schema work begins.
+The Core already contains the concrete typed payload mapping and canonical encoder for this slice in `cultureops-core/src/measurement_payload.rs`: `measurement_sync_operation_v1` constructs a `SyncOperation<MeasurementRecord>`, and `canonical_measurement_v1` pins the exact byte representation and SHA-256 metadata. The generic `SyncOperation<Payload>` remains intentionally serializer-agnostic; this dedicated module supplies the measurement-specific encoding. Therefore, **do not create a second encoder or redefine the bytes in the adapter**. The remaining decisions are how the future wire DTO carries these bytes and digest, how the server decodes and validates the v1 payload, and whether this first slice matches the intended product workflow.
 
 ### Acceptance tests for this vertical slice
 
@@ -195,3 +195,32 @@ Run against an isolated PostgreSQL instance and the real adapter/driver:
 - lost commit confirmation is resolved by exact replay.
 
 These are proposed acceptance criteria for the first slice, not evidence that an adapter or schema already exists.
+
+
+## Existing canonical measurement payload v1
+
+The Core already implements the payload encoding for the proposed first slice. This is an existing Rust contract, not a server adapter or an approved HTTP/JSON representation.
+
+Source: `cultureops-next/crates/cultureops-core/src/measurement_payload.rs`.
+
+- Payload kind: `measurement`.
+- Schema version: `1` (stored in sync metadata as `u16`).
+- Canonicalization identifier: `bal-measurement-bin-v1`.
+- Digest: SHA-256 over the exact bytes emitted by `canonical_measurement_v1`.
+- Text fields: exact UTF-8 bytes, prefixed by a big-endian `u32` byte length. No Unicode normalization, trimming, case folding, or line-ending conversion.
+- Target: one-byte discriminant (`0` = culture, `1` = sample), then length-prefixed target identifier.
+- Numeric value: exact IEEE-754 binary64 bit pattern in big-endian order; negative zero is distinct from positive zero. The domain constructor rejects non-finite values.
+- Measurement timestamp: signed big-endian `i64`.
+- Optional method and instrument fields: one-byte presence tag (`0` absent, `1` present), followed by a length-prefixed UTF-8 string when present.
+- The byte stream begins with the six-byte magic/version prefix `BALM 00 01`.
+- User and organization scope are intentionally excluded from the canonical payload bytes; they remain part of the outer operation scope/idempotency identity.
+
+Existing unit tests pin a golden byte vector and cover culture/sample target distinction, optional-field presence, negative-zero preservation, Unicode determinism, and digest/metadata binding. These tests establish the local Core encoder only. They do not yet prove that an independent server decoder reproduces the same record or rejects malformed/truncated/unsupported byte streams.
+
+### Remaining adapter work for this payload
+
+1. Define the wire representation of canonical bytes and digest without changing the canonical byte stream (for example, decide a byte-safe transport encoding).
+2. Implement a strict v1 decoder outside `cultureops-core`, with malformed length, invalid tag, invalid UTF-8, trailing bytes, unsupported magic/version, and oversized field tests.
+3. Verify that the server recalculates SHA-256 over the exact decoded canonical bytes before applying domain rules.
+4. Map the decoded `MeasurementRecord` into `MeasurementHistoryPort` under the verified context and expected revision.
+5. Keep all wire choices non-normative until the protocol decision is approved; no HTTP endpoint, DTO, SQL schema, or migration is defined here.
