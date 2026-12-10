@@ -8,6 +8,39 @@ The current Rust workspace contains the pure `cultureops-core` crate and the dev
 
 The future server adapter must implement the core `ApplicationUnitOfWork`, `ApplicationTransaction`, `AuthorizationPort`, and `IdempotentSyncApplyPort` contracts using one PostgreSQL transaction for authorization, idempotency reservation, domain writes, and receipt creation.
 
+## Mapping to the existing Rust ports and Supabase identity boundary
+
+The core contracts already define the adapter seam; do not add database concerns to `cultureops-core`.
+
+| Rust contract | Required PostgreSQL/Supabase adapter responsibility |
+|---|---|
+| `SessionAuthenticationPort` | Validate the bearer credential with Supabase Auth and derive the authenticated user from the verified session. Resolve the active organization from trusted membership/session state, never from a request-body claim. |
+| `ApplicationContext` | Construct only after authentication, with verified `UserId`, verified `OrganizationId`, and a server/request-generated `RequestId`. It is an application context, not an authentication token. |
+| `ApplicationUnitOfWork::begin` | Open one database transaction with the verified user and organization scope. |
+| `AuthorizationPort::authorize` | Check current organization membership and the `Synchronize` permission against transaction-consistent data; fail closed. Keep RLS enabled as defense in depth. |
+| `IdempotentSyncApplyPort::apply_once` | Within that same transaction, claim the complete idempotency key, validate digest identity, apply domain writes once, and return the original or newly created `SyncApplyReceipt`. |
+| `ApplicationTransaction::commit` | Commit the authorization/idempotency/domain/receipt unit atomically. Any ambiguous commit error remains an unknown outcome and is reconciled by exact replay. |
+
+The core already provides `apply_sync_operation_with_session`. It accepts a `SessionCredential`, authenticates it before opening the application transaction, binds the operation's local scope to the returned context, and rejects a user/organization scope mismatch before the unit of work begins. It then calls the authorized apply service. The infrastructure work is therefore to implement these existing ports, not to create another orchestration path.
+
+### Identity and authorization are separate gates
+
+1. **Authentication:** Supabase Auth validates the bearer credential. The adapter must use the verified user returned by the auth service, not decode an unverified JWT or trust a client-supplied `user_id`.
+2. **Organization selection:** resolve the active organization through verified membership/session state. A client may request an organization, but that value is only a selector; membership must be checked server-side before constructing trusted context.
+3. **Authorization:** inside the same PostgreSQL transaction as the sync write, check membership and the specific `Synchronize` permission. A valid Supabase user session alone does not grant synchronization rights.
+4. **Tenant enforcement:** every receipt and domain query must be constrained by the verified user and organization. RLS remains enabled; service-role access must not bypass the authorization design.
+5. **Revocation ordering:** the adapter must choose and test a lock/isolation strategy so a concurrent membership or permission revocation cannot silently race a previously allowed sync transaction. The Rust port documentation requires this guarantee to be explicit.
+
+The existing `bal-json-ingest` Edge Function demonstrates use of `supabase.auth.getUser()` with the caller's bearer token and then performs organization/domain checks before its atomic RPC. It is a useful authentication pattern only. Its domain-specific RPC and receipt are not the sync adapter, and its service client configuration must not be copied blindly into a generic endpoint. The existing IoT endpoint authenticates device tokens and is not a user-session pattern.
+
+### Scope of the current proof
+
+- Rust core defines the session, authorization, transaction, apply, outcome and receipt contracts, including the authenticated entry point.
+- Existing BAL-JSON code demonstrates verified Supabase user lookup and an organization-scoped atomic ingestion path.
+- No Supabase implementation of `SessionAuthenticationPort`, `ApplicationUnitOfWork`, `AuthorizationPort` or `IdempotentSyncApplyPort` for Culture Ops sync was found in the inspected workspace/functions.
+- No Rust PostgreSQL adapter crate or sync-specific SQL migration is present in the inspected paths.
+- Consequently, the end-to-end authenticated sync path is still design-only. The existing Edge Functions are precedents, not proof that the sync flow is implemented.
+
 ## Transactional idempotency record
 
 The logical unique key is exactly:
