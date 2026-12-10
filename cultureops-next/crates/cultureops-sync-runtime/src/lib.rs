@@ -2790,89 +2790,62 @@ mod tests {
 
         let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
         let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
-        let claimed = claim_next_delivery(
-            &store,
-            &queue,
-            SyncRuntimeClaimRequest {
-                scope: &partition,
-                read_limit: 10,
-                now: 1_800_000_010,
-                retry_policy: &retry_policy,
-                server_minimum_delay_seconds: None,
-                policy: &policy,
-                owner_token: SyncDeliveryOwnerToken::parse("runtime-e2e-owner").unwrap(),
-                lease_duration_seconds: 90,
-            },
-        )
-        .unwrap();
-        let (claimed_operation, lease) = match claimed {
-            SyncRuntimeClaimOutcome::Claimed { operation, lease } => (*operation, lease),
-            other => panic!("expected a typed measurement claim, got {other:?}"),
-        };
-
-        assert_eq!(claimed_operation.payload(), &measurement);
-        assert_eq!(
-            claimed_operation
-                .payload_metadata()
-                .unwrap()
-                .canonicalization(),
-            cultureops_core::MEASUREMENT_CANONICALIZATION_V1
-        );
-        let request =
-            SyncApplyRequest::new(context, claimed_operation.clone(), expected_digest.clone())
-                .unwrap();
-        let envelope = SyncTransportEnvelope::from_apply_request(
-            request,
-            SyncProtocolVersion::CURRENT,
-            1,
-            None,
-        )
-        .unwrap();
-        let capabilities = SyncCapabilityDocument::new(
-            1,
-            vec![1],
-            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
-            false,
-            1,
-            16_384,
-            16_384,
-            vec![SyncDigestCapability::new(
-                "sha256",
-                cultureops_core::MEASUREMENT_CANONICALIZATION_V1,
-            )
-            .unwrap()],
-            vec!["per-item-results".into()],
-        )
-        .unwrap();
         let sent_bytes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
         let transport = AcceptMeasurement {
             scope: partition.clone(),
             sent_bytes: std::sync::Arc::clone(&sent_bytes),
         };
 
-        let result = crate::test_block_on(dispatch_claimed_delivery(
+        let mut clock_values = [1_800_000_011, 1_800_000_021].into_iter();
+        let result = crate::test_block_on(run_one_sync_worker_invocation(
             &store,
             &queue,
             &transport,
-            SyncRuntimeDispatchRequest {
-                scope: &partition,
-                operation: &claimed_operation,
-                expected_digest: &expected_digest,
-                envelope: &envelope,
-                lease: &lease,
-                dispatch_now: 1_800_000_011,
-                persistence_now: 1_800_000_021,
+            SyncRuntimeWorkerRequest {
+                claim: SyncRuntimeTokenClaimRequest {
+                    scope: &partition,
+                    read_limit: 10,
+                    now: 1_800_000_010,
+                    retry_policy: &retry_policy,
+                    server_minimum_delay_seconds: None,
+                    policy: &policy,
+                    lease_duration_seconds: 90,
+                },
                 capabilities: &capabilities,
             },
+            || Ok::<_, &'static str>(
+                SyncDeliveryOwnerToken::parse("runtime-e2e-owner").unwrap(),
+            ),
+            |claimed_operation| {
+                let request = SyncApplyRequest::new(
+                    context.clone(),
+                    claimed_operation.clone(),
+                    expected_digest.clone(),
+                )
+                .unwrap();
+                let envelope = SyncTransportEnvelope::from_apply_request(
+                    request,
+                    SyncProtocolVersion::CURRENT,
+                    1,
+                    None,
+                )
+                .unwrap();
+                Ok::<_, &'static str>(SyncRuntimePreparedEnvelope {
+                    expected_digest: expected_digest.clone(),
+                    envelope,
+                })
+            },
+            || clock_values.next().unwrap(),
         ))
         .unwrap();
 
+
         assert_eq!(
             result,
-            SyncRuntimeApplyResult::Accepted {
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::Accepted {
                 acknowledged_at: 1_800_000_020,
                 server_revision: 7,
-            }
+            })
         );
         assert_eq!(*sent_bytes.lock().unwrap(), expected_bytes);
 
