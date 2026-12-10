@@ -1658,7 +1658,9 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
 
     let mut transaction = store.begin_local(&scope).unwrap();
     assert_eq!(
-        store.operation_phase(&mut transaction, &scope, &operation_id).unwrap(),
+        store
+            .operation_phase(&mut transaction, &scope, &operation_id)
+            .unwrap(),
         Some(cultureops_core::SyncOperationPhaseKind::Acknowledged)
     );
     assert!(store
