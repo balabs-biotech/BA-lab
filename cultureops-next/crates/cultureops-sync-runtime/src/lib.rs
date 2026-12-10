@@ -2821,9 +2821,7 @@ mod tests {
                 },
                 capabilities: &capabilities,
             },
-            || Ok::<_, &'static str>(
-                SyncDeliveryOwnerToken::parse("runtime-e2e-owner").unwrap(),
-            ),
+            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("runtime-e2e-owner").unwrap()),
             |claimed_operation| {
                 let request = SyncApplyRequest::new(
                     context.clone(),
