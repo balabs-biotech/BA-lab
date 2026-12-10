@@ -2710,6 +2710,197 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(path);
+
+    #[test]
+    fn typed_measurement_is_transported_and_acknowledged_with_its_pinned_binary_payload() {
+        use cultureops_core::{
+            ApplicationContext, SyncApplyReceipt, SyncCapabilityDocument, SyncDigestCapability,
+            SyncPayloadSchemaCapability, SyncProtocolVersion, SyncServerResponse,
+            SyncTransportEnvelope, UserId, OrganizationId, RequestId, SyncApplyRequest,
+            SyncOperationPhaseKind,
+        };
+        use cultureops_storage_sqlite::{
+            SqliteLocalStore, SqliteMeasurementSyncQueue,
+        };
+        use std::sync::atomic::{AtomicU64, Ordering};
+
+        struct AcceptMeasurement {
+            scope: LocalStorageScope,
+            sent_bytes: std::sync::Arc<std::sync::Mutex<Vec<u8>>>,
+        }
+
+        impl SyncTransportPort for AcceptMeasurement {
+            type Error = &'static str;
+
+            async fn send(
+                &self,
+                envelope: &SyncTransportEnvelope,
+            ) -> Result<SyncServerResponse, Self::Error> {
+                *self.sent_bytes.lock().unwrap() =
+                    envelope.canonical_payload_bytes().to_vec();
+                Ok(SyncServerResponse::Applied(SyncApplyReceipt::new(
+                    self.scope.clone(),
+                    envelope.operation_id().clone(),
+                    envelope.payload_digest().clone(),
+                    7,
+                    1_800_000_020,
+                )))
+            }
+        }
+
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-runtime-typed-e2e-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("runtime-e2e-user").unwrap(),
+            OrganizationId::parse("runtime-e2e-org").unwrap(),
+            RequestId::parse("runtime-e2e-request").unwrap(),
+        );
+        let partition = LocalStorageScope::from_context(&context);
+        let measurement = MeasurementRecord::new(
+            MeasurementId::parse("runtime-e2e-measurement").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("runtime-e2e-culture").unwrap()),
+            "temperature",
+            24.5,
+            "celsius",
+            1_800_000_000,
+            Some("probe".to_owned()),
+            Some("sensor-runtime-e2e".to_owned()),
+        )
+        .unwrap();
+        let operation = cultureops_core::measurement_sync_operation_v1(
+            SyncOperationId::parse("runtime-e2e-operation").unwrap(),
+            partition.clone(),
+            measurement.clone(),
+        )
+        .unwrap();
+        let expected_bytes = operation
+            .payload_metadata()
+            .unwrap()
+            .canonical_payload_bytes()
+            .unwrap()
+            .to_vec();
+        let expected_digest = operation
+            .payload_metadata()
+            .unwrap()
+            .digest()
+            .clone();
+
+        let queue = SqliteMeasurementSyncQueue::new(&store);
+        let mut enqueue = store.begin_local(&partition).unwrap();
+        queue.enqueue(&mut enqueue, &partition, operation).unwrap();
+        enqueue.commit().unwrap();
+
+        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let claimed = claim_next_delivery(
+            &store,
+            &queue,
+            SyncRuntimeClaimRequest {
+                scope: &partition,
+                read_limit: 10,
+                now: 1_800_000_010,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &policy,
+                owner_token: SyncDeliveryOwnerToken::parse("runtime-e2e-owner").unwrap(),
+                lease_duration_seconds: 90,
+            },
+        )
+        .unwrap();
+        let (claimed_operation, lease) = match claimed {
+            SyncRuntimeClaimOutcome::Claimed { operation, lease } => (*operation, lease),
+            other => panic!("expected a typed measurement claim, got {other:?}"),
+        };
+
+        assert_eq!(claimed_operation.payload(), &measurement);
+        assert_eq!(
+            claimed_operation.payload_metadata().unwrap().canonicalization(),
+            cultureops_core::MEASUREMENT_CANONICALIZATION_V1
+        );
+        let request = SyncApplyRequest::new(
+            context,
+            claimed_operation.clone(),
+            expected_digest.clone(),
+        )
+        .unwrap();
+        let envelope = SyncTransportEnvelope::from_apply_request(
+            request,
+            SyncProtocolVersion::CURRENT,
+            1,
+            None,
+        )
+        .unwrap();
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            16_384,
+            16_384,
+            vec![SyncDigestCapability::new(
+                "sha256",
+                cultureops_core::MEASUREMENT_CANONICALIZATION_V1,
+            )
+            .unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+        let sent_bytes = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let transport = AcceptMeasurement {
+            scope: partition.clone(),
+            sent_bytes: std::sync::Arc::clone(&sent_bytes),
+        };
+
+        let result = crate::test_block_on(dispatch_claimed_delivery(
+            &store,
+            &queue,
+            &transport,
+            SyncRuntimeDispatchRequest {
+                scope: &partition,
+                operation: &claimed_operation,
+                expected_digest: &expected_digest,
+                envelope: &envelope,
+                lease: &lease,
+                dispatch_now: 1_800_000_011,
+                persistence_now: 1_800_000_021,
+                capabilities: &capabilities,
+            },
+        ))
+        .unwrap();
+
+        assert_eq!(
+            result,
+            SyncRuntimeApplyResult::Accepted {
+                acknowledged_at: 1_800_000_020,
+                server_revision: 7,
+            }
+        );
+        assert_eq!(*sent_bytes.lock().unwrap(), expected_bytes);
+
+        let mut verify = store.begin_local(&partition).unwrap();
+        assert_eq!(
+            store
+                .sync_operation_phase(
+                    &mut verify,
+                    &partition,
+                    &SyncOperationId::parse("runtime-e2e-operation").unwrap(),
+                )
+                .unwrap(),
+            Some(SyncOperationPhaseKind::Acknowledged),
+        );
+        assert!(queue.pending(&mut verify, &partition, 10).unwrap().is_empty());
+        verify.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
     }
 
 }
