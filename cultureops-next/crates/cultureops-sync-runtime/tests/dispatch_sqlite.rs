@@ -1648,7 +1648,7 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
     assert_eq!(transport.calls.load(AtomicOrdering::SeqCst), 2);
     assert!(matches!(
         retried,
-        cultureops_sync_runtime::SyncRuntimeWorkerOutcome::Dispatched(
+        cultureops_sync_runtime::SyncRuntimeWorkerOutcome::Delivered(
             cultureops_sync_runtime::SyncRuntimeApplyResult::Accepted {
                 server_revision: 12,
                 ..
