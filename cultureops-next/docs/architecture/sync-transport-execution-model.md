@@ -73,7 +73,7 @@ Les fonctions de dispatch et le worker one-shot sont eux aussi asynchrones et at
 1. **Terminé :** convertir `SyncTransportPort`, les fonctions de dispatch et le worker one-shot en fonctions asynchrones, sans modifier l'ordre read → claim commit → network → outcome commit.
 2. **Terminé :** adapter les tests unitaires et SQLite ; un transport de test suspend sa future une fois et conserve un état `Rc` non-`Send` à travers l'attente, démontrant que le runtime n'impose pas `Send` aux futures de plateforme.
 3. **À faire :** ajouter des tests de timeout/annulation et de réponse tardive : résultat inconnu, aucune persistance de succès, récupération par la même identité d'opération.
-4. **À faire :** vérifier explicitement le workspace avec le Rust minimum 1.77 ; la CI observée utilise le toolchain stable, tandis que le manifeste déclare 1.77.
+4. **Validé :** le workflow CI général installe Rust 1.77.0 et exécute `cargo test --workspace`, `cargo fmt --all -- --check` et `cargo clippy --workspace --all-targets -- -D warnings`. Le run `48228498014` sur le commit `9f8bf464fb4304ec98b9451ef58034d61823d97d` a réussi.
 5. **À faire :** définir et approuver le codec wire versionné, puis implémenter les adaptateurs HTTP natifs/navigateur sur ce contrat.
 
 ## Validation de la conversion asynchrone
@@ -81,7 +81,8 @@ Les fonctions de dispatch et le worker one-shot sont eux aussi asynchrones et at
 - Commit `ebd7cb41f5589ab5e41768f238b0a3d97c1ac08a` : workflows **CultureOps Rust Core** et **CI** généraux réussis ; les deux runs se sont terminés avec succès.
 - Le workflow **CultureOps Rust Core** run `48227287411` est également terminé avec succès : formatage, frontières de dépendances, tests du workspace et Clippy réussis.
 - Le test SQLite de dispatch traverse un transport asynchrone qui suspend une fois avant de retourner sa réponse. Le future transporte un `Rc`, donc n'est pas `Send` ; la validation confirme que le runtime partagé n'impose pas cette contrainte.
-- Cette validation Rust Core ne remplace pas une validation sous Rust 1.77, ni une CI générale du même commit documentaire.
+- Le workflow **CultureOps Rust Core** dédié utilise `stable` ; la validation MSRV est assurée séparément par le job `cultureops-rust` du workflow **CI** général, qui installe explicitement Rust `1.77.0`.
+- Run CI général `48228498014` sur `9f8bf464fb4304ec98b9451ef58034d61823d97d` : job `cultureops-rust` réussi sous Rust 1.77.0 (tests workspace, formatage et Clippy). La compatibilité MSRV du workspace est donc vérifiée pour ce commit.
 
 ## Critères d'acceptation
 
