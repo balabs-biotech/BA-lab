@@ -1446,7 +1446,6 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
     let _ = std::fs::remove_file(path);
 }
 
-
 #[test]
 fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
     use std::future::Future;
