@@ -2810,8 +2810,8 @@ mod tests {
             vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
             false,
             1,
-            1024,
-            128,
+            4096,
+            2048,
             vec![SyncDigestCapability::new("sha256", "bal-measurement-bin-v1").unwrap()],
             vec!["per-item-results".into()],
         )
