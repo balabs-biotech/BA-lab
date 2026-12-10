@@ -2710,11 +2710,13 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(path);
+    }
 
     #[test]
     fn typed_measurement_is_transported_and_acknowledged_with_its_pinned_binary_payload() {
         use cultureops_core::{
-            ApplicationContext, SyncApplyReceipt, SyncCapabilityDocument, SyncDigestCapability,
+            ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
+            SyncApplyReceipt, SyncCapabilityDocument, SyncDigestCapability,
             SyncPayloadSchemaCapability, SyncProtocolVersion, SyncServerResponse,
             SyncTransportEnvelope, UserId, OrganizationId, RequestId, SyncApplyRequest,
             SyncOperationPhaseKind,
@@ -2899,8 +2901,6 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(path);
-    }
-
     }
 
 }
