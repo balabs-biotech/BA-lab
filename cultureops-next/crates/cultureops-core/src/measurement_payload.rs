@@ -25,7 +25,6 @@ pub enum MeasurementPayloadError {
     FieldTooLarge,
 }
 
-
 /// Failure while decoding the canonical measurement v1 byte representation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MeasurementPayloadDecodeError {
@@ -41,7 +40,7 @@ pub fn decode_measurement_v1(
     bytes: &[u8],
 ) -> Result<MeasurementRecord, MeasurementPayloadDecodeError> {
     let mut reader = MeasurementPayloadReader::new(bytes);
-    if reader.take(6)? != b"BALM\\0\\x01" {
+    if reader.take(6)? != b"BALM\0\x01" {
         return Err(MeasurementPayloadDecodeError::InvalidEncoding);
     }
 
