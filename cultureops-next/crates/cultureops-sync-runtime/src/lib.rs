@@ -1021,6 +1021,7 @@ where
     EnvelopeFactory:
         FnOnce(&SyncOperation<Payload>) -> Result<SyncRuntimePreparedEnvelope, EnvelopeError>,
     Clock: FnMut() -> i64,
+    Payload: Clone,
 {
     let SyncRuntimeWorkerRequest {
         claim,
