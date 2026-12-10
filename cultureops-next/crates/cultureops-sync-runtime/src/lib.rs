@@ -2639,9 +2639,7 @@ mod tests {
 
     #[test]
     fn runtime_claims_a_typed_measurement_without_string_conversion() {
-        use cultureops_core::{
-            CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
-        };
+        use cultureops_core::{CultureId, MeasurementId, MeasurementRecord, ObservationTarget};
         use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
         use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -2716,14 +2714,11 @@ mod tests {
     fn typed_measurement_is_transported_and_acknowledged_with_its_pinned_binary_payload() {
         use cultureops_core::{
             ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
-            SyncApplyReceipt, SyncCapabilityDocument, SyncDigestCapability,
-            SyncPayloadSchemaCapability, SyncProtocolVersion, SyncServerResponse,
-            SyncTransportEnvelope, UserId, OrganizationId, RequestId, SyncApplyRequest,
-            SyncOperationPhaseKind,
+            OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest, SyncCapabilityDocument,
+            SyncDigestCapability, SyncOperationPhaseKind, SyncPayloadSchemaCapability,
+            SyncProtocolVersion, SyncServerResponse, SyncTransportEnvelope, UserId,
         };
-        use cultureops_storage_sqlite::{
-            SqliteLocalStore, SqliteMeasurementSyncQueue,
-        };
+        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
         use std::sync::atomic::{AtomicU64, Ordering};
 
         struct AcceptMeasurement {
@@ -2738,8 +2733,7 @@ mod tests {
                 &self,
                 envelope: &SyncTransportEnvelope,
             ) -> Result<SyncServerResponse, Self::Error> {
-                *self.sent_bytes.lock().unwrap() =
-                    envelope.canonical_payload_bytes().to_vec();
+                *self.sent_bytes.lock().unwrap() = envelope.canonical_payload_bytes().to_vec();
                 Ok(SyncServerResponse::Applied(SyncApplyReceipt::new(
                     self.scope.clone(),
                     envelope.operation_id().clone(),
@@ -2786,11 +2780,7 @@ mod tests {
             .canonical_payload_bytes()
             .unwrap()
             .to_vec();
-        let expected_digest = operation
-            .payload_metadata()
-            .unwrap()
-            .digest()
-            .clone();
+        let expected_digest = operation.payload_metadata().unwrap().digest().clone();
 
         let queue = SqliteMeasurementSyncQueue::new(&store);
         let mut enqueue = store.begin_local(&partition).unwrap();
@@ -2821,15 +2811,15 @@ mod tests {
 
         assert_eq!(claimed_operation.payload(), &measurement);
         assert_eq!(
-            claimed_operation.payload_metadata().unwrap().canonicalization(),
+            claimed_operation
+                .payload_metadata()
+                .unwrap()
+                .canonicalization(),
             cultureops_core::MEASUREMENT_CANONICALIZATION_V1
         );
-        let request = SyncApplyRequest::new(
-            context,
-            claimed_operation.clone(),
-            expected_digest.clone(),
-        )
-        .unwrap();
+        let request =
+            SyncApplyRequest::new(context, claimed_operation.clone(), expected_digest.clone())
+                .unwrap();
         let envelope = SyncTransportEnvelope::from_apply_request(
             request,
             SyncProtocolVersion::CURRENT,
@@ -2896,13 +2886,15 @@ mod tests {
                 .unwrap(),
             Some(SyncOperationPhaseKind::Acknowledged),
         );
-        assert!(queue.pending(&mut verify, &partition, 10).unwrap().is_empty());
+        assert!(queue
+            .pending(&mut verify, &partition, 10)
+            .unwrap()
+            .is_empty());
         verify.commit().unwrap();
 
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
 
 #[cfg(test)]
