@@ -814,7 +814,7 @@ pub async fn dispatch_claimed_delivery_with_clock<U, Q, T, Clock, Payload>(
     unit_of_work: &U,
     queue: &Q,
     transport: &T,
-    request: SyncRuntimeClockDispatchRequest<'_>,
+    request: SyncRuntimeClockDispatchRequest<'_, Payload>,
     mut clock: Clock,
 ) -> Result<SyncRuntimeApplyResult, SyncRuntimeDispatchError<T::Error, U::Error>>
 where
