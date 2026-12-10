@@ -3,7 +3,7 @@
 **Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
 **Date de référence :** 6 décembre 2026  
 **Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
-**Dernière validation worker :** commit `bf06eddfa69d7b77f25ce10abacf5a4251729785` ; le workflow Rust dédié a validé formatage, frontières de dépendances, tests du workspace et Clippy. Les tests vérifient maintenant qu'aucun résultat Accepted, Conflict ou Rejected n'est rapporté comme réussi lorsque le commit local de l'outcome échoue. Le test one-shot confirme également qu'avec deux entrées FIFO, seule l'opération `fifo-head` dont le claim a été commité est fournie à la factory d'enveloppe. Le test SQLite de réponse tardive après expiration du lease reste couvert. La CI générale est encore en cours de vérification. Les poids, jalons officiels et le global de référence restent inchangés.
+**Dernière validation de branche :** commit documentaire `9f8bf464fb4304ec98b9451ef58034d61823d97d`. GitHub Actions **CultureOps Rust Core** (run `48228497938`) et **CI** générale (run `48228498014`) ont tous deux terminé avec succès. Les validations de code antérieures couvrent notamment le worker one-shot, les commits d'outcomes et la récupération SQLite ; ce dernier commit ajoute le dossier de décision wire sans modifier le comportement. La PR #438 reste ouverte, en brouillon et non fusionnée. Les poids, jalons officiels et le global restent inchangés.
 
 Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
 
