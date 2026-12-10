@@ -374,10 +374,7 @@ mod tests {
         let decoded = super::decode_measurement_v1(&bytes).unwrap();
 
         assert_eq!(decoded, original);
-        assert_eq!(
-            canonical_measurement_v1(&decoded).unwrap(),
-            bytes
-        );
+        assert_eq!(canonical_measurement_v1(&decoded).unwrap(), bytes);
     }
 
     #[test]
@@ -456,5 +453,4 @@ mod tests {
 
         assert!(super::decode_measurement_v1(&bytes).is_err());
     }
-
 }
