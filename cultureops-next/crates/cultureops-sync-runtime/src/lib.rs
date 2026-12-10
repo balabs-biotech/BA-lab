@@ -2849,7 +2849,7 @@ mod tests {
                 )
                 .unwrap();
                 Ok::<_, &'static str>(SyncRuntimePreparedEnvelope {
-                    expected_digest: expected_digest,
+                    expected_digest,
                     envelope,
                 })
             },
