@@ -3168,24 +3168,28 @@ mod sync_server_response_tests {
     }
 
     #[test]
-    fn success_receipt_rejects_wrong_operation_id_or_digest() {
-        let response = SyncServerResponse::Applied(receipt());
-        assert_eq!(
-            response.validate_receipt_for(
-                &scope(),
-                &SyncOperationId::parse("other-operation").unwrap(),
-                &SyncPayloadDigest::new([7; 32]),
-            ),
-            Err(SyncServerResponseIntegrityError::OperationIdMismatch)
-        );
-        assert_eq!(
-            response.validate_receipt_for(
-                &scope(),
-                &SyncOperationId::parse("response-operation").unwrap(),
-                &SyncPayloadDigest::new([8; 32]),
-            ),
-            Err(SyncServerResponseIntegrityError::PayloadDigestMismatch)
-        );
+    fn applied_and_replayed_receipts_reject_wrong_operation_id_or_digest() {
+        for response in [
+            SyncServerResponse::Applied(receipt()),
+            SyncServerResponse::AlreadyApplied(receipt()),
+        ] {
+            assert_eq!(
+                response.validate_receipt_for(
+                    &scope(),
+                    &SyncOperationId::parse("other-operation").unwrap(),
+                    &SyncPayloadDigest::new([7; 32]),
+                ),
+                Err(SyncServerResponseIntegrityError::OperationIdMismatch)
+            );
+            assert_eq!(
+                response.validate_receipt_for(
+                    &scope(),
+                    &SyncOperationId::parse("response-operation").unwrap(),
+                    &SyncPayloadDigest::new([8; 32]),
+                ),
+                Err(SyncServerResponseIntegrityError::PayloadDigestMismatch)
+            );
+        }
     }
 
     #[test]
