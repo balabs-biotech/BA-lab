@@ -1338,11 +1338,7 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
             },
             capabilities: &capabilities,
         },
-        || {
-            Ok::<_, &'static str>(
-                SyncDeliveryOwnerToken::parse("cancelled-worker-owner").unwrap(),
-            )
-        },
+        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("cancelled-worker-owner").unwrap()),
         |claimed_operation| {
             let request = SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
                 .map_err(|_| "could not create apply request")?;
