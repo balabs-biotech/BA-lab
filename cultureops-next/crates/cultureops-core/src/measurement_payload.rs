@@ -8,8 +8,8 @@
 //! non-finite values.
 
 use crate::{
-    LocalStorageScope, MeasurementRecord, ObservationTarget, SyncOperation, SyncOperationId,
-    SyncPayloadMetadataError,
+    CultureId, LocalStorageScope, MeasurementId, MeasurementRecord, ObservationTarget, SampleId,
+    SyncOperation, SyncOperationId, SyncPayloadMetadataError,
 };
 
 /// Stable payload-kind identifier for measurement records.
@@ -23,6 +23,130 @@ pub const MEASUREMENT_CANONICALIZATION_V1: &str = "bal-measurement-bin-v1";
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum MeasurementPayloadError {
     FieldTooLarge,
+}
+
+
+/// Failure while decoding the canonical measurement v1 byte representation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MeasurementPayloadDecodeError {
+    InvalidEncoding,
+}
+
+/// Decodes one complete canonical measurement v1 payload.
+///
+/// The decoder rejects unsupported magic/version bytes, invalid UTF-8,
+/// unknown discriminants, truncated fields, trailing bytes and values rejected
+/// by the domain constructor. It never normalizes or rewrites field contents.
+pub fn decode_measurement_v1(
+    bytes: &[u8],
+) -> Result<MeasurementRecord, MeasurementPayloadDecodeError> {
+    let mut reader = MeasurementPayloadReader::new(bytes);
+    if reader.take(6)? != b"BALM\\0\\x01" {
+        return Err(MeasurementPayloadDecodeError::InvalidEncoding);
+    }
+
+    let id = MeasurementId::parse(reader.string()?)
+        .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+    let target_tag = reader.byte()?;
+    let target_id = reader.string()?;
+    let target = match target_tag {
+        0 => ObservationTarget::Culture(
+            CultureId::parse(target_id)
+                .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?,
+        ),
+        1 => ObservationTarget::Sample(
+            SampleId::parse(target_id)
+                .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?,
+        ),
+        _ => return Err(MeasurementPayloadDecodeError::InvalidEncoding),
+    };
+
+    let variable_code = reader.string()?;
+    let value_bytes: [u8; 8] = reader
+        .take(8)?
+        .try_into()
+        .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+    let value = f64::from_bits(u64::from_be_bytes(value_bytes));
+    let unit_code = reader.string()?;
+    let measured_at_bytes: [u8; 8] = reader
+        .take(8)?
+        .try_into()
+        .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+    let measured_at = i64::from_be_bytes(measured_at_bytes);
+    let method_code = reader.optional_string()?;
+    let instrument_id = reader.optional_string()?;
+
+    if !reader.finished() {
+        return Err(MeasurementPayloadDecodeError::InvalidEncoding);
+    }
+
+    MeasurementRecord::new(
+        id,
+        target,
+        variable_code,
+        value,
+        unit_code,
+        measured_at,
+        method_code,
+        instrument_id,
+    )
+    .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)
+}
+
+struct MeasurementPayloadReader<'a> {
+    bytes: &'a [u8],
+    offset: usize,
+}
+
+impl<'a> MeasurementPayloadReader<'a> {
+    fn new(bytes: &'a [u8]) -> Self {
+        Self { bytes, offset: 0 }
+    }
+
+    fn take(&mut self, length: usize) -> Result<&'a [u8], MeasurementPayloadDecodeError> {
+        let end = self
+            .offset
+            .checked_add(length)
+            .ok_or(MeasurementPayloadDecodeError::InvalidEncoding)?;
+        let value = self
+            .bytes
+            .get(self.offset..end)
+            .ok_or(MeasurementPayloadDecodeError::InvalidEncoding)?;
+        self.offset = end;
+        Ok(value)
+    }
+
+    fn byte(&mut self) -> Result<u8, MeasurementPayloadDecodeError> {
+        Ok(self.take(1)?[0])
+    }
+
+    fn u32(&mut self) -> Result<u32, MeasurementPayloadDecodeError> {
+        let bytes: [u8; 4] = self
+            .take(4)?
+            .try_into()
+            .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+        Ok(u32::from_be_bytes(bytes))
+    }
+
+    fn string(&mut self) -> Result<String, MeasurementPayloadDecodeError> {
+        let length = usize::try_from(self.u32()?)
+            .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+        let value = std::str::from_utf8(self.take(length)?)
+            .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+        Ok(value.to_owned())
+    }
+
+    fn optional_string(&mut self) -> Result<Option<String>, MeasurementPayloadDecodeError> {
+        match self.byte()? {
+            0 => Ok(None),
+            1 => Ok(Some(self.string()?)),
+            _ => Err(MeasurementPayloadDecodeError::InvalidEncoding),
+        }
+    }
+
+    fn finished(&self) -> bool {
+        self.offset == self.bytes.len()
+    }
 }
 
 /// Failure while constructing a versioned measurement sync operation.
