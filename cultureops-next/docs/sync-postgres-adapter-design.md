@@ -231,14 +231,14 @@ The canonical measurement v1 encoder exists, and SQLite already knows how to per
 
 - `cultureops-storage-sqlite` implements `SqliteSyncPayload` for both `String` and `MeasurementRecord`.
 - Its `MeasurementRecord` implementation verifies the v1 kind/version/canonicalization and checks that stored canonical bytes match the re-encoded record.
-- The SQLite crate currently owns a private `decode_measurement_v1` implementation. That decoder validates the magic/version, target tag, UTF-8 strings, optional-field tags, complete consumption (no trailing bytes), and domain constructor invariants.
+- The Core now owns the public, dependency-light `decode_measurement_v1` implementation. It validates the magic/version, target tag, UTF-8 strings, optional-field tags, complete consumption (no trailing bytes), and domain constructor invariants. SQLite delegates to this shared decoder instead of maintaining a second implementation.
 - `cultureops-sync-runtime` currently exposes claim/dispatch entry points using `SyncOperation<String>` and `OfflineSyncQueuePort<..., String>`. The worker therefore does not yet carry the typed `MeasurementRecord` through its complete lifecycle.
 - Existing dispatch integration tests use a String fixture and a separate `measurement-utf8-v1` canonicalization label; they prove the generic worker path, not end-to-end integration of `measurement_sync_operation_v1`.
 
 ### Required bridge before claiming measurement sync is integrated
 
-1. Extract the strict measurement v1 decoder into the shared pure Core payload module (or another shared, dependency-light codec crate) so SQLite and the future server adapter do not maintain independent decoders.
-2. Add round-trip and malformed-input tests to that shared decoder before changing adapters.
+1. **Completed in code:** the strict v1 decoder is in the shared pure Core payload module, and SQLite now calls it instead of keeping a duplicate implementation.
+2. **Added, pending CI execution:** round-trip and malformed-input tests cover truncated bytes, unknown target tags, invalid UTF-8, trailing bytes, and unsupported magic/version.
 3. Decide how the local outbox's stored representation maps back to a typed `MeasurementRecord` for the worker. The clean solution should avoid making the runtime assume every domain payload is a String and should preserve the immutable canonical bytes/digest captured at enqueue time.
 4. Prove one typed measurement operation from enqueue through durable claim, envelope construction, transport, receipt validation, and acknowledgement persistence using the same `bal-measurement-bin-v1` metadata.
 5. Keep SQLite local-storage behavior and any future PostgreSQL server adapter separately tested; sharing the codec must not couple the domain Core to SQLite, PostgreSQL, or HTTP.
