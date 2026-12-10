@@ -142,3 +142,56 @@ The adapter is not complete until:
 - tests record PostgreSQL version, driver version, isolation level, unique constraint, and commit-error classification;
 - the existing SQLite local-storage tests remain independent and unchanged;
 - no Supabase deployment or migration occurs without separate approval.
+
+## First domain aggregate candidate — append-only measurement history
+
+Status: **candidate for the first adapter vertical slice; not an approved wire payload or deployed schema**.
+
+The current Core ports expose a narrow aggregate that can be implemented and tested without synchronizing the whole application graph:
+
+- `MeasurementHistorySnapshot` represents one `ObservationTarget`, its ordered measurement records, and an adapter-managed revision.
+- Its constructor rejects duplicate measurement IDs and records whose target differs from the snapshot target.
+- `MeasurementHistoryPort::load_for_target` reads one target history in the verified application scope.
+- `MeasurementHistoryPort::append` is specified as an atomic compare-and-append against `expected_revision`; stale revisions and duplicate IDs must not mutate stored data.
+- `MeasurementSubject` distinguishes Culture from Sample while retaining a versioned opaque reference. Laboratory does not own or resolve Mycology identities.
+
+This makes **one append of one measurement record to one target history** a suitable first server-adapter vertical slice. It exercises the important cross-cutting properties—verified tenant scope, authorization, revision conflict, duplicate detection, and transaction commit—without requiring a multi-aggregate import of species, strains, cultures, material catalogues, stock, and production histories.
+
+### Proposed first-slice transaction boundary
+
+Within one PostgreSQL transaction:
+
+1. Authenticate the session and construct the trusted application context.
+2. Authorize `Synchronize` for the operation and verified organization scope.
+3. Reserve/check the sync idempotency key and digest.
+4. Load the measurement history for the exact typed target under that scope.
+5. Validate the incoming measurement against the target and expected history revision; reject duplicate measurement identity or stale revision without mutation.
+6. Append exactly one measurement record and increment the history revision.
+7. Persist the immutable sync receipt in the same transaction.
+8. Commit before reporting `Applied`; exact replay returns the original receipt and does not append again.
+
+### Deliberate exclusions from this first slice
+
+- No bulk import of the Mycology biological catalogue or culture lineage.
+- No stock reservation/allocation/consumption transaction.
+- No production-operation lifecycle batch.
+- No decision yet on SQL table names, column types, indexes, RLS policy text, RPC/function shape, HTTP route, request JSON, or digest canonicalization.
+- No migration against the connected Supabase project.
+
+Before implementation, the slice still needs a concrete typed sync payload mapping and a canonical byte representation pinned to a schema version. The current generic `SyncOperation<Payload>` and caller-supplied canonical bytes deliberately do not define either. The candidate must also be confirmed against the intended product workflow before schema work begins.
+
+### Acceptance tests for this vertical slice
+
+Run against an isolated PostgreSQL instance and the real adapter/driver:
+
+- first append commits exactly one measurement, increments revision once, and writes one receipt;
+- exact same-key/same-digest replay returns the byte-for-byte same receipt and leaves measurement count/revision unchanged;
+- same key with a different digest returns payload mismatch and leaves both records unchanged;
+- stale expected revision and duplicate measurement ID write nothing;
+- wrong target, user, or organization cannot read or mutate the history;
+- denied or revoked membership/permission cannot append;
+- concurrent same-key requests produce one append and one immutable receipt;
+- a forced rollback leaves neither measurement nor receipt;
+- lost commit confirmation is resolved by exact replay.
+
+These are proposed acceptance criteria for the first slice, not evidence that an adapter or schema already exists.
