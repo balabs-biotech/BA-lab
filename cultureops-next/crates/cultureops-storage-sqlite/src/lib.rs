@@ -4,6 +4,7 @@
 //! remain opaque payloads; measurement histories use typed relational tables so
 //! revisions, append order, and domain validation stay explicit.
 
+use cultureops_laboratory::{MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister};
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
@@ -236,6 +237,7 @@ pub enum SqliteStorageError {
     SyncConflictAlreadyResolved,
     InvalidSyncDeliveryClaim,
     SyncDeliveryClaimNotOwned,
+    InvalidStoredMaterialLot,
 }
 
 #[test]
@@ -341,6 +343,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::SyncDeliveryClaimNotOwned => formatter.write_str(
                 "synchronization delivery claim is expired or owned by another worker",
             ),
+            Self::InvalidStoredMaterialLot => formatter.write_str(
+                "stored material lot is invalid or references an unknown catalogue material",
+            ),
         }
     }
 }
@@ -361,7 +366,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 9;
+const CURRENT_SCHEMA_VERSION: i64 = 10;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -650,6 +655,30 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 9)?;
+        }
+
+        if schema_version < 10 {
+            migration.execute_batch(
+                "
+                CREATE TABLE material_lots (
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    lot_id TEXT NOT NULL CHECK(length(trim(lot_id)) > 0),
+                    material_id TEXT NOT NULL CHECK(length(trim(material_id)) > 0),
+                    lot_code TEXT NOT NULL CHECK(length(trim(lot_code)) > 0),
+                    received_at INTEGER NOT NULL,
+                    expires_at INTEGER,
+                    quantity REAL NOT NULL CHECK(quantity > 0),
+                    unit_code TEXT NOT NULL CHECK(length(trim(unit_code)) > 0),
+                    PRIMARY KEY (user_id, organization_id, lot_id),
+                    CHECK(expires_at IS NULL OR expires_at >= received_at)
+                ) WITHOUT ROWID;
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '10')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", 10)?;
         }
 
         let metadata_version: Option<String> = migration
@@ -1065,6 +1094,73 @@ impl SqliteTransaction {
             )
             .optional()
             .map_err(Into::into)
+    }
+}
+
+impl SqliteTransaction {
+    /// Persists one validated physical lot in this transaction's user/organization scope.
+    /// Lot identifiers are immutable keys: a duplicate is rejected rather than overwritten.
+    pub fn put_material_lot(&mut self, lot: &MaterialLot) -> Result<(), SqliteStorageError> {
+        self.connection.execute(
+            "INSERT INTO material_lots
+                (user_id, organization_id, lot_id, material_id, lot_code,
+                 received_at, expires_at, quantity, unit_code)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                self.user_id,
+                self.organization_id,
+                lot.id().as_str(),
+                lot.material_id().as_str(),
+                lot.lot_code(),
+                lot.received_at(),
+                lot.expires_at(),
+                lot.quantity(),
+                lot.unit_code()
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Reconstructs the scoped lot register and validates every catalogue reference.
+    pub fn load_material_lots(
+        &self,
+        materials: &MaterialRegister,
+    ) -> Result<MaterialLotRegister, SqliteStorageError> {
+        let mut statement = self.connection.prepare(
+            "SELECT lot_id, material_id, lot_code, received_at, expires_at, quantity, unit_code
+             FROM material_lots
+             WHERE user_id = ?1 AND organization_id = ?2
+             ORDER BY lot_id ASC",
+        )?;
+        let rows = statement.query_map(params![self.user_id, self.organization_id], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, String>(2)?,
+                row.get::<_, i64>(3)?,
+                row.get::<_, Option<i64>>(4)?,
+                row.get::<_, f64>(5)?,
+                row.get::<_, String>(6)?,
+            ))
+        })?;
+        let mut lots = Vec::new();
+        for row in rows {
+            let (id, material_id, lot_code, received_at, expires_at, quantity, unit_code) = row?;
+            lots.push(
+                MaterialLot::new(
+                    id,
+                    material_id,
+                    lot_code,
+                    received_at,
+                    expires_at,
+                    quantity,
+                    unit_code,
+                )
+                .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
+            );
+        }
+        MaterialLotRegister::new(lots, materials)
+            .map_err(|_error: MaterialLotRegisterError| SqliteStorageError::InvalidStoredMaterialLot)
     }
 }
 
@@ -2237,8 +2333,9 @@ mod tests {
         SyncConflictResolutionOutcome, SyncDeliveryDecision, SyncDeliveryLease,
         SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
         SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, UserId,
-        Material, MaterialCategory, MaterialLot, MaterialLotRegister, MaterialRegister,
+
     };
+    use cultureops_laboratory::{Material, MaterialCategory, MaterialLot, MaterialRegister};
     use rusqlite::params;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
@@ -2449,7 +2546,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
