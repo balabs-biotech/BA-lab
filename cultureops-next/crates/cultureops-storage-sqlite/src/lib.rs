@@ -3112,6 +3112,11 @@ mod tests {
                     claim_token TEXT,
                     claim_expires_at INTEGER
                 );
+                INSERT INTO sync_outbox (
+                    user_id, organization_id, operation_id, payload, state
+                ) VALUES (
+                    'migration-user', 'migration-org', 'migration-op', 'preserved-v9-payload', 'pending'
+                );
                 INSERT INTO local_storage_metadata (key, value)
                 VALUES ('schema_version', '9');
                 PRAGMA user_version = 9;",
@@ -3131,8 +3136,16 @@ mod tests {
             [],
             |row| row.get(0),
         ).unwrap();
+        let preserved_payload: String = connection
+            .query_row(
+                "SELECT payload FROM sync_outbox WHERE operation_id = 'migration-op'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
         assert_eq!(version, 12);
         assert_eq!(table_count, 1);
+        assert_eq!(preserved_payload, "preserved-v9-payload");
         drop(connection);
         let _ = std::fs::remove_file(path);
     }
