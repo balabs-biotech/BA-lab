@@ -3037,6 +3037,37 @@ mod inspection_tests {
         );
         assert_eq!(*committed.lock().unwrap(), 1);
     }
+
+    #[test]
+    fn ambiguous_claim_recovery_pauses_when_attempt_count_changed_without_a_lease() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        queue.entries[0] = SyncQueueEntry::new(operation.clone(), 1, None).unwrap();
+
+        let result = recover_ambiguous_claim(
+            &unit,
+            &queue,
+            SyncRuntimeClaimRecoveryRequest {
+                scope: &scope(),
+                operation_id: operation.id(),
+                previous_attempt_count: 0,
+                read_limit: 16,
+                now: 120,
+            },
+        );
+
+        assert_eq!(
+            result,
+            Ok(cultureops_core::SyncClaimRecoveryDecision::Pause)
+        );
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
 }
 
 #[cfg(test)]
