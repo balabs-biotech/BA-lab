@@ -599,3 +599,48 @@ Le contrôle de révision et la reconstruction du snapshot doivent faire partie 
 ### Limite de preuve
 
 La façade Core délègue la validation au registre Laboratory ; elle ne constitue pas un adaptateur de persistance. Les scénarios ci-dessus sont des critères de conformité pour un futur adaptateur et ne sont pas présentés comme des tests exécutés. Aucun moteur de stockage, stratégie de verrouillage, code d'erreur d'adaptateur ou comportement de correction d'historique n'est choisi ici.
+
+
+## Préconditions exactes du port StockFulfillment — reconstruction du ledger complet
+
+Inspection directe de `cultureops-core/src/stock_fulfillment.rs` et de `cultureops-core/src/application_ports.rs`. Le point structurant est que `StockFulfillmentLedger::new` ne valide pas quatre flux isolément : il reconstruit un agrégat à partir des quatre historiques **et** d'un `MaterialLotRegister`.
+
+### Ordre réel de validation du domaine
+
+La construction du ledger intégré exécute les étapes suivantes :
+
+1. `StockLedger::new(movements, lots)` : chaque mouvement est vérifié contre le registre des lots et les règles de stock, dont la chronologie et l'absence de solde négatif.
+2. `reservation_register_for_fulfillment(reservation_events, lots, stock)` : les références de lots sont résolues et les événements de réservation sont validés dans le contexte du stock reconstruit.
+3. `StockAllocationRegister::new(allocation_events, reservations)` : les allocations sont contrôlées par rapport aux réservations.
+4. `StockFulfillmentRegister::new(links, lots, stock, reservations, allocations)` : chaque lien doit viser un mouvement de consommation et une allocation valide, au bon lot et au bon moment ; les quantités consommées ne peuvent dépasser l'allocation.
+5. `validate_reserved_stock_coverage(lots)` : le stock disponible doit couvrir les engagements réservés à chaque point de contrôle historique.
+
+Il s'agit donc d'une validation croisée temporelle. Un append peut être individuellement bien formé dans son flux et néanmoins invalider l'agrégat complet.
+
+### Dépendance catalogue à résoudre avant l'adaptateur
+
+Le contrat `StockFulfillmentPort::append` reçoit le contexte, les quatre flux et la révision attendue, mais ne reçoit pas de `MaterialLotRegister`. Le snapshot expose le ledger validé, mais pas explicitement le registre de lots utilisé pour le construire.
+
+Conséquence : un adaptateur durable ne peut pas reconstruire fidèlement le ledger à partir des seuls quatre flux, sauf s'il dispose d'une source autoritative, cohérente et scoped du catalogue des lots. Ce point doit être explicité dans la conception d'implémentation : provenance du catalogue, isolation utilisateur/organisation, cohérence de lecture avec la transaction et comportement lorsqu'un lot référencé n'est plus résolvable. Le registre des lots ne doit pas être silencieusement remplacé par un catalogue global ou par des données client non vérifiées.
+
+Cette observation ne prouve pas qu'il manque un champ dans l'API publique : le catalogue peut être une dépendance interne de l'adaptateur. Elle identifie toutefois une précondition actuellement implicite du contrat de persistance. Il ne faut pas modifier la signature du port avant d'avoir décidé si les lots sont immuables et comment leur registre est chargé dans le même périmètre transactionnel.
+
+### Matrice de conformité Stock à appliquer à un adaptateur réel
+
+| Scénario | Résultat attendu |
+|---|---|
+| Append valide dans un seul flux | Nouveau ledger complet valide, révision +1 après commit |
+| Append combinant mouvements, réservation, allocation et lien | Les quatre flux sont publiés ensemble ou aucun ne l'est |
+| Révision périmée | Aucun des quatre flux ne change |
+| Référence de lot absente du catalogue autoritatif | Refus, aucun flux publié |
+| Mouvement qui rend le stock négatif | Refus, aucun flux publié |
+| Réservation/allocation/lien incohérent | Refus du ledger reconstruit, aucun flux publié |
+| Lien vers mouvement non consommé ou déjà lié | Refus, aucun flux publié |
+| Consommation au-delà de l'allocation | Refus, aucun flux publié |
+| Couverture des réservations insuffisante à un checkpoint | Refus, aucun flux publié |
+| Transaction abandonnée après append valide | Aucun flux publié |
+| Deux transactions partent de la même révision | Un seul commit accepté ; aucun mélange partiel des flux |
+
+### Limite de preuve et décision différée
+
+Aucun adaptateur durable du port Stock n'a été trouvé dans les crates d'application/adapters inspectées précédemment. Les critères ci-dessus ne sont donc pas des tests d'adaptateur exécutés. Le choix de stockage du catalogue de lots, son modèle de version et son verrouillage transactionnel restent ouverts ; aucune migration ni modification de signature n'est introduite par cette note.
