@@ -7,11 +7,11 @@
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
-    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, StockFulfillmentAppend,
-    StockFulfillmentPort, SyncAcknowledgement,
-    SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
-    SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind,
-    SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
+    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort,
+    StockFulfillmentAppend, StockFulfillmentPort, SyncAcknowledgement, SyncConflict,
+    SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome, SyncDeliveryLease,
+    SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest,
+    SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
 };
 use cultureops_laboratory::{
     MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister,
@@ -1500,7 +1500,6 @@ impl SqliteTransaction {
         Ok(())
     }
 }
-
 
 /// SQLite adapter for the complete stock, reservation, allocation and fulfillment ledger.
 pub struct SqliteStockFulfillmentPort<'a> {
@@ -7151,7 +7150,6 @@ mod mycology_measurement_use_case_tests {
         let _ = std::fs::remove_file(path);
     }
 }
-
 
 #[cfg(test)]
 mod stock_fulfillment_sqlite_port_tests {
