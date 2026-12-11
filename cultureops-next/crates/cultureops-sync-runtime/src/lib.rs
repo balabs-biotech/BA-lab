@@ -1488,6 +1488,8 @@ mod inspection_tests {
         durable_phase: Arc<Mutex<Option<SyncOperationPhaseKind>>>,
         fail_acknowledgement_commit: bool,
         preserve_phase_on_acknowledgement_commit_error: bool,
+        fail_claim_commit: bool,
+        ambiguous_claim_entry: Arc<Mutex<Option<SyncQueueEntry<String>>>>,
     }
 
     impl OfflineSyncQueuePort<FakeTransaction, String> for FakeQueue {
@@ -1517,6 +1519,9 @@ mod inspection_tests {
             limit: usize,
         ) -> Result<Vec<SyncQueueEntry<String>>, Self::Error> {
             *self.read_after_commit.lock().unwrap() = *self.committed.lock().unwrap() > 0;
+            if let Some(entry) = self.ambiguous_claim_entry.lock().unwrap().clone() {
+                return Ok(vec![entry].into_iter().take(limit).collect());
+            }
             Ok(self.entries.iter().take(limit).cloned().collect())
         }
 
@@ -1546,6 +1551,19 @@ mod inspection_tests {
             _at: i64,
         ) -> Result<bool, Self::Error> {
             *self.claim_called.lock().unwrap() = true;
+            if self.fail_claim_commit {
+                let operation = self.entries[0].operation().clone();
+                *self.ambiguous_claim_entry.lock().unwrap() = Some(
+                    SyncQueueEntry::new_with_delivery_lease(
+                        operation,
+                        1,
+                        Some(_at),
+                        Some(_lease.expires_at()),
+                    )
+                    .unwrap(),
+                );
+                _tx.fail_commit = true;
+            }
             Ok(self.claim_allowed)
         }
         fn acknowledge_claimed(
@@ -1643,6 +1661,8 @@ mod inspection_tests {
             durable_phase: Arc::new(Mutex::new(None)),
             fail_acknowledgement_commit: false,
             preserve_phase_on_acknowledgement_commit_error: false,
+            fail_claim_commit: false,
+            ambiguous_claim_entry: Arc::new(Mutex::new(None)),
         }
     }
 
@@ -2054,6 +2074,86 @@ mod inspection_tests {
             *committed.lock().unwrap(),
             2,
             "the read snapshot and the exclusive claim must both commit before preparation"
+        );
+    }
+
+    #[test]
+    fn worker_recovers_a_live_lease_after_an_ambiguous_claim_commit_without_sending() {
+        use cultureops_core::{SyncDigestCapability, SyncPayloadSchemaCapability};
+
+        struct NeverTransport;
+        impl SyncTransportPort for NeverTransport {
+            type Error = &'static str;
+
+            async fn send(
+                &self,
+                _envelope: &SyncTransportEnvelope,
+            ) -> Result<SyncServerResponse, Self::Error> {
+                panic!("transport must not run while an ambiguous durable claim is live");
+            }
+        }
+
+        let committed = Arc::new(Mutex::new(0));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
+        queue.fail_claim_commit = true;
+
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            1024,
+            128,
+            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let envelope_preparations = Arc::new(Mutex::new(0));
+
+        let result = crate::test_block_on(run_one_sync_worker_invocation(
+            &unit,
+            &queue,
+            &NeverTransport,
+            SyncRuntimeWorkerRequest {
+                claim: SyncRuntimeTokenClaimRequest {
+                    scope: &scope(),
+                    read_limit: 16,
+                    now: 100,
+                    retry_policy: &retry_policy,
+                    server_minimum_delay_seconds: None,
+                    policy: &runtime_policy,
+                    lease_duration_seconds: 90,
+                },
+                capabilities: &capabilities,
+            },
+            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("ambiguous-owner").unwrap()),
+            {
+                let envelope_preparations = Arc::clone(&envelope_preparations);
+                move |_operation| {
+                    *envelope_preparations.lock().unwrap() += 1;
+                    Err::<SyncRuntimePreparedEnvelope, _>("must not prepare")
+                }
+            },
+            || 110,
+        ));
+
+        assert_eq!(
+            result,
+            Ok(SyncRuntimeWorkerOutcome::WaitUntil(190)),
+            "a fresh snapshot showing the durable live lease must defer this invocation"
+        );
+        assert_eq!(*envelope_preparations.lock().unwrap(), 0);
+        assert_eq!(
+            *committed.lock().unwrap(),
+            2,
+            "the initial FIFO snapshot and fresh recovery snapshot must commit"
         );
     }
 
