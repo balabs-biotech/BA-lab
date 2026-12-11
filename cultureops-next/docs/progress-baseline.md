@@ -310,3 +310,13 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Le premier workflow Rust dédié du test (run `48881114548`, commit `b750fe6de8111aea7dd202074fda1c1648bd3686`) a échoué uniquement à l'étape `cargo fmt --all -- --check` : une ligne vide supplémentaire précédait le nouveau test. Les étapes dépendances, tests et Clippy ont été ignorées après cet échec.
 - Correction minimale appliquée au fichier de test, sans changement de logique : commit `5067c525ce59a1e6a7d329676a2672aca8940136`.
 - La validation du test lui-même reste en attente d'un nouveau workflow sur ce commit. Aucun résultat de test ou Clippy n'est revendiqué.
+
+
+### Validation du test worker — erreur de transport — 11 décembre 2026
+
+- Le test d'intégration SQLite `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation` est présent dans `crates/cultureops-sync-runtime/tests/dispatch_sqlite.rs`.
+- Le scénario vérifie l'erreur transport typée, l'état Pending, l'identité de l'opération, le digest, le compteur et l'horodatage de tentative, ainsi que l'expiration durable du lease à t=190.
+- La reprise à t=120 retourne `WaitUntil(190)`; à t=190, le même operation ID est revendicable avec un nouveau propriétaire.
+- GitHub Actions **CultureOps Rust Core**, run `48881241845`, commit de tête `bdc312e0c228533c6ca8fcd098f253538a38b60b` : terminé avec succès. Le test est donc exécuté et validé dans le workflow Rust dédié.
+- La CI générale run `48881241962` est encore en cours au moment de ce contrôle.
+- Aucun code de production n'a été modifié dans cette tranche. Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
