@@ -78,3 +78,16 @@ Le serveur reste responsable de l'authentification, de l'autorisation, de l'isol
 - Sous-étape 4/5 : **partiellement implémentée**. `validate_sync_apply_outcome` vérifie le scope, l'identifiant, le digest et l'horodatage ; `persist_sync_apply_outcome` persiste l'acquittement avec le lease exact et ne retourne une réussite qu'après commit. Tests de validation et de persistance ajoutés. Le transport de plateforme, le décodage strict de la réponse distante et l'orchestration d'envoi restent à intégrer.
 - Sous-étape 5/5 : **non implémentée**.
 - CI `CultureOps Rust Core` réussie sur le commit `066f0bfbba5b8e30b3dd5304e0d068ba3315faeb` : formatage, frontières, tests métier et Clippy. La validation de ce sous-ensemble ne termine pas la sous-étape 4/5 et ne modifie pas le 60 % interne.
+
+
+## Mise à jour de validation — 11 décembre 2026
+
+La récupération d'un acquittement dont la confirmation de commit local est ambiguë est maintenant intégrée à `run_one_sync_worker_invocation` et validée sur SQLite réel. Après l'erreur au commit d'acquittement, le runtime ouvre une transaction de lecture fraîche : une phase durable `Acknowledged` donne `RecoveredAcknowledgement` sans nouvel appel réseau ; `Pending`, `Conflicted` ou une ligne absente ne sont jamais promues en succès.
+
+Preuves CI sur le commit `d928e0cf113c77580fa1aaf227eeac4af4d67caa` :
+
+- `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending` — matrice de phases durables dans le runtime.
+- `one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_is_lost` — parcours complet worker/SQLite, relecture durable et absence de second envoi.
+- Workflows `CultureOps Rust Core` et `CI` : succès.
+
+La sous-étape de récupération du worker est couverte au niveau de l'orchestration Rust. Le transport concret, le décodage strict d'une réponse HTTP, le contrat serveur idempotent transactionnel et les ordonnanceurs de plateforme restent hors périmètre de cette validation. Aucun endpoint ou format réseau ne peut être considéré comme adopté à ce stade.
