@@ -4409,9 +4409,14 @@ mod tests {
 
         for handle in handles {
             let result = handle.join().unwrap();
+            let error = result
+                .as_ref()
+                .err()
+                .map(ToString::to_string)
+                .unwrap_or_else(|| "no error".to_owned());
             assert!(
                 result.is_ok(),
-                "every concurrent opener must observe the completed schema: {result:?}"
+                "every concurrent opener must observe the completed schema: {error}"
             );
         }
 
