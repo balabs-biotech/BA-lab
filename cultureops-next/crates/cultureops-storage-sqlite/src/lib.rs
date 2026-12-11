@@ -6527,7 +6527,12 @@ mod tests {
             .unwrap());
         assert_eq!(
             reopened.schedule_retry_claimed(
-                &mut read, &partition, &operation_id, "retry-worker-one", 186, Some(10)
+                &mut read,
+                &partition,
+                &operation_id,
+                "retry-worker-one",
+                186,
+                Some(10)
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         );
