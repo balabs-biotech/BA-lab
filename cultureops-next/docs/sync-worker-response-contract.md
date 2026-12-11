@@ -1117,3 +1117,42 @@ Ne pas choisir implicitement la seconde option : aucun adaptateur Android/Web du
 - Lease expiré et hint serveur encore actif : le scheduler attend le maximum des deux échéances.
 
 Aucun champ, migration, méthode de port ou comportement de retry n'est ajouté ici. La tranche identifie une lacune de durabilité et fixe les preuves nécessaires avant toute évolution du schéma ou des workers de plateforme.
+
+## Ancrage temporel du délai serveur et identité du lease
+
+Une seconde limite apparaît à la lecture conjointe du Core et du runtime :
+
+- `SyncServerRetryableFailure` expose un délai relatif `retry_after_seconds`.
+- Le runtime le retourne dans `SyncRuntimeApplyResult::RetryableFailure`, sans le convertir en échéance absolue ni le persister.
+- `SyncRuntimeTokenClaimRequest` accepte un `server_minimum_delay_seconds` fourni par l'appelant à chaque invocation. Ce paramètre est utilisé pour décider si la tête FIFO est éligible, mais n'est pas restauré depuis SQLite.
+- `SyncQueueEntry::next_retry_at_with_minimum_delay` ajoute ce délai à `last_attempt_at`. Or `last_attempt_at` est écrit lors du claim, avant le transport réseau, et non au moment où la réponse réessayable est reçue.
+- Le lease protège les mutations terminales et le claim exact ; aucun port n'enregistre aujourd'hui un résultat réessayable sous le token/lease courant.
+
+### Conséquence temporelle
+
+Si le serveur répond avec un délai de 60 secondes mais que la requête a déjà duré 20 secondes depuis le claim, le calcul actuel produit une échéance au plus tôt 40 secondes après la réponse (sous réserve du backoff local). Il ne garantit donc pas un délai complet de 60 secondes à partir de la réception du hint.
+
+Le maximum avec le backoff local ne corrige pas ce décalage lorsque le hint serveur est supérieur au backoff mais que la durée de la requête a consommé une partie du délai.
+
+### Contrat à décider avant implémentation
+
+Le hint doit être converti en échéance absolue depuis l'heure de réception validée du résultat réessayable, par exemple `retry_not_before = response_received_at + retry_after_seconds`, avec addition contrôlée et horloge non négative. Cette échéance doit être liée au scope, à l'identifiant d'opération et au lease exact qui a produit la réponse.
+
+La persistance doit vérifier que le lease est encore détenu par le même propriétaire et encore valide ; un worker ancien dont le lease a expiré ne doit pas pouvoir retarder une opération reprise par un autre worker. L'écriture de l'échéance et la libération/transition du lease doivent avoir une sémantique transactionnelle définie, sans effacer le délai en cas d'arrêt entre réception et commit.
+
+La politique de scheduling devra prendre le maximum entre :
+- le backoff local basé sur le compteur et l'heure du dernier essai ;
+- l'échéance absolue serveur persistée ;
+- l'expiration du lease encore actif.
+
+### Tests d'acceptation supplémentaires
+
+1. Réponse serveur reçue après une requête longue : le délai complet commence à l'heure de réception, pas au claim.
+2. Réponse réessayable d'un lease expiré : le worker périmé ne peut ni écrire le délai ni modifier le lease du nouveau propriétaire.
+3. Commit ambigu de la persistance du hint : relecture durable obligatoire ; aucun retry anticipé sur simple erreur de commit.
+4. Redémarrage après commit : l'échéance absolue est restaurée pour la bonne opération et le bon scope.
+5. Deux workers concurrents : seul le propriétaire du lease courant peut enregistrer le hint.
+6. Addition heure + délai en dépassement : erreur explicite, aucune échéance raccourcie.
+7. Hint serveur plus court que le backoff local : le backoff local reste prioritaire.
+
+Cette tranche est une qualification documentaire. Elle ne change ni le calcul existant, ni le schéma SQLite, ni les signatures de ports.
