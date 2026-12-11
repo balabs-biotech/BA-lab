@@ -1727,7 +1727,15 @@ mod inspection_tests {
     }
 
     #[test]
-    fn worker_recovers_durable_acknowledgement_after_commit_error_without_resending() {
+    fn worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending() {
+        for recovery_phase in [
+            Some(SyncOperationPhaseKind::Acknowledged),
+            Some(SyncOperationPhaseKind::Pending),
+            Some(SyncOperationPhaseKind::Conflicted {
+                kind: SyncConflictKind::ConcurrentModification,
+            }),
+            None,
+        ] {
         use cultureops_core::{
             SyncApplyRequest, SyncDigestCapability, SyncPayloadMetadata,
             SyncPayloadSchemaCapability, SyncProtocolVersion,
@@ -1765,6 +1773,7 @@ mod inspection_tests {
         };
         let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
         queue.fail_acknowledgement_commit = true;
+        *queue.durable_phase.lock().unwrap() = recovery_phase.clone();
 
         let context = ApplicationContext::new(
             UserId::parse("runtime-user").unwrap(),
@@ -1846,20 +1855,29 @@ mod inspection_tests {
             || 110,
         ));
 
-        assert_eq!(
-            result,
-            Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement)
-        );
+        match recovery_phase {
+            Some(SyncOperationPhaseKind::Acknowledged) => assert_eq!(
+                result,
+                Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement)
+            ),
+            Some(SyncOperationPhaseKind::Pending)
+            | Some(SyncOperationPhaseKind::Conflicted { .. })
+            | None => assert!(matches!(
+                result,
+                Err(SyncRuntimeWorkerError::Dispatch(_))
+            )),
+        }
         assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
         assert_eq!(
             *queue.durable_phase.lock().unwrap(),
-            Some(SyncOperationPhaseKind::Acknowledged),
+            recovery_phase,
         );
         assert_eq!(
             *committed.lock().unwrap(),
             3,
             "only the read snapshot, claim, and fresh recovery read should commit",
         );
+        }
     }
 
     #[test]
