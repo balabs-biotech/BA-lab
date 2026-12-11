@@ -3752,8 +3752,8 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(user_version, 10);
-        assert_eq!(metadata_version, "10");
+        assert_eq!(user_version, 11);
+        assert_eq!(metadata_version, "11");
         assert_eq!(
             preserved,
             (
@@ -4643,6 +4643,11 @@ mod tests {
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
                 DROP TABLE IF EXISTS sync_outbox_rejections;
+                DROP TABLE IF EXISTS stock_consumption_links;
+                DROP TABLE IF EXISTS stock_allocation_events;
+                DROP TABLE IF EXISTS stock_reservation_events;
+                DROP TABLE IF EXISTS stock_movements;
+                DROP TABLE IF EXISTS stock_fulfillment_revisions;
                 DROP TABLE IF EXISTS material_lots;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
@@ -4684,7 +4689,7 @@ mod tests {
         let version: i64 = verification
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         drop(verification);
         let _ = std::fs::remove_file(path);
     }
