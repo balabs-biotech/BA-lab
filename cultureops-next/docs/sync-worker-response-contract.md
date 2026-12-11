@@ -141,3 +141,20 @@ Le contrat de domaine Core est typé, mais les éléments suivants ne sont pas e
 6. Seulement ensuite raccorder les ordonnanceurs Android et Web.
 
 Aucun endpoint, chemin HTTP, JSON wire ou migration supplémentaire n'est présumé par cette cartographie.
+
+
+## Vérification complémentaire — frontière d'identité et de tenant
+
+Inspection ciblée des définitions `SyncApplyRequest`, `SyncTransportEnvelope`, `SyncApplyReceipt` et `IdempotentSyncApplyPort` dans le Core.
+
+Constats vérifiés :
+
+- `SyncApplyRequest::new` compare le scope de l'opération à `LocalStorageScope::from_context(&context)` avant de construire la demande. Le contexte applicatif porte donc l'identité utilisateur et l'organisation au niveau du Core.
+- `SyncTransportEnvelope` expose et transporte explicitement `organization_id`, mais ne contient pas de champ `user_id`. C'est une séparation importante : l'identité utilisateur du contrat serveur ne doit pas être ajoutée comme une valeur déclarative fournie par le payload réseau.
+- L'adaptateur HTTP devra obtenir le jeton d'une session authentifiée, et le serveur devra dériver l'utilisateur depuis ce jeton vérifié. L'organisation demandée dans l'enveloppe reste une cible à autoriser côté serveur ; elle ne prouve pas l'appartenance du demandeur.
+- `SyncApplyReceipt` conserve le `LocalStorageScope` complet (utilisateur + organisation), alors que l'enveloppe réseau ne transporte que l'organisation. Le décodeur/adaptateur devra donc reconstruire le scope du reçu à partir de l'identité authentifiée côté serveur et de l'organisation autorisée, puis laisser la validation Core comparer ce scope au contexte local.
+- Le port `IdempotentSyncApplyPort` exige que l'autorisation, la validation du scope, la déduplication, les écritures métier et l'insertion du reçu soient atomiques dans la transaction fournie. La clé durable prescrite reste `(user_id, organization_id, operation_id)`.
+
+### Conséquence pour le wire contract
+
+Le wire contract doit distinguer trois sources d'autorité : (1) utilisateur issu de la session vérifiée, (2) organisation cible issue de l'enveloppe et contrôlée par le serveur, (3) identité d'opération et digest issus des octets canoniques épinglés. Il ne faut ni ajouter un `user_id` de confiance dans le JSON client, ni accepter une organisation sur la seule base de sa présence dans l'enveloppe. Les tests d'intégration devront inclure un jeton utilisateur valide tentant de synchroniser vers une organisation dont il n'est pas membre, ainsi que deux utilisateurs distincts utilisant volontairement le même `operation_id`.
