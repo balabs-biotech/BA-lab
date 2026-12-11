@@ -3501,6 +3501,35 @@ mod delivery_scheduler_tests {
     }
 
     #[test]
+    fn scheduler_honors_an_absolute_server_retry_deadline_after_a_long_request() {
+        let operation = SyncOperation::new(
+            SyncOperationId::parse("absolute-retry-head").unwrap(),
+            scope(),
+            "payload",
+        );
+        let entry = SyncQueueEntry::new_with_retry_deadline(
+            operation,
+            1,
+            Some(100),
+            None,
+            Some(190),
+        )
+        .unwrap();
+        let policy = SyncRetryPolicy::new(10, 60).unwrap();
+
+        assert_eq!(
+            decide_next_sync_delivery(&scope(), &[entry], 189, &policy, None),
+            Ok(SyncDeliveryDecision::WaitUntil(190))
+        );
+        assert_eq!(
+            decide_next_sync_delivery(&scope(), &[entry], 190, &policy, None),
+            Ok(SyncDeliveryDecision::Dispatch(
+                SyncOperationId::parse("absolute-retry-head").unwrap()
+            ))
+        );
+    }
+
+    #[test]
     fn delivery_lease_can_be_created_from_a_positive_bounded_duration() {
         let lease = SyncDeliveryLease::from_duration(
             SyncOperationId::parse("duration-lease").unwrap(),
