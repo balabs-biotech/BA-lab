@@ -529,10 +529,7 @@ fn claim_next_delivery_with_provider_tracked<U, Q, Payload, F, TokenError>(
     queue: &Q,
     request: SyncRuntimeTokenClaimRequest<'_>,
     token_provider: F,
-) -> Result<
-    SyncRuntimeClaimOutcome<Payload>,
-    SyncRuntimeTrackedClaimError<U::Error, TokenError>,
->
+) -> Result<SyncRuntimeClaimOutcome<Payload>, SyncRuntimeTrackedClaimError<U::Error, TokenError>>
 where
     U: LocalStorageUnitOfWork,
     Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
@@ -1160,45 +1157,42 @@ where
 
     let scope = claim.scope;
     let read_limit = claim.read_limit;
-    let claimed = match claim_next_delivery_with_provider_tracked(
-        unit_of_work,
-        queue,
-        claim,
-        token_provider,
-    ) {
-        Ok(claimed) => claimed,
-        Err(SyncRuntimeTrackedClaimError::Claim(error)) => {
-            return Err(SyncRuntimeWorkerError::Claim(error));
-        }
-        Err(SyncRuntimeTrackedClaimError::AmbiguousCommit {
-            source: _,
-            operation_id,
-            previous_attempt_count,
-        }) => {
-            let recovery = recover_ambiguous_claim(
-                unit_of_work,
-                queue,
-                SyncRuntimeClaimRecoveryRequest {
-                    scope,
-                    operation_id: &operation_id,
-                    previous_attempt_count,
-                    read_limit,
-                    now: clock(),
-                },
-            )
-            .map_err(SyncRuntimeWorkerError::ClaimRecovery)?;
+    let claimed =
+        match claim_next_delivery_with_provider_tracked(unit_of_work, queue, claim, token_provider)
+        {
+            Ok(claimed) => claimed,
+            Err(SyncRuntimeTrackedClaimError::Claim(error)) => {
+                return Err(SyncRuntimeWorkerError::Claim(error));
+            }
+            Err(SyncRuntimeTrackedClaimError::AmbiguousCommit {
+                source: _,
+                operation_id,
+                previous_attempt_count,
+            }) => {
+                let recovery = recover_ambiguous_claim(
+                    unit_of_work,
+                    queue,
+                    SyncRuntimeClaimRecoveryRequest {
+                        scope,
+                        operation_id: &operation_id,
+                        previous_attempt_count,
+                        read_limit,
+                        now: clock(),
+                    },
+                )
+                .map_err(SyncRuntimeWorkerError::ClaimRecovery)?;
 
-            return match recovery {
-                SyncClaimRecoveryDecision::WaitUntil(deadline) => {
-                    Ok(SyncRuntimeWorkerOutcome::WaitUntil(deadline))
-                }
-                SyncClaimRecoveryDecision::ReevaluateQueue => {
-                    Ok(SyncRuntimeWorkerOutcome::ReevaluateQueue)
-                }
-                SyncClaimRecoveryDecision::Pause => Ok(SyncRuntimeWorkerOutcome::Paused),
-            };
-        }
-    };
+                return match recovery {
+                    SyncClaimRecoveryDecision::WaitUntil(deadline) => {
+                        Ok(SyncRuntimeWorkerOutcome::WaitUntil(deadline))
+                    }
+                    SyncClaimRecoveryDecision::ReevaluateQueue => {
+                        Ok(SyncRuntimeWorkerOutcome::ReevaluateQueue)
+                    }
+                    SyncClaimRecoveryDecision::Pause => Ok(SyncRuntimeWorkerOutcome::Paused),
+                };
+            }
+        };
 
     let (operation, lease) = match claimed {
         SyncRuntimeClaimOutcome::Idle => return Ok(SyncRuntimeWorkerOutcome::Idle),
