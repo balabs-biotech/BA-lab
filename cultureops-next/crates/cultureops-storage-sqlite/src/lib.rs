@@ -7516,4 +7516,74 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn stock_port_reloads_lots_and_ledger_after_reopening_the_database() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-reopen-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-REOPEN",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-REOPEN",
+            "MAT-STOCK-REOPEN",
+            "BATCH-STOCK-REOPEN",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut setup = store.begin_local(&scope).unwrap();
+            setup.put_material_lot(&lot).unwrap();
+            setup.commit().unwrap();
+
+            let movement = StockMovement::new(
+                StockMovementId::parse("MOV-STOCK-REOPEN").unwrap(),
+                CoreMaterialLotId::parse("LOT-STOCK-REOPEN").unwrap(),
+                StockMovementKind::Adjustment,
+                4.0,
+                110,
+                Some("persisted opening balance".to_owned()),
+            )
+            .unwrap();
+            let changes =
+                StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
+                    .unwrap();
+            let mut append = store.begin_local(&scope).unwrap();
+            let port = SqliteStockFulfillmentPort::new(&catalog);
+            assert_eq!(port.append(&mut append, &context, changes, 0).unwrap(), 1);
+            append.commit().unwrap();
+        }
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&scope).unwrap();
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        let snapshot = port.load(&mut read, &context).unwrap().unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.ledger().stock().movements().len(), 1);
+        assert_eq!(
+            snapshot.ledger().stock().movements()[0].id().as_str(),
+            "MOV-STOCK-REOPEN"
+        );
+        let lots = read.load_material_lots(&catalog).unwrap();
+        assert_eq!(lots.lots().len(), 1);
+        assert_eq!(lots.lots()[0].id().as_str(), "LOT-STOCK-REOPEN");
+        read.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
 }
