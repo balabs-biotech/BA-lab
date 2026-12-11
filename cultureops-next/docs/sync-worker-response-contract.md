@@ -288,3 +288,44 @@ Inspection des contrats Rust présents dans les crates `cultureops-mycology`, `c
 5. Définir les droits requis et les effets transactionnels pour chaque opération, puis produire les fixtures positives, refusées et rollback.
 
 **Conclusion de l'inspection :** le Core fournit déjà des modèles validants pour les familles Mycology, Laboratory et Green Tech, mais pas encore un catalogue de commandes synchronisables. OPS-01 reste ouverte jusqu'à arbitrage métier explicite ; WIRE-01 ne doit pas figer de payload avant cet arbitrage.
+
+
+## Qualification des candidats OPS-01 — invariants et autorité — 11 décembre 2026
+
+Une seconde lecture des constructeurs, enums et registres précise les limites de l'inventaire précédent. Les points ci-dessous sont des constats sur le Core actuel, pas une décision de synchronisation.
+
+### Matrice des invariants observables
+
+| Modèle | Invariants déjà imposés par le Core | Ce que le Core ne définit pas |
+|---|---|---|
+| `CultureEvent` | Type fermé : Created, Transferred, Stored, StatusChanged, SampleCollected, NoteRecorded ; acteur facultatif mais non vide s'il est présent | Autorisation de l'acteur, immutabilité côté serveur, correction/annulation et ordre causal distribué |
+| `SampleRecord` | Identité, culture source et parent facultatif ; le registre vérifie l'unicité et l'existence des références de filiation | Suppression, déplacement entre cultures, correction après création, atomicité avec l'événement SampleCollected |
+| `ObservationRecord` | Cible typée Culture/Sample ; catégories Morphology, Color, Odor, ContaminationSuspected, Note, Other ; valeur non vide ; observateur facultatif non vide ; registre vérifie l'existence de la cible et l'unicité | Sémantique de révision, auteur authentifié, modération, suppression ou conservation historique |
+| `MeasurementRecord` | Sujet opaque Culture/Sample avec référence versionnée ; code variable/unité non vides ; valeur finie ; métadonnées méthode/instrument facultatives ; identifiant unique dans le registre | Résolution de l'existence du sujet par Laboratory, catalogue d'unités, droits, révision et politique de correction |
+| `BiologicalCatalog` | Référentiel espèces/souches validé et consulté par identifiant | Workflow de modification, gouvernance du référentiel, provenance d'une mise à jour ou autorité d'édition |
+| `ExternalEnvironmentalObservation` | Fournisseur fermé (NASA POWER, Copernicus Sentinel-2, Earth Search AWS) ; type d'observation explicite ; qualité explicite ; valeur et période contrôlées ; provenance HTTPS | Import idempotent, rafraîchissement fournisseur, politique de rétention et autorité pour remplacer une observation |
+
+### Classification provisoire pour la conception
+
+- **Événements Mycology :** candidat naturel à un flux append-only, car le modèle expose un type d'événement et un horodatage mais aucun mutateur. Ce choix reste à confirmer : le Core seul ne prouve pas une politique de conservation immuable.
+- **Échantillons, observations et mesures :** modèles construits par validation et exposés par getters ; aucun mutateur de registre n'apparaît dans les contrats inspectés. Une création append-only est envisageable, mais les corrections doivent rester bloquées tant qu'un modèle de révision n'existe pas.
+- **Cultures :** le registre porte la validation de l'identité, de la souche, du matériau versionné et de la filiation. Il faut examiner précisément les champs de CultureRecord et le workflow de statut avant de définir une commande ; ne pas déduire un CRUD complet.
+- **Catalogue biologique :** à traiter comme dépendance de référence tant qu'un workflow explicite de gestion du catalogue n'est pas identifié. Une synchronisation client de ses mutations n'est pas justifiée par le seul accès en lecture.
+- **Green Tech :** l'observation externe est un objet de preuve importée, distinct d'une mesure laboratoire. La provenance fournisseur, la période d'observation et la date de récupération imposent de concevoir séparément l'import et la déduplication ; aucune commande de modification utilisateur n'est attestée.
+- **Requêtes fournisseur :** leur contrat ne doit pas être confondu avec l'observation produite. Une requête est une intention de collecte ; l'observation est une donnée externe résultante.
+
+### Ordre de dépendance à préserver dans les futurs tests
+
+1. Référentiel espèce/souche disponible et validé avant l'enregistrement d'une culture.
+2. Culture enregistrée avant événement, échantillon ou mesure qui la référence.
+3. Échantillon enregistré avant observation ou mesure ciblant cet échantillon.
+4. Observation et événement gardent leurs identités propres ; le Core actuel ne prouve pas qu'ils doivent être fusionnés dans une même mutation réseau.
+5. Les observations environnementales externes restent indépendantes de ces dépendances Mycology/Laboratory, sauf lien métier explicite qui n'est pas défini dans les modèles examinés.
+
+### Conséquence pour le protocole et la sécurité
+
+Le payload futur ne doit pas accepter un `actor_id` ou un `observer_id` comme preuve d'identité. Ces champs sont des attributs métier facultatifs dans les modèles actuels ; l'identité de sécurité doit provenir du JWT vérifié côté serveur. Le serveur devra ensuite décider si l'acteur déclaré est autorisé, cohérent avec l'utilisateur authentifié ou remplacé par une attribution serveur.
+
+La validation Core ne remplace pas l'autorisation serveur : les contrôles de référence, d'appartenance organisationnelle et d'écriture doivent être réexécutés dans la transaction autorisée. Le registre en mémoire ne constitue pas une preuve de cohérence concurrente entre deux clients.
+
+**Résultat de cette qualification :** elle réduit les hypothèses dangereuses, mais ne ferme pas OPS-01. Restent à arbitrer explicitement les opérations retenues, leur sémantique append-only/révision, les permissions, les liens atomiques et la provenance des imports. WIRE-01, RET-01, ERR-01 et PG-01 restent également ouvertes.
