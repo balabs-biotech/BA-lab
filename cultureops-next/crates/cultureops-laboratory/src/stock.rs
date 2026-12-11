@@ -176,6 +176,9 @@ impl StockLedger {
         let lot = lots
             .lot(lot_id)
             .map_err(|_| StockMovementError::LotNotFound)?;
+        if at < lot.received_at() {
+            return Ok(0.0);
+        }
         Ok(self
             .movements
             .iter()
