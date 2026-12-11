@@ -300,3 +300,10 @@ formatting and Clippy on commit `a8c6f61980269f0a90c03f1d9d57737d9bcf1125`.
 The runtime test `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending` now includes a durable `Rejected { code: InvalidEnvelope }` phase alongside Acknowledged, Pending, Conflicted and missing-row cases. Rejected state must recover as `SyncRuntimeWorkerOutcome::Paused`; it must not trigger another transport call.
 
 The test change is commit `15647b117b129692ed11a40c61beb5938ed4d2c0`. GitHub Actions general CI run `48899883604` completed successfully across all 13 jobs. Its `cultureops-rust` job passed workspace tests, formatting and Clippy with warnings denied. This validates local worker recovery behavior only; it does not implement or approve the server wire contract.
+
+
+### Transaction de lecture fraîche non commitée — récupération d'accusé ambigu
+
+Le test `acknowledgement_recovery_does_not_accept_a_phase_when_fresh_read_commit_fails` injecte un échec du commit de la transaction de récupération, alors que la lecture en mémoire rapporte `Acknowledged`. Le runtime doit retourner `SyncRuntimeAcknowledgementRecoveryError::Storage` au stade `CommitAcknowledgementRecoveryRead` et ne doit pas transformer le snapshot non confirmé en décision `CompleteLocally`.
+
+Commit `81038e59cb06cbcd7276628afef4cdefab003284`. GitHub Actions **CultureOps Rust Core**, run `48901182570`, et CI générale de PR, run `48901182745` (**13/13 jobs**), ont terminé avec succès. Cette preuve concerne la lecture durable locale uniquement ; elle ne valide ni le serveur ni le contrat wire proposé.
