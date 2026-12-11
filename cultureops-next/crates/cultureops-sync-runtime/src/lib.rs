@@ -1487,6 +1487,7 @@ mod inspection_tests {
         claim_allowed: bool,
         durable_phase: Arc<Mutex<Option<SyncOperationPhaseKind>>>,
         fail_acknowledgement_commit: bool,
+        preserve_phase_on_acknowledgement_commit_error: bool,
     }
 
     impl OfflineSyncQueuePort<FakeTransaction, String> for FakeQueue {
@@ -1556,7 +1557,10 @@ mod inspection_tests {
         ) -> Result<(), Self::Error> {
             *self.acknowledge_called.lock().unwrap() = true;
             if self.fail_acknowledgement_commit {
-                *self.durable_phase.lock().unwrap() = Some(SyncOperationPhaseKind::Acknowledged);
+                if !self.preserve_phase_on_acknowledgement_commit_error {
+                    *self.durable_phase.lock().unwrap() =
+                        Some(SyncOperationPhaseKind::Acknowledged);
+                }
                 _tx.fail_commit = true;
             }
             Ok(())
@@ -1638,6 +1642,7 @@ mod inspection_tests {
             claim_allowed: true,
             durable_phase: Arc::new(Mutex::new(None)),
             fail_acknowledgement_commit: false,
+            preserve_phase_on_acknowledgement_commit_error: false,
         }
     }
 
@@ -1741,16 +1746,16 @@ mod inspection_tests {
                 SyncPayloadSchemaCapability, SyncProtocolVersion,
             };
             use std::sync::atomic::{AtomicUsize, Ordering};
-    
+
             struct AcknowledgeOnceTransport {
                 calls: AtomicUsize,
                 scope: LocalStorageScope,
                 digest: SyncPayloadDigest,
             }
-    
+
             impl SyncTransportPort for AcknowledgeOnceTransport {
                 type Error = &'static str;
-    
+
                 async fn send(
                     &self,
                     envelope: &SyncTransportEnvelope,
@@ -1765,7 +1770,7 @@ mod inspection_tests {
                     )))
                 }
             }
-    
+
             let committed = Arc::new(Mutex::new(0));
             let unit = FakeUnitOfWork {
                 committed: Arc::clone(&committed),
@@ -1773,8 +1778,9 @@ mod inspection_tests {
             };
             let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
             queue.fail_acknowledgement_commit = true;
+            queue.preserve_phase_on_acknowledgement_commit_error = true;
             *queue.durable_phase.lock().unwrap() = recovery_phase.clone();
-    
+
             let context = ApplicationContext::new(
                 UserId::parse("runtime-user").unwrap(),
                 OrganizationId::parse("runtime-org").unwrap(),
@@ -1798,7 +1804,7 @@ mod inspection_tests {
                 metadata,
             );
             queue.entries = vec![SyncQueueEntry::new(operation, 0, None).unwrap()];
-    
+
             let transport = AcknowledgeOnceTransport {
                 calls: AtomicUsize::new(0),
                 scope: scope.clone(),
@@ -1818,7 +1824,7 @@ mod inspection_tests {
             .unwrap();
             let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
             let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
-    
+
             let result = crate::test_block_on(run_one_sync_worker_invocation(
                 &unit,
                 &queue,
@@ -1854,7 +1860,7 @@ mod inspection_tests {
                 },
                 || 110,
             ));
-    
+
             match &recovery_phase {
                 Some(SyncOperationPhaseKind::Acknowledged) => assert_eq!(
                     result,
