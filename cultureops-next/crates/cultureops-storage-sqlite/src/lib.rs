@@ -240,6 +240,7 @@ pub enum SqliteStorageError {
     InvalidSyncDeliveryClaim,
     SyncDeliveryClaimNotOwned,
     InvalidStoredMaterialLot,
+    InvalidStoredStockFulfillment,
 }
 
 #[test]
