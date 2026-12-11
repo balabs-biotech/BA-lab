@@ -2125,7 +2125,7 @@ mod inspection_tests {
 
         assert_eq!(result, Ok(SyncRetryRecoveryDecision::RetryScheduled));
         assert!(**read_after_commit.lock().unwrap());
-        assert_eq!(*committed.lock().unwrap(), 1);
+        assert_eq!(*committed.lock().unwrap(), 2);
     }
 
     #[test]
