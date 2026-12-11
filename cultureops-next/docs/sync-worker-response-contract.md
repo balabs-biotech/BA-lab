@@ -251,3 +251,40 @@ Le registre est fermé uniquement lorsque chaque décision possède :
 - une approbation explicite avant création d'objets serveur ou migration.
 
 Aucune valeur de rétention, aucun catalogue métier, aucun endpoint et aucun statut d'erreur n'est inventé dans cette mise à jour. Les cinq décisions restent ouvertes ; cette section est un outil de gouvernance et de préparation des tests, pas une spécification réseau finale.
+
+
+## Inventaire métier préalable au catalogue OPS-01 — 11 décembre 2026
+
+Inspection des contrats Rust présents dans les crates `cultureops-mycology`, `cultureops-laboratory` et `cultureops-green-tech`. Cet inventaire décrit des modèles existants et des candidats à la synchronisation ; il **n'approuve ni leur inclusion dans OPS-01, ni un format wire, ni une opération serveur**.
+
+### Modèles observés
+
+| Contexte propriétaire | Modèle / registre existant | Données et invariants déjà visibles dans le Core | Statut pour OPS-01 |
+|---|---|---|---|
+| Mycology | `CultureRecord` / `MycologyCultureRegister` | Identité, souche, référence matériau versionnée, parent, génération ; validation de l'unicité, de la souche et de la filiation | Candidat fort ; confirmer création seule ou mutations ultérieures |
+| Mycology | `CultureEvent` / `MycologyEventLog` | Culture cible, type d'événement fermé, date, acteur facultatif ; unicité d'identifiant et existence de la culture | Candidat fort ; événement append-only à confirmer |
+| Mycology | `SampleRecord` / `MycologySampleRegister` | Culture source, échantillon parent facultatif, date de prélèvement ; unicité, culture et parenté contrôlées | Candidat ; dépendances de création à préciser |
+| Mycology | `ObservationRecord` / `MycologyObservationRegister` | Cible culture ou échantillon, catégorie, valeur, date, observateur facultatif ; cible et identifiants validés | Candidat ; règles de correction/suppression non établies |
+| Mycology | Catalogue `Species` / `Strain` | Référentiel biologique et rattachement souche-espèce validés | Référentiel dépendant ; ne pas le traiter automatiquement comme opération utilisateur |
+| Laboratory | `MeasurementRecord` / `MeasurementRegister` | Sujet culture/échantillon, code variable, valeur numérique finie, unité, date, méthode et instrument facultatifs ; identifiants uniques dans le registre | Candidat fort ; dépend de la résolution du sujet et des règles de correction |
+| Green Tech | `ExternalEnvironmentalObservation` | Observation fournisseur, lieu, jeu de données, paramètre, valeur/unité, période observée, date de récupération, résolution, qualité, URL source | Candidat distinct ; preuve externe immuable, pas une mesure IoT ni un diagnostic |
+| Green Tech | Requêtes environnementales exportées par `environmental_query` | Contrats de requête fournisseur distincts des observations reçues | À examiner séparément ; une requête externe n'est pas une mutation métier |
+
+### Frontières et exclusions provisoires
+
+- Les crates Mycology, Laboratory et Green Tech sont des contextes propriétaires distincts. Le fait qu'un enregistrement référence un autre contexte ne transfère pas la propriété de son identité.
+- Les registres sont des validateurs/agrégats en mémoire ; leur présence ne prouve pas l'existence d'une commande persistante, d'un dépôt transactionnel ou d'une opération réseau.
+- Les liens événement-échantillon et observation-événement existent dans le modèle Mycology. Leur synchronisation indépendante ou leur inclusion dans une mutation atomique doit être décidée avec le catalogue, pas déduite de leur seule existence.
+- Les mesures de laboratoire attachées à une culture ou à un échantillon conservent une référence typée opaque. La résolution biologique appartient à la couche applicative, pas au crate Laboratory.
+- Les observations Green Tech proviennent de fournisseurs et portent une provenance/qualité explicites. Elles ne doivent pas être fusionnées avec les mesures de laboratoire ni avec la télémétrie IoT.
+- Aucun type d'opération, nom de commande, payload, règle de suppression, endpoint ou statut HTTP n'est fixé ici. Les champs privés et constructeurs validants du Core doivent guider une future projection versionnée, sans sérialiser directement les structures Rust.
+
+### Décisions à prendre pour fermer OPS-01
+
+1. Définir quelles familles sont réellement modifiables par l'utilisateur et synchronisables, versus référentiels ou données calculées/importées.
+2. Pour chaque famille retenue, décider si l'unité atomique est un enregistrement, un événement append-only ou un agrégat avec ses liens.
+3. Définir les règles de correction, d'archivage et de suppression, si elles existent ; ne pas les inventer à partir des seuls modèles immuables.
+4. Définir les dépendances de création et leur ordre : catalogue/souche, culture, événement, échantillon, observation et mesure.
+5. Définir les droits requis et les effets transactionnels pour chaque opération, puis produire les fixtures positives, refusées et rollback.
+
+**Conclusion de l'inspection :** le Core fournit déjà des modèles validants pour les familles Mycology, Laboratory et Green Tech, mais pas encore un catalogue de commandes synchronisables. OPS-01 reste ouverte jusqu'à arbitrage métier explicite ; WIRE-01 ne doit pas figer de payload avant cet arbitrage.
