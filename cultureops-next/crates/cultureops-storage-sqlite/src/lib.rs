@@ -6459,24 +6459,40 @@ mod tests {
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let mut enqueue = store.begin_local(&partition).unwrap();
-            store.enqueue(
-                &mut enqueue,
-                &partition,
-                sync_operation("retry-deadline-op", partition.clone(), "payload"),
-            ).unwrap();
+            store
+                .enqueue(
+                    &mut enqueue,
+                    &partition,
+                    sync_operation("retry-deadline-op", partition.clone(), "payload"),
+                )
+                .unwrap();
             enqueue.commit().unwrap();
 
             let mut claim = store.begin_local(&partition).unwrap();
-            assert!(store.claim_delivery(
-                &mut claim, &partition, &operation_id, "retry-worker-one", 100, 90
-            ).unwrap());
+            assert!(store
+                .claim_delivery(
+                    &mut claim,
+                    &partition,
+                    &operation_id,
+                    "retry-worker-one",
+                    100,
+                    90
+                )
+                .unwrap());
             claim.commit().unwrap();
 
             let mut retry = store.begin_local(&partition).unwrap();
             assert_eq!(
-                store.schedule_retry_claimed(
-                    &mut retry, &partition, &operation_id, "retry-worker-one", 125, Some(60)
-                ).unwrap(),
+                store
+                    .schedule_retry_claimed(
+                        &mut retry,
+                        &partition,
+                        &operation_id,
+                        "retry-worker-one",
+                        125,
+                        Some(60)
+                    )
+                    .unwrap(),
                 185
             );
             retry.commit().unwrap();
@@ -6489,12 +6505,26 @@ mod tests {
         assert_eq!(entries[0].server_retry_not_before(), Some(185));
         assert_eq!(entries[0].last_attempt_at(), Some(125));
         assert_eq!(entries[0].delivery_lease_expires_at(), None);
-        assert!(!reopened.claim_delivery(
-            &mut read, &partition, &operation_id, "retry-worker-too-early", 184, 60
-        ).unwrap());
-        assert!(reopened.claim_delivery(
-            &mut read, &partition, &operation_id, "retry-worker-at-deadline", 185, 60
-        ).unwrap());
+        assert!(!reopened
+            .claim_delivery(
+                &mut read,
+                &partition,
+                &operation_id,
+                "retry-worker-too-early",
+                184,
+                60
+            )
+            .unwrap());
+        assert!(reopened
+            .claim_delivery(
+                &mut read,
+                &partition,
+                &operation_id,
+                "retry-worker-at-deadline",
+                185,
+                60
+            )
+            .unwrap());
         assert_eq!(
             reopened.schedule_retry_claimed(
                 &mut read, &partition, &operation_id, "retry-worker-one", 186, Some(10)
