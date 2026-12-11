@@ -518,7 +518,6 @@ where
 enum SyncRuntimeTrackedClaimError<StorageError, TokenError> {
     Claim(SyncRuntimeTokenClaimError<StorageError, TokenError>),
     AmbiguousCommit {
-        source: StorageError,
         operation_id: SyncOperationId,
         previous_attempt_count: u32,
     },
@@ -623,9 +622,8 @@ where
         Ok(outcome) => Ok(outcome),
         Err(SyncRuntimeClaimError::Storage {
             stage: SyncRuntimeStorageStage::CommitClaim,
-            source,
+            source: _,
         }) => Err(SyncRuntimeTrackedClaimError::AmbiguousCommit {
-            source,
             operation_id,
             previous_attempt_count,
         }),
@@ -1165,7 +1163,6 @@ where
                 return Err(SyncRuntimeWorkerError::Claim(error));
             }
             Err(SyncRuntimeTrackedClaimError::AmbiguousCommit {
-                source: _,
                 operation_id,
                 previous_attempt_count,
             }) => {
