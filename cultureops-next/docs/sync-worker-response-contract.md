@@ -900,3 +900,43 @@ Tests spécifiques encore nécessaires pour StockFulfillment :
 5. une fermeture/réouverture reconstruit le même ledger validé et la même révision.
 
 Aucune table de stock, séquence SQL, stratégie de partition ou migration n'est créée ici. Le verrou SQLite global est une caractéristique du backend local actuel, pas une garantie à transposer telle quelle au backend PostgreSQL.
+
+
+## Séparation des révisions locales et serveur — qualification du contrat de transport
+
+Inspection croisée de `SyncTransportEnvelope`, `SyncApplyReceipt`, `SyncApplyRequest`, de `dispatch_claimed_delivery` et de `validate_sync_apply_outcome`.
+
+### Ce que le code distingue déjà
+
+- Les révisions des ports métier locaux (mesures, production, stock) sont des jetons de concurrence gérés par l'adaptateur de stockage. Elles protègent un historique ou un agrégat local précis.
+- `SyncTransportEnvelope.expected_revision` est un champ optionnel `u64`, fourni explicitement à `from_apply_request`. Le constructeur ne le lit pas depuis un snapshot métier et ne le calcule pas depuis la révision SQLite.
+- `SyncApplyReceipt.server_revision` est une valeur renvoyée par le serveur. Le runtime vérifie actuellement qu'elle est non nulle, mais ne la compare à aucune révision locale.
+- Le reçu est lié à l'utilisateur/organisation, à l'opération et au digest. Il ne porte pas de type/identifiant d'agrégat métier dans sa structure actuelle.
+- Le runtime reçoit une enveloppe déjà construite ; il vérifie ses capacités et son intégrité avant transport, puis valide le reçu et acquitte l'opération locale. Il ne synchronise pas automatiquement une révision d'agrégat locale avec `server_revision`.
+
+### Conséquence
+
+Il serait incorrect de traiter implicitement la révision SQLite comme la révision serveur, ou de copier systématiquement `snapshot.revision()` dans `expected_revision`. Les deux compteurs n'ont ni source, ni périmètre, ni garantie d'identité établis par le code actuel.
+
+Le champ `expected_revision` constitue aujourd'hui un emplacement de contrat de transport, pas encore une preuve que le serveur applique un compare-and-swap sur un agrégat métier déterminé. Sans identité explicite de l'agrégat et définition de la portée de la révision, un serveur ne peut pas interpréter ce nombre de manière non ambiguë.
+
+De même, `server_revision > 0` prouve seulement que le reçu contient une valeur non nulle. Le Core ne prouve pas qu'elle est monotone, qu'elle est globale à l'organisation, propre à un agrégat, ni qu'elle peut servir de base au prochain envoi.
+
+### Décisions de contrat à prendre avant l'implémentation serveur
+
+1. **Sémantique de `expected_revision`** : révision d'un agrégat serveur, jeton opaque, ou champ inutilisé/absent pour les opérations sans contrôle optimiste.
+2. **Identité de la ressource** : si une révision est attendue, définir comment l'opération identifie sans ambiguïté l'agrégat concerné (type + identifiant stable ou référence équivalente dans un payload versionné).
+3. **Origine de la valeur** : définir le stockage du dernier état serveur connu et la manière dont le client l'associe à une ressource ; ne pas la déduire du compteur SQLite.
+4. **Conflit** : définir le résultat quand la révision attendue ne correspond plus, sans transformer ce cas en succès idempotent.
+5. **Portée de `server_revision`** : préciser si elle est propre à une ressource, à un flux, ou à une organisation, et les règles de monotonie et de replay.
+6. **Opérations en attente** : définir si plusieurs opérations sur la même ressource sont strictement FIFO et si la suivante doit être reconstruite/rebasée après l'application de la précédente. L'ordre FIFO de l'outbox ne suffit pas à définir le rebasage métier.
+
+### Tests de conformité requis
+
+- Une révision locale élevée ne doit pas être envoyée comme révision serveur par simple égalité numérique.
+- Une opération sans base serveur connue doit suivre une règle explicite (absence de précondition ou rejet avant dispatch), jamais une valeur inventée.
+- Une réponse avec révision serveur non nulle mais incohérente avec la ressource/portée déclarée doit être rejetée lorsque cette portée sera formalisée.
+- Un conflit de révision serveur ne doit ni acquitter l'opération ni supprimer son payload local ; sa résolution doit rester explicite.
+- Deux opérations FIFO touchant la même ressource doivent respecter la politique de base serveur décidée, y compris après crash et reprise.
+
+Aucun champ, endpoint, identifiant d'agrégat, format JSON ou comportement serveur supplémentaire n'est inventé dans cette qualification. Ces décisions restent ouvertes avant toute implémentation PostgreSQL.
