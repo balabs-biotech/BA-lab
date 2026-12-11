@@ -226,3 +226,25 @@ Réutiliser ce précédent uniquement comme **référence de conception** pour l
 
 Le contrat serveur CultureOps reste à définir explicitement : identité exacte de la clé d'idempotence, octets/digest attendus, structure du reçu, opérations métier prises en charge, classification des erreurs et politique de rétention des reçus. Les tests de conformité du worker devront ensuite couvrir les doublons concurrents, le même identifiant avec digest différent, le rollback et la perte de confirmation du commit sur le vrai moteur PostgreSQL. Le test BAL-JSON existant est un garde-fou de son propre flux ; il ne remplace pas ces tests.
 
+
+
+## Préparation de la validation serveur dans CI — 11 décembre 2026
+
+L'inspection de `.github/workflows/ci.yml`, `supabase/config.toml` et du test `scripts/test-bal-json-authenticated-e2e.mjs` confirme qu'un environnement de preuve existe déjà : le job `cultureops-authenticated-e2e` démarre une stack Supabase locale jetable, rejoue toutes les migrations, exporte les identifiants locaux, sert la vraie Edge Function et exécute des tests avec un JWT Auth réel et un pool PostgreSQL.
+
+Le worker pourra s'appuyer sur ce modèle d'environnement, mais devra avoir son propre chemin de test et ses propres objets serveur. Il ne faut pas brancher le worker sur la fonction BAL-JSON ni sur `private.bal_json_ingestion_receipts`.
+
+### Séquence d'intégration recommandée
+
+1. Ajouter un test serveur isolé du worker au job local Supabase uniquement après approbation du wire contract et du catalogue initial d'opérations.
+2. Préparer deux utilisateurs Auth distincts, une organisation commune et des adhésions contrôlées ; obtenir deux JWT séparés depuis Auth, sans injecter un `user_id` dans les requêtes.
+3. Utiliser deux connexions PostgreSQL indépendantes et une barrière de synchronisation explicite pour démarrer les livraisons concurrentes de la même clé composite.
+4. Vérifier l'unicité de la mutation et du reçu, puis tester le même `operation_id` entre deux utilisateurs, le digest divergent, et l'absence de reçu après refus d'autorisation.
+5. Ajouter des tests transactionnels déterministes pour le rollback du concurrent gagnant et la reprise après commit dont la réponse applicative est perdue ; ne pas simuler ces cas par un simple doublon séquentiel.
+6. Garder les tests Core/Rust et SQLite dans le job Rust existant ; le job Supabase prouve le comportement réel du serveur et du driver PostgreSQL. Les deux niveaux sont complémentaires.
+
+### Critère de preuve CI
+
+Un test de concurrence ne sera considéré comme probant que s'il utilise deux connexions indépendantes à la base réelle de test, démontre qu'elles se chevauchent effectivement et vérifie l'état durable après la fin des deux transactions. Un test séquentiel, un mock de transaction ou une assertion sur le seul code SQL ne satisfait pas ce critère.
+
+Cette préparation ne crée ni migration, ni table, ni RPC, ni format réseau. Elle fixe uniquement l'emplacement CI et les propriétés du futur harness, en attendant les décisions de contrat encore ouvertes.
