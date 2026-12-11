@@ -7392,6 +7392,100 @@ mod stock_fulfillment_sqlite_port_tests {
     }
 
     #[test]
+    fn stock_port_rolls_back_inserted_movements_when_revision_write_fails() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-savepoint-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-SAVEPOINT",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-SAVEPOINT",
+            "MAT-STOCK-SAVEPOINT",
+            "BATCH-STOCK-SAVEPOINT",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let mut setup = store.begin_local(&scope).unwrap();
+        setup.put_material_lot(&lot).unwrap();
+        setup.commit().unwrap();
+
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        let opening = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-SAVEPOINT-OPEN").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-SAVEPOINT").unwrap(),
+            StockMovementKind::Adjustment,
+            5.0,
+            110,
+            Some("opening balance".to_owned()),
+        )
+        .unwrap();
+        let initial =
+            StockFulfillmentAppend::new(vec![opening], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
+        let mut append = store.begin_local(&scope).unwrap();
+        port.append(&mut append, &context, initial, 0).unwrap();
+        append.commit().unwrap();
+
+        let mut trigger = store.begin_local(&scope).unwrap();
+        trigger
+            .connection
+            .execute_batch(
+                "CREATE TRIGGER fail_stock_revision_update
+                 BEFORE UPDATE ON stock_fulfillment_revisions
+                 BEGIN
+                     SELECT RAISE(ABORT, 'forced revision write failure');
+                 END;",
+            )
+            .unwrap();
+        trigger.commit().unwrap();
+
+        let movement = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-SAVEPOINT-SECOND").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-SAVEPOINT").unwrap(),
+            StockMovementKind::Adjustment,
+            1.0,
+            120,
+            Some("second adjustment".to_owned()),
+        )
+        .unwrap();
+        let changes =
+            StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
+        let mut rejected = store.begin_local(&scope).unwrap();
+        assert!(matches!(
+            port.append(&mut rejected, &context, changes, 1),
+            Err(SqliteStorageError::Sqlite(_))
+        ));
+        rejected.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        let snapshot = port.load(&mut read, &context).unwrap().unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.ledger().stock().movements().len(), 1);
+        assert_eq!(
+            snapshot.ledger().stock().movements()[0].id().as_str(),
+            "MOV-STOCK-SAVEPOINT-OPEN"
+        );
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn stock_port_rejects_a_context_outside_the_transaction_scope() {
         let path = std::env::temp_dir().join(format!(
             "cultureops-stock-context-{}.sqlite",
