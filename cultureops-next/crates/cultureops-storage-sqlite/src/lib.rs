@@ -2434,6 +2434,51 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_v10_to_v11_migration_creates_revisioned_stock_fulfillment_tables() {
+        let path = database_path();
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection
+                .execute_batch(
+                    "CREATE TABLE local_storage_metadata (
+                        key TEXT PRIMARY KEY NOT NULL,
+                        value TEXT NOT NULL
+                    ) WITHOUT ROWID;
+                    INSERT INTO local_storage_metadata (key, value)
+                    VALUES ('schema_version', '10');
+                    PRAGMA user_version = 10;",
+                )
+                .unwrap();
+        }
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        let tables: i64 = connection
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master
+                 WHERE type = 'table' AND name IN (
+                    'stock_fulfillment_revisions',
+                    'stock_movements',
+                    'stock_reservation_events',
+                    'stock_allocation_events',
+                    'stock_consumption_links'
+                 )",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(version, 11);
+        assert_eq!(tables, 5);
+        drop(connection);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn typed_material_lots_are_isolated_by_user_and_organization() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
