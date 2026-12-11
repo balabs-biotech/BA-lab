@@ -513,6 +513,131 @@ where
     .map_err(SyncRuntimeTokenClaimError::Storage)
 }
 
+/// Claim failure that preserves the pre-claim FIFO metadata only when the
+/// claim transaction's commit result is ambiguous.
+enum SyncRuntimeTrackedClaimError<StorageError, TokenError> {
+    Claim(SyncRuntimeTokenClaimError<StorageError, TokenError>),
+    AmbiguousCommit {
+        source: StorageError,
+        operation_id: SyncOperationId,
+        previous_attempt_count: u32,
+    },
+}
+
+fn claim_next_delivery_with_provider_tracked<U, Q, Payload, F, TokenError>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeTokenClaimRequest<'_>,
+    token_provider: F,
+) -> Result<
+    SyncRuntimeClaimOutcome<Payload>,
+    SyncRuntimeTrackedClaimError<U::Error, TokenError>,
+>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
+    Payload: Clone,
+    F: FnOnce() -> Result<SyncDeliveryOwnerToken, TokenError>,
+{
+    let SyncRuntimeTokenClaimRequest {
+        scope,
+        read_limit,
+        now,
+        retry_policy,
+        server_minimum_delay_seconds,
+        policy,
+        lease_duration_seconds,
+    } = request;
+
+    let mut read_transaction = unit_of_work.begin_local(scope).map_err(|source| {
+        SyncRuntimeTrackedClaimError::Claim(SyncRuntimeTokenClaimError::Storage(
+            SyncRuntimeClaimError::Storage {
+                stage: SyncRuntimeStorageStage::BeginRead,
+                source,
+            },
+        ))
+    })?;
+    let entries = queue
+        .pending_entries(&mut read_transaction, scope, read_limit)
+        .map_err(|source| {
+            SyncRuntimeTrackedClaimError::Claim(SyncRuntimeTokenClaimError::Storage(
+                SyncRuntimeClaimError::Storage {
+                    stage: SyncRuntimeStorageStage::ReadPendingEntries,
+                    source,
+                },
+            ))
+        })?;
+    read_transaction.commit().map_err(|source| {
+        SyncRuntimeTrackedClaimError::Claim(SyncRuntimeTokenClaimError::Storage(
+            SyncRuntimeClaimError::Storage {
+                stage: SyncRuntimeStorageStage::CommitRead,
+                source,
+            },
+        ))
+    })?;
+
+    let decision = decide_next_sync_delivery(
+        scope,
+        &entries,
+        now,
+        retry_policy,
+        server_minimum_delay_seconds,
+    )
+    .map_err(|error| {
+        SyncRuntimeTrackedClaimError::Claim(SyncRuntimeTokenClaimError::Storage(
+            SyncRuntimeClaimError::Scheduling(error),
+        ))
+    })?;
+
+    let operation_id = match decision {
+        SyncDeliveryDecision::Idle => return Ok(SyncRuntimeClaimOutcome::Idle),
+        SyncDeliveryDecision::WaitUntil(deadline) => {
+            return Ok(SyncRuntimeClaimOutcome::WaitUntil(deadline));
+        }
+        SyncDeliveryDecision::Dispatch(operation_id) => operation_id,
+    };
+    let previous_attempt_count = entries
+        .iter()
+        .find(|entry| entry.operation().id() == &operation_id)
+        .map(SyncQueueEntry::attempt_count)
+        .ok_or_else(|| {
+            SyncRuntimeTrackedClaimError::Claim(SyncRuntimeTokenClaimError::Storage(
+                SyncRuntimeClaimError::DispatchEntryMissing,
+            ))
+        })?;
+
+    let owner_token = token_provider().map_err(|error| {
+        SyncRuntimeTrackedClaimError::Claim(SyncRuntimeTokenClaimError::Token(error))
+    })?;
+
+    match claim_selected_delivery(
+        unit_of_work,
+        queue,
+        SyncRuntimeSelectedClaim {
+            scope,
+            entries: &entries,
+            operation_id: operation_id.clone(),
+            owner_token,
+            now,
+            policy,
+            lease_duration_seconds,
+        },
+    ) {
+        Ok(outcome) => Ok(outcome),
+        Err(SyncRuntimeClaimError::Storage {
+            stage: SyncRuntimeStorageStage::CommitClaim,
+            source,
+        }) => Err(SyncRuntimeTrackedClaimError::AmbiguousCommit {
+            source,
+            operation_id,
+            previous_attempt_count,
+        }),
+        Err(error) => Err(SyncRuntimeTrackedClaimError::Claim(
+            SyncRuntimeTokenClaimError::Storage(error),
+        )),
+    }
+}
+
 /// Bounds a delivery lease against its request deadline and safety margin.
 ///
 /// A lease must outlive the request timeout plus the configured margin. The
@@ -977,6 +1102,10 @@ pub enum SyncRuntimeWorkerOutcome {
     Delivered(SyncRuntimeApplyResult),
     /// The server accepted the operation and SQLite confirms it is already acknowledged.
     RecoveredAcknowledgement,
+    /// A fresh FIFO evaluation is required before another claim can be attempted.
+    ReevaluateQueue,
+    /// Durable state was inconsistent after an ambiguous claim commit.
+    Paused,
 }
 
 /// Failure while selecting, preparing, dispatching or persisting one delivery.
@@ -986,6 +1115,7 @@ pub enum SyncRuntimeWorkerError<StorageError, TokenError, EnvelopeError, Transpo
     Envelope(EnvelopeError),
     Dispatch(SyncRuntimeDispatchError<TransportError, StorageError>),
     AcknowledgementRecovery(SyncRuntimeAcknowledgementRecoveryError<StorageError>),
+    ClaimRecovery(SyncRuntimeClaimRecoveryError<StorageError>),
 }
 
 /// Runs exactly one FIFO worker invocation: inspect, claim, prepare, send and
@@ -1029,8 +1159,46 @@ where
     } = request;
 
     let scope = claim.scope;
-    let claimed = claim_next_delivery_with_provider(unit_of_work, queue, claim, token_provider)
-        .map_err(SyncRuntimeWorkerError::Claim)?;
+    let read_limit = claim.read_limit;
+    let claimed = match claim_next_delivery_with_provider_tracked(
+        unit_of_work,
+        queue,
+        claim,
+        token_provider,
+    ) {
+        Ok(claimed) => claimed,
+        Err(SyncRuntimeTrackedClaimError::Claim(error)) => {
+            return Err(SyncRuntimeWorkerError::Claim(error));
+        }
+        Err(SyncRuntimeTrackedClaimError::AmbiguousCommit {
+            source: _,
+            operation_id,
+            previous_attempt_count,
+        }) => {
+            let recovery = recover_ambiguous_claim(
+                unit_of_work,
+                queue,
+                SyncRuntimeClaimRecoveryRequest {
+                    scope,
+                    operation_id: &operation_id,
+                    previous_attempt_count,
+                    read_limit,
+                    now: clock(),
+                },
+            )
+            .map_err(SyncRuntimeWorkerError::ClaimRecovery)?;
+
+            return match recovery {
+                SyncClaimRecoveryDecision::WaitUntil(deadline) => {
+                    Ok(SyncRuntimeWorkerOutcome::WaitUntil(deadline))
+                }
+                SyncClaimRecoveryDecision::ReevaluateQueue => {
+                    Ok(SyncRuntimeWorkerOutcome::ReevaluateQueue)
+                }
+                SyncClaimRecoveryDecision::Pause => Ok(SyncRuntimeWorkerOutcome::Paused),
+            };
+        }
+    };
 
     let (operation, lease) = match claimed {
         SyncRuntimeClaimOutcome::Idle => return Ok(SyncRuntimeWorkerOutcome::Idle),
