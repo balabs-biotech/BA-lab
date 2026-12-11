@@ -7776,4 +7776,139 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(first_store);
         let _ = std::fs::remove_file(&path);
     }
+
+    #[test]
+    fn concurrent_stock_appends_from_two_threads_serialize_on_revision() {
+        use std::sync::{Arc, Barrier};
+        use std::thread;
+
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-concurrent-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-CONCURRENT",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-CONCURRENT",
+            "MAT-STOCK-CONCURRENT",
+            "BATCH-STOCK-CONCURRENT",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+        let setup_store = SqliteLocalStore::open(&path).unwrap();
+        let mut setup = setup_store.begin_local(&scope).unwrap();
+        setup.put_material_lot(&lot).unwrap();
+        setup.commit().unwrap();
+        drop(setup_store);
+
+        let start = Arc::new(Barrier::new(2));
+        let first_path = path.clone();
+        let first_start = Arc::clone(&start);
+        let first = thread::spawn(move || {
+            let store = SqliteLocalStore::open(&first_path).unwrap();
+            let context = context();
+            let scope = LocalStorageScope::from_context(&context);
+            let catalog = MaterialRegister::new(vec![Material::new(
+                "MAT-STOCK-CONCURRENT",
+                "Agar",
+                MaterialCategory::CultureMedium,
+            )
+            .unwrap()])
+            .unwrap();
+            let port = SqliteStockFulfillmentPort::new(&catalog);
+            let movement = StockMovement::new(
+                StockMovementId::parse("MOV-STOCK-CONCURRENT-FIRST").unwrap(),
+                CoreMaterialLotId::parse("LOT-STOCK-CONCURRENT").unwrap(),
+                StockMovementKind::Adjustment,
+                1.0,
+                110,
+                Some("first concurrent append".to_owned()),
+            )
+            .unwrap();
+            let changes =
+                StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
+                    .unwrap();
+            first_start.wait();
+            let mut transaction = store.begin_local(&scope).unwrap();
+            let revision = port.append(&mut transaction, &context, changes, 0).unwrap();
+            transaction.commit().unwrap();
+            revision
+        });
+
+        let second_path = path.clone();
+        let second_start = Arc::clone(&start);
+        let second = thread::spawn(move || {
+            let store = SqliteLocalStore::open(&second_path).unwrap();
+            let context = context();
+            let scope = LocalStorageScope::from_context(&context);
+            let catalog = MaterialRegister::new(vec![Material::new(
+                "MAT-STOCK-CONCURRENT",
+                "Agar",
+                MaterialCategory::CultureMedium,
+            )
+            .unwrap()])
+            .unwrap();
+            let port = SqliteStockFulfillmentPort::new(&catalog);
+            let movement = StockMovement::new(
+                StockMovementId::parse("MOV-STOCK-CONCURRENT-SECOND").unwrap(),
+                CoreMaterialLotId::parse("LOT-STOCK-CONCURRENT").unwrap(),
+                StockMovementKind::Adjustment,
+                2.0,
+                120,
+                Some("second concurrent append".to_owned()),
+            )
+            .unwrap();
+            let changes =
+                StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
+                    .unwrap();
+            second_start.wait();
+            let mut transaction = store.begin_local(&scope).unwrap();
+            let outcome = port.append(&mut transaction, &context, changes, 0);
+            match outcome {
+                Ok(revision) => {
+                    transaction.commit().unwrap();
+                    Ok(revision)
+                }
+                Err(SqliteStorageError::RevisionConflict { expected: 0, actual: 1 }) => {
+                    transaction.commit().unwrap();
+                    Err((0, 1))
+                }
+                Err(error) => panic!("unexpected concurrent append error: {error:?}"),
+            }
+        });
+
+        let first_revision = first.join().unwrap();
+        let second_outcome = second.join().unwrap();
+        assert_eq!(first_revision, 1);
+        assert!(matches!(second_outcome, Err((0, 1))));
+
+        let verify_store = SqliteLocalStore::open(&path).unwrap();
+        let mut read = verify_store.begin_local(&scope).unwrap();
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        let snapshot = port.load(&mut read, &context).unwrap().unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.ledger().stock().movements().len(), 1);
+        assert!(
+            snapshot.ledger().stock().movements()[0]
+                .id()
+                .as_str()
+                .starts_with("MOV-STOCK-CONCURRENT-")
+        );
+        read.commit().unwrap();
+
+        drop(verify_store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
