@@ -3064,7 +3064,7 @@ mod tests {
             [],
             |row| row.get(0),
         ).unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         assert_eq!(table_count, 1);
         drop(connection);
         let _ = std::fs::remove_file(path);
@@ -3121,7 +3121,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         assert_eq!(tables, 5);
         drop(connection);
         let _ = std::fs::remove_file(path);
@@ -3411,7 +3411,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -3785,7 +3785,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         assert_eq!(history_table_count, 1);
         assert_eq!(sync_outbox_table_count, 1);
         assert_eq!(conflict_resolution_table_count, 1);
@@ -4114,7 +4114,7 @@ mod tests {
         assert!(matches!(
             SqliteLocalStore::open(&path),
             Err(SqliteStorageError::SchemaVersionMetadataMismatch {
-                user_version: 11,
+                user_version: 12,
                 metadata_version: Some(6),
             })
         ));
@@ -4195,8 +4195,8 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(user_version, 11);
-        assert_eq!(metadata_version, "11");
+        assert_eq!(user_version, 12);
+        assert_eq!(metadata_version, "12");
         drop(connection);
         let _ = std::fs::remove_file(path);
     }
@@ -4285,8 +4285,8 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(user_version, 11);
-        assert_eq!(metadata_version, "11");
+        assert_eq!(user_version, 12);
+        assert_eq!(metadata_version, "12");
         assert_eq!(
             preserved,
             (
@@ -5222,7 +5222,7 @@ mod tests {
         let version: i64 = verification
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         drop(verification);
         let _ = std::fs::remove_file(path);
     }
@@ -5928,7 +5928,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         assert_eq!(columns, 2);
         drop(verification);
         let _ = std::fs::remove_file(path);
@@ -6403,6 +6403,55 @@ mod tests {
         assert!(has_retry_deadline);
         drop(connection);
         drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn retryable_response_persists_absolute_deadline_and_releases_exact_claim_across_restart() {
+        let path = database_path();
+        let partition = scope("retry-deadline-user", "retry-deadline-org");
+        let operation_id = SyncOperationId::parse("retry-deadline-op").unwrap();
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let mut enqueue = store.begin_local(&partition).unwrap();
+            store.enqueue(
+                &mut enqueue,
+                &partition,
+                sync_operation("retry-deadline-op", partition.clone(), "payload"),
+            ).unwrap();
+            enqueue.commit().unwrap();
+
+            let mut claim = store.begin_local(&partition).unwrap();
+            assert!(store.claim_delivery(
+                &mut claim, &partition, &operation_id, "retry-worker-one", 100, 90
+            ).unwrap());
+            claim.commit().unwrap();
+
+            let mut retry = store.begin_local(&partition).unwrap();
+            assert_eq!(
+                store.schedule_retry_claimed(
+                    &mut retry, &partition, &operation_id, "retry-worker-one", 125, Some(60)
+                ).unwrap(),
+                185
+            );
+            retry.commit().unwrap();
+        }
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let entries = reopened.pending_entries(&mut read, &partition, 10).unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].server_retry_not_before(), Some(185));
+        assert_eq!(entries[0].delivery_lease_expires_at(), None);
+        assert!(!reopened.claim_delivery(
+            &mut read, &partition, &operation_id, "retry-worker-too-early", 184, 60
+        ).unwrap());
+        assert!(reopened.claim_delivery(
+            &mut read, &partition, &operation_id, "retry-worker-at-deadline", 185, 60
+        ).unwrap());
+        read.commit().unwrap();
+
+        drop(reopened);
         let _ = std::fs::remove_file(path);
     }
 
