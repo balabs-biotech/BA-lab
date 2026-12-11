@@ -1855,7 +1855,7 @@ mod inspection_tests {
             || 110,
         ));
 
-        match recovery_phase {
+        match &recovery_phase {
             Some(SyncOperationPhaseKind::Acknowledged) => assert_eq!(
                 result,
                 Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement)
