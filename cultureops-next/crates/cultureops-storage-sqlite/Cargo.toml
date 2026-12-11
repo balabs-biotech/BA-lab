@@ -8,6 +8,7 @@ description = "Device-local SQLite storage adapter for CultureOps Next"
 
 [dependencies]
 cultureops-core = { path = "../cultureops-core" }
+cultureops-laboratory = { path = "../cultureops-laboratory" }
 cultureops-application = { path = "../cultureops-application" }
 rusqlite = { version = "0.32", features = ["bundled"] }
 
