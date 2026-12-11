@@ -1544,10 +1544,10 @@ impl StockFulfillmentPort<SqliteTransaction> for SqliteStockFulfillmentPort<'_> 
         let next_revision = expected_revision
             .checked_add(1)
             .ok_or(SqliteStorageError::RevisionExhausted)?;
-        let expected_sql_revision = i64::try_from(expected_revision)
-            .map_err(|_| SqliteStorageError::RevisionExhausted)?;
-        let next_sql_revision = i64::try_from(next_revision)
-            .map_err(|_| SqliteStorageError::RevisionExhausted)?;
+        let expected_sql_revision =
+            i64::try_from(expected_revision).map_err(|_| SqliteStorageError::RevisionExhausted)?;
+        let next_sql_revision =
+            i64::try_from(next_revision).map_err(|_| SqliteStorageError::RevisionExhausted)?;
 
         let stored_lots = transaction.load_material_lots(self.materials)?;
         let core_lots = stored_lots
@@ -7157,9 +7157,9 @@ mod mycology_measurement_use_case_tests {
 mod stock_fulfillment_sqlite_port_tests {
     use super::*;
     use cultureops_core::{
-        ApplicationContext, MaterialLotId as CoreMaterialLotId,
-        RequestId, StockFulfillmentAppend, StockFulfillmentPort, StockMovement,
-        StockMovementId, StockMovementKind, UserId, OrganizationId,
+        ApplicationContext, MaterialLotId as CoreMaterialLotId, OrganizationId, RequestId,
+        StockFulfillmentAppend, StockFulfillmentPort, StockMovement, StockMovementId,
+        StockMovementKind, UserId,
     };
     use cultureops_laboratory::{Material, MaterialCategory};
 
