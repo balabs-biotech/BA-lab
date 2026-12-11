@@ -940,3 +940,54 @@ De même, `server_revision > 0` prouve seulement que le reçu contient une valeu
 - Deux opérations FIFO touchant la même ressource doivent respecter la politique de base serveur décidée, y compris après crash et reprise.
 
 Aucun champ, endpoint, identifiant d'agrégat, format JSON ou comportement serveur supplémentaire n'est inventé dans cette qualification. Ces décisions restent ouvertes avant toute implémentation PostgreSQL.
+
+
+## FIFO globale de l'outbox et causalité des opérations — comportement SQLite actuel
+
+Inspection du schéma `sync_outbox`, des requêtes `pending` / `pending_entries`, de `claim_delivery` et de `resolve_conflict`, ainsi que des tests de résolution de conflit.
+
+### Ordre effectivement garanti
+
+- Chaque ligne d'outbox reçoit un `sequence INTEGER PRIMARY KEY AUTOINCREMENT`. Les lectures de la file ordonnent les opérations par `sequence ASC`, dans le scope `user_id + organization_id`.
+- Le scheduler travaille sur la première opération en attente de ce scope. Le claim SQL refuse également une opération s'il existe une opération en attente plus ancienne dans le même scope (hors opérations rejetées).
+- Le claim vérifie aussi le lease, le compteur de tentatives et la date du dernier essai. Une tête FIFO dont le retry n'est pas encore échu bloque donc les opérations plus récentes.
+- La condition SQL ne porte aucun identifiant d'agrégat métier : elle impose une FIFO globale par scope, et non une FIFO indépendante par ressource.
+- Les états `acknowledged` et `conflicted` ne bloquent plus les opérations suivantes. Une ligne rejetée est également exclue de la file active.
+- Une résolution `retry_with_replacement` insère une nouvelle ligne `pending` avec un nouvel identifiant. L'insertion et l'enregistrement de résolution sont protégés par un savepoint dans la transaction locale.
+- Cette nouvelle ligne reçoit une nouvelle valeur de séquence : elle se place après les opérations déjà présentes, même si elle remplace conceptuellement une opération antérieure. Le test de résolution vérifie la réapparition du remplacement dans la file après réouverture ; il ne prouve pas la préservation d'une dépendance causale avec les opérations intermédiaires.
+
+### Conséquence concrète
+
+Exemple abstrait dans un même scope :
+1. A modifie une ressource.
+2. B modifie ensuite cette même ressource et attend derrière A.
+3. A devient conflictuelle ; son état terminal débloque B.
+4. La résolution de A crée A' avec un nouvel identifiant et une nouvelle séquence.
+5. B peut donc être envoyée avant A'.
+
+La FIFO est respectée selon l'ordre réel d'insertion, mais l'intention métier « A' doit précéder B » ne l'est pas nécessairement. Le code actuel ne sait pas identifier cette dépendance : les opérations génériques d'outbox n'exposent pas de clé de ressource ni de lien causal entre opérations.
+
+### Ce que cela ne permet pas d'affirmer
+
+- Que toutes les opérations successives d'un même agrégat sont rebasées après conflit.
+- Qu'une opération de remplacement reprend automatiquement la position logique de l'opération conflictuelle.
+- Que le serveur peut déduire les dépendances à partir des seuls identifiants d'opération ou des séquences SQLite.
+- Que la FIFO globale est optimale pour plusieurs agrégats indépendants ; elle sérialise aussi des opérations sans lien métier.
+
+### Décisions nécessaires avant une évolution
+
+1. **Portée de l'ordre** : conserver une FIFO globale par scope, ou introduire une file/partition par ressource métier.
+2. **Dépendances** : déterminer si une opération doit pouvoir déclarer une dépendance envers une opération antérieure ou une version de ressource.
+3. **Résolution de conflit** : décider si le remplacement doit attendre les opérations déjà en file, les précéder, ou entraîner le rebasage explicite de ces opérations.
+4. **Atomicité locale** : si l'ordre logique change, rendre atomiques la résolution, la création du remplacement et toute modification de dépendances.
+5. **Contrat serveur** : ne pas déduire la causalité depuis `sequence`, qui est un ordre local d'insertion et n'est ni transmis dans l'enveloppe ni partagé entre appareils.
+
+### Tests de conformité à ajouter avant toute modification de comportement
+
+- A, puis B sur la même ressource : après conflit de A et création de A', vérifier l'ordre exact voulu entre B et A'.
+- A et B sur deux ressources indépendantes : vérifier si la politique retenue autorise ou non leur progression indépendante.
+- Crash après création du remplacement : à la reprise, retrouver une file et des dépendances cohérentes.
+- Replay de la résolution : ne créer ni second remplacement ni second lien causal.
+- Deux appareils créant des opérations sur la même ressource : vérifier que l'ordre serveur retenu ne dépend pas de séquences locales non comparables.
+
+Aucun changement de code, champ de dépendance, identifiant d'agrégat ou migration n'est introduit par cette analyse. La politique actuelle est décrite, et la politique de causalité reste une décision produit/architecture ouverte.
