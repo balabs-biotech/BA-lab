@@ -4325,6 +4325,7 @@ mod tests {
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
+                DROP TABLE IF EXISTS material_lots;
                 UPDATE local_storage_metadata SET value = '6'
                     WHERE key = 'schema_version';
                 CREATE TRIGGER reject_schema_version_seven
