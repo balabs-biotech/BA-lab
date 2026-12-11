@@ -368,7 +368,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 10;
+const CURRENT_SCHEMA_VERSION: i64 = 11;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -681,6 +681,92 @@ impl SqliteLocalStore {
                 ",
             )?;
             migration.pragma_update(None, "user_version", 10)?;
+        }
+
+        if schema_version < 11 {
+            migration.execute_batch(
+                "
+                CREATE TABLE stock_fulfillment_revisions (
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    revision INTEGER NOT NULL CHECK(revision >= 0),
+                    PRIMARY KEY (user_id, organization_id)
+                ) WITHOUT ROWID;
+
+                CREATE TABLE stock_movements (
+                    append_order INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    movement_id TEXT NOT NULL CHECK(length(trim(movement_id)) > 0),
+                    lot_id TEXT NOT NULL CHECK(length(trim(lot_id)) > 0),
+                    kind TEXT NOT NULL CHECK(kind IN ('consumed', 'lost', 'adjustment')),
+                    quantity_delta REAL NOT NULL CHECK(quantity_delta <> 0),
+                    occurred_at INTEGER NOT NULL,
+                    reason TEXT,
+                    UNIQUE (user_id, organization_id, movement_id),
+                    UNIQUE (user_id, organization_id, append_order),
+                    FOREIGN KEY (user_id, organization_id, lot_id)
+                        REFERENCES material_lots (user_id, organization_id, lot_id)
+                );
+
+                CREATE TABLE stock_reservation_events (
+                    append_order INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    event_id TEXT NOT NULL CHECK(length(trim(event_id)) > 0),
+                    reservation_id TEXT NOT NULL CHECK(length(trim(reservation_id)) > 0),
+                    lot_id TEXT NOT NULL CHECK(length(trim(lot_id)) > 0),
+                    kind TEXT NOT NULL CHECK(kind IN ('reserved', 'released')),
+                    quantity REAL NOT NULL CHECK(quantity >= 0),
+                    occurred_at INTEGER NOT NULL,
+                    UNIQUE (user_id, organization_id, event_id),
+                    UNIQUE (user_id, organization_id, append_order),
+                    FOREIGN KEY (user_id, organization_id, lot_id)
+                        REFERENCES material_lots (user_id, organization_id, lot_id)
+                );
+
+                CREATE TABLE stock_allocation_events (
+                    append_order INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    event_id TEXT NOT NULL CHECK(length(trim(event_id)) > 0),
+                    allocation_id TEXT NOT NULL CHECK(length(trim(allocation_id)) > 0),
+                    reservation_id TEXT NOT NULL CHECK(length(trim(reservation_id)) > 0),
+                    operation_id TEXT NOT NULL CHECK(length(trim(operation_id)) > 0),
+                    kind TEXT NOT NULL CHECK(kind IN ('allocated', 'released')),
+                    quantity REAL NOT NULL CHECK(quantity >= 0),
+                    occurred_at INTEGER NOT NULL,
+                    UNIQUE (user_id, organization_id, event_id),
+                    UNIQUE (user_id, organization_id, append_order)
+                );
+
+                CREATE TABLE stock_consumption_links (
+                    append_order INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL CHECK(length(trim(user_id)) > 0),
+                    organization_id TEXT NOT NULL CHECK(length(trim(organization_id)) > 0),
+                    allocation_id TEXT NOT NULL CHECK(length(trim(allocation_id)) > 0),
+                    movement_id TEXT NOT NULL CHECK(length(trim(movement_id)) > 0),
+                    UNIQUE (user_id, organization_id, movement_id),
+                    UNIQUE (user_id, organization_id, append_order),
+                    FOREIGN KEY (user_id, organization_id, movement_id)
+                        REFERENCES stock_movements (user_id, organization_id, movement_id)
+                );
+
+                CREATE INDEX stock_movements_scope_order
+                    ON stock_movements(user_id, organization_id, append_order);
+                CREATE INDEX stock_reservation_events_scope_order
+                    ON stock_reservation_events(user_id, organization_id, append_order);
+                CREATE INDEX stock_allocation_events_scope_order
+                    ON stock_allocation_events(user_id, organization_id, append_order);
+                CREATE INDEX stock_consumption_links_scope_order
+                    ON stock_consumption_links(user_id, organization_id, append_order);
+
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '11')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", 11)?;
         }
 
         let metadata_version: Option<String> = migration
@@ -2398,7 +2484,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v9_to_v10_migration_creates_the_typed_material_lot_table() {
+    fn sqlite_v9_migration_preserves_material_lots_when_upgrading_to_current_schema() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -2427,7 +2513,7 @@ mod tests {
             [],
             |row| row.get(0),
         ).unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         assert_eq!(table_count, 1);
         drop(connection);
         let _ = std::fs::remove_file(path);
@@ -2443,6 +2529,18 @@ mod tests {
                     "CREATE TABLE local_storage_metadata (
                         key TEXT PRIMARY KEY NOT NULL,
                         value TEXT NOT NULL
+                    ) WITHOUT ROWID;
+                    CREATE TABLE material_lots (
+                        user_id TEXT NOT NULL,
+                        organization_id TEXT NOT NULL,
+                        lot_id TEXT NOT NULL,
+                        material_id TEXT NOT NULL,
+                        lot_code TEXT NOT NULL,
+                        received_at INTEGER NOT NULL,
+                        expires_at INTEGER,
+                        quantity REAL NOT NULL,
+                        unit_code TEXT NOT NULL,
+                        PRIMARY KEY (user_id, organization_id, lot_id)
                     ) WITHOUT ROWID;
                     INSERT INTO local_storage_metadata (key, value)
                     VALUES ('schema_version', '10');
