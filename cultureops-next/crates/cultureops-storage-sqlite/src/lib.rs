@@ -6306,6 +6306,31 @@ mod tests {
     }
 
     #[test]
+    fn schema_migration_adds_durable_server_retry_deadline_to_sync_outbox() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
+        assert_eq!(version, 12);
+        let has_retry_deadline: bool = connection
+            .query_row(
+                "SELECT EXISTS(
+                    SELECT 1 FROM pragma_table_info('sync_outbox')
+                    WHERE name = 'retry_not_before'
+                )",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert!(has_retry_deadline);
+        drop(connection);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn pending_entries_restore_the_persisted_delivery_lease_expiration() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
