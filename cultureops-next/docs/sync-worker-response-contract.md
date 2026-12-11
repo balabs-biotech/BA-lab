@@ -1156,3 +1156,53 @@ La politique de scheduling devra prendre le maximum entre :
 7. Hint serveur plus court que le backoff local : le backoff local reste prioritaire.
 
 Cette tranche est une qualification documentaire. Elle ne change ni le calcul existant, ni le schéma SQLite, ni les signatures de ports.
+
+
+## Réponse réessayable : conservation du lease et blocage FIFO
+
+Inspection de `dispatch_claimed_delivery_with_clock`, `run_one_sync_worker_invocation`, du port `OfflineSyncQueuePort`, de `pending_entries` et de la requête SQLite `claim_delivery`.
+
+### Comportement effectivement implémenté
+
+- Sur `SyncServerResponse::RetryableFailure`, le runtime retourne `SyncRuntimeApplyResult::RetryableFailure` avec le code et le hint `retry_after_seconds`. Cette branche ne lance aucune transaction de persistance.
+- Le résultat est ensuite enveloppé dans `SyncRuntimeWorkerOutcome::Delivered(result)`. Le worker one-shot termine donc son invocation avec le résultat, sans boucle de retry intégrée.
+- Le lease a été commité avant le transport. Dans le chemin réessayable, aucune méthode du port n'est appelée pour l'effacer ou le remplacer.
+- Le port expose des transitions lease-aware pour acquittement, conflit et rejet, mais aucune opération de libération du lease ni de programmation durable d'une échéance réessayable.
+- SQLite conserve `claim_token` et `claim_expires_at`. La lecture FIFO restitue l'expiration du lease dans chaque entrée pending.
+- Le scheduler examine uniquement la tête FIFO. Il calcule l'éligibilité à partir du maximum entre l'échéance de retry calculée et l'expiration du lease. Tant que l'une des deux est future, il retourne `WaitUntil`.
+- La requête SQL de claim refuse une opération si un enregistrement pending antérieur existe dans le même scope utilisateur/organisation. Le lease n'est donc pas seulement une réservation de ligne : combiné à la FIFO globale, il peut retarder toutes les opérations suivantes de ce scope.
+
+### Conséquence opérationnelle
+
+Une réponse réessayable ne remet pas immédiatement la tête en circulation. Elle laisse le lease actif jusqu'à son expiration ; les autres workers ne peuvent pas réclamer cette même tête pendant cette période et les opérations plus récentes restent derrière elle.
+
+Ce comportement est conservateur contre la double livraison concurrente, mais peut immobiliser inutilement la FIFO lorsque le délai serveur demandé est bien plus court que la durée restante du lease. À l'inverse, libérer le lease sans persister d'abord l'échéance serveur ouvrirait une fenêtre : un autre worker pourrait réclamer la tête et la renvoyer avant le délai minimal. Le backoff local ne constitue pas une preuve suffisante, puisque le hint serveur n'est pas durable et que son ancrage temporel actuel est déjà identifié comme incorrect.
+
+### Contrat à retenir avant toute évolution
+
+La transition souhaitable est une seule transaction atomique, sous le scope, l'opération et le lease exacts :
+
+1. Vérifier que le lease est toujours détenu par le propriétaire présenté et n'a pas expiré au moment de la transition.
+2. Calculer/valider l'échéance absolue serveur depuis l'heure de réception de la réponse, avec contrôle des timestamps négatifs et des dépassements.
+3. Persister cette échéance sur l'opération exacte.
+4. Effacer le token et l'expiration du lease, ou effectuer une transition équivalente vers un état pending différé, dans la même transaction.
+5. Ne rendre l'opération réclamable qu'après cette échéance ; la requête FIFO de claim doit continuer à sélectionner la plus ancienne opération éligible et ne pas contourner la tête différée.
+6. Si le commit est ambigu, relire l'état durable avant toute nouvelle livraison. Un worker dont le lease a expiré ne doit jamais écrire l'échéance ni effacer le lease d'un propriétaire plus récent.
+
+Il faut également décider explicitement si une tête différée bloque toutes les opérations suivantes, comme aujourd'hui, ou si l'ordre FIFO doit être partitionné par ressource. La politique actuelle est une FIFO globale par scope ; libérer le lease ne change pas cette règle d'ordre.
+
+### Qualification et tests requis
+
+Il s'agit d'une lacune fonctionnelle du cycle de vie réessayable, pas d'une preuve de double livraison actuellement causée par le chemin observé : le lease actif empêche précisément la reprise immédiate. La contrepartie mesurable est le blocage de la FIFO jusqu'à expiration du lease. Aucune méthode de release ou transition atomique retry n'est implémentée dans le port inspecté.
+
+Tests requis avant modification :
+- réponse réessayable avec lease encore long : persistance de l'échéance puis libération atomique, sans nouvelle livraison avant l'échéance ;
+- panne/rollback avant commit : le lease initial reste détenu et aucune échéance partielle n'est visible ;
+- commit ambigu : relecture distinguant transition commitée et non commitée ;
+- ancien propriétaire après expiration : impossible d'écrire l'échéance ou d'effacer le lease du nouveau propriétaire ;
+- deux workers concurrents : un seul peut effectuer la transition de retry ;
+- tête FIFO différée : vérifier explicitement si les opérations suivantes doivent rester bloquées ;
+- hint plus court que le backoff local : le scheduler respecte le maximum des deux échéances ;
+- redémarrage SQLite : restauration de l'échéance et du nouvel état sans hint en mémoire.
+
+Aucun code, port, champ, migration ou comportement n'est modifié par cette tranche documentaire.
