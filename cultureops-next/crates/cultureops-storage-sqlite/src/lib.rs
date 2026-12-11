@@ -422,6 +422,24 @@ impl SqliteLocalStore {
                 supported: CURRENT_SCHEMA_VERSION,
             });
         }
+        if schema_version == CURRENT_SCHEMA_VERSION {
+            let metadata_version: Option<String> = migration
+                .query_row(
+                    "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
+                    [],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let metadata_version = metadata_version.and_then(|value| value.parse::<i64>().ok());
+            if metadata_version != Some(CURRENT_SCHEMA_VERSION) {
+                return Err(SqliteStorageError::SchemaVersionMetadataMismatch {
+                    user_version: schema_version,
+                    metadata_version,
+                });
+            }
+            migration.commit()?;
+            return Ok(Self { path });
+        }
 
         if schema_version < 1 {
             migration.execute_batch(
@@ -2851,7 +2869,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_new_database_applies_current_schema_version_ten() {
+    fn opening_a_new_database_applies_current_schema_version_eleven() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
@@ -2860,7 +2878,7 @@ mod tests {
         let version: i64 = connection
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         drop(connection);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
@@ -2880,7 +2898,7 @@ mod tests {
             result,
             Err(super::SqliteStorageError::UnsupportedSchemaVersion {
                 found: 999,
-                supported: 10
+                supported: 11
             })
         ));
 
@@ -3234,7 +3252,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         assert_eq!(history_table_count, 1);
         assert_eq!(sync_outbox_table_count, 1);
         assert_eq!(conflict_resolution_table_count, 1);
@@ -3563,7 +3581,7 @@ mod tests {
         assert!(matches!(
             SqliteLocalStore::open(&path),
             Err(SqliteStorageError::SchemaVersionMetadataMismatch {
-                user_version: 10,
+                user_version: 11,
                 metadata_version: Some(6),
             })
         ));
@@ -3572,7 +3590,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v1_to_v10_migration_applies_every_intermediate_step_and_preserves_records() {
+    fn sqlite_v1_to_v11_migration_applies_every_intermediate_step_and_preserves_records() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -3644,14 +3662,14 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(user_version, 10);
-        assert_eq!(metadata_version, "10");
+        assert_eq!(user_version, 11);
+        assert_eq!(metadata_version, "11");
         drop(connection);
         let _ = std::fs::remove_file(path);
     }
 
     #[test]
-    fn sqlite_v6_to_v10_migration_updates_both_schema_version_markers_and_preserves_rows() {
+    fn sqlite_v6_to_v11_migration_updates_both_schema_version_markers_and_preserves_rows() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -4558,6 +4576,11 @@ mod tests {
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
                 DROP TABLE IF EXISTS sync_outbox_rejections;
+                DROP TABLE IF EXISTS stock_consumption_links;
+                DROP TABLE IF EXISTS stock_allocation_events;
+                DROP TABLE IF EXISTS stock_reservation_events;
+                DROP TABLE IF EXISTS stock_movements;
+                DROP TABLE IF EXISTS stock_fulfillment_revisions;
                 DROP TABLE IF EXISTS material_lots;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
@@ -5307,7 +5330,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v7_to_v10_migration_adds_claim_columns_and_preserves_outbox_rows() {
+    fn sqlite_v7_to_v11_migration_adds_claim_columns_and_preserves_outbox_rows() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("v7-lease-user", "v7-lease-org");
@@ -5330,6 +5353,11 @@ mod tests {
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
             DROP TABLE IF EXISTS sync_outbox_rejections;
+            DROP TABLE IF EXISTS stock_consumption_links;
+            DROP TABLE IF EXISTS stock_allocation_events;
+            DROP TABLE IF EXISTS stock_reservation_events;
+            DROP TABLE IF EXISTS stock_movements;
+            DROP TABLE IF EXISTS stock_fulfillment_revisions;
             DROP TABLE IF EXISTS material_lots;
             ALTER TABLE sync_outbox DROP COLUMN claim_token;
             ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
@@ -5362,7 +5390,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 10);
+        assert_eq!(version, 11);
         assert_eq!(columns, 2);
         drop(verification);
         let _ = std::fs::remove_file(path);
