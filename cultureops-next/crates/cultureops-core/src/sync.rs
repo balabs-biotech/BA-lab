@@ -3559,7 +3559,7 @@ mod delivery_scheduler_tests {
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
 
         assert_eq!(
-            decide_next_sync_delivery(&scope(), &[entry.clone()], 189, &policy, None),
+            decide_next_sync_delivery(&scope(), std::slice::from_ref(&entry), 189, &policy, None),
             Ok(SyncDeliveryDecision::WaitUntil(190))
         );
         assert_eq!(
