@@ -272,3 +272,24 @@ require adapter tests. None of these layers can substitute for another.
 ### SQLite claim commit with lost confirmation
 
 The integration test `one_shot_worker_recovers_ambiguous_sqlite_claim_commit_without_preparing_or_sending` injects loss of the second worker transaction's commit confirmation (the durable claim). It verifies that the worker waits until the persisted lease expires, performs zero envelope preparations and zero transport calls, then closes and reopens the SQLite database and observes the same pending operation ID, digest, attempt count, attempt timestamp and lease expiry. The test is validated by GitHub Actions **CultureOps Rust Core**, run `48884234445`, on commit `ca68a282e5971e357dcd30ec9ddf9e0a7ef10e9c`; formatting, workspace tests and Clippy all passed with the project's minimum Rust toolchain. This is local SQLite recovery evidence only; it does not approve or implement the proposed network wire contract.
+
+
+### Recovery after an ambiguous acknowledgement commit
+
+When the acknowledgement transaction reports a commit error, the worker must
+re-read the durable operation phase through a fresh transaction and propagate
+the recovery decision to the scheduler without dispatching the operation again:
+
+- A durable `Acknowledged` phase returns
+  `SyncRuntimeWorkerOutcome::RecoveredAcknowledgement`.
+- A still-`Pending` phase returns
+  `SyncRuntimeWorkerOutcome::ReevaluateQueue`; the scheduler may reconsider
+  the queue using the durable state and normal claim rules.
+- A `Conflicted`, `Rejected`, or missing operation returns
+  `SyncRuntimeWorkerOutcome::Paused`.
+
+The runtime test `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending`
+asserts these outcomes. This is local durable-state recovery; it does not
+establish server idempotency or authorize a wire protocol. GitHub Actions
+**CultureOps Rust Core**, run `48898109432`, validated workspace tests,
+formatting and Clippy on commit `a8c6f61980269f0a90c03f1d9d57737d9bcf1125`.
