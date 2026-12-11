@@ -1321,3 +1321,66 @@ Le test `one_shot_worker_prepares_only_the_exact_fifo_operation_that_was_claimed
 
 Cette tranche est documentaire. Aucun code, test, port, champ SQLite, migration, endpoint ou format wire n'est modifié. Le comportement du chemin pré-transport et le caractère indéterminé de l'erreur transport sont identifiés ; aucune récupération anticipée du lease n'est implémentée.
 
+## Récupération après commit ambigu du claim : mécanisme existant et branchement manquant
+
+Inspection complémentaire de `recover_ambiguous_claim` et `decide_ambiguous_sync_claim_recovery` dans le runtime/Core, ainsi que des tests Core associés.
+
+### Mécanisme déjà présent
+
+Le dépôt contient déjà une récupération explicite en deux couches :
+
+- `recover_ambiguous_claim` ouvre une transaction locale fraîche, relit les entrées pending du scope, commit cette lecture, puis retrouve l'opération exacte par son identifiant.
+- `decide_ambiguous_sync_claim_recovery` interprète cette photographie durable en comparant le scope, l'identifiant, le compteur de tentatives observé avant le claim, le lease éventuellement persisté et l'heure de récupération.
+- Le token propriétaire n'est pas exposé dans les snapshots. La récupération n'essaie donc pas de prouver que le lease visible appartient au worker courant : tout lease encore vivant bloque prudemment le dispatch.
+- La fonction de récupération ne prend aucun transport et ne retourne jamais une permission d'envoi. Une décision de reprise impose de repasser par l'inspection FIFO et une nouvelle transaction de claim.
+
+### Matrice exacte de décision
+
+| État relu dans la transaction fraîche | Décision Core | Conséquence |
+|---|---|---|
+| Opération absente | `Pause` | Ne pas envoyer ; réconciliation nécessaire |
+| Identifiant remplacé ou scope incohérent | `Pause` ou erreur de scope | Ne pas envoyer |
+| Lease présent avec expiration strictement supérieure à `now` | `WaitUntil(expires_at)` | Attendre ; aucun envoi par le chemin de récupération |
+| Lease présent mais expiré | `ReevaluateQueue` | Repasser par le scheduler FIFO normal |
+| Aucun lease et compteur identique à celui du snapshot initial | `ReevaluateQueue` | Le claim n'est pas visible dans l'état relu ; réévaluer la file avant toute nouvelle tentative |
+| Aucun lease et compteur différent du compteur initial | `Pause` | Métadonnées modifiées sans lease explicatif : ne pas deviner |
+
+Le compteur initial doit être celui de l'entrée FIFO lue et commitée **avant** la tentative de claim. Le comparer à une valeur prise après l'erreur ferait perdre le signal permettant de distinguer une opération inchangée d'une tentative dont les métadonnées ont avancé.
+
+### Ce que cela garantit — et ce que cela ne garantit pas
+
+- Un lease durable vivant bloque même si le runtime ne connaît pas son propriétaire. C'est volontaire : la photographie ne révèle pas le token et ne permet pas de conclure que le claim est à soi.
+- Un lease expiré ne déclenche pas un envoi immédiat. La décision est seulement `ReevaluateQueue` ; le scheduler normal vérifie encore la tête FIFO, le délai de retry calculé depuis `last_attempt_at` et les autres conditions de claim.
+- L'absence de lease avec compteur inchangé ne donne pas davantage un droit d'envoi. Elle autorise seulement une nouvelle évaluation puis, si le scheduler le décide, une nouvelle tentative de claim atomique.
+- Un état manquant, remplacé ou incohérent reste fermé par défaut. La récupération ne transforme pas un doute de persistance en succès.
+- Si la transaction fraîche de récupération échoue elle-même (début, lecture ou commit), aucune décision n'est obtenue ; le worker doit s'arrêter et laisser une invocation ultérieure refaire une lecture fraîche.
+
+### Intégration actuellement absente
+
+Le helper est public et testé au niveau runtime/Core, mais `run_one_sync_worker_invocation` mappe actuellement toute erreur de `claim_next_delivery_with_provider` vers `SyncRuntimeWorkerError::Claim`. Il ne détecte pas spécifiquement `SyncRuntimeStorageStage::CommitClaim` pour déclencher `recover_ambiguous_claim`.
+
+La récupération nécessite en outre des données que le chemin courant ne transporte pas jusqu'au gestionnaire d'erreur : l'identifiant de l'opération sélectionnée, le compteur de tentatives de la photographie initiale, ainsi que l'heure et la limite de lecture utilisées pour relire la file. Il faudra préserver ces valeurs avant la tentative de claim, sans les reconstruire depuis un état potentiellement déjà modifié.
+
+Le branchement ne doit pas traiter de la même manière toutes les erreurs de claim : `BeginClaim` et `ClaimDelivery` ne sont pas une erreur de commit ambigu ; la récupération ciblée est justifiée par `CommitClaim`. Les erreurs de lecture initiale, de token provider, de construction du lease et les échecs de récupération doivent conserver leurs catégories et ne jamais déclencher le transport.
+
+### Tests déjà présents et tests d'intégration encore nécessaires
+
+Les tests Core existants couvrent déjà :
+- lease vivant : `WaitUntil` ;
+- opération inchangée sans lease : `ReevaluateQueue` ;
+- lease expiré : `ReevaluateQueue` ;
+- compteur avancé sans lease : `Pause` ;
+- opération absente ou remplacée : `Pause` ;
+- scope étranger et temps négatif : erreur.
+
+À ajouter au niveau du worker/runtime avant tout branchement :
+- erreur au commit du claim avec lease visible dans la lecture fraîche : retour d'attente, aucun appel transport ;
+- erreur au commit avec état inchangé et sans lease : nouvelle évaluation FIFO, puis claim normal seulement ;
+- erreur au commit avec compteur avancé sans lease : pause, aucun appel transport ;
+- échec de la lecture de récupération : erreur de récupération, aucun appel transport ;
+- expiration du lease pendant l'attente : nouvelle invocation, scheduler normal et nouveau claim propriétaire ;
+- vérification que les opérations suivantes du scope restent bloquées jusqu'à résolution de la tête FIFO ;
+- vérification que les erreurs avant `CommitClaim` ne sont pas requalifiées en commit ambigu.
+
+Cette tranche est documentaire. Le helper existant n'est pas modifié ni intégré au worker dans ce commit ; aucun test n'est exécuté ici. La prochaine modification de comportement devra suivre TDD et vérifier le chemin complet avant d'être considérée comme un jalon.
+
