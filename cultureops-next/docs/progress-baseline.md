@@ -252,3 +252,15 @@ Le 87,0 % interne ne signifie pas que le worker est terminé : il manque un adap
 - Workflow **CI** général : run `48201740194`, réussite. Le job `cultureops-rust`, les tests navigateur storefront/explorateur/écosystème, les tests Supabase et les contrôles firmware présents dans ce run ont terminé avec succès.
 - Cette validation confirme le code déjà présent sur `c2acc95b270045f0ddf31555abe7b8e849c8c18d`. Elle ne constitue pas encore un test unique qui traverse `run_one_sync_worker_invocation`, provoque une confirmation de commit perdue après dispatch, puis déclenche automatiquement la récupération. Cette preuve de bout en bout reste ouverte.
 - Aucun jalon officiel supplémentaire n'est validé : worker interne **87,0 %**, synchronisation hors ligne **3/6 = 50,0 %**, global pondéré **48,72 %**.
+
+
+## Validation Rust actualisée — 11 décembre 2026
+
+Référence de code : commit `67aa7235b74e8f8fae595a10797b477defbf2528` sur `cultureops-next/rust-first`, PR #438 toujours ouverte et en brouillon.
+
+- Workflow **CultureOps Rust Core** : run `48870155481`, terminé avec succès. Formatage, frontières entre domaines, tests `cargo test --workspace --all-targets` et Clippy `cargo clippy --workspace --all-targets -- -D warnings` validés.
+- Workflow **CI** général : run `48870155588`. Le job `cultureops-rust` a terminé avec succès : `cargo test --workspace`, formatage et Clippy avec avertissements interdits. Les autres jobs de ce workflow étaient encore en cours lors de cette mise à jour ; ne pas présenter la CI générale comme entièrement terminée.
+- Les tests SQLite de migration ont été réalignés sur le schéma v12 : fixtures v9/v10 avec outbox existante, préservation d'un payload outbox pendant la migration, remise à l'état v7/v6 en retirant aussi `retry_not_before`, et attente de la version supportée 12.
+- Le test de récupération après commit ambigu du worker one-shot reste couvert par `tests/dispatch_sqlite.rs` et `tests/sqlite_recovery.rs`. Le contrat serveur, le transport HTTP concret et les runtimes Android/Web restent hors de cette validation.
+
+Aucun jalon architectural supplémentaire n'est coché par cette passe de correction et de validation. Les poids et dénominateurs restent inchangés : worker de synchronisation suivi en interne **87,0 %**, synchronisation hors ligne officielle **3/6 = 50,0 %**, global pondéré **48,72 %** (affichage **48,7 %**).
