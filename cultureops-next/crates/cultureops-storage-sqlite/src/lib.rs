@@ -7585,7 +7585,8 @@ mod stock_fulfillment_sqlite_port_tests {
 
         drop(reopened);
         let _ = std::fs::remove_file(path);
-    
+    }
+
     #[test]
     fn stock_port_rejects_a_stale_revision_across_independent_store_handles() {
         let path = std::env::temp_dir().join(format!(
@@ -7686,5 +7687,4 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(first_store);
         let _ = std::fs::remove_file(&path);
     }
-}
 }
