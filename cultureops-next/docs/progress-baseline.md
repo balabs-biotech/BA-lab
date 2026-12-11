@@ -348,3 +348,14 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - La CI générale de la PR, run `48885036640`, est terminée avec **13/13 jobs réussis**. Cela inclut les deux derniers contrôles navigateur `explorer-2d-browser-smoke` et `ecosystem-browser-smoke`, ainsi que les contrôles firmware, Supabase, CultureOps authentifié et régression écosystème.
 - La PR #438 reste ouverte, en brouillon et non fusionnée. Tête vérifiée : `a04a2aa0eb31ceb16f425c44c241f1585451c1db`.
 - Aucun changement de code métier ou de contrat réseau dans cette tranche. Les pourcentages officiels restent inchangés : global pondéré **48,72 %** ; synchronisation hors ligne **3/6 = 50,0 %** ; worker interne **87,0 %**.
+
+
+### Récupération d'un accusé de réception au commit ambigu — 12 décembre 2026
+
+- Le worker propage désormais les décisions de récupération au planificateur au lieu de les convertir en erreur de dispatch : une opération durablement **Acknowledged** termine localement avec `RecoveredAcknowledgement`; une opération encore **Pending** retourne `ReevaluateQueue`; une opération **Conflicted**, **Rejected** ou absente retourne `Paused`.
+- Le test `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending` couvre ces branches. Aucun nouvel envoi réseau n'est déclenché par la récupération.
+- Correctif de comportement : commit `50dac94416de1baac2e5c67dc428528a3df56142`. Correction rustfmt : commit `a8c6f61980269f0a90c03f1d9d57737d9bcf1125`.
+- GitHub Actions **CultureOps Rust Core**, run `48898109432`, sur `a8c6f61` : succès complet. Tests du workspace, formatage et Clippy réussis.
+- CI générale de la PR, run `48898109432` : **13/13 jobs réussis**, dont firmware, navigateur, CultureOps authentifié, Supabase et tests de régression.
+- PR #438 vérifiée ouverte, en brouillon et non fusionnée. Aucun endpoint, contrat réseau ou changement Supabase introduit.
+- Les jalons officiels restent inchangés : global pondéré **48,72 %**, synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**.
