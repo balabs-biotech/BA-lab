@@ -359,3 +359,12 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - CI générale de la PR, run `48898109432` : **13/13 jobs réussis**, dont firmware, navigateur, CultureOps authentifié, Supabase et tests de régression.
 - PR #438 vérifiée ouverte, en brouillon et non fusionnée. Aucun endpoint, contrat réseau ou changement Supabase introduit.
 - Les jalons officiels restent inchangés : global pondéré **48,72 %**, synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**.
+
+
+## Validation de la récupération d'accusé — phase Rejected — 12 décembre 2026
+
+- Le test `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending` couvre désormais explicitement la phase `Rejected { code: InvalidEnvelope }`, en plus des phases Acknowledged, Pending, Conflicted et de l'absence de ligne.
+- Pour une phase Rejected durable, la récupération retourne `SyncRuntimeWorkerOutcome::Paused` ; aucun nouvel envoi réseau n'est effectué.
+- Commit du test : `15647b117b129692ed11a40c61beb5938ed4d2c0`.
+- GitHub Actions CI générale, run `48899883604` : 13/13 jobs terminés avec succès. Le job `cultureops-rust` a validé les tests du workspace, `cargo fmt --check` et Clippy avec avertissements interdits.
+- Cette couverture supplémentaire ne valide ni le transport serveur ni le contrat wire proposé. Aucun jalon officiel supplémentaire n'est coché : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %** (affichage **48,7 %**). La PR #438 reste ouverte, en brouillon et non fusionnée.
