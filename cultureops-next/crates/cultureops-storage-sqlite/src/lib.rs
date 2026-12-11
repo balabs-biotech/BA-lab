@@ -7485,6 +7485,107 @@ mod stock_fulfillment_sqlite_port_tests {
     }
 
     #[test]
+    fn stock_port_keeps_ledgers_isolated_between_user_organization_scopes() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-scope-isolation-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let owner = context();
+        let foreign = ApplicationContext::new(
+            UserId::parse("stock-isolation-user").unwrap(),
+            OrganizationId::parse("stock-isolation-org").unwrap(),
+            RequestId::parse("stock-isolation-request").unwrap(),
+        );
+        let owner_scope = LocalStorageScope::from_context(&owner);
+        let foreign_scope = LocalStorageScope::from_context(&foreign);
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-SCOPE",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-SCOPE",
+            "MAT-STOCK-SCOPE",
+            "BATCH-STOCK-SCOPE",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+
+        let mut owner_setup = store.begin_local(&owner_scope).unwrap();
+        owner_setup.put_material_lot(&lot).unwrap();
+        owner_setup.commit().unwrap();
+        let mut foreign_setup = store.begin_local(&foreign_scope).unwrap();
+        foreign_setup.put_material_lot(&lot).unwrap();
+        foreign_setup.commit().unwrap();
+
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        let owner_movement = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-SCOPE-OWNER").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-SCOPE").unwrap(),
+            StockMovementKind::Adjustment,
+            3.0,
+            110,
+            Some("owner scoped movement".to_owned()),
+        )
+        .unwrap();
+        let owner_changes =
+            StockFulfillmentAppend::new(vec![owner_movement], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
+        let mut owner_append = store.begin_local(&owner_scope).unwrap();
+        assert_eq!(
+            port.append(&mut owner_append, &owner, owner_changes, 0)
+                .unwrap(),
+            1
+        );
+        owner_append.commit().unwrap();
+
+        let mut foreign_read = store.begin_local(&foreign_scope).unwrap();
+        assert!(port.load(&mut foreign_read, &foreign).unwrap().is_none());
+        let foreign_movement = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-SCOPE-FOREIGN").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-SCOPE").unwrap(),
+            StockMovementKind::Adjustment,
+            2.0,
+            120,
+            Some("foreign scoped movement".to_owned()),
+        )
+        .unwrap();
+        let foreign_changes = StockFulfillmentAppend::new(
+            vec![foreign_movement],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(
+            port.append(&mut foreign_read, &foreign, foreign_changes, 0)
+                .unwrap(),
+            1
+        );
+        foreign_read.commit().unwrap();
+
+        let mut owner_read = store.begin_local(&owner_scope).unwrap();
+        let owner_snapshot = port.load(&mut owner_read, &owner).unwrap().unwrap();
+        assert_eq!(owner_snapshot.revision(), 1);
+        assert_eq!(owner_snapshot.ledger().stock().movements().len(), 1);
+        assert_eq!(
+            owner_snapshot.ledger().stock().movements()[0].id().as_str(),
+            "MOV-STOCK-SCOPE-OWNER"
+        );
+        owner_read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn stock_port_rejects_a_context_outside_the_transaction_scope() {
         let path = std::env::temp_dir().join(format!(
             "cultureops-stock-context-{}.sqlite",
