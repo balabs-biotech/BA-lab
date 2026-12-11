@@ -2291,6 +2291,28 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         )
     }
 
+    fn schedule_retry_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        response_received_at: i64,
+        retry_after_seconds: Option<u64>,
+    ) -> Result<(), Self::Error> {
+        if !lease.is_live_at(response_received_at) {
+            return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
+        }
+        self.schedule_retry_claimed(
+            transaction,
+            scope,
+            lease.operation_id(),
+            lease.owner_token().as_str(),
+            response_received_at,
+            retry_after_seconds,
+        )?;
+        Ok(())
+    }
+
     fn acknowledge_claimed(
         &self,
         transaction: &mut SqliteTransaction,
