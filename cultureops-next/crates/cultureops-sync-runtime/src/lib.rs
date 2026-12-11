@@ -42,6 +42,9 @@ pub enum SyncRuntimeStorageStage {
     BeginRetry,
     ScheduleRetry,
     CommitRetry,
+    BeginRetryRecoveryRead,
+    ReadRetryRecoveryEntries,
+    CommitRetryRecoveryRead,
     BeginAcknowledgementRecoveryRead,
     ReadAcknowledgementRecoveryPhase,
     CommitAcknowledgementRecoveryRead,
@@ -1503,6 +1506,107 @@ where
         })?;
 
     Ok(())
+}
+
+/// Result of checking durable state after a retry commit returned an error.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SyncRetryRecoveryDecision {
+    RetryScheduled,
+    ReevaluateQueue,
+    Pause,
+}
+
+/// Failure while reading durable state after an ambiguous retry commit.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeRetryRecoveryError<E> {
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+}
+
+/// Inputs required to identify the exact retry transition after a commit error.
+pub struct SyncRuntimeRetryRecoveryRequest<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation_id: &'a SyncOperationId,
+    pub response_received_at: i64,
+    pub retry_after_seconds: Option<u64>,
+}
+
+/// Reopens the scope in a fresh transaction. Only an entry whose response
+/// timestamp and absolute deadline match this exact retry is treated as saved.
+pub fn recover_ambiguous_retry<U, Q, Payload>(
+    unit_of_work: &U,
+    queue: &Q,
+    request: SyncRuntimeRetryRecoveryRequest<'_>,
+) -> Result<SyncRetryRecoveryDecision, SyncRuntimeRetryRecoveryError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
+{
+    let SyncRuntimeRetryRecoveryRequest {
+        scope,
+        operation_id,
+        response_received_at,
+        retry_after_seconds,
+    } = request;
+    let expected_deadline = retry_after_seconds
+        .map(|seconds| {
+            let seconds = i64::try_from(seconds).map_err(|_| {
+                SyncRuntimeRetryRecoveryError::Storage {
+                    stage: SyncRuntimeStorageStage::ReadRetryRecoveryEntries,
+                    source: retry_deadline_overflow_error::<U::Error>(),
+                }
+            })?;
+            response_received_at.checked_add(seconds).ok_or_else(|| {
+                SyncRuntimeRetryRecoveryError::Storage {
+                    stage: SyncRuntimeStorageStage::ReadRetryRecoveryEntries,
+                    source: retry_deadline_overflow_error::<U::Error>(),
+                }
+            })
+        })
+        .transpose()?;
+
+    let mut transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeRetryRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::BeginRetryRecoveryRead,
+            source,
+        })?;
+    let entries = queue
+        .pending_entries(&mut transaction, scope, usize::MAX)
+        .map_err(|source| SyncRuntimeRetryRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::ReadRetryRecoveryEntries,
+            source,
+        })?;
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeRetryRecoveryError::Storage {
+            stage: SyncRuntimeStorageStage::CommitRetryRecoveryRead,
+            source,
+        })?;
+
+    let Some(entry) = entries
+        .iter()
+        .find(|entry| entry.operation().id() == operation_id)
+    else {
+        return Ok(SyncRetryRecoveryDecision::Pause);
+    };
+    if entry.last_attempt_at() == Some(response_received_at)
+        && entry.delivery_lease_expires_at().is_none()
+        && entry.server_retry_not_before() == expected_deadline
+    {
+        Ok(SyncRetryRecoveryDecision::RetryScheduled)
+    } else {
+        Ok(SyncRetryRecoveryDecision::ReevaluateQueue)
+    }
+}
+
+fn retry_deadline_overflow_error<E>() -> E {
+    // This path is unreachable for valid retry inputs because the SQLite
+    // adapter validates the same conversion before attempting the write.
+    // Keep generic storage errors out of the public recovery contract.
+    unreachable!("retry deadline overflow must be validated before recovery")
 }
 
 /// Failure while persisting a server retry deadline and releasing its claim.
