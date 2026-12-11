@@ -1556,8 +1556,7 @@ mod inspection_tests {
         ) -> Result<(), Self::Error> {
             *self.acknowledge_called.lock().unwrap() = true;
             if self.fail_acknowledgement_commit {
-                *self.durable_phase.lock().unwrap() =
-                    Some(SyncOperationPhaseKind::Acknowledged);
+                *self.durable_phase.lock().unwrap() = Some(SyncOperationPhaseKind::Acknowledged);
                 _tx.fail_commit = true;
             }
             Ok(())
@@ -1764,10 +1763,7 @@ mod inspection_tests {
             committed: Arc::clone(&committed),
             fail_commit: false,
         };
-        let mut queue = queue(
-            Arc::clone(&committed),
-            Arc::new(Mutex::new(false)),
-        );
+        let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
         queue.fail_acknowledgement_commit = true;
 
         let context = ApplicationContext::new(
@@ -1830,16 +1826,11 @@ mod inspection_tests {
                 },
                 capabilities: &capabilities,
             },
-            || Ok::<_, &'static str>(
-                SyncDeliveryOwnerToken::parse("worker-owner").unwrap(),
-            ),
+            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("worker-owner").unwrap()),
             |claimed_operation| {
-                let request = SyncApplyRequest::new(
-                    context.clone(),
-                    claimed_operation.clone(),
-                    digest,
-                )
-                .unwrap();
+                let request =
+                    SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                        .unwrap();
                 let envelope = SyncTransportEnvelope::from_apply_request(
                     request,
                     SyncProtocolVersion::CURRENT,
@@ -1855,7 +1846,10 @@ mod inspection_tests {
             || 110,
         ));
 
-        assert_eq!(result, Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement));
+        assert_eq!(
+            result,
+            Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement)
+        );
         assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
         assert_eq!(
             *queue.durable_phase.lock().unwrap(),
