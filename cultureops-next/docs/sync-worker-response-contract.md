@@ -1078,3 +1078,42 @@ Une réponse HTTP favorable ou une erreur de transport ne peut donc pas être co
 8. Rejeu après la frontière de rétention du reçu : définir et tester une politique qui interdit une seconde mutation pour toute durée de rejeu garantie.
 
 Aucun code, test, endpoint, format wire ou schéma n'est modifié par cette tranche documentaire. Le chemin client de récupération du commit d'acquittement est déjà intégré et validé ; le replay après réponse réseau perdue reste un critère d'intégration serveur/client non démontré.
+
+## Persistance du délai serveur après une réponse réessayable
+
+Inspection du flux `RetryableFailure`, de `SyncQueueEntry::next_retry_at_with_minimum_delay`, de `decide_next_sync_delivery` et du schéma SQLite v9.
+
+### Ce qui existe
+
+- La réponse serveur expose `retry_after_seconds`; le runtime le retourne dans `SyncRuntimeApplyResult::RetryableFailure` sans acquitter ni terminer l'opération.
+- Le scheduler accepte `server_minimum_delay_seconds` à chaque inspection et calcule le prochain instant éligible en prenant le maximum entre le backoff local et le délai serveur.
+- Cette règle empêche un hint reçu et transmis au scheduler de raccourcir le backoff exponentiel local.
+- Le schéma SQLite v9 conserve le compteur de tentatives, le dernier essai, le payload canonique et le lease. Il ne contient pas de champ de délai serveur ou de date `not_before` propre à l'opération.
+- Le hint est donc une donnée de résultat/runtime, pas un état durable de l'outbox. Le contrat des ports ne montre pas de méthode qui l'enregistre dans SQLite.
+
+### Risque de reprise
+
+Si la plateforme conserve le hint uniquement en mémoire et que le processus s'arrête après la réponse `RetryableFailure`, le redémarrage recharge le backoff local et le lease, mais pas nécessairement le délai serveur. Une nouvelle inspection sans hint peut rendre la tête éligible avant l'échéance demandée par le serveur.
+
+Ce risque ne signifie pas que le scheduler calcule mal le maximum : il signifie que son paramètre serveur est fourni de l'extérieur à chaque invocation et que sa persistance après crash n'est pas démontrée.
+
+### Décision avant activation en production
+
+Il faut choisir et documenter une source durable unique :
+
+1. **État durable dans l'outbox** : enregistrer, sous le scope et l'identité de l'opération revendiquée, une échéance absolue serveur `retry_not_before` après validation du résultat réessayable. Le calcul depuis l'heure de réception doit être vérifié contre les timestamps négatifs et les dépassements ; la mise à jour doit être owner/lease-checked et atomique.
+2. **Scheduler de plateforme durable** : démontrer qu'il persiste le hint associé à l'opération, le restaure après redémarrage et ne le mélange pas avec un autre scope ou une autre opération.
+
+Ne pas choisir implicitement la seconde option : aucun adaptateur Android/Web durable n'est établi dans cette tranche. Si l'échéance est stockée, le scheduler doit continuer à prendre le maximum entre le backoff local, l'échéance serveur persistée et l'expiration du lease.
+
+### Tests requis
+
+- Réponse réessayable avec hint supérieur au backoff : aucune nouvelle livraison avant l'échéance serveur.
+- Hint inférieur au backoff : le backoff local reste prioritaire.
+- Fermeture/réouverture SQLite après persistance du hint : l'échéance serveur est restaurée sans perte.
+- Crash après réception mais avant persistance du hint : définir une issue conservatrice ; ne pas prétendre que le délai est durable si le commit n'a pas été confirmé.
+- Deux opérations ou scopes différents : un hint ne doit jamais retarder ou libérer la mauvaise opération.
+- Overflow lors de la conversion durée → échéance : erreur explicite, sans wrap ni échéance raccourcie.
+- Lease expiré et hint serveur encore actif : le scheduler attend le maximum des deux échéances.
+
+Aucun champ, migration, méthode de port ou comportement de retry n'est ajouté ici. La tranche identifie une lacune de durabilité et fixe les preuves nécessaires avant toute évolution du schéma ou des workers de plateforme.
