@@ -794,6 +794,15 @@ mod tests {
     }
 
     #[test]
+    fn historical_balance_is_zero_before_the_lot_was_received() {
+        let (lots, lot_id) = setup();
+        let ledger = StockLedger::new(vec![], &lots).unwrap();
+
+        assert_eq!(ledger.balance_at(&lot_id, &lots, 99).unwrap(), 0.0);
+        assert_eq!(ledger.balance_at(&lot_id, &lots, 100).unwrap(), 10.0);
+    }
+
+    #[test]
     fn ledger_sorts_movements_chronologically_and_keeps_equal_time_order() {
         let (lots, lot_id) = setup();
         let ledger = StockLedger::new(
