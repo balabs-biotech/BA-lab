@@ -451,3 +451,61 @@ Le port Measurement fournit un précédent utile pour la forme des tests de tran
 **Conséquence de séquencement :** avant tout schéma réseau ou migration, construire les tests de contrat de ports pour Production et Stock, en reprenant le niveau de preuve du précédent Measurement sans copier son stockage mémoire comme solution de production. Ensuite seulement, implémenter un adaptateur durable et ses tests sur la base cible réelle. Le test mémoire ne remplacera pas les tests PostgreSQL à deux connexions indépendantes déjà exigés par PG-01.
 
 OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Aucun comportement applicatif ou schéma persistant n'a été modifié par cette qualification.
+
+
+## Qualification OPS-01 — invariants de domaine à préserver par les futurs tests de ports
+
+Inspection complémentaire des sources Laboratory réellement consommées par le Core : `material_lot.rs`, `stock.rs`, `production.rs` et `stock_fulfillment.rs`. Cette passe précise les invariants qu'un adaptateur ne peut pas réduire à un simple contrôle de révision.
+
+### Réception et identité des lots
+
+- `MaterialLot` est une donnée de réception immuable dans le modèle observé : identifiant, matériau catalogue, code fournisseur, date de réception, échéance facultative, quantité et unité.
+- Sa construction rejette les identifiants/code/unité vides, les quantités non positives ou non finies et une échéance antérieure à la réception.
+- `MaterialLotRegister::new` vérifie l'existence du matériau et l'unicité de l'identifiant, mais le registre exposé ne fournit pas de commande d'ajout ou de correction.
+- Le ledger de stock initialise le solde avec la quantité reçue du lot. Les mouvements doivent référencer un lot existant, ne pas précéder sa réception et ne peuvent pas faire passer le solde sous zéro.
+
+**Conséquence :** le futur use case de réception doit traiter la création du lot et son effet sur le stock initial dans une même frontière métier cohérente. Le port `StockFulfillmentAppend` actuel ne transporte pas de `MaterialLot` : on ne peut pas réaliser une réception complète avec ce seul append sans contrat complémentaire ou orchestration explicitement définie.
+
+### Réservations, allocations et consommation physique
+
+Les invariants observés dans les registres sont cumulatifs :
+
+1. Une réservation est unique, référence un lot existant et doit être créée après la réception du lot.
+2. Une libération ne peut viser qu'une réservation active et doit conserver le même lot.
+3. Une allocation doit référencer une réservation et une opération de production ; son cycle d'événements détermine si elle est encore active.
+4. Un lien de fulfillment ne peut référencer qu'un mouvement de type consommation et une allocation existante.
+5. La consommation doit intervenir après l'allocation, pendant que l'allocation et la réservation sont actives, sur le même lot, et ne peut dépasser la quantité allouée.
+6. Un mouvement physique ne peut être lié qu'une fois ; le ledger vérifie en plus, à chaque point de changement, que les réservations actives restent couvertes par le stock disponible après prise en compte des consommations liées.
+
+Le contrôle du ledger complet résultant est donc indispensable : valider chaque flux isolément ne suffit pas à garantir leur cohérence croisée.
+
+### Cycle de vie des opérations de production
+
+Le registre Laboratory reconstruit l'état courant à partir des événements append-only. Les transitions visibles autorisées sont :
+
+- Planned → Running ou Cancelled ;
+- Running → Suspended, Completed ou Cancelled ;
+- Suspended → Running ou Cancelled.
+
+Le snapshot Core réutilise cette validation en associant une opération, ses événements et une révision. Le test d'adaptateur devra donc vérifier que l'événement appendé est valide dans l'historique complet, et pas seulement que son identifiant est nouveau.
+
+### Matrice minimale de tests à écrire avant un adaptateur durable
+
+| Port / frontière | Cas positif | Cas de refus sans mutation |
+|---|---|---|
+| Production history | append d'un événement de transition valide et révision +1 | révision périmée, opération inconnue, événement dupliqué, transition interdite, révision épuisée |
+| Stock fulfillment | append cohérent de mouvements + réservation/allocation/lien et révision +1 | révision périmée, mouvement dupliqué, lot inconnu, réservation inactive, allocation inactive, lot différent, surconsommation, couverture de stock insuffisante |
+| Transaction commune | commit rend visibles toutes les écritures attendues | abandon/drop ou échec de validation ne rend visible aucun sous-ensemble |
+| Concurrence | deux transactions parties de la même révision : une seule commit | la transaction perdante ne publie aucun flux et doit relire l'état gagnant |
+
+Ces cas constituent une matrice de critères, pas une preuve d'implémentation : aucun adaptateur concret n'a été ajouté dans cette tranche. Les tests de ports en mémoire, s'ils sont écrits, devront être explicitement étiquetés comme tests de contrat/fake ; ils ne remplaceront pas les tests d'intégration sur le moteur durable retenu.
+
+### Limites conservées
+
+- Le modèle `MaterialLotRegister` examiné est un validateur en mémoire, pas une preuve de persistance.
+- Le port Stock actuel ne porte pas les lots reçus eux-mêmes.
+- Les tests du port Production ne couvrent toujours pas l'append transactionnel.
+- Les tests du port Stock ne couvrent toujours pas l'atomicité des quatre flux.
+- Les corrections métier des réceptions, les annulations après consommation et la politique de correction des événements historiques ne sont pas décidées ici.
+
+OPS-01 reste ouverte. Cette qualification ne fixe ni commande réseau, ni format JSON, ni endpoint, ni migration, ni règle de correction non présente dans le domaine.
