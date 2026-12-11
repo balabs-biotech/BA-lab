@@ -293,3 +293,13 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Les chemins de commit ambigu de claim, retry et acknowledgement disposent de récupérations distinctes ; le worker traite explicitement les deux derniers cas dans son orchestration. Le transport en échec reste un cas distinct, sans mutation locale terminale.
 - Point de couverture restant : ajouter un test worker one-shot avec un transport qui retourne une erreur, vérifier que l'opération n'est ni acquittée ni marquée en rejet et que le claim reste durable jusqu'à son expiration, puis vérifier la reprise après expiration. Le code observé n'est pas modifié dans cette passe ; aucun test n'a été exécuté localement.
 - Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**. La couverture de ce cas est un travail de validation à faire, pas une progression acquise.
+
+
+## Test worker — erreur de transport et reprise du lease — 11 décembre 2026
+
+- Test d'intégration ajouté dans `crates/cultureops-sync-runtime/tests/dispatch_sqlite.rs` : `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation`.
+- Le scénario utilise un vrai fichier SQLite et un transport qui retourne une erreur réseau. Il vérifie que le worker remonte l'erreur typée, que l'opération reste Pending, que le compteur de tentative reste à 1, que le lease initial expire à t=190, et qu'une tentative à t=120 attend au lieu de reprendre l'opération.
+- À t=190, le test vérifie que la même opération et le même digest redeviennent revendicables avec un nouveau propriétaire. Il couvre ainsi la conservation du claim après une erreur de transport, distinctement de l'annulation d'une future en vol.
+- Commit du test : `d88e4ae675c537dae30865a68bd81bc08c5554cb`. Aucun code de production modifié.
+- **Validation en attente** : aucun workflow GitHub Actions n'est encore remonté pour ce commit au moment de l'inscription. Ne pas annoncer le test comme exécuté ou réussi avant résultat CI.
+- Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
