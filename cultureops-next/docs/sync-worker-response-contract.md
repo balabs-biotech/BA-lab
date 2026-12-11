@@ -789,3 +789,36 @@ Inspection complémentaire de `cultureops-laboratory/src/material_lot.rs`, `stoc
 ### Décisions encore ouvertes
 
 Le domaine actuel ne définit ni statut d'archivage, ni commande de retrait, ni politique de purge. Le périmètre de rétention, la réversibilité de l'archivage et le traitement des lots non référencés doivent être décidés avant d'ajouter un champ, un événement, un port ou une migration. Aucun comportement ni schéma n'est inventé dans cette tranche.
+
+
+## Qualification de l'ordre des mouvements — égalité des horodatages
+
+Inspection de `StockLedger::new`, `balance_at` et du test `ledger_sorts_movements_chronologically_and_keeps_equal_time_order` dans `cultureops-laboratory/src/stock.rs`.
+
+### Comportement actuellement établi
+
+- Le ledger trie les mouvements avec `sort_by_key(occurred_at)` : l'ordre chronologique est appliqué par horodatage.
+- Le tri utilisé est stable. Pour deux mouvements ayant le même `occurred_at`, leur ordre relatif d'entrée est conservé.
+- Le test existant confirme ce contrat : deux mouvements au même instant restent dans l'ordre de la collection fournie.
+- Le solde est recalculé mouvement par mouvement ; chaque étape intermédiaire doit rester non négative. Par conséquent, deux mouvements simultanés de signes opposés peuvent produire une validation différente selon leur ordre relatif, même si leur somme finale est identique.
+- Les lectures historiques incluent tous les mouvements dont l'horodatage est inférieur ou égal à la date demandée.
+
+### Conséquence pour la persistance
+
+L'horodatage seul ne suffit pas à reconstruire nécessairement le même ledger. Un adaptateur durable doit préserver un ordre déterministe entre mouvements de même horodatage. Un ordre SQL implicite ou non spécifié ne constitue pas un contrat.
+
+Avant d'implémenter l'adaptateur, choisir explicitement l'une de ces règles :
+1. persister et restituer un numéro de séquence stable attribué à l'append ;
+2. imposer un ordre métier déterministe par identifiant, ce qui changerait le contrat actuel et demanderait une décision de domaine ;
+3. interdire les horodatages égaux pour un même lot, ce qui serait une contrainte nouvelle et potentiellement trop restrictive.
+
+La première option préserve le comportement actuel le plus directement, à condition que l'ordre d'append soit attribué atomiquement et conservé lors des relectures et synchronisations.
+
+### Tests de conformité à ajouter au futur adaptateur
+
+- Deux mouvements d'un même lot au même horodatage sont relus dans leur ordre d'append exact.
+- Fermer puis rouvrir la base reconstruit le même ordre et le même résultat de validation.
+- Deux mouvements simultanés dont l'ordre change la validité ne sont pas réordonnés silencieusement par le stockage.
+- La pagination, la synchronisation et la reconstruction d'un snapshot ne modifient pas l'ordre relatif des événements ex æquo.
+
+Aucun champ de séquence, contrainte d'unicité temporelle ou changement du domaine n'est ajouté ici. La décision est laissée ouverte jusqu'à la conception du port et de l'adaptateur de stock.
