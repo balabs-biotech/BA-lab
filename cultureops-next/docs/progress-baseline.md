@@ -338,3 +338,5 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Commit du test : `ca68a282e5971e357dcd30ec9ddf9e0a7ef10e9c`. GitHub Actions **CultureOps Rust Core**, run `48884234445` : succès ; tests workspace, formatage et Clippy réussis sur la toolchain minimale du projet.
 - La CI générale de la PR, run `48884234441`, est encore en cours : 12 jobs sur 13 sont terminés avec succès ; le contrôle navigateur `explorer-2d-browser-smoke` reste actif au dernier contrôle.
 - Aucun jalon métier supplémentaire n'est validé par ce test de résilience. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**. Aucun endpoint, adaptateur réseau ou changement Supabase n'a été introduit.
+
+- Mise à jour CI générale : le workflow de PR `48884234441` sur le commit `ca68a282e5971e357dcd30ec9ddf9e0a7ef10e9c` est désormais terminé avec **13/13 jobs réussis**, y compris `explorer-2d-browser-smoke` (scène continue, sélection directe, zoom, langues et Academy sur le moteur partagé). Aucun échec.
