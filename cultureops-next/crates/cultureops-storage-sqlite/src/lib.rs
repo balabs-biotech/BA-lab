@@ -7438,7 +7438,7 @@ mod stock_fulfillment_sqlite_port_tests {
         port.append(&mut append, &context, initial, 0).unwrap();
         append.commit().unwrap();
 
-        let mut trigger = store.begin_local(&scope).unwrap();
+        let trigger = store.begin_local(&scope).unwrap();
         trigger
             .connection
             .execute_batch(
