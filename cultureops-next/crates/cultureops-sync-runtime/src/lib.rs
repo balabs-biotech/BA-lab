@@ -2119,7 +2119,7 @@ mod inspection_tests {
         );
 
         assert_eq!(result, Ok(SyncRetryRecoveryDecision::RetryScheduled));
-        assert!(**read_after_commit.lock().unwrap());
+        assert!(*read_after_commit.lock().unwrap());
         assert_eq!(*committed.lock().unwrap(), 2);
     }
 
@@ -3755,7 +3755,7 @@ mod tests {
                 },
                 capabilities: &capabilities,
             },
-            || panic!("a deferred FIFO head must not request a new owner token"),
+            || -> Result<SyncDeliveryOwnerToken, &'static str> { panic!("a deferred FIFO head must not request a new owner token") },
             |_| panic!("a deferred FIFO head must not build another envelope"),
             || 1_800_000_080,
         ))
