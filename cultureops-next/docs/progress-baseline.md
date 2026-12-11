@@ -303,3 +303,10 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Commit du test : `d88e4ae675c537dae30865a68bd81bc08c5554cb`. Aucun code de production modifié.
 - **Validation en attente** : aucun workflow GitHub Actions n'est encore remonté pour ce commit au moment de l'inscription. Ne pas annoncer le test comme exécuté ou réussi avant résultat CI.
 - Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+### Correction de formatage — test erreur de transport
+
+- Le premier workflow Rust dédié du test (run `48881114548`, commit `b750fe6de8111aea7dd202074fda1c1648bd3686`) a échoué uniquement à l'étape `cargo fmt --all -- --check` : une ligne vide supplémentaire précédait le nouveau test. Les étapes dépendances, tests et Clippy ont été ignorées après cet échec.
+- Correction minimale appliquée au fichier de test, sans changement de logique : commit `5067c525ce59a1e6a7d329676a2672aca8940136`.
+- La validation du test lui-même reste en attente d'un nouveau workflow sur ce commit. Aucun résultat de test ou Clippy n'est revendiqué.
