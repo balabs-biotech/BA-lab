@@ -2396,6 +2396,61 @@ mod tests {
     }
 
     #[test]
+    fn sqlite_v9_to_v10_migration_creates_the_typed_material_lot_table() {
+        let path = database_path();
+        {
+            let connection = rusqlite::Connection::open(&path).unwrap();
+            connection.execute_batch(
+                "CREATE TABLE local_storage_metadata (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value TEXT NOT NULL
+                ) WITHOUT ROWID;
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '9');
+                PRAGMA user_version = 9;",
+            ).unwrap();
+        }
+
+        let store = SqliteLocalStore::open(&path).unwrap();
+        drop(store);
+
+        let connection = rusqlite::Connection::open(&path).unwrap();
+        let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
+        let table_count: i64 = connection.query_row(
+            "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'material_lots'",
+            [],
+            |row| row.get(0),
+        ).unwrap();
+        assert_eq!(version, 10);
+        assert_eq!(table_count, 1);
+        drop(connection);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn typed_material_lots_are_isolated_by_user_and_organization() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let lot = MaterialLot::new("LOT-SCOPED", "MAT-GRAIN", "BATCH-A", 1, None, 3.0, "kg").unwrap();
+        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        writer.put_material_lot(&lot).unwrap();
+        writer.commit().unwrap();
+
+        let materials = MaterialRegister::new(vec![
+            Material::new("MAT-GRAIN", "Grain", MaterialCategory::Substrate).unwrap(),
+        ]).unwrap();
+        let other_user = store.begin_local(&scope("user-b", "org-a")).unwrap();
+        assert!(other_user.load_material_lots(&materials).unwrap().lots().is_empty());
+        other_user.commit().unwrap();
+        let other_org = store.begin_local(&scope("user-a", "org-b")).unwrap();
+        assert!(other_org.load_material_lots(&materials).unwrap().lots().is_empty());
+        other_org.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn typed_material_lots_survive_reopening_the_store_and_reconstruct_against_catalogue() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
@@ -2537,7 +2592,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_new_database_applies_current_schema_version_nine() {
+    fn opening_a_new_database_applies_current_schema_version_ten() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
@@ -2920,7 +2975,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         assert_eq!(history_table_count, 1);
         assert_eq!(sync_outbox_table_count, 1);
         assert_eq!(conflict_resolution_table_count, 1);
@@ -3249,7 +3304,7 @@ mod tests {
         assert!(matches!(
             SqliteLocalStore::open(&path),
             Err(SqliteStorageError::SchemaVersionMetadataMismatch {
-                user_version: 9,
+                user_version: 10,
                 metadata_version: Some(6),
             })
         ));
@@ -3258,7 +3313,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v1_to_v9_migration_applies_every_intermediate_step_and_preserves_records() {
+    fn sqlite_v1_to_v10_migration_applies_every_intermediate_step_and_preserves_records() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -3330,14 +3385,14 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(user_version, 9);
-        assert_eq!(metadata_version, "9");
+        assert_eq!(user_version, 10);
+        assert_eq!(metadata_version, "10");
         drop(connection);
         let _ = std::fs::remove_file(path);
     }
 
     #[test]
-    fn sqlite_v6_to_v9_migration_updates_both_schema_version_markers_and_preserves_rows() {
+    fn sqlite_v6_to_v10_migration_updates_both_schema_version_markers_and_preserves_rows() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
