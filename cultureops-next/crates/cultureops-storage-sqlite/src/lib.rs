@@ -348,6 +348,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidStoredMaterialLot => formatter.write_str(
                 "stored material lot is invalid or references an unknown catalogue material",
             ),
+            Self::InvalidStoredStockFulfillment => formatter.write_str(
+                "stored stock fulfillment data failed domain validation",
+            ),
         }
     }
 }
@@ -1265,9 +1268,181 @@ impl SqliteTransaction {
                 .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
             );
         }
+
         MaterialLotRegister::new(lots, materials).map_err(|_error: MaterialLotRegisterError| {
             SqliteStorageError::InvalidStoredMaterialLot
         })
+    }
+
+    /// Reconstructs the complete, validated Core stock ledger in this transaction.
+    /// Catalogue resolution and lot reads stay inside the caller's scoped snapshot.
+    pub fn load_stock_fulfillment(
+        &self,
+        materials: &MaterialRegister,
+    ) -> Result<Option<cultureops_core::StockFulfillmentSnapshot>, SqliteStorageError> {
+        let revision: Option<i64> = self.connection.query_row(
+            "SELECT revision FROM stock_fulfillment_revisions
+             WHERE user_id = ?1 AND organization_id = ?2",
+            params![self.user_id, self.organization_id],
+            |row| row.get(0),
+        ).optional()?;
+        let Some(revision) = revision else {
+            return Ok(None);
+        };
+        let revision = u64::try_from(revision)
+            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?;
+
+        let stored_lots = self.load_material_lots(materials)?;
+        let core_lots = stored_lots.lots().iter().map(|lot| {
+            cultureops_core::MaterialLot::new(
+                cultureops_core::MaterialLotId::parse(lot.id().as_str())
+                    .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
+                cultureops_core::MaterialId::parse(lot.material_id().as_str())
+                    .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
+                lot.lot_code(),
+                lot.received_at(),
+                lot.expires_at(),
+                lot.quantity(),
+                lot.unit_code(),
+            ).map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)
+        }).collect::<Result<Vec<_>, _>>()?;
+        let lots = cultureops_core::MaterialLotRegister::from_catalog(core_lots, materials)
+            .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?;
+
+        let mut movements = Vec::new();
+        {
+            let mut statement = self.connection.prepare(
+                "SELECT movement_id, lot_id, kind, quantity_delta, occurred_at, reason
+                 FROM stock_movements
+                 WHERE user_id = ?1 AND organization_id = ?2
+                 ORDER BY append_order ASC",
+            )?;
+            let rows = statement.query_map(params![self.user_id, self.organization_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, f64>(3)?,
+                    row.get::<_, i64>(4)?,
+                    row.get::<_, Option<String>>(5)?,
+                ))
+            })?;
+            for row in rows {
+                let (id, lot_id, kind, delta, occurred_at, reason) = row?;
+                let kind = match kind.as_str() {
+                    "consumed" => cultureops_core::StockMovementKind::Consumed,
+                    "lost" => cultureops_core::StockMovementKind::Lost,
+                    "adjustment" => cultureops_core::StockMovementKind::Adjustment,
+                    _ => return Err(SqliteStorageError::InvalidStoredStockFulfillment),
+                };
+                movements.push(cultureops_core::StockMovement::new(
+                    cultureops_core::StockMovementId::parse(id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    cultureops_core::MaterialLotId::parse(lot_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    kind, delta, occurred_at, reason,
+                ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?);
+            }
+        }
+
+        let mut reservation_events = Vec::new();
+        {
+            let mut statement = self.connection.prepare(
+                "SELECT event_id, reservation_id, lot_id, kind, quantity, occurred_at
+                 FROM stock_reservation_events
+                 WHERE user_id = ?1 AND organization_id = ?2
+                 ORDER BY append_order ASC",
+            )?;
+            let rows = statement.query_map(params![self.user_id, self.organization_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?, row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?, row.get::<_, String>(3)?,
+                    row.get::<_, f64>(4)?, row.get::<_, i64>(5)?,
+                ))
+            })?;
+            for row in rows {
+                let (id, reservation_id, lot_id, kind, quantity, occurred_at) = row?;
+                let kind = match kind.as_str() {
+                    "reserved" => cultureops_core::StockReservationEventKind::Reserved,
+                    "released" => cultureops_core::StockReservationEventKind::Released,
+                    _ => return Err(SqliteStorageError::InvalidStoredStockFulfillment),
+                };
+                reservation_events.push(cultureops_core::StockReservationEvent::new(
+                    cultureops_core::StockReservationEventId::parse(id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    cultureops_core::StockReservationId::parse(reservation_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    cultureops_core::MaterialLotId::parse(lot_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    kind, quantity, occurred_at,
+                ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?);
+            }
+        }
+
+        let mut allocation_events = Vec::new();
+        {
+            let mut statement = self.connection.prepare(
+                "SELECT event_id, allocation_id, reservation_id, operation_id,
+                        kind, quantity, occurred_at
+                 FROM stock_allocation_events
+                 WHERE user_id = ?1 AND organization_id = ?2
+                 ORDER BY append_order ASC",
+            )?;
+            let rows = statement.query_map(params![self.user_id, self.organization_id], |row| {
+                Ok((
+                    row.get::<_, String>(0)?, row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?, row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?, row.get::<_, f64>(5)?,
+                    row.get::<_, i64>(6)?,
+                ))
+            })?;
+            for row in rows {
+                let (id, allocation_id, reservation_id, operation_id, kind, quantity, occurred_at) = row?;
+                let kind = match kind.as_str() {
+                    "allocated" => cultureops_core::StockAllocationEventKind::Allocated,
+                    "released" => cultureops_core::StockAllocationEventKind::Released,
+                    _ => return Err(SqliteStorageError::InvalidStoredStockFulfillment),
+                };
+                allocation_events.push(cultureops_core::StockAllocationEvent::new(
+                    cultureops_core::StockAllocationEventId::parse(id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    cultureops_core::StockAllocationId::parse(allocation_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    cultureops_core::StockReservationId::parse(reservation_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    cultureops_core::ProductionOperationId::parse(operation_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    kind, quantity, occurred_at,
+                ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?);
+            }
+        }
+
+        let mut consumption_links = Vec::new();
+        {
+            let mut statement = self.connection.prepare(
+                "SELECT allocation_id, movement_id
+                 FROM stock_consumption_links
+                 WHERE user_id = ?1 AND organization_id = ?2
+                 ORDER BY append_order ASC",
+            )?;
+            let rows = statement.query_map(params![self.user_id, self.organization_id], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })?;
+            for row in rows {
+                let (allocation_id, movement_id) = row?;
+                consumption_links.push(cultureops_core::StockConsumptionLink::new(
+                    cultureops_core::StockAllocationId::parse(allocation_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                    cultureops_core::StockMovementId::parse(movement_id)
+                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                ));
+            }
+        }
+
+        let ledger = cultureops_core::StockFulfillmentLedger::new(
+            movements, reservation_events, allocation_events, consumption_links, &lots,
+        ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?;
+        Ok(Some(cultureops_core::StockFulfillmentSnapshot::new(ledger, revision)))
     }
 }
 
