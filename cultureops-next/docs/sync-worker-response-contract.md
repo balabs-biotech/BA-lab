@@ -220,3 +220,34 @@ Inspection des tests versionnés `scripts/test-bal-json-authenticated-e2e.mjs` e
 ### Décision de réutilisation
 
 Le harness E2E local, le modèle d'authentification JWT, le test de non-appartenance et le principe `INSERT ... ON CONFLICT DO NOTHING` suivi d'une lecture du reçu sont des références réutilisables pour concevoir les tests du worker. Les fixtures, la table de reçus, la RPC et les types BAL-JSON ne doivent pas être réutilisés comme contrat du worker. La suite worker doit ajouter ses propres tests de concurrence à deux connexions, de portée utilisateur/organisation/opération, de rollback concurrent et de commit serveur dont la réponse est perdue.
+
+
+## Registre de décisions bloquantes — 11 décembre 2026
+
+Ce registre transforme les points ouverts en portes de validation vérifiables. Il ne tranche pas les choix métier ou de compatibilité à la place du propriétaire du produit. Tant qu'une ligne reste « ouverte », aucun décodeur HTTP, endpoint worker ou migration dédiée ne doit être présenté comme implémentation du contrat approuvé.
+
+| ID | Décision à prendre | Minimum à documenter avant approbation | Preuve exigée après implémentation | État |
+|---|---|---|---|---|
+| WIRE-01 | Version et représentation réseau | Enveloppe, capacités, reçu et erreurs ; règles champs requis/inconnus ; limites de taille ; compatibilité des versions | Tests de sérialisation/désérialisation déterministes et fixtures versionnées | Ouverte |
+| RET-01 | Rétention des reçus | Durée minimale, fenêtre maximale de rejeu client, purge, comportement d'une opération rejouée après expiration | Tests autour de la frontière de rétention ; aucune seconde mutation dans la fenêtre garantie | Ouverte |
+| OPS-01 | Catalogue initial d'opérations | Identifiants de types, versions de payload, validations métier, autorisations et effet transactionnel de chaque opération | Un test positif et des tests de refus/rollback par opération | Ouverte |
+| ERR-01 | Taxonomie des erreurs | Codes stables, statut de retry, caractère terminal, authentification expirée/révoquée, erreur inconnue et réponse malformée | Tests de mapping HTTP/Core ; aucune réponse inconnue ou ambiguë n'acquitte l'outbox | Ouverte |
+| PG-01 | Algorithme d'idempotence PostgreSQL | Contrainte unique exacte, transaction d'autorisation + mutation + reçu, comportement du concurrent perdant, rollback et retry borné | Tests avec deux connexions réelles synchronisées, rollback du gagnant, commit confirmé perdu et vérification de l'état durable | Ouverte |
+
+### Dépendances et ordre de fermeture
+
+1. **OPS-01 et WIRE-01** doivent être définies ensemble : le contrat réseau ne peut pas être stable sans savoir quelles opérations et versions il transporte.
+2. **ERR-01** doit couvrir les échecs du décodage et du transport, mais aussi les refus métier et les conflits d'idempotence ; un statut HTTP seul ne vaut jamais reçu valide.
+3. **RET-01** doit être cohérente avec la politique de retry et la durée pendant laquelle un client peut rester hors ligne. Une purge ne doit pas rendre possible une seconde mutation pour une opération encore rejouable.
+4. **PG-01** doit préserver la frontière de confiance : identité issue du JWT vérifié, organisation autorisée dans la transaction, clé composite utilisateur/organisation/opération, digest des octets canoniques exacts, mutation et reçu atomiques.
+5. L'implémentation ne démarre qu'après revue des cinq décisions ; les tests de contrat et de décodage précèdent leur implémentation. Les tests serveur utilisent la stack Supabase locale isolée et des connexions PostgreSQL indépendantes.
+
+### Critères de sortie du registre
+
+Le registre est fermé uniquement lorsque chaque décision possède :
+- une valeur ou règle normative explicite, sa version et sa justification ;
+- les cas limites et le comportement d'échec sûr ;
+- des fixtures ou scénarios de test traçables ;
+- une approbation explicite avant création d'objets serveur ou migration.
+
+Aucune valeur de rétention, aucun catalogue métier, aucun endpoint et aucun statut d'erreur n'est inventé dans cette mise à jour. Les cinq décisions restent ouvertes ; cette section est un outil de gouvernance et de préparation des tests, pas une spécification réseau finale.
