@@ -1736,147 +1736,148 @@ mod inspection_tests {
             }),
             None,
         ] {
-        use cultureops_core::{
-            SyncApplyRequest, SyncDigestCapability, SyncPayloadMetadata,
-            SyncPayloadSchemaCapability, SyncProtocolVersion,
-        };
-        use std::sync::atomic::{AtomicUsize, Ordering};
-
-        struct AcknowledgeOnceTransport {
-            calls: AtomicUsize,
-            scope: LocalStorageScope,
-            digest: SyncPayloadDigest,
-        }
-
-        impl SyncTransportPort for AcknowledgeOnceTransport {
-            type Error = &'static str;
-
-            async fn send(
-                &self,
-                envelope: &SyncTransportEnvelope,
-            ) -> Result<SyncServerResponse, Self::Error> {
-                self.calls.fetch_add(1, Ordering::SeqCst);
-                Ok(SyncServerResponse::Applied(SyncApplyReceipt::new(
-                    self.scope.clone(),
-                    envelope.operation_id().clone(),
-                    self.digest,
-                    7,
-                    120,
-                )))
+            use cultureops_core::{
+                SyncApplyRequest, SyncDigestCapability, SyncPayloadMetadata,
+                SyncPayloadSchemaCapability, SyncProtocolVersion,
+            };
+            use std::sync::atomic::{AtomicUsize, Ordering};
+    
+            struct AcknowledgeOnceTransport {
+                calls: AtomicUsize,
+                scope: LocalStorageScope,
+                digest: SyncPayloadDigest,
             }
-        }
-
-        let committed = Arc::new(Mutex::new(0));
-        let unit = FakeUnitOfWork {
-            committed: Arc::clone(&committed),
-            fail_commit: false,
-        };
-        let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
-        queue.fail_acknowledgement_commit = true;
-        *queue.durable_phase.lock().unwrap() = recovery_phase.clone();
-
-        let context = ApplicationContext::new(
-            UserId::parse("runtime-user").unwrap(),
-            OrganizationId::parse("runtime-org").unwrap(),
-            RequestId::parse("runtime-request").unwrap(),
-        );
-        let scope = LocalStorageScope::from_context(&context);
-        let payload = b"measurement:temperature=22.5";
-        let digest = SyncPayloadDigest::sha256(payload);
-        let metadata = SyncPayloadMetadata::from_canonical_bytes(
-            "measurement",
-            1,
-            "sha256",
-            "measurement-utf8-v1",
-            payload,
-        )
-        .unwrap();
-        let operation = SyncOperation::new_versioned(
-            SyncOperationId::parse("fifo-head").unwrap(),
-            scope.clone(),
-            String::from_utf8(payload.to_vec()).unwrap(),
-            metadata,
-        );
-        queue.entries = vec![SyncQueueEntry::new(operation, 0, None).unwrap()];
-
-        let transport = AcknowledgeOnceTransport {
-            calls: AtomicUsize::new(0),
-            scope: scope.clone(),
-            digest,
-        };
-        let capabilities = SyncCapabilityDocument::new(
-            1,
-            vec![1],
-            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
-            false,
-            1,
-            4096,
-            2048,
-            vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
-            vec!["per-item-results".into()],
-        )
-        .unwrap();
-        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
-        let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
-
-        let result = crate::test_block_on(run_one_sync_worker_invocation(
-            &unit,
-            &queue,
-            &transport,
-            SyncRuntimeWorkerRequest {
-                claim: SyncRuntimeTokenClaimRequest {
-                    scope: &scope,
-                    read_limit: 16,
-                    now: 100,
-                    retry_policy: &retry_policy,
-                    server_minimum_delay_seconds: None,
-                    policy: &runtime_policy,
-                    lease_duration_seconds: 90,
+    
+            impl SyncTransportPort for AcknowledgeOnceTransport {
+                type Error = &'static str;
+    
+                async fn send(
+                    &self,
+                    envelope: &SyncTransportEnvelope,
+                ) -> Result<SyncServerResponse, Self::Error> {
+                    self.calls.fetch_add(1, Ordering::SeqCst);
+                    Ok(SyncServerResponse::Applied(SyncApplyReceipt::new(
+                        self.scope.clone(),
+                        envelope.operation_id().clone(),
+                        self.digest,
+                        7,
+                        120,
+                    )))
+                }
+            }
+    
+            let committed = Arc::new(Mutex::new(0));
+            let unit = FakeUnitOfWork {
+                committed: Arc::clone(&committed),
+                fail_commit: false,
+            };
+            let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
+            queue.fail_acknowledgement_commit = true;
+            *queue.durable_phase.lock().unwrap() = recovery_phase.clone();
+    
+            let context = ApplicationContext::new(
+                UserId::parse("runtime-user").unwrap(),
+                OrganizationId::parse("runtime-org").unwrap(),
+                RequestId::parse("runtime-request").unwrap(),
+            );
+            let scope = LocalStorageScope::from_context(&context);
+            let payload = b"measurement:temperature=22.5";
+            let digest = SyncPayloadDigest::sha256(payload);
+            let metadata = SyncPayloadMetadata::from_canonical_bytes(
+                "measurement",
+                1,
+                "sha256",
+                "measurement-utf8-v1",
+                payload,
+            )
+            .unwrap();
+            let operation = SyncOperation::new_versioned(
+                SyncOperationId::parse("fifo-head").unwrap(),
+                scope.clone(),
+                String::from_utf8(payload.to_vec()).unwrap(),
+                metadata,
+            );
+            queue.entries = vec![SyncQueueEntry::new(operation, 0, None).unwrap()];
+    
+            let transport = AcknowledgeOnceTransport {
+                calls: AtomicUsize::new(0),
+                scope: scope.clone(),
+                digest,
+            };
+            let capabilities = SyncCapabilityDocument::new(
+                1,
+                vec![1],
+                vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+                false,
+                1,
+                4096,
+                2048,
+                vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+                vec!["per-item-results".into()],
+            )
+            .unwrap();
+            let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+            let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    
+            let result = crate::test_block_on(run_one_sync_worker_invocation(
+                &unit,
+                &queue,
+                &transport,
+                SyncRuntimeWorkerRequest {
+                    claim: SyncRuntimeTokenClaimRequest {
+                        scope: &scope,
+                        read_limit: 16,
+                        now: 100,
+                        retry_policy: &retry_policy,
+                        server_minimum_delay_seconds: None,
+                        policy: &runtime_policy,
+                        lease_duration_seconds: 90,
+                    },
+                    capabilities: &capabilities,
                 },
-                capabilities: &capabilities,
-            },
-            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("worker-owner").unwrap()),
-            |claimed_operation| {
-                let request =
-                    SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
-                        .unwrap();
-                let envelope = SyncTransportEnvelope::from_apply_request(
-                    request,
-                    SyncProtocolVersion::CURRENT,
-                    1,
-                    None,
-                )
-                .unwrap();
-                Ok::<_, &'static str>(SyncRuntimePreparedEnvelope {
-                    expected_digest: digest,
-                    envelope,
-                })
-            },
-            || 110,
-        ));
-
-        match &recovery_phase {
-            Some(SyncOperationPhaseKind::Acknowledged) => assert_eq!(
-                result,
-                Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement)
-            ),
-            Some(SyncOperationPhaseKind::Pending)
-            | Some(SyncOperationPhaseKind::Conflicted { .. })
-            | None => assert!(matches!(
-                result,
-                Err(SyncRuntimeWorkerError::Dispatch(_))
-            )),
-        }
-        assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
-        assert_eq!(
-            *queue.durable_phase.lock().unwrap(),
-            recovery_phase,
-        );
-        assert_eq!(
-            *committed.lock().unwrap(),
-            3,
-            "only the read snapshot, claim, and fresh recovery read should commit",
-        );
+                || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("worker-owner").unwrap()),
+                |claimed_operation| {
+                    let request =
+                        SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                            .unwrap();
+                    let envelope = SyncTransportEnvelope::from_apply_request(
+                        request,
+                        SyncProtocolVersion::CURRENT,
+                        1,
+                        None,
+                    )
+                    .unwrap();
+                    Ok::<_, &'static str>(SyncRuntimePreparedEnvelope {
+                        expected_digest: digest,
+                        envelope,
+                    })
+                },
+                || 110,
+            ));
+    
+            match &recovery_phase {
+                Some(SyncOperationPhaseKind::Acknowledged) => assert_eq!(
+                    result,
+                    Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement)
+                ),
+                Some(SyncOperationPhaseKind::Pending)
+                | Some(SyncOperationPhaseKind::Conflicted { .. })
+                | Some(SyncOperationPhaseKind::Rejected { .. })
+                | None => assert!(matches!(
+                    result,
+                    Err(SyncRuntimeWorkerError::Dispatch(_))
+                )),
+            }
+            assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
+            assert_eq!(
+                *queue.durable_phase.lock().unwrap(),
+                recovery_phase,
+            );
+            assert_eq!(
+                *committed.lock().unwrap(),
+                3,
+                "only the read snapshot, claim, and fresh recovery read should commit",
+            );
         }
     }
 
