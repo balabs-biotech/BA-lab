@@ -240,6 +240,7 @@ pub enum SqliteStorageError {
     SyncConflictAlreadyResolved,
     InvalidSyncDeliveryClaim,
     SyncDeliveryClaimNotOwned,
+    SyncRetryDeadlineOverflow,
     InvalidStoredMaterialLot,
     InvalidStoredStockFulfillment,
     InvalidStockFulfillmentAppend,
@@ -377,7 +378,7 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
-const CURRENT_SCHEMA_VERSION: i64 = 11;
+const CURRENT_SCHEMA_VERSION: i64 = 12;
 
 impl SqliteLocalStore {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, SqliteStorageError> {
@@ -796,6 +797,19 @@ impl SqliteLocalStore {
             migration.pragma_update(None, "user_version", 11)?;
         }
 
+        if schema_version < 12 {
+            migration.execute_batch(
+                "
+                ALTER TABLE sync_outbox ADD COLUMN retry_not_before INTEGER
+                    CHECK(retry_not_before IS NULL OR retry_not_before >= 0);
+                INSERT INTO local_storage_metadata (key, value)
+                VALUES ('schema_version', '12')
+                ON CONFLICT(key) DO UPDATE SET value = excluded.value;
+                ",
+            )?;
+            migration.pragma_update(None, "user_version", 12)?;
+        }
+
         let metadata_version: Option<String> = migration
             .query_row(
                 "SELECT value FROM local_storage_metadata WHERE key = 'schema_version'",
@@ -938,6 +952,7 @@ impl SqliteLocalStore {
             UPDATE sync_outbox
             SET claim_token = ?4,
                 claim_expires_at = ?5,
+                retry_not_before = NULL,
                 attempt_count = attempt_count + 1,
                 last_attempt_at = ?6
             WHERE user_id = ?1 AND organization_id = ?2
@@ -949,6 +964,7 @@ impl SqliteLocalStore {
               AND attempt_count < 4294967295
               AND (last_attempt_at IS NULL OR last_attempt_at <= ?6)
               AND (claim_token IS NULL OR claim_expires_at <= ?6)
+              AND (retry_not_before IS NULL OR retry_not_before <= ?6)
               AND NOT EXISTS (
                   SELECT 1 FROM sync_outbox AS earlier
                   WHERE earlier.user_id = sync_outbox.user_id
@@ -971,6 +987,63 @@ impl SqliteLocalStore {
             ],
         )?;
         Ok(changed == 1)
+    }
+
+    /// Persists the server's absolute retry deadline and releases this exact
+    /// live claim in one conditional update. A missing hint clears any previous
+    /// server deadline while preserving local exponential backoff.
+    pub fn schedule_retry_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        owner_token: &str,
+        response_received_at: i64,
+        retry_after_seconds: Option<u64>,
+    ) -> Result<i64, SqliteStorageError> {
+        ensure_sync_scope(transaction, scope)?;
+        if owner_token.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidSyncDeliveryClaim);
+        }
+        if response_received_at < 0 {
+            return Err(SqliteStorageError::InvalidSyncAttemptTimestamp);
+        }
+        let retry_not_before = retry_after_seconds
+            .map(|seconds| {
+                let seconds = i64::try_from(seconds)
+                    .map_err(|_| SqliteStorageError::SyncRetryDeadlineOverflow)?;
+                response_received_at
+                    .checked_add(seconds)
+                    .ok_or(SqliteStorageError::SyncRetryDeadlineOverflow)
+            })
+            .transpose()?;
+
+        let changed = transaction.connection.execute(
+            "
+            UPDATE sync_outbox
+            SET retry_not_before = ?5, claim_token = NULL, claim_expires_at = NULL
+            WHERE user_id = ?1 AND organization_id = ?2
+              AND operation_id = ?3 AND state = 'pending'
+              AND claim_token = ?4 AND claim_expires_at > ?6
+              AND last_attempt_at <= ?6
+              AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
+                  WHERE r.user_id = sync_outbox.user_id
+                    AND r.organization_id = sync_outbox.organization_id
+                    AND r.operation_id = sync_outbox.operation_id)
+            ",
+            params![
+                transaction.user_id,
+                transaction.organization_id,
+                operation_id.as_str(),
+                owner_token,
+                retry_not_before,
+                response_received_at
+            ],
+        )?;
+        if changed != 1 {
+            return Err(SqliteStorageError::SyncDeliveryClaimNotOwned);
+        }
+        Ok(retry_not_before.unwrap_or(response_received_at))
     }
 
     /// Acknowledges an operation only while the supplied worker still owns a
@@ -2122,7 +2195,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             "
             SELECT operation_id, payload, attempt_count, last_attempt_at,
                    payload_kind, payload_schema_version, digest_algorithm, canonicalization,
-                   payload_digest, canonical_payload, claim_expires_at
+                   payload_digest, canonical_payload, claim_expires_at, retry_not_before
             FROM sync_outbox
             WHERE user_id = ?1 AND organization_id = ?2 AND state = 'pending'
                AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
@@ -2148,6 +2221,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                     row.get::<_, Option<String>>(8)?,
                     row.get::<_, Option<Vec<u8>>>(9)?,
                     row.get::<_, Option<i64>>(10)?,
+                    row.get::<_, Option<i64>>(11)?,
                 ))
             },
         )?;
@@ -2166,6 +2240,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
                 digest,
                 canonical_payload,
                 lease_expires_at,
+                retry_not_before,
             ) = row?;
             let metadata = decode_payload_metadata(
                 kind,
@@ -2178,11 +2253,12 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             let operation = build_sync_operation(id, payload, scope, metadata)?;
             let attempt_count = u32::try_from(attempts)
                 .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
-            let entry = SyncQueueEntry::new_with_delivery_lease(
+            let entry = SyncQueueEntry::new_with_retry_deadline(
                 operation,
                 attempt_count,
                 last_attempt_at,
                 lease_expires_at,
+                retry_not_before,
             )
             .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
             entries.push(entry);
