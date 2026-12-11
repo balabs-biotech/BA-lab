@@ -381,6 +381,16 @@ pub struct SqliteLocalStore {
     path: PathBuf,
 }
 
+/// Exact compare-and-swap inputs for persisting a server retry deadline.
+pub struct SqliteRetryClaimSchedule<'a> {
+    pub scope: &'a LocalStorageScope,
+    pub operation_id: &'a SyncOperationId,
+    pub owner_token: &'a str,
+    pub expected_lease_expires_at: i64,
+    pub response_received_at: i64,
+    pub retry_after_seconds: Option<u64>,
+}
+
 const CURRENT_SCHEMA_VERSION: i64 = 12;
 
 impl SqliteLocalStore {
@@ -998,13 +1008,16 @@ impl SqliteLocalStore {
     pub fn schedule_retry_claimed(
         &self,
         transaction: &mut SqliteTransaction,
-        scope: &LocalStorageScope,
-        operation_id: &SyncOperationId,
-        owner_token: &str,
-        expected_lease_expires_at: i64,
-        response_received_at: i64,
-        retry_after_seconds: Option<u64>,
+        schedule: SqliteRetryClaimSchedule<'_>,
     ) -> Result<i64, SqliteStorageError> {
+        let SqliteRetryClaimSchedule {
+            scope,
+            operation_id,
+            owner_token,
+            expected_lease_expires_at,
+            response_received_at,
+            retry_after_seconds,
+        } = schedule;
         ensure_sync_scope(transaction, scope)?;
         if owner_token.trim().is_empty() {
             return Err(SqliteStorageError::InvalidSyncDeliveryClaim);
@@ -2310,12 +2323,14 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
         }
         self.schedule_retry_claimed(
             transaction,
-            scope,
-            lease.operation_id(),
-            lease.owner_token().as_str(),
-            lease.expires_at(),
-            response_received_at,
-            retry_after_seconds,
+            SqliteRetryClaimSchedule {
+                scope,
+                operation_id: lease.operation_id(),
+                owner_token: lease.owner_token().as_str(),
+                expected_lease_expires_at: lease.expires_at(),
+                response_received_at,
+                retry_after_seconds,
+            },
         )?;
         Ok(())
     }
@@ -6543,12 +6558,14 @@ mod tests {
                 store
                     .schedule_retry_claimed(
                         &mut retry,
-                        &partition,
-                        &operation_id,
-                        "retry-worker-one",
-                        190,
-                        125,
-                        Some(60)
+                        SqliteRetryClaimSchedule {
+                            scope: &partition,
+                            operation_id: &operation_id,
+                            owner_token: "retry-worker-one",
+                            expected_lease_expires_at: 190,
+                            response_received_at: 125,
+                            retry_after_seconds: Some(60),
+                        }
                     )
                     .unwrap(),
                 185
@@ -6586,24 +6603,28 @@ mod tests {
         assert!(matches!(
             reopened.schedule_retry_claimed(
                 &mut read,
-                &partition,
-                &operation_id,
-                "retry-worker-one",
-                245,
-                186,
-                Some(10)
+                SqliteRetryClaimSchedule {
+                    scope: &partition,
+                    operation_id: &operation_id,
+                    owner_token: "retry-worker-one",
+                    expected_lease_expires_at: 245,
+                    response_received_at: 186,
+                    retry_after_seconds: Some(10),
+                }
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
         assert!(matches!(
             reopened.schedule_retry_claimed(
                 &mut read,
-                &partition,
-                &operation_id,
-                "retry-worker-at-deadline",
-                246,
-                186,
-                Some(10)
+                SqliteRetryClaimSchedule {
+                    scope: &partition,
+                    operation_id: &operation_id,
+                    owner_token: "retry-worker-at-deadline",
+                    expected_lease_expires_at: 246,
+                    response_received_at: 186,
+                    retry_after_seconds: Some(10),
+                }
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         ));
@@ -6650,12 +6671,14 @@ mod tests {
             store
                 .schedule_retry_claimed(
                     &mut retry,
-                    &partition,
-                    &operation_id,
-                    "retry-rollback-worker",
-                    190,
-                    125,
-                    Some(60),
+                    SqliteRetryClaimSchedule {
+                        scope: &partition,
+                        operation_id: &operation_id,
+                        owner_token: "retry-rollback-worker",
+                        expected_lease_expires_at: 190,
+                        response_received_at: 125,
+                        retry_after_seconds: Some(60),
+                    },
                 )
                 .unwrap();
         }
