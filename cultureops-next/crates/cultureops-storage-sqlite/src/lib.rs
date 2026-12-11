@@ -3475,8 +3475,8 @@ mod tests {
             )
             .unwrap();
 
-        assert_eq!(user_version, 9);
-        assert_eq!(metadata_version, "9");
+        assert_eq!(user_version, 10);
+        assert_eq!(metadata_version, "10");
         assert_eq!(
             preserved,
             (
@@ -4394,7 +4394,7 @@ mod tests {
         let version: i64 = verification
             .pragma_query_value(None, "user_version", |row| row.get(0))
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         drop(verification);
         let _ = std::fs::remove_file(path);
     }
