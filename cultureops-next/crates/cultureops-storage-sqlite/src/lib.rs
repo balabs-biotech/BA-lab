@@ -7179,9 +7179,12 @@ mod stock_fulfillment_sqlite_port_tests {
         ));
         let _ = std::fs::remove_file(&path);
         let store = SqliteLocalStore::open(&path).unwrap();
-        let catalog = MaterialRegister::new(vec![
-            Material::new("MAT-STOCK-PORT", "Agar", MaterialCategory::CultureMedium).unwrap(),
-        ])
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-PORT",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
         .unwrap();
         let lot = MaterialLot::new(
             "LOT-STOCK-PORT",
@@ -7209,11 +7212,15 @@ mod stock_fulfillment_sqlite_port_tests {
             Some("opening balance".to_owned()),
         )
         .unwrap();
-        let changes = StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
-            .unwrap();
+        let changes =
+            StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
 
         let mut transaction = store.begin_local(&scope).unwrap();
-        assert_eq!(port.append(&mut transaction, &context, changes, 0).unwrap(), 1);
+        assert_eq!(
+            port.append(&mut transaction, &context, changes, 0).unwrap(),
+            1
+        );
         transaction.commit().unwrap();
 
         let mut read = store.begin_local(&scope).unwrap();
