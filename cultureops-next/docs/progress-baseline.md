@@ -264,3 +264,12 @@ Référence de code : commit `67aa7235b74e8f8fae595a10797b477defbf2528` sur `cul
 - Le test de récupération après commit ambigu du worker one-shot reste couvert par `tests/dispatch_sqlite.rs` et `tests/sqlite_recovery.rs`. Le contrat serveur, le transport HTTP concret et les runtimes Android/Web restent hors de cette validation.
 
 Aucun jalon architectural supplémentaire n'est coché par cette passe de correction et de validation. Les poids et dénominateurs restent inchangés : worker de synchronisation suivi en interne **87,0 %**, synchronisation hors ligne officielle **3/6 = 50,0 %**, global pondéré **48,72 %** (affichage **48,7 %**).
+
+
+## Contrat Sync v1 — proposition soumise à décision, 11 décembre 2026
+
+- Proposition ajoutée : `docs/architecture/sync-wire-contract-proposal-v1.md`, commit `7fe6246f8bbccf0d743a941466c31477caa0a967`.
+- Elle recommande REST HTTPS, GET capacités, POST unitaire, Base64 standard pour les octets canoniques, SHA-256 hex minuscule, mapping HTTP et fixtures de conformité.
+- **Statut non approuvé** : aucun DTO normatif, code transport, endpoint, changement Supabase ou déploiement n'a été créé. Les décisions listées dans la section 8 nécessitent validation explicite.
+- Le workflow CI général run `48870155588` a maintenant terminé : 13/13 jobs terminés avec succès. Le job Rust, migrations Supabase, tests authentifiés Culture Ops, tests navigateur, firmware, secrets et régressions ont réussi.
+- La proposition clarifie le prochain travail mais n'ajoute aucun jalon architectural livré. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
