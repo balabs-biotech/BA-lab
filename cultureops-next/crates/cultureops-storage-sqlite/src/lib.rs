@@ -4408,9 +4408,10 @@ mod tests {
         }
 
         for handle in handles {
+            let result = handle.join().unwrap();
             assert!(
-                handle.join().unwrap().is_ok(),
-                "every concurrent opener must observe the completed schema"
+                result.is_ok(),
+                "every concurrent opener must observe the completed schema: {result:?}"
             );
         }
 
