@@ -2375,10 +2375,9 @@ mod inspection_tests {
                     result,
                     Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement)
                 ),
-                Some(SyncOperationPhaseKind::Pending) => assert_eq!(
-                    result,
-                    Ok(SyncRuntimeWorkerOutcome::ReevaluateQueue)
-                ),
+                Some(SyncOperationPhaseKind::Pending) => {
+                    assert_eq!(result, Ok(SyncRuntimeWorkerOutcome::ReevaluateQueue))
+                }
                 Some(SyncOperationPhaseKind::Conflicted { .. })
                 | Some(SyncOperationPhaseKind::Rejected { .. })
                 | None => assert_eq!(result, Ok(SyncRuntimeWorkerOutcome::Paused)),
