@@ -1260,3 +1260,64 @@ Le contrat de plateforme à construire doit séparer deux identités et deux cyc
 - Aucun Bearer token ni secret de session n'est stocké dans l'outbox, le payload, le reçu ou le token propriétaire du lease.
 
 Cette tranche qualifie la frontière d'architecture et ne modifie ni le runtime, ni les ports, ni SQLite, ni le protocole réseau. Elle ne démontre pas encore l'existence d'un adaptateur HTTP authentifié ni d'un flux de réauthentification Android/Web.
+
+## Erreurs entre le claim durable et le transport
+
+Inspection de `claim_next_delivery_with_provider`, `claim_selected_delivery`, `run_one_sync_worker_invocation`, `send_validated_envelope_with_clock`, du port `SyncTransportPort`, et de `SqliteLocalStore::claim_delivery`.
+
+### Ordre réellement exécuté
+
+1. Le worker lit les entrées pending dans une transaction de lecture et la commit.
+2. Le scheduler sélectionne la tête FIFO éligible.
+3. Le fournisseur génère le `SyncDeliveryOwnerToken`. Cet appel a lieu **avant** la transaction de claim ; il ne fournit pas un Bearer de session.
+4. Le runtime construit le lease en mémoire, ouvre une transaction locale, appelle `claim_delivery`, puis commit cette transaction.
+5. Seulement après le retour `Claimed`, le worker appelle `EnvelopeFactory`.
+6. Le runtime vérifie ensuite scope, correspondance opération/lease, opération de l'enveloppe, digest, capacités et intégrité canonique. Il vérifie que le lease est vivant juste avant d'appeler `SyncTransportPort::send`.
+7. Après un retour réseau normal, le runtime prend l'heure de persistance et traite le résultat. Si `send` retourne une erreur, le chemin sort immédiatement : aucune persistance de résultat ni libération de lease n'est exécutée.
+
+SQLite conserve `claim_token` et `claim_expires_at` ensemble. Le claim met aussi à jour `attempt_count` et `last_attempt_at`. Le claim SQL n'est commité que par la transaction appelante ; le runtime ne commence jamais le transport avant ce commit.
+
+### Classification des erreurs et état du lease
+
+| Frontière | Transport appelé ? | Claim durable possible ? | État après l'erreur |
+|---|---:|---:|---|
+| Lecture / scheduling | Non | Non | Aucun nouveau lease |
+| Fournisseur de token propriétaire | Non | Non | Le fournisseur échoue avant la transaction de claim |
+| Construction du lease ou ouverture/exécution du claim | Non | Selon le stade | Pas d'envoi ; un échec de commit peut être ambigu |
+| Préparation par `EnvelopeFactory` | Non | Oui, déjà commité | Lease actif jusqu'à expiration |
+| Validation de l'enveloppe ou lease expiré avant envoi | Non | Oui, déjà commité | Lease conservé ; aucune requête envoyée |
+| Erreur de `SyncTransportPort::send` | Appel commencé | Oui, déjà commité | Résultat réseau incertain ; lease conservé |
+| Réponse serveur décodée | Oui | Oui, déjà commité | Le traitement dépend du type de réponse ; certaines réponses ne mutent pas la queue |
+
+Le test `one_shot_worker_prepares_only_the_exact_fifo_operation_that_was_claimed` confirme déjà que l'échec de l'usine d'enveloppe intervient après les deux commits attendus (snapshot et claim), que seule la tête FIFO est préparée et que le transport n'est pas appelé. Il ne vérifie toutefois pas la récupération durable du lease après cet échec.
+
+### Conséquences et limites
+
+- **Échec du token provider** : il n'y a pas de claim créé par cette invocation, puisque l'appel du fournisseur précède `claim_selected_delivery`. Une erreur de token ne doit donc pas être traitée comme un échec d'envoi.
+- **Échec de préparation ou de validation locale** : le lease a déjà été commité, mais aucun appel transport n'a commencé. Cela peut immobiliser la tête FIFO jusqu'à l'expiration du lease. La cause n'est pas nécessairement un payload invalide : l'usine peut échouer pour une configuration, une capacité ou une dépendance de plateforme. Il ne faut donc pas convertir toute erreur d'enveloppe en rejet métier permanent.
+- **Erreur du transport** : le trait expose un type d'erreur générique sans indiquer si l'échec s'est produit avant l'émission, après émission, pendant le timeout ou pendant la lecture de réponse. Le runtime ne peut pas prouver que le serveur n'a rien reçu. Une libération immédiate pourrait permettre une redélivrance concurrente alors que la première requête a été appliquée côté serveur.
+- **Échec de commit du claim** : le worker n'appelle pas le transport après l'erreur. Le résultat du commit peut néanmoins être ambigu ; le helper de récupération de claim existe séparément, mais `run_one_sync_worker_invocation` remonte actuellement l'erreur de claim sans effectuer lui-même cette récupération.
+- **FIFO** : tant que la ligne pending conserve un lease vivant, elle reste la tête et les opérations suivantes du même scope restent bloquées par la règle SQL de claim.
+
+### Contrat de récupération à définir avant modification
+
+1. Ne jamais libérer un lease sur une erreur de transport générique : l'état de réception côté serveur est inconnu.
+2. Conserver la même identité d'opération, le même payload/digest et la même clé d'idempotence lors d'un replay. La garantie effective exige toutefois une déduplication serveur durable ; elle n'est pas prouvée par le seul lease local.
+3. Pour les erreurs démontrées comme pré-transport (échec d'usine ou validation locale), étudier une transition de libération explicite, conditionnée par le scope, l'opération, le propriétaire exact et la validité du lease, dans une transaction atomique. Cette possibilité n'existe pas dans le port actuel. Ne pas ajouter de release tant que la frontière « aucun envoi commencé » et les cas de commit ambigu ne sont pas couverts.
+4. Pour un commit de claim ambigu, relire l'état durable dans une transaction fraîche avant de décider si le worker peut poursuivre ou si le scheduler doit attendre. Ne jamais envoyer sur la seule base d'un retour de commit incertain.
+5. Préserver la FIFO globale actuelle : une récupération de lease ne doit ni contourner la tête ni permettre à un ancien propriétaire de modifier le lease d'un worker plus récent.
+
+### Tests d'acceptation requis
+
+- Échec du token provider : aucun claim commité, aucune préparation d'enveloppe, aucun appel transport.
+- Échec de début/exécution de la transaction de claim : aucun appel transport ; état durable relu et qualifié.
+- Commit de claim ambigu : récupération fraîche distinguant claim commité et non commité, sans envoi prématuré.
+- Échec de `EnvelopeFactory` : aucun appel transport ; lease durable observé, expiration et blocage FIFO vérifiés.
+- Erreur de validation (scope, opération, digest, capacité, intégrité ou lease expiré) : aucun appel transport ; aucune mutation terminale inventée.
+- Erreur transport avant émission et erreur après émission/timeout : tant que le port ne distingue pas ces cas, les deux suivent la politique conservatrice de résultat inconnu.
+- Réponse perdue après application serveur : replay avec même operation_id et digest ; le serveur retourne le reçu initial sans seconde mutation.
+- Ancien worker après expiration : aucune libération ni mutation du lease du nouveau propriétaire.
+- Redémarrage après erreur pré-transport : l'outbox restaure l'opération et l'expiration du lease ; la reprise attend l'échéance puis reprend la même tête FIFO.
+
+Cette tranche est documentaire. Aucun code, test, port, champ SQLite, migration, endpoint ou format wire n'est modifié. Le comportement du chemin pré-transport et le caractère indéterminé de l'erreur transport sont identifiés ; aucune récupération anticipée du lease n'est implémentée.
+
