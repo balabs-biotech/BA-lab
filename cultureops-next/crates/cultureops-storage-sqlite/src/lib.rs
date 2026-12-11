@@ -7363,7 +7363,7 @@ mod stock_fulfillment_sqlite_port_tests {
             StockMovementId::parse("MOV-STOCK-INVALID-OVERDRAW").unwrap(),
             CoreMaterialLotId::parse("LOT-STOCK-INVALID").unwrap(),
             StockMovementKind::Consumed,
-            -10.0,
+            -16.0,
             120,
             Some("invalid overdraw".to_owned()),
         )
