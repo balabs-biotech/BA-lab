@@ -1281,12 +1281,15 @@ impl SqliteTransaction {
         &self,
         materials: &MaterialRegister,
     ) -> Result<Option<cultureops_core::StockFulfillmentSnapshot>, SqliteStorageError> {
-        let revision: Option<i64> = self.connection.query_row(
-            "SELECT revision FROM stock_fulfillment_revisions
+        let revision: Option<i64> = self
+            .connection
+            .query_row(
+                "SELECT revision FROM stock_fulfillment_revisions
              WHERE user_id = ?1 AND organization_id = ?2",
-            params![self.user_id, self.organization_id],
-            |row| row.get(0),
-        ).optional()?;
+                params![self.user_id, self.organization_id],
+                |row| row.get(0),
+            )
+            .optional()?;
         let Some(revision) = revision else {
             return Ok(None);
         };
@@ -1294,19 +1297,24 @@ impl SqliteTransaction {
             .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?;
 
         let stored_lots = self.load_material_lots(materials)?;
-        let core_lots = stored_lots.lots().iter().map(|lot| {
-            cultureops_core::MaterialLot::new(
-                cultureops_core::MaterialLotId::parse(lot.id().as_str())
-                    .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
-                cultureops_core::MaterialId::parse(lot.material_id().as_str())
-                    .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
-                lot.lot_code(),
-                lot.received_at(),
-                lot.expires_at(),
-                lot.quantity(),
-                lot.unit_code(),
-            ).map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)
-        }).collect::<Result<Vec<_>, _>>()?;
+        let core_lots = stored_lots
+            .lots()
+            .iter()
+            .map(|lot| {
+                cultureops_core::MaterialLot::new(
+                    cultureops_core::MaterialLotId::parse(lot.id().as_str())
+                        .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
+                    cultureops_core::MaterialId::parse(lot.material_id().as_str())
+                        .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
+                    lot.lot_code(),
+                    lot.received_at(),
+                    lot.expires_at(),
+                    lot.quantity(),
+                    lot.unit_code(),
+                )
+                .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
         let lots = cultureops_core::MaterialLotRegister::from_catalog(core_lots, materials)
             .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?;
 
@@ -1336,13 +1344,19 @@ impl SqliteTransaction {
                     "adjustment" => cultureops_core::StockMovementKind::Adjustment,
                     _ => return Err(SqliteStorageError::InvalidStoredStockFulfillment),
                 };
-                movements.push(cultureops_core::StockMovement::new(
-                    cultureops_core::StockMovementId::parse(id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    cultureops_core::MaterialLotId::parse(lot_id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    kind, delta, occurred_at, reason,
-                ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?);
+                movements.push(
+                    cultureops_core::StockMovement::new(
+                        cultureops_core::StockMovementId::parse(id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        cultureops_core::MaterialLotId::parse(lot_id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        kind,
+                        delta,
+                        occurred_at,
+                        reason,
+                    )
+                    .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                );
             }
         }
 
@@ -1356,9 +1370,12 @@ impl SqliteTransaction {
             )?;
             let rows = statement.query_map(params![self.user_id, self.organization_id], |row| {
                 Ok((
-                    row.get::<_, String>(0)?, row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?, row.get::<_, String>(3)?,
-                    row.get::<_, f64>(4)?, row.get::<_, i64>(5)?,
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, f64>(4)?,
+                    row.get::<_, i64>(5)?,
                 ))
             })?;
             for row in rows {
@@ -1368,15 +1385,20 @@ impl SqliteTransaction {
                     "released" => cultureops_core::StockReservationEventKind::Released,
                     _ => return Err(SqliteStorageError::InvalidStoredStockFulfillment),
                 };
-                reservation_events.push(cultureops_core::StockReservationEvent::new(
-                    cultureops_core::StockReservationEventId::parse(id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    cultureops_core::StockReservationId::parse(reservation_id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    cultureops_core::MaterialLotId::parse(lot_id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    kind, quantity, occurred_at,
-                ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?);
+                reservation_events.push(
+                    cultureops_core::StockReservationEvent::new(
+                        cultureops_core::StockReservationEventId::parse(id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        cultureops_core::StockReservationId::parse(reservation_id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        cultureops_core::MaterialLotId::parse(lot_id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        kind,
+                        quantity,
+                        occurred_at,
+                    )
+                    .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                );
             }
         }
 
@@ -1391,30 +1413,39 @@ impl SqliteTransaction {
             )?;
             let rows = statement.query_map(params![self.user_id, self.organization_id], |row| {
                 Ok((
-                    row.get::<_, String>(0)?, row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?, row.get::<_, String>(3)?,
-                    row.get::<_, String>(4)?, row.get::<_, f64>(5)?,
+                    row.get::<_, String>(0)?,
+                    row.get::<_, String>(1)?,
+                    row.get::<_, String>(2)?,
+                    row.get::<_, String>(3)?,
+                    row.get::<_, String>(4)?,
+                    row.get::<_, f64>(5)?,
                     row.get::<_, i64>(6)?,
                 ))
             })?;
             for row in rows {
-                let (id, allocation_id, reservation_id, operation_id, kind, quantity, occurred_at) = row?;
+                let (id, allocation_id, reservation_id, operation_id, kind, quantity, occurred_at) =
+                    row?;
                 let kind = match kind.as_str() {
                     "allocated" => cultureops_core::StockAllocationEventKind::Allocated,
                     "released" => cultureops_core::StockAllocationEventKind::Released,
                     _ => return Err(SqliteStorageError::InvalidStoredStockFulfillment),
                 };
-                allocation_events.push(cultureops_core::StockAllocationEvent::new(
-                    cultureops_core::StockAllocationEventId::parse(id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    cultureops_core::StockAllocationId::parse(allocation_id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    cultureops_core::StockReservationId::parse(reservation_id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    cultureops_core::ProductionOperationId::parse(operation_id)
-                        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
-                    kind, quantity, occurred_at,
-                ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?);
+                allocation_events.push(
+                    cultureops_core::StockAllocationEvent::new(
+                        cultureops_core::StockAllocationEventId::parse(id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        cultureops_core::StockAllocationId::parse(allocation_id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        cultureops_core::StockReservationId::parse(reservation_id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        cultureops_core::ProductionOperationId::parse(operation_id)
+                            .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                        kind,
+                        quantity,
+                        occurred_at,
+                    )
+                    .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?,
+                );
             }
         }
 
@@ -1441,9 +1472,16 @@ impl SqliteTransaction {
         }
 
         let ledger = cultureops_core::StockFulfillmentLedger::new(
-            movements, reservation_events, allocation_events, consumption_links, &lots,
-        ).map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?;
-        Ok(Some(cultureops_core::StockFulfillmentSnapshot::new(ledger, revision)))
+            movements,
+            reservation_events,
+            allocation_events,
+            consumption_links,
+            &lots,
+        )
+        .map_err(|_| SqliteStorageError::InvalidStoredStockFulfillment)?;
+        Ok(Some(cultureops_core::StockFulfillmentSnapshot::new(
+            ledger, revision,
+        )))
     }
 }
 
@@ -6837,14 +6875,22 @@ mod mycology_measurement_use_case_tests {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let catalog = MaterialRegister::new(Vec::new()).unwrap();
-        let mut transaction = store.begin_local(&scope("stock-user", "stock-org")).unwrap();
-        transaction.connection.execute(
-            "INSERT INTO stock_fulfillment_revisions (user_id, organization_id, revision)
+        let mut transaction = store
+            .begin_local(&scope("stock-user", "stock-org"))
+            .unwrap();
+        transaction
+            .connection
+            .execute(
+                "INSERT INTO stock_fulfillment_revisions (user_id, organization_id, revision)
              VALUES (?1, ?2, 0)",
-            params!["stock-user", "stock-org"],
-        ).unwrap();
+                params!["stock-user", "stock-org"],
+            )
+            .unwrap();
 
-        let snapshot = transaction.load_stock_fulfillment(&catalog).unwrap().unwrap();
+        let snapshot = transaction
+            .load_stock_fulfillment(&catalog)
+            .unwrap()
+            .unwrap();
 
         assert_eq!(snapshot.revision(), 0);
         assert!(snapshot.ledger().stock().movements().is_empty());
@@ -6856,5 +6902,4 @@ mod mycology_measurement_use_case_tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
