@@ -6599,6 +6599,7 @@ mod tests {
                     &partition,
                     &operation_id,
                     "retry-rollback-worker",
+                    190,
                     125,
                     Some(60)
                 )
