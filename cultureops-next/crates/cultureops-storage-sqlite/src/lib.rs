@@ -6876,7 +6876,11 @@ mod mycology_measurement_use_case_tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let catalog = MaterialRegister::new(Vec::new()).unwrap();
         let mut transaction = store
-            .begin_local(&scope("stock-user", "stock-org"))
+            .begin_local(&LocalStorageScope::from_context(&ApplicationContext::new(
+                UserId::parse("stock-user").unwrap(),
+                OrganizationId::parse("stock-org").unwrap(),
+                RequestId::parse("stock-request").unwrap(),
+            )))
             .unwrap();
         transaction
             .connection
