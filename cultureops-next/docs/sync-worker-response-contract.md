@@ -424,3 +424,30 @@ La qualification précédente doit être précisée : les garanties de persistan
 **Décision de conception mise à jour :** ne pas créer un nouveau port générique de stock ou de production avant d'avoir vérifié l'utilisation des ports existants. La prochaine étape technique est de définir, après approbation produit, le premier use case concret qui les orchestre, puis un adaptateur persistant et ses tests de concurrence/rollback. La réception de lot reste un trou contractuel distinct à traiter explicitement.
 
 OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Cette qualification documentaire n'ajoute ni endpoint, ni payload réseau, ni migration, ni adaptateur serveur.
+
+## Qualification OPS-01 — niveau réel des implémentations et tests des ports Laboratory
+
+Inspection ciblée des implémentations et tests dans `cultureops-core/src/application_ports.rs`, puis des exports des crates Application et Application Adapters.
+
+### Ce qui est effectivement implémenté
+
+- Un adaptateur mémoire de `MeasurementHistoryPort` est présent dans le module de tests de `application_ports.rs`. Il met en scène une transaction mémoire, des écritures staged jusqu'au commit, un contrôle de révision au commit, l'isolation par utilisateur + organisation, le rejet des doublons, l'abandon des écritures non commités et un scénario de deux transactions concurrentes où une seule gagne.
+- Cette implémentation est strictement un banc de test interne au Core. Elle ne démontre ni persistance durable, ni adaptateur SQLite, IndexedDB ou PostgreSQL.
+- Pour `ProductionOperationHistoryPort`, les tests visibles couvrent la construction/validation d'un snapshot et le rejet d'un événement lié à une autre opération. Ils n'instancient pas un port concret, ne testent pas `append_event`, le compare-and-append ou le rollback.
+- Pour `StockFulfillmentPort`, le test dédié visible vérifie seulement le rejet d'un append vide. Aucun faux adaptateur ni scénario de commit, de révision périmée, d'atomicité multi-flux ou de concurrence n'est présent dans ce module.
+- Le crate `cultureops-application-adapters` exporte les adaptateurs de résolution de références Mycology et de catalogue matériel. Son module public ne déclare pas d'adaptateur pour les deux ports Laboratory étudiés.
+- Le crate `cultureops-application` exporte un exécuteur générique de use case et des services de résolution/relations ; aucun use case stock/production spécialisé n'est exposé par son `lib.rs`.
+
+### Écart de preuve
+
+Le port Measurement fournit un précédent utile pour la forme des tests de transaction mémoire, mais il ne faut pas extrapoler ses garanties à Stock ou Production. Les interfaces de ces deux ports expriment des garanties plus fortes que les tests actuellement visibles ne prouvent.
+
+| Port | Contrat défini | Implémentation concrète trouvée | Preuve de test ciblée |
+|---|---|---|---|
+| MeasurementHistoryPort | Append avec révision | Adaptateur mémoire dans les tests Core seulement | Commit, rollback par drop, isolation, doublon, stale revision, course mémoire |
+| ProductionOperationHistoryPort | Compare-and-append d'événement | Aucune dans les crates examinés | Snapshot valide et événement étranger rejeté seulement |
+| StockFulfillmentPort | Append atomique de quatre flux et révision | Aucune dans les crates examinés | Append vide rejeté seulement |
+
+**Conséquence de séquencement :** avant tout schéma réseau ou migration, construire les tests de contrat de ports pour Production et Stock, en reprenant le niveau de preuve du précédent Measurement sans copier son stockage mémoire comme solution de production. Ensuite seulement, implémenter un adaptateur durable et ses tests sur la base cible réelle. Le test mémoire ne remplacera pas les tests PostgreSQL à deux connexions indépendantes déjà exigés par PG-01.
+
+OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Aucun comportement applicatif ou schéma persistant n'a été modifié par cette qualification.
