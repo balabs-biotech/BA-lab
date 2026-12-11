@@ -549,3 +549,53 @@ Ils prouvent des invariants des agrégats métier en mémoire : construction du 
 4. Réexécuter les mêmes scénarios contre l'adaptateur réel ; réserver les tests PostgreSQL à deux connexions indépendantes aux garanties serveur de PG-01.
 
 Aucun test ni comportement n'a été modifié dans cette tranche documentaire. OPS-01, WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes.
+
+
+## Préconditions exactes du port ProductionOperationHistory — revue du cycle de vie
+
+Inspection directe de `cultureops-laboratory/src/production.rs` et de la façade Core `cultureops-core/src/production.rs`. Cette passe remplace les formulations générales par les contrôles effectivement codés dans le registre métier.
+
+### Validation d'un historique complet
+
+Pour un snapshot donné, `ProductionOperationRegister::new` vérifie :
+
+- l'unicité de l'identifiant d'opération ;
+- l'unicité des identifiants d'événements dans l'historique fourni ;
+- l'existence de l'opération ciblée par chaque événement ;
+- l'absence d'événement antérieur à la création de l'opération ;
+- l'absence de régression temporelle dans la séquence des événements d'une même opération ;
+- la validité de chaque transition à partir de l'état précédent, l'état initial étant `Planned`.
+
+Les transitions actuellement autorisées sont exactement :
+
+| État courant | État suivant autorisé |
+|---|---|
+| Planned | Running, Cancelled |
+| Running | Suspended, Completed, Cancelled |
+| Suspended | Running, Cancelled |
+| Completed | Aucune transition définie |
+| Cancelled | Aucune transition définie |
+
+L'ordre des événements entre opérations distinctes n'est pas une contrainte de séquencement globale dans ce registre ; l'ordre et la monotonie temporelle sont contrôlés par opération.
+
+### Séquence de test attendue pour append_event
+
+Le port ne reçoit pas l'opération complète à l'append : il reçoit un événement et une révision attendue. Le scénario de conformité doit donc charger l'historique dans la transaction, ajouter l'événement au vecteur existant, reconstruire un `ProductionOperationHistorySnapshot` valide et ne publier le nouvel état qu'au commit.
+
+| Scénario | Résultat attendu |
+|---|---|
+| Révision attendue égale, transition valide | Historique étendu, révision +1 |
+| Révision attendue périmée | Conflit, aucun événement visible après commit |
+| Identifiant d'événement déjà présent | Refus, historique inchangé |
+| Événement pour une autre opération | Refus, historique inchangé |
+| Horodatage antérieur à la création ou régression temporelle | Refus, historique inchangé |
+| Transition non autorisée | Refus, historique inchangé |
+| Révision égale à `u64::MAX` | Refus sans débordement ni mutation |
+| Transaction abandonnée après append valide | Aucun événement publié |
+| Deux transactions partent de la même révision | Un seul commit accepté ; l'autre est refusé sans écriture |
+
+Le contrôle de révision et la reconstruction du snapshot doivent faire partie de la même unité transactionnelle. Valider le snapshot avant une écriture séparée, ou contrôler la révision hors transaction, laisserait une course entre validation et publication.
+
+### Limite de preuve
+
+La façade Core délègue la validation au registre Laboratory ; elle ne constitue pas un adaptateur de persistance. Les scénarios ci-dessus sont des critères de conformité pour un futur adaptateur et ne sont pas présentés comme des tests exécutés. Aucun moteur de stockage, stratégie de verrouillage, code d'erreur d'adaptateur ou comportement de correction d'historique n'est choisi ici.
