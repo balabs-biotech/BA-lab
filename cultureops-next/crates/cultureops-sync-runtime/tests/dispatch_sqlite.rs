@@ -1691,3 +1691,186 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
     drop(store);
     let _ = std::fs::remove_file(path);
 }
+
+
+#[test]
+fn sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation() {
+    struct FailingTransport;
+
+    impl SyncTransportPort for FailingTransport {
+        type Error = &'static str;
+
+        async fn send(
+            &self,
+            _envelope: &SyncTransportEnvelope,
+        ) -> Result<SyncServerResponse, Self::Error> {
+            Err("network unavailable")
+        }
+    }
+
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path: PathBuf = std::env::temp_dir().join(format!(
+        "cultureops-sync-transport-error-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let context = ApplicationContext::new(
+        UserId::parse("transport-error-user").unwrap(),
+        OrganizationId::parse("transport-error-org").unwrap(),
+        RequestId::parse("transport-error-request").unwrap(),
+    );
+    let scope = LocalStorageScope::from_context(&context);
+    let bytes = b"measurement:temperature=22.5";
+    let digest = SyncPayloadDigest::sha256(bytes);
+    let metadata = SyncPayloadMetadata::from_canonical_bytes(
+        "measurement",
+        1,
+        "sha256",
+        "measurement-utf8-v1",
+        bytes,
+    )
+    .unwrap();
+    let operation_id = SyncOperationId::parse("transport-error-operation").unwrap();
+    let operation = SyncOperation::new_versioned(
+        operation_id.clone(),
+        scope.clone(),
+        String::from_utf8(bytes.to_vec()).unwrap(),
+        metadata,
+    );
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let mut enqueue = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.enqueue(&mut enqueue, &scope, operation).unwrap(),
+        cultureops_core::SyncEnqueueOutcome::Queued
+    );
+    enqueue.commit().unwrap();
+
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    let capabilities = SyncCapabilityDocument::new(
+        1,
+        vec![1],
+        vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+        false,
+        1,
+        1024,
+        128,
+        vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+        vec!["per-item-results".into()],
+    )
+    .unwrap();
+
+    let error = block_on(run_one_sync_worker_invocation(
+        &store,
+        &store,
+        &FailingTransport,
+        SyncRuntimeWorkerRequest {
+            claim: SyncRuntimeTokenClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 100,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                lease_duration_seconds: 90,
+            },
+            capabilities: &capabilities,
+        },
+        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("transport-error-owner").unwrap()),
+        |claimed_operation| {
+            let request = SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                .map_err(|_| "could not create apply request")?;
+            let envelope = SyncTransportEnvelope::from_apply_request(
+                request,
+                SyncProtocolVersion::CURRENT,
+                1,
+                None,
+            )
+            .map_err(|_| "could not create transport envelope")?;
+            Ok::<_, &'static str>(cultureops_sync_runtime::SyncRuntimePreparedEnvelope {
+                expected_digest: digest,
+                envelope,
+            })
+        },
+        || 110,
+    ))
+    .unwrap_err();
+
+    assert!(matches!(
+        error,
+        cultureops_sync_runtime::SyncRuntimeWorkerError::Dispatch(
+            cultureops_sync_runtime::SyncRuntimeDispatchError::Transport(
+                cultureops_sync_runtime::SyncRuntimeTransportError::Transport(
+                    "network unavailable"
+                )
+            )
+        )
+    ));
+
+    let mut read = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store
+            .operation_phase(&mut read, &scope, &operation_id)
+            .unwrap(),
+        Some(cultureops_core::SyncOperationPhaseKind::Pending)
+    );
+    let pending = store.pending_entries(&mut read, &scope, 16).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].operation().id(), &operation_id);
+    assert_eq!(pending[0].attempt_count(), 1);
+    assert_eq!(pending[0].last_attempt_at(), Some(100));
+    assert_eq!(pending[0].delivery_lease_expires_at(), Some(190));
+    assert_eq!(
+        pending[0].operation().payload_metadata().unwrap().digest(),
+        &digest
+    );
+    read.commit().unwrap();
+
+    assert_eq!(
+        claim_next_delivery(
+            &store,
+            &store,
+            SyncRuntimeClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 120,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                owner_token: SyncDeliveryOwnerToken::parse("transport-error-too-early").unwrap(),
+                lease_duration_seconds: 90,
+            },
+        )
+        .unwrap(),
+        SyncRuntimeClaimOutcome::WaitUntil(190)
+    );
+
+    match claim_next_delivery(
+        &store,
+        &store,
+        SyncRuntimeClaimRequest {
+            scope: &scope,
+            read_limit: 16,
+            now: 190,
+            retry_policy: &retry_policy,
+            server_minimum_delay_seconds: None,
+            policy: &runtime_policy,
+            owner_token: SyncDeliveryOwnerToken::parse("transport-error-recovered").unwrap(),
+            lease_duration_seconds: 90,
+        },
+    )
+    .unwrap()
+    {
+        SyncRuntimeClaimOutcome::Claimed {
+            operation: claimed,
+            lease,
+        } => {
+            assert_eq!(claimed.id(), &operation_id);
+            assert_eq!(lease.owner_token().as_str(), "transport-error-recovered");
+            assert_eq!(SyncPayloadDigest::sha256(bytes), digest);
+        }
+        other => panic!("expected the original operation to be reclaimable, got {other:?}"),
+    }
+
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
