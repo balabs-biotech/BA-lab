@@ -672,3 +672,26 @@ Cette voie n'est correcte que si les lots sont conservés comme données de réf
 4. Définir le comportement en cas de lot absent, matériau absent ou référence historique devenue invalide : refus explicite et aucune écriture partielle.
 
 Aucun port, modèle de correction, migration ou table n'est ajouté dans cette tranche. Le constat est limité aux fichiers et exports examinés ; il ne prétend pas exclure toute implémentation située hors des crates inspectées.
+
+
+## Qualification SQLite — stockage local scoped disponible, mais sans modèle typé de lots
+
+Inspection de `cultureops-storage-sqlite/src/lib.rs` (schéma local v9) :
+
+- `local_records` possède une clé primaire composite `(user_id, organization_id, record_type, record_id)` et stocke un `payload` opaque.
+- `SqliteTransaction::put_record` insère sans écraser une clé existante ; `get_record` ne lit que dans la partition utilisateur + organisation portée par la transaction.
+- `begin_local` ouvre une transaction SQLite `BEGIN IMMEDIATE` liée au `LocalStorageScope`. Le `Drop` de `SqliteTransaction` exécute `ROLLBACK` tant que `commit` n'a pas réussi.
+- À l'inverse, les mesures ont déjà un stockage relationnel typé dédié : tables d'historique et d'enregistrements, révision, ordre d'ajout, contraintes de clés et port `MeasurementHistoryPort`.
+- Aucun type, table, migration, encodeur/décodeur ou port dédié aux `MaterialLot` n'a été trouvé dans ce crate lors de cette inspection ; le terme `MaterialLot` n'y apparaît pas.
+
+### Ce que ce précédent permet — et ne permet pas
+
+Le stockage générique fournit une base transactionnelle et une partition locale robuste pour prototyper des enregistrements opaques. Il ne garantit pas à lui seul : validation de `MaterialLot`, reconstruction de `MaterialLotRegister`, cohérence avec `MaterialRegister`, ordre historique des réceptions/corrections, ni révision atomique des quatre flux de stock. Un payload opaque ne doit donc pas devenir la source de vérité implicite du ledger sans encodeur versionné, décodage strict et tests de reconstruction.
+
+Le stockage relationnel des mesures est un précédent plus fort pour le modèle d'implémentation : tables scoped, révision et historique typé. Il reste toutefois un précédent de conception, pas une justification pour copier ses tables ou ses contraintes au stock.
+
+### Décision technique affinée
+
+Pour un premier adaptateur SQLite, le choix recommandé à instruire est un stockage relationnel typé des lots, scoped par `(user_id, organization_id)`, chargé dans la même transaction SQLite que les mouvements, réservations, allocations et liens. Le `MaterialRegister` et les lots doivent être reconstruits et validés avant toute écriture ; la révision du ledger doit couvrir l'ensemble cohérent des flux et des références lues. Les tables exactes, contraintes, révisions et règles de correction restent à concevoir avec des tests avant migration.
+
+Le stockage `local_records` reste utilisable pour des données réellement opaques, mais il ne constitue pas le contrat de persistance métier des lots. Aucun changement de code ou migration n'est effectué dans cette qualification.
