@@ -3758,7 +3758,9 @@ mod tests {
             || -> Result<SyncDeliveryOwnerToken, &'static str> {
                 panic!("a deferred FIFO head must not request a new owner token")
             },
-            |_| -> Result<_, &'static str> { panic!("a deferred FIFO head must not build another envelope") },
+            |_| -> Result<_, &'static str> {
+                panic!("a deferred FIFO head must not build another envelope")
+            },
             || 1_800_000_080,
         ))
         .unwrap();
