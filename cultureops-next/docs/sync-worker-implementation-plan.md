@@ -184,3 +184,18 @@ This is still not a production worker milestone. The exact-operation factory tes
 GitHub Actions a terminé avec succès les deux workflows associés au commit `c2acc95b270045f0ddf31555abe7b8e849c8c18d` : **CultureOps Rust Core** (run `48201740042`) et **CI** générale (run `48201740194`). La CI générale inclut notamment le job Rust workspace, les tests navigateur de l'écosystème, de l'explorateur et du storefront, les tests E2E authentifiés CultureOps, les migrations Supabase et le build firmware.
 
 Le test SQLite de récupération après acquittement ambigu prouve la relecture d'un acquittement durable après réouverture et l'absence de redelivery. Il reste distinct d'un scénario de bout en bout traversant le worker one-shot et simulant une confirmation de commit perdue après son dispatch. Ne pas confondre ces deux niveaux de preuve.
+
+
+## Validation de la récupération d'acquittement — 11 décembre 2026
+
+Le commit `d928e0cf113c77580fa1aaf227eeac4af4d67caa` valide désormais par CI les deux niveaux de récupération après résultat de commit ambigu :
+
+- **Runtime isolé :** `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending` couvre les phases durables `Acknowledged`, `Pending`, `Conflicted` et absente. Seul `Acknowledged` autorise le résultat `RecoveredAcknowledgement`; les autres états arrêtent l'invocation sans nouvel envoi.
+- **Intégration SQLite réelle :** `one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_is_lost` fait passer le worker one-shot par SQLite. La transaction d'acquittement est durable mais sa confirmation est perdue ; le worker relit la phase dans une nouvelle transaction, retourne `RecoveredAcknowledgement`, et le transport n'est appelé qu'une fois.
+- **CI :** les workflows `CultureOps Rust Core` (run `48700901774`) et `CI` (run `48700901775`) ont terminé avec succès sur ce commit.
+
+La récupération d'acquittement ambigu au niveau du worker one-shot est donc couverte. Cela ne valide toujours ni un transport HTTP/Supabase concret, ni son contrat serveur transactionnel, ni les ordonnanceurs Android/Web. Le worker reste une orchestration Rust à ports, pas un service de synchronisation activé en production.
+
+## Prochaine tranche
+
+Avant de brancher un transport distant, établir et faire approuver le contrat serveur réel : authentification/autorisation par tenant, clé d'idempotence, empreinte canonique, transaction atomique entre mutation métier et reçu, erreurs typées et comportement sur perte de confirmation. Les tests de conformité devront utiliser le vrai moteur transactionnel et des connexions indépendantes. Aucun endpoint ni schéma Supabase ne doit être inventé pour combler cette absence de contrat.
