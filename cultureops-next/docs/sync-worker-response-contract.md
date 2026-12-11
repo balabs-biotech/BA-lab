@@ -822,3 +822,34 @@ La première option préserve le comportement actuel le plus directement, à con
 - La pagination, la synchronisation et la reconstruction d'un snapshot ne modifient pas l'ordre relatif des événements ex æquo.
 
 Aucun champ de séquence, contrainte d'unicité temporelle ou changement du domaine n'est ajouté ici. La décision est laissée ouverte jusqu'à la conception du port et de l'adaptateur de stock.
+
+
+## Comparaison des historiques du laboratoire — ordre append et horodatages égaux
+
+Inspection croisée de `production.rs`, `status.rs`, `amendment.rs` et `execution.rs` dans `cultureops-laboratory`.
+
+### Constat vérifié
+
+- `ProductionOperationRegister` conserve le vecteur d'événements fourni. Il rejette une régression temporelle par opération, mais accepte deux événements consécutifs au même horodatage.
+- `ExperimentStatusRegister` applique la même règle : horodatages non décroissants par expérience, égalité acceptée, et transitions validées dans l'ordre du vecteur fourni.
+- Les méthodes de statut courant (`current_status` et `status`) prennent le dernier événement correspondant dans ce vecteur. L'ordre de restitution fait donc partie du résultat métier.
+- `ProtocolStepOutcomeAmendmentRegister` valide la chaîne à partir des parents déjà rencontrés dans le vecteur : une correction peut partager l'horodatage de son parent, mais le parent doit être présent avant elle. `effective_status` retient le dernier amendement correspondant dans l'ordre du vecteur.
+- `ProtocolExecutionRegister` expose les résultats enregistrés ; une vue de progression peut les ordonner par numéro d'étape, mais cela ne remplace pas l'ordre de la chaîne d'amendements.
+- Contrairement au stock, ces registres ne trient pas globalement les événements par horodatage pendant leur construction. Ils valident l'ordre reçu et le conservent.
+
+### Contrat commun à retenir pour les adaptateurs
+
+Le temps métier et l'ordre de publication sont deux informations distinctes. Pour les flux append-only examinés, une date identique ne permet pas de déduire l'ordre des transitions ou des corrections. Le stockage doit restituer l'ordre d'append exact à l'intérieur de chaque flux, y compris après redémarrage, pagination et synchronisation.
+
+Pour le stock, le tri chronologique stable doit également préserver l'ordre d'entrée parmi les événements ex æquo. Pour les cycles de production, d'expérience et d'amendement, le stockage ne doit pas réordonner les événements selon leur date ou leur identifiant avant reconstruction.
+
+### Tests de conformité à exiger
+
+1. Deux transitions valides du même objet au même horodatage sont relues dans l'ordre d'append et produisent le même état courant.
+2. Une transition terminale suivie d'une transition qui serait autrement valide est rejetée dans le même ordre qu'en mémoire, même si les dates sont égales.
+3. Un amendement et son parent peuvent partager la même date ; la relation parent-enfant et l'ordre d'append restent préservés.
+4. Une lecture paginée puis recomposée donne exactement le vecteur initial, sans tri secondaire implicite.
+5. Une reconstruction après fermeture/réouverture donne les mêmes résultats de validation et le même état courant.
+6. Les tests couvrent séparément chaque flux : ordre global entre objets distincts n'est pas nécessairement une règle métier, alors que l'ordre relatif des événements d'un même objet l'est.
+
+Aucune séquence SQL, colonne, clé ou migration n'est créée dans cette tranche. Le mécanisme physique de séquencement reste à définir dans le contrat du port durable, mais il devra préserver l'ordre observable par ces registres.
