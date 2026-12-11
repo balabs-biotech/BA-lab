@@ -695,3 +695,34 @@ Le stockage relationnel des mesures est un précédent plus fort pour le modèle
 Pour un premier adaptateur SQLite, le choix recommandé à instruire est un stockage relationnel typé des lots, scoped par `(user_id, organization_id)`, chargé dans la même transaction SQLite que les mouvements, réservations, allocations et liens. Le `MaterialRegister` et les lots doivent être reconstruits et validés avant toute écriture ; la révision du ledger doit couvrir l'ensemble cohérent des flux et des références lues. Les tables exactes, contraintes, révisions et règles de correction restent à concevoir avec des tests avant migration.
 
 Le stockage `local_records` reste utilisable pour des données réellement opaques, mais il ne constitue pas le contrat de persistance métier des lots. Aucun changement de code ou migration n'est effectué dans cette qualification.
+
+
+## Qualification de révision — portée de l'agrégat StockFulfillment
+
+Relecture croisée de `cultureops-core/src/application_ports.rs` et de l'implémentation `MeasurementHistoryPort` dans `cultureops-storage-sqlite/src/lib.rs`.
+
+### Portée que le contrat expose aujourd'hui
+
+- `StockFulfillmentPort::load` et `append` reçoivent `ApplicationContext`, mais aucun identifiant de laboratoire, dépôt, emplacement ou agrégat supplémentaire.
+- `StockFulfillmentSnapshot` porte un seul `revision: u64` pour le `StockFulfillmentLedger` complet.
+- `StockFulfillmentAppend` regroupe les quatre flux append-only : mouvements, événements de réservation, événements d'allocation et liens de consommation.
+- Le contrat exige que les quatre flux restent inchangés si la révision est périmée ou si le ledger reconstruit est invalide.
+
+**Interprétation prudente :** avec la signature actuelle, l'unité de concurrence représentable est le ledger complet du couple utilisateur + organisation. Rien dans le port n'autorise à partitionner la révision par lot ou par laboratoire. Si BA Labs doit gérer plusieurs dépôts ou laboratoires indépendants dans une même organisation, il faudra décider si ce port représente volontairement un ledger organisationnel unique ou s'il manque une clé d'agrégat métier. Ne pas introduire cette clé par supposition.
+
+### Précédent de révision SQLite
+
+`MeasurementHistoryPort::append` montre un schéma éprouvé pour une histoire ciblée : lire la révision, comparer `expected_revision`, calculer `next_revision` avec `checked_add`, insérer les faits, puis mettre à jour la révision dans la même transaction. Le stockage SQLite démarre par `BEGIN IMMEDIATE`, ce qui sérialise les écrivains locaux. Cette implémentation est un précédent de mécanisme, pas une implémentation réutilisable telle quelle : le stock doit reconstruire et valider un agrégat composé de plusieurs flux et de son catalogue de lots.
+
+### Contrat de transaction à tester pour le stock
+
+1. `load` lit la révision et tous les flux sous le même scope et dans la même transaction ; le catalogue matériau et le registre des lots doivent être lus dans cette même vue cohérente.
+2. `append` vérifie la révision de l'agrégat complet avant d'accepter les faits ; la révision absente correspond à l'état initial uniquement si cette convention est confirmée pour l'adaptateur.
+3. L'adaptateur reconstruit les flux existants + changements, valide `MaterialRegister`, `MaterialLotRegister` et `StockFulfillmentLedger`, puis écrit tous les faits et avance la révision une seule fois.
+4. Toute erreur avant commit — conflit de révision, référence absente, invariant de domaine, contrainte SQL — doit laisser les quatre flux et la révision inchangés.
+5. Deux transactions concurrentes fondées sur la même révision ne peuvent toutes deux publier : une seule avance l'agrégat ; l'autre reçoit un conflit sans écriture partielle.
+6. Un test de réouverture confirme que les quatre flux et la révision reconstruisent le même snapshot après redémarrage.
+
+### Décision encore bloquante
+
+Avant de fixer les clés SQL, confirmer l'unité métier du ledger : organisation entière ou sous-périmètre explicite (laboratoire/dépôt). Cette décision détermine la clé primaire de la révision, les index et les tests d'isolation. Aucune migration ni clé de partition additionnelle n'est créée dans cette tranche.
