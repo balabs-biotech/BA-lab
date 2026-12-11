@@ -1024,7 +1024,8 @@ impl SqliteLocalStore {
         let changed = transaction.connection.execute(
             "
             UPDATE sync_outbox
-            SET retry_not_before = ?5, claim_token = NULL, claim_expires_at = NULL
+            SET retry_not_before = ?5, last_attempt_at = ?6,
+                claim_token = NULL, claim_expires_at = NULL
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
               AND claim_token = ?4 AND claim_expires_at > ?6
@@ -6486,6 +6487,7 @@ mod tests {
         let entries = reopened.pending_entries(&mut read, &partition, 10).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].server_retry_not_before(), Some(185));
+        assert_eq!(entries[0].last_attempt_at(), Some(125));
         assert_eq!(entries[0].delivery_lease_expires_at(), None);
         assert!(!reopened.claim_delivery(
             &mut read, &partition, &operation_id, "retry-worker-too-early", 184, 60
@@ -6493,6 +6495,15 @@ mod tests {
         assert!(reopened.claim_delivery(
             &mut read, &partition, &operation_id, "retry-worker-at-deadline", 185, 60
         ).unwrap());
+        assert_eq!(
+            reopened.schedule_retry_claimed(
+                &mut read, &partition, &operation_id, "retry-worker-one", 186, Some(10)
+            ),
+            Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
+        );
+        let claimed = reopened.pending_entries(&mut read, &partition, 10).unwrap();
+        assert_eq!(claimed[0].delivery_lease_expires_at(), Some(245));
+        assert_eq!(claimed[0].server_retry_not_before(), None);
         read.commit().unwrap();
 
         drop(reopened);
