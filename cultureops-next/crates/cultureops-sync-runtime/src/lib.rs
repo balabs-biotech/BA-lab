@@ -891,6 +891,7 @@ pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
     Persistence(SyncRuntimeApplyError<StorageError>),
     ConflictPersistence(SyncRuntimeConflictError<StorageError>),
     RejectionPersistence(SyncRuntimeRejectionError<StorageError>),
+    RetryPersistence(StorageError),
 }
 
 /// Executes one claimed delivery end to end.
@@ -1026,6 +1027,15 @@ where
             reauthentication_required: response.reauthentication_required(),
         }),
         SyncServerResponse::RetryableFailure(response) => {
+            queue
+                .schedule_retry_claimed(
+                    &mut unit_of_work.begin()?,
+                    scope,
+                    lease,
+                    persistence_now,
+                    response.retry_after_seconds(),
+                )
+                .map_err(SyncRuntimeDispatchError::RetryPersistence)?;
             Ok(SyncRuntimeApplyResult::RetryableFailure {
                 code: response.code(),
                 retry_after_seconds: response.retry_after_seconds(),
