@@ -757,3 +757,35 @@ Inspection de `cultureops-laboratory/src/material_lot.rs` et `stock.rs`.
 - Une correction d'erreur de saisie initiale n'est pas confondue avec un comptage physique ultérieur.
 
 Aucune nouvelle API de correction, aucun événement de métadonnées et aucune migration ne sont ajoutés dans cette qualification. La règle proposée préserve les faits déjà représentés par le domaine sans prétendre résoudre les corrections de réception initiale.
+
+
+## Qualification de l'archivage des lots — stabilité des références historiques
+
+Inspection complémentaire de `cultureops-laboratory/src/material_lot.rs`, `stock.rs`, `core/src/application_ports.rs` et `storage-sqlite/src/lib.rs`.
+
+### Constat vérifié
+
+- `MaterialLotRegister` ne propose que la construction, l'énumération et la recherche par identifiant ; aucune opération d'archivage, de retrait ou de suppression n'est définie dans le domaine examiné.
+- Les mouvements, réservations, allocations et liens de consommation utilisent l'identifiant stable du lot. La reconstruction de `StockLedger` et de `StockFulfillmentLedger` dépend de la résolution de cet identifiant dans le registre fourni.
+- La suppression d'un lot encore référencé rendrait donc la reconstruction historique impossible ou invalide. Le modèle ne définit pas de stratégie de remplacement automatique.
+- Le crate SQLite examiné ne possède pas de table typée ni d'adaptateur `MaterialLot` ; ses enregistrements génériques opaques ne prouvent pas une politique d'archivage ou de conservation référentielle pour les lots.
+
+### Recommandation de conception
+
+1. Distinguer l'état opérationnel « utilisable pour de nouvelles opérations » de l'existence historique du lot.
+2. Préserver l'identité et les données nécessaires à la reconstruction tant qu'un mouvement, une réservation, une allocation ou un lien historique y fait référence.
+3. Si le produit exige le retrait d'un lot, privilégier un état d'archivage/réservation d'inéligibilité pour les nouvelles opérations, sans effacer le fait de réception ni les références historiques.
+4. Définir séparément le traitement des lots jamais utilisés : même dans ce cas, la suppression doit respecter la politique d'audit et les règles de synchronisation/réplication.
+5. Ne pas confondre archivage, péremption et stock nul : un lot périmé peut rester nécessaire à l'historique, et un lot à solde nul peut conserver des liens de production.
+
+### Contrats à tester lorsque la règle métier sera approuvée
+
+- Un lot archivé reste résolvable pour reconstruire les historiques existants.
+- Un lot archivé est refusé pour une nouvelle réservation ou allocation, sans invalider les engagements historiques déjà enregistrés.
+- Les mouvements et liens antérieurs restent consultables après archivage.
+- Une tentative de suppression d'un lot référencé est refusée ou convertie en archivage selon la règle métier retenue.
+- L'isolation par utilisateur et organisation s'applique aussi à la lecture des lots archivés.
+
+### Décisions encore ouvertes
+
+Le domaine actuel ne définit ni statut d'archivage, ni commande de retrait, ni politique de purge. Le périmètre de rétention, la réversibilité de l'archivage et le traitement des lots non référencés doivent être décidés avant d'ajouter un champ, un événement, un port ou une migration. Aucun comportement ni schéma n'est inventé dans cette tranche.
