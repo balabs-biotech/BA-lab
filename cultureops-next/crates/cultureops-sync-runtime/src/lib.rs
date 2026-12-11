@@ -1259,7 +1259,8 @@ where
                 stage: SyncRuntimeStorageStage::CommitRetry,
                 ..
             }
-        ) => {
+        ) =>
+        {
             let recovery = recover_ambiguous_retry(
                 unit_of_work,
                 queue,
@@ -1612,12 +1613,12 @@ where
         })
         .transpose()?;
 
-    let mut transaction = unit_of_work
-        .begin_local(scope)
-        .map_err(|source| SyncRuntimeRetryRecoveryError::Storage {
+    let mut transaction = unit_of_work.begin_local(scope).map_err(|source| {
+        SyncRuntimeRetryRecoveryError::Storage {
             stage: SyncRuntimeStorageStage::BeginRetryRecoveryRead,
             source,
-        })?;
+        }
+    })?;
     let entries = queue
         .pending_entries(&mut transaction, scope, 1)
         .map_err(|source| SyncRuntimeRetryRecoveryError::Storage {
@@ -2097,14 +2098,8 @@ mod inspection_tests {
         *committed.lock().unwrap() = 1;
         let operation = queue.entries[0].operation().clone();
         *queue.ambiguous_claim_entry.lock().unwrap() = Some(
-            SyncQueueEntry::new_with_retry_deadline(
-                operation,
-                1,
-                Some(125),
-                None,
-                Some(185),
-            )
-            .unwrap(),
+            SyncQueueEntry::new_with_retry_deadline(operation, 1, Some(125), None, Some(185))
+                .unwrap(),
         );
         let unit = FakeUnitOfWork {
             committed: Arc::clone(&committed),
