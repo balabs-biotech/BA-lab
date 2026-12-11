@@ -1869,16 +1869,10 @@ mod inspection_tests {
                 Some(SyncOperationPhaseKind::Pending)
                 | Some(SyncOperationPhaseKind::Conflicted { .. })
                 | Some(SyncOperationPhaseKind::Rejected { .. })
-                | None => assert!(matches!(
-                    result,
-                    Err(SyncRuntimeWorkerError::Dispatch(_))
-                )),
+                | None => assert!(matches!(result, Err(SyncRuntimeWorkerError::Dispatch(_)))),
             }
             assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
-            assert_eq!(
-                *queue.durable_phase.lock().unwrap(),
-                recovery_phase,
-            );
+            assert_eq!(*queue.durable_phase.lock().unwrap(), recovery_phase,);
             assert_eq!(
                 *committed.lock().unwrap(),
                 3,
