@@ -4384,6 +4384,7 @@ mod tests {
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
                 DROP TABLE IF EXISTS sync_outbox_rejections;
+                DROP TABLE IF EXISTS material_lots;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
