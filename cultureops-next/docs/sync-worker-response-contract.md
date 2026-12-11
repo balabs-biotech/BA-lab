@@ -1206,3 +1206,57 @@ Tests requis avant modification :
 - redémarrage SQLite : restauration de l'échéance et du nouvel état sans hint en mémoire.
 
 Aucun code, port, champ, migration ou comportement n'est modifié par cette tranche documentaire.
+
+
+## Réponse Unauthorized : frontière session, autorisation et lease
+
+Inspection de `SyncServerAuthorizationCode`, `SyncServerUnauthorized`, de `dispatch_claimed_delivery_with_clock`, de `run_one_sync_worker_invocation` et du fournisseur de token utilisé par le claim.
+
+### Ce que le modèle distingue
+
+Le Core expose trois codes d'autorisation :
+- `SessionExpired` ;
+- `ScopeForbidden` ;
+- `ActionForbidden`.
+
+La réponse transporte également `reauthentication_required`. Le constructeur accepte le code et ce booléen indépendamment ; aucune règle de cohérence entre eux n'est imposée par le type. Il ne faut donc pas déduire automatiquement qu'un code donné exige toujours une réauthentification, ni interpréter ce booléen comme preuve que le renouvellement a réussi.
+
+### Comportement du runtime actuel
+
+- La branche `Unauthorized` retourne `SyncRuntimeApplyResult::Unauthorized { code, reauthentication_required }`.
+- Elle ne modifie pas la phase durable de l'opération, ne persiste pas de reçu et n'appelle aucune transition du port de queue.
+- Le résultat remonte comme `SyncRuntimeWorkerOutcome::Delivered(result)`. Le worker one-shot ne rafraîchit pas de session et ne relance pas automatiquement le transport.
+- Le lease durable posé avant le réseau reste en place jusqu'à son expiration. La tête pending demeure la tête FIFO ; les opérations plus récentes du même scope restent bloquées par la règle de claim FIFO.
+- Le fournisseur passé à `claim_next_delivery_with_provider` génère un `SyncDeliveryOwnerToken`, c'est-à-dire l'identité du propriétaire du lease. Ce n'est pas le jeton Bearer de session.
+- Le port de transport reçoit l'enveloppe de synchronisation ; aucun paramètre de session/authentification n'est passé explicitement à `run_one_sync_worker_invocation`. Le chargement et l'injection du jeton de session appartiennent donc à l'adaptateur de transport/plateforme, et ne sont pas démontrés par le runtime actuel.
+
+### Reprise après renouvellement
+
+Le contrat de plateforme à construire doit séparer deux identités et deux cycles de vie :
+
+1. **Session d'authentification** : la plateforme interprète `reauthentication_required`, présente si nécessaire le parcours de connexion/renouvellement, puis vérifie qu'une session utilisable est effectivement disponible. Le booléen est un signal de décision, pas une confirmation de session.
+2. **Lease de livraison** : il identifie une tentative de worker et ne doit pas être réutilisé comme jeton d'authentification. Le renouvellement de session ne prolonge pas implicitement le lease et ne réactive pas un ancien propriétaire.
+3. **Nouvelle tentative** : après réauthentification réussie, la plateforme relance une invocation normale. La sélection FIFO et le claim durable doivent décider si la tête est réclamable. Si l'ancien lease est encore actif, le scheduler attend son expiration selon le comportement actuel ; si le lease a expiré, un nouveau worker obtient un nouveau propriétaire et un nouveau lease.
+4. **Autorisations refusées** : `ScopeForbidden` et `ActionForbidden` ne doivent pas être traités comme une session expirée par défaut. Le runtime ne les classe toutefois pas en phase terminale et ne les retire pas de la file ; l'opération reste pending sous lease jusqu'à expiration. Une politique de pause/blocage explicite, avec action utilisateur ou administrative, reste à définir pour éviter des tentatives inutiles.
+
+### Risques et décisions ouvertes
+
+- Le runtime ne distingue pas encore une pause de file due à une session à renouveler d'une opération simplement en attente de la fin de son lease.
+- Le booléen `reauthentication_required` peut être incohérent avec le code puisque le constructeur n'impose aucune relation ; le contrat de décodage/adaptateur doit décider s'il rejette, normalise ou transmet cette combinaison.
+- Aucun mécanisme ne prouve qu'un nouveau jeton a été obtenu avant la prochaine invocation ; c'est une responsabilité de l'adaptateur.
+- Il faut décider si `ScopeForbidden` / `ActionForbidden` provoquent une pause durable du scope, une notification sans retry, ou une autre transition. Ne pas les transformer en rejet permanent sans décision métier.
+- Un renouvellement réussi ne doit jamais permettre à un worker dont le lease a expiré d'acquitter, de libérer ou de modifier l'opération revendiquée par un propriétaire plus récent.
+- Une réponse `Unauthorized` n'est pas un reçu d'application et ne doit jamais être assimilée à un acquittement ; le test Core existant confirme qu'elle ne fournit aucun reçu.
+
+### Tests d'acceptation requis pour l'adaptateur futur
+
+- `SessionExpired` avec `reauthentication_required=true` : le worker retourne le signal, n'acquitte pas et ne renouvelle pas lui-même la session.
+- Réauthentification annulée/échouée : aucune nouvelle requête réseau n'est envoyée ; l'opération reste pending et le lease suit son expiration normale.
+- Réauthentification réussie avant expiration du lease : la nouvelle invocation ne peut pas reprendre le même claim vivant ; elle attend ou laisse le worker propriétaire poursuivre selon l'orchestration retenue.
+- Réauthentification réussie après expiration : nouvelle invocation, nouveau propriétaire de lease, même opération FIFO et même identité d'opération/idempotence.
+- Ancien worker répondant après expiration : ses mutations sous ancien lease échouent, même si la session de l'utilisateur a été renouvelée.
+- `ScopeForbidden` et `ActionForbidden` : aucun rafraîchissement automatique de session n'est déclenché uniquement sur la base de ces codes ; la politique de pause est testée explicitement.
+- Combinaisons code / `reauthentication_required` contradictoires : comportement du décodeur et de la plateforme déterministe et documenté.
+- Aucun Bearer token ni secret de session n'est stocké dans l'outbox, le payload, le reçu ou le token propriétaire du lease.
+
+Cette tranche qualifie la frontière d'architecture et ne modifie ni le runtime, ni les ports, ni SQLite, ni le protocole réseau. Elle ne démontre pas encore l'existence d'un adaptateur HTTP authentifié ni d'un flux de réauthentification Android/Web.
