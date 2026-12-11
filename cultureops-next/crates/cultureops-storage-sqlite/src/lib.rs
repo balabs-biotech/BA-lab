@@ -7313,6 +7313,94 @@ mod stock_fulfillment_sqlite_port_tests {
     }
 
     #[test]
+    fn stock_port_invalid_append_leaves_all_streams_and_revision_unchanged() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-invalid-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-INVALID",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-INVALID",
+            "MAT-STOCK-INVALID",
+            "BATCH-STOCK-INVALID",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let mut setup = store.begin_local(&scope).unwrap();
+        setup.put_material_lot(&lot).unwrap();
+        setup.commit().unwrap();
+
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        let opening = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-INVALID-OPEN").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-INVALID").unwrap(),
+            StockMovementKind::Adjustment,
+            5.0,
+            110,
+            None,
+        )
+        .unwrap();
+        let initial = StockFulfillmentAppend::new(
+            vec![opening],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap();
+        let mut append = store.begin_local(&scope).unwrap();
+        port.append(&mut append, &context, initial, 0).unwrap();
+        append.commit().unwrap();
+
+        let overdraw = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-INVALID-OVERDRAW").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-INVALID").unwrap(),
+            StockMovementKind::Consumed,
+            -10.0,
+            120,
+            Some("invalid overdraw".to_owned()),
+        )
+        .unwrap();
+        let invalid = StockFulfillmentAppend::new(
+            vec![overdraw],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap();
+        let mut rejected = store.begin_local(&scope).unwrap();
+        assert!(matches!(
+            port.append(&mut rejected, &context, invalid, 1),
+            Err(SqliteStorageError::InvalidStockFulfillmentAppend)
+        ));
+        rejected.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        let snapshot = port.load(&mut read, &context).unwrap().unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.ledger().stock().movements().len(), 1);
+        assert!(snapshot.ledger().reservations().events().is_empty());
+        assert!(snapshot.ledger().allocations().events().is_empty());
+        assert!(snapshot.ledger().fulfillment().links().is_empty());
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn stock_port_rejects_a_context_outside_the_transaction_scope() {
         let path = std::env::temp_dir().join(format!(
             "cultureops-stock-context-{}.sqlite",
