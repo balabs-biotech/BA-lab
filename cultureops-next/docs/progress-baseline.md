@@ -368,3 +368,12 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Commit du test : `15647b117b129692ed11a40c61beb5938ed4d2c0`.
 - GitHub Actions CI générale, run `48899883604` : 13/13 jobs terminés avec succès. Le job `cultureops-rust` a validé les tests du workspace, `cargo fmt --check` et Clippy avec avertissements interdits.
 - Cette couverture supplémentaire ne valide ni le transport serveur ni le contrat wire proposé. Aucun jalon officiel supplémentaire n'est coché : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %** (affichage **48,7 %**). La PR #438 reste ouverte, en brouillon et non fusionnée.
+
+
+### Commit ambigu du snapshot de récupération d'accusé — 12 décembre 2026
+
+- Nouveau test `acknowledgement_recovery_does_not_accept_a_phase_when_fresh_read_commit_fails` : même si la lecture fraîche retourne en mémoire une phase `Acknowledged`, le runtime ne l'accepte pas lorsque le commit de la transaction de lecture échoue. Il retourne l'erreur `CommitAcknowledgementRecoveryRead` et ne valide aucun commit.
+- Commit : `81038e59cb06cbcd7276628afef4cdefab003284`.
+- GitHub Actions **CultureOps Rust Core**, run `48901182570` : succès. CI générale de PR, run `48901182745` : **13/13 jobs réussis**, dont `explorer-2d-browser-smoke`.
+- PR #438 vérifiée ouverte, en brouillon et non fusionnée ; tête `81038e59cb06cbcd7276628afef4cdefab003284`.
+- Aucun endpoint, transport concret, changement Supabase ou contrat wire approuvé. Jalons officiels inchangés : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %** (affichage **48,7 %**).
