@@ -2342,8 +2342,9 @@ mod inspection_tests {
             },
             || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("retry-worker-owner").unwrap()),
             |claimed_operation| {
-                let request = SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
-                    .unwrap();
+                let request =
+                    SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                        .unwrap();
                 let envelope = SyncTransportEnvelope::from_apply_request(
                     request,
                     SyncProtocolVersion::CURRENT,
