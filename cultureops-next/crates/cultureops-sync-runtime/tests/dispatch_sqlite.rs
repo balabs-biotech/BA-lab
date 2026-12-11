@@ -872,21 +872,25 @@ impl ApplicationTransaction for AmbiguousCommitTransaction {
             .expect("transaction is committed only once")
             .commit()
             .map_err(AmbiguousCommitError::Storage)?;
-        let countdown_reached = self
+        let mut remaining = self
             .lose_after_commits
-            .try_update(
+            .load(std::sync::atomic::Ordering::SeqCst);
+        let countdown_reached = loop {
+            let next = if remaining == 0 {
+                usize::MAX
+            } else {
+                remaining - 1
+            };
+            match self.lose_after_commits.compare_exchange_weak(
+                remaining,
+                next,
                 std::sync::atomic::Ordering::SeqCst,
                 std::sync::atomic::Ordering::SeqCst,
-                |remaining| {
-                    Some(if remaining == 0 {
-                        usize::MAX
-                    } else {
-                        remaining - 1
-                    })
-                },
-            )
-            .expect("the one-shot commit countdown always updates")
-            == 0;
+            ) {
+                Ok(_) => break remaining == 0,
+                Err(actual) => remaining = actual,
+            }
+        };
         if self
             .lose_next_confirmation
             .swap(false, std::sync::atomic::Ordering::SeqCst)
