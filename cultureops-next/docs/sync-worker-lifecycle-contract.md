@@ -238,7 +238,13 @@ single head lease authorizes later rows.
    verifies the typed rejection after reopening the database and confirms both
    pending queue views are empty.
 9. A lost response after server commit replays the same operation ID and
-   digest and accepts only the original validated receipt.
+   digest and accepts only the original validated receipt. The runtime integration test
+   `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation`
+   additionally closes and reopens the SQLite store after a transport error,
+   verifies the original pending operation and digest remain durable, waits
+   until the persisted lease expiry, and reclaims that same operation under a
+   new owner. This proves local restart recovery after a transport error; it
+   does not prove server-side idempotency or a concrete network adapter.
 10. Crash injection at every boundary in the crash table preserves operation
     identity and does not skip the FIFO head.
 11. An ambiguous claim/outcome commit never triggers network dispatch or a
