@@ -1434,7 +1434,7 @@ mod inspection_tests {
         OfflineSyncQueuePort, OrganizationId, RequestId, SyncAcknowledgement, SyncApplyOutcome,
         SyncApplyReceipt, SyncConflict, SyncConflictResolution, SyncConflictResolutionOutcome,
         SyncDeliveryDecision, SyncDeliveryLease, SyncDeliveryOwnerToken, SyncEnqueueOutcome,
-        SyncOperation, SyncOperationId, SyncPayloadDigest, SyncQueueEntry, SyncRetryPolicy, UserId,
+        SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest, SyncQueueEntry, SyncRetryPolicy, UserId,
     };
     use std::sync::{Arc, Mutex};
 
@@ -1484,6 +1484,7 @@ mod inspection_tests {
         conflict_called: Arc<Mutex<bool>>,
         rejection_called: Arc<Mutex<bool>>,
         claim_allowed: bool,
+        durable_phase: Arc<Mutex<Option<SyncOperationPhaseKind>>>,
     }
 
     impl OfflineSyncQueuePort<FakeTransaction, String> for FakeQueue {
@@ -1514,6 +1515,15 @@ mod inspection_tests {
         ) -> Result<Vec<SyncQueueEntry<String>>, Self::Error> {
             *self.read_after_commit.lock().unwrap() = *self.committed.lock().unwrap() > 0;
             Ok(self.entries.iter().take(limit).cloned().collect())
+        }
+
+        fn operation_phase(
+            &self,
+            _tx: &mut FakeTransaction,
+            _scope: &LocalStorageScope,
+            _operation_id: &SyncOperationId,
+        ) -> Result<Option<SyncOperationPhaseKind>, Self::Error> {
+            Ok(*self.durable_phase.lock().unwrap())
         }
 
         fn record_attempt(
@@ -1620,7 +1630,90 @@ mod inspection_tests {
             conflict_called: Arc::new(Mutex::new(false)),
             rejection_called: Arc::new(Mutex::new(false)),
             claim_allowed: true,
+            durable_phase: Arc::new(Mutex::new(None)),
         }
+    }
+
+    #[test]
+    fn acknowledgement_recovery_reads_the_durable_phase_in_a_fresh_transaction() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), read_after_commit);
+        *queue.durable_phase.lock().unwrap() = Some(SyncOperationPhaseKind::Acknowledged);
+        let operation_id = SyncOperationId::parse("fifo-head").unwrap();
+
+        let result = recover_ambiguous_acknowledgement(
+            &unit,
+            &queue,
+            SyncRuntimeAcknowledgementRecoveryRequest {
+                scope: &scope(),
+                operation_id: &operation_id,
+            },
+        );
+
+        assert_eq!(result, Ok(SyncAcknowledgementRecoveryDecision::CompleteLocally));
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn acknowledgement_recovery_does_not_promote_pending_or_missing_rows_to_success() {
+        for phase in [Some(SyncOperationPhaseKind::Pending), None] {
+            let committed = Arc::new(Mutex::new(0));
+            let unit = FakeUnitOfWork {
+                committed: Arc::clone(&committed),
+                fail_commit: false,
+            };
+            let queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
+            *queue.durable_phase.lock().unwrap() = phase;
+            let operation_id = SyncOperationId::parse("fifo-head").unwrap();
+
+            let result = recover_ambiguous_acknowledgement(
+                &unit,
+                &queue,
+                SyncRuntimeAcknowledgementRecoveryRequest {
+                    scope: &scope(),
+                    operation_id: &operation_id,
+                },
+            );
+
+            let expected = if phase.is_some() {
+                SyncAcknowledgementRecoveryDecision::ReevaluateQueue
+            } else {
+                SyncAcknowledgementRecoveryDecision::Pause
+            };
+            assert_eq!(result, Ok(expected));
+            assert_eq!(*committed.lock().unwrap(), 1);
+        }
+    }
+
+    #[test]
+    fn acknowledgement_recovery_pauses_for_a_conflicted_row() {
+        let committed = Arc::new(Mutex::new(0));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
+        *queue.durable_phase.lock().unwrap() = Some(SyncOperationPhaseKind::Conflicted {
+            kind: SyncConflictKind::ConcurrentModification,
+        });
+        let operation_id = SyncOperationId::parse("fifo-head").unwrap();
+
+        let result = recover_ambiguous_acknowledgement(
+            &unit,
+            &queue,
+            SyncRuntimeAcknowledgementRecoveryRequest {
+                scope: &scope(),
+                operation_id: &operation_id,
+            },
+        );
+
+        assert_eq!(result, Ok(SyncAcknowledgementRecoveryDecision::Pause));
+        assert_eq!(*committed.lock().unwrap(), 1);
     }
 
     #[test]
