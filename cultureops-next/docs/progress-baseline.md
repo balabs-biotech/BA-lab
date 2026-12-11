@@ -283,3 +283,13 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Le scope du reçu est reconstruit avec l'identité authentifiée locale ; aucun `user_id` n'est ajouté au DTO.
 - Commit de traçabilité : `28d76e1ed53ccedd849ba6f3358f7eb984166966`.
 - Aucun code produit, endpoint ou schéma Supabase modifié. Aucun jalon de progression n'est gagné : sync offline **50,0 %**, worker interne **87,0 %**, global **48,72 %**.
+
+
+## Échec du transport et expiration du claim — 11 décembre 2026
+
+- Inspection de `run_one_sync_worker_invocation`, `dispatch_claimed_delivery_with_clock` et des erreurs `SyncRuntimeDispatchError` dans `crates/cultureops-sync-runtime/src/lib.rs`.
+- Comportement observé : une erreur de transport est remontée comme `SyncRuntimeWorkerError::Dispatch`. Le worker ne libère pas le claim et ne programme pas un retry local immédiat. Le lease durable reste donc la barrière de reprise ; le scheduler ne peut reprendre l'opération qu'après l'expiration du lease.
+- Interprétation de sûreté : un timeout ou une rupture réseau ne prouve pas que le serveur n'a pas appliqué l'opération. Ne pas convertir automatiquement cette erreur en retry immédiat ni en rejet permanent. Une nouvelle tentative doit conserver la même identité d'opération et le même digest, sous réserve du contrat idempotent serveur encore à approuver.
+- Les chemins de commit ambigu de claim, retry et acknowledgement disposent de récupérations distinctes ; le worker traite explicitement les deux derniers cas dans son orchestration. Le transport en échec reste un cas distinct, sans mutation locale terminale.
+- Point de couverture restant : ajouter un test worker one-shot avec un transport qui retourne une erreur, vérifier que l'opération n'est ni acquittée ni marquée en rejet et que le claim reste durable jusqu'à son expiration, puis vérifier la reprise après expiration. Le code observé n'est pas modifié dans cette passe ; aucun test n'a été exécuté localement.
+- Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**. La couverture de ce cas est un travail de validation à faire, pas une progression acquise.
