@@ -2186,6 +2186,36 @@ mod inspection_tests {
     }
 
     #[test]
+    fn acknowledgement_recovery_does_not_accept_a_phase_when_fresh_read_commit_fails() {
+        let committed = Arc::new(Mutex::new(0));
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: true,
+        };
+        let queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
+        *queue.durable_phase.lock().unwrap() = Some(SyncOperationPhaseKind::Acknowledged);
+        let operation_id = SyncOperationId::parse("fifo-head").unwrap();
+
+        let result = recover_ambiguous_acknowledgement(
+            &unit,
+            &queue,
+            SyncRuntimeAcknowledgementRecoveryRequest {
+                scope: &scope(),
+                operation_id: &operation_id,
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(SyncRuntimeAcknowledgementRecoveryError::Storage {
+                stage: SyncRuntimeStorageStage::CommitAcknowledgementRecoveryRead,
+                source: "commit failed",
+            }),
+        );
+        assert_eq!(*committed.lock().unwrap(), 0);
+    }
+
+    #[test]
     fn acknowledgement_recovery_does_not_promote_pending_or_missing_rows_to_success() {
         for phase in [Some(SyncOperationPhaseKind::Pending), None] {
             let committed = Arc::new(Mutex::new(0));
