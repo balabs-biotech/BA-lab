@@ -1001,6 +1001,7 @@ impl SqliteLocalStore {
         scope: &LocalStorageScope,
         operation_id: &SyncOperationId,
         owner_token: &str,
+        expected_lease_expires_at: i64,
         response_received_at: i64,
         retry_after_seconds: Option<u64>,
     ) -> Result<i64, SqliteStorageError> {
@@ -1028,8 +1029,8 @@ impl SqliteLocalStore {
                 claim_token = NULL, claim_expires_at = NULL
             WHERE user_id = ?1 AND organization_id = ?2
               AND operation_id = ?3 AND state = 'pending'
-              AND claim_token = ?4 AND claim_expires_at > ?6
-              AND last_attempt_at <= ?6
+              AND claim_token = ?4 AND claim_expires_at = ?7
+              AND claim_expires_at > ?6 AND last_attempt_at <= ?6
               AND NOT EXISTS (SELECT 1 FROM sync_outbox_rejections r
                   WHERE r.user_id = sync_outbox.user_id
                     AND r.organization_id = sync_outbox.organization_id
@@ -1041,7 +1042,8 @@ impl SqliteLocalStore {
                 operation_id.as_str(),
                 owner_token,
                 retry_not_before,
-                response_received_at
+                response_received_at,
+                expected_lease_expires_at
             ],
         )?;
         if changed != 1 {
@@ -2311,6 +2313,7 @@ impl OfflineSyncQueuePort<SqliteTransaction, String> for SqliteLocalStore {
             scope,
             lease.operation_id(),
             lease.owner_token().as_str(),
+            lease.expires_at(),
             response_received_at,
             retry_after_seconds,
         )?;
@@ -6489,6 +6492,7 @@ mod tests {
                         &partition,
                         &operation_id,
                         "retry-worker-one",
+                        190,
                         125,
                         Some(60)
                     )
@@ -6531,6 +6535,7 @@ mod tests {
                 &partition,
                 &operation_id,
                 "retry-worker-one",
+                245,
                 186,
                 Some(10)
             ),
