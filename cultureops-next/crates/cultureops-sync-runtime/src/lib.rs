@@ -39,6 +39,9 @@ pub enum SyncRuntimeStorageStage {
     BeginRejection,
     MarkRejection,
     CommitRejection,
+    BeginRetry,
+    ScheduleRetry,
+    CommitRetry,
     BeginAcknowledgementRecoveryRead,
     ReadAcknowledgementRecoveryPhase,
     CommitAcknowledgementRecoveryRead,
@@ -891,7 +894,7 @@ pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
     Persistence(SyncRuntimeApplyError<StorageError>),
     ConflictPersistence(SyncRuntimeConflictError<StorageError>),
     RejectionPersistence(SyncRuntimeRejectionError<StorageError>),
-    RetryPersistence(StorageError),
+    RetryPersistence(SyncRuntimeRetryError<StorageError>),
 }
 
 /// Executes one claimed delivery end to end.
@@ -1027,15 +1030,16 @@ where
             reauthentication_required: response.reauthentication_required(),
         }),
         SyncServerResponse::RetryableFailure(response) => {
-            queue
-                .schedule_retry_claimed(
-                    &mut unit_of_work.begin()?,
-                    scope,
-                    lease,
-                    persistence_now,
-                    response.retry_after_seconds(),
-                )
-                .map_err(SyncRuntimeDispatchError::RetryPersistence)?;
+            persist_sync_retry(
+                unit_of_work,
+                queue,
+                scope,
+                operation,
+                lease,
+                persistence_now,
+                response.retry_after_seconds(),
+            )
+            .map_err(SyncRuntimeDispatchError::RetryPersistence)?;
             Ok(SyncRuntimeApplyResult::RetryableFailure {
                 code: response.code(),
                 retry_after_seconds: response.retry_after_seconds(),
@@ -1498,6 +1502,74 @@ where
             source,
         })?;
 
+    Ok(())
+}
+
+/// Failure while persisting a server retry deadline and releasing its claim.
+#[derive(Debug, Eq, PartialEq)]
+pub enum SyncRuntimeRetryError<E> {
+    ScopeMismatch,
+    OperationMismatch,
+    LeaseExpired,
+    InvalidRetryTimestamp,
+    Storage {
+        stage: SyncRuntimeStorageStage,
+        source: E,
+    },
+}
+
+/// Persists a retry deadline relative to the response time and releases the
+/// exact live claim in one transaction.
+pub fn persist_sync_retry<U, Q, Payload>(
+    unit_of_work: &U,
+    queue: &Q,
+    scope: &LocalStorageScope,
+    operation: &SyncOperation<Payload>,
+    lease: &SyncDeliveryLease,
+    response_received_at: i64,
+    retry_after_seconds: Option<u64>,
+) -> Result<(), SyncRuntimeRetryError<U::Error>>
+where
+    U: LocalStorageUnitOfWork,
+    Q: OfflineSyncQueuePort<U::Transaction, Payload, Error = U::Error>,
+{
+    if operation.scope() != scope {
+        return Err(SyncRuntimeRetryError::ScopeMismatch);
+    }
+    if lease.operation_id() != operation.id() {
+        return Err(SyncRuntimeRetryError::OperationMismatch);
+    }
+    if !lease.is_live_at(response_received_at) {
+        return Err(SyncRuntimeRetryError::LeaseExpired);
+    }
+    if response_received_at < 0 {
+        return Err(SyncRuntimeRetryError::InvalidRetryTimestamp);
+    }
+
+    let mut transaction = unit_of_work
+        .begin_local(scope)
+        .map_err(|source| SyncRuntimeRetryError::Storage {
+            stage: SyncRuntimeStorageStage::BeginRetry,
+            source,
+        })?;
+    queue
+        .schedule_retry_claimed(
+            &mut transaction,
+            scope,
+            lease,
+            response_received_at,
+            retry_after_seconds,
+        )
+        .map_err(|source| SyncRuntimeRetryError::Storage {
+            stage: SyncRuntimeStorageStage::ScheduleRetry,
+            source,
+        })?;
+    transaction
+        .commit()
+        .map_err(|source| SyncRuntimeRetryError::Storage {
+            stage: SyncRuntimeStorageStage::CommitRetry,
+            source,
+        })?;
     Ok(())
 }
 
