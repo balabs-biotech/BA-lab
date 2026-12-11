@@ -2519,11 +2519,17 @@ mod tests {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let original =
-            MaterialLot::new("LOT-DUP", "MAT-GRAIN", "BATCH-ORIGINAL", 1, None, 3.0, "kg")
-                .unwrap();
-        let replacement =
-            MaterialLot::new("LOT-DUP", "MAT-GRAIN", "BATCH-REPLACEMENT", 2, None, 9.0, "kg")
-                .unwrap();
+            MaterialLot::new("LOT-DUP", "MAT-GRAIN", "BATCH-ORIGINAL", 1, None, 3.0, "kg").unwrap();
+        let replacement = MaterialLot::new(
+            "LOT-DUP",
+            "MAT-GRAIN",
+            "BATCH-REPLACEMENT",
+            2,
+            None,
+            9.0,
+            "kg",
+        )
+        .unwrap();
 
         let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
         writer.put_material_lot(&original).unwrap();
@@ -2556,9 +2562,8 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         {
             let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
-            let lot =
-                MaterialLot::new("LOT-ROLLBACK", "MAT-GRAIN", "BATCH-R", 1, None, 3.0, "kg")
-                    .unwrap();
+            let lot = MaterialLot::new("LOT-ROLLBACK", "MAT-GRAIN", "BATCH-R", 1, None, 3.0, "kg")
+                .unwrap();
             writer.put_material_lot(&lot).unwrap();
         }
 
@@ -2570,7 +2575,11 @@ mod tests {
         .unwrap()])
         .unwrap();
         let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
-        assert!(reader.load_material_lots(&materials).unwrap().lots().is_empty());
+        assert!(reader
+            .load_material_lots(&materials)
+            .unwrap()
+            .lots()
+            .is_empty());
         reader.commit().unwrap();
 
         drop(store);
