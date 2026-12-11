@@ -2813,11 +2813,12 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteMeasur
         .into_iter()
         .map(|entry| {
             let operation = decode_measurement_operation(entry.operation().clone())?;
-            SyncQueueEntry::new_with_delivery_lease(
+            SyncQueueEntry::new_with_retry_deadline(
                 operation,
                 entry.attempt_count(),
                 entry.last_attempt_at(),
                 entry.delivery_lease_expires_at(),
+                entry.server_retry_not_before(),
             )
             .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)
         })
@@ -2853,6 +2854,24 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteMeasur
             scope,
             lease,
             claimed_at,
+        )
+    }
+
+    fn schedule_retry_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        response_received_at: i64,
+        retry_after_seconds: Option<u64>,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::schedule_retry_claimed(
+            self.store,
+            transaction,
+            scope,
+            lease,
+            response_received_at,
+            retry_after_seconds,
         )
     }
 
