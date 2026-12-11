@@ -6546,6 +6546,60 @@ mod tests {
     }
 
     #[test]
+    fn dropping_retry_schedule_transaction_preserves_the_original_live_claim() {
+        let path = database_path();
+        let partition = scope("retry-rollback-user", "retry-rollback-org");
+        let operation_id = SyncOperationId::parse("retry-rollback-op").unwrap();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let mut enqueue = store.begin_local(&partition).unwrap();
+        store
+            .enqueue(
+                &mut enqueue,
+                &partition,
+                sync_operation("retry-rollback-op", partition.clone(), "payload"),
+            )
+            .unwrap();
+        enqueue.commit().unwrap();
+
+        let mut claim = store.begin_local(&partition).unwrap();
+        assert!(store
+            .claim_delivery(
+                &mut claim,
+                &partition,
+                &operation_id,
+                "retry-rollback-worker",
+                100,
+                90
+            )
+            .unwrap());
+        claim.commit().unwrap();
+
+        {
+            let mut retry = store.begin_local(&partition).unwrap();
+            store
+                .schedule_retry_claimed(
+                    &mut retry,
+                    &partition,
+                    &operation_id,
+                    "retry-rollback-worker",
+                    125,
+                    Some(60)
+                )
+                .unwrap();
+        }
+
+        let mut read = store.begin_local(&partition).unwrap();
+        let entries = store.pending_entries(&mut read, &partition, 1).unwrap();
+        assert_eq!(entries[0].server_retry_not_before(), None);
+        assert_eq!(entries[0].last_attempt_at(), Some(100));
+        assert_eq!(entries[0].delivery_lease_expires_at(), Some(190));
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn pending_entries_restore_the_persisted_delivery_lease_expiration() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
