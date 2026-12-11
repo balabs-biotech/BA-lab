@@ -130,12 +130,14 @@ pub struct SyncQueueEntry<Payload> {
     attempt_count: u32,
     last_attempt_at: Option<i64>,
     delivery_lease_expires_at: Option<i64>,
+    server_retry_not_before: Option<i64>,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SyncQueueEntryError {
     InvalidAttemptMetadata,
     InvalidDeliveryLeaseMetadata,
+    InvalidRetryDeadlineMetadata,
     InvalidCurrentTimestamp,
     RetryDeadlineOverflow,
     ScopeMismatch,
@@ -158,6 +160,23 @@ impl<Payload> SyncQueueEntry<Payload> {
         last_attempt_at: Option<i64>,
         delivery_lease_expires_at: Option<i64>,
     ) -> Result<Self, SyncQueueEntryError> {
+        Self::new_with_retry_deadline(
+            operation,
+            attempt_count,
+            last_attempt_at,
+            delivery_lease_expires_at,
+            None,
+        )
+    }
+
+    /// Constructs a recovery snapshot including a durable absolute server retry deadline.
+    pub fn new_with_retry_deadline(
+        operation: SyncOperation<Payload>,
+        attempt_count: u32,
+        last_attempt_at: Option<i64>,
+        delivery_lease_expires_at: Option<i64>,
+        server_retry_not_before: Option<i64>,
+    ) -> Result<Self, SyncQueueEntryError> {
         let metadata_is_consistent = match (attempt_count, last_attempt_at) {
             (0, None) => true,
             (0, Some(_)) | (_, None) => false,
@@ -169,11 +188,17 @@ impl<Payload> SyncQueueEntry<Payload> {
         if matches!(delivery_lease_expires_at, Some(expires_at) if expires_at < 0) {
             return Err(SyncQueueEntryError::InvalidDeliveryLeaseMetadata);
         }
+        if matches!(server_retry_not_before, Some(deadline) if deadline < 0)
+            || (server_retry_not_before.is_some() && last_attempt_at.is_none())
+        {
+            return Err(SyncQueueEntryError::InvalidRetryDeadlineMetadata);
+        }
         Ok(Self {
             operation,
             attempt_count,
             last_attempt_at,
             delivery_lease_expires_at,
+            server_retry_not_before,
         })
     }
 
@@ -192,6 +217,11 @@ impl<Payload> SyncQueueEntry<Payload> {
     /// Returns the durable lease expiry, without exposing its owner token.
     pub fn delivery_lease_expires_at(&self) -> Option<i64> {
         self.delivery_lease_expires_at
+    }
+
+    /// Returns the persisted absolute server retry deadline, if one was supplied.
+    pub fn server_retry_not_before(&self) -> Option<i64> {
+        self.server_retry_not_before
     }
 
     /// Computes the earliest retry deadline from durable attempt metadata.
@@ -227,10 +257,13 @@ impl<Payload> SyncQueueEntry<Payload> {
             .ok_or(SyncQueueEntryError::InvalidAttemptMetadata)?;
         let delay = local_delay.max(server_minimum_delay_seconds.unwrap_or(0));
         let delay = i64::try_from(delay).map_err(|_| SyncQueueEntryError::RetryDeadlineOverflow)?;
-        let deadline = last_attempt_at
+        let local_deadline = last_attempt_at
             .checked_add(delay)
             .ok_or(SyncQueueEntryError::RetryDeadlineOverflow)?;
-        Ok(Some(deadline))
+        Ok(Some(
+            self.server_retry_not_before
+                .map_or(local_deadline, |server_deadline| local_deadline.max(server_deadline)),
+        ))
     }
 
     /// Reports whether a pending entry may be attempted at the supplied Unix
