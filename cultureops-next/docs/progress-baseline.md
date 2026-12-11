@@ -273,3 +273,13 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - **Statut non approuvé** : aucun DTO normatif, code transport, endpoint, changement Supabase ou déploiement n'a été créé. Les décisions listées dans la section 8 nécessitent validation explicite.
 - Le workflow CI général run `48870155588` a maintenant terminé : 13/13 jobs terminés avec succès. Le job Rust, migrations Supabase, tests authentifiés Culture Ops, tests navigateur, firmware, secrets et régressions ont réussi.
 - La proposition clarifie le prochain travail mais n'ajoute aucun jalon architectural livré. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+## Traçabilité du contrat Sync v1 — 11 décembre 2026
+
+- La proposition wire v1 a été complétée par une matrice de correspondance avec les types Rust réellement présents : `SyncCapabilityDocument`, les limites batch/octet, les codes de conflits, autorisation, erreurs transitoires et rejets.
+- Les limites d'octets ne sont pas inventées : leurs valeurs restent à décider. La proposition fixe seulement la règle de cohérence et le mode v1 sans batch.
+- Les codes wire sont explicitement reliés aux variantes Core ; toute extension `outcome_unknown` reste une décision séparée, non présentée comme une variante existante.
+- Le scope du reçu est reconstruit avec l'identité authentifiée locale ; aucun `user_id` n'est ajouté au DTO.
+- Commit de traçabilité : `28d76e1ed53ccedd849ba6f3358f7eb984166966`.
+- Aucun code produit, endpoint ou schéma Supabase modifié. Aucun jalon de progression n'est gagné : sync offline **50,0 %**, worker interne **87,0 %**, global **48,72 %**.
