@@ -2515,6 +2515,91 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_material_lot_id_is_rejected_without_overwriting_the_original() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let original =
+            MaterialLot::new("LOT-DUP", "MAT-GRAIN", "BATCH-ORIGINAL", 1, None, 3.0, "kg")
+                .unwrap();
+        let replacement =
+            MaterialLot::new("LOT-DUP", "MAT-GRAIN", "BATCH-REPLACEMENT", 2, None, 9.0, "kg")
+                .unwrap();
+
+        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        writer.put_material_lot(&original).unwrap();
+        assert!(writer.put_material_lot(&replacement).is_err());
+        writer.commit().unwrap();
+
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-GRAIN",
+            "Grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
+        .unwrap();
+        let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        let lots = reader.load_material_lots(&materials).unwrap();
+        let restored = lots
+            .lot(&cultureops_laboratory::MaterialLotId::parse("LOT-DUP").unwrap())
+            .unwrap();
+        assert_eq!(restored.lot_code(), "BATCH-ORIGINAL");
+        assert_eq!(restored.quantity(), 3.0);
+        reader.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn dropping_uncommitted_material_lot_write_rolls_back() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        {
+            let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+            let lot =
+                MaterialLot::new("LOT-ROLLBACK", "MAT-GRAIN", "BATCH-R", 1, None, 3.0, "kg")
+                    .unwrap();
+            writer.put_material_lot(&lot).unwrap();
+        }
+
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-GRAIN",
+            "Grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
+        .unwrap();
+        let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        assert!(reader.load_material_lots(&materials).unwrap().lots().is_empty());
+        reader.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn material_lot_load_rejects_unknown_catalogue_references() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let lot =
+            MaterialLot::new("LOT-UNKNOWN", "MAT-MISSING", "BATCH-U", 1, None, 3.0, "kg").unwrap();
+        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        writer.put_material_lot(&lot).unwrap();
+        writer.commit().unwrap();
+
+        let empty_materials = MaterialRegister::new(vec![]).unwrap();
+        let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        assert!(matches!(
+            reader.load_material_lots(&empty_materials),
+            Err(SqliteStorageError::InvalidStoredMaterialLot)
+        ));
+        reader.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn committed_records_survive_reopening_the_local_store() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
@@ -4325,7 +4410,6 @@ mod tests {
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
-                DROP TABLE IF EXISTS material_lots;
                 UPDATE local_storage_metadata SET value = '6'
                     WHERE key = 'schema_version';
                 CREATE TRIGGER reject_schema_version_seven
