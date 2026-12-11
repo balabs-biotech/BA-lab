@@ -91,3 +91,53 @@ Preuves CI sur le commit `d928e0cf113c77580fa1aaf227eeac4af4d67caa` :
 - Workflows `CultureOps Rust Core` et `CI` : succès.
 
 La sous-étape de récupération du worker est couverte au niveau de l'orchestration Rust. Le transport concret, le décodage strict d'une réponse HTTP, le contrat serveur idempotent transactionnel et les ordonnanceurs de plateforme restent hors périmètre de cette validation. Aucun endpoint ou format réseau ne peut être considéré comme adopté à ce stade.
+
+
+## Cartographie vérifiée du contrat Core vers le futur adaptateur
+
+Inspection directe de `cultureops-core/src/sync.rs`, `sync_capabilities.rs` et de `cultureops-sync-runtime/src/lib.rs` sur la branche de travail.
+
+### Contrat déjà typé côté Rust
+
+| Élément | Modèle Rust existant | Contrôle runtime |
+|---|---|---|
+| Identité de l'opération | `SyncOperationId` | corrélation avec l'opération claimée |
+| Périmètre | `LocalStorageScope` (utilisateur + organisation) | vérification du scope de l'opération et de l'organisation de l'enveloppe |
+| Corps envoyé | `SyncTransportEnvelope` | octets canoniques épinglés, digest, protocole, schéma, taille et capacités |
+| Capacités | `SyncCapabilityDocument` | document validé ; explicitement non assimilé à une autorisation |
+| Succès | `SyncServerResponse::Applied` / `AlreadyApplied` avec `SyncApplyReceipt` | scope, operation_id, digest, révision serveur non nulle, date non négative |
+| Conflit | `SyncServerConflict` | identifiant de l'opération vérifié avant persistance |
+| Autres résultats | `Unauthorized`, `RetryableFailure`, `Rejected` | transitions typées, sans acquittement implicite |
+
+Le port concret est actuellement `SyncTransportPort::send(&SyncTransportEnvelope) -> Result<SyncServerResponse, Error>`. Le worker one-shot orchestre déjà sélection FIFO, claim durable, préparation de l'enveloppe, appel du port et persistance du résultat. Son crate ne dépend que de `cultureops-core` ; SQLite n'est qu'une dépendance de développement/tests.
+
+### Travail restant précisément localisé
+
+Le contrat de domaine Core est typé, mais les éléments suivants ne sont pas encore fournis par un adaptateur réseau vérifié :
+
+1. **Sérialisation wire versionnée** de l'enveloppe et du document de capacités, sans dépendre de la représentation mémoire Rust.
+2. **Décodage HTTP strict** : statut HTTP + corps borné, JSON invalide, champs manquants/inconnus, types inattendus, codes d'erreur inconnus et incohérence entre statut et résultat.
+3. **Authentification de session** : obtention du jeton depuis le contexte de session vérifié, transmission du Bearer token et comportement explicite sur expiration/révocation.
+4. **Chargement des capacités** : endpoint et cache à durée définie à convenir ; les capacités ne doivent jamais être utilisées comme preuve d'autorisation.
+5. **Adaptateur serveur** : opération métier réelle, contrainte unique `(user_id, organization_id, operation_id)`, comparaison du digest, reçu immuable et mutation métier atomique dans la même transaction.
+6. **Tests de conformité réels** : connexions concurrentes, rejeu identique, digest différent, rollback, commit appliqué mais confirmation perdue, isolation entre utilisateurs et organisations.
+
+### Règles de traduction à conserver
+
+- `Applied` et `AlreadyApplied` doivent porter le reçu complet ; aucun statut HTTP seul ne vaut succès.
+- Un conflit doit être lié à l'identifiant exact de l'opération soumise.
+- Un refus d'authentification ne doit jamais être transformé en erreur transitoire générique.
+- Un code distant inconnu ou une réponse tronquée/malformée doit rester non acquittant.
+- Le digest transmis doit correspondre aux octets canoniques épinglés ; l'adaptateur ne doit pas reconstruire le payload métier ni le re-sérialiser pour le « réparer ».
+- Les clés d'idempotence et reçus du flux BAL-JSON ne sont pas interchangeables avec ceux du worker.
+
+### Ordre de réalisation retenu
+
+1. Formaliser le wire contract versionné à partir des types Core existants et des décisions métier approuvées.
+2. Écrire les tests de décodage strict avant le code de décodage.
+3. Construire le transport HTTP sans ajouter de dépendance réseau au Core/runtime.
+4. Implémenter l'adaptateur serveur avec transaction PostgreSQL réelle et contrainte unique.
+5. Exécuter les tests de conformité avec base réelle et connexions indépendantes.
+6. Seulement ensuite raccorder les ordonnanceurs Android et Web.
+
+Aucun endpoint, chemin HTTP, JSON wire ou migration supplémentaire n'est présumé par cette cartographie.
