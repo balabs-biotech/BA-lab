@@ -6601,7 +6601,7 @@ mod tests {
                     "retry-rollback-worker",
                     190,
                     125,
-                    Some(60)
+                    Some(60),
                 )
                 .unwrap();
         }
