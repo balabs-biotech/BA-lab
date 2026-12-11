@@ -1725,6 +1725,17 @@ mod inspection_tests {
             }
             Ok(self.claim_allowed)
         }
+        fn schedule_retry_claimed(
+            &self,
+            _tx: &mut FakeTransaction,
+            _scope: &LocalStorageScope,
+            _lease: &SyncDeliveryLease,
+            _response_received_at: i64,
+            _retry_after_seconds: Option<u64>,
+        ) -> Result<(), Self::Error> {
+            Ok(())
+        }
+
         fn acknowledge_claimed(
             &self,
             _tx: &mut FakeTransaction,
