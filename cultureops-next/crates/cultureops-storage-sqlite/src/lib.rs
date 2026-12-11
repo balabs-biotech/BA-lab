@@ -3093,6 +3093,25 @@ mod tests {
                     key TEXT PRIMARY KEY NOT NULL,
                     value TEXT NOT NULL
                 ) WITHOUT ROWID;
+                CREATE TABLE sync_outbox (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    operation_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    conflict_kind TEXT,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    last_attempt_at INTEGER,
+                    payload_kind TEXT,
+                    payload_schema_version INTEGER,
+                    digest_algorithm TEXT,
+                    canonicalization TEXT,
+                    payload_digest TEXT,
+                    canonical_payload BLOB,
+                    claim_token TEXT,
+                    claim_expires_at INTEGER
+                );
                 INSERT INTO local_storage_metadata (key, value)
                 VALUES ('schema_version', '9');
                 PRAGMA user_version = 9;",
@@ -3119,7 +3138,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v10_to_v11_migration_creates_revisioned_stock_fulfillment_tables() {
+    fn sqlite_v10_to_v12_migration_creates_revisioned_stock_fulfillment_tables() {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
@@ -3141,6 +3160,25 @@ mod tests {
                         unit_code TEXT NOT NULL,
                         PRIMARY KEY (user_id, organization_id, lot_id)
                     ) WITHOUT ROWID;
+                    CREATE TABLE sync_outbox (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id TEXT NOT NULL,
+                    organization_id TEXT NOT NULL,
+                    operation_id TEXT NOT NULL,
+                    payload TEXT NOT NULL,
+                    state TEXT NOT NULL,
+                    conflict_kind TEXT,
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    last_attempt_at INTEGER,
+                    payload_kind TEXT,
+                    payload_schema_version INTEGER,
+                    digest_algorithm TEXT,
+                    canonicalization TEXT,
+                    payload_digest TEXT,
+                    canonical_payload BLOB,
+                    claim_token TEXT,
+                    claim_expires_at INTEGER
+                );
                     INSERT INTO local_storage_metadata (key, value)
                     VALUES ('schema_version', '10');
                     PRAGMA user_version = 10;",
@@ -3450,7 +3488,7 @@ mod tests {
     }
 
     #[test]
-    fn opening_a_new_database_applies_current_schema_version_eleven() {
+    fn opening_a_new_database_applies_current_schema_version_twelve() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
@@ -3479,7 +3517,7 @@ mod tests {
             result,
             Err(super::SqliteStorageError::UnsupportedSchemaVersion {
                 found: 999,
-                supported: 11
+                supported: 12
             })
         ));
 
@@ -5165,6 +5203,7 @@ mod tests {
                 DROP TABLE IF EXISTS material_lots;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
+                ALTER TABLE sync_outbox DROP COLUMN retry_not_before;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
                 UPDATE local_storage_metadata SET value = '6'
                     WHERE key = 'schema_version';
@@ -5916,7 +5955,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v7_to_v11_migration_adds_claim_columns_and_preserves_outbox_rows() {
+    fn sqlite_v7_to_v12_migration_adds_claim_columns_and_preserves_outbox_rows() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("v7-lease-user", "v7-lease-org");
@@ -5947,6 +5986,7 @@ mod tests {
             DROP TABLE IF EXISTS material_lots;
             ALTER TABLE sync_outbox DROP COLUMN claim_token;
             ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
+            ALTER TABLE sync_outbox DROP COLUMN retry_not_before;
             UPDATE local_storage_metadata SET value = '7'
                 WHERE key = 'schema_version';
             PRAGMA user_version = 7;
