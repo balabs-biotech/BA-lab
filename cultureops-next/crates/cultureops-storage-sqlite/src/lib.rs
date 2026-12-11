@@ -7230,9 +7230,10 @@ mod stock_fulfillment_sqlite_port_tests {
             "MOV-STOCK-PORT"
         );
         read.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
 
-
-    
     #[test]
     fn stock_port_rejects_a_stale_revision_without_advancing_the_ledger() {
         let path = std::env::temp_dir().join(format!(
@@ -7340,9 +7341,6 @@ mod stock_fulfillment_sqlite_port_tests {
             Err(SqliteStorageError::ContextScopeMismatch)
         ));
         transaction.commit().unwrap();
-        drop(store);
-        let _ = std::fs::remove_file(path);
-    }
         drop(store);
         let _ = std::fs::remove_file(path);
     }
