@@ -3025,8 +3025,8 @@ fn ensure_sync_scope(
 #[cfg(test)]
 mod tests {
     use super::{
-        SqliteLocalStore, SqliteMeasurementSyncQueue, SqliteRetryClaimSchedule,
-        SqliteStorageError, SqliteTransaction, StoredSyncOutboxRow,
+        SqliteLocalStore, SqliteMeasurementSyncQueue, SqliteRetryClaimSchedule, SqliteStorageError,
+        SqliteTransaction, StoredSyncOutboxRow,
     };
     use cultureops_core::{
         decide_next_sync_delivery, ApplicationContext, ApplicationTransaction, CultureId,
