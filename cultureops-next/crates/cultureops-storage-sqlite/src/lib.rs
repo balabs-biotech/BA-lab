@@ -7231,6 +7231,118 @@ mod stock_fulfillment_sqlite_port_tests {
         );
         read.commit().unwrap();
 
+
+    
+    #[test]
+    fn stock_port_rejects_a_stale_revision_without_advancing_the_ledger() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-stale-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-STALE",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-STALE",
+            "MAT-STOCK-STALE",
+            "BATCH-STOCK-STALE",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let mut setup = store.begin_local(&scope).unwrap();
+        setup.put_material_lot(&lot).unwrap();
+        setup.commit().unwrap();
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        let movement = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-STALE").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-STALE").unwrap(),
+            StockMovementKind::Adjustment,
+            5.0,
+            110,
+            None,
+        )
+        .unwrap();
+        let changes =
+            StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
+        let mut append = store.begin_local(&scope).unwrap();
+        port.append(&mut append, &context, changes, 0).unwrap();
+        append.commit().unwrap();
+
+        let mut stale = store.begin_local(&scope).unwrap();
+        let duplicate = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-STALE-2").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-STALE").unwrap(),
+            StockMovementKind::Adjustment,
+            2.0,
+            120,
+            None,
+        )
+        .unwrap();
+        let stale_changes =
+            StockFulfillmentAppend::new(vec![duplicate], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
+        assert!(matches!(
+            port.append(&mut stale, &context, stale_changes, 0),
+            Err(SqliteStorageError::RevisionConflict {
+                expected: 0,
+                actual: 1
+            })
+        ));
+        stale.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        let snapshot = port.load(&mut read, &context).unwrap().unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.ledger().stock().movements().len(), 1);
+        read.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn stock_port_rejects_a_context_outside_the_transaction_scope() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-context-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-CONTEXT",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let owner = context();
+        let foreign = ApplicationContext::new(
+            UserId::parse("stock-port-other-user").unwrap(),
+            OrganizationId::parse("stock-port-other-org").unwrap(),
+            RequestId::parse("stock-port-other-request").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&owner);
+        let mut transaction = store.begin_local(&scope).unwrap();
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        assert!(matches!(
+            port.load(&mut transaction, &foreign),
+            Err(SqliteStorageError::ContextScopeMismatch)
+        ));
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
         drop(store);
         let _ = std::fs::remove_file(path);
     }
