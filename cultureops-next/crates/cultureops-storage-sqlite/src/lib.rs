@@ -6907,3 +6907,83 @@ mod mycology_measurement_use_case_tests {
         let _ = std::fs::remove_file(path);
     }
 }
+
+
+#[cfg(test)]
+mod stock_fulfillment_sqlite_port_tests {
+    use super::*;
+    use cultureops_core::{
+        ApplicationContext, MaterialLotId as CoreMaterialLotId, MaterialId as CoreMaterialId,
+        RequestId, StockFulfillmentAppend, StockFulfillmentPort, StockMovement,
+        StockMovementId, StockMovementKind, UserId, OrganizationId,
+    };
+    use cultureops_laboratory::{Material, MaterialCategory};
+
+    fn context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("stock-port-user").unwrap(),
+            OrganizationId::parse("stock-port-org").unwrap(),
+            RequestId::parse("stock-port-request").unwrap(),
+        )
+    }
+
+    #[test]
+    fn stock_port_atomically_appends_and_reloads_a_valid_movement() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-port-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = MaterialRegister::new(vec![
+            Material::new("MAT-STOCK-PORT", "Agar", MaterialCategory::CultureMedium).unwrap(),
+        ])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-PORT",
+            "MAT-STOCK-PORT",
+            "BATCH-STOCK-PORT",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let mut setup = store.begin_local(&scope).unwrap();
+        setup.put_material_lot(&lot).unwrap();
+        setup.commit().unwrap();
+
+        let port = SqliteStockFulfillmentPort::new(&catalog);
+        let movement = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-PORT").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-PORT").unwrap(),
+            StockMovementKind::Adjustment,
+            5.0,
+            110,
+            Some("opening balance".to_owned()),
+        )
+        .unwrap();
+        let changes = StockFulfillmentAppend::new(vec![movement], Vec::new(), Vec::new(), Vec::new())
+            .unwrap();
+
+        let mut transaction = store.begin_local(&scope).unwrap();
+        assert_eq!(port.append(&mut transaction, &context, changes, 0).unwrap(), 1);
+        transaction.commit().unwrap();
+
+        let mut read = store.begin_local(&scope).unwrap();
+        let snapshot = port.load(&mut read, &context).unwrap().unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.ledger().stock().movements().len(), 1);
+        assert_eq!(
+            snapshot.ledger().stock().movements()[0].id().as_str(),
+            "MOV-STOCK-PORT"
+        );
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+        let _ = CoreMaterialId::parse("MAT-STOCK-PORT").unwrap();
+    }
+}
