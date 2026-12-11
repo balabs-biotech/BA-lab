@@ -991,6 +991,25 @@ impl OfflineSyncQueuePort<AmbiguousCommitTransaction, String> for AmbiguousCommi
         .map_err(Into::into)
     }
 
+    fn schedule_retry_claimed(
+        &self,
+        transaction: &mut AmbiguousCommitTransaction,
+        scope: &LocalStorageScope,
+        lease: &cultureops_core::SyncDeliveryLease,
+        response_received_at: i64,
+        retry_after_seconds: Option<u64>,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::schedule_retry_claimed(
+            self.store,
+            Self::inner(transaction),
+            scope,
+            lease,
+            response_received_at,
+            retry_after_seconds,
+        )
+        .map_err(Into::into)
+    }
+
     fn acknowledge_claimed(
         &self,
         transaction: &mut AmbiguousCommitTransaction,
