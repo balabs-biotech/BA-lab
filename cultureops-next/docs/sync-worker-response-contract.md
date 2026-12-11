@@ -158,3 +158,39 @@ Constats vérifiés :
 ### Conséquence pour le wire contract
 
 Le wire contract doit distinguer trois sources d'autorité : (1) utilisateur issu de la session vérifiée, (2) organisation cible issue de l'enveloppe et contrôlée par le serveur, (3) identité d'opération et digest issus des octets canoniques épinglés. Il ne faut ni ajouter un `user_id` de confiance dans le JSON client, ni accepter une organisation sur la seule base de sa présence dans l'enveloppe. Les tests d'intégration devront inclure un jeton utilisateur valide tentant de synchroniser vers une organisation dont il n'est pas membre, ainsi que deux utilisateurs distincts utilisant volontairement le même `operation_id`.
+
+
+## Matrice de confiance et cas de conformité
+
+Cette matrice traduit les types Core inspectés en responsabilités d'adaptateur. Elle ne fixe volontairement aucun nom de champ JSON, endpoint HTTP, code de statut ou migration.
+
+| Élément | Source faisant autorité | Contrôle obligatoire | Échec sûr |
+|---|---|---|---|
+| Identité utilisateur | Session/JWT vérifié par le serveur | Résoudre le sujet authentifié côté serveur ; ignorer toute identité utilisateur déclarée par le client | Refus d'authentification/autorisation, jamais de reçu positif |
+| Organisation | `organization_id` de l'enveloppe, comme cible non fiable | Vérifier l'appartenance et le droit `Synchronize` dans la transaction d'application | Aucun effet métier ni reçu |
+| Opération | `operation_id` de l'enveloppe | Lier à l'utilisateur authentifié et à l'organisation autorisée par la clé composite | Pas de réutilisation inter-utilisateur |
+| Contenu | Octets canoniques épinglés et `payload_digest` | Vérifier algorithme, canonicalisation, version/type et digest sur les octets exacts | Rejet typé, aucun write |
+| Reçu | Résultat durable de la transaction serveur | Vérifier scope complet, operation ID, digest, révision non nulle et horodatage | Réponse non acquittante |
+
+### Scénarios minimaux avant activation
+
+1. Utilisateur A autorisé : nouvelle opération, mutation et reçu commités ensemble ; reçu scope = A + organisation cible.
+2. Utilisateur A non membre : refus avant toute mutation ; aucun reçu créé.
+3. Utilisateurs A et B utilisent le même `operation_id` dans la même organisation : deux clés distinctes, aucune lecture de reçu croisée.
+4. Même utilisateur, organisation et operation ID, même digest : renvoyer le reçu initial sans rejouer la mutation.
+5. Même clé composite, digest différent : `PayloadMismatch`, reçu initial immuable, aucune mutation additionnelle.
+6. Deux connexions PostgreSQL concurrentes livrent la même clé : une seule mutation ; le perdant relit le reçu commité exact et renvoie le résultat de rejeu.
+7. Transaction perdante observe un conflit d'unicité alors que le gagnant rollback : aucun `AlreadyApplied` fabriqué ; reprise bornée ou erreur non acquittante.
+8. Mutation métier réussie mais insertion du reçu impossible, ou inversement : rollback des deux.
+9. Commit serveur réussi mais réponse perdue : rejeu ultérieur renvoie le reçu durable initial sans seconde mutation.
+10. Reçu avec mauvais utilisateur, organisation, operation ID ou digest : validation Core échoue et aucun acquittement local n'est persisté.
+
+### Décisions encore ouvertes
+
+- Modèle de transport et format/version du wire contract.
+- Durée de conservation des reçus et politique de purge compatible avec la fenêtre de rejeu des clients.
+- Catalogue des opérations métier synchronisables et règles de validation propres à chaque payload.
+- Classification exhaustive des erreurs serveur et leur caractère terminal/réessayable.
+- Stratégie PostgreSQL concrète pour la course sur la contrainte unique et la relecture du reçu après rollback concurrent.
+
+Ces décisions doivent être résolues avant l'écriture du décodeur HTTP ou d'une migration. La matrice sert de base de revue et de critères d'acceptation, pas de spécification wire finalisée.
