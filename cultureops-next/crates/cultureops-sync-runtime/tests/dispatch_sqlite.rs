@@ -1824,10 +1824,15 @@ fn sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same
     );
     read.commit().unwrap();
 
+    // Simulate a process restart: close the original SQLite connection and
+    // recover the claim exclusively from durable state.
+    drop(store);
+    let reopened = SqliteLocalStore::open(&path).unwrap();
+
     assert_eq!(
         claim_next_delivery(
-            &store,
-            &store,
+            &reopened,
+            &reopened,
             SyncRuntimeClaimRequest {
                 scope: &scope,
                 read_limit: 16,
@@ -1844,8 +1849,8 @@ fn sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same
     );
 
     match claim_next_delivery(
-        &store,
-        &store,
+        &reopened,
+        &reopened,
         SyncRuntimeClaimRequest {
             scope: &scope,
             read_limit: 16,
@@ -1870,6 +1875,6 @@ fn sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same
         other => panic!("expected the original operation to be reclaimable, got {other:?}"),
     }
 
-    drop(store);
+    drop(reopened);
     let _ = std::fs::remove_file(path);
 }
