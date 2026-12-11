@@ -194,3 +194,29 @@ Cette matrice traduit les types Core inspectés en responsabilités d'adaptateur
 - Stratégie PostgreSQL concrète pour la course sur la contrainte unique et la relecture du reçu après rollback concurrent.
 
 Ces décisions doivent être résolues avant l'écriture du décodeur HTTP ou d'une migration. La matrice sert de base de revue et de critères d'acceptation, pas de spécification wire finalisée.
+
+
+## Écart de preuve — tests BAL-JSON existants versus exigences du worker
+
+Inspection des tests versionnés `scripts/test-bal-json-authenticated-e2e.mjs` et `supabase/tests/bal-json-authenticated-boundary.test.sql`, ainsi que de la migration `20261130010157_bal_json_workspace_domain_guard.sql`.
+
+### Garanties réellement couvertes par le précédent BAL-JSON
+
+- Le test E2E utilise une stack Supabase locale jetable et refuse explicitement une URL hébergée.
+- Il crée un utilisateur réel, ouvre une session Auth, crée une organisation et une adhésion owner, puis appelle l'Edge Function avec le JWT obtenu.
+- Il vérifie le refus sans Bearer token (`401`), la première insertion, le rejeu identique avec conservation du même `event_id`, le même `record_id` avec payload modifié (`409`) et l'existence d'un seul événement, d'une seule observation et d'un seul reçu.
+- Le test SQL de frontière exécute la RPC sous le rôle `authenticated` avec un sujet JWT valide mais sans adhésion ; il vérifie le refus et l'absence de reçu.
+- La migration de garde réapplique les contrôles du domaine biologique et des références dans la RPC, et non uniquement dans l'Edge Function.
+
+### Ce que ces tests ne prouvent pas pour le worker générique
+
+- Ils ne simulent pas deux connexions concurrentes livrant simultanément la même clé.
+- Ils ne testent pas deux utilisateurs distincts réutilisant le même identifiant d'opération.
+- Ils ne simulent pas le rollback du gagnant pendant qu'un second appel attend sur la contrainte unique.
+- Ils ne testent pas la perte de réponse après commit serveur ni la reprise du client sur le reçu durable.
+- Ils ne valident pas le digest des octets canoniques du Core : BAL-JSON calcule le SHA-256 du JSON brut reçu.
+- Ils ne valident pas la structure complète de `SyncApplyReceipt` ni les opérations métier génériques du worker.
+
+### Décision de réutilisation
+
+Le harness E2E local, le modèle d'authentification JWT, le test de non-appartenance et le principe `INSERT ... ON CONFLICT DO NOTHING` suivi d'une lecture du reçu sont des références réutilisables pour concevoir les tests du worker. Les fixtures, la table de reçus, la RPC et les types BAL-JSON ne doivent pas être réutilisés comme contrat du worker. La suite worker doit ajouter ses propres tests de concurrence à deux connexions, de portée utilisateur/organisation/opération, de rollback concurrent et de commit serveur dont la réponse est perdue.
