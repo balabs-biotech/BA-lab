@@ -2130,14 +2130,8 @@ mod inspection_tests {
         let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
         let operation = queue.entries[0].operation().clone();
         *queue.ambiguous_claim_entry.lock().unwrap() = Some(
-            SyncQueueEntry::new_with_retry_deadline(
-                operation,
-                1,
-                Some(125),
-                None,
-                Some(184),
-            )
-            .unwrap(),
+            SyncQueueEntry::new_with_retry_deadline(operation, 1, Some(125), None, Some(184))
+                .unwrap(),
         );
         let unit = FakeUnitOfWork {
             committed,
@@ -3608,7 +3602,7 @@ mod tests {
             ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
             OrganizationId, RequestId, SyncApplyRequest, SyncCapabilityDocument,
             SyncDigestCapability, SyncPayloadSchemaCapability, SyncProtocolVersion,
-            SyncServerRetryableFailure, SyncServerResponse, SyncServerTransientCode,
+            SyncServerResponse, SyncServerRetryableFailure, SyncServerTransientCode,
             SyncTransportEnvelope, UserId,
         };
         use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
@@ -3710,12 +3704,9 @@ mod tests {
             },
             || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("runtime-retry-owner").unwrap()),
             |claimed_operation| {
-                let request = SyncApplyRequest::new(
-                    context.clone(),
-                    claimed_operation.clone(),
-                    digest,
-                )
-                .unwrap();
+                let request =
+                    SyncApplyRequest::new(context.clone(), claimed_operation.clone(), digest)
+                        .unwrap();
                 let envelope = SyncTransportEnvelope::from_apply_request(
                     request,
                     SyncProtocolVersion::CURRENT,
