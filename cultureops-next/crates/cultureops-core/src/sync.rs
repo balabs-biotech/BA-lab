@@ -1824,6 +1824,17 @@ pub trait OfflineSyncQueuePort<T: ApplicationTransaction, Payload> {
         claimed_at: i64,
     ) -> Result<bool, Self::Error>;
 
+    /// Persists a server retry hint as an absolute deadline and releases
+    /// this exact live lease atomically. Implementations must reject stale owners.
+    fn schedule_retry_claimed(
+        &self,
+        transaction: &mut T,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        response_received_at: i64,
+        retry_after_seconds: Option<u64>,
+    ) -> Result<(), Self::Error>;
+
     /// Applies a successful server outcome only if this exact lease is still
     /// live and owned by the caller.
     fn acknowledge_claimed(
