@@ -3048,7 +3048,9 @@ mod inspection_tests {
         };
         let mut queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
         let operation = queue.entries[0].operation().clone();
-        queue.entries[0] = SyncQueueEntry::new(operation.clone(), 1, None).unwrap();
+        queue.entries[0] =
+            SyncQueueEntry::new_with_delivery_lease(operation.clone(), 1, Some(100), None)
+                .unwrap();
 
         let result = recover_ambiguous_claim(
             &unit,
