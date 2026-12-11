@@ -1310,9 +1310,11 @@ where
                 SyncAcknowledgementRecoveryDecision::CompleteLocally => {
                     return Ok(SyncRuntimeWorkerOutcome::RecoveredAcknowledgement);
                 }
-                SyncAcknowledgementRecoveryDecision::ReevaluateQueue
-                | SyncAcknowledgementRecoveryDecision::Pause => {
-                    return Err(SyncRuntimeWorkerError::Dispatch(error));
+                SyncAcknowledgementRecoveryDecision::ReevaluateQueue => {
+                    return Ok(SyncRuntimeWorkerOutcome::ReevaluateQueue);
+                }
+                SyncAcknowledgementRecoveryDecision::Pause => {
+                    return Ok(SyncRuntimeWorkerOutcome::Paused);
                 }
             }
         }
