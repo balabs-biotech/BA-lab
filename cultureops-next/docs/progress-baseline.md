@@ -340,3 +340,11 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Aucun jalon métier supplémentaire n'est validé par ce test de résilience. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**. Aucun endpoint, adaptateur réseau ou changement Supabase n'a été introduit.
 
 - Mise à jour CI générale : le workflow de PR `48884234441` sur le commit `ca68a282e5971e357dcd30ec9ddf9e0a7ef10e9c` est désormais terminé avec **13/13 jobs réussis**, y compris `explorer-2d-browser-smoke` (scène continue, sélection directe, zoom, langues et Academy sur le moteur partagé). Aucun échec.
+
+
+### Validation CI générale — commit documentaire a04a2aa — 12 décembre 2026
+
+- Le workflow **CultureOps Rust Core**, run `48885036653`, est terminé avec succès.
+- La CI générale de la PR, run `48885036640`, est terminée avec **13/13 jobs réussis**. Cela inclut les deux derniers contrôles navigateur `explorer-2d-browser-smoke` et `ecosystem-browser-smoke`, ainsi que les contrôles firmware, Supabase, CultureOps authentifié et régression écosystème.
+- La PR #438 reste ouverte, en brouillon et non fusionnée. Tête vérifiée : `a04a2aa0eb31ceb16f425c44c241f1585451c1db`.
+- Aucun changement de code métier ou de contrat réseau dans cette tranche. Les pourcentages officiels restent inchangés : global pondéré **48,72 %** ; synchronisation hors ligne **3/6 = 50,0 %** ; worker interne **87,0 %**.
