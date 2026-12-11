@@ -330,3 +330,11 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - GitHub Actions **CultureOps Rust Core**, run `48882020903`, a terminé avec succès sur ce commit : le test renforcé est validé par le workflow Rust dédié.
 - La CI générale du commit test (run `48882021030`) et du commit documentaire précédent (run `48882054026`) reste en cours ; aucun échec n'est remonté, mais plusieurs jobs navigateur/E2E/firmware ne sont pas terminés.
 - Aucun code de production modifié. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+### Perte de confirmation du commit de claim SQLite — 11 décembre 2026
+
+- Le test `one_shot_worker_recovers_ambiguous_sqlite_claim_commit_without_preparing_or_sending` injecte la perte de confirmation du commit durable du claim. Il vérifie l'absence de préparation d'enveloppe et d'appel transport tant que le lease persiste, puis ferme/réouvre SQLite et contrôle la persistance de la même opération, du digest, du compteur et de l'horodatage de tentative et de l'expiration du lease.
+- Commit du test : `ca68a282e5971e357dcd30ec9ddf9e0a7ef10e9c`. GitHub Actions **CultureOps Rust Core**, run `48884234445` : succès ; tests workspace, formatage et Clippy réussis sur la toolchain minimale du projet.
+- La CI générale de la PR, run `48884234441`, est encore en cours : 12 jobs sur 13 sont terminés avec succès ; le contrôle navigateur `explorer-2d-browser-smoke` reste actif au dernier contrôle.
+- Aucun jalon métier supplémentaire n'est validé par ce test de résilience. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**. Aucun endpoint, adaptateur réseau ou changement Supabase n'a été introduit.
