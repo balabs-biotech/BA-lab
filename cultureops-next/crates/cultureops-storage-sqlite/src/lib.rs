@@ -7353,13 +7353,8 @@ mod stock_fulfillment_sqlite_port_tests {
             None,
         )
         .unwrap();
-        let initial = StockFulfillmentAppend::new(
-            vec![opening],
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )
-        .unwrap();
+        let initial =
+            StockFulfillmentAppend::new(vec![opening], Vec::new(), Vec::new(), Vec::new()).unwrap();
         let mut append = store.begin_local(&scope).unwrap();
         port.append(&mut append, &context, initial, 0).unwrap();
         append.commit().unwrap();
@@ -7373,13 +7368,9 @@ mod stock_fulfillment_sqlite_port_tests {
             Some("invalid overdraw".to_owned()),
         )
         .unwrap();
-        let invalid = StockFulfillmentAppend::new(
-            vec![overdraw],
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )
-        .unwrap();
+        let invalid =
+            StockFulfillmentAppend::new(vec![overdraw], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
         let mut rejected = store.begin_local(&scope).unwrap();
         assert!(matches!(
             port.append(&mut rejected, &context, invalid, 1),
