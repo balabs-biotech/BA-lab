@@ -7847,7 +7847,7 @@ mod stock_fulfillment_sqlite_port_tests {
                     transaction.commit().unwrap();
                     Ok(revision)
                 }
-                Err(SqliteStorageError::RevisionConflict { expected: 0, actual: 1 }) => {
+                Err(SqliteStorageError::RevisionConflict {\n                    expected: 0,\n                    actual: 1,\n                }) => {
                     transaction.commit().unwrap();
                     Err((0, 1))
                 }
@@ -7889,7 +7889,7 @@ mod stock_fulfillment_sqlite_port_tests {
                     transaction.commit().unwrap();
                     Ok(revision)
                 }
-                Err(SqliteStorageError::RevisionConflict { expected: 0, actual: 1 }) => {
+                Err(SqliteStorageError::RevisionConflict {\n                    expected: 0,\n                    actual: 1,\n                }) => {
                     transaction.commit().unwrap();
                     Err((0, 1))
                 }
@@ -7917,12 +7917,10 @@ mod stock_fulfillment_sqlite_port_tests {
         let snapshot = port.load(&mut read, &app_context).unwrap().unwrap();
         assert_eq!(snapshot.revision(), 1);
         assert_eq!(snapshot.ledger().stock().movements().len(), 1);
-        assert!(
-            snapshot.ledger().stock().movements()[0]
-                .id()
-                .as_str()
-                .starts_with("MOV-STOCK-CONCURRENT-")
-        );
+        assert!(snapshot.ledger().stock().movements()[0]
+            .id()
+            .as_str()
+            .starts_with("MOV-STOCK-CONCURRENT-"));
         read.commit().unwrap();
 
         drop(verify_store);
