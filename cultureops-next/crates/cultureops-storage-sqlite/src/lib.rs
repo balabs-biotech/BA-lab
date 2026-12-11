@@ -6541,6 +6541,18 @@ mod tests {
             ),
             Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
         );
+        assert_eq!(
+            reopened.schedule_retry_claimed(
+                &mut read,
+                &partition,
+                &operation_id,
+                "retry-worker-at-deadline",
+                246,
+                186,
+                Some(10)
+            ),
+            Err(SqliteStorageError::SyncDeliveryClaimNotOwned)
+        );
         let claimed = reopened.pending_entries(&mut read, &partition, 10).unwrap();
         assert_eq!(claimed[0].delivery_lease_expires_at(), Some(245));
         assert_eq!(claimed[0].server_retry_not_before(), None);
