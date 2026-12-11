@@ -1948,6 +1948,44 @@ mod inspection_tests {
     }
 
     #[test]
+    fn retry_recovery_confirms_persisted_deadline_after_ambiguous_commit() {
+        let committed = Arc::new(Mutex::new(0));
+        let read_after_commit = Arc::new(Mutex::new(false));
+        let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        let operation = queue.entries[0].operation().clone();
+        *queue.ambiguous_claim_entry.lock().unwrap() = Some(
+            SyncQueueEntry::new_with_retry_deadline(
+                operation,
+                1,
+                Some(125),
+                None,
+                Some(185),
+            )
+            .unwrap(),
+        );
+        let unit = FakeUnitOfWork {
+            committed: Arc::clone(&committed),
+            fail_commit: false,
+        };
+        let operation_id = SyncOperationId::parse("fifo-head").unwrap();
+
+        let result = recover_ambiguous_retry(
+            &unit,
+            &queue,
+            SyncRuntimeRetryRecoveryRequest {
+                scope: &scope(),
+                operation_id: &operation_id,
+                response_received_at: 125,
+                retry_after_seconds: Some(60),
+            },
+        );
+
+        assert_eq!(result, Ok(SyncRetryRecoveryDecision::RetryScheduled));
+        assert!(**read_after_commit.lock().unwrap());
+        assert_eq!(*committed.lock().unwrap(), 1);
+    }
+
+    #[test]
     fn acknowledgement_recovery_does_not_promote_pending_or_missing_rows_to_success() {
         for phase in [Some(SyncOperationPhaseKind::Pending), None] {
             let committed = Arc::new(Mutex::new(0));
