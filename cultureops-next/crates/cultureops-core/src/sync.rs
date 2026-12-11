@@ -262,7 +262,9 @@ impl<Payload> SyncQueueEntry<Payload> {
             .ok_or(SyncQueueEntryError::RetryDeadlineOverflow)?;
         Ok(Some(
             self.server_retry_not_before
-                .map_or(local_deadline, |server_deadline| local_deadline.max(server_deadline)),
+                .map_or(local_deadline, |server_deadline| {
+                    local_deadline.max(server_deadline)
+                }),
         ))
     }
 
@@ -3551,14 +3553,9 @@ mod delivery_scheduler_tests {
             scope(),
             "payload",
         );
-        let entry = SyncQueueEntry::new_with_retry_deadline(
-            operation,
-            1,
-            Some(100),
-            None,
-            Some(190),
-        )
-        .unwrap();
+        let entry =
+            SyncQueueEntry::new_with_retry_deadline(operation, 1, Some(100), None, Some(190))
+                .unwrap();
         let policy = SyncRetryPolicy::new(10, 60).unwrap();
 
         assert_eq!(
