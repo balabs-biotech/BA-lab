@@ -7557,13 +7557,9 @@ mod stock_fulfillment_sqlite_port_tests {
             Some("foreign scoped movement".to_owned()),
         )
         .unwrap();
-        let foreign_changes = StockFulfillmentAppend::new(
-            vec![foreign_movement],
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )
-        .unwrap();
+        let foreign_changes =
+            StockFulfillmentAppend::new(vec![foreign_movement], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
         assert_eq!(
             port.append(&mut foreign_read, &foreign, foreign_changes, 0)
                 .unwrap(),
