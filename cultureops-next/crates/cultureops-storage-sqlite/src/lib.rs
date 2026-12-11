@@ -7630,13 +7630,9 @@ mod stock_fulfillment_sqlite_port_tests {
             Some("first store handle append".to_owned()),
         )
         .unwrap();
-        let first_changes = StockFulfillmentAppend::new(
-            vec![first_movement],
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )
-        .unwrap();
+        let first_changes =
+            StockFulfillmentAppend::new(vec![first_movement], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
         let mut first_write = first_store.begin_local(&scope).unwrap();
         assert_eq!(
             first_port
@@ -7656,13 +7652,9 @@ mod stock_fulfillment_sqlite_port_tests {
             Some("stale second store handle append".to_owned()),
         )
         .unwrap();
-        let stale_changes = StockFulfillmentAppend::new(
-            vec![stale_movement],
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )
-        .unwrap();
+        let stale_changes =
+            StockFulfillmentAppend::new(vec![stale_movement], Vec::new(), Vec::new(), Vec::new())
+                .unwrap();
         let mut second_write = second_store.begin_local(&scope).unwrap();
         assert!(matches!(
             second_port.append(&mut second_write, &context, stale_changes, 0),
