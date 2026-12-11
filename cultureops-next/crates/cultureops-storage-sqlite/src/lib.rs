@@ -7271,7 +7271,7 @@ mod stock_fulfillment_sqlite_port_tests {
             StockMovementKind::Adjustment,
             5.0,
             110,
-            None,
+            Some("stale revision fixture".to_owned()),
         )
         .unwrap();
         let changes =
@@ -7288,7 +7288,7 @@ mod stock_fulfillment_sqlite_port_tests {
             StockMovementKind::Adjustment,
             2.0,
             120,
-            None,
+            Some("stale append fixture".to_owned()),
         )
         .unwrap();
         let stale_changes =
@@ -7350,7 +7350,7 @@ mod stock_fulfillment_sqlite_port_tests {
             StockMovementKind::Adjustment,
             5.0,
             110,
-            None,
+            Some("opening adjustment".to_owned()),
         )
         .unwrap();
         let initial =
