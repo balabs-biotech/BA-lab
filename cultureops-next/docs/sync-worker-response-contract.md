@@ -644,3 +644,31 @@ Cette observation ne prouve pas qu'il manque un champ dans l'API publique : le c
 ### Limite de preuve et décision différée
 
 Aucun adaptateur durable du port Stock n'a été trouvé dans les crates d'application/adapters inspectées précédemment. Les critères ci-dessus ne sont donc pas des tests d'adaptateur exécutés. Le choix de stockage du catalogue de lots, son modèle de version et son verrouillage transactionnel restent ouverts ; aucune migration ni modification de signature n'est introduite par cette note.
+
+
+## Résolution des lots — portée réelle des adaptateurs existants
+
+Revue complémentaire de `cultureops-application-adapters/src/material_catalog.rs`, `cultureops-application-adapters/src/lib.rs` et `cultureops-laboratory/src/material_lot.rs`.
+
+### Ce qui existe déjà
+
+- `LaboratoryMaterialCatalogResolver` résout une `MaterialCatalogReference` opaque contre un `MaterialRegister`.
+- Ce resolver valide l'identité d'un **matériau catalogue** (`MaterialId`), pas l'identité d'un lot physique (`MaterialLotId`).
+- `MaterialLotRegister::new` construit un registre de lots à partir d'une liste de `MaterialLot` et d'un `MaterialRegister`, puis expose `lots()` et `lot(id)` en lecture seule.
+- Les données d'un lot comprennent identifiant, matériau, code fournisseur, réception, péremption, quantité et unité. Les lots ne sont pas ajoutés par `StockFulfillmentAppend` ; les quatre flux d'append concernent mouvements, réservations, allocations et liens de consommation.
+- Aucun `LaboratoryMaterialLotResolver` ni adaptateur durable `StockFulfillmentPort` n'est exporté par le crate `cultureops-application-adapters` actuellement inspecté.
+
+### Conséquence architecturale
+
+Le resolver de matériaux existant ne suffit pas à satisfaire la dépendance de `StockFulfillmentLedger::new` : confondre `MaterialId` et `MaterialLotId` serait une erreur de domaine. En revanche, il n'est pas nécessaire de modifier immédiatement `StockFulfillmentPort` : son adaptateur peut charger, dans la transaction et le scope autorisé, le `MaterialRegister` puis le `MaterialLotRegister` nécessaires à la reconstruction.
+
+Cette voie n'est correcte que si les lots sont conservés comme données de référence autoritatives et si leur chargement est cohérent avec les flux reconstruits. La réception/création des lots relève d'un futur flux de commande distinct ; elle ne doit pas être glissée dans l'append des mouvements et réservations sans décision métier explicite.
+
+### Décisions qui restent nécessaires avant l'implémentation
+
+1. Définir le port de lecture scoped du registre des lots (ou la dépendance équivalente de l'adaptateur) et sa frontière transactionnelle.
+2. Décider si les données d'un lot sont immuables après réception ; si une correction est permise, définir son historique et son effet sur les ledgers déjà enregistrés.
+3. Garantir que le catalogue matériau et le registre de lots sont lus sous le même utilisateur/organisation autorisés que les quatre flux.
+4. Définir le comportement en cas de lot absent, matériau absent ou référence historique devenue invalide : refus explicite et aucune écriture partielle.
+
+Aucun port, modèle de correction, migration ou table n'est ajouté dans cette tranche. Le constat est limité aux fichiers et exports examinés ; il ne prétend pas exclure toute implémentation située hors des crates inspectées.
