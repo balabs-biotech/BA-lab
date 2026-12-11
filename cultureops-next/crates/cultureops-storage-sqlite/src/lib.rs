@@ -349,6 +349,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::SyncDeliveryClaimNotOwned => formatter.write_str(
                 "synchronization delivery claim is expired or owned by another worker",
             ),
+            Self::SyncRetryDeadlineOverflow => formatter.write_str(
+                "server retry deadline exceeds the supported Unix timestamp range",
+            ),
             Self::InvalidStoredMaterialLot => formatter.write_str(
                 "stored material lot is invalid or references an unknown catalogue material",
             ),
