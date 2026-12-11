@@ -142,7 +142,47 @@ Les tokens, corps canoniques, secrets et données personnelles ne doivent pas ê
 - Retry-After plus court que le backoff local (ignoré au profit du délai local) et plus long (respecté).
 - Réponse tardive après expiration de lease.
 
-## 8. Décisions requérant approbation explicite
+## 8. Traçabilité exacte vers les types Rust existants
+
+Cette section distingue les champs proposés des invariants déjà exposés par le Core. Elle évite de traiter une convention JSON suggérée comme un champ Rust déjà existant.
+
+### Document de capacités
+
+Le DTO wire devra pouvoir être validé vers SyncCapabilityDocument v1 et conserver au minimum :
+
+| Champ de capacités | Type Core / contrainte |
+|---|---|
+| document_version | u16 ; actuellement la version comprise par le Core est 1 |
+| supported_protocol_versions | liste de u16 non nuls, sans doublons |
+| payload_schemas | liste de payload_kind et supported_versions ; type/version non vide/non nulle, sans doublons |
+| batch_supported | booléen |
+| max_batch_operations | usize strictement positif ; si batch_supported=false, exactement 1 |
+| max_batch_encoded_bytes | usize strictement positif |
+| max_operation_payload_bytes | usize strictement positif et inférieur ou égal à max_batch_encoded_bytes |
+| digest_capabilities | couples exacts (algorithm, canonicalization), non vides et sans doublons |
+| response_features | liste non vide de chaînes non vides, sans doublons |
+
+La proposition v1 choisit de désactiver le batch, donc max_batch_operations=1. Les valeurs réelles des limites d'octets ne sont pas encore décidées : elles doivent être définies par capacité serveur et validées côté client, pas inventées par le codec.
+
+### Codes métier existants
+
+Les chaînes wire proposées doivent être stables et mapper exactement vers les variantes suivantes du Core :
+
+| Type Core | Variantes à exposer |
+|---|---|
+| SyncServerConflictCode | concurrent_modification, deleted_remotely, permission_revoked |
+| SyncServerAuthorizationCode | session_expired, scope_forbidden, action_forbidden |
+| SyncServerTransientCode | temporarily_unavailable, rate_limited, transaction_aborted |
+| SyncServerRejectionCode | unsupported_protocol_version, unsupported_payload_schema, invalid_envelope, payload_digest_mismatch, operation_id_payload_mismatch |
+| SyncServerResponse | applied, already_applied, conflict, unauthorized, retryable_failure, rejected |
+
+Ne pas créer de codes wire supplémentaires en les faisant passer pour des variantes Core existantes. Si un code tel que outcome_unknown est retenu pour le commit ambigu, il doit être spécifié comme extension transport séparée et associé à un changement explicite du contrat d'adaptation.
+
+### Liaison du reçu au scope authentifié
+
+Le reçu wire ne transporte pas de user_id. L'adaptateur client reconstruit le LocalStorageScope attendu à partir de l'identité issue de la session authentifiée et de l'organization_id de l'opération ; il valide ensuite le reçu complet contre ce scope local, l'operation_id et le digest avant tout acquittement. Le serveur ne fait jamais confiance à un user_id fourni dans le corps.
+
+## 9. Décisions requérant approbation explicite
 
 Aucun de ces choix ne doit être considéré comme décidé tant qu'ils ne sont pas validés :
 
@@ -154,7 +194,7 @@ Aucun de ces choix ne doit être considéré comme décidé tant qu'ils ne sont 
 6. Politique d'authentification de l'endpoint de capacités et limites de cache.
 7. Format stable des codes d'erreur et politique de champs JSON inconnus.
 
-## 9. Critère de passage à l'implémentation
+## 10. Critère de passage à l'implémentation
 
 Après approbation des décisions ci-dessus, créer les DTO dans une crate transport indépendante, ajouter les fixtures normatives et les tests de codec en échec d'abord, puis implémenter le codec. Le serveur transactionnel et les adaptateurs Android/Web restent des chantiers distincts.
 
