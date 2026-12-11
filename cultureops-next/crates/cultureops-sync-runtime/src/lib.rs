@@ -1276,14 +1276,11 @@ where
                 SyncRetryRecoveryDecision::RetryScheduled => {
                     return Ok(SyncRuntimeWorkerOutcome::RecoveredRetrySchedule);
                 }
-                SyncRetryRecoveryDecision::ReevaluateQueue | SyncRetryRecoveryDecision::Pause => {
-                    return Err(SyncRuntimeWorkerError::Dispatch(
-                        SyncRuntimeDispatchError::RetryPersistence {
-                            error,
-                            response_received_at,
-                            retry_after_seconds,
-                        },
-                    ));
+                SyncRetryRecoveryDecision::ReevaluateQueue => {
+                    return Ok(SyncRuntimeWorkerOutcome::ReevaluateQueue);
+                }
+                SyncRetryRecoveryDecision::Pause => {
+                    return Ok(SyncRuntimeWorkerOutcome::Paused);
                 }
             }
         }
