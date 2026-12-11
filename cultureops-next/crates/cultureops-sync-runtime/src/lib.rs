@@ -3608,6 +3608,181 @@ mod tests {
     }
 
     #[test]
+    fn retryable_worker_response_persists_deadline_and_prevents_early_redispatch() {
+        use cultureops_core::{
+            ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
+            OrganizationId, RequestId, SyncApplyRequest, SyncCapabilityDocument,
+            SyncDigestCapability, SyncPayloadSchemaCapability, SyncProtocolVersion,
+            SyncServerRetryableFailure, SyncServerResponse, SyncServerTransientCode,
+            SyncTransportEnvelope, UserId,
+        };
+        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
+        use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+
+        struct RetryTransport {
+            calls: AtomicUsize,
+        }
+
+        impl SyncTransportPort for RetryTransport {
+            type Error = &'static str;
+
+            async fn send(
+                &self,
+                _envelope: &SyncTransportEnvelope,
+            ) -> Result<SyncServerResponse, Self::Error> {
+                self.calls.fetch_add(1, Ordering::SeqCst);
+                Ok(SyncServerResponse::RetryableFailure(
+                    SyncServerRetryableFailure::new(
+                        SyncServerTransientCode::TemporarilyUnavailable,
+                        Some(60),
+                        None,
+                    )
+                    .unwrap(),
+                ))
+            }
+        }
+
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-runtime-retry-e2e-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("runtime-retry-user").unwrap(),
+            OrganizationId::parse("runtime-retry-org").unwrap(),
+            RequestId::parse("runtime-retry-request").unwrap(),
+        );
+        let partition = LocalStorageScope::from_context(&context);
+        let measurement = MeasurementRecord::new(
+            MeasurementId::parse("runtime-retry-measurement").unwrap(),
+            ObservationTarget::Culture(CultureId::parse("runtime-retry-culture").unwrap()),
+            "temperature",
+            24.5,
+            "celsius",
+            1_800_000_000,
+            Some("probe".to_owned()),
+            Some("sensor-runtime-retry".to_owned()),
+        )
+        .unwrap();
+        let operation = cultureops_core::measurement_sync_operation_v1(
+            SyncOperationId::parse("runtime-retry-operation").unwrap(),
+            partition.clone(),
+            measurement,
+        )
+        .unwrap();
+        let digest = *operation.payload_metadata().unwrap().digest();
+        let queue = SqliteMeasurementSyncQueue::new(&store);
+        let mut enqueue = store.begin_local(&partition).unwrap();
+        queue.enqueue(&mut enqueue, &partition, operation).unwrap();
+        enqueue.commit().unwrap();
+
+        let capabilities = SyncCapabilityDocument::new(
+            1,
+            vec![1],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            false,
+            1,
+            4096,
+            2048,
+            vec![SyncDigestCapability::new("sha256", "bal-measurement-bin-v1").unwrap()],
+            vec!["per-item-results".into()],
+        )
+        .unwrap();
+        let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+        let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+        let transport = RetryTransport {
+            calls: AtomicUsize::new(0),
+        };
+        let mut clock_values = [1_800_000_011, 1_800_000_021].into_iter();
+
+        let first = crate::test_block_on(run_one_sync_worker_invocation(
+            &store,
+            &queue,
+            &transport,
+            SyncRuntimeWorkerRequest {
+                claim: SyncRuntimeTokenClaimRequest {
+                    scope: &partition,
+                    read_limit: 10,
+                    now: 1_800_000_010,
+                    retry_policy: &retry_policy,
+                    server_minimum_delay_seconds: None,
+                    policy: &runtime_policy,
+                    lease_duration_seconds: 90,
+                },
+                capabilities: &capabilities,
+            },
+            || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("runtime-retry-owner").unwrap()),
+            |claimed_operation| {
+                let request = SyncApplyRequest::new(
+                    context.clone(),
+                    claimed_operation.clone(),
+                    digest,
+                )
+                .unwrap();
+                let envelope = SyncTransportEnvelope::from_apply_request(
+                    request,
+                    SyncProtocolVersion::CURRENT,
+                    1,
+                    None,
+                )
+                .unwrap();
+                Ok::<_, &'static str>(SyncRuntimePreparedEnvelope {
+                    expected_digest: digest,
+                    envelope,
+                })
+            },
+            || clock_values.next().unwrap(),
+        ))
+        .unwrap();
+
+        assert_eq!(
+            first,
+            SyncRuntimeWorkerOutcome::Delivered(SyncRuntimeApplyResult::RetryableFailure {
+                code: SyncServerTransientCode::TemporarilyUnavailable,
+                retry_after_seconds: Some(60),
+            })
+        );
+        assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
+
+        let mut verify = store.begin_local(&partition).unwrap();
+        let entries = queue.pending_entries(&mut verify, &partition, 1).unwrap();
+        assert_eq!(entries[0].last_attempt_at(), Some(1_800_000_021));
+        assert_eq!(entries[0].server_retry_not_before(), Some(1_800_000_081));
+        assert_eq!(entries[0].delivery_lease_expires_at(), None);
+        verify.commit().unwrap();
+
+        let second = crate::test_block_on(run_one_sync_worker_invocation(
+            &store,
+            &queue,
+            &transport,
+            SyncRuntimeWorkerRequest {
+                claim: SyncRuntimeTokenClaimRequest {
+                    scope: &partition,
+                    read_limit: 10,
+                    now: 1_800_000_080,
+                    retry_policy: &retry_policy,
+                    server_minimum_delay_seconds: None,
+                    policy: &runtime_policy,
+                    lease_duration_seconds: 90,
+                },
+                capabilities: &capabilities,
+            },
+            || panic!("a deferred FIFO head must not request a new owner token"),
+            |_| panic!("a deferred FIFO head must not build another envelope"),
+            || 1_800_000_080,
+        ))
+        .unwrap();
+
+        assert_eq!(second, SyncRuntimeWorkerOutcome::WaitUntil(1_800_000_081));
+        assert_eq!(transport.calls.load(Ordering::SeqCst), 1);
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn typed_measurement_is_transported_and_acknowledged_with_its_pinned_binary_payload() {
         use cultureops_core::{
             ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
