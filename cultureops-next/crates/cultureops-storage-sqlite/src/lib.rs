@@ -5268,7 +5268,7 @@ mod tests {
         let initial = SqliteLocalStore::open(&path).unwrap();
         drop(initial);
 
-        // Rewind only the test fixture to v6 so all workers race through v9.
+        // Rewind only the test fixture to v6 so all workers race through v12.
         let fixture = rusqlite::Connection::open(&path).unwrap();
         fixture
             .execute_batch(
@@ -5284,6 +5284,7 @@ mod tests {
                 DROP TABLE IF EXISTS material_lots;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
+                ALTER TABLE sync_outbox DROP COLUMN retry_not_before;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
                 UPDATE local_storage_metadata SET value = '6'
                     WHERE key = 'schema_version';
