@@ -874,7 +874,7 @@ impl ApplicationTransaction for AmbiguousCommitTransaction {
             .map_err(AmbiguousCommitError::Storage)?;
         let countdown_reached = self
             .lose_after_commits
-            .fetch_update(
+            .try_update(
                 std::sync::atomic::Ordering::SeqCst,
                 std::sync::atomic::Ordering::SeqCst,
                 |remaining| {
@@ -1267,7 +1267,6 @@ fn one_shot_worker_recovers_ambiguous_sqlite_claim_commit_without_preparing_or_s
     assert_eq!(transport.calls.load(Ordering::SeqCst), 0);
 
     drop(unit);
-    drop(queue);
     drop(store);
     let reopened = SqliteLocalStore::open(&path).unwrap();
     let mut read = reopened.begin_local(&scope).unwrap();
