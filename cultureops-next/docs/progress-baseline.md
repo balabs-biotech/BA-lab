@@ -320,3 +320,12 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - GitHub Actions **CultureOps Rust Core**, run `48881241845`, commit de tête `bdc312e0c228533c6ca8fcd098f253538a38b60b` : terminé avec succès. Le test est donc exécuté et validé dans le workflow Rust dédié.
 - La CI générale run `48881241962` est encore en cours au moment de ce contrôle.
 - Aucun code de production n'a été modifié dans cette tranche. Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+### Test de reprise après réouverture SQLite — 11 décembre 2026
+
+- Le test `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation` a été renforcé : après l'erreur transport et la vérification de l'état durable, il ferme la connexion SQLite initiale et rouvre le même fichier avant de tester le délai d'attente et la reprise du claim.
+- Les assertions à t=120 et t=190 utilisent désormais exclusivement la nouvelle instance `SqliteLocalStore`, ce qui teste la récupération à partir de l'état persistant après fermeture de la connexion.
+- Commit du test : `ed58dd15b85eff1851c5658c67d0112f32a3c6b5`.
+- **Validation en attente** : aucun workflow GitHub Actions n'est encore remonté pour ce commit au moment de l'inscription. Le test n'est pas annoncé comme exécuté ni réussi.
+- Aucun code de production modifié. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
