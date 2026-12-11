@@ -7433,8 +7433,7 @@ mod stock_fulfillment_sqlite_port_tests {
         )
         .unwrap();
         let initial =
-            StockFulfillmentAppend::new(vec![opening], Vec::new(), Vec::new(), Vec::new())
-                .unwrap();
+            StockFulfillmentAppend::new(vec![opening], Vec::new(), Vec::new(), Vec::new()).unwrap();
         let mut append = store.begin_local(&scope).unwrap();
         port.append(&mut append, &context, initial, 0).unwrap();
         append.commit().unwrap();
