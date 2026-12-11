@@ -1034,3 +1034,47 @@ Un remplacement correctement créé avec un nouvel identifiant et un digest immu
 7. Les tests distinguent explicitement les opérations versionnées des opérations legacy non versionnées.
 
 Aucun endpoint, format wire, schéma serveur, migration ou nouvel identifiant n'est ajouté dans cette tranche. La déduplication locale de résolution est établie par le code ; l'idempotence métier serveur reste un contrat à implémenter et à tester.
+
+## Réponse perdue après commit serveur — état du runtime et preuve manquante
+
+Inspection de `dispatch_claimed_delivery_with_clock`, `run_one_sync_worker_invocation`, `SyncTransportPort` et du contrat de cycle de vie.
+
+### Chemin actuellement implémenté
+
+- Le claim FIFO et l'incrément de tentative sont commités avant le transport. Le lease porte sur l'identifiant de l'opération existante.
+- Si `SyncTransportPort::send` retourne une erreur (dont timeout, coupure ou réponse impossible à décoder), le runtime retourne une erreur de transport. Il n'acquitte pas l'opération, ne la transforme pas en conflit et ne crée pas de remplacement.
+- Le claim reste durable jusqu'à expiration de son lease. Après expiration, le scheduler peut revendiquer la même tête FIFO ; l'opération rechargée conserve son identifiant et ses métadonnées/octets canoniques persistés.
+- Si le serveur a commité la mutation avant la perte de réponse, le nouvel envoi doit présenter la même clé idempotente (scope + operation_id) et le même digest. Le serveur générique doit alors retourner le reçu durable d'origine comme `AlreadyApplied`, sans réexécuter la mutation.
+- Si le serveur n'avait pas commité la première tentative, le replay avec la même clé peut effectuer la mutation une seule fois et créer son reçu.
+- Si une réponse valide arrive mais que le commit local d'acquittement est ambigu, le worker one-shot relit la phase SQLite dans une transaction fraîche. Une phase durable `Acknowledged` termine localement sans nouvel envoi ; une phase `Pending` repasse par l'ordonnanceur normal. Ce dernier cas dépend toujours de l'idempotence transactionnelle du serveur.
+
+### Distinction des trois situations
+
+| Situation | Connaissance du client | Traitement sûr |
+|---|---|---|
+| Erreur réseau / timeout / réponse perdue | Résultat serveur inconnu | Ne pas acquitter ; laisser expirer le lease ; rejouer la même opération et le même digest |
+| Réponse `Applied` reçue, commit SQLite ambigu | Réponse serveur positive, commit local inconnu | Relire la phase durable ; ne conclure que si `Acknowledged` est effectivement présent |
+| Réponse explicite `Conflict` valide | Conflit métier identifié | Persister le conflit sous le lease exact ; toute résolution ultérieure est une décision distincte |
+
+Une réponse HTTP favorable ou une erreur de transport ne peut donc pas être convertie en succès implicite. Une réponse inconnue n'est pas un conflit métier et ne justifie pas un nouvel identifiant.
+
+### Limites découvertes
+
+- Aucun test de runtime repéré ne simule actuellement le scénario complet « le faux serveur commite une mutation, perd la réponse, puis retourne le reçu initial sur le replay ». Les tests présents couvrent la récupération du commit d'acquittement SQLite ambigu, mais pas cette frontière réseau + idempotence serveur.
+- Aucun adaptateur serveur générique idempotent n'est implémenté. Le scénario dépend du futur contrat atomique PostgreSQL (clé unique scope/opération, digest comparé, mutation et reçu dans la même transaction).
+- Le runtime retourne une erreur de transport au caller ; le caller/ordonnanceur de plateforme doit attendre l'expiration du lease et relancer la file. Il n'existe pas encore de boucle de worker de plateforme intégrée.
+- Un `RetryableFailure` explicite est distinct d'une erreur de transport : le runtime retourne son code et son `retry_after_seconds` sans acquitter. L'appelant doit transmettre le délai serveur à la prochaine inspection/sélection du scheduler. Il ne faut pas confondre ce hint explicite avec une réponse perdue.
+- Le contrat de rétention des reçus serveur reste ouvert. Le reçu doit être conservé au moins aussi longtemps qu'une opération cliente peut légitimement être rejouée ; sinon une ancienne clé pourrait être appliquée une seconde fois après purge.
+
+### Tests manquants avant activation du chemin réseau
+
+1. Faux serveur : commiter la mutation et le reçu, puis simuler une perte de réponse ; vérifier que le client n'acquitte pas et conserve la même identité.
+2. Après expiration du lease, rejouer l'opération ; le serveur retourne le reçu initial `AlreadyApplied`, et le compteur de mutations métier reste à un.
+3. Variante où le serveur n'a pas commité la première tentative : le replay applique une seule mutation et produit un reçu durable.
+4. Reçu `AlreadyApplied` avec scope, operation_id ou digest différent : aucun acquittement local.
+5. Réponse tardive après expiration/remplacement du lease : aucun outcome local ne peut être écrit par l'ancien owner.
+6. Timeout ou erreur de décodage : aucun conflit, rejet permanent ou acquittement ne doit être inventé.
+7. Réponse `RetryableFailure` avec hint inférieur/supérieur au backoff local : le scheduler conserve le maximum des deux délais sans raccourcir le backoff.
+8. Rejeu après la frontière de rétention du reçu : définir et tester une politique qui interdit une seconde mutation pour toute durée de rejeu garantie.
+
+Aucun code, test, endpoint, format wire ou schéma n'est modifié par cette tranche documentaire. Le chemin client de récupération du commit d'acquittement est déjà intégré et validé ; le replay après réponse réseau perdue reste un critère d'intégration serveur/client non démontré.
