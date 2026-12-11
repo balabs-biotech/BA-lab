@@ -7,7 +7,8 @@
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
-    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, SyncAcknowledgement,
+    MeasurementId, MeasurementRecord, ObservationTarget, OfflineSyncQueuePort, StockFulfillmentAppend,
+    StockFulfillmentPort, SyncAcknowledgement,
     SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
     SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind,
     SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
@@ -241,6 +242,7 @@ pub enum SqliteStorageError {
     SyncDeliveryClaimNotOwned,
     InvalidStoredMaterialLot,
     InvalidStoredStockFulfillment,
+    InvalidStockFulfillmentAppend,
 }
 
 #[test]
@@ -351,6 +353,9 @@ impl std::fmt::Display for SqliteStorageError {
             ),
             Self::InvalidStoredStockFulfillment => formatter.write_str(
                 "stored stock fulfillment data failed domain validation",
+            ),
+            Self::InvalidStockFulfillmentAppend => formatter.write_str(
+                "stock fulfillment append failed domain validation",
             ),
         }
     }
@@ -1493,6 +1498,245 @@ impl SqliteTransaction {
             return Err(SqliteStorageError::ContextScopeMismatch);
         }
         Ok(())
+    }
+}
+
+
+/// SQLite adapter for the complete stock, reservation, allocation and fulfillment ledger.
+pub struct SqliteStockFulfillmentPort<'a> {
+    materials: &'a MaterialRegister,
+}
+
+impl<'a> SqliteStockFulfillmentPort<'a> {
+    pub fn new(materials: &'a MaterialRegister) -> Self {
+        Self { materials }
+    }
+}
+
+impl StockFulfillmentPort<SqliteTransaction> for SqliteStockFulfillmentPort<'_> {
+    type Error = SqliteStorageError;
+
+    fn load(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &ApplicationContext,
+    ) -> Result<Option<cultureops_core::StockFulfillmentSnapshot>, Self::Error> {
+        transaction.ensure_context_scope(context)?;
+        transaction.load_stock_fulfillment(self.materials)
+    }
+
+    fn append(
+        &self,
+        transaction: &mut SqliteTransaction,
+        context: &ApplicationContext,
+        changes: StockFulfillmentAppend,
+        expected_revision: u64,
+    ) -> Result<u64, Self::Error> {
+        transaction.ensure_context_scope(context)?;
+        let current = transaction.load_stock_fulfillment(self.materials)?;
+        let actual_revision = current.as_ref().map_or(0, |snapshot| snapshot.revision());
+        if actual_revision != expected_revision {
+            return Err(SqliteStorageError::RevisionConflict {
+                expected: expected_revision,
+                actual: actual_revision,
+            });
+        }
+        let next_revision = expected_revision
+            .checked_add(1)
+            .ok_or(SqliteStorageError::RevisionExhausted)?;
+        let expected_sql_revision = i64::try_from(expected_revision)
+            .map_err(|_| SqliteStorageError::RevisionExhausted)?;
+        let next_sql_revision = i64::try_from(next_revision)
+            .map_err(|_| SqliteStorageError::RevisionExhausted)?;
+
+        let stored_lots = transaction.load_material_lots(self.materials)?;
+        let core_lots = stored_lots
+            .lots()
+            .iter()
+            .map(|lot| {
+                cultureops_core::MaterialLot::new(
+                    cultureops_core::MaterialLotId::parse(lot.id().as_str())
+                        .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
+                    cultureops_core::MaterialId::parse(lot.material_id().as_str())
+                        .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
+                    lot.lot_code(),
+                    lot.received_at(),
+                    lot.expires_at(),
+                    lot.quantity(),
+                    lot.unit_code(),
+                )
+                .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        let lots = cultureops_core::MaterialLotRegister::from_catalog(core_lots, self.materials)
+            .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?;
+
+        let mut movements = current
+            .as_ref()
+            .map(|snapshot| snapshot.ledger().stock().movements().to_vec())
+            .unwrap_or_default();
+        let mut reservation_events = current
+            .as_ref()
+            .map(|snapshot| snapshot.ledger().reservations().events().to_vec())
+            .unwrap_or_default();
+        let mut allocation_events = current
+            .as_ref()
+            .map(|snapshot| snapshot.ledger().allocations().events().to_vec())
+            .unwrap_or_default();
+        let mut consumption_links = current
+            .as_ref()
+            .map(|snapshot| snapshot.ledger().fulfillment().links().to_vec())
+            .unwrap_or_default();
+        movements.extend_from_slice(changes.movements());
+        reservation_events.extend_from_slice(changes.reservation_events());
+        allocation_events.extend_from_slice(changes.allocation_events());
+        consumption_links.extend_from_slice(changes.consumption_links());
+
+        cultureops_core::StockFulfillmentLedger::new(
+            movements,
+            reservation_events,
+            allocation_events,
+            consumption_links,
+            &lots,
+        )
+        .map_err(|_| SqliteStorageError::InvalidStockFulfillmentAppend)?;
+
+        transaction
+            .connection
+            .execute_batch("SAVEPOINT stock_fulfillment_append")?;
+        let write_result = (|| -> Result<(), SqliteStorageError> {
+            for movement in changes.movements() {
+                let kind = match movement.kind() {
+                    cultureops_core::StockMovementKind::Consumed => "consumed",
+                    cultureops_core::StockMovementKind::Lost => "lost",
+                    cultureops_core::StockMovementKind::Adjustment => "adjustment",
+                };
+                transaction.connection.execute(
+                    "INSERT INTO stock_movements
+                        (user_id, organization_id, movement_id, lot_id, kind,
+                         quantity_delta, occurred_at, reason)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        movement.id().as_str(),
+                        movement.lot_id().as_str(),
+                        kind,
+                        movement.quantity_delta(),
+                        movement.occurred_at(),
+                        movement.reason()
+                    ],
+                )?;
+            }
+            for event in changes.reservation_events() {
+                let kind = match event.kind() {
+                    cultureops_core::StockReservationEventKind::Reserved => "reserved",
+                    cultureops_core::StockReservationEventKind::Released => "released",
+                };
+                transaction.connection.execute(
+                    "INSERT INTO stock_reservation_events
+                        (user_id, organization_id, event_id, reservation_id, lot_id,
+                         kind, quantity, occurred_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        event.id().as_str(),
+                        event.reservation_id().as_str(),
+                        event.lot_id().as_str(),
+                        kind,
+                        event.quantity(),
+                        event.occurred_at()
+                    ],
+                )?;
+            }
+            for event in changes.allocation_events() {
+                let kind = match event.kind() {
+                    cultureops_core::StockAllocationEventKind::Allocated => "allocated",
+                    cultureops_core::StockAllocationEventKind::Released => "released",
+                };
+                transaction.connection.execute(
+                    "INSERT INTO stock_allocation_events
+                        (user_id, organization_id, event_id, allocation_id, reservation_id,
+                         operation_id, kind, quantity, occurred_at)
+                     VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        event.id().as_str(),
+                        event.allocation_id().as_str(),
+                        event.reservation_id().as_str(),
+                        event.operation_id().as_str(),
+                        kind,
+                        event.quantity(),
+                        event.occurred_at()
+                    ],
+                )?;
+            }
+            for link in changes.consumption_links() {
+                transaction.connection.execute(
+                    "INSERT INTO stock_consumption_links
+                        (user_id, organization_id, allocation_id, movement_id)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        link.allocation_id().as_str(),
+                        link.movement_id().as_str()
+                    ],
+                )?;
+            }
+
+            if current.is_some() {
+                let changed = transaction.connection.execute(
+                    "UPDATE stock_fulfillment_revisions SET revision = ?1
+                     WHERE user_id = ?2 AND organization_id = ?3 AND revision = ?4",
+                    params![
+                        next_sql_revision,
+                        transaction.user_id,
+                        transaction.organization_id,
+                        expected_sql_revision
+                    ],
+                )?;
+                if changed != 1 {
+                    return Err(SqliteStorageError::RevisionConflict {
+                        expected: expected_revision,
+                        actual: actual_revision,
+                    });
+                }
+            } else {
+                transaction.connection.execute(
+                    "INSERT INTO stock_fulfillment_revisions
+                        (user_id, organization_id, revision)
+                     VALUES (?1, ?2, ?3)",
+                    params![
+                        transaction.user_id,
+                        transaction.organization_id,
+                        next_sql_revision
+                    ],
+                )?;
+            }
+            Ok(())
+        })();
+
+        if let Err(error) = write_result {
+            let _ = transaction.connection.execute_batch(
+                "ROLLBACK TO SAVEPOINT stock_fulfillment_append;
+                 RELEASE SAVEPOINT stock_fulfillment_append;",
+            );
+            return Err(error);
+        }
+        if let Err(error) = transaction
+            .connection
+            .execute_batch("RELEASE SAVEPOINT stock_fulfillment_append")
+        {
+            let _ = transaction.connection.execute_batch(
+                "ROLLBACK TO SAVEPOINT stock_fulfillment_append;
+                 RELEASE SAVEPOINT stock_fulfillment_append;",
+            );
+            return Err(SqliteStorageError::Sqlite(error));
+        }
+        Ok(next_revision)
     }
 }
 
@@ -6913,7 +7157,7 @@ mod mycology_measurement_use_case_tests {
 mod stock_fulfillment_sqlite_port_tests {
     use super::*;
     use cultureops_core::{
-        ApplicationContext, MaterialLotId as CoreMaterialLotId, MaterialId as CoreMaterialId,
+        ApplicationContext, MaterialLotId as CoreMaterialLotId,
         RequestId, StockFulfillmentAppend, StockFulfillmentPort, StockMovement,
         StockMovementId, StockMovementKind, UserId, OrganizationId,
     };
@@ -6984,6 +7228,5 @@ mod stock_fulfillment_sqlite_port_tests {
 
         drop(store);
         let _ = std::fs::remove_file(path);
-        let _ = CoreMaterialId::parse("MAT-STOCK-PORT").unwrap();
     }
 }
