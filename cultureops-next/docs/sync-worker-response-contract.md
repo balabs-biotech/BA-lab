@@ -329,3 +329,28 @@ Le payload futur ne doit pas accepter un `actor_id` ou un `observer_id` comme pr
 La validation Core ne remplace pas l'autorisation serveur : les contrôles de référence, d'appartenance organisationnelle et d'écriture doivent être réexécutés dans la transaction autorisée. Le registre en mémoire ne constitue pas une preuve de cohérence concurrente entre deux clients.
 
 **Résultat de cette qualification :** elle réduit les hypothèses dangereuses, mais ne ferme pas OPS-01. Restent à arbitrer explicitement les opérations retenues, leur sémantique append-only/révision, les permissions, les liens atomiques et la provenance des imports. WIRE-01, RET-01, ERR-01 et PG-01 restent également ouvertes.
+
+
+## Qualification OPS-01 — frontière réelle du registre Mycology
+
+Inspection complémentaire de `cultureops-mycology/src/lib.rs`, de l'adaptateur `cultureops-application-adapters/src/mycology_relationships.rs` et du use case générique `cultureops-application/src/biological_use_case.rs`.
+
+### Registre des cultures
+
+- `CultureRecord` est un agrégat de données public construit par struct literal : identifiant de culture, souche, référence opaque de matériel laboratoire, parent optionnel et génération.
+- `MycologyCultureRegister::new(catalog, cultures)` valide un instantané complet : unicité des identifiants, existence de la souche dans le catalogue, génération racine égale à zéro, parent existant, même souche entre parent et enfant, génération enfant égale à parent + 1, absence de cycle et cohérence de lignée.
+- Le registre expose les cultures et la recherche par identifiant, mais aucun mutateur ou commande métier de création, modification, transfert ou suppression n'a été trouvé dans ce crate.
+- La référence de matériel reste volontairement opaque : le registre Mycology ne résout pas le catalogue ni le stock Laboratory.
+
+### Services applicatifs observés
+
+- `MycologyCrossDomainReferenceResolver` résout l'existence des cultures, échantillons, événements et observations et normalise leurs relations biologiques ; il ne crée ni ne modifie ces enregistrements et ne confère aucune autorisation.
+- `execute_authorized_biological_use_case` fournit un cadre générique transactionnel : ouverture, autorisation, résolution de la référence biologique, exécution d'une closure, commit ; une erreur avant commit laisse la transaction non commitée. Ce n'est pas une commande Culture spécifique et son closure ne définit pas à elle seule un payload synchronisable.
+
+### Conséquence pour le catalogue d'opérations
+
+Le modèle actuel permet de définir des validations de cohérence d'un instantané Culture, mais ne permet pas d'affirmer qu'une commande métier de création ou de mise à jour existe déjà. Il manque encore une décision explicite sur le cas d'usage initial (création seulement ou cycle de vie plus large), les champs autorisés, l'identité de la souche, la référence de matériel, la politique de correction et l'effet transactionnel attendu.
+
+**Qualification mise à jour :** une opération initiale « enregistrer une culture » est un candidat possible, mais elle ne doit pas être codée dans le wire contract avant approbation de son sens métier et de sa sémantique de correction. Ne pas transformer le constructeur de registre en API de mutation, ni supposer que l'absence de mutateur signifie une politique append-only approuvée.
+
+OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Aucun type de payload réseau, endpoint, statut HTTP, migration ou commande n'a été ajouté par cette inspection.
