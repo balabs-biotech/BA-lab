@@ -390,3 +390,37 @@ Les modèles examinés sont des constructeurs et validateurs d'instantanés/ledg
 **Décision proposée pour OPS-01 :** commencer par un vertical slice restreint et auditable (réception de lot + mouvement initial, ou mouvement isolé sur lot déjà connu) avant d'exposer la chaîne de production complète. Le choix dépend de la règle métier réelle de réception et de la façon dont les quantités sont saisies. Ne pas fixer ce choix sans approbation produit.
 
 OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Aucun payload, endpoint, statut HTTP, migration ou commande réseau n'a été créé.
+
+## Qualification OPS-01 — ports applicatifs Laboratory déjà définis
+
+Inspection complémentaire de `cultureops-core/src/application_ports.rs`, des modules `cultureops-application` et des adaptateurs `cultureops-application-adapters`.
+
+### Contrats de persistance présents dans le Core
+
+- `ProductionOperationHistorySnapshot` regroupe une opération, ses événements et une révision. Son constructeur revalide l'historique via `ProductionOperationRegister`.
+- `ProductionOperationHistoryPort` expose `load` et `append_event`. L'ajout est spécifié comme un compare-and-append atomique : la révision stockée doit égaler `expected_revision`, un seul événement est ajouté et la nouvelle révision est retournée. Une révision périmée ne doit rien écrire.
+- `StockFulfillmentSnapshot` regroupe le ledger de stock/engagement et sa révision.
+- `StockFulfillmentAppend` rassemble quatre flux append-only : mouvements, événements de réservation, événements d'allocation et liens de consommation. Un append vide est rejeté.
+- `StockFulfillmentPort` expose `load` et `append`. L'adaptateur doit comparer la révision, valider le ledger complet résultant et écrire les quatre flux atomiquement ; une révision périmée ou un ledger invalide ne doit modifier aucun flux.
+
+Ces ports ne sont donc pas de simples modèles de domaine : ils spécifient déjà des frontières de persistance et des garanties de concurrence attendues. Ils restent toutefois des interfaces abstraites. Leur documentation impose également à l'adaptateur de restreindre chaque lecture/écriture au contexte applicatif et de réexécuter l'autorisation et l'isolation organisationnelle.
+
+### Orchestration et adaptateurs effectivement trouvés
+
+- `cultureops-application` expose un `UseCaseUnitOfWork` générique, un port d'autorisation et un exécuteur transactionnel générique. Il ouvre la transaction, autorise, exécute la closure puis commit ; les échecs avant commit laissent la transaction non commitée.
+- Le use case biologique ajoute la résolution d'une référence avant l'exécution. Il est orienté résolution biologique et ne constitue pas un use case de réception de lot, de mouvement de stock ou de production.
+- `cultureops-application-adapters` contient actuellement les adaptateurs de résolution de références biologiques et de catalogue matériel. Aucun adaptateur concret pour `ProductionOperationHistoryPort` ou `StockFulfillmentPort` n'a été trouvé dans l'inventaire du crate.
+- Aucun use case applicatif dédié n'a été identifié pour transformer les objets Laboratory (réception, mouvement, réservation, consommation, sortie, perte) en commandes métier transactionnelles utilisant ces ports.
+
+### Conséquence pour OPS-01
+
+La qualification précédente doit être précisée : les garanties de persistance et de concurrence sont déjà spécifiées au niveau des ports Core, mais leur implémentation concrète et leur orchestration métier restent à construire ou à localiser dans une autre couche.
+
+1. **Historique de production** : le contrat compare-and-append fournit une base exploitable pour les événements de cycle de vie, sous réserve d'un adaptateur réellement transactionnel.
+2. **Stock et fulfillment** : le contrat groupé est plus large qu'un simple append de mouvement ; il impose de valider ensemble les mouvements, réservations, allocations et liens de consommation.
+3. **Réception de lot** : elle n'est pas couverte explicitement par `StockFulfillmentAppend`, dont les quatre collections ne comprennent pas de création de `MaterialLot`. Il ne faut donc pas prétendre que le port couvre déjà la réception physique.
+4. **Production complète** : les ports actuels ne définissent pas à eux seuls la transaction qui lie consommation, sortie, intrants, pertes et lot produit. Le modèle métier et le port de stock doivent être reliés par un use case explicite avant de découper des opérations réseau.
+
+**Décision de conception mise à jour :** ne pas créer un nouveau port générique de stock ou de production avant d'avoir vérifié l'utilisation des ports existants. La prochaine étape technique est de définir, après approbation produit, le premier use case concret qui les orchestre, puis un adaptateur persistant et ses tests de concurrence/rollback. La réception de lot reste un trou contractuel distinct à traiter explicitement.
+
+OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Cette qualification documentaire n'ajoute ni endpoint, ni payload réseau, ni migration, ni adaptateur serveur.
