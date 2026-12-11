@@ -78,6 +78,8 @@ La réponse est un objet JSON avec un discriminateur obligatoire kind. Valeurs p
 
 Les valeurs de code JSON sont des chaînes stables en snake_case, non les noms Rust formatés par debug. Les messages humains éventuels sont auxiliaires ; aucun client ne prend une décision métier à partir d'un texte libre.
 
+Le reçu wire ne transporte pas de user_id. L'adaptateur client reconstruit le LocalStorageScope attendu à partir de l'identité issue de la session authentifiée et de l'organization_id de l'opération ; il valide ensuite le reçu complet contre ce scope local, l'operation_id et le digest avant tout acquittement. Le serveur ne fait jamais confiance à un user_id fourni dans le corps.
+
 ## 4. Mapping HTTP proposé
 
 Le statut et le corps doivent être cohérents. Le client vérifie les deux ; il ne déduit jamais un succès du statut seul.
