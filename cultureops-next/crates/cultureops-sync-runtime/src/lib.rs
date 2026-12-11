@@ -3755,7 +3755,9 @@ mod tests {
                 },
                 capabilities: &capabilities,
             },
-            || -> Result<SyncDeliveryOwnerToken, &'static str> { panic!("a deferred FIFO head must not request a new owner token") },
+            || -> Result<SyncDeliveryOwnerToken, &'static str> {
+                panic!("a deferred FIFO head must not request a new owner token")
+            },
             |_| panic!("a deferred FIFO head must not build another envelope"),
             || 1_800_000_080,
         ))
