@@ -860,6 +860,7 @@ impl std::fmt::Display for AmbiguousCommitError {
 struct AmbiguousCommitTransaction {
     inner: Option<SqliteTransaction>,
     lose_next_confirmation: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    lose_after_commits: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl ApplicationTransaction for AmbiguousCommitTransaction {
@@ -871,9 +872,18 @@ impl ApplicationTransaction for AmbiguousCommitTransaction {
             .expect("transaction is committed only once")
             .commit()
             .map_err(AmbiguousCommitError::Storage)?;
+        let countdown_reached = self
+            .lose_after_commits
+            .fetch_update(
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::SeqCst,
+                |remaining| remaining.checked_sub(1),
+            )
+            .is_err();
         if self
             .lose_next_confirmation
             .swap(false, std::sync::atomic::Ordering::SeqCst)
+            || countdown_reached
         {
             return Err(AmbiguousCommitError::LostCommitConfirmation);
         }
@@ -884,6 +894,7 @@ impl ApplicationTransaction for AmbiguousCommitTransaction {
 struct AmbiguousCommitUnitOfWork<'a> {
     store: &'a SqliteLocalStore,
     lose_next_confirmation: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    lose_after_commits: std::sync::Arc<std::sync::atomic::AtomicUsize>,
 }
 
 impl LocalStorageUnitOfWork for AmbiguousCommitUnitOfWork<'_> {
@@ -898,6 +909,7 @@ impl LocalStorageUnitOfWork for AmbiguousCommitUnitOfWork<'_> {
                     .map_err(AmbiguousCommitError::Storage)?,
             ),
             lose_next_confirmation: std::sync::Arc::clone(&self.lose_next_confirmation),
+            lose_after_commits: std::sync::Arc::clone(&self.lose_after_commits),
         })
     }
 }
@@ -1129,6 +1141,146 @@ impl SyncTransportPort for LostConfirmationTransport {
 }
 
 #[test]
+fn one_shot_worker_recovers_ambiguous_sqlite_claim_commit_without_preparing_or_sending() {
+    use cultureops_sync_runtime::{
+        run_one_sync_worker_invocation, SyncRuntimeTokenClaimRequest, SyncRuntimeWorkerRequest,
+    };
+
+    struct NeverTransport {
+        calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl SyncTransportPort for NeverTransport {
+        type Error = &'static str;
+
+        async fn send(
+            &self,
+            _envelope: &SyncTransportEnvelope,
+        ) -> Result<SyncServerResponse, Self::Error> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            panic!("transport must not run after an ambiguous claim commit with a live lease");
+        }
+    }
+
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path: PathBuf = std::env::temp_dir().join(format!(
+        "cultureops-sync-ambiguous-claim-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let context = ApplicationContext::new(
+        UserId::parse("ambiguous-claim-user").unwrap(),
+        OrganizationId::parse("ambiguous-claim-org").unwrap(),
+        RequestId::parse("ambiguous-claim-request").unwrap(),
+    );
+    let scope = LocalStorageScope::from_context(&context);
+    let bytes = b"measurement:temperature=22.5";
+    let digest = SyncPayloadDigest::sha256(bytes);
+    let metadata = SyncPayloadMetadata::from_canonical_bytes(
+        "measurement",
+        1,
+        "sha256",
+        "measurement-utf8-v1",
+        bytes,
+    )
+    .unwrap();
+    let operation_id = SyncOperationId::parse("ambiguous-claim-operation").unwrap();
+    let operation = SyncOperation::new_versioned(
+        operation_id.clone(),
+        scope.clone(),
+        String::from_utf8(bytes.to_vec()).unwrap(),
+        metadata,
+    );
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let mut enqueue = store.begin_local(&scope).unwrap();
+    assert_eq!(
+        store.enqueue(&mut enqueue, &scope, operation).unwrap(),
+        cultureops_core::SyncEnqueueOutcome::Queued
+    );
+    enqueue.commit().unwrap();
+
+    let unit = AmbiguousCommitUnitOfWork {
+        store: &store,
+        lose_next_confirmation: std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false)),
+        // The first worker transaction is the FIFO snapshot; the second is
+        // the durable claim. Lose only the second commit confirmation.
+        lose_after_commits: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(1)),
+    };
+    let queue = AmbiguousCommitQueue { store: &store };
+    let transport = NeverTransport {
+        calls: std::sync::atomic::AtomicUsize::new(0),
+    };
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let runtime_policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    let capabilities = SyncCapabilityDocument::new(
+        1,
+        vec![1],
+        vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+        false,
+        1,
+        1024,
+        128,
+        vec![SyncDigestCapability::new("sha256", "measurement-utf8-v1").unwrap()],
+        vec!["per-item-results".into()],
+    )
+    .unwrap();
+    let preparations = std::sync::atomic::AtomicUsize::new(0);
+
+    let result = block_on(run_one_sync_worker_invocation(
+        &unit,
+        &queue,
+        &transport,
+        SyncRuntimeWorkerRequest {
+            claim: SyncRuntimeTokenClaimRequest {
+                scope: &scope,
+                read_limit: 16,
+                now: 100,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &runtime_policy,
+                lease_duration_seconds: 90,
+            },
+            capabilities: &capabilities,
+        },
+        || Ok::<_, &'static str>(SyncDeliveryOwnerToken::parse("ambiguous-claim-owner").unwrap()),
+        |_| {
+            preparations.fetch_add(1, Ordering::SeqCst);
+            Err::<cultureops_sync_runtime::SyncRuntimePreparedEnvelope, _>(
+                "envelope must not be prepared",
+            )
+        },
+        || 110,
+    ))
+    .unwrap();
+
+    assert_eq!(
+        result,
+        cultureops_sync_runtime::SyncRuntimeWorkerOutcome::WaitUntil(190)
+    );
+    assert_eq!(preparations.load(Ordering::SeqCst), 0);
+    assert_eq!(transport.calls.load(Ordering::SeqCst), 0);
+
+    drop(unit);
+    drop(queue);
+    drop(store);
+    let reopened = SqliteLocalStore::open(&path).unwrap();
+    let mut read = reopened.begin_local(&scope).unwrap();
+    let pending = reopened.pending_entries(&mut read, &scope, 16).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].operation().id(), &operation_id);
+    assert_eq!(pending[0].attempt_count(), 1);
+    assert_eq!(pending[0].last_attempt_at(), Some(100));
+    assert_eq!(pending[0].delivery_lease_expires_at(), Some(190));
+    assert_eq!(
+        pending[0].operation().payload_metadata().unwrap().digest(),
+        &digest
+    );
+    read.commit().unwrap();
+
+    drop(reopened);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
 fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_is_lost() {
     use cultureops_sync_runtime::{
         run_one_sync_worker_invocation, SyncRuntimeTokenClaimRequest, SyncRuntimeWorkerRequest,
@@ -1174,6 +1326,7 @@ fn one_shot_dispatch_recovers_acknowledgement_after_sqlite_commit_confirmation_i
     let unit = AmbiguousCommitUnitOfWork {
         store: &store,
         lose_next_confirmation: std::sync::Arc::clone(&lose_next_confirmation),
+        lose_after_commits: std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(usize::MAX)),
     };
     let queue = AmbiguousCommitQueue { store: &store };
     let transport = LostConfirmationTransport {
