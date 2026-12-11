@@ -6655,4 +6655,30 @@ mod mycology_measurement_use_case_tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn empty_stock_fulfillment_revision_reloads_as_a_validated_snapshot() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let catalog = MaterialRegister::new(Vec::new()).unwrap();
+        let mut transaction = store.begin_local(&scope("stock-user", "stock-org")).unwrap();
+        transaction.connection.execute(
+            "INSERT INTO stock_fulfillment_revisions (user_id, organization_id, revision)
+             VALUES (?1, ?2, 0)",
+            params!["stock-user", "stock-org"],
+        ).unwrap();
+
+        let snapshot = transaction.load_stock_fulfillment(&catalog).unwrap().unwrap();
+
+        assert_eq!(snapshot.revision(), 0);
+        assert!(snapshot.ledger().stock().movements().is_empty());
+        assert!(snapshot.ledger().reservations().events().is_empty());
+        assert!(snapshot.ledger().allocations().events().is_empty());
+        assert!(snapshot.ledger().fulfillment().links().is_empty());
+
+        transaction.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
