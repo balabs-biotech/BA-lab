@@ -596,7 +596,7 @@ where
     let previous_attempt_count = entries
         .iter()
         .find(|entry| entry.operation().id() == &operation_id)
-        .map(SyncQueueEntry::attempt_count)
+        .map(|entry| entry.attempt_count())
         .ok_or_else(|| {
             SyncRuntimeTrackedClaimError::Claim(SyncRuntimeTokenClaimError::Storage(
                 SyncRuntimeClaimError::DispatchEntryMissing,
@@ -1135,7 +1135,7 @@ pub async fn run_one_sync_worker_invocation<
     request: SyncRuntimeWorkerRequest<'_>,
     token_provider: TokenProvider,
     envelope_factory: EnvelopeFactory,
-    clock: Clock,
+    mut clock: Clock,
 ) -> Result<
     SyncRuntimeWorkerOutcome,
     SyncRuntimeWorkerError<U::Error, TokenError, EnvelopeError, T::Error>,
