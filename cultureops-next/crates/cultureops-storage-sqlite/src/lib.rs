@@ -7841,9 +7841,18 @@ mod stock_fulfillment_sqlite_port_tests {
                     .unwrap();
             first_start.wait();
             let mut transaction = store.begin_local(&scope).unwrap();
-            let revision = port.append(&mut transaction, &context, changes, 0).unwrap();
-            transaction.commit().unwrap();
-            revision
+            let outcome = port.append(&mut transaction, &context, changes, 0);
+            match outcome {
+                Ok(revision) => {
+                    transaction.commit().unwrap();
+                    Ok(revision)
+                }
+                Err(SqliteStorageError::RevisionConflict { expected: 0, actual: 1 }) => {
+                    transaction.commit().unwrap();
+                    Err((0, 1))
+                }
+                Err(error) => panic!("unexpected concurrent append error: {error:?}"),
+            }
         });
 
         let second_path = path.clone();
@@ -7888,10 +7897,19 @@ mod stock_fulfillment_sqlite_port_tests {
             }
         });
 
-        let first_revision = first.join().unwrap();
+        let first_outcome = first.join().unwrap();
         let second_outcome = second.join().unwrap();
-        assert_eq!(first_revision, 1);
-        assert!(matches!(second_outcome, Err((0, 1))));
+        assert_eq!(
+            [first_outcome.is_ok(), second_outcome.is_ok()]
+                .into_iter()
+                .filter(|succeeded| *succeeded)
+                .count(),
+            1
+        );
+        assert!(
+            matches!(first_outcome, Ok(1)) && matches!(second_outcome, Err((0, 1)))
+                || matches!(second_outcome, Ok(1)) && matches!(first_outcome, Err((0, 1)))
+        );
 
         let verify_store = SqliteLocalStore::open(&path).unwrap();
         let mut read = verify_store.begin_local(&scope).unwrap();
