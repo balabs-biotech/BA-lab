@@ -2237,6 +2237,7 @@ mod tests {
         SyncConflictResolutionOutcome, SyncDeliveryDecision, SyncDeliveryLease,
         SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
         SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, UserId,
+        Material, MaterialCategory, MaterialLot, MaterialLotRegister, MaterialRegister,
     };
     use rusqlite::params;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -2295,6 +2296,48 @@ mod tests {
             OrganizationId::parse(organization).unwrap(),
             cultureops_core::RequestId::parse("sqlite-test-request").unwrap(),
         ))
+    }
+
+    #[test]
+    fn typed_material_lots_survive_reopening_the_store_and_reconstruct_against_catalogue() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let materials = MaterialRegister::new(vec![
+            Material::new("MAT-GRAIN", "Grain", MaterialCategory::Substrate).unwrap(),
+        ])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-001",
+            "MAT-GRAIN",
+            "SUPPLIER-2026-01",
+            100,
+            Some(500),
+            12.5,
+            "kg",
+        )
+        .unwrap();
+
+        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        writer.put_material_lot(&lot).unwrap();
+        writer.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let reader = reopened.begin_local(&scope("user-a", "org-a")).unwrap();
+        let lots = reader.load_material_lots(&materials).unwrap();
+        let restored = lots
+            .lot(&cultureops_laboratory::MaterialLotId::parse("LOT-001").unwrap())
+            .unwrap();
+        assert_eq!(restored.material_id().as_str(), "MAT-GRAIN");
+        assert_eq!(restored.lot_code(), "SUPPLIER-2026-01");
+        assert_eq!(restored.received_at(), 100);
+        assert_eq!(restored.expires_at(), Some(500));
+        assert_eq!(restored.quantity(), 12.5);
+        assert_eq!(restored.unit_code(), "kg");
+        reader.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
