@@ -6875,7 +6875,7 @@ mod mycology_measurement_use_case_tests {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let catalog = MaterialRegister::new(Vec::new()).unwrap();
-        let mut transaction = store
+        let transaction = store
             .begin_local(&LocalStorageScope::from_context(&ApplicationContext::new(
                 UserId::parse("stock-user").unwrap(),
                 OrganizationId::parse("stock-org").unwrap(),
