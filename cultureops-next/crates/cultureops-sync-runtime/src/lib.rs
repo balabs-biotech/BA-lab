@@ -897,7 +897,11 @@ pub enum SyncRuntimeDispatchError<TransportError, StorageError> {
     Persistence(SyncRuntimeApplyError<StorageError>),
     ConflictPersistence(SyncRuntimeConflictError<StorageError>),
     RejectionPersistence(SyncRuntimeRejectionError<StorageError>),
-    RetryPersistence(SyncRuntimeRetryError<StorageError>),
+    RetryPersistence {
+        error: SyncRuntimeRetryError<StorageError>,
+        response_received_at: i64,
+        retry_after_seconds: Option<u64>,
+    },
 }
 
 /// Executes one claimed delivery end to end.
@@ -1042,7 +1046,11 @@ where
                 persistence_now,
                 response.retry_after_seconds(),
             )
-            .map_err(SyncRuntimeDispatchError::RetryPersistence)?;
+            .map_err(|error| SyncRuntimeDispatchError::RetryPersistence {
+                error,
+                response_received_at: persistence_now,
+                retry_after_seconds: response.retry_after_seconds(),
+            })?;
             Ok(SyncRuntimeApplyResult::RetryableFailure {
                 code: response.code(),
                 retry_after_seconds: response.retry_after_seconds(),
@@ -1114,6 +1122,8 @@ pub enum SyncRuntimeWorkerOutcome {
     Delivered(SyncRuntimeApplyResult),
     /// The server accepted the operation and SQLite confirms it is already acknowledged.
     RecoveredAcknowledgement,
+    /// SQLite confirms that a retry deadline was committed despite an ambiguous result.
+    RecoveredRetrySchedule,
     /// A fresh FIFO evaluation is required before another claim can be attempted.
     ReevaluateQueue,
     /// Durable state was inconsistent after an ambiguous claim commit.
@@ -1127,6 +1137,7 @@ pub enum SyncRuntimeWorkerError<StorageError, TokenError, EnvelopeError, Transpo
     Envelope(EnvelopeError),
     Dispatch(SyncRuntimeDispatchError<TransportError, StorageError>),
     AcknowledgementRecovery(SyncRuntimeAcknowledgementRecoveryError<StorageError>),
+    RetryRecovery(SyncRuntimeRetryRecoveryError<StorageError>),
     ClaimRecovery(SyncRuntimeClaimRecoveryError<StorageError>),
 }
 
@@ -1238,6 +1249,43 @@ where
 
     let result = match result {
         Ok(result) => result,
+        Err(SyncRuntimeDispatchError::RetryPersistence {
+            error,
+            response_received_at,
+            retry_after_seconds,
+        }) if matches!(
+            &error,
+            SyncRuntimeRetryError::Storage {
+                stage: SyncRuntimeStorageStage::CommitRetry,
+                ..
+            }
+        ) => {
+            let recovery = recover_ambiguous_retry(
+                unit_of_work,
+                queue,
+                SyncRuntimeRetryRecoveryRequest {
+                    scope,
+                    operation_id: operation.id(),
+                    response_received_at,
+                    retry_after_seconds,
+                },
+            )
+            .map_err(SyncRuntimeWorkerError::RetryRecovery)?;
+            match recovery {
+                SyncRetryRecoveryDecision::RetryScheduled => {
+                    return Ok(SyncRuntimeWorkerOutcome::RecoveredRetrySchedule);
+                }
+                SyncRetryRecoveryDecision::ReevaluateQueue | SyncRetryRecoveryDecision::Pause => {
+                    return Err(SyncRuntimeWorkerError::Dispatch(
+                        SyncRuntimeDispatchError::RetryPersistence {
+                            error,
+                            response_received_at,
+                            retry_after_seconds,
+                        },
+                    ));
+                }
+            }
+        }
         Err(error)
             if matches!(
                 &error,
