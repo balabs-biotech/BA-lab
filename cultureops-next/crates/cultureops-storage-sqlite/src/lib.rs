@@ -7787,8 +7787,8 @@ mod stock_fulfillment_sqlite_port_tests {
             std::process::id()
         ));
         let _ = std::fs::remove_file(&path);
-        let context = context();
-        let scope = LocalStorageScope::from_context(&context);
+        let app_context = context();
+        let scope = LocalStorageScope::from_context(&app_context);
         let catalog = MaterialRegister::new(vec![Material::new(
             "MAT-STOCK-CONCURRENT",
             "Agar",
@@ -7817,8 +7817,8 @@ mod stock_fulfillment_sqlite_port_tests {
         let first_start = Arc::clone(&start);
         let first = thread::spawn(move || {
             let store = SqliteLocalStore::open(&first_path).unwrap();
-            let context = context();
-            let scope = LocalStorageScope::from_context(&context);
+            let app_context = context();
+            let scope = LocalStorageScope::from_context(&app_context);
             let catalog = MaterialRegister::new(vec![Material::new(
                 "MAT-STOCK-CONCURRENT",
                 "Agar",
@@ -7841,7 +7841,7 @@ mod stock_fulfillment_sqlite_port_tests {
                     .unwrap();
             first_start.wait();
             let mut transaction = store.begin_local(&scope).unwrap();
-            let outcome = port.append(&mut transaction, &context, changes, 0);
+            let outcome = port.append(&mut transaction, &app_context, changes, 0);
             match outcome {
                 Ok(revision) => {
                     transaction.commit().unwrap();
@@ -7859,8 +7859,8 @@ mod stock_fulfillment_sqlite_port_tests {
         let second_start = Arc::clone(&start);
         let second = thread::spawn(move || {
             let store = SqliteLocalStore::open(&second_path).unwrap();
-            let context = context();
-            let scope = LocalStorageScope::from_context(&context);
+            let app_context = context();
+            let scope = LocalStorageScope::from_context(&app_context);
             let catalog = MaterialRegister::new(vec![Material::new(
                 "MAT-STOCK-CONCURRENT",
                 "Agar",
@@ -7883,7 +7883,7 @@ mod stock_fulfillment_sqlite_port_tests {
                     .unwrap();
             second_start.wait();
             let mut transaction = store.begin_local(&scope).unwrap();
-            let outcome = port.append(&mut transaction, &context, changes, 0);
+            let outcome = port.append(&mut transaction, &app_context, changes, 0);
             match outcome {
                 Ok(revision) => {
                     transaction.commit().unwrap();
@@ -7914,7 +7914,7 @@ mod stock_fulfillment_sqlite_port_tests {
         let verify_store = SqliteLocalStore::open(&path).unwrap();
         let mut read = verify_store.begin_local(&scope).unwrap();
         let port = SqliteStockFulfillmentPort::new(&catalog);
-        let snapshot = port.load(&mut read, &context).unwrap().unwrap();
+        let snapshot = port.load(&mut read, &app_context).unwrap().unwrap();
         assert_eq!(snapshot.revision(), 1);
         assert_eq!(snapshot.ledger().stock().movements().len(), 1);
         assert!(
