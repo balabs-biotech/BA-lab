@@ -853,3 +853,50 @@ Pour le stock, le tri chronologique stable doit également préserver l'ordre d'
 6. Les tests couvrent séparément chaque flux : ordre global entre objets distincts n'est pas nécessairement une règle métier, alors que l'ordre relatif des événements d'un même objet l'est.
 
 Aucune séquence SQL, colonne, clé ou migration n'est créée dans cette tranche. Le mécanisme physique de séquencement reste à définir dans le contrat du port durable, mais il devra préserver l'ordre observable par ces registres.
+
+
+## Qualification du modèle SQLite de révision et de séquencement — précédent MeasurementHistory
+
+Inspection du schéma de `measurement_histories` / `measurement_records`, de `begin_local`, de l'implémentation `MeasurementHistoryPort<SqliteTransaction>` et de ses tests dans `cultureops-storage-sqlite/src/lib.rs`.
+
+### Mécanisme effectivement implémenté
+
+- Chaque historique de mesures est partitionné par `user_id + organization_id + target_type + target_id`. La table parent stocke une révision entière non négative.
+- Chaque enregistrement porte un `append_order` unique dans cette partition. L'adaptateur utilise la révision courante comme valeur d'append, puis incrémente la révision ; la lecture restitue les enregistrements par `append_order ASC`.
+- L'identifiant de mesure est unique à la fois dans l'historique et dans le périmètre utilisateur/organisation.
+- `begin_local` ouvre une transaction `BEGIN IMMEDIATE`. La connexion configure un délai d'attente de verrou de cinq secondes. Le verrou d'écriture SQLite est au niveau de la base, pas une réservation indépendante par historique ou par organisation.
+- Dans la transaction, l'append vérifie le contexte, compare la révision attendue à la révision stockée (absence = zéro), vérifie l'identifiant, crée l'en-tête si nécessaire, insère la mesure avec l'ordre d'append, puis avance la révision par mise à jour conditionnelle.
+- Le commit publie les changements ensemble. Le drop d'une transaction active déclenche un rollback.
+- Le schéma garantit l'unicité de l'ordre d'append et des identifiants par les contraintes SQL ; il n'utilise pas l'horodatage métier pour ordonner les lignes.
+
+### Preuves déjà présentes dans les tests
+
+- Round-trip typé conservant l'ordre d'append même lorsque la seconde mesure a un horodatage métier antérieur à la première.
+- Lecture chronologique distincte de la lecture dans l'ordre d'append.
+- Refus d'une révision obsolète et d'un identifiant dupliqué sans mutation persistée.
+- Rollback d'un append lorsque la transaction est abandonnée.
+- Refus d'une première écriture avec révision attendue incorrecte sans création d'historique vide.
+- Tests de verrou démontrant qu'un second `BEGIN IMMEDIATE` est bloqué tant que la transaction d'écriture est active, puis peut démarrer après commit ou drop.
+- Test de commit échoué démontrant le rollback et la libération du verrou.
+
+### Limites à ne pas extrapoler au stock
+
+Ce précédent prouve un modèle concret pour un flux simple de mesures. Il ne prouve pas encore :
+- la reconstruction et la validation atomiques d'un agrégat de stock composé de quatre flux ;
+- la lecture cohérente du catalogue et des lots avec ces flux dans le même périmètre transactionnel ;
+- la concurrence de deux commandes métier complètes sur le même agrégat de stock, avec vérification de la révision et reconstruction avant publication ;
+- une isolation concurrente par organisation : SQLite sérialise les écrivains au niveau de la base ;
+- le comportement multi-appareils ou la convergence d'une synchronisation distribuée.
+
+### Contrat à reprendre pour les prochains adaptateurs locaux
+
+Le modèle de mesures fournit un précédent crédible : révision d'agrégat, séquence d'append indépendante de la date métier, transaction immédiate, écriture conditionnelle et rollback global. Pour StockFulfillment, il faudra en plus reconstruire et valider les quatre flux ainsi que les références catalogue/lots avant de publier une seule nouvelle révision.
+
+Tests spécifiques encore nécessaires pour StockFulfillment :
+1. deux connexions ouvrent des transactions concurrentes ; le second écrivain ne peut pas lire/valider puis publier sur un état devenu obsolète ;
+2. une seule commande basée sur une révision donnée est publiée ; l'autre relit le nouvel état et échoue avec conflit de révision ou est explicitement rejouée ;
+3. les quatre flux et la révision restent inchangés si la validation d'un flux ou de l'agrégat échoue ;
+4. l'ordre d'append est conservé séparément dans chaque flux, y compris pour les horodatages égaux ;
+5. une fermeture/réouverture reconstruit le même ledger validé et la même révision.
+
+Aucune table de stock, séquence SQL, stratégie de partition ou migration n'est créée ici. Le verrou SQLite global est une caractéristique du backend local actuel, pas une garantie à transposer telle quelle au backend PostgreSQL.
