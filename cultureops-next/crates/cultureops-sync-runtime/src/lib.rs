@@ -1779,7 +1779,7 @@ mod inspection_tests {
             let mut queue = queue(Arc::clone(&committed), Arc::new(Mutex::new(false)));
             queue.fail_acknowledgement_commit = true;
             queue.preserve_phase_on_acknowledgement_commit_error = true;
-            *queue.durable_phase.lock().unwrap() = recovery_phase.clone();
+            *queue.durable_phase.lock().unwrap() = recovery_phase;
 
             let context = ApplicationContext::new(
                 UserId::parse("runtime-user").unwrap(),
