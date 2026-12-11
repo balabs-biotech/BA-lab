@@ -509,3 +509,43 @@ Ces cas constituent une matrice de critères, pas une preuve d'implémentation :
 - Les corrections métier des réceptions, les annulations après consommation et la politique de correction des événements historiques ne sont pas décidées ici.
 
 OPS-01 reste ouverte. Cette qualification ne fixe ni commande réseau, ni format JSON, ni endpoint, ni migration, ni règle de correction non présente dans le domaine.
+
+
+## Qualification OPS-01 — séparation des tests du domaine et des tests du port
+
+Une vérification des modules Core `stock_fulfillment.rs`, `production.rs` et `production_output.rs` affine le constat de couverture précédent. Il existe déjà une couverture métier substantielle du ledger et de la généalogie de production ; le manque concerne surtout la frontière transactionnelle des ports, et non l'absence de validation du domaine.
+
+### Tests métier Stock déjà présents dans Core
+
+Le module `stock_fulfillment.rs` contient notamment les tests suivants :
+
+- `partial_consumption_reduces_allocation_and_reservation_commitments_once` : une consommation partielle réduit correctement les engagements d'allocation et de réservation.
+- `one_physical_movement_cannot_fulfill_two_allocations` : un mouvement physique ne peut être lié deux fois.
+- `loss_movement_cannot_be_linked_as_production_consumption` : une perte ne peut pas être présentée comme consommation de production.
+- `integrated_ledger_rejects_unlinked_consumption_of_reserved_stock` : une consommation non liée ne peut pas contourner une réservation.
+- `integrated_ledger_rejects_consumption_beyond_the_allocation_total` : le cumul consommé ne peut dépasser l'allocation.
+- `integrated_fulfillment_can_consume_stock_held_by_its_reservation` : le lien de fulfillment permet de réconcilier une consommation avec la réservation qui la porte.
+- `released_allocation_cannot_be_fulfilled_by_a_later_movement` : une allocation libérée ne peut être consommée ultérieurement.
+
+Le module `production_output.rs` couvre également la traçabilité des pertes, la réconciliation des quantités consommées avec sorties et pertes, les unités incompatibles, les sorties partielles et les références de mouvements inconnues.
+
+### Ce que ces tests prouvent — et ne prouvent pas
+
+Ils prouvent des invariants des agrégats métier en mémoire : construction du ledger, validation croisée, calcul des engagements et généalogie. Ils ne prouvent pas :
+
+- que `StockFulfillmentPort::append` persiste les quatre flux dans une transaction unique ;
+- que `ProductionOperationHistoryPort::append_event` réalise un compare-and-append atomique ;
+- qu'une révision périmée laisse le stockage durable inchangé ;
+- que deux connexions concurrentes ne peuvent pas publier deux révisions gagnantes ;
+- que l'autorisation et l'isolation par utilisateur/organisation sont réappliquées dans l'adaptateur.
+
+**Correction de périmètre :** il serait inexact de dire que le domaine Stock/Production n'est pas testé. Le constat exact est que les tests métier existent, mais que les tests d'implémentation transactionnelle des deux ports restent absents dans les crates examinés.
+
+### Ordre de travail révisé
+
+1. Réutiliser les constructeurs et validations des agrégats Core existants ; ne pas réécrire leurs tests métier dans un fake de port.
+2. Définir des tests de contrat transactionnel indépendants : révision, visibilité avant/après commit, abandon, atomicité multi-flux, scope et course concurrente.
+3. Implémenter l'adaptateur durable seulement après confirmation du moteur et de la stratégie de persistance.
+4. Réexécuter les mêmes scénarios contre l'adaptateur réel ; réserver les tests PostgreSQL à deux connexions indépendantes aux garanties serveur de PG-01.
+
+Aucun test ni comportement n'a été modifié dans cette tranche documentaire. OPS-01, WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes.
