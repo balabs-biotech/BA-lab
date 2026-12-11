@@ -726,3 +726,34 @@ Relecture croisée de `cultureops-core/src/application_ports.rs` et de l'implém
 ### Décision encore bloquante
 
 Avant de fixer les clés SQL, confirmer l'unité métier du ledger : organisation entière ou sous-périmètre explicite (laboratoire/dépôt). Cette décision détermine la clé primaire de la révision, les index et les tests d'isolation. Aucune migration ni clé de partition additionnelle n'est créée dans cette tranche.
+
+
+## Qualification des corrections de lots — préserver la base historique
+
+Inspection de `cultureops-laboratory/src/material_lot.rs` et `stock.rs`.
+
+### Constat vérifié dans le domaine
+
+- `MaterialLot` est construit par `new` et expose ses champs par accesseurs ; aucune méthode de mutation, correction ou suppression n'est définie dans le fichier examiné.
+- `MaterialLotRegister` valide l'unicité de l'identifiant et la référence au matériau, puis expose le registre en lecture seule.
+- `StockLedger::balance` et `balance_at` partent tous deux de `MaterialLot.quantity()` puis additionnent les mouvements du lot. La quantité reçue est donc la base de tous les soldes, présents et historiques.
+- `StockMovementKind::Adjustment` existe déjà. Il accepte un delta positif ou négatif, exige une raison non vide et passe par les validations chronologiques et de non-négativité du ledger.
+- Les ajustements sont des mouvements de stock ; ils ne modifient pas les métadonnées du lot (code fournisseur, date de réception, péremption, matériau ou quantité reçue initiale).
+
+### Règle de conservation proposée
+
+1. Traiter l'identité du lot, son matériau, sa réception et sa quantité initiale comme un fait de réception immuable une fois référencé par des mouvements ou réservations.
+2. Corriger un écart de quantité constaté après réception au moyen d'un mouvement `Adjustment` daté au moment réel de la constatation, avec motif explicite ; ne pas réécrire `MaterialLot.quantity()` et ne pas antidater artificiellement l'ajustement.
+3. Ne jamais réutiliser un identifiant de lot pour représenter une autre réception ou un autre matériau.
+4. Pour les erreurs de métadonnées (code fournisseur, péremption, unité, matériau), le domaine actuel ne fournit pas de journal de correction. Avant d'autoriser ces corrections, décider s'il faut un événement append-only dédié et définir comment les vues historiques restituent la valeur connue à chaque date.
+5. Une correction de quantité initiale erronée à la réception est un cas distinct d'un écart d'inventaire ultérieur. Le modèle actuel ne permet pas de la représenter sans changer le fait initial ou introduire une sémantique dédiée ; ne pas détourner un ajustement ordinaire sans décision métier explicite.
+
+### Cas de test à exiger avant persistance
+
+- Une réception initiale reste inchangée après un ajustement ultérieur.
+- Le solde avant la date de l'ajustement reste identique ; le solde à partir de sa date reflète le delta.
+- Un ajustement sans motif, antérieur à la réception, non fini ou conduisant à un solde négatif est refusé.
+- Une correction de code fournisseur ou de péremption ne peut pas écraser silencieusement les métadonnées utilisées par l'historique.
+- Une correction d'erreur de saisie initiale n'est pas confondue avec un comptage physique ultérieur.
+
+Aucune nouvelle API de correction, aucun événement de métadonnées et aucune migration ne sont ajoutés dans cette qualification. La règle proposée préserve les faits déjà représentés par le domaine sans prétendre résoudre les corrections de réception initiale.
