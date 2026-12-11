@@ -2094,6 +2094,7 @@ mod inspection_tests {
         let committed = Arc::new(Mutex::new(0));
         let read_after_commit = Arc::new(Mutex::new(false));
         let queue = queue(Arc::clone(&committed), Arc::clone(&read_after_commit));
+        *committed.lock().unwrap() = 1;
         let operation = queue.entries[0].operation().clone();
         *queue.ambiguous_claim_entry.lock().unwrap() = Some(
             SyncQueueEntry::new_with_retry_deadline(
