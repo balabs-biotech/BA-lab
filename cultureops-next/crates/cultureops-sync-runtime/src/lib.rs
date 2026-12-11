@@ -2248,6 +2248,9 @@ mod inspection_tests {
             Some(SyncOperationPhaseKind::Conflicted {
                 kind: SyncConflictKind::ConcurrentModification,
             }),
+            Some(SyncOperationPhaseKind::Rejected {
+                code: cultureops_core::SyncServerRejectionCode::InvalidEnvelope,
+            }),
             None,
         ] {
             use cultureops_core::{
