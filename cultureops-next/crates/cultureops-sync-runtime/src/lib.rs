@@ -1546,12 +1546,13 @@ where
         return Err(SyncRuntimeRetryError::InvalidRetryTimestamp);
     }
 
-    let mut transaction = unit_of_work
-        .begin_local(scope)
-        .map_err(|source| SyncRuntimeRetryError::Storage {
-            stage: SyncRuntimeStorageStage::BeginRetry,
-            source,
-        })?;
+    let mut transaction =
+        unit_of_work
+            .begin_local(scope)
+            .map_err(|source| SyncRuntimeRetryError::Storage {
+                stage: SyncRuntimeStorageStage::BeginRetry,
+                source,
+            })?;
     queue
         .schedule_retry_claimed(
             &mut transaction,
