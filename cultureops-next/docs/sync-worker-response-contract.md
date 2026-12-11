@@ -991,3 +991,46 @@ La FIFO est respectée selon l'ordre réel d'insertion, mais l'intention métier
 - Deux appareils créant des opérations sur la même ressource : vérifier que l'ordre serveur retenu ne dépend pas de séquences locales non comparables.
 
 Aucun changement de code, champ de dépendance, identifiant d'agrégat ou migration n'est introduit par cette analyse. La politique actuelle est décrite, et la politique de causalité reste une décision produit/architecture ouverte.
+
+## Identité et idempotence d'un remplacement après conflit
+
+Inspection croisée de `SyncConflictResolution::retry_with_replacement`, de `SyncOperation`, de `SyncTransportEnvelope`, de `SyncApplyReceipt`, de `SqliteLocalStore::resolve_conflict` et des contraintes de `sync_outbox`.
+
+### Garanties locales effectivement établies
+
+- Le constructeur Core `retry_with_replacement` refuse que l'opération de remplacement réutilise l'identifiant de l'opération conflictuelle. Il vérifie également que les deux opérations appartiennent au même scope local utilisateur/organisation.
+- La table `sync_outbox` impose l'unicité de `(user_id, organization_id, operation_id)`. Un identifiant de remplacement déjà présent dans le scope ne peut donc pas être inséré une seconde fois ; l'insertion échoue au lieu d'écraser l'opération existante.
+- La résolution est enregistrée avec une clé primaire `(user_id, organization_id, conflicted_operation_id)`. L'insertion du remplacement et celle de la décision de résolution sont regroupées sous le même savepoint.
+- Lors d'un replay, SQLite ne retourne `AlreadyResolved` que si le type de résolution, l'identifiant du remplacement, l'horodatage de résolution, le payload stocké et les métadonnées de payload correspondent à la décision déjà enregistrée. Une décision différente pour le même conflit est refusée.
+- Pour les opérations versionnées transportées, l'enveloppe reprend les métadonnées épinglées et les octets canoniques ; le runtime recalcule SHA-256 sur ces octets avant dispatch. Le reçu attendu est lié au scope, à l'identifiant d'opération et au digest.
+- Les opérations legacy non versionnées restent explicitement distinctes : elles ne disposent pas de métadonnées canoniques épinglées et ne peuvent pas être considérées comme offrant les mêmes garanties d'intégrité du payload au transport.
+
+### Ce que l'identifiant et le digest garantiraient côté serveur
+
+Le contrat Core prévoit une clé d'idempotence durable composée de `user_id + organization_id + operation_id`. Pour une clé déjà enregistrée :
+- même digest : retourner le reçu d'origine sans réappliquer la mutation ;
+- digest différent : retourner un résultat de mismatch sans mutation ;
+- clé nouvelle : appliquer la mutation et enregistrer le reçu dans la même transaction.
+
+La garantie dépend de l'implémentation serveur : contrainte d'unicité durable, arbitrage sûr des livraisons concurrentes et atomicité entre autorisation, validation du scope, déduplication, écriture métier et reçu. Un simple « lire le reçu puis écrire » hors transaction ne suffit pas. Si une livraison concurrente perd la course, elle doit relire le reçu effectivement commité et comparer son digest ; elle ne doit jamais fabriquer un résultat `AlreadyApplied`.
+
+Un remplacement correctement créé avec un nouvel identifiant et un digest immuable constitue donc une nouvelle opération idempotente candidate. Le couple identifiant/digest ne suffit toutefois pas, à lui seul, à empêcher une mutation répétée : il faut que le serveur applique et mémorise atomiquement la clé d'idempotence.
+
+### Limites et distinction avec BAL-JSON
+
+- Le port `IdempotentSyncApplyPort` décrit ce contrat et le runtime valide les reçus, mais aucun adaptateur serveur générique de synchronisation n'est établi par cette inspection.
+- Le précédent BAL-JSON démontre une autre déduplication transactionnelle, fondée sur `(organization_id, record_id)` et son propre digest du JSON reçu. Il ne prouve ni l'implémentation du worker générique, ni l'équivalence entre `record_id` et `operation_id`, ni la compatibilité de leurs formats.
+- L'idempotence n'établit aucune dépendance causale entre le remplacement et les opérations déjà en file. Elle ne corrige donc pas le cas A / B / A' décrit dans la section FIFO précédente.
+- Le digest prouve l'identité des octets canoniques transportés, pas à lui seul que ces octets représentent fidèlement l'objet métier en mémoire. La responsabilité de produire les octets canoniques correspondant exactement au payload demeure celle de l'appelant du constructeur versionné.
+
+### Tests de conformité à exiger pour le serveur générique
+
+1. Deux livraisons concurrentes de la même clé et du même digest ne produisent qu'une mutation et retournent le même reçu durable.
+2. La même clé avec un digest différent est rejetée sans mutation supplémentaire.
+3. Une panne après l'écriture métier mais avant la réponse réseau permet un replay qui retourne le reçu commité sans rejouer la mutation.
+4. Une panne avant commit ne laisse ni mutation métier ni reçu partiel ; le replay peut alors appliquer l'opération une seule fois.
+5. Un remplacement avec un nouvel identifiant est traité comme une nouvelle clé ; un replay de ce remplacement conserve exactement son digest et son reçu.
+6. Une collision d'identifiant avec une autre opération locale ne remplace jamais le payload déjà enregistré.
+7. Les tests distinguent explicitement les opérations versionnées des opérations legacy non versionnées.
+
+Aucun endpoint, format wire, schéma serveur, migration ou nouvel identifiant n'est ajouté dans cette tranche. La déduplication locale de résolution est établie par le code ; l'idempotence métier serveur reste un contrat à implémenter et à tester.
