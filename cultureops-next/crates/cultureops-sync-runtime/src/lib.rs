@@ -1434,7 +1434,8 @@ mod inspection_tests {
         OfflineSyncQueuePort, OrganizationId, RequestId, SyncAcknowledgement, SyncApplyOutcome,
         SyncApplyReceipt, SyncConflict, SyncConflictResolution, SyncConflictResolutionOutcome,
         SyncDeliveryDecision, SyncDeliveryLease, SyncDeliveryOwnerToken, SyncEnqueueOutcome,
-        SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest, SyncQueueEntry, SyncRetryPolicy, UserId,
+        SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest, SyncQueueEntry,
+        SyncRetryPolicy, UserId,
     };
     use std::sync::{Arc, Mutex};
 
@@ -1655,7 +1656,10 @@ mod inspection_tests {
             },
         );
 
-        assert_eq!(result, Ok(SyncAcknowledgementRecoveryDecision::CompleteLocally));
+        assert_eq!(
+            result,
+            Ok(SyncAcknowledgementRecoveryDecision::CompleteLocally)
+        );
         assert_eq!(*committed.lock().unwrap(), 1);
     }
 
