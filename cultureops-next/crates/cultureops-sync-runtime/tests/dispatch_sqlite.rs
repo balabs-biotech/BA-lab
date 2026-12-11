@@ -877,9 +877,10 @@ impl ApplicationTransaction for AmbiguousCommitTransaction {
             .fetch_update(
                 std::sync::atomic::Ordering::SeqCst,
                 std::sync::atomic::Ordering::SeqCst,
-                |remaining| remaining.checked_sub(1),
+                |remaining| Some(if remaining == 0 { usize::MAX } else { remaining - 1 }),
             )
-            .is_err();
+            .expect("the one-shot commit countdown always updates")
+            == 0;
         if self
             .lose_next_confirmation
             .swap(false, std::sync::atomic::Ordering::SeqCst)
