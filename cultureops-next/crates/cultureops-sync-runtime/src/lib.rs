@@ -1519,6 +1519,7 @@ pub enum SyncRetryRecoveryDecision {
 /// Failure while reading durable state after an ambiguous retry commit.
 #[derive(Debug, Eq, PartialEq)]
 pub enum SyncRuntimeRetryRecoveryError<E> {
+    InvalidRetryDeadline,
     Storage {
         stage: SyncRuntimeStorageStage,
         source: E,
@@ -1550,20 +1551,16 @@ where
         response_received_at,
         retry_after_seconds,
     } = request;
+    if response_received_at < 0 {
+        return Err(SyncRuntimeRetryRecoveryError::InvalidRetryDeadline);
+    }
     let expected_deadline = retry_after_seconds
         .map(|seconds| {
-            let seconds = i64::try_from(seconds).map_err(|_| {
-                SyncRuntimeRetryRecoveryError::Storage {
-                    stage: SyncRuntimeStorageStage::ReadRetryRecoveryEntries,
-                    source: retry_deadline_overflow_error::<U::Error>(),
-                }
-            })?;
-            response_received_at.checked_add(seconds).ok_or_else(|| {
-                SyncRuntimeRetryRecoveryError::Storage {
-                    stage: SyncRuntimeStorageStage::ReadRetryRecoveryEntries,
-                    source: retry_deadline_overflow_error::<U::Error>(),
-                }
-            })
+            let seconds = i64::try_from(seconds)
+                .map_err(|_| SyncRuntimeRetryRecoveryError::InvalidRetryDeadline)?;
+            response_received_at
+                .checked_add(seconds)
+                .ok_or(SyncRuntimeRetryRecoveryError::InvalidRetryDeadline)
         })
         .transpose()?;
 
@@ -1574,7 +1571,7 @@ where
             source,
         })?;
     let entries = queue
-        .pending_entries(&mut transaction, scope, usize::MAX)
+        .pending_entries(&mut transaction, scope, 1)
         .map_err(|source| SyncRuntimeRetryRecoveryError::Storage {
             stage: SyncRuntimeStorageStage::ReadRetryRecoveryEntries,
             source,
@@ -1600,13 +1597,6 @@ where
     } else {
         Ok(SyncRetryRecoveryDecision::ReevaluateQueue)
     }
-}
-
-fn retry_deadline_overflow_error<E>() -> E {
-    // This path is unreachable for valid retry inputs because the SQLite
-    // adapter validates the same conversion before attempting the write.
-    // Keep generic storage errors out of the public recovery contract.
-    unreachable!("retry deadline overflow must be validated before recovery")
 }
 
 /// Failure while persisting a server retry deadline and releasing its claim.
