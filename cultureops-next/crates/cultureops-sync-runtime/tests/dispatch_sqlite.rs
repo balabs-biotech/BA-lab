@@ -1692,7 +1692,6 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
     let _ = std::fs::remove_file(path);
 }
 
-
 #[test]
 fn sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation() {
     struct FailingTransport;
