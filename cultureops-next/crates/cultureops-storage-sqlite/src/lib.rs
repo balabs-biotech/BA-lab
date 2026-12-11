@@ -4,7 +4,6 @@
 //! remain opaque payloads; measurement histories use typed relational tables so
 //! revisions, append order, and domain validation stay explicit.
 
-use cultureops_laboratory::{MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister};
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
     MeasurementHistoryPort, MeasurementHistorySnapshot, MeasurementHistorySnapshotError,
@@ -12,6 +11,9 @@ use cultureops_core::{
     SyncConflict, SyncConflictKind, SyncConflictResolution, SyncConflictResolutionOutcome,
     SyncDeliveryLease, SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind,
     SyncPayloadDigest, SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
+};
+use cultureops_laboratory::{
+    MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -1159,8 +1161,9 @@ impl SqliteTransaction {
                 .map_err(|_| SqliteStorageError::InvalidStoredMaterialLot)?,
             );
         }
-        MaterialLotRegister::new(lots, materials)
-            .map_err(|_error: MaterialLotRegisterError| SqliteStorageError::InvalidStoredMaterialLot)
+        MaterialLotRegister::new(lots, materials).map_err(|_error: MaterialLotRegisterError| {
+            SqliteStorageError::InvalidStoredMaterialLot
+        })
     }
 }
 
@@ -2333,7 +2336,6 @@ mod tests {
         SyncConflictResolutionOutcome, SyncDeliveryDecision, SyncDeliveryLease,
         SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
         SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, UserId,
-
     };
     use cultureops_laboratory::{Material, MaterialCategory, MaterialLot, MaterialRegister};
     use rusqlite::params;
@@ -2400,22 +2402,26 @@ mod tests {
         let path = database_path();
         {
             let connection = rusqlite::Connection::open(&path).unwrap();
-            connection.execute_batch(
-                "CREATE TABLE local_storage_metadata (
+            connection
+                .execute_batch(
+                    "CREATE TABLE local_storage_metadata (
                     key TEXT PRIMARY KEY NOT NULL,
                     value TEXT NOT NULL
                 ) WITHOUT ROWID;
                 INSERT INTO local_storage_metadata (key, value)
                 VALUES ('schema_version', '9');
                 PRAGMA user_version = 9;",
-            ).unwrap();
+                )
+                .unwrap();
         }
 
         let store = SqliteLocalStore::open(&path).unwrap();
         drop(store);
 
         let connection = rusqlite::Connection::open(&path).unwrap();
-        let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0)).unwrap();
+        let version: i64 = connection
+            .pragma_query_value(None, "user_version", |row| row.get(0))
+            .unwrap();
         let table_count: i64 = connection.query_row(
             "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'material_lots'",
             [],
@@ -2431,19 +2437,32 @@ mod tests {
     fn typed_material_lots_are_isolated_by_user_and_organization() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let lot = MaterialLot::new("LOT-SCOPED", "MAT-GRAIN", "BATCH-A", 1, None, 3.0, "kg").unwrap();
+        let lot =
+            MaterialLot::new("LOT-SCOPED", "MAT-GRAIN", "BATCH-A", 1, None, 3.0, "kg").unwrap();
         let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
         writer.put_material_lot(&lot).unwrap();
         writer.commit().unwrap();
 
-        let materials = MaterialRegister::new(vec![
-            Material::new("MAT-GRAIN", "Grain", MaterialCategory::Substrate).unwrap(),
-        ]).unwrap();
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-GRAIN",
+            "Grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
+        .unwrap();
         let other_user = store.begin_local(&scope("user-b", "org-a")).unwrap();
-        assert!(other_user.load_material_lots(&materials).unwrap().lots().is_empty());
+        assert!(other_user
+            .load_material_lots(&materials)
+            .unwrap()
+            .lots()
+            .is_empty());
         other_user.commit().unwrap();
         let other_org = store.begin_local(&scope("user-a", "org-b")).unwrap();
-        assert!(other_org.load_material_lots(&materials).unwrap().lots().is_empty());
+        assert!(other_org
+            .load_material_lots(&materials)
+            .unwrap()
+            .lots()
+            .is_empty());
         other_org.commit().unwrap();
 
         drop(store);
@@ -2454,9 +2473,12 @@ mod tests {
     fn typed_material_lots_survive_reopening_the_store_and_reconstruct_against_catalogue() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let materials = MaterialRegister::new(vec![
-            Material::new("MAT-GRAIN", "Grain", MaterialCategory::Substrate).unwrap(),
-        ])
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-GRAIN",
+            "Grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
         .unwrap();
         let lot = MaterialLot::new(
             "LOT-001",
