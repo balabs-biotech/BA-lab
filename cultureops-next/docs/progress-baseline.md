@@ -327,5 +327,6 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Le test `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation` a été renforcé : après l'erreur transport et la vérification de l'état durable, il ferme la connexion SQLite initiale et rouvre le même fichier avant de tester le délai d'attente et la reprise du claim.
 - Les assertions à t=120 et t=190 utilisent désormais exclusivement la nouvelle instance `SqliteLocalStore`, ce qui teste la récupération à partir de l'état persistant après fermeture de la connexion.
 - Commit du test : `ed58dd15b85eff1851c5658c67d0112f32a3c6b5`.
-- **Validation en attente** : aucun workflow GitHub Actions n'est encore remonté pour ce commit au moment de l'inscription. Le test n'est pas annoncé comme exécuté ni réussi.
+- GitHub Actions **CultureOps Rust Core**, run `48882020903`, a terminé avec succès sur ce commit : le test renforcé est validé par le workflow Rust dédié.
+- La CI générale du commit test (run `48882021030`) et du commit documentaire précédent (run `48882054026`) reste en cours ; aucun échec n'est remonté, mais plusieurs jobs navigateur/E2E/firmware ne sont pas terminés.
 - Aucun code de production modifié. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
