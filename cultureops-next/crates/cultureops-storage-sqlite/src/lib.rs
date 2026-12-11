@@ -2643,7 +2643,7 @@ mod tests {
             result,
             Err(super::SqliteStorageError::UnsupportedSchemaVersion {
                 found: 999,
-                supported: 9
+                supported: 10
             })
         ));
 
@@ -4321,6 +4321,7 @@ mod tests {
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
                 DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
                 DROP TABLE IF EXISTS sync_outbox_rejections;
+                DROP TABLE IF EXISTS material_lots;
                 ALTER TABLE sync_outbox DROP COLUMN claim_token;
                 ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
                 ALTER TABLE sync_outbox DROP COLUMN canonical_payload;
@@ -5062,7 +5063,7 @@ mod tests {
     }
 
     #[test]
-    fn sqlite_v7_to_v9_migration_adds_claim_columns_and_preserves_outbox_rows() {
+    fn sqlite_v7_to_v10_migration_adds_claim_columns_and_preserves_outbox_rows() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
         let partition = scope("v7-lease-user", "v7-lease-org");
@@ -5085,6 +5086,7 @@ mod tests {
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_insert;
             DROP TRIGGER IF EXISTS sync_outbox_claim_pair_update;
             DROP TABLE IF EXISTS sync_outbox_rejections;
+            DROP TABLE IF EXISTS material_lots;
             ALTER TABLE sync_outbox DROP COLUMN claim_token;
             ALTER TABLE sync_outbox DROP COLUMN claim_expires_at;
             UPDATE local_storage_metadata SET value = '7'
@@ -5116,7 +5118,7 @@ mod tests {
                 |row| row.get(0),
             )
             .unwrap();
-        assert_eq!(version, 9);
+        assert_eq!(version, 10);
         assert_eq!(columns, 2);
         drop(verification);
         let _ = std::fs::remove_file(path);
