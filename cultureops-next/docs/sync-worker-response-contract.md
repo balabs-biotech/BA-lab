@@ -354,3 +354,39 @@ Le modèle actuel permet de définir des validations de cohérence d'un instanta
 **Qualification mise à jour :** une opération initiale « enregistrer une culture » est un candidat possible, mais elle ne doit pas être codée dans le wire contract avant approbation de son sens métier et de sa sémantique de correction. Ne pas transformer le constructeur de registre en API de mutation, ni supposer que l'absence de mutateur signifie une politique append-only approuvée.
 
 OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Aucun type de payload réseau, endpoint, statut HTTP, migration ou commande n'a été ajouté par cette inspection.
+
+
+## Qualification OPS-01 — registre de stock et chaîne de production Laboratory
+
+Inspection des modèles `cultureops-laboratory` : lots, mouvements de stock, réservations, opérations de production, consommations, sorties, liens d'intrants et pertes.
+
+### Stock physique
+
+- `MaterialLot` est une réception de lot avec matériau, code fournisseur, date de réception, échéance facultative, quantité et unité. Le constructeur rejette les identifiants/codes/unités vides, quantités non positives ou non finies et échéances antérieures à la réception.
+- `MaterialLotRegister` vérifie l'existence du matériau dans le catalogue et l'unicité des identifiants. Il s'agit d'un registre validé en mémoire, sans mutateur de réception ou de correction observé dans ce modèle.
+- `StockMovement` est explicitement décrit comme un mouvement immuable : consommation, perte ou ajustement. Les consommations/pertes sont des deltas négatifs ; un ajustement exige un motif. `StockLedger` reconstruit les soldes à partir de la réception et des mouvements, contrôle les dates, l'unicité et l'interdiction d'un solde négatif.
+- Les réservations sont représentées par des événements `Reserved` / `Released`, puis reconstruites en état actif. Elles contrôlent lot, quantité disponible et cohérence chronologique.
+
+### Production et traçabilité
+
+- `ProductionOperation` porte l'identité et les métadonnées de planification ; son historique est composé de `ProductionOperationEvent` avec statut, date, acteur facultatif et note facultative.
+- `ProductionOperationRegister` valide l'unicité des opérations/événements, l'existence de l'opération, l'ordre temporel et les transitions autorisées entre Planned, Running, Suspended, Completed et Cancelled. Le modèle qualifie explicitement les événements de cycle de vie comme append-only.
+- `ProductionConsumption` attribue chaque mouvement physique de consommation à une seule opération et allocation ; son registre vérifie que le mouvement est bien une consommation, que l'allocation et la réservation sont actives au bon moment, que le lot correspond et que les quantités restent dans les limites allouées.
+- `ProductionOutput` relie une opération à un lot produit ; le registre vérifie l'état de l'opération, la date de production, l'unicité du lot et l'accord entre quantité/unité déclarées et lot physique.
+- `ProductionInputLink` relie une consommation à un lot de sortie, avec contrôles de quantité, d'allocation, de réservation et de chronologie.
+- `ProductionLoss` attribue une perte à une consommation et exige la réconciliation complète de la quantité consommée entre sorties et pertes. Les modèles d'amendement de protocole sont eux aussi explicitement append-only et conservent les résultats originaux.
+
+### Candidats de synchronisation et limites
+
+1. **Réception d'un lot** : candidat de création, mais l'atomicité attendue avec le mouvement initial de stock, les réservations éventuelles et les règles d'audit n'est pas définie.
+2. **Mouvement de stock** : candidat append-only fortement étayé par le modèle. Il doit être validé avec le solde courant dans une transaction sérialisée/atomique côté serveur ; le calcul d'un registre en mémoire ne protège pas contre deux consommations concurrentes.
+3. **Événement de réservation** : candidat append-only, mais la transition réservation/libération et la disponibilité doivent être appliquées atomiquement.
+4. **Événement de production** : candidat append-only avec machine d'état explicite. La politique d'acteur reste métier et ne remplace jamais l'identité JWT.
+5. **Consommation, sortie, lien d'intrant et perte** : éléments d'une chaîne de traçabilité interdépendante. Leur découpage en commandes réseau et leur ordre d'acceptation doivent préserver les invariants entre stock, allocation, réservation et généalogie.
+6. **Correction** : ne pas réécrire les mouvements ou événements historiques. Le modèle fournit des amendements append-only pour les résultats d'exécution de protocole, mais cela ne constitue pas une politique générale de correction pour tous les objets Laboratory.
+
+Les modèles examinés sont des constructeurs et validateurs d'instantanés/ledgers en mémoire. Ils ne prouvent ni persistance serveur, ni commandes applicatives dédiées, ni transaction PostgreSQL déjà implémentée pour ces opérations. Aucun adaptateur de synchronisation ne doit considérer ces registres comme une preuve de concurrence sûre.
+
+**Décision proposée pour OPS-01 :** commencer par un vertical slice restreint et auditable (réception de lot + mouvement initial, ou mouvement isolé sur lot déjà connu) avant d'exposer la chaîne de production complète. Le choix dépend de la règle métier réelle de réception et de la façon dont les quantités sont saisies. Ne pas fixer ce choix sans approbation produit.
+
+OPS-01 reste ouverte ; WIRE-01, RET-01, ERR-01 et PG-01 restent ouvertes. Aucun payload, endpoint, statut HTTP, migration ou commande réseau n'a été créé.
