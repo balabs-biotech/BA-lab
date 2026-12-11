@@ -7585,5 +7585,106 @@ mod stock_fulfillment_sqlite_port_tests {
 
         drop(reopened);
         let _ = std::fs::remove_file(path);
+    
+    #[test]
+    fn stock_port_rejects_a_stale_revision_across_independent_store_handles() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-stock-two-handles-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let catalog = MaterialRegister::new(vec![Material::new(
+            "MAT-STOCK-TWO-HANDLES",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap();
+        let lot = MaterialLot::new(
+            "LOT-STOCK-TWO-HANDLES",
+            "MAT-STOCK-TWO-HANDLES",
+            "BATCH-STOCK-TWO-HANDLES",
+            100,
+            None,
+            10.0,
+            "kg",
+        )
+        .unwrap();
+
+        let first_store = SqliteLocalStore::open(&path).unwrap();
+        let second_store = SqliteLocalStore::open(&path).unwrap();
+        let mut setup = first_store.begin_local(&scope).unwrap();
+        setup.put_material_lot(&lot).unwrap();
+        setup.commit().unwrap();
+
+        let first_port = SqliteStockFulfillmentPort::new(&catalog);
+        let first_movement = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-TWO-HANDLES-FIRST").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-TWO-HANDLES").unwrap(),
+            StockMovementKind::Adjustment,
+            3.0,
+            110,
+            Some("first store handle append".to_owned()),
+        )
+        .unwrap();
+        let first_changes = StockFulfillmentAppend::new(
+            vec![first_movement],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap();
+        let mut first_write = first_store.begin_local(&scope).unwrap();
+        assert_eq!(
+            first_port
+                .append(&mut first_write, &context, first_changes, 0)
+                .unwrap(),
+            1
+        );
+        first_write.commit().unwrap();
+
+        let second_port = SqliteStockFulfillmentPort::new(&catalog);
+        let stale_movement = StockMovement::new(
+            StockMovementId::parse("MOV-STOCK-TWO-HANDLES-STALE").unwrap(),
+            CoreMaterialLotId::parse("LOT-STOCK-TWO-HANDLES").unwrap(),
+            StockMovementKind::Adjustment,
+            2.0,
+            120,
+            Some("stale second store handle append".to_owned()),
+        )
+        .unwrap();
+        let stale_changes = StockFulfillmentAppend::new(
+            vec![stale_movement],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )
+        .unwrap();
+        let mut second_write = second_store.begin_local(&scope).unwrap();
+        assert!(matches!(
+            second_port.append(&mut second_write, &context, stale_changes, 0),
+            Err(SqliteStorageError::RevisionConflict {
+                expected: 0,
+                actual: 1
+            })
+        ));
+        second_write.commit().unwrap();
+
+        let mut read = second_store.begin_local(&scope).unwrap();
+        let snapshot = second_port.load(&mut read, &context).unwrap().unwrap();
+        assert_eq!(snapshot.revision(), 1);
+        assert_eq!(snapshot.ledger().stock().movements().len(), 1);
+        assert_eq!(
+            snapshot.ledger().stock().movements()[0].id().as_str(),
+            "MOV-STOCK-TWO-HANDLES-FIRST"
+        );
+        read.commit().unwrap();
+
+        drop(second_store);
+        drop(first_store);
+        let _ = std::fs::remove_file(&path);
     }
+}
 }
