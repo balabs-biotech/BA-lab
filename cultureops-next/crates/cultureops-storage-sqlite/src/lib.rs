@@ -7847,7 +7847,10 @@ mod stock_fulfillment_sqlite_port_tests {
                     transaction.commit().unwrap();
                     Ok(revision)
                 }
-                Err(SqliteStorageError::RevisionConflict {\n                    expected: 0,\n                    actual: 1,\n                }) => {
+                Err(SqliteStorageError::RevisionConflict {
+                    expected: 0,
+                    actual: 1,
+                }) => {
                     transaction.commit().unwrap();
                     Err((0, 1))
                 }
@@ -7889,7 +7892,10 @@ mod stock_fulfillment_sqlite_port_tests {
                     transaction.commit().unwrap();
                     Ok(revision)
                 }
-                Err(SqliteStorageError::RevisionConflict {\n                    expected: 0,\n                    actual: 1,\n                }) => {
+                Err(SqliteStorageError::RevisionConflict {
+                    expected: 0,
+                    actual: 1,
+                }) => {
                     transaction.commit().unwrap();
                     Err((0, 1))
                 }
