@@ -199,3 +199,30 @@ La récupération d'acquittement ambigu au niveau du worker one-shot est donc co
 ## Prochaine tranche
 
 Avant de brancher un transport distant, établir et faire approuver le contrat serveur réel : authentification/autorisation par tenant, clé d'idempotence, empreinte canonique, transaction atomique entre mutation métier et reçu, erreurs typées et comportement sur perte de confirmation. Les tests de conformité devront utiliser le vrai moteur transactionnel et des connexions indépendantes. Aucun endpoint ni schéma Supabase ne doit être inventé pour combler cette absence de contrat.
+
+
+## Référence interne examinée — ingestion BAL-JSON v1
+
+Inspection du code versionné de `supabase/functions/bal-json-ingest/index.ts`, de la migration `20261111160000_add_bal_json_atomic_ingestion.sql` et de son test de contrat `scripts/test-bal-json-import-ui.mjs`.
+
+Cette intégration fournit un **précédent d'architecture utile**, mais pas le contrat du worker de synchronisation :
+
+- **Authentification :** l'Edge Function exige un Bearer token, résout l'utilisateur avec `auth.getUser()` et utilise le client Supabase portant le JWT de l'appelant.
+- **Périmètre tenant :** la RPC vérifie l'appartenance à l'organisation avec `private.is_org_member`; l'Edge Function vérifie également les références biologiques et environnementales dans le même `organization_id`.
+- **Idempotence transactionnelle :** `private.bal_json_ingestion_receipts` possède une clé primaire `(organization_id, record_id)`. La création du reçu, l'écriture métier et le remplissage de `event_id` s'exécutent dans la même transaction PostgreSQL de la RPC.
+- **Rejeu :** même identifiant, même empreinte et même type renvoient un résultat `duplicate`; une empreinte ou un type différent est rejeté.
+- **Frontière de confiance :** l'Edge Function valide le schéma et les références avant la RPC ; la RPC revérifie l'appartenance tenant avant d'écrire.
+
+### Ce qui ne peut pas être repris tel quel
+
+1. `record_id` BAL-JSON n'est pas l'identifiant d'opération du worker.
+2. L'empreinte calculée par l'Edge Function est le SHA-256 du JSON brut reçu ; ce n'est pas la preuve que le worker exige sur ses octets canoniques épinglés.
+3. Le reçu BAL-JSON (`record_id`, `event_id`, statut) ne couvre pas le reçu de synchronisation attendu (scope, operation_id, payload_digest, révision serveur et horodatage).
+4. La RPC écrit des mesures/observations BAL-JSON ; elle ne constitue pas un adaptateur générique des mutations métier CultureOps.
+
+### Décision d'architecture
+
+Réutiliser ce précédent uniquement comme **référence de conception** pour l'authentification tenant, la clé unique composite, le contrôle de rejeu et l'atomicité reçu + mutation. Ne pas appeler `ingest_bal_json_record` depuis le worker, ne pas détourner son schéma, et ne pas en déduire un endpoint de synchronisation déjà approuvé.
+
+Le contrat serveur CultureOps reste à définir explicitement : identité exacte de la clé d'idempotence, octets/digest attendus, structure du reçu, opérations métier prises en charge, classification des erreurs et politique de rétention des reçus. Les tests de conformité du worker devront ensuite couvrir les doublons concurrents, le même identifiant avec digest différent, le rollback et la perte de confirmation du commit sur le vrai moteur PostgreSQL. Le test BAL-JSON existant est un garde-fou de son propre flux ; il ne remplace pas ces tests.
+
