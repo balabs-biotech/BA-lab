@@ -264,3 +264,61 @@ fn service_schedule_rejects_non_service_operation_kinds() {
         Err(EquipmentServiceScheduleRegisterError::InvalidServiceKind)
     );
 }
+
+
+#[test]
+fn due_service_is_cleared_by_a_matching_recorded_operation() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let schedule = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Calibration,
+        100,
+    )
+    .unwrap();
+    let schedules = EquipmentServiceScheduleRegister::new(&equipment, vec![schedule]).unwrap();
+    let operations = EquipmentOperationRegister::new(
+        &equipment,
+        vec![operation(
+            "EV-1",
+            "EQ-1",
+            EquipmentOperationKind::Calibration,
+            110,
+        )],
+    )
+    .unwrap();
+
+    assert!(schedules
+        .outstanding_at(120, operations.operations())
+        .is_empty());
+}
+
+#[test]
+fn due_service_remains_outstanding_without_a_matching_operation() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let schedule = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Calibration,
+        100,
+    )
+    .unwrap();
+    let schedules = EquipmentServiceScheduleRegister::new(&equipment, vec![schedule]).unwrap();
+    let operations = EquipmentOperationRegister::new(
+        &equipment,
+        vec![operation(
+            "EV-1",
+            "EQ-1",
+            EquipmentOperationKind::Cleaning,
+            110,
+        )],
+    )
+    .unwrap();
+
+    assert_eq!(
+        schedules
+            .outstanding_at(120, operations.operations())
+            .len(),
+        1
+    );
+}
