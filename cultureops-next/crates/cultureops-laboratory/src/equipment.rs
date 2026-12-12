@@ -112,6 +112,18 @@ impl EquipmentRegister {
             .get(id)
             .map(|position| &self.equipment[*position])
     }
+
+    /// Adds a newly registered equipment item without replacing existing entries.
+    pub fn append(&mut self, item: Equipment) -> Result<(), EquipmentRegisterError> {
+        if self.positions.contains_key(&item.id) {
+            return Err(EquipmentRegisterError::DuplicateEquipmentId);
+        }
+
+        let position = self.equipment.len();
+        self.positions.insert(item.id.clone(), position);
+        self.equipment.push(item);
+        Ok(())
+    }
 }
 
 /// A recorded action performed on a piece of laboratory equipment.
