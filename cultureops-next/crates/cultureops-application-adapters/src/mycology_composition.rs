@@ -662,16 +662,14 @@ mod tests {
         let composition = build_mycology_composition(
             catalog(),
             vec![culture()],
-            vec![
-                CultureEvent::new(
-                    EventId::parse("EV-LATE").unwrap(),
-                    culture_id.clone(),
-                    CultureEventKind::Created,
-                    300,
-                    Some("operator-1".into()),
-                )
-                .unwrap(),
-            ],
+            vec![CultureEvent::new(
+                EventId::parse("EV-LATE").unwrap(),
+                culture_id.clone(),
+                CultureEventKind::Created,
+                300,
+                Some("operator-1".into()),
+            )
+            .unwrap()],
             vec![],
             vec![
                 ObservationRecord::new(
