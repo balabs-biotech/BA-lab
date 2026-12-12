@@ -263,7 +263,11 @@ impl EquipmentOperationRegister {
         equipment: &EquipmentRegister,
         operation: EquipmentOperation,
     ) -> Result<(), EquipmentOperationRegisterError> {
-        if self.operations.iter().any(|existing| existing.id == operation.id) {
+        if self
+            .operations
+            .iter()
+            .any(|existing| existing.id == operation.id)
+        {
             return Err(EquipmentOperationRegisterError::DuplicateOperationId);
         }
 
