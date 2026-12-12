@@ -420,6 +420,7 @@ pub use protocol::{
 };
 
 mod production;
+mod production_batch;
 mod production_consumption;
 pub use production_consumption::{
     ProductionConsumption, ProductionConsumptionError, ProductionConsumptionRegister,
@@ -427,6 +428,7 @@ pub use production_consumption::{
 mod production_input;
 mod production_loss;
 mod production_output;
+pub use production_batch::{ProductionBatchReport, ProductionBatchReportError};
 pub use production::{
     ProductionOperation, ProductionOperationError, ProductionOperationEvent,
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
