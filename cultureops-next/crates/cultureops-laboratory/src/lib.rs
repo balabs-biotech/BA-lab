@@ -394,7 +394,9 @@ mod equipment;
 pub use equipment::{
     Equipment, EquipmentId, EquipmentKind, EquipmentOperation, EquipmentOperationId,
     EquipmentOperationKind, EquipmentOperationRegister, EquipmentOperationRegisterError,
-    EquipmentRegister, EquipmentRegisterError,
+    EquipmentRegister, EquipmentRegisterError, EquipmentServiceSchedule,
+    EquipmentServiceScheduleId, EquipmentServiceScheduleRegister,
+    EquipmentServiceScheduleRegisterError,
 };
 
 mod execution;
