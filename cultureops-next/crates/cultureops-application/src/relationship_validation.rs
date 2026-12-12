@@ -33,7 +33,7 @@ pub enum ResolvedApplicationReference {
         material: VersionedReference,
     },
     LaboratoryMaterialLot {
-        material: String,
+        material: VersionedReference,
     },
     BiologicalSample {
         reference: VersionedReference,
@@ -124,7 +124,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver +
             (
                 ResolvedApplicationReference::BiologicalCultureWithMaterial { material: culture_material, .. },
                 ResolvedApplicationReference::LaboratoryMaterialLot { material: lot_material },
-            ) if culture_material == lot_material => Ok(()),
+            ) if culture_material.as_str() == lot_material.as_str() => Ok(()),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
         CrossDomainRelation::EventSampleOrigin => match (&source, &target) {
