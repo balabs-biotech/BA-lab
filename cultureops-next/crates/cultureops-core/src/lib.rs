@@ -4521,6 +4521,24 @@ mod measurement_tests {
     }
 
     #[test]
+    fn measurement_register_legacy_and_canonical_constructors_are_equivalent() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let records = vec![measurement("M-CANON", 24.5, "Cel", 10)];
+
+        let legacy =
+            MeasurementRegister::new(records.clone(), &cultures, &samples).unwrap();
+        let canonical = MeasurementRegister::from_mycology(
+            records,
+            &cultures.biological,
+            &samples.biological,
+        )
+        .unwrap();
+
+        assert_eq!(legacy, canonical);
+    }
+
+    #[test]
     fn measurement_register_rejects_duplicate_identifiers() {
         let cultures = culture_register();
         let samples = SampleRegister::new(vec![], &cultures).unwrap();
