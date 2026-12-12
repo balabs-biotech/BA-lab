@@ -617,4 +617,57 @@ mod tests {
             vec!["OBS-CULTURE", "OBS-SAMPLE"]
         );
     }
+    #[test]
+    fn composition_merges_culture_events_and_observations_into_one_chronological_timeline() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let culture_id = CultureId::parse("CUL-COMP").unwrap();
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![
+                CultureEvent::new(
+                    EventId::parse("EV-LATE").unwrap(),
+                    culture_id.clone(),
+                    CultureEventKind::Created,
+                    300,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+            ],
+            vec![],
+            vec![
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-EARLY").unwrap(),
+                    ObservationTarget::Culture(culture_id.clone()),
+                    ObservationKind::Morphology,
+                    "early",
+                    100,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-MIDDLE").unwrap(),
+                    ObservationTarget::Culture(culture_id.clone()),
+                    ObservationKind::Morphology,
+                    "middle",
+                    200,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+            ],
+            &resolver,
+        )
+        .unwrap();
+
+        assert_eq!(
+            composition
+                .timeline_for_culture(&culture_id)
+                .iter()
+                .map(|entry| entry.timestamp_and_id())
+                .collect::<Vec<_>>(),
+            vec![(100, "OBS-EARLY"), (200, "OBS-MIDDLE"), (300, "EV-LATE")]
+        );
+    }
+
 }
