@@ -265,7 +265,6 @@ fn service_schedule_rejects_non_service_operation_kinds() {
     );
 }
 
-
 #[test]
 fn due_service_is_cleared_by_a_matching_recorded_operation() {
     let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
@@ -320,7 +319,6 @@ fn due_service_remains_outstanding_without_a_matching_operation() {
         1
     );
 }
-
 
 #[test]
 fn service_schedule_register_rejects_duplicate_schedule_ids() {
@@ -386,13 +384,10 @@ fn service_schedule_is_not_cleared_by_an_operation_before_its_deadline() {
     .unwrap();
 
     assert_eq!(
-        schedules
-            .outstanding_at(120, operations.operations())
-            .len(),
+        schedules.outstanding_at(120, operations.operations()).len(),
         1
     );
 }
-
 
 #[test]
 fn service_schedule_register_appends_a_valid_deadline() {
@@ -461,7 +456,6 @@ fn service_schedule_register_rejects_unknown_equipment_append_without_mutation()
     assert!(schedules.schedules().is_empty());
 }
 
-
 #[test]
 fn outstanding_service_deadlines_are_ordered_by_due_date() {
     let equipment =
@@ -517,9 +511,7 @@ fn service_operation_for_another_equipment_does_not_clear_deadline() {
     .unwrap();
 
     assert_eq!(
-        schedules
-            .outstanding_at(120, operations.operations())
-            .len(),
+        schedules.outstanding_at(120, operations.operations()).len(),
         1
     );
 }
@@ -602,7 +594,6 @@ fn equipment_register_rejects_duplicate_append_without_mutation() {
     assert_eq!(register.equipment().len(), 1);
     assert_eq!(register.equipment()[0].commissioned_at(), 10);
 }
-
 
 #[test]
 fn equipment_operational_report_combines_latest_activity_and_outstanding_service() {
