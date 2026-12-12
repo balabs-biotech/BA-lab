@@ -19,6 +19,7 @@ pub enum ApplicationReferenceKind {
     LaboratoryExperimentalUnit,
     LaboratoryProtocolStepOutcome,
     LaboratoryMeasurement,
+    LaboratoryMaterialLot,
 }
 
 /// Opaque, versioned reference to an entity owned by a bounded context.
@@ -84,6 +85,7 @@ pub enum CrossDomainRelation {
     ObservationOfBiologicalEvent,
     MeasurementOfBiologicalEvent,
     EventSampleOrigin,
+    CultureMaterialLot,
 }
 
 /// Validation errors for cross-domain links.
@@ -158,6 +160,10 @@ impl CrossDomainLink {
             CrossDomainRelation::EventSampleOrigin => {
                 source.kind == ApplicationReferenceKind::MycologyBiologicalEvent
                     && target.kind == ApplicationReferenceKind::MycologySample
+            }
+            CrossDomainRelation::CultureMaterialLot => {
+                source.kind == ApplicationReferenceKind::MycologyCulture
+                    && target.kind == ApplicationReferenceKind::LaboratoryMaterialLot
             }
         };
 
