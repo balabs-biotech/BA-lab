@@ -7,7 +7,8 @@ use cultureops_application::{
 use cultureops_kernel::VersionedReference;
 use cultureops_laboratory::{
     ExperimentId, ExperimentRegister, MeasurementId, MeasurementRegister, MeasurementSubject,
-    MeasurementSubjectKind, ProtocolExecutionRegister, ProtocolStepExecutionId,
+    MeasurementSubjectKind, MaterialLotId, MaterialLotRegister, ProtocolExecutionRegister,
+    ProtocolStepExecutionId,
 };
 
 /// Resolves Laboratory-owned references and delegates biological identity to Mycology.
@@ -19,6 +20,7 @@ pub struct LaboratoryCrossDomainReferenceResolver<'a> {
     experiments: &'a ExperimentRegister,
     measurements: &'a MeasurementRegister,
     outcomes: &'a ProtocolExecutionRegister,
+    material_lots: Option<&'a MaterialLotRegister>,
     mycology: &'a dyn CrossDomainReferenceResolver,
 }
 
@@ -33,8 +35,15 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
             experiments,
             measurements,
             outcomes,
+            material_lots: None,
             mycology,
         }
+    }
+
+    /// Adds the Laboratory-owned physical lot register to this resolver.
+    pub fn with_material_lots(mut self, material_lots: &'a MaterialLotRegister) -> Self {
+        self.material_lots = Some(material_lots);
+        self
     }
 
     fn versioned(
@@ -141,6 +150,16 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
                         culture,
                     },
                 )
+            }
+            ApplicationReferenceKind::LaboratoryMaterialLot => {
+                let lots = self.material_lots.ok_or(CrossDomainLinkValidationError::Unavailable)?;
+                let id = MaterialLotId::parse(value)
+                    .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
+                let lot = lots.lot(&id)
+                    .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
+                Ok(ResolvedApplicationReference::LaboratoryMaterialLot {
+                    material: lot.material_id().as_str().to_owned(),
+                })
             }
             ApplicationReferenceKind::LaboratoryMeasurement => {
                 let id = MeasurementId::parse(value)
