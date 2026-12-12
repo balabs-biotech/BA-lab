@@ -333,14 +333,12 @@ impl EventLog {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let biological =
-            MycologyEventLog::new(biological_events, register).map_err(|error| {
-                match error {
-                    MycologyEventLogError::DuplicateEventId => DomainError::DuplicateEventId,
-                    MycologyEventLogError::CultureNotFound { event, culture } => {
-                        DomainError::EventCultureNotFound { event, culture }
-                    }
-                    MycologyEventLogError::EventNotFound => DomainError::CultureNotFound,
+            MycologyEventLog::new(biological_events, register).map_err(|error| match error {
+                MycologyEventLogError::DuplicateEventId => DomainError::DuplicateEventId,
+                MycologyEventLogError::CultureNotFound { event, culture } => {
+                    DomainError::EventCultureNotFound { event, culture }
                 }
+                MycologyEventLogError::EventNotFound => DomainError::CultureNotFound,
             })?;
         Ok(Self { events, biological })
     }
