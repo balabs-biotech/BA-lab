@@ -4733,6 +4733,22 @@ mod evidence_event_link_tests {
     }
 
     #[test]
+    fn measurement_event_link_can_use_canonical_mycology_event_log() {
+        let (_, samples, events, _, measurements) = setup();
+        let links = MeasurementEventLinkRegister::from_mycology(
+            vec![MeasurementEventLink::new(
+                MeasurementId::parse("ME-E2").unwrap(),
+                EventId::parse("EV-E1").unwrap(),
+            )],
+            &measurements,
+            &events.biological,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(links.links().len(), 1);
+    }
+
+    #[test]
     fn measurement_event_link_accepts_matching_sample_target() {
         let (_, samples, events, _, measurements) = setup();
         let links = MeasurementEventLinkRegister::new(
