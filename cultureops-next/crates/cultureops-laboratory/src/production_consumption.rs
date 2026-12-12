@@ -133,6 +133,41 @@ impl ProductionConsumptionRegister {
             }
         }
 
+        // A consumed movement occurring against an active production allocation
+        // must be explicitly assigned to that allocation. Otherwise the canonical
+        // register could silently omit physical input from production genealogy.
+        for movement in stock
+            .movements()
+            .iter()
+            .filter(|movement| movement.kind() == StockMovementKind::Consumed)
+        {
+            let has_active_production_allocation = allocations.events().iter().any(|event| {
+                if event.kind() != StockAllocationEventKind::Allocated
+                    || event.occurred_at() > movement.occurred_at()
+                {
+                    return false;
+                }
+
+                let latest_allocation_event = allocations.events().iter().rfind(|candidate| {
+                    candidate.allocation_id() == event.allocation_id()
+                        && candidate.occurred_at() <= movement.occurred_at()
+                });
+                if !latest_allocation_event.is_some_and(|latest| {
+                    latest.kind() == StockAllocationEventKind::Allocated
+                }) {
+                    return false;
+                }
+
+                reservations
+                    .active_reservation_at(event.reservation_id(), movement.occurred_at())
+                    .is_some_and(|(lot_id, _)| lot_id == *movement.lot_id())
+            });
+
+            if has_active_production_allocation && !seen_movements.contains(movement.id()) {
+                return Err(ProductionConsumptionError::MovementNotRegistered);
+            }
+        }
+
         Ok(Self { consumptions })
     }
 
