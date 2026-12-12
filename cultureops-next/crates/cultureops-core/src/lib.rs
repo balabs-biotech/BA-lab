@@ -4036,8 +4036,7 @@ mod tests {
         let records = vec![sample("S-CANON", "CUL-001", None, 100)];
 
         let legacy = SampleRegister::new(records.clone(), &combined).unwrap();
-        let canonical =
-            SampleRegister::from_mycology(records, &combined.biological).unwrap();
+        let canonical = SampleRegister::from_mycology(records, &combined.biological).unwrap();
 
         assert_eq!(legacy, canonical);
         assert_eq!(
@@ -4078,8 +4077,8 @@ impl SampleRegister {
         samples: Vec<SampleRecord>,
         cultures: &MycologyCultureRegister,
     ) -> Result<Self, DomainError> {
-        let biological = MycologySampleRegister::new(samples, cultures).map_err(|error| {
-            match error {
+        let biological =
+            MycologySampleRegister::new(samples, cultures).map_err(|error| match error {
                 MycologySampleRegisterError::DuplicateSampleId => DomainError::DuplicateSampleId,
                 MycologySampleRegisterError::CultureNotFound { sample, culture } => {
                     DomainError::SampleCultureNotFound { sample, culture }
@@ -4092,8 +4091,7 @@ impl SampleRegister {
                 }
                 MycologySampleRegisterError::LineageCycle => DomainError::SampleLineageCycle,
                 MycologySampleRegisterError::SampleNotFound => DomainError::CultureNotFound,
-            }
-        })?;
+            })?;
         Ok(Self { biological })
     }
 
