@@ -336,4 +336,69 @@ mod tests {
             ))
         );
     }
+    #[test]
+    fn composition_rejects_a_sample_with_a_missing_parent() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let child = SampleRecord::new(
+            SampleId::parse("SMP-CHILD").unwrap(),
+            CultureId::parse("CUL-COMP").unwrap(),
+            Some(SampleId::parse("SMP-MISSING").unwrap()),
+            160,
+        );
+        let result = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![],
+            vec![child],
+            vec![],
+            &resolver,
+        );
+
+        assert_eq!(
+            result,
+            Err(MycologyCompositionError::Samples(
+                MycologySampleRegisterError::ParentNotFound {
+                    sample: SampleId::parse("SMP-CHILD").unwrap(),
+                    parent: SampleId::parse("SMP-MISSING").unwrap(),
+                }
+            ))
+        );
+    }
+
+    #[test]
+    fn composition_rejects_a_sample_lineage_cycle() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let samples = vec![
+            SampleRecord::new(
+                SampleId::parse("SMP-A").unwrap(),
+                CultureId::parse("CUL-COMP").unwrap(),
+                Some(SampleId::parse("SMP-B").unwrap()),
+                160,
+            ),
+            SampleRecord::new(
+                SampleId::parse("SMP-B").unwrap(),
+                CultureId::parse("CUL-COMP").unwrap(),
+                Some(SampleId::parse("SMP-A").unwrap()),
+                170,
+            ),
+        ];
+        let result = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![],
+            samples,
+            vec![],
+            &resolver,
+        );
+
+        assert_eq!(
+            result,
+            Err(MycologyCompositionError::Samples(
+                MycologySampleRegisterError::LineageCycle
+            ))
+        );
+    }
+
 }
