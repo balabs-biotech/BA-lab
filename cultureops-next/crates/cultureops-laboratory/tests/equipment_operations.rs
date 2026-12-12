@@ -609,3 +609,68 @@ fn equipment_register_rejects_duplicate_append_without_mutation() {
     assert_eq!(register.equipment().len(), 1);
     assert_eq!(register.equipment()[0].commissioned_at(), 10);
 }
+
+
+#[test]
+fn equipment_operational_report_combines_latest_activity_and_outstanding_service() {
+    let equipment = EquipmentRegister::new(vec![
+        equipment("EQ-1", 10),
+        equipment("EQ-2", 10),
+    ])
+    .unwrap();
+    let operations = EquipmentOperationRegister::new(
+        &equipment,
+        vec![
+            operation("EV-1", "EQ-1", EquipmentOperationKind::Calibration, 20),
+            operation("EV-2", "EQ-1", EquipmentOperationKind::Use, 30),
+            operation("EV-3", "EQ-2", EquipmentOperationKind::Cleaning, 25),
+        ],
+    )
+    .unwrap();
+    let schedules = EquipmentServiceScheduleRegister::new(
+        &equipment,
+        vec![
+            EquipmentServiceSchedule::new(
+                EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+                EquipmentId::parse("EQ-1").unwrap(),
+                EquipmentOperationKind::Maintenance,
+                28,
+            )
+            .unwrap(),
+        ],
+    )
+    .unwrap();
+
+    let reports = equipment.operational_reports(&operations, &schedules, 35);
+
+    assert_eq!(reports.len(), 2);
+    assert_eq!(reports[0].equipment().id().as_str(), "EQ-1");
+    assert_eq!(reports[0].latest_operation().unwrap().id().as_str(), "EV-2");
+    assert_eq!(reports[0].latest_service().unwrap().id().as_str(), "EV-1");
+    assert_eq!(reports[0].outstanding_schedules().len(), 1);
+    assert_eq!(reports[1].equipment().id().as_str(), "EQ-2");
+    assert_eq!(reports[1].latest_operation().unwrap().id().as_str(), "EV-3");
+    assert!(reports[1].latest_service().is_none());
+    assert!(reports[1].outstanding_schedules().is_empty());
+}
+
+#[test]
+fn equipment_operational_report_excludes_service_deadlines_not_yet_due() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let operations = EquipmentOperationRegister::new(&equipment, Vec::new()).unwrap();
+    let schedules = EquipmentServiceScheduleRegister::new(
+        &equipment,
+        vec![EquipmentServiceSchedule::new(
+            EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+            EquipmentId::parse("EQ-1").unwrap(),
+            EquipmentOperationKind::Calibration,
+            100,
+        )
+        .unwrap()],
+    )
+    .unwrap();
+
+    let reports = equipment.operational_reports(&operations, &schedules, 99);
+
+    assert_eq!(reports[0].outstanding_schedules().len(), 0);
+}
