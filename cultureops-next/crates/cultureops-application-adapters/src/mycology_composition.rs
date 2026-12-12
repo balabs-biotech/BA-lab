@@ -128,6 +128,52 @@ impl MycologyComposition {
         self.observations.observation(id)
     }
 
+
+    /// Builds a unique, validated register of observation-to-event associations.
+    ///
+    /// Each association is checked against the owning Mycology registers before
+    /// duplicate detection is applied to the complete collection.
+    pub fn build_observation_event_links(
+        &self,
+        associations: Vec<(ObservationId, EventId)>,
+    ) -> Result<CrossDomainLinkRegister, MycologyObservationEventLinkError> {
+        let resolver = crate::MycologyCrossDomainReferenceResolver::new(
+            &self.cultures,
+            &self.samples,
+            &self.events,
+            &self.observations,
+        );
+        let mut links = Vec::with_capacity(associations.len());
+
+        for (observation_id, event_id) in associations {
+            let source = ApplicationReference::new(
+                ApplicationReferenceKind::MycologyObservation,
+                observation_id.as_str(),
+            )
+            .map_err(|_| MycologyObservationEventLinkError::InvalidReference)?;
+            let target = ApplicationReference::new(
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                event_id.as_str(),
+            )
+            .map_err(|_| MycologyObservationEventLinkError::InvalidReference)?;
+            let link = CrossDomainLink::new(
+                CrossDomainRelation::ObservationOfBiologicalEvent,
+                source,
+                target,
+                None,
+            )
+            .map_err(|_| MycologyObservationEventLinkError::InvalidLink)?;
+            validate_cross_domain_link_relationship(&resolver, &link)
+                .map_err(MycologyObservationEventLinkError::Relationship)?;
+            links.push(link);
+        }
+
+        CrossDomainLinkRegister::new(links).map_err(|error| match error {
+            CrossDomainLinkError::DuplicateLink => MycologyObservationEventLinkError::DuplicateLink,
+            _ => MycologyObservationEventLinkError::InvalidLink,
+        })
+    }
+
     /// Validates that an observation and event belong to the same biological culture.
     ///
     /// Sample observations are normalized through their owning sample before comparison.
@@ -162,6 +208,15 @@ impl MycologyComposition {
 
         validate_cross_domain_link_relationship(&resolver, &link)
     }
+}
+
+/// Errors raised while building validated observation-to-event associations.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyObservationEventLinkError {
+    InvalidReference,
+    InvalidLink,
+    DuplicateLink,
+    Relationship(CrossDomainLinkValidationError),
 }
 
 /// Errors raised while constructing the validated Mycology composition root.
