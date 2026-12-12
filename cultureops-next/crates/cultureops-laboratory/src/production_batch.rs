@@ -46,15 +46,9 @@ impl ProductionBatchReport {
             .validate_genealogy(inputs, outputs, losses)
             .map_err(ProductionBatchReportError::ConsumptionGenealogy)?;
 
-        let yield_record = ProductionYield::calculate(
-            operation_id,
-            outputs,
-            inputs,
-            losses,
-            stock,
-            lots,
-        )
-        .map_err(ProductionBatchReportError::Yield)?;
+        let yield_record =
+            ProductionYield::calculate(operation_id, outputs, inputs, losses, stock, lots)
+                .map_err(ProductionBatchReportError::Yield)?;
 
         Ok(Self {
             operation_id: operation_id.clone(),
