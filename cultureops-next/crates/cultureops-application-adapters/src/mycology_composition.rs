@@ -140,7 +140,10 @@ mod tests {
         )
         .unwrap();
 
-        assert!(composition.cultures().culture(&CultureId::parse("CUL-COMP").unwrap()).is_ok());
+        assert!(composition
+            .cultures()
+            .culture(&CultureId::parse("CUL-COMP").unwrap())
+            .is_ok());
         assert_eq!(composition.events().events().len(), 1);
     }
 
