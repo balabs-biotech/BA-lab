@@ -424,23 +424,7 @@ impl ObservationEventLinkRegister {
         events: &EventLog,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        let mut unique = HashSet::with_capacity(links.len());
-        for link in &links {
-            if !unique.insert(link.clone()) {
-                return Err(DomainError::DuplicateEvidenceEventLink);
-            }
-            let observation = observations
-                .observation(&link.observation_id)
-                .map_err(|_| DomainError::LinkedObservationNotFound(link.observation_id.clone()))?;
-            let event = events.event(&link.event_id)?;
-            if !target_matches_culture(observation.target(), event.culture_id(), samples) {
-                return Err(DomainError::ObservationEventCultureMismatch {
-                    observation: link.observation_id.clone(),
-                    event: link.event_id.clone(),
-                });
-            }
-        }
-        Ok(Self { links })
+        Self::from_mycology(links, observations, &events.biological, samples)
     }
     pub fn links(&self) -> &[ObservationEventLink] {
         &self.links
@@ -514,27 +498,7 @@ impl MeasurementEventLinkRegister {
         events: &EventLog,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        let mut unique = HashSet::with_capacity(links.len());
-        for link in &links {
-            if !unique.insert(link.clone()) {
-                return Err(DomainError::DuplicateEvidenceEventLink);
-            }
-            let measurement = measurements
-                .measurements
-                .iter()
-                .find(|item| item.id() == &link.measurement_id)
-                .ok_or_else(|| {
-                    DomainError::LinkedMeasurementNotFound(link.measurement_id.clone())
-                })?;
-            let event = events.event(&link.event_id)?;
-            if !target_matches_culture(measurement.target(), event.culture_id(), samples) {
-                return Err(DomainError::MeasurementEventCultureMismatch {
-                    measurement: link.measurement_id.clone(),
-                    event: link.event_id.clone(),
-                });
-            }
-        }
-        Ok(Self { links })
+        Self::from_mycology(links, measurements, &events.biological, samples)
     }
     pub fn links(&self) -> &[MeasurementEventLink] {
         &self.links
@@ -942,27 +906,7 @@ impl ExperimentOriginLinkRegister {
         events: &EventLog,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        let mut unique = HashSet::with_capacity(links.len());
-        for link in &links {
-            if !unique.insert(link.clone()) {
-                return Err(DomainError::DuplicateExperimentOriginLink);
-            }
-            let experiment = experiments.experiment(&link.experiment_id)?;
-            let unit = experiment
-                .units()
-                .iter()
-                .find(|unit| unit.id() == &link.unit_id)
-                .ok_or(DomainError::ExperimentalUnitNotFound)?;
-            let event = events.event(&link.event_id)?;
-            let unit_culture = match unit.target() {
-                ObservationTarget::Culture(culture_id) => culture_id,
-                ObservationTarget::Sample(sample_id) => samples.sample(sample_id)?.culture_id(),
-            };
-            if unit_culture != event.culture_id() {
-                return Err(DomainError::ExperimentOriginTargetMismatch);
-            }
-        }
-        Ok(Self { links })
+        Self::from_mycology(links, experiments, &events.biological, samples)
     }
 
     pub fn links(&self) -> &[ExperimentOriginLink] {
