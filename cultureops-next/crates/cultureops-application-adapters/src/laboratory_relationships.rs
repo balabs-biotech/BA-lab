@@ -174,9 +174,10 @@ mod tests {
         ProtocolStepStatus,
     };
     use cultureops_mycology::{
-        BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
-        MycologyEventLog, MycologyObservationRegister, MycologySampleRegister, SampleRecord,
-        Species, SpeciesId, Strain, StrainId,
+        BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
+        MaterialReference, MycologyCultureRegister, MycologyEventLog,
+        MycologyObservationRegister, MycologySampleRegister, SampleRecord, Species, SpeciesId,
+        Strain, StrainId,
     };
 
     #[test]
@@ -216,7 +217,18 @@ mod tests {
             &cultures,
         )
         .unwrap();
-        let events = MycologyEventLog::new(vec![], &cultures).unwrap();
+        let events = MycologyEventLog::new(
+            vec![CultureEvent::new(
+                EventId::parse("EV-LAB").unwrap(),
+                CultureId::parse("CUL-LAB").unwrap(),
+                CultureEventKind::Created,
+                5,
+                None,
+            )
+            .unwrap()],
+            &cultures,
+        )
+        .unwrap();
         let observations = MycologyObservationRegister::new(vec![], &cultures, &samples).unwrap();
         let mycology =
             MycologyCrossDomainReferenceResolver::new(&cultures, &samples, &events, &observations);
@@ -291,6 +303,25 @@ mod tests {
             &mycology,
         );
         let resolver = CompositeCrossDomainReferenceResolver::new(&mycology, &laboratory);
+        let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
+        let measurement_event_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::MeasurementOfBiologicalEvent,
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "MEAS-LAB",
+                3,
+            )
+            .unwrap(),
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                "EV-LAB",
+                3,
+            )
+            .unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&measurement_event_link), Ok(()));
         let reference = ApplicationReference::from_versioned(
             ApplicationReferenceKind::LaboratoryMeasurement,
             "MEAS-LAB",
