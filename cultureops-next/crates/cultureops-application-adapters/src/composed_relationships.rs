@@ -94,7 +94,8 @@ fn composed_resolver_delegates_laboratory_references_after_mycology_declines_the
 #[test]
 fn composed_resolver_does_not_hide_a_mycology_reference_not_found_error() {
     let mycology = StubResolver::returning(Err(CrossDomainLinkValidationError::ReferenceNotFound));
-    let laboratory = StubResolver::returning(Ok(ResolvedApplicationReference::LaboratoryExperiment));
+    let laboratory =
+        StubResolver::returning(Ok(ResolvedApplicationReference::LaboratoryExperiment));
     let resolver = super::CompositeCrossDomainReferenceResolver::new(&mycology, &laboratory);
     let reference = ApplicationReference::new(
         ApplicationReferenceKind::MycologyCulture,
