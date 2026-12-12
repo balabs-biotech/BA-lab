@@ -422,4 +422,23 @@ impl EquipmentServiceScheduleRegister {
         due.sort_by_key(|schedule| schedule.due_at);
         due
     }
+
+    /// Returns due schedules without a matching service operation recorded by the timestamp.
+    pub fn outstanding_at<'a>(
+        &'a self,
+        timestamp: i64,
+        operations: &[EquipmentOperation],
+    ) -> Vec<&'a EquipmentServiceSchedule> {
+        self.due_at(timestamp)
+            .into_iter()
+            .filter(|schedule| {
+                !operations.iter().any(|operation| {
+                    operation.equipment_id == schedule.equipment_id
+                        && operation.kind == schedule.kind
+                        && operation.occurred_at >= schedule.due_at
+                        && operation.occurred_at <= timestamp
+                })
+            })
+            .collect()
+    }
 }
