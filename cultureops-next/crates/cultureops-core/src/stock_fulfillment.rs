@@ -442,29 +442,16 @@ mod tests {
         movements: Vec<StockMovement>,
         allocation_events: Vec<StockAllocationEvent>,
     ) -> Fixture {
-        let catalog = BiologicalCatalog::new(
-            vec![Species {
-                id: SpeciesId::parse("SP-FUL").unwrap(),
-                scientific_name: "Pleurotus ostreatus".into(),
-            }],
-            vec![Strain {
-                id: StrainId::parse("ST-FUL").unwrap(),
-                species_id: SpeciesId::parse("SP-FUL").unwrap(),
-                designation: "PO-FUL".into(),
-            }],
-        )
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-FUL",
+                "Pleurotus ostreatus",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+        ])
         .unwrap();
-        let cultures = CultureRegister::new(
-            catalog,
-            vec![Material {
-                id: MaterialId::parse("MAT-FUL").unwrap(),
-                name: "Grain".into(),
-                category: MaterialCategory::Substrate,
-            }],
-            vec![],
-        )
-        .unwrap();
-        let lots = MaterialLotRegister::new(
+        let lots = MaterialLotRegister::from_catalog(
             vec![MaterialLot::new(
                 MaterialLotId::parse("LOT-FUL").unwrap(),
                 MaterialId::parse("MAT-FUL").unwrap(),
@@ -475,7 +462,7 @@ mod tests {
                 "kg",
             )
             .unwrap()],
-            &cultures,
+            &materials,
         )
         .unwrap();
         let stock = StockLedger::new(movements, &lots).unwrap();
@@ -649,29 +636,16 @@ mod tests {
 
     #[test]
     fn integrated_ledger_rejects_unlinked_consumption_of_reserved_stock() {
-        let catalog = BiologicalCatalog::new(
-            vec![Species {
-                id: SpeciesId::parse("SP-UNL").unwrap(),
-                scientific_name: "Pleurotus ostreatus".into(),
-            }],
-            vec![Strain {
-                id: StrainId::parse("ST-UNL").unwrap(),
-                species_id: SpeciesId::parse("SP-UNL").unwrap(),
-                designation: "PO-UNL".into(),
-            }],
-        )
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-UNL",
+                "Pleurotus ostreatus",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+        ])
         .unwrap();
-        let cultures = CultureRegister::new(
-            catalog,
-            vec![Material {
-                id: MaterialId::parse("MAT-UNL").unwrap(),
-                name: "Grain".into(),
-                category: MaterialCategory::Substrate,
-            }],
-            vec![],
-        )
-        .unwrap();
-        let lots = MaterialLotRegister::new(
+        let lots = MaterialLotRegister::from_catalog(
             vec![MaterialLot::new(
                 MaterialLotId::parse("LOT-UNL").unwrap(),
                 MaterialId::parse("MAT-UNL").unwrap(),
@@ -682,7 +656,7 @@ mod tests {
                 "kg",
             )
             .unwrap()],
-            &cultures,
+            &materials,
         )
         .unwrap();
 
@@ -720,29 +694,16 @@ mod tests {
 
     #[test]
     fn integrated_ledger_rejects_consumption_beyond_the_allocation_total() {
-        let catalog = BiologicalCatalog::new(
-            vec![Species {
-                id: SpeciesId::parse("SP-OVER").unwrap(),
-                scientific_name: "Pleurotus ostreatus".into(),
-            }],
-            vec![Strain {
-                id: StrainId::parse("ST-OVER").unwrap(),
-                species_id: SpeciesId::parse("SP-OVER").unwrap(),
-                designation: "PO-OVER".into(),
-            }],
-        )
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-OVER",
+                "Pleurotus ostreatus",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+        ])
         .unwrap();
-        let cultures = CultureRegister::new(
-            catalog,
-            vec![Material {
-                id: MaterialId::parse("MAT-OVER").unwrap(),
-                name: "Grain".into(),
-                category: MaterialCategory::Substrate,
-            }],
-            vec![],
-        )
-        .unwrap();
-        let lots = MaterialLotRegister::new(
+        let lots = MaterialLotRegister::from_catalog(
             vec![MaterialLot::new(
                 MaterialLotId::parse("LOT-OVER").unwrap(),
                 MaterialId::parse("MAT-OVER").unwrap(),
@@ -753,7 +714,7 @@ mod tests {
                 "kg",
             )
             .unwrap()],
-            &cultures,
+            &materials,
         )
         .unwrap();
 
@@ -818,29 +779,16 @@ mod tests {
 
     #[test]
     fn integrated_fulfillment_can_consume_stock_held_by_its_reservation() {
-        let catalog = BiologicalCatalog::new(
-            vec![Species {
-                id: SpeciesId::parse("SP-INT").unwrap(),
-                scientific_name: "Pleurotus ostreatus".into(),
-            }],
-            vec![Strain {
-                id: StrainId::parse("ST-INT").unwrap(),
-                species_id: SpeciesId::parse("SP-INT").unwrap(),
-                designation: "PO-INT".into(),
-            }],
-        )
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-INT",
+                "Pleurotus ostreatus",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+        ])
         .unwrap();
-        let cultures = CultureRegister::new(
-            catalog,
-            vec![Material {
-                id: MaterialId::parse("MAT-INT").unwrap(),
-                name: "Grain".into(),
-                category: MaterialCategory::Substrate,
-            }],
-            vec![],
-        )
-        .unwrap();
-        let lots = MaterialLotRegister::new(
+        let lots = MaterialLotRegister::from_catalog(
             vec![MaterialLot::new(
                 MaterialLotId::parse("LOT-INT").unwrap(),
                 MaterialId::parse("MAT-INT").unwrap(),
@@ -851,7 +799,7 @@ mod tests {
                 "kg",
             )
             .unwrap()],
-            &cultures,
+            &materials,
         )
         .unwrap();
 
