@@ -69,7 +69,7 @@ pub trait CrossDomainReferenceResolver {
 /// The resolver is responsible for existence, authorization and normalization.
 /// This function is responsible for comparing the normalized identities and
 /// experiment scope. It never infers identity from matching display labels.
-pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
+pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver + ?Sized>(
     resolver: &R,
     link: &CrossDomainLink,
 ) -> Result<(), CrossDomainLinkValidationError> {
