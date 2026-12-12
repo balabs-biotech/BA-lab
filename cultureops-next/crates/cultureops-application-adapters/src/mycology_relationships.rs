@@ -52,7 +52,8 @@ impl CrossDomainReferenceResolver for MycologyCrossDomainReferenceResolver<'_> {
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
                 Ok(ResolvedApplicationReference::BiologicalCultureWithMaterial {
                     reference: reference.reference().clone(),
-                    material: culture.material_id.as_str().to_owned(),
+                    material: VersionedReference::new(culture.material_id.as_str())
+                        .map_err(|_| CrossDomainLinkValidationError::Unavailable)?,
                 })
             }
             ApplicationReferenceKind::MycologySample => {
