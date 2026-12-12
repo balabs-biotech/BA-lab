@@ -99,6 +99,22 @@ Une résolution de référence ne doit pas être cachée dans `CultureRegister::
 - Une indisponibilité de Laboratoire ne corrompt ni n'invalide rétroactivement l'identité biologique d'une culture déjà enregistrée.
 - Le graphe de dépendances CI prouve l'absence de dépendance Mycologie → Laboratoire/Green Tech/Infrastructure.
 
+## 8. Consommateurs de la façade — audit du 12 décembre 2026
+
+Le workflow Rust Core et la CI générale sont maintenant tous deux terminés avec succès sur le commit de référence `6fddea2ba2082c88fa49f8b5d3933ef7a40011fa`. La composition applicative expose aussi des lectures consolidées : `events_for_culture`, `samples_for_culture`, `observations_for_target` et `observations_for_culture` (culture + échantillons, tri chronologique). Cela valide une surface de lecture applicative, mais ne suffit pas à retirer les façades historiques.
+
+Les dépendances directes vérifiées dans `cultureops-core/src/lib.rs` sont :
+
+- `EventLog::new` prend encore `&CultureRegister` pour construire `MycologyEventLog` ; `ObservationEventLinkRegister` dépend ensuite de `EventLog`, `ObservationRegister` et `SampleRegister`.
+- `SampleRegister::new` prend `&CultureRegister` pour construire `MycologySampleRegister`.
+- `ObservationRegister::new` prend `&CultureRegister` et `&SampleRegister` pour construire `MycologyObservationRegister`.
+- `MeasurementRegister::new` et `ExperimentRegister::new` utilisent les façades Culture/Sample pour valider les cibles biologiques, alors que leurs mesures et protocoles sont des responsabilités Laboratory.
+- `CultureRegister::material` et `materials` restent une surface historique de résolution du catalogue, distincte de la validation biologique.
+
+Ordre de migration à respecter : (1) basculer les cas d'utilisation/consommateurs vers `MycologyComposition` et les ports de résolution, (2) déplacer les validations des cibles expérimentales vers l'adaptateur applicatif adapté, (3) préserver les liens observation-événement et mesure-événement avec des résolveurs explicites, (4) déprécier les façades Core, puis seulement les retirer après vérification des consommateurs externes. Ne pas changer la signature publique des façades dans cette étape de documentation.
+
+La suite CI complète confirme le commit de référence ; les changements ultérieurs de code devront être validés à leur propre tête de branche avant clôture du jalon.
+
 ## 6. Hors périmètre
 
 Les observations qualitatives (morphologie, couleur, odeur, contamination suspectée et notes) sont désormais extraites dans `cultureops-mycology`. Les mesures numériques et leurs unités restent dans le modèle de mesure, à attribuer au périmètre Laboratoire ; les protocoles et exécutions physiques restent à extraire séparément. Cette étape ne connecte pas les fournisseurs Green Tech et ne modifie aucune table existante.
