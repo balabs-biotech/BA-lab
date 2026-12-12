@@ -4,13 +4,13 @@
 //! bounded-context implementations. Domain crates remain independent from it,
 //! and Application remains independent from every domain crate.
 
-mod biological_reference;
+mod biological_reference;\nmod culture_composition;
 mod composed_relationships;
 mod laboratory_relationships;
 mod material_catalog;
 mod mycology_relationships;
 
-pub use biological_reference::MycologyBiologicalReferenceResolver;
+pub use biological_reference::MycologyBiologicalReferenceResolver;\npub use culture_composition::{build_validated_mycology_culture_register, CultureCompositionError};
 pub use composed_relationships::{
     CompositeCrossDomainReferenceResolver, ResolvedCrossDomainLinkValidator,
 };
