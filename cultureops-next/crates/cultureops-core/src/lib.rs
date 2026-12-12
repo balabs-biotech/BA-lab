@@ -772,6 +772,20 @@ impl ExperimentRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
+        Self::from_mycology(
+            experiments,
+            protocols,
+            &cultures.biological,
+            &samples.biological,
+        )
+    }
+
+    pub fn from_mycology(
+        experiments: Vec<ExperimentRecord>,
+        protocols: &ProtocolRegister,
+        cultures: &MycologyCultureRegister,
+        samples: &MycologySampleRegister,
+    ) -> Result<Self, DomainError> {
         let inner_experiments = experiments
             .iter()
             .map(|experiment| experiment.inner.clone())
