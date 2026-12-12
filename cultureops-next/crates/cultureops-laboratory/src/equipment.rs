@@ -507,3 +507,58 @@ impl EquipmentServiceScheduleRegister {
             .collect()
     }
 }
+
+
+/// Read-only operational snapshot for one registered equipment item.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EquipmentOperationalReport<'a> {
+    equipment: &'a Equipment,
+    latest_operation: Option<&'a EquipmentOperation>,
+    latest_service: Option<&'a EquipmentOperation>,
+    outstanding_schedules: Vec<&'a EquipmentServiceSchedule>,
+}
+
+impl<'a> EquipmentOperationalReport<'a> {
+    pub fn equipment(&self) -> &'a Equipment {
+        self.equipment
+    }
+
+    pub fn latest_operation(&self) -> Option<&'a EquipmentOperation> {
+        self.latest_operation
+    }
+
+    pub fn latest_service(&self) -> Option<&'a EquipmentOperation> {
+        self.latest_service
+    }
+
+    pub fn outstanding_schedules(&self) -> &[&'a EquipmentServiceSchedule] {
+        &self.outstanding_schedules
+    }
+}
+
+impl EquipmentRegister {
+    /// Builds one consistent read model per registered item at the requested instant.
+    ///
+    /// Activity and service history are taken from the validated operation register;
+    /// outstanding deadlines are evaluated against that same timestamp.
+    pub fn operational_reports<'a>(
+        &'a self,
+        operations: &'a EquipmentOperationRegister,
+        schedules: &'a EquipmentServiceScheduleRegister,
+        timestamp: i64,
+    ) -> Vec<EquipmentOperationalReport<'a>> {
+        self.equipment
+            .iter()
+            .map(|item| EquipmentOperationalReport {
+                equipment: item,
+                latest_operation: operations.latest_for_equipment(&item.id),
+                latest_service: operations.latest_service_for_equipment(&item.id),
+                outstanding_schedules: schedules
+                    .outstanding_at(timestamp, operations.operations())
+                    .into_iter()
+                    .filter(|schedule| schedule.equipment_id == item.id)
+                    .collect(),
+            })
+            .collect()
+    }
+}
