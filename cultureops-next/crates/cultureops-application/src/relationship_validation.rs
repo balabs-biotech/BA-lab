@@ -122,8 +122,13 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver +
         },
         CrossDomainRelation::CultureMaterialLot => match (&source, &target) {
             (
-                ResolvedApplicationReference::BiologicalCultureWithMaterial { material: culture_material, .. },
-                ResolvedApplicationReference::LaboratoryMaterialLot { material: lot_material },
+                ResolvedApplicationReference::BiologicalCultureWithMaterial {
+                    material: culture_material,
+                    ..
+                },
+                ResolvedApplicationReference::LaboratoryMaterialLot {
+                    material: lot_material,
+                },
             ) if culture_material.as_str() == lot_material.as_str() => Ok(()),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
@@ -1178,5 +1183,4 @@ mod tests {
             Err(CrossDomainLinkValidationError::RelationshipMismatch)
         );
     }
-
 }
