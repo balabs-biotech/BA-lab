@@ -6857,36 +6857,17 @@ mod stock_movement_tests {
 mod stock_reservation_tests {
     use super::*;
 
-    fn setup() -> (MaterialLotRegister, CultureRegister, StockLedger) {
-        let catalog = BiologicalCatalog::new(
-            vec![Species {
-                id: SpeciesId::parse("SP-RES").unwrap(),
-                scientific_name: "Pleurotus ostreatus".into(),
-            }],
-            vec![Strain {
-                id: StrainId::parse("ST-RES").unwrap(),
-                species_id: SpeciesId::parse("SP-RES").unwrap(),
-                designation: "PO-RES".into(),
-            }],
-        )
+    fn setup() -> (MaterialLotRegister, StockLedger) {
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-RES",
+                "Grain",
+                cultureops_laboratory::MaterialCategory::Spawn,
+            )
+            .unwrap(),
+        ])
         .unwrap();
-        let cultures = CultureRegister::new(
-            catalog,
-            vec![Material {
-                id: MaterialId::parse("MAT-RES").unwrap(),
-                name: "Grain".into(),
-                category: MaterialCategory::Spawn,
-            }],
-            vec![CultureRecord {
-                id: CultureId::parse("CUL-RES").unwrap(),
-                strain_id: StrainId::parse("ST-RES").unwrap(),
-                material_id: MaterialReference::new("MAT-RES").unwrap(),
-                parent_id: None,
-                generation: 0,
-            }],
-        )
-        .unwrap();
-        let lots = MaterialLotRegister::new(
+        let lots = MaterialLotRegister::from_catalog(
             vec![
                 MaterialLot::new(
                     MaterialLotId::parse("LOT-RES").unwrap(),
@@ -6909,7 +6890,7 @@ mod stock_reservation_tests {
                 )
                 .unwrap(),
             ],
-            &cultures,
+            &materials,
         )
         .unwrap();
         let stock = StockLedger::new(
@@ -6925,7 +6906,7 @@ mod stock_reservation_tests {
             &lots,
         )
         .unwrap();
-        (lots, cultures, stock)
+        (lots, stock)
     }
 
     fn reservation_event(
@@ -6948,7 +6929,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn reservations_reduce_available_stock_without_changing_on_hand_balance() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let register = StockReservationRegister::new(
             vec![reservation_event(
                 "EV1",
@@ -6971,7 +6952,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn reservations_can_be_released_and_then_reserved_again() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let register = StockReservationRegister::new(
             vec![
                 reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 3.0, 110),
@@ -6990,7 +6971,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn reservation_rejects_overbooking_at_the_event_timestamp() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let result = StockReservationRegister::new(
             vec![reservation_event(
                 "EV1",
@@ -7007,7 +6988,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn reservation_rejects_release_without_active_reservation() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let result = StockReservationRegister::new(
             vec![reservation_event(
                 "EV1",
@@ -7024,7 +7005,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn reservation_rejects_duplicate_events_and_invalid_quantities() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let duplicate = StockReservationRegister::new(
             vec![
                 reservation_event("EV1", "RES1", StockReservationEventKind::Reserved, 1.0, 110),
@@ -7052,7 +7033,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn later_consumption_cannot_spend_stock_already_reserved() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let result = StockReservationRegister::new(
             vec![reservation_event(
                 "EV1",
@@ -7069,7 +7050,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn reservation_accepts_finite_fractional_quantities() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let register = StockReservationRegister::new(
             vec![reservation_event(
                 "EV1",
@@ -7090,7 +7071,7 @@ mod stock_reservation_tests {
 
     #[test]
     fn reservation_rejects_unknown_lots_and_release_on_wrong_lot() {
-        let (lots, _, stock) = setup();
+        let (lots, stock) = setup();
         let unknown = StockReservationEvent::new(
             StockReservationEventId::parse("UNK").unwrap(),
             StockReservationId::parse("R").unwrap(),
