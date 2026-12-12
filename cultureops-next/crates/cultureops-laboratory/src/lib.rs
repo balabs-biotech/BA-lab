@@ -428,12 +428,12 @@ pub use production_consumption::{
 mod production_input;
 mod production_loss;
 mod production_output;
-pub use production_batch::{ProductionBatchReport, ProductionBatchReportError};
 pub use production::{
     ProductionOperation, ProductionOperationError, ProductionOperationEvent,
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
     ProductionOperationStatus,
 };
+pub use production_batch::{ProductionBatchReport, ProductionBatchReportError};
 pub use production_input::{ProductionInputError, ProductionInputLink, ProductionInputRegister};
 pub use production_loss::{
     ProductionLoss, ProductionLossError, ProductionLossId, ProductionLossRegister, ProductionYield,
