@@ -1,7 +1,9 @@
 use cultureops_laboratory::{
     Equipment, EquipmentId, EquipmentKind, EquipmentOperation, EquipmentOperationId,
     EquipmentOperationKind, EquipmentOperationRegister, EquipmentOperationRegisterError,
-    EquipmentRegister, EquipmentRegisterError,
+    EquipmentRegister, EquipmentRegisterError, EquipmentServiceSchedule,
+    EquipmentServiceScheduleId, EquipmentServiceScheduleRegister,
+    EquipmentServiceScheduleRegisterError,
 };
 
 fn equipment(id: &str, commissioned_at: i64) -> Equipment {
