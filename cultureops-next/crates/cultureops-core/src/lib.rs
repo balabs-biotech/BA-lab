@@ -4254,6 +4254,29 @@ mod observation_tests {
     }
 
     #[test]
+    fn observation_register_legacy_and_canonical_constructors_are_equivalent() {
+        let cultures = culture_register();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let records = vec![observation(
+            "O-CANON",
+            ObservationTarget::Culture(CultureId::parse("C-1").unwrap()),
+            "white aerial mycelium",
+            20,
+        )];
+
+        let legacy =
+            ObservationRegister::new(records.clone(), &cultures, &samples).unwrap();
+        let canonical = ObservationRegister::from_mycology(
+            records,
+            &cultures.biological,
+            &samples.biological,
+        )
+        .unwrap();
+
+        assert_eq!(legacy, canonical);
+    }
+
+    #[test]
     fn observation_register_rejects_duplicate_identifiers() {
         let cultures = culture_register();
         let samples = SampleRegister::new(vec![], &cultures).unwrap();
