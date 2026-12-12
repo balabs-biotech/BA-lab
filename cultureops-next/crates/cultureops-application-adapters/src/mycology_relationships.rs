@@ -122,7 +122,9 @@ impl CrossDomainReferenceResolver for MycologyCrossDomainReferenceResolver<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cultureops_application::validate_cross_domain_link_relationship;
+    use cultureops_application::{
+        validate_cross_domain_link_relationship, CrossDomainLinkValidator,
+    };
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureRecord, EventId,
         MaterialReference, MycologyCultureRegister, MycologyEventLog, MycologyObservationRegister,
