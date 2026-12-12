@@ -460,3 +460,73 @@ fn service_schedule_register_rejects_unknown_equipment_append_without_mutation()
     ));
     assert!(schedules.schedules().is_empty());
 }
+
+
+#[test]
+fn outstanding_service_deadlines_are_ordered_by_due_date() {
+    let equipment = EquipmentRegister::new(vec![
+        equipment("EQ-1", 10),
+        equipment("EQ-2", 10),
+    ])
+    .unwrap();
+    let first = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-LATE").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Calibration,
+        150,
+    )
+    .unwrap();
+    let second = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-EARLY").unwrap(),
+        EquipmentId::parse("EQ-2").unwrap(),
+        EquipmentOperationKind::Maintenance,
+        100,
+    )
+    .unwrap();
+    let schedules =
+        EquipmentServiceScheduleRegister::new(&equipment, vec![first, second]).unwrap();
+
+    let outstanding = schedules.outstanding_at(200, &[]);
+
+    assert_eq!(
+        outstanding
+            .iter()
+            .map(|schedule| schedule.id().as_str())
+            .collect::<Vec<_>>(),
+        vec!["SVC-EARLY", "SVC-LATE"]
+    );
+}
+
+#[test]
+fn service_operation_for_another_equipment_does_not_clear_deadline() {
+    let equipment = EquipmentRegister::new(vec![
+        equipment("EQ-1", 10),
+        equipment("EQ-2", 10),
+    ])
+    .unwrap();
+    let schedule = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Calibration,
+        100,
+    )
+    .unwrap();
+    let schedules = EquipmentServiceScheduleRegister::new(&equipment, vec![schedule]).unwrap();
+    let operations = EquipmentOperationRegister::new(
+        &equipment,
+        vec![operation(
+            "EV-1",
+            "EQ-2",
+            EquipmentOperationKind::Calibration,
+            110,
+        )],
+    )
+    .unwrap();
+
+    assert_eq!(
+        schedules
+            .outstanding_at(120, operations.operations())
+            .len(),
+        1
+    );
+}
