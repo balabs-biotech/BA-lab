@@ -109,7 +109,7 @@ impl MycologyComposition {
                     .map(MycologyTimelineEntry::Observation),
             )
             .collect::<Vec<_>>();
-        timeline.sort_by_key(MycologyTimelineEntry::timestamp_and_id);
+        timeline.sort_by_key(|entry| entry.timestamp_and_id().0);
         timeline
     }
 
