@@ -218,7 +218,6 @@ fn equipment_operation_register_rejects_unknown_equipment_append_without_mutatio
     assert!(register.operations().is_empty());
 }
 
-
 #[test]
 fn service_schedule_reports_due_at_its_configured_timestamp() {
     let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
