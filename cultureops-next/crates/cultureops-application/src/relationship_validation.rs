@@ -216,7 +216,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver +
     }
 }
 
-fn resolve_typed_reference<R: CrossDomainReferenceResolver>(
+fn resolve_typed_reference<R: CrossDomainReferenceResolver + ?Sized>(
     resolver: &R,
     reference: &ApplicationReference,
 ) -> Result<ResolvedApplicationReference, CrossDomainLinkValidationError> {
