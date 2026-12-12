@@ -6497,6 +6497,43 @@ mod experiment_origin_link_tests {
     }
 
     #[test]
+    fn canonical_experiment_origin_links_reject_event_from_another_culture() {
+        let (experiments, events, samples) = setup();
+        let result = ExperimentOriginLinkRegister::from_mycology(
+            vec![ExperimentOriginLink::new(
+                ExperimentId::parse("EXP-OR").unwrap(),
+                ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                EventId::parse("E-OR2").unwrap(),
+            )],
+            &experiments,
+            &events.biological,
+            &samples,
+        );
+        assert_eq!(result, Err(DomainError::ExperimentOriginTargetMismatch));
+    }
+
+    #[test]
+    fn canonical_experiment_origin_links_reject_unknown_event() {
+        let (experiments, events, samples) = setup();
+        let result = ExperimentOriginLinkRegister::from_mycology(
+            vec![ExperimentOriginLink::new(
+                ExperimentId::parse("EXP-OR").unwrap(),
+                ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                EventId::parse("MISSING").unwrap(),
+            )],
+            &experiments,
+            &events.biological,
+            &samples,
+        );
+        assert_eq!(
+            result,
+            Err(DomainError::LinkedEventNotFound(
+                EventId::parse("MISSING").unwrap()
+            ))
+        );
+    }
+
+    #[test]
     fn experiment_origin_links_reject_unknown_event() {
         let (experiments, events, samples) = setup();
         let result = ExperimentOriginLinkRegister::new(
