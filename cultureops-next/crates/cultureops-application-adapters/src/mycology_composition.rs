@@ -764,4 +764,33 @@ mod tests {
             matches!(timeline[2], MycologyTimelineEntry::Observation(item) if item.id().as_str() == "OBS-SAMPLE")
         );
     }
+
+    #[test]
+    fn composition_validates_observation_event_links_through_owner_resolvers() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let culture_id = CultureId::parse("CUL-COMP").unwrap();
+        let sample_id = SampleId::parse("SMP-COMP").unwrap();
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![event("EV-COMP", "CUL-COMP")],
+            vec![sample("SMP-COMP", "CUL-COMP")],
+            vec![observation(
+                "OBS-SAMPLE",
+                ObservationTarget::Sample(sample_id),
+            )],
+            &resolver,
+        )
+        .unwrap();
+
+        assert_eq!(
+            composition.validate_observation_event_link(
+                &ObservationId::parse("OBS-SAMPLE").unwrap(),
+                &EventId::parse("EV-COMP").unwrap(),
+            ),
+            Ok(())
+        );
+    }
+
 }
