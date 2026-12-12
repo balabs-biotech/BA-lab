@@ -5473,15 +5473,13 @@ mod experiment_lifecycle_tests {
 
     #[test]
     fn experiment_register_legacy_and_canonical_constructors_are_equivalent() {
-        let protocols = ProtocolRegister::new(vec![
-            ProtocolDefinition::new(
-                ProtocolId::parse("PR-CANON").unwrap(),
-                1,
-                "Canonical protocol",
-                vec![ProtocolStep::new(1, "Observe", "Observe")],
-            )
-            .unwrap(),
-        ])
+        let protocols = ProtocolRegister::new(vec![ProtocolDefinition::new(
+            ProtocolId::parse("PR-CANON").unwrap(),
+            1,
+            "Canonical protocol",
+            vec![ProtocolStep::new(1, "Observe", "Observe")],
+        )
+        .unwrap()])
         .unwrap();
         let catalog = BiologicalCatalog::new(
             vec![Species {
