@@ -258,6 +258,36 @@ impl EquipmentOperationRegister {
         &self.operations
     }
 
+    pub fn append(
+        &mut self,
+        equipment: &EquipmentRegister,
+        operation: EquipmentOperation,
+    ) -> Result<(), EquipmentOperationRegisterError> {
+        if self.operations.iter().any(|existing| existing.id == operation.id) {
+            return Err(EquipmentOperationRegisterError::DuplicateOperationId);
+        }
+
+        let item = equipment.get(&operation.equipment_id).ok_or_else(|| {
+            EquipmentOperationRegisterError::EquipmentNotFound(operation.equipment_id.clone())
+        })?;
+        if operation.occurred_at < item.commissioned_at {
+            return Err(EquipmentOperationRegisterError::OperationBeforeCommissioning);
+        }
+
+        if self
+            .operations
+            .iter()
+            .rev()
+            .find(|existing| existing.equipment_id == operation.equipment_id)
+            .is_some_and(|previous| operation.occurred_at < previous.occurred_at)
+        {
+            return Err(EquipmentOperationRegisterError::TimestampRegression);
+        }
+
+        self.operations.push(operation);
+        Ok(())
+    }
+
     pub fn for_equipment(&self, equipment_id: &EquipmentId) -> Vec<&EquipmentOperation> {
         let mut history = self
             .operations
