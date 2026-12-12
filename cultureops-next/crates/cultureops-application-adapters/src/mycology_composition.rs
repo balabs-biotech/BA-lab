@@ -51,10 +51,7 @@ impl MycologyComposition {
     }
 
     /// Returns observations for a biological target in chronological order.
-    pub fn observations_for_target(
-        &self,
-        target: &ObservationTarget,
-    ) -> Vec<&ObservationRecord> {
+    pub fn observations_for_target(&self, target: &ObservationTarget) -> Vec<&ObservationRecord> {
         self.observations.for_target(target)
     }
 
