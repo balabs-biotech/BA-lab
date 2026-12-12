@@ -322,7 +322,10 @@ mod tests {
         let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
         let link = cultureops_application::CrossDomainLink::new(
             cultureops_application::CrossDomainRelation::EventSampleOrigin,
-            reference(ApplicationReferenceKind::MycologyBiologicalEvent, "EV-MISSING"),
+            reference(
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                "EV-MISSING",
+            ),
             reference(ApplicationReferenceKind::MycologySample, "SMP-LINK"),
             None,
         )
