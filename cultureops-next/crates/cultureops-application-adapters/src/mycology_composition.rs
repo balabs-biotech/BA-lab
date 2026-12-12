@@ -1,3 +1,56 @@
+//! Root composition for Mycology's culture and event aggregates.
+
+use cultureops_application::MaterialCatalogResolver;
+use cultureops_mycology::{
+    BiologicalCatalog, CultureEvent, CultureRecord, EventId, MycologyCultureRegister,
+    MycologyEventLog, MycologyEventLogError,
+};
+
+use crate::{build_validated_mycology_culture_register, CultureCompositionError};
+
+/// A validated Mycology aggregate set sharing one biological culture register.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MycologyComposition {
+    cultures: MycologyCultureRegister,
+    events: MycologyEventLog,
+}
+
+impl MycologyComposition {
+    pub fn cultures(&self) -> &MycologyCultureRegister {
+        &self.cultures
+    }
+
+    pub fn events(&self) -> &MycologyEventLog {
+        &self.events
+    }
+
+    pub fn event(&self, id: &EventId) -> Result<&CultureEvent, MycologyEventLogError> {
+        self.events.event(id)
+    }
+}
+
+/// Errors raised while constructing the validated Mycology composition root.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MycologyCompositionError {
+    Cultures(CultureCompositionError),
+    EventLog(MycologyEventLogError),
+}
+
+/// Resolves Laboratory material references, builds Mycology cultures, then validates events.
+pub fn build_mycology_composition<R: MaterialCatalogResolver>(
+    catalog: BiologicalCatalog,
+    cultures: Vec<CultureRecord>,
+    events: Vec<CultureEvent>,
+    resolver: &R,
+) -> Result<MycologyComposition, MycologyCompositionError> {
+    let cultures = build_validated_mycology_culture_register(catalog, cultures, resolver)
+        .map_err(MycologyCompositionError::Cultures)?;
+    let events = MycologyEventLog::new(events, &cultures)
+        .map_err(MycologyCompositionError::EventLog)?;
+
+    Ok(MycologyComposition { cultures, events })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
