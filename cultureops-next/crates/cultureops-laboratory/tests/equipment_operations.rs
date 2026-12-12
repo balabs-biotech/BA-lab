@@ -88,9 +88,7 @@ fn equipment_history_is_chronological_and_keeps_equal_timestamp_order() {
     )
     .unwrap();
 
-    let history = register
-        .for_equipment(&EquipmentId::parse("EQ-1").unwrap())
-        .unwrap();
+    let history = register.for_equipment(&EquipmentId::parse("EQ-1").unwrap());
     assert_eq!(
         history
             .iter()
