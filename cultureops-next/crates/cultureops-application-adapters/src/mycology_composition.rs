@@ -323,7 +323,10 @@ mod tests {
             vec![culture()],
             vec![],
             vec![],
-            vec![observation("OBS-DUP", target.clone()), observation("OBS-DUP", target)],
+            vec![
+                observation("OBS-DUP", target.clone()),
+                observation("OBS-DUP", target),
+            ],
             &resolver,
         );
         assert_eq!(
