@@ -111,16 +111,21 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
                     .find(|item| item.id() == outcome.unit_id())
                     .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
                 let (target, culture) = self.resolve_subject(unit.subject())?;
-                Ok(ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
-                    experiment: Self::versioned(experiment.id().as_str(), version)?,
-                    target,
-                    culture,
-                })
+                Ok(
+                    ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                        experiment: Self::versioned(experiment.id().as_str(), version)?,
+                        target,
+                        culture,
+                    },
+                )
             }
             ApplicationReferenceKind::LaboratoryMeasurement => {
                 let id = MeasurementId::parse(value)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
-                let measurement = self.measurements.measurements().iter()
+                let measurement = self
+                    .measurements
+                    .measurements()
+                    .iter()
                     .find(|item| item.id() == id.as_str())
                     .ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
                 let (target, culture) = self.resolve_subject(measurement.subject())?;
@@ -184,55 +189,48 @@ mod tests {
         )
         .unwrap();
         let events = MycologyEventLog::new(vec![], &cultures).unwrap();
-        let observations =
-            MycologyObservationRegister::new(vec![], &cultures, &samples).unwrap();
+        let observations = MycologyObservationRegister::new(vec![], &cultures, &samples).unwrap();
         let mycology =
             MycologyCrossDomainReferenceResolver::new(&cultures, &samples, &events, &observations);
 
         let subject =
             MeasurementSubject::from_versioned(MeasurementSubjectKind::Sample, "SMP-LAB", 3)
                 .unwrap();
-        let measurements = MeasurementRegister::new(vec![
-            MeasurementRecord::new(
-                "MEAS-LAB",
-                subject,
-                "temperature",
-                24.0,
-                "Cel",
-                10,
-                None,
-                None,
-            )
-            .unwrap(),
-        ])
+        let measurements = MeasurementRegister::new(vec![MeasurementRecord::new(
+            "MEAS-LAB",
+            subject,
+            "temperature",
+            24.0,
+            "Cel",
+            10,
+            None,
+            None,
+        )
+        .unwrap()])
         .unwrap();
-        let protocols = ProtocolRegister::new(vec![
-            ProtocolDefinition::new(
-                ProtocolId::parse("PROT-LAB").unwrap(),
-                1,
-                "Observation",
-                vec![ProtocolStep::new(1, "Inspect", "Inspect sample")],
-            )
-            .unwrap(),
-        ])
+        let protocols = ProtocolRegister::new(vec![ProtocolDefinition::new(
+            ProtocolId::parse("PROT-LAB").unwrap(),
+            1,
+            "Observation",
+            vec![ProtocolStep::new(1, "Inspect", "Inspect sample")],
+        )
+        .unwrap()])
         .unwrap();
         let experiments = ExperimentRegister::new(
-            vec![
-                ExperimentRecord::new(
-                    ExperimentId::parse("EXP-LAB").unwrap(),
-                    "Experiment",
-                    ProtocolId::parse("PROT-LAB").unwrap(),
+            vec![ExperimentRecord::new(
+                ExperimentId::parse("EXP-LAB").unwrap(),
+                "Experiment",
+                ProtocolId::parse("PROT-LAB").unwrap(),
+                1,
+                1,
+                None,
+                vec![ExperimentalUnit::new(
+                    ExperimentalUnitId::parse("UNIT-LAB").unwrap(),
+                    MeasurementSubject::sample("SMP-LAB").unwrap(),
                     1,
-                    1,
-                    None,
-                    vec![ExperimentalUnit::new(
-                        ExperimentalUnitId::parse("UNIT-LAB").unwrap(),
-                        MeasurementSubject::sample("SMP-LAB").unwrap(),
-                        1,
-                    )],
-                )
-                .unwrap(),
-            ],
+                )],
+            )
+            .unwrap()],
             &protocols,
         )
         .unwrap();
