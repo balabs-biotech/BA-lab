@@ -4814,13 +4814,9 @@ mod evidence_event_link_tests {
             EventId::parse("EV-E1").unwrap(),
         )];
 
-        let legacy = ObservationEventLinkRegister::new(
-            links.clone(),
-            &observations,
-            &events,
-            &samples,
-        )
-        .unwrap();
+        let legacy =
+            ObservationEventLinkRegister::new(links.clone(), &observations, &events, &samples)
+                .unwrap();
         let canonical = ObservationEventLinkRegister::from_mycology(
             links,
             &observations,
@@ -4840,13 +4836,9 @@ mod evidence_event_link_tests {
             EventId::parse("EV-E1").unwrap(),
         )];
 
-        let legacy = MeasurementEventLinkRegister::new(
-            links.clone(),
-            &measurements,
-            &events,
-            &samples,
-        )
-        .unwrap();
+        let legacy =
+            MeasurementEventLinkRegister::new(links.clone(), &measurements, &events, &samples)
+                .unwrap();
         let canonical = MeasurementEventLinkRegister::from_mycology(
             links,
             &measurements,
