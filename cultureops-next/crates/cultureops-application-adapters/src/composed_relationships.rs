@@ -100,7 +100,8 @@ fn composed_resolver_does_not_hide_a_mycology_reference_not_found_error() {
     let reference = ApplicationReference::new(
         ApplicationReferenceKind::MycologyCulture,
         "CUL-MISSING",
-    ).unwrap();
+    )
+    .unwrap();
 
     assert_eq!(
         resolver.resolve(&reference),
@@ -118,7 +119,8 @@ fn composed_resolver_returns_unavailable_when_no_domain_owns_the_reference() {
     let reference = ApplicationReference::new(
         ApplicationReferenceKind::LaboratoryExperiment,
         "EXP-UNKNOWN",
-    ).unwrap();
+    )
+    .unwrap();
 
     assert_eq!(
         resolver.resolve(&reference),
