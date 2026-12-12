@@ -167,7 +167,7 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
 mod tests {
     use super::*;
     use crate::{CompositeCrossDomainReferenceResolver, MycologyCrossDomainReferenceResolver};
-    use cultureops_application::CrossDomainReferenceResolver;
+    use cultureops_application::{CrossDomainLinkValidator, CrossDomainReferenceResolver};
     use cultureops_laboratory::{
         ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
         ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome,
@@ -175,9 +175,8 @@ mod tests {
     };
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
-        MaterialReference, MycologyCultureRegister, MycologyEventLog,
-        MycologyObservationRegister, MycologySampleRegister, SampleRecord, Species, SpeciesId,
-        Strain, StrainId,
+        MaterialReference, MycologyCultureRegister, MycologyEventLog, MycologyObservationRegister,
+        MycologySampleRegister, SampleRecord, Species, SpeciesId, Strain, StrainId,
     };
 
     #[test]
