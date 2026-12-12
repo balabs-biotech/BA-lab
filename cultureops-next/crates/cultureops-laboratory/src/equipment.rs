@@ -412,6 +412,33 @@ impl EquipmentServiceScheduleRegister {
         &self.schedules
     }
 
+    /// Adds a deadline after validating its identity and equipment reference.
+    pub fn append(
+        &mut self,
+        equipment: &EquipmentRegister,
+        schedule: EquipmentServiceSchedule,
+    ) -> Result<(), EquipmentServiceScheduleRegisterError> {
+        if self
+            .schedules
+            .iter()
+            .any(|existing| existing.id == schedule.id)
+        {
+            return Err(EquipmentServiceScheduleRegisterError::DuplicateScheduleId);
+        }
+
+        let item = equipment.get(&schedule.equipment_id).ok_or_else(|| {
+            EquipmentServiceScheduleRegisterError::EquipmentNotFound(
+                schedule.equipment_id.clone(),
+            )
+        })?;
+        if schedule.due_at < item.commissioned_at {
+            return Err(EquipmentServiceScheduleRegisterError::DueBeforeCommissioning);
+        }
+
+        self.schedules.push(schedule);
+        Ok(())
+    }
+
     /// Returns deadlines reached at or before the supplied timestamp, earliest first.
     pub fn due_at(&self, timestamp: i64) -> Vec<&EquipmentServiceSchedule> {
         let mut due = self
