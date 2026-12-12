@@ -47,11 +47,12 @@ impl CrossDomainReferenceResolver for MycologyCrossDomainReferenceResolver<'_> {
             ApplicationReferenceKind::MycologyCulture => {
                 let id = CultureId::parse(reference.reference().as_str())
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
-                self.cultures
+                let culture = self.cultures
                     .culture(&id)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
-                Ok(ResolvedApplicationReference::BiologicalCulture {
+                Ok(ResolvedApplicationReference::BiologicalCultureWithMaterial {
                     reference: reference.reference().clone(),
+                    material: culture.material_id.as_str().to_owned(),
                 })
             }
             ApplicationReferenceKind::MycologySample => {
