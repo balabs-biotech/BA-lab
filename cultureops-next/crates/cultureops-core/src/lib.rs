@@ -4071,8 +4071,15 @@ impl SampleRegister {
         samples: Vec<SampleRecord>,
         cultures: &CultureRegister,
     ) -> Result<Self, DomainError> {
-        let biological = MycologySampleRegister::new(samples, &cultures.biological).map_err(
-            |error| match error {
+        Self::from_mycology(samples, &cultures.biological)
+    }
+
+    pub fn from_mycology(
+        samples: Vec<SampleRecord>,
+        cultures: &MycologyCultureRegister,
+    ) -> Result<Self, DomainError> {
+        let biological = MycologySampleRegister::new(samples, cultures).map_err(|error| {
+            match error {
                 MycologySampleRegisterError::DuplicateSampleId => DomainError::DuplicateSampleId,
                 MycologySampleRegisterError::CultureNotFound { sample, culture } => {
                     DomainError::SampleCultureNotFound { sample, culture }
@@ -4085,8 +4092,8 @@ impl SampleRegister {
                 }
                 MycologySampleRegisterError::LineageCycle => DomainError::SampleLineageCycle,
                 MycologySampleRegisterError::SampleNotFound => DomainError::CultureNotFound,
-            },
-        )?;
+            }
+        })?;
         Ok(Self { biological })
     }
 
