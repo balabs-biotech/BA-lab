@@ -79,6 +79,10 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
                 reference,
             )),
             (
+                MeasurementSubjectKind::Culture,
+                ResolvedApplicationReference::BiologicalCultureWithMaterial { reference, .. },
+            ) => Ok((ResolvedBiologicalTarget::Culture(reference.clone()), reference)),
+            (
                 MeasurementSubjectKind::Sample,
                 ResolvedApplicationReference::BiologicalSample { reference, culture },
             ) => Ok((ResolvedBiologicalTarget::Sample(reference), culture)),
