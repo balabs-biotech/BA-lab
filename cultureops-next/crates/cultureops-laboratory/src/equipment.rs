@@ -302,3 +302,125 @@ impl EquipmentOperationRegister {
         history
     }
 }
+
+
+/// Stable identity for one configured equipment service deadline.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct EquipmentServiceScheduleId(String);
+
+impl EquipmentServiceScheduleId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, EquipmentServiceScheduleRegisterError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(EquipmentServiceScheduleRegisterError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A manually configured calibration or maintenance deadline.
+///
+/// The domain does not impose a universal service interval: each laboratory
+/// supplies the deadline appropriate to its equipment and procedures.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EquipmentServiceSchedule {
+    id: EquipmentServiceScheduleId,
+    equipment_id: EquipmentId,
+    kind: EquipmentOperationKind,
+    due_at: i64,
+}
+
+impl EquipmentServiceSchedule {
+    pub fn new(
+        id: EquipmentServiceScheduleId,
+        equipment_id: EquipmentId,
+        kind: EquipmentOperationKind,
+        due_at: i64,
+    ) -> Result<Self, EquipmentServiceScheduleRegisterError> {
+        if !matches!(
+            kind,
+            EquipmentOperationKind::Calibration | EquipmentOperationKind::Maintenance
+        ) {
+            return Err(EquipmentServiceScheduleRegisterError::InvalidServiceKind);
+        }
+        Ok(Self {
+            id,
+            equipment_id,
+            kind,
+            due_at,
+        })
+    }
+
+    pub fn id(&self) -> &EquipmentServiceScheduleId {
+        &self.id
+    }
+
+    pub fn equipment_id(&self) -> &EquipmentId {
+        &self.equipment_id
+    }
+
+    pub fn kind(&self) -> EquipmentOperationKind {
+        self.kind
+    }
+
+    pub fn due_at(&self) -> i64 {
+        self.due_at
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EquipmentServiceScheduleRegisterError {
+    InvalidIdentifier,
+    InvalidServiceKind,
+    DuplicateScheduleId,
+    EquipmentNotFound(EquipmentId),
+    DueBeforeCommissioning,
+}
+
+/// Validated, configurable service deadlines for registered equipment.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EquipmentServiceScheduleRegister {
+    schedules: Vec<EquipmentServiceSchedule>,
+}
+
+impl EquipmentServiceScheduleRegister {
+    pub fn new(
+        equipment: &EquipmentRegister,
+        schedules: Vec<EquipmentServiceSchedule>,
+    ) -> Result<Self, EquipmentServiceScheduleRegisterError> {
+        let mut ids = HashSet::with_capacity(schedules.len());
+        for schedule in &schedules {
+            if !ids.insert(schedule.id.clone()) {
+                return Err(EquipmentServiceScheduleRegisterError::DuplicateScheduleId);
+            }
+            let item = equipment.get(&schedule.equipment_id).ok_or_else(|| {
+                EquipmentServiceScheduleRegisterError::EquipmentNotFound(
+                    schedule.equipment_id.clone(),
+                )
+            })?;
+            if schedule.due_at < item.commissioned_at {
+                return Err(EquipmentServiceScheduleRegisterError::DueBeforeCommissioning);
+            }
+        }
+        Ok(Self { schedules })
+    }
+
+    pub fn schedules(&self) -> &[EquipmentServiceSchedule] {
+        &self.schedules
+    }
+
+    /// Returns deadlines reached at or before the supplied timestamp, earliest first.
+    pub fn due_at(&self, timestamp: i64) -> Vec<&EquipmentServiceSchedule> {
+        let mut due = self
+            .schedules
+            .iter()
+            .filter(|schedule| schedule.due_at <= timestamp)
+            .collect::<Vec<_>>();
+        due.sort_by_key(|schedule| schedule.due_at);
+        due
+    }
+}
