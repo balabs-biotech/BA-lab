@@ -401,4 +401,49 @@ mod tests {
         );
     }
 
+    #[test]
+    fn composition_rejects_a_sample_parent_owned_by_another_culture() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let child_culture = CultureRecord {
+            id: CultureId::parse("CUL-CHILD").unwrap(),
+            strain_id: StrainId::parse("ST-COMP").unwrap(),
+            material_id: MaterialReference::new("MAT-COMP").unwrap(),
+            parent_id: Some(CultureId::parse("CUL-COMP").unwrap()),
+            generation: 1,
+        };
+        let samples = vec![
+            SampleRecord::new(
+                SampleId::parse("SMP-PARENT").unwrap(),
+                CultureId::parse("CUL-COMP").unwrap(),
+                None,
+                150,
+            ),
+            SampleRecord::new(
+                SampleId::parse("SMP-CHILD").unwrap(),
+                CultureId::parse("CUL-CHILD").unwrap(),
+                Some(SampleId::parse("SMP-PARENT").unwrap()),
+                160,
+            ),
+        ];
+        let result = build_mycology_composition(
+            catalog(),
+            vec![culture(), child_culture],
+            vec![],
+            samples,
+            vec![],
+            &resolver,
+        );
+
+        assert_eq!(
+            result,
+            Err(MycologyCompositionError::Samples(
+                MycologySampleRegisterError::ParentCultureMismatch {
+                    sample: SampleId::parse("SMP-CHILD").unwrap(),
+                    parent: SampleId::parse("SMP-PARENT").unwrap(),
+                }
+            ))
+        );
+    }
+
 }
