@@ -69,9 +69,9 @@ impl MycologyComposition {
             .iter()
             .filter(|observation| match observation.target() {
                 ObservationTarget::Culture(target_culture) => target_culture == culture_id,
-                ObservationTarget::Sample(target_sample) => {
-                    sample_ids.iter().any(|sample_id| *sample_id == target_sample)
-                }
+                ObservationTarget::Sample(target_sample) => sample_ids
+                    .iter()
+                    .any(|sample_id| *sample_id == target_sample),
             })
             .collect::<Vec<_>>();
         observations.sort_by_key(|observation| observation.observed_at());
@@ -587,7 +587,10 @@ mod tests {
                 100,
             )],
             vec![
-                observation("OBS-CULTURE", ObservationTarget::Culture(culture_id.clone())),
+                observation(
+                    "OBS-CULTURE",
+                    ObservationTarget::Culture(culture_id.clone()),
+                ),
                 observation("OBS-SAMPLE", ObservationTarget::Sample(sample_id)),
             ],
             &resolver,
@@ -603,5 +606,4 @@ mod tests {
             vec!["OBS-SAMPLE", "OBS-CULTURE"]
         );
     }
-
 }
