@@ -33,9 +33,7 @@ impl CrossDomainReferenceResolver for CompositeCrossDomainReferenceResolver<'_> 
         reference: &ApplicationReference,
     ) -> Result<ResolvedApplicationReference, CrossDomainLinkValidationError> {
         match self.mycology.resolve(reference) {
-            Err(CrossDomainLinkValidationError::Unavailable) => {
-                self.laboratory.resolve(reference)
-            }
+            Err(CrossDomainLinkValidationError::Unavailable) => self.laboratory.resolve(reference),
             result => result,
         }
     }
@@ -56,7 +54,10 @@ impl StubResolver {
     fn returning(
         result: Result<ResolvedApplicationReference, CrossDomainLinkValidationError>,
     ) -> Self {
-        Self { result, calls: Cell::new(0) }
+        Self {
+            result,
+            calls: Cell::new(0),
+        }
     }
 }
 
@@ -73,12 +74,14 @@ impl CrossDomainReferenceResolver for StubResolver {
 #[test]
 fn composed_resolver_delegates_laboratory_references_after_mycology_declines_them() {
     let mycology = StubResolver::returning(Err(CrossDomainLinkValidationError::Unavailable));
-    let laboratory = StubResolver::returning(Ok(ResolvedApplicationReference::LaboratoryExperiment));
+    let laboratory =
+        StubResolver::returning(Ok(ResolvedApplicationReference::LaboratoryExperiment));
     let resolver = super::CompositeCrossDomainReferenceResolver::new(&mycology, &laboratory);
     let reference = ApplicationReference::new(
         ApplicationReferenceKind::LaboratoryExperiment,
         "EXP-COMPOSED",
-    ).unwrap();
+    )
+    .unwrap();
 
     assert_eq!(
         resolver.resolve(&reference),
