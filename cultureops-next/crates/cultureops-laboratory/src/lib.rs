@@ -433,7 +433,9 @@ pub use production::{
     ProductionOperationEventId, ProductionOperationId, ProductionOperationRegister,
     ProductionOperationStatus,
 };
-pub use production_batch::{ProductionBatchReport, ProductionBatchReportError};
+pub use production_batch::{
+    ProductionBatchContext, ProductionBatchReport, ProductionBatchReportError,
+};
 pub use production_input::{ProductionInputError, ProductionInputLink, ProductionInputRegister};
 pub use production_loss::{
     ProductionLoss, ProductionLossError, ProductionLossId, ProductionLossRegister, ProductionYield,
