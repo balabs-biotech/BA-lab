@@ -316,10 +316,7 @@ impl EquipmentOperationRegister {
 
     /// Returns the most recently appended event for one equipment item.
     /// Equal timestamps retain the register's insertion order.
-    pub fn latest_for_equipment(
-        &self,
-        equipment_id: &EquipmentId,
-    ) -> Option<&EquipmentOperation> {
+    pub fn latest_for_equipment(&self, equipment_id: &EquipmentId) -> Option<&EquipmentOperation> {
         self.operations
             .iter()
             .rev()
@@ -465,9 +462,7 @@ impl EquipmentServiceScheduleRegister {
         }
 
         let item = equipment.get(&schedule.equipment_id).ok_or_else(|| {
-            EquipmentServiceScheduleRegisterError::EquipmentNotFound(
-                schedule.equipment_id.clone(),
-            )
+            EquipmentServiceScheduleRegisterError::EquipmentNotFound(schedule.equipment_id.clone())
         })?;
         if schedule.due_at < item.commissioned_at {
             return Err(EquipmentServiceScheduleRegisterError::DueBeforeCommissioning);
@@ -507,7 +502,6 @@ impl EquipmentServiceScheduleRegister {
             .collect()
     }
 }
-
 
 /// Read-only operational snapshot for one registered equipment item.
 #[derive(Clone, Debug, Eq, PartialEq)]
