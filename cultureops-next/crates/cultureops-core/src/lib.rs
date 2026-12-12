@@ -4636,6 +4636,22 @@ mod evidence_event_link_tests {
     }
 
     #[test]
+    fn observation_event_link_can_use_canonical_mycology_event_log() {
+        let (_, samples, events, observations, _) = setup();
+        let links = ObservationEventLinkRegister::from_mycology(
+            vec![ObservationEventLink::new(
+                ObservationId::parse("OBS-E1").unwrap(),
+                EventId::parse("EV-E1").unwrap(),
+            )],
+            &observations,
+            &events.biological,
+            &samples,
+        )
+        .unwrap();
+        assert_eq!(links.links().len(), 1);
+    }
+
+    #[test]
     fn observation_event_link_accepts_matching_culture_target() {
         let (_, samples, events, observations, _) = setup();
         let links = ObservationEventLinkRegister::new(
