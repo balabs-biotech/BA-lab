@@ -585,25 +585,22 @@ mod tests {
         StockFulfillmentRegister,
         StockLedger,
     ) {
-        let catalog = BiologicalCatalog::new(vec![], vec![]).unwrap();
-        let materials = CultureRegister::new(
-            catalog,
-            vec![
-                Material {
-                    id: MaterialId::parse("MAT-IN").unwrap(),
-                    name: "Grain".into(),
-                    category: MaterialCategory::Substrate,
-                },
-                Material {
-                    id: MaterialId::parse("MAT-OUT").unwrap(),
-                    name: "Spawn".into(),
-                    category: MaterialCategory::Spawn,
-                },
-            ],
-            vec![],
-        )
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-IN",
+                "Grain",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+            cultureops_laboratory::Material::new(
+                "MAT-OUT",
+                "Spawn",
+                cultureops_laboratory::MaterialCategory::Spawn,
+            )
+            .unwrap(),
+        ])
         .unwrap();
-        let lots = MaterialLotRegister::new(
+        let lots = MaterialLotRegister::from_catalog(
             vec![
                 MaterialLot::new(
                     MaterialLotId::parse("LOT-IN").unwrap(),
