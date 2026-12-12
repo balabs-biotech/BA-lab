@@ -301,6 +301,32 @@ impl EquipmentOperationRegister {
         history.sort_by_key(|operation| operation.occurred_at);
         history
     }
+
+    /// Returns the most recently appended event for one equipment item.
+    /// Equal timestamps retain the register's insertion order.
+    pub fn latest_for_equipment(
+        &self,
+        equipment_id: &EquipmentId,
+    ) -> Option<&EquipmentOperation> {
+        self.operations
+            .iter()
+            .rev()
+            .find(|operation| &operation.equipment_id == equipment_id)
+    }
+
+    /// Returns the latest calibration or maintenance event for one equipment item.
+    pub fn latest_service_for_equipment(
+        &self,
+        equipment_id: &EquipmentId,
+    ) -> Option<&EquipmentOperation> {
+        self.operations.iter().rev().find(|operation| {
+            &operation.equipment_id == equipment_id
+                && matches!(
+                    operation.kind,
+                    EquipmentOperationKind::Calibration | EquipmentOperationKind::Maintenance
+                )
+        })
+    }
 }
 
 /// Stable identity for one configured equipment service deadline.
