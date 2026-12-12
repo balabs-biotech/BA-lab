@@ -6,8 +6,8 @@ use cultureops_application::{
 };
 use cultureops_kernel::VersionedReference;
 use cultureops_laboratory::{
-    ExperimentId, ExperimentRegister, MeasurementId, MeasurementRegister, MeasurementSubject,
-    MeasurementSubjectKind, MaterialLotId, MaterialLotRegister, ProtocolExecutionRegister,
+    ExperimentId, ExperimentRegister, MaterialLotId, MaterialLotRegister, MeasurementId,
+    MeasurementRegister, MeasurementSubject, MeasurementSubjectKind, ProtocolExecutionRegister,
     ProtocolStepExecutionId,
 };
 
@@ -81,7 +81,10 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
             (
                 MeasurementSubjectKind::Culture,
                 ResolvedApplicationReference::BiologicalCultureWithMaterial { reference, .. },
-            ) => Ok((ResolvedBiologicalTarget::Culture(reference.clone()), reference)),
+            ) => Ok((
+                ResolvedBiologicalTarget::Culture(reference.clone()),
+                reference,
+            )),
             (
                 MeasurementSubjectKind::Sample,
                 ResolvedApplicationReference::BiologicalSample { reference, culture },
@@ -156,10 +159,13 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
                 )
             }
             ApplicationReferenceKind::LaboratoryMaterialLot => {
-                let lots = self.material_lots.ok_or(CrossDomainLinkValidationError::Unavailable)?;
+                let lots = self
+                    .material_lots
+                    .ok_or(CrossDomainLinkValidationError::Unavailable)?;
                 let id = MaterialLotId::parse(value)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
-                let lot = lots.lot(&id)
+                let lot = lots
+                    .lot(&id)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
                 Ok(ResolvedApplicationReference::LaboratoryMaterialLot {
                     material: VersionedReference::new(lot.material_id().as_str())
