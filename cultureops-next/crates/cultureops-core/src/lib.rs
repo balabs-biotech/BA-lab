@@ -5457,6 +5457,75 @@ mod experiment_lifecycle_tests {
         (protocols, experiments)
     }
 
+    #[test]
+    fn experiment_register_legacy_and_canonical_constructors_are_equivalent() {
+        let protocols = ProtocolRegister::new(vec![
+            ProtocolDefinition::new(
+                ProtocolId::parse("PR-CANON").unwrap(),
+                1,
+                "Canonical protocol",
+                vec![ProtocolStep::new(1, "Observe", "Observe")],
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: SpeciesId::parse("SP-CANON").unwrap(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-CANON").unwrap(),
+                species_id: SpeciesId::parse("SP-CANON").unwrap(),
+                designation: "PO-C".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = CultureRegister::new(
+            catalog,
+            vec![Material {
+                id: MaterialId::parse("MAT-CANON").unwrap(),
+                name: "Agar".into(),
+                category: MaterialCategory::CultureMedium,
+            }],
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-CANON").unwrap(),
+                strain_id: StrainId::parse("ST-CANON").unwrap(),
+                material_id: MaterialReference::new("MAT-CANON").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let samples = SampleRegister::new(vec![], &cultures).unwrap();
+        let records = vec![ExperimentRecord::new(
+            ExperimentId::parse("EXP-CANON").unwrap(),
+            "Canonical experiment",
+            ProtocolId::parse("PR-CANON").unwrap(),
+            1,
+            100,
+            None,
+            vec![ExperimentalUnit::new(
+                ExperimentalUnitId::parse("U-CANON").unwrap(),
+                ObservationTarget::Culture(CultureId::parse("CUL-CANON").unwrap()),
+                1,
+            )],
+        )
+        .unwrap()];
+
+        let legacy =
+            ExperimentRegister::new(records.clone(), &protocols, &cultures, &samples).unwrap();
+        let canonical = ExperimentRegister::from_mycology(
+            records,
+            &protocols,
+            &cultures.biological,
+            &samples.biological,
+        )
+        .unwrap();
+
+        assert_eq!(legacy, canonical);
+    }
+
     fn status_event(id: &str, status: ExperimentStatus, at: i64) -> ExperimentStatusEvent {
         ExperimentStatusEvent::new(
             ExperimentStatusEventId::parse(id).unwrap(),
