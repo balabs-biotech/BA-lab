@@ -4807,6 +4807,58 @@ mod evidence_event_link_tests {
     }
 
     #[test]
+    fn observation_event_link_legacy_and_canonical_constructors_are_equivalent() {
+        let (_, samples, events, observations, _) = setup();
+        let links = vec![ObservationEventLink::new(
+            ObservationId::parse("OBS-E1").unwrap(),
+            EventId::parse("EV-E1").unwrap(),
+        )];
+
+        let legacy = ObservationEventLinkRegister::new(
+            links.clone(),
+            &observations,
+            &events,
+            &samples,
+        )
+        .unwrap();
+        let canonical = ObservationEventLinkRegister::from_mycology(
+            links,
+            &observations,
+            &events.biological,
+            &samples,
+        )
+        .unwrap();
+
+        assert_eq!(legacy, canonical);
+    }
+
+    #[test]
+    fn measurement_event_link_legacy_and_canonical_constructors_are_equivalent() {
+        let (_, samples, events, _, measurements) = setup();
+        let links = vec![MeasurementEventLink::new(
+            MeasurementId::parse("ME-E1").unwrap(),
+            EventId::parse("EV-E1").unwrap(),
+        )];
+
+        let legacy = MeasurementEventLinkRegister::new(
+            links.clone(),
+            &measurements,
+            &events,
+            &samples,
+        )
+        .unwrap();
+        let canonical = MeasurementEventLinkRegister::from_mycology(
+            links,
+            &measurements,
+            &events.biological,
+            &samples,
+        )
+        .unwrap();
+
+        assert_eq!(legacy, canonical);
+    }
+
+    #[test]
     fn observation_event_link_accepts_matching_culture_target() {
         let (_, samples, events, observations, _) = setup();
         let links = ObservationEventLinkRegister::new(
