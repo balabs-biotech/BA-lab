@@ -4850,6 +4850,48 @@ mod evidence_event_link_tests {
     }
 
     #[test]
+    fn compatibility_event_link_constructors_match_canonical_registers() {
+        let (_, samples, events, observations, measurements) = setup();
+        let observation_links = vec![ObservationEventLink::new(
+            ObservationId::parse("OBS-E2").unwrap(),
+            EventId::parse("EV-E1").unwrap(),
+        )];
+        assert_eq!(
+            ObservationEventLinkRegister::new(
+                observation_links.clone(),
+                &observations,
+                &events,
+                &samples,
+            ),
+            ObservationEventLinkRegister::from_mycology(
+                observation_links,
+                &observations,
+                &events.biological,
+                &samples,
+            )
+        );
+
+        let measurement_links = vec![MeasurementEventLink::new(
+            MeasurementId::parse("ME-E2").unwrap(),
+            EventId::parse("EV-E1").unwrap(),
+        )];
+        assert_eq!(
+            MeasurementEventLinkRegister::new(
+                measurement_links.clone(),
+                &measurements,
+                &events,
+                &samples,
+            ),
+            MeasurementEventLinkRegister::from_mycology(
+                measurement_links,
+                &measurements,
+                &events.biological,
+                &samples,
+            )
+        );
+    }
+
+    #[test]
     fn evidence_event_links_reject_duplicate_pairs() {
         let (_, samples, events, observations, _) = setup();
         let link = ObservationEventLink::new(
