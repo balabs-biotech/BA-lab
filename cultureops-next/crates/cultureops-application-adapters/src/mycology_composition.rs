@@ -546,4 +546,39 @@ mod tests {
             vec!["OBS-EARLY", "OBS-LATE"]
         );
     }
+
+    #[test]
+    fn composition_returns_one_chronological_observation_timeline_for_a_culture_and_its_samples() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let culture_id = CultureId::parse("CUL-COMP").unwrap();
+        let sample_id = SampleId::parse("SMP-COMP").unwrap();
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![],
+            vec![SampleRecord::new(
+                sample_id.clone(),
+                culture_id.clone(),
+                None,
+                100,
+            )],
+            vec![
+                observation("OBS-CULTURE", ObservationTarget::Culture(culture_id.clone())),
+                observation("OBS-SAMPLE", ObservationTarget::Sample(sample_id)),
+            ],
+            &resolver,
+        )
+        .unwrap();
+
+        assert_eq!(
+            composition
+                .observations_for_culture(&culture_id)
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["OBS-SAMPLE", "OBS-CULTURE"]
+        );
+    }
+
 }
