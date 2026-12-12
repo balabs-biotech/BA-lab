@@ -662,3 +662,23 @@ fn equipment_operational_report_excludes_service_deadlines_not_yet_due() {
 
     assert_eq!(reports[0].outstanding_schedules().len(), 0);
 }
+
+#[test]
+fn equipment_operational_report_ignores_operations_after_snapshot_timestamp() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let operations = EquipmentOperationRegister::new(
+        &equipment,
+        vec![
+            operation("EV-1", "EQ-1", EquipmentOperationKind::Calibration, 20),
+            operation("EV-2", "EQ-1", EquipmentOperationKind::Use, 30),
+            operation("EV-3", "EQ-1", EquipmentOperationKind::Maintenance, 40),
+        ],
+    )
+    .unwrap();
+    let schedules = EquipmentServiceScheduleRegister::new(&equipment, Vec::new()).unwrap();
+
+    let reports = equipment.operational_reports(&operations, &schedules, 25);
+
+    assert_eq!(reports[0].latest_operation().unwrap().id().as_str(), "EV-1");
+    assert_eq!(reports[0].latest_service().unwrap().id().as_str(), "EV-1");
+}
