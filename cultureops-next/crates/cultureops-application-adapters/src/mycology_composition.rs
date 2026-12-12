@@ -3,8 +3,8 @@
 use cultureops_application::MaterialCatalogResolver;
 use cultureops_mycology::{
     BiologicalCatalog, CultureEvent, CultureRecord, EventId, MycologyCultureRegister,
-    MycologyEventLog, MycologyEventLogError, MycologySampleRegister,
-    MycologySampleRegisterError, SampleRecord,
+    MycologyEventLog, MycologyEventLogError, MycologySampleRegister, MycologySampleRegisterError,
+    SampleRecord,
 };
 
 use crate::{build_validated_mycology_culture_register, CultureCompositionError};
@@ -240,10 +240,7 @@ mod tests {
             catalog(),
             vec![culture()],
             vec![],
-            vec![
-                sample("SMP-DUP", "CUL-COMP"),
-                sample("SMP-DUP", "CUL-COMP"),
-            ],
+            vec![sample("SMP-DUP", "CUL-COMP"), sample("SMP-DUP", "CUL-COMP")],
             &resolver,
         );
 
