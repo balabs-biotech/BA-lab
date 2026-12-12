@@ -125,6 +125,44 @@ fn operation_register_rejects_timestamp_regression_for_one_equipment() {
 }
 
 #[test]
+fn equipment_operation_register_appends_valid_history_entries() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let mut register = EquipmentOperationRegister::new(&equipment, Vec::new()).unwrap();
+
+    register
+        .append(
+            &equipment,
+            operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 20),
+        )
+        .unwrap();
+
+    assert_eq!(register.operations().len(), 1);
+    assert_eq!(register.operations()[0].id().as_str(), "EV-1");
+}
+
+#[test]
+fn equipment_operation_register_rejects_invalid_append_without_mutation() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let mut register = EquipmentOperationRegister::new(
+        &equipment,
+        vec![operation("EV-1", "EQ-1", EquipmentOperationKind::Use, 30)],
+    )
+    .unwrap();
+
+    let result = register.append(
+        &equipment,
+        operation("EV-2", "EQ-1", EquipmentOperationKind::Cleaning, 29),
+    );
+
+    assert_eq!(
+        result,
+        Err(EquipmentOperationRegisterError::TimestampRegression)
+    );
+    assert_eq!(register.operations().len(), 1);
+    assert_eq!(register.operations()[0].id().as_str(), "EV-1");
+}
+
+#[test]
 fn operation_register_rejects_duplicate_operation_ids() {
     let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
     assert_eq!(
