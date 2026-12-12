@@ -56,6 +56,10 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
                 Ok((ResolvedBiologicalTarget::Culture(reference.clone()), reference))
             }
             (MeasurementSubjectKind::Sample, ResolvedApplicationReference::BiologicalSample { reference, culture }) => {
+                let culture = Self::versioned(
+                    culture.as_str(),
+                    subject.reference().contract_version(),
+                )?;
                 Ok((ResolvedBiologicalTarget::Sample(reference), culture))
             }
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
