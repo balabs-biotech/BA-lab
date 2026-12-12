@@ -316,6 +316,44 @@ mod tests {
     }
 
     #[test]
+    fn resolver_backed_validator_reports_a_missing_event_as_source_not_found() {
+        let fixture = Fixture::new();
+        let resolver = fixture.resolver();
+        let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
+        let link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::EventSampleOrigin,
+            reference(ApplicationReferenceKind::MycologyBiologicalEvent, "EV-MISSING"),
+            reference(ApplicationReferenceKind::MycologySample, "SMP-LINK"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(
+            validator.validate(&link),
+            Err(CrossDomainLinkValidationError::SourceNotFound)
+        );
+    }
+
+    #[test]
+    fn resolver_backed_validator_reports_a_missing_sample_as_target_not_found() {
+        let fixture = Fixture::new();
+        let resolver = fixture.resolver();
+        let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
+        let link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::EventSampleOrigin,
+            reference(ApplicationReferenceKind::MycologyBiologicalEvent, "EV-LINK"),
+            reference(ApplicationReferenceKind::MycologySample, "SMP-MISSING"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(
+            validator.validate(&link),
+            Err(CrossDomainLinkValidationError::TargetNotFound)
+        );
+    }
+
+    #[test]
     fn reports_unknown_mycology_references_without_claiming_unavailability() {
         let fixture = Fixture::new();
         assert_eq!(
