@@ -1166,7 +1166,7 @@ mod tests {
         let mismatched = resolver(vec![
             (
                 culture,
-                ResolvedApplicationReference::BiologicalCulture {
+                ResolvedApplicationReference::BiologicalCultureWithMaterial {
                     reference: versioned("culture-1"),
                     material: versioned("material-agar"),
                 },
