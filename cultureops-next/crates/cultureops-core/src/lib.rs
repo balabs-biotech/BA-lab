@@ -3788,8 +3788,20 @@ mod tests {
     fn event_log_legacy_and_canonical_constructors_are_equivalent() {
         let register = culture_register_for_events();
         let events = vec![
-            culture_event("EV-PARITY-2", "CUL-001", CultureEventKind::Transferred, 200, None),
-            culture_event("EV-PARITY-1", "CUL-001", CultureEventKind::Created, 100, None),
+            culture_event(
+                "EV-PARITY-2",
+                "CUL-001",
+                CultureEventKind::Transferred,
+                200,
+                None,
+            ),
+            culture_event(
+                "EV-PARITY-1",
+                "CUL-001",
+                CultureEventKind::Created,
+                100,
+                None,
+            ),
         ];
 
         let legacy = EventLog::new(events.clone(), &register).unwrap();
