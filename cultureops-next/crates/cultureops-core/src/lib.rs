@@ -1955,16 +1955,26 @@ impl CultureMaterialLotLinkRegister {
         cultures: &CultureRegister,
         lots: &MaterialLotRegister,
     ) -> Result<Self, DomainError> {
+        Self::from_mycology(links, &cultures.biological, lots)
+    }
+
+    pub fn from_mycology(
+        links: Vec<CultureMaterialLotLink>,
+        cultures: &MycologyCultureRegister,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, DomainError> {
         let mut unique = HashSet::with_capacity(links.len());
         for link in &links {
             if !unique.insert(link.clone()) {
                 return Err(DomainError::DuplicateCultureMaterialLotLink);
             }
-            let culture = cultures.culture(&link.culture_id)?;
+            let culture = cultures
+                .culture(&link.culture_id)
+                .map_err(|_| DomainError::CultureNotFound)?;
             let lot = lots
                 .lot(&link.lot_id)
                 .map_err(|_| DomainError::LinkedMaterialLotNotFound(link.lot_id.clone()))?;
-            if culture.material_id.as_str() != lot.material_id.as_str() {
+            if culture.material_id().as_str() != lot.material_id.as_str() {
                 return Err(DomainError::CultureMaterialLotMismatch);
             }
         }
