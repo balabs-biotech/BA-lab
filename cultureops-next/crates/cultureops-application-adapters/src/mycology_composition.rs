@@ -10,6 +10,25 @@ use cultureops_mycology::{
 
 use crate::{build_validated_mycology_culture_register, CultureCompositionError};
 
+/// A biological event or qualitative observation in a culture's unified history.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MycologyTimelineEntry<'a> {
+    Event(&'a CultureEvent),
+    Observation(&'a ObservationRecord),
+}
+
+impl MycologyTimelineEntry<'_> {
+    /// Returns the event time and stable domain identifier for chronological presentation.
+    pub fn timestamp_and_id(&self) -> (i64, &str) {
+        match self {
+            Self::Event(event) => (event.occurred_at(), event.id().as_str()),
+            Self::Observation(observation) => {
+                (observation.observed_at(), observation.id().as_str())
+            }
+        }
+    }
+}
+
 /// A validated Mycology aggregate set sharing one biological culture register.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MycologyComposition {
@@ -74,6 +93,24 @@ impl MycologyComposition {
             .collect::<Vec<_>>();
         observations.sort_by_key(|observation| observation.observed_at());
         observations
+    }
+
+    /// Returns culture events and observations (including sample observations) in one timeline.
+    ///
+    /// Entries with the same timestamp retain event-first, then observation order.
+    pub fn timeline_for_culture(&self, culture_id: &CultureId) -> Vec<MycologyTimelineEntry<'_>> {
+        let mut timeline = self
+            .events_for_culture(culture_id)
+            .into_iter()
+            .map(MycologyTimelineEntry::Event)
+            .chain(
+                self.observations_for_culture(culture_id)
+                    .into_iter()
+                    .map(MycologyTimelineEntry::Observation),
+            )
+            .collect::<Vec<_>>();
+        timeline.sort_by_key(MycologyTimelineEntry::timestamp_and_id);
+        timeline
     }
 
     pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, MycologySampleRegisterError> {
