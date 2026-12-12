@@ -2,8 +2,8 @@
 
 use cultureops_application::{
     validate_cross_domain_link_relationship, ApplicationReference, ApplicationReferenceKind,
-    CrossDomainLink, CrossDomainLinkError, CrossDomainLinkRegister,
-    CrossDomainLinkValidationError, CrossDomainRelation, MaterialCatalogResolver,
+    CrossDomainLink, CrossDomainLinkError, CrossDomainLinkRegister, CrossDomainLinkValidationError,
+    CrossDomainRelation, MaterialCatalogResolver,
 };
 use cultureops_mycology::{
     BiologicalCatalog, CultureEvent, CultureId, CultureRecord, EventId, MycologyCultureRegister,
@@ -127,7 +127,6 @@ impl MycologyComposition {
     ) -> Result<&ObservationRecord, MycologyObservationRegisterError> {
         self.observations.observation(id)
     }
-
 
     /// Builds a unique, validated register of observation-to-event associations.
     ///
@@ -947,5 +946,4 @@ mod tests {
             Err(MycologyObservationEventLinkError::DuplicateLink)
         );
     }
-
 }
