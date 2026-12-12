@@ -4031,6 +4031,25 @@ mod tests {
     }
 
     #[test]
+    fn sample_register_legacy_and_canonical_constructors_are_equivalent() {
+        let combined = culture_register_for_events();
+        let records = vec![sample("S-CANON", "CUL-001", None, 100)];
+
+        let legacy = SampleRegister::new(records.clone(), &combined).unwrap();
+        let canonical =
+            SampleRegister::from_mycology(records, &combined.biological).unwrap();
+
+        assert_eq!(legacy, canonical);
+        assert_eq!(
+            canonical
+                .sample(&SampleId::parse("S-CANON").unwrap())
+                .unwrap()
+                .culture_id(),
+            &CultureId::parse("CUL-001").unwrap()
+        );
+    }
+
+    #[test]
     fn sample_register_reports_unknown_sample_lookups() {
         let register = culture_register_for_events();
         let samples = SampleRegister::new(vec![], &register).unwrap();
