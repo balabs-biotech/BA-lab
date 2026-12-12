@@ -983,6 +983,56 @@ mod tests {
     }
 
     #[test]
+    fn composition_rejects_the_entire_association_batch_when_a_later_link_crosses_cultures() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let other_culture = CultureRecord {
+            id: CultureId::parse("CUL-OTHER").unwrap(),
+            strain_id: StrainId::parse("ST-COMP").unwrap(),
+            material_id: MaterialReference::new("MAT-COMP").unwrap(),
+            parent_id: Some(CultureId::parse("CUL-COMP").unwrap()),
+            generation: 1,
+        };
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture(), other_culture],
+            vec![
+                event("EV-COMP", "CUL-COMP"),
+                event("EV-OTHER", "CUL-OTHER"),
+            ],
+            vec![],
+            vec![
+                observation(
+                    "OBS-COMP",
+                    ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap()),
+                ),
+                observation(
+                    "OBS-OTHER",
+                    ObservationTarget::Culture(CultureId::parse("CUL-OTHER").unwrap()),
+                ),
+            ],
+            &resolver,
+        )
+        .unwrap();
+
+        assert_eq!(
+            composition.build_observation_event_links(vec![
+                (
+                    ObservationId::parse("OBS-COMP").unwrap(),
+                    EventId::parse("EV-COMP").unwrap(),
+                ),
+                (
+                    ObservationId::parse("OBS-OTHER").unwrap(),
+                    EventId::parse("EV-COMP").unwrap(),
+                ),
+            ]),
+            Err(MycologyObservationEventLinkError::Relationship(
+                CrossDomainLinkValidationError::RelationshipMismatch
+            ))
+        );
+    }
+
+    #[test]
     fn composition_rejects_duplicate_observation_event_associations() {
         let materials = materials();
         let resolver = CatalogResolver(&materials);
