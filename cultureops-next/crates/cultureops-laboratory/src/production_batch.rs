@@ -24,17 +24,31 @@ pub struct ProductionBatchReport {
     yield_record: ProductionYield,
 }
 
+/// Complete set of domain registers required to close a production operation.
+pub struct ProductionBatchContext<'a> {
+    pub operation_id: &'a ProductionOperationId,
+    pub operations: &'a ProductionOperationRegister,
+    pub consumptions: &'a ProductionConsumptionRegister,
+    pub inputs: &'a ProductionInputRegister,
+    pub outputs: &'a ProductionOutputRegister,
+    pub losses: &'a ProductionLossRegister,
+    pub stock: &'a StockLedger,
+    pub lots: &'a MaterialLotRegister,
+}
+
 impl ProductionBatchReport {
-    pub fn new(
-        operation_id: &ProductionOperationId,
-        operations: &ProductionOperationRegister,
-        consumptions: &ProductionConsumptionRegister,
-        inputs: &ProductionInputRegister,
-        outputs: &ProductionOutputRegister,
-        losses: &ProductionLossRegister,
-        stock: &StockLedger,
-        lots: &MaterialLotRegister,
-    ) -> Result<Self, ProductionBatchReportError> {
+    pub fn new(context: ProductionBatchContext<'_>) -> Result<Self, ProductionBatchReportError> {
+        let ProductionBatchContext {
+            operation_id,
+            operations,
+            consumptions,
+            inputs,
+            outputs,
+            losses,
+            stock,
+            lots,
+        } = context;
+
         let status = operations
             .current_status(operation_id)
             .map_err(|_| ProductionBatchReportError::OperationNotCompleted)?;
