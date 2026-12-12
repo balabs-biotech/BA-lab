@@ -1,0 +1,258 @@
+use std::collections::{HashMap, HashSet};
+
+/// Stable identity for a physical laboratory asset.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct EquipmentId(String);
+
+impl EquipmentId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, EquipmentRegisterError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(EquipmentRegisterError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Broad equipment class; detailed specifications remain descriptive metadata.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EquipmentKind {
+    Incubator,
+    LaminarFlowHood,
+    Autoclave,
+    Microscope,
+    Refrigerator,
+    Balance,
+    Other,
+}
+
+/// Registered laboratory equipment and its commissioning date.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Equipment {
+    id: EquipmentId,
+    name: String,
+    kind: EquipmentKind,
+    commissioned_at: i64,
+}
+
+impl Equipment {
+    pub fn new(
+        id: EquipmentId,
+        name: impl Into<String>,
+        kind: EquipmentKind,
+        commissioned_at: i64,
+    ) -> Result<Self, EquipmentRegisterError> {
+        let name = name.into();
+        if name.trim().is_empty() {
+            return Err(EquipmentRegisterError::InvalidName);
+        }
+        Ok(Self {
+            id,
+            name,
+            kind,
+            commissioned_at,
+        })
+    }
+
+    pub fn id(&self) -> &EquipmentId {
+        &self.id
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn kind(&self) -> EquipmentKind {
+        self.kind
+    }
+
+    pub fn commissioned_at(&self) -> i64 {
+        self.commissioned_at
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EquipmentRegisterError {
+    InvalidIdentifier,
+    InvalidName,
+    DuplicateEquipmentId,
+}
+
+/// Validated equipment catalogue.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EquipmentRegister {
+    equipment: Vec<Equipment>,
+    positions: HashMap<EquipmentId, usize>,
+}
+
+impl EquipmentRegister {
+    pub fn new(equipment: Vec<Equipment>) -> Result<Self, EquipmentRegisterError> {
+        let mut positions = HashMap::with_capacity(equipment.len());
+        for (position, item) in equipment.iter().enumerate() {
+            if positions.insert(item.id.clone(), position).is_some() {
+                return Err(EquipmentRegisterError::DuplicateEquipmentId);
+            }
+        }
+        Ok(Self { equipment, positions })
+    }
+
+    pub fn equipment(&self) -> &[Equipment] {
+        &self.equipment
+    }
+
+    pub fn get(&self, id: &EquipmentId) -> Option<&Equipment> {
+        self.positions.get(id).map(|position| &self.equipment[*position])
+    }
+}
+
+/// A recorded action performed on a piece of laboratory equipment.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EquipmentOperationKind {
+    Use,
+    Cleaning,
+    Calibration,
+    Maintenance,
+    Repair,
+    Inspection,
+}
+
+/// Stable identity for one equipment operation record.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct EquipmentOperationId(String);
+
+impl EquipmentOperationId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, EquipmentOperationRegisterError> {
+        let value = value.into();
+        if value.trim().is_empty() {
+            return Err(EquipmentOperationRegisterError::InvalidIdentifier);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// Immutable, append-only record of equipment use or care.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EquipmentOperation {
+    id: EquipmentOperationId,
+    equipment_id: EquipmentId,
+    kind: EquipmentOperationKind,
+    occurred_at: i64,
+    actor_id: Option<String>,
+    note: Option<String>,
+}
+
+impl EquipmentOperation {
+    pub fn new(
+        id: EquipmentOperationId,
+        equipment_id: EquipmentId,
+        kind: EquipmentOperationKind,
+        occurred_at: i64,
+        actor_id: Option<String>,
+        note: Option<String>,
+    ) -> Result<Self, EquipmentOperationRegisterError> {
+        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(EquipmentOperationRegisterError::InvalidActorIdentifier);
+        }
+        if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
+            return Err(EquipmentOperationRegisterError::InvalidNote);
+        }
+        Ok(Self { id, equipment_id, kind, occurred_at, actor_id, note })
+    }
+
+    pub fn id(&self) -> &EquipmentOperationId {
+        &self.id
+    }
+
+    pub fn equipment_id(&self) -> &EquipmentId {
+        &self.equipment_id
+    }
+
+    pub fn kind(&self) -> EquipmentOperationKind {
+        self.kind
+    }
+
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+
+    pub fn actor_id(&self) -> Option<&str> {
+        self.actor_id.as_deref()
+    }
+
+    pub fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum EquipmentOperationRegisterError {
+    InvalidIdentifier,
+    InvalidActorIdentifier,
+    InvalidNote,
+    DuplicateOperationId,
+    EquipmentNotFound(EquipmentId),
+    OperationBeforeCommissioning,
+    TimestampRegression,
+}
+
+/// Validated equipment history. Equal timestamps retain insertion order.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EquipmentOperationRegister {
+    operations: Vec<EquipmentOperation>,
+}
+
+impl EquipmentOperationRegister {
+    pub fn new(
+        equipment: &EquipmentRegister,
+        operations: Vec<EquipmentOperation>,
+    ) -> Result<Self, EquipmentOperationRegisterError> {
+        let mut ids = HashSet::with_capacity(operations.len());
+        let mut last_timestamps: HashMap<EquipmentId, i64> = HashMap::new();
+
+        for operation in &operations {
+            if !ids.insert(operation.id.clone()) {
+                return Err(EquipmentOperationRegisterError::DuplicateOperationId);
+            }
+            let item = equipment.get(&operation.equipment_id).ok_or_else(|| {
+                EquipmentOperationRegisterError::EquipmentNotFound(operation.equipment_id.clone())
+            })?;
+            if operation.occurred_at < item.commissioned_at {
+                return Err(EquipmentOperationRegisterError::OperationBeforeCommissioning);
+            }
+            if last_timestamps
+                .get(&operation.equipment_id)
+                .is_some_and(|previous| operation.occurred_at < *previous)
+            {
+                return Err(EquipmentOperationRegisterError::TimestampRegression);
+            }
+            last_timestamps.insert(operation.equipment_id.clone(), operation.occurred_at);
+        }
+
+        Ok(Self { operations })
+    }
+
+    pub fn operations(&self) -> &[EquipmentOperation] {
+        &self.operations
+    }
+
+    pub fn for_equipment(
+        &self,
+        equipment_id: &EquipmentId,
+    ) -> Result<Vec<&EquipmentOperation>, EquipmentOperationRegisterError> {
+        let mut history = self
+            .operations
+            .iter()
+            .filter(|operation| &operation.equipment_id == equipment_id)
+            .collect::<Vec<_>>();
+        history.sort_by_key(|operation| operation.occurred_at);
+        Ok(history)
+    }
+}
