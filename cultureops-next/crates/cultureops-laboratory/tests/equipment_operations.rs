@@ -176,3 +176,42 @@ fn operation_register_rejects_duplicate_operation_ids() {
         Err(EquipmentOperationRegisterError::DuplicateOperationId)
     );
 }
+
+#[test]
+fn equipment_operation_register_rejects_duplicate_append_without_mutation() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let mut register = EquipmentOperationRegister::new(
+        &equipment,
+        vec![operation("EV-1", "EQ-1", EquipmentOperationKind::Use, 20)],
+    )
+    .unwrap();
+
+    let result = register.append(
+        &equipment,
+        operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 30),
+    );
+
+    assert_eq!(
+        result,
+        Err(EquipmentOperationRegisterError::DuplicateOperationId)
+    );
+    assert_eq!(register.operations().len(), 1);
+    assert_eq!(register.operations()[0].kind(), EquipmentOperationKind::Use);
+}
+
+#[test]
+fn equipment_operation_register_rejects_unknown_equipment_append_without_mutation() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let mut register = EquipmentOperationRegister::new(&equipment, Vec::new()).unwrap();
+
+    let result = register.append(
+        &equipment,
+        operation("EV-1", "EQ-MISSING", EquipmentOperationKind::Inspection, 20),
+    );
+
+    assert!(matches!(
+        result,
+        Err(EquipmentOperationRegisterError::EquipmentNotFound(_))
+    ));
+    assert!(register.operations().is_empty());
+}
