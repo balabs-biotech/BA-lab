@@ -3194,6 +3194,14 @@ impl MeasurementRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
+        Self::from_mycology(measurements, &cultures.biological, &samples.biological)
+    }
+
+    pub fn from_mycology(
+        measurements: Vec<MeasurementRecord>,
+        cultures: &MycologyCultureRegister,
+        samples: &MycologySampleRegister,
+    ) -> Result<Self, DomainError> {
         let mut ids = HashSet::with_capacity(measurements.len());
         for measurement in &measurements {
             if !ids.insert(measurement.id.clone()) {
