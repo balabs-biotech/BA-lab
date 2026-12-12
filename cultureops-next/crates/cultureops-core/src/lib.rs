@@ -6441,6 +6441,38 @@ mod experiment_origin_link_tests {
     }
 
     #[test]
+    fn compatibility_experiment_origin_constructor_matches_canonical_register() {
+        let (experiments, events, samples) = setup();
+        let links = vec![
+            ExperimentOriginLink::new(
+                ExperimentId::parse("EXP-OR").unwrap(),
+                ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                EventId::parse("E-OR1").unwrap(),
+            ),
+            ExperimentOriginLink::new(
+                ExperimentId::parse("EXP-OR").unwrap(),
+                ExperimentalUnitId::parse("U-OR-S").unwrap(),
+                EventId::parse("E-OR1").unwrap(),
+            ),
+        ];
+
+        assert_eq!(
+            ExperimentOriginLinkRegister::new(
+                links.clone(),
+                &experiments,
+                &events,
+                &samples,
+            ),
+            ExperimentOriginLinkRegister::from_mycology(
+                links,
+                &experiments,
+                &events.biological,
+                &samples,
+            )
+        );
+    }
+
+    #[test]
     fn experiment_origin_links_can_use_canonical_mycology_event_log() {
         let (experiments, events, samples) = setup();
         let links = ExperimentOriginLinkRegister::from_mycology(
