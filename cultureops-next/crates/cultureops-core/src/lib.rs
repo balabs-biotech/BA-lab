@@ -18,8 +18,6 @@ pub use cultureops_mycology::{
     Species, SpeciesId, Strain, StrainId,
 };
 
-
-
 mod application_context;
 pub use application_context::*;
 
