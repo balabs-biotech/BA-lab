@@ -226,7 +226,7 @@ impl EventLog {
     }
 
     pub fn event(&self, id: &EventId) -> Result<&CultureEvent, DomainError> {
-        self.biological_register()
+        self.biological
             .event(id)
             .map_err(|_| DomainError::LinkedEventNotFound(id.clone()))?;
         self.events
@@ -236,7 +236,7 @@ impl EventLog {
     }
 
     pub fn for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
-        self.biological_register()
+        self.biological
             .for_culture(culture_id)
             .iter()
             .filter_map(|event| self.events.iter().find(|stored| &stored.id == event.id()))
@@ -302,7 +302,7 @@ impl ObservationEventLinkRegister {
         events: &EventLog,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(links, observations, &events.biological_register(), samples)
+        Self::from_mycology(links, observations, &events.biological, samples)
     }
     pub fn links(&self) -> &[ObservationEventLink] {
         &self.links
@@ -376,7 +376,7 @@ impl MeasurementEventLinkRegister {
         events: &EventLog,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(links, measurements, &events.biological_register(), samples)
+        Self::from_mycology(links, measurements, &events.biological, samples)
     }
     pub fn links(&self) -> &[MeasurementEventLink] {
         &self.links
@@ -654,7 +654,7 @@ impl ExperimentRegister {
             experiments,
             protocols,
             &cultures.biological_register(),
-            &samples.biological_register(),
+            &samples.biological,
         )
     }
 
@@ -798,7 +798,7 @@ impl ExperimentOriginLinkRegister {
         events: &EventLog,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(links, experiments, &events.biological_register(), samples)
+        Self::from_mycology(links, experiments, &events.biological, samples)
     }
 
     pub fn links(&self) -> &[ExperimentOriginLink] {
@@ -2879,22 +2879,22 @@ impl ObservationRecord {
     }
 
     pub fn id(&self) -> &ObservationId {
-        self.biological_register().id()
+        self.biological.id()
     }
     pub fn target(&self) -> &ObservationTarget {
-        self.biological_register().target()
+        self.biological.target()
     }
     pub fn kind(&self) -> ObservationKind {
-        self.biological_register().kind()
+        self.biological.kind()
     }
     pub fn value(&self) -> &str {
-        self.biological_register().value()
+        self.biological.value()
     }
     pub fn observed_at(&self) -> i64 {
-        self.biological_register().observed_at()
+        self.biological.observed_at()
     }
     pub fn observer_id(&self) -> Option<&str> {
-        self.biological_register().observer_id()
+        self.biological.observer_id()
     }
 }
 
@@ -2910,7 +2910,7 @@ impl ObservationRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(observations, &cultures.biological_register(), &samples.biological_register())
+        Self::from_mycology(observations, &cultures.biological_register(), &samples.biological)
     }
 
     pub fn from_mycology(
@@ -2920,7 +2920,7 @@ impl ObservationRegister {
     ) -> Result<Self, DomainError> {
         let biological_records = observations
             .iter()
-            .map(|item| item.biological_register().clone())
+            .map(|item| item.biological.clone())
             .collect();
         let biological = MycologyObservationRegister::new(biological_records, cultures, samples)
             .map_err(|error| match error {
@@ -2956,7 +2956,7 @@ impl ObservationRegister {
     }
 
     pub fn for_target(&self, target: &ObservationTarget) -> Vec<&ObservationRecord> {
-        self.biological_register()
+        self.biological
             .for_target(target)
             .iter()
             .filter_map(|item| {
@@ -2968,7 +2968,7 @@ impl ObservationRegister {
     }
 
     pub fn observation(&self, id: &ObservationId) -> Result<&ObservationRecord, DomainError> {
-        self.biological_register()
+        self.biological
             .observation(id)
             .map_err(|_| DomainError::ObservationNotFound)?;
         self.observations
@@ -3094,7 +3094,7 @@ impl MeasurementRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(measurements, &cultures.biological_register(), &samples.biological_register())
+        Self::from_mycology(measurements, &cultures.biological_register(), &samples.biological)
     }
 
     pub fn from_mycology(
@@ -4036,15 +4036,15 @@ impl SampleRegister {
     }
 
     pub fn samples(&self) -> &[SampleRecord] {
-        self.biological_register().samples()
+        self.biological.samples()
     }
 
     pub fn samples_for_culture(&self, culture_id: &CultureId) -> Vec<&SampleRecord> {
-        self.biological_register().samples_for_culture(culture_id)
+        self.biological.samples_for_culture(culture_id)
     }
 
     pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, DomainError> {
-        self.biological_register()
+        self.biological
             .sample(id)
             .map_err(|_| DomainError::SampleNotFound(id.clone()))
     }
@@ -4206,7 +4206,7 @@ mod observation_tests {
 
         let legacy = ObservationRegister::new(records.clone(), &cultures, &samples).unwrap();
         let canonical =
-            ObservationRegister::from_mycology(records, &cultures.biological_register(), &samples.biological_register())
+            ObservationRegister::from_mycology(records, &cultures.biological_register(), &samples.biological)
                 .unwrap();
 
         assert_eq!(legacy, canonical);
@@ -4458,7 +4458,7 @@ mod measurement_tests {
 
         let legacy = MeasurementRegister::new(records.clone(), &cultures, &samples).unwrap();
         let canonical =
-            MeasurementRegister::from_mycology(records, &cultures.biological_register(), &samples.biological_register())
+            MeasurementRegister::from_mycology(records, &cultures.biological_register(), &samples.biological)
                 .unwrap();
 
         assert_eq!(legacy, canonical);
@@ -4677,7 +4677,7 @@ mod evidence_event_link_tests {
                 EventId::parse("EV-E1").unwrap(),
             )],
             &observations,
-            &events.biological_register(),
+            &events.biological,
             &samples,
         )
         .unwrap();
@@ -4698,7 +4698,7 @@ mod evidence_event_link_tests {
         let canonical = ObservationEventLinkRegister::from_mycology(
             links,
             &observations,
-            &events.biological_register(),
+            &events.biological,
             &samples,
         )
         .unwrap();
@@ -4720,7 +4720,7 @@ mod evidence_event_link_tests {
         let canonical = MeasurementEventLinkRegister::from_mycology(
             links,
             &measurements,
-            &events.biological_register(),
+            &events.biological,
             &samples,
         )
         .unwrap();
@@ -4790,7 +4790,7 @@ mod evidence_event_link_tests {
                 EventId::parse("EV-E1").unwrap(),
             )],
             &measurements,
-            &events.biological_register(),
+            &events.biological,
             &samples,
         )
         .unwrap();
@@ -4851,7 +4851,7 @@ mod evidence_event_link_tests {
             ObservationEventLinkRegister::from_mycology(
                 observation_links,
                 &observations,
-                &events.biological_register(),
+                &events.biological,
                 &samples,
             )
         );
@@ -4870,7 +4870,7 @@ mod evidence_event_link_tests {
             MeasurementEventLinkRegister::from_mycology(
                 measurement_links,
                 &measurements,
-                &events.biological_register(),
+                &events.biological,
                 &samples,
             )
         );
@@ -5489,7 +5489,7 @@ mod experiment_lifecycle_tests {
             records,
             &protocols,
             &cultures.biological_register(),
-            &samples.biological_register(),
+            &samples.biological,
         )
         .unwrap();
 
@@ -6569,7 +6569,7 @@ mod experiment_origin_link_tests {
             ExperimentOriginLinkRegister::from_mycology(
                 links,
                 &experiments,
-                &events.biological_register(),
+                &events.biological,
                 &samples,
             )
         );
@@ -6592,7 +6592,7 @@ mod experiment_origin_link_tests {
                 ),
             ],
             &experiments,
-            &events.biological_register(),
+            &events.biological,
             &samples,
         )
         .unwrap();
@@ -6627,7 +6627,7 @@ mod experiment_origin_link_tests {
                 EventId::parse("E-OR2").unwrap(),
             )],
             &experiments,
-            &events.biological_register(),
+            &events.biological,
             &samples,
         );
         assert_eq!(result, Err(DomainError::ExperimentOriginTargetMismatch));
@@ -6643,7 +6643,7 @@ mod experiment_origin_link_tests {
                 EventId::parse("MISSING").unwrap(),
             )],
             &experiments,
-            &events.biological_register(),
+            &events.biological,
             &samples,
         );
         assert_eq!(
