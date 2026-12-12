@@ -316,9 +316,7 @@ fn due_service_remains_outstanding_without_a_matching_operation() {
     .unwrap();
 
     assert_eq!(
-        schedules
-            .outstanding_at(120, operations.operations())
-            .len(),
+        schedules.outstanding_at(120, operations.operations()).len(),
         1
     );
 }
@@ -424,8 +422,7 @@ fn service_schedule_register_rejects_duplicate_append_without_mutation() {
         100,
     )
     .unwrap();
-    let mut schedules =
-        EquipmentServiceScheduleRegister::new(&equipment, vec![existing]).unwrap();
+    let mut schedules = EquipmentServiceScheduleRegister::new(&equipment, vec![existing]).unwrap();
     let duplicate = EquipmentServiceSchedule::new(
         EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
         EquipmentId::parse("EQ-1").unwrap(),
@@ -439,7 +436,10 @@ fn service_schedule_register_rejects_duplicate_append_without_mutation() {
         Err(EquipmentServiceScheduleRegisterError::DuplicateScheduleId)
     );
     assert_eq!(schedules.schedules().len(), 1);
-    assert_eq!(schedules.schedules()[0].kind(), EquipmentOperationKind::Calibration);
+    assert_eq!(
+        schedules.schedules()[0].kind(),
+        EquipmentOperationKind::Calibration
+    );
 }
 
 #[test]
@@ -464,11 +464,8 @@ fn service_schedule_register_rejects_unknown_equipment_append_without_mutation()
 
 #[test]
 fn outstanding_service_deadlines_are_ordered_by_due_date() {
-    let equipment = EquipmentRegister::new(vec![
-        equipment("EQ-1", 10),
-        equipment("EQ-2", 10),
-    ])
-    .unwrap();
+    let equipment =
+        EquipmentRegister::new(vec![equipment("EQ-1", 10), equipment("EQ-2", 10)]).unwrap();
     let first = EquipmentServiceSchedule::new(
         EquipmentServiceScheduleId::parse("SVC-LATE").unwrap(),
         EquipmentId::parse("EQ-1").unwrap(),
@@ -483,8 +480,7 @@ fn outstanding_service_deadlines_are_ordered_by_due_date() {
         100,
     )
     .unwrap();
-    let schedules =
-        EquipmentServiceScheduleRegister::new(&equipment, vec![first, second]).unwrap();
+    let schedules = EquipmentServiceScheduleRegister::new(&equipment, vec![first, second]).unwrap();
 
     let outstanding = schedules.outstanding_at(200, &[]);
 
@@ -499,11 +495,8 @@ fn outstanding_service_deadlines_are_ordered_by_due_date() {
 
 #[test]
 fn service_operation_for_another_equipment_does_not_clear_deadline() {
-    let equipment = EquipmentRegister::new(vec![
-        equipment("EQ-1", 10),
-        equipment("EQ-2", 10),
-    ])
-    .unwrap();
+    let equipment =
+        EquipmentRegister::new(vec![equipment("EQ-1", 10), equipment("EQ-2", 10)]).unwrap();
     let schedule = EquipmentServiceSchedule::new(
         EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
         EquipmentId::parse("EQ-1").unwrap(),
@@ -613,11 +606,8 @@ fn equipment_register_rejects_duplicate_append_without_mutation() {
 
 #[test]
 fn equipment_operational_report_combines_latest_activity_and_outstanding_service() {
-    let equipment = EquipmentRegister::new(vec![
-        equipment("EQ-1", 10),
-        equipment("EQ-2", 10),
-    ])
-    .unwrap();
+    let equipment =
+        EquipmentRegister::new(vec![equipment("EQ-1", 10), equipment("EQ-2", 10)]).unwrap();
     let operations = EquipmentOperationRegister::new(
         &equipment,
         vec![
@@ -629,15 +619,13 @@ fn equipment_operational_report_combines_latest_activity_and_outstanding_service
     .unwrap();
     let schedules = EquipmentServiceScheduleRegister::new(
         &equipment,
-        vec![
-            EquipmentServiceSchedule::new(
-                EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
-                EquipmentId::parse("EQ-1").unwrap(),
-                EquipmentOperationKind::Maintenance,
-                28,
-            )
-            .unwrap(),
-        ],
+        vec![EquipmentServiceSchedule::new(
+            EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+            EquipmentId::parse("EQ-1").unwrap(),
+            EquipmentOperationKind::Maintenance,
+            28,
+        )
+        .unwrap()],
     )
     .unwrap();
 
