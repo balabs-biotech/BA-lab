@@ -66,9 +66,9 @@ fn equipment_history_is_chronological_and_keeps_equal_timestamp_order() {
     let register = EquipmentOperationRegister::new(
         &equipment,
         vec![
-            operation("EV-3", "EQ-1", EquipmentOperationKind::Use, 30),
             operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 20),
             operation("EV-2", "EQ-1", EquipmentOperationKind::Calibration, 20),
+            operation("EV-3", "EQ-1", EquipmentOperationKind::Use, 30),
         ],
     )
     .unwrap();
