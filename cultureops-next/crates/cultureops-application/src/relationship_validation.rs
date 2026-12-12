@@ -1054,32 +1054,46 @@ mod tests {
             event.clone(),
             sample.clone(),
             None,
-        ).unwrap();
+        )
+        .unwrap();
         let valid = resolver(vec![
-            (event.clone(), ResolvedApplicationReference::BiologicalEvent {
-                culture: versioned("culture:1"),
-            }),
-            (sample.clone(), ResolvedApplicationReference::BiologicalSample {
-                reference: versioned("sample:1"),
-                culture: versioned("culture:1"),
-            }),
+            (
+                event.clone(),
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: versioned("culture:1"),
+                },
+            ),
+            (
+                sample.clone(),
+                ResolvedApplicationReference::BiologicalSample {
+                    reference: versioned("sample:1"),
+                    culture: versioned("culture:1"),
+                },
+            ),
         ]);
-        assert_eq!(validate_cross_domain_link_relationship(&valid, &link), Ok(()));
+        assert_eq!(
+            validate_cross_domain_link_relationship(&valid, &link),
+            Ok(())
+        );
 
         let mismatched = resolver(vec![
-            (event, ResolvedApplicationReference::BiologicalEvent {
-                culture: versioned("culture:1"),
-            }),
-            (sample, ResolvedApplicationReference::BiologicalSample {
-                reference: versioned("sample:1"),
-                culture: versioned("culture:2"),
-            }),
+            (
+                event,
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: versioned("culture:1"),
+                },
+            ),
+            (
+                sample,
+                ResolvedApplicationReference::BiologicalSample {
+                    reference: versioned("sample:1"),
+                    culture: versioned("culture:2"),
+                },
+            ),
         ]);
         assert_eq!(
             validate_cross_domain_link_relationship(&mismatched, &link),
             Err(CrossDomainLinkValidationError::RelationshipMismatch)
         );
     }
-
-
 }
