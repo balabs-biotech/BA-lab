@@ -29,10 +29,18 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
         outcomes: &'a ProtocolExecutionRegister,
         mycology: &'a dyn CrossDomainReferenceResolver,
     ) -> Self {
-        Self { experiments, measurements, outcomes, mycology }
+        Self {
+            experiments,
+            measurements,
+            outcomes,
+            mycology,
+        }
     }
 
-    fn versioned(value: &str, version: u16) -> Result<VersionedReference, CrossDomainLinkValidationError> {
+    fn versioned(
+        value: &str,
+        version: u16,
+    ) -> Result<VersionedReference, CrossDomainLinkValidationError> {
         VersionedReference::from_versioned(value.to_owned(), version)
             .map_err(|_| CrossDomainLinkValidationError::RelationshipMismatch)
     }
@@ -40,7 +48,8 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
     fn resolve_subject(
         &self,
         subject: &MeasurementSubject,
-    ) -> Result<(ResolvedBiologicalTarget, VersionedReference), CrossDomainLinkValidationError> {
+    ) -> Result<(ResolvedBiologicalTarget, VersionedReference), CrossDomainLinkValidationError>
+    {
         let kind = match subject.kind() {
             MeasurementSubjectKind::Culture => ApplicationReferenceKind::MycologyCulture,
             MeasurementSubjectKind::Sample => ApplicationReferenceKind::MycologySample,
@@ -49,13 +58,18 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
             kind,
             subject.reference().as_str(),
             subject.reference().contract_version(),
-        ).map_err(|_| CrossDomainLinkValidationError::RelationshipMismatch)?;
+        )
+        .map_err(|_| CrossDomainLinkValidationError::RelationshipMismatch)?;
         let resolved = self.mycology.resolve(&reference)?;
         match (subject.kind(), resolved) {
-            (MeasurementSubjectKind::Culture, ResolvedApplicationReference::BiologicalCulture { reference }) => {
-                Ok((ResolvedBiologicalTarget::Culture(reference.clone()), reference))
-            }
-            (MeasurementSubjectKind::Sample, ResolvedApplicationReference::BiologicalSample { reference, culture }) => {
+            (
+                MeasurementSubjectKind::Culture,
+                ResolvedApplicationReference::BiologicalCulture { reference },
+            ) => Ok((ResolvedBiologicalTarget::Culture(reference.clone()), reference)),
+            (
+                MeasurementSubjectKind::Sample,
+                ResolvedApplicationReference::BiologicalSample { reference, culture },
+            ) => {
                 let culture = Self::versioned(
                     culture.as_str(),
                     subject.reference().contract_version(),
@@ -78,7 +92,8 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
             ApplicationReferenceKind::LaboratoryExperiment => {
                 let id = ExperimentId::parse(value)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
-                self.experiments.experiment(&id)
+                self.experiments
+                    .experiment(&id)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
                 Ok(ResolvedApplicationReference::LaboratoryExperiment)
             }
