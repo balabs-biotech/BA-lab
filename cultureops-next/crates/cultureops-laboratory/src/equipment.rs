@@ -303,7 +303,6 @@ impl EquipmentOperationRegister {
     }
 }
 
-
 /// Stable identity for one configured equipment service deadline.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
 pub struct EquipmentServiceScheduleId(String);
