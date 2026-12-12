@@ -14,7 +14,7 @@ fn equipment(id: &str, commissioned_at: i64) -> Equipment {
     .unwrap()
 }
 
-fn operation(id: &str, equipment_id: &str, kind: EquipmentOperationKind, at: i64) -> EquipmentOperation {
+fn operation(\n    id: &str,\n    equipment_id: &str,\n    kind: EquipmentOperationKind,\n    at: i64,\n) -> EquipmentOperation {
     EquipmentOperation::new(
         EquipmentOperationId::parse(id).unwrap(),
         EquipmentId::parse(equipment_id).unwrap(),
@@ -39,7 +39,7 @@ fn operation_register_rejects_unknown_equipment() {
     let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
     let result = EquipmentOperationRegister::new(
         &equipment,
-        vec![operation("EV-1", "EQ-MISSING", EquipmentOperationKind::Calibration, 20)],
+        vec![operation(\n            "EV-1",\n            "EQ-MISSING",\n            EquipmentOperationKind::Calibration,\n            20,\n        )],
     );
     assert!(matches!(
         result,
@@ -52,7 +52,7 @@ fn operation_register_rejects_operations_before_commissioning() {
     let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
     let result = EquipmentOperationRegister::new(
         &equipment,
-        vec![operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 9)],
+        vec![operation(\n            "EV-1",\n            "EQ-1",\n            EquipmentOperationKind::Cleaning,\n            9,\n        )],
     );
     assert_eq!(
         result,
@@ -73,9 +73,9 @@ fn equipment_history_is_chronological_and_keeps_equal_timestamp_order() {
     )
     .unwrap();
 
-    let history = register.for_equipment(&EquipmentId::parse("EQ-1").unwrap()).unwrap();
+    let history = register\n        .for_equipment(&EquipmentId::parse("EQ-1").unwrap())\n        .unwrap();
     assert_eq!(
-        history.iter().map(|event| event.id().as_str()).collect::<Vec<_>>(),
+        history\n            .iter()\n            .map(|event| event.id().as_str())\n            .collect::<Vec<_>>(),
         vec!["EV-1", "EV-2", "EV-3"]
     );
 }
