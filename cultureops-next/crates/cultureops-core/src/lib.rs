@@ -305,7 +305,16 @@ pub struct EventLog {
 }
 
 impl EventLog {
+    /// Compatibility constructor for callers still holding Core's combined register.
     pub fn new(events: Vec<CultureEvent>, register: &CultureRegister) -> Result<Self, DomainError> {
+        Self::from_biological(events, &register.biological)
+    }
+
+    /// Builds an event log directly from Mycology's canonical culture register.
+    pub fn from_biological(
+        events: Vec<CultureEvent>,
+        register: &MycologyCultureRegister,
+    ) -> Result<Self, DomainError> {
         let biological_events = events
             .iter()
             .map(|event| {
@@ -324,7 +333,7 @@ impl EventLog {
             })
             .collect::<Result<Vec<_>, _>>()?;
         let biological =
-            MycologyEventLog::new(biological_events, &register.biological).map_err(|error| {
+            MycologyEventLog::new(biological_events, register).map_err(|error| {
                 match error {
                     MycologyEventLogError::DuplicateEventId => DomainError::DuplicateEventId,
                     MycologyEventLogError::CultureNotFound { event, culture } => {
@@ -3678,6 +3687,30 @@ mod tests {
                 child: CultureId::parse("CUL-002").unwrap(),
                 parent: CultureId::parse("CUL-001").unwrap(),
             })
+        );
+    }
+
+    #[test]
+    fn event_log_can_be_built_from_mycology_register_without_core_facade() {
+        let register = culture_register_for_events();
+        let log = EventLog::from_biological(
+            vec![culture_event(
+                "EV-DIRECT",
+                "CUL-001",
+                CultureEventKind::Created,
+                100,
+                None,
+            )],
+            &register.biological,
+        )
+        .unwrap();
+
+        assert_eq!(
+            log.event(&EventId::parse("EV-DIRECT").unwrap())
+                .unwrap()
+                .culture_id()
+                .as_str(),
+            "CUL-001"
         );
     }
 
