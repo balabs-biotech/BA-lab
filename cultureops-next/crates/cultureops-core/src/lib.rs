@@ -3020,31 +3020,29 @@ impl ObservationRegister {
             .iter()
             .map(|item| item.biological.clone())
             .collect();
-        let biological =
-            MycologyObservationRegister::new(biological_records, cultures, samples).map_err(
-                |error| match error {
-                    MycologyObservationRegisterError::DuplicateObservationId => {
-                        DomainError::DuplicateObservationId
-                    }
-                    MycologyObservationRegisterError::CultureNotFound {
-                        observation,
-                        culture,
-                    } => DomainError::ObservationCultureNotFound {
-                        observation,
-                        culture,
-                    },
-                    MycologyObservationRegisterError::SampleNotFound {
-                        observation,
-                        sample,
-                    } => DomainError::ObservationSampleNotFound {
-                        observation,
-                        sample,
-                    },
-                    MycologyObservationRegisterError::ObservationNotFound => {
-                        DomainError::ObservationNotFound
-                    }
+        let biological = MycologyObservationRegister::new(biological_records, cultures, samples)
+            .map_err(|error| match error {
+                MycologyObservationRegisterError::DuplicateObservationId => {
+                    DomainError::DuplicateObservationId
+                }
+                MycologyObservationRegisterError::CultureNotFound {
+                    observation,
+                    culture,
+                } => DomainError::ObservationCultureNotFound {
+                    observation,
+                    culture,
                 },
-            )?;
+                MycologyObservationRegisterError::SampleNotFound {
+                    observation,
+                    sample,
+                } => DomainError::ObservationSampleNotFound {
+                    observation,
+                    sample,
+                },
+                MycologyObservationRegisterError::ObservationNotFound => {
+                    DomainError::ObservationNotFound
+                }
+            })?;
         Ok(Self {
             observations,
             biological,
@@ -4278,14 +4276,10 @@ mod observation_tests {
             20,
         )];
 
-        let legacy =
-            ObservationRegister::new(records.clone(), &cultures, &samples).unwrap();
-        let canonical = ObservationRegister::from_mycology(
-            records,
-            &cultures.biological,
-            &samples.biological,
-        )
-        .unwrap();
+        let legacy = ObservationRegister::new(records.clone(), &cultures, &samples).unwrap();
+        let canonical =
+            ObservationRegister::from_mycology(records, &cultures.biological, &samples.biological)
+                .unwrap();
 
         assert_eq!(legacy, canonical);
     }
