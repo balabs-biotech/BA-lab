@@ -390,6 +390,34 @@ pub struct ObservationEventLinkRegister {
     links: Vec<ObservationEventLink>,
 }
 impl ObservationEventLinkRegister {
+    /// Builds validated links directly against Mycology's canonical event log.
+    pub fn from_mycology(
+        links: Vec<ObservationEventLink>,
+        observations: &ObservationRegister,
+        events: &MycologyEventLog,
+        samples: &SampleRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) {
+                return Err(DomainError::DuplicateEvidenceEventLink);
+            }
+            let observation = observations
+                .observation(&link.observation_id)
+                .map_err(|_| DomainError::LinkedObservationNotFound(link.observation_id.clone()))?;
+            let event = events
+                .event(&link.event_id)
+                .map_err(|_| DomainError::LinkedEventNotFound(link.event_id.clone()))?;
+            if !target_matches_culture(observation.target(), event.culture_id(), samples) {
+                return Err(DomainError::ObservationEventCultureMismatch {
+                    observation: link.observation_id.clone(),
+                    event: link.event_id.clone(),
+                });
+            }
+        }
+        Ok(Self { links })
+    }
+
     pub fn new(
         links: Vec<ObservationEventLink>,
         observations: &ObservationRegister,
