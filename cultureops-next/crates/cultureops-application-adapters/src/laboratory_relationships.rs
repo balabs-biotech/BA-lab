@@ -1,9 +1,196 @@
-//! Tests-first contract for extracting Laboratory reference resolution from Core.
+//! Laboratory-backed resolver for normalized cross-domain relationship checks.
 
-use cultureops_application::CrossDomainReferenceResolver;
+use cultureops_application::{
+    ApplicationReference, ApplicationReferenceKind, CrossDomainLinkValidationError,
+    CrossDomainReferenceResolver, ResolvedApplicationReference, ResolvedBiologicalTarget,
+};
+use cultureops_kernel::VersionedReference;
+use cultureops_laboratory::{
+    ExperimentId, ExperimentRegister, MeasurementId, MeasurementRegister, MeasurementSubject,
+    MeasurementSubjectKind, ProtocolExecutionRegister, ProtocolStepExecutionId,
+};
 
-#[test]
-fn laboratory_reference_resolver_is_owned_by_the_adapter_crate() {
-    fn assert_resolver<T: CrossDomainReferenceResolver>() {}
-    assert_resolver::<super::LaboratoryCrossDomainReferenceResolver<'static>>();
+/// Resolves Laboratory-owned references and delegates biological identity to Mycology.
+///
+/// Laboratory records retain opaque biological subjects; this adapter composes their
+/// lookup with the Mycology-owned resolver without moving biological ownership into
+/// Laboratory or Application.
+pub struct LaboratoryCrossDomainReferenceResolver<'a> {
+    experiments: &'a ExperimentRegister,
+    measurements: &'a MeasurementRegister,
+    outcomes: &'a ProtocolExecutionRegister,
+    mycology: &'a dyn CrossDomainReferenceResolver,
+}
+
+impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
+    pub fn new(
+        experiments: &'a ExperimentRegister,
+        measurements: &'a MeasurementRegister,
+        outcomes: &'a ProtocolExecutionRegister,
+        mycology: &'a dyn CrossDomainReferenceResolver,
+    ) -> Self {
+        Self { experiments, measurements, outcomes, mycology }
+    }
+
+    fn versioned(value: &str, version: u16) -> Result<VersionedReference, CrossDomainLinkValidationError> {
+        VersionedReference::from_versioned(value.to_owned(), version)
+            .map_err(|_| CrossDomainLinkValidationError::RelationshipMismatch)
+    }
+
+    fn resolve_subject(
+        &self,
+        subject: &MeasurementSubject,
+    ) -> Result<(ResolvedBiologicalTarget, VersionedReference), CrossDomainLinkValidationError> {
+        let kind = match subject.kind() {
+            MeasurementSubjectKind::Culture => ApplicationReferenceKind::MycologyCulture,
+            MeasurementSubjectKind::Sample => ApplicationReferenceKind::MycologySample,
+        };
+        let reference = ApplicationReference::from_versioned(
+            kind,
+            subject.reference().as_str(),
+            subject.reference().contract_version(),
+        ).map_err(|_| CrossDomainLinkValidationError::RelationshipMismatch)?;
+        let resolved = self.mycology.resolve(&reference)?;
+        match (subject.kind(), resolved) {
+            (MeasurementSubjectKind::Culture, ResolvedApplicationReference::BiologicalCulture { reference }) => {
+                Ok((ResolvedBiologicalTarget::Culture(reference.clone()), reference))
+            }
+            (MeasurementSubjectKind::Sample, ResolvedApplicationReference::BiologicalSample { reference, culture }) => {
+                Ok((ResolvedBiologicalTarget::Sample(reference), culture))
+            }
+            _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
+        }
+    }
+}
+
+impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_> {
+    fn resolve(
+        &self,
+        reference: &ApplicationReference,
+    ) -> Result<ResolvedApplicationReference, CrossDomainLinkValidationError> {
+        let value = reference.reference().as_str();
+        let version = reference.reference().contract_version();
+        match reference.kind() {
+            ApplicationReferenceKind::LaboratoryExperiment => {
+                let id = ExperimentId::parse(value)
+                    .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
+                self.experiments.experiment(&id)
+                    .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
+                Ok(ResolvedApplicationReference::LaboratoryExperiment)
+            }
+            ApplicationReferenceKind::LaboratoryExperimentalUnit => {
+                let mut found = None;
+                for experiment in self.experiments.experiments() {
+                    for unit in experiment.units() {
+                        if unit.id().as_str() == value {
+                            if found.is_some() {
+                                return Err(CrossDomainLinkValidationError::RelationshipMismatch);
+                            }
+                            found = Some((experiment, unit));
+                        }
+                    }
+                }
+                let (experiment, unit) = found
+                    .ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
+                let (target, culture) = self.resolve_subject(unit.subject())?;
+                Ok(ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                    experiment: Self::versioned(experiment.id().as_str(), version)?,
+                    target,
+                    culture,
+                })
+            }
+            ApplicationReferenceKind::LaboratoryProtocolStepOutcome => {
+                let id = ProtocolStepExecutionId::parse(value)
+                    .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
+                let outcome = self.outcomes.outcomes().iter()
+                    .find(|item| item.id() == &id)
+                    .ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
+                let experiment = self.experiments.experiment(outcome.experiment_id())
+                    .map_err(|_| CrossDomainLinkValidationError::RelationshipMismatch)?;
+                let unit = experiment.units().iter()
+                    .find(|item| item.id() == outcome.unit_id())
+                    .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
+                let (target, culture) = self.resolve_subject(unit.subject())?;
+                Ok(ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                    experiment: Self::versioned(experiment.id().as_str(), version)?,
+                    target,
+                    culture,
+                })
+            }
+            ApplicationReferenceKind::LaboratoryMeasurement => {
+                let id = MeasurementId::parse(value)
+                    .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
+                let measurement = self.measurements.measurements().iter()
+                    .find(|item| item.id() == id.as_str())
+                    .ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
+                let (target, culture) = self.resolve_subject(measurement.subject())?;
+                Ok(ResolvedApplicationReference::LaboratoryMeasurement { target, culture })
+            }
+            _ => Err(CrossDomainLinkValidationError::Unavailable),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cultureops_application::{CrossDomainReferenceResolver, MycologyCrossDomainReferenceResolver};
+    use cultureops_mycology::{
+        BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
+        MycologyEventLog, MycologyObservationRegister, MycologySampleRegister, SampleRecord,
+        Species, SpeciesId, Strain, StrainId,
+    };
+    use cultureops_laboratory::{
+        ExperimentalUnit, ExperimentalUnitId, ExperimentRecord, ProtocolDefinition, ProtocolId,
+        ProtocolRegister, ProtocolStep, MeasurementRecord,
+    };
+
+    #[test]
+    fn laboratory_measurement_resolution_preserves_sample_identity_and_culture_owner() {
+        let species_id = SpeciesId::parse("SP-LAB").unwrap();
+        let strain_id = StrainId::parse("ST-LAB").unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species { id: species_id.clone(), scientific_name: "Pleurotus ostreatus".into() }],
+            vec![Strain { id: strain_id.clone(), species_id, designation: "BA-LAB".into() }],
+        ).unwrap();
+        let cultures = MycologyCultureRegister::new(catalog, vec![CultureRecord {
+            id: CultureId::parse("CUL-LAB").unwrap(),
+            strain_id,
+            material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
+            parent_id: None,
+            generation: 0,
+        }]).unwrap();
+        let samples = MycologySampleRegister::new(vec![SampleRecord::new(
+            cultureops_mycology::SampleId::parse("SMP-LAB").unwrap(),
+            CultureId::parse("CUL-LAB").unwrap(), None, 1,
+        )], &cultures).unwrap();
+        let events = MycologyEventLog::new(vec![], &cultures).unwrap();
+        let observations = MycologyObservationRegister::new(vec![], &cultures, &samples).unwrap();
+        let mycology = MycologyCrossDomainReferenceResolver::new(&cultures, &samples, &events, &observations);
+
+        let subject = MeasurementSubject::from_versioned(MeasurementSubjectKind::Sample, "SMP-LAB", 3).unwrap();
+        let measurements = MeasurementRegister::new(vec![MeasurementRecord::new(
+            "MEAS-LAB", subject, "temperature", 24.0, "Cel", 10, None, None,
+        ).unwrap()]).unwrap();
+        let protocols = ProtocolRegister::new(vec![ProtocolDefinition::new(
+            ProtocolId::parse("PROT-LAB").unwrap(), 1, "Observation",
+            vec![ProtocolStep::new(1, "Inspect", "Inspect sample")],
+        ).unwrap()]).unwrap();
+        let experiments = ExperimentRegister::new(vec![ExperimentRecord::new(
+            ExperimentId::parse("EXP-LAB").unwrap(), "Experiment",
+            ProtocolId::parse("PROT-LAB").unwrap(), 1, 1, None,
+            vec![ExperimentalUnit::new(ExperimentalUnitId::parse("UNIT-LAB").unwrap(),
+                MeasurementSubject::sample("SMP-LAB").unwrap(), 1)],
+        ).unwrap()], &protocols).unwrap();
+        let outcomes = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
+
+        let resolver = LaboratoryCrossDomainReferenceResolver::new(&experiments, &measurements, &outcomes, &mycology);
+        let reference = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::LaboratoryMeasurement, "MEAS-LAB", 3,
+        ).unwrap();
+        assert_eq!(resolver.resolve(&reference), Ok(ResolvedApplicationReference::LaboratoryMeasurement {
+            target: ResolvedBiologicalTarget::Sample(VersionedReference::from_versioned("SMP-LAB", 3).unwrap()),
+            culture: VersionedReference::from_versioned("CUL-LAB", 3).unwrap(),
+        }));
+    }
 }
