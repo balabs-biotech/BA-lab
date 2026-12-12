@@ -170,7 +170,8 @@ mod tests {
     use cultureops_application::CrossDomainReferenceResolver;
     use cultureops_laboratory::{
         ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
-        ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep,
+        ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome,
+        ProtocolStepStatus,
     };
     use cultureops_mycology::{
         BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
@@ -261,7 +262,22 @@ mod tests {
             &protocols,
         )
         .unwrap();
-        let outcomes = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
+        let outcomes = ProtocolExecutionRegister::new(
+            vec![ProtocolStepOutcome::new(
+                "OUT-LAB",
+                "EXP-LAB",
+                "UNIT-LAB",
+                1,
+                ProtocolStepStatus::Completed,
+                11,
+                None,
+                None,
+            )
+            .unwrap()],
+            &experiments,
+            &protocols,
+        )
+        .unwrap();
 
         let resolver = LaboratoryCrossDomainReferenceResolver::new(
             &experiments,
@@ -282,6 +298,51 @@ mod tests {
                     VersionedReference::from_versioned("SMP-LAB", 3).unwrap(),
                 ),
                 culture: VersionedReference::from_versioned("CUL-LAB", 3).unwrap(),
+            })
+        );
+
+        let experiment = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "EXP-LAB",
+            3,
+        )
+        .unwrap();
+        assert_eq!(
+            resolver.resolve(&experiment),
+            Ok(ResolvedApplicationReference::LaboratoryExperiment)
+        );
+
+        let unit = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "UNIT-LAB",
+            3,
+        )
+        .unwrap();
+        let expected_target = ResolvedBiologicalTarget::Sample(
+            VersionedReference::from_versioned("SMP-LAB", 3).unwrap(),
+        );
+        let expected_culture = VersionedReference::from_versioned("CUL-LAB", 3).unwrap();
+        assert_eq!(
+            resolver.resolve(&unit),
+            Ok(ResolvedApplicationReference::LaboratoryExperimentalUnit {
+                experiment: VersionedReference::from_versioned("EXP-LAB", 3).unwrap(),
+                target: expected_target.clone(),
+                culture: expected_culture.clone(),
+            })
+        );
+
+        let outcome = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+            "OUT-LAB",
+            3,
+        )
+        .unwrap();
+        assert_eq!(
+            resolver.resolve(&outcome),
+            Ok(ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                experiment: VersionedReference::from_versioned("EXP-LAB", 3).unwrap(),
+                target: expected_target,
+                culture: expected_culture,
             })
         );
     }
