@@ -3,9 +3,9 @@
 use cultureops_application::MaterialCatalogResolver;
 use cultureops_mycology::{
     BiologicalCatalog, CultureEvent, CultureRecord, EventId, MycologyCultureRegister,
-    MycologyEventLog, MycologyEventLogError, MycologySampleRegister, MycologySampleRegisterError, MycologyObservationRegister,
-    MycologyObservationRegisterError, ObservationId, ObservationKind, ObservationRecord,
-    ObservationTarget, SampleRecord,
+    MycologyEventLog, MycologyEventLogError, MycologyObservationRegister,
+    MycologyObservationRegisterError, MycologySampleRegister, MycologySampleRegisterError,
+    ObservationRecord, SampleRecord,
 };
 
 use crate::{build_validated_mycology_culture_register, CultureCompositionError};
@@ -50,7 +50,7 @@ pub enum MycologyCompositionError {
     Observations(MycologyObservationRegisterError),
 }
 
-/// Resolves Laboratory material references, then validates cultures, events, and samples.
+/// Resolves Laboratory material references, then validates cultures, events, samples, and observations.
 pub fn build_mycology_composition<R: MaterialCatalogResolver>(
     catalog: BiologicalCatalog,
     cultures: Vec<CultureRecord>,
@@ -151,7 +151,6 @@ mod tests {
         )
     }
 
-
     fn observation(id: &str, target: ObservationTarget) -> ObservationRecord {
         ObservationRecord::new(
             ObservationId::parse(id).unwrap(),
@@ -184,7 +183,16 @@ mod tests {
             vec![culture()],
             vec![event("EV-COMP", "CUL-COMP")],
             vec![sample("SMP-COMP", "CUL-COMP")],
-            vec![observation("OBS-CULTURE", ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap())), observation("OBS-SAMPLE", ObservationTarget::Sample(SampleId::parse("SMP-COMP").unwrap()))],
+            vec![
+                observation(
+                    "OBS-CULTURE",
+                    ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap()),
+                ),
+                observation(
+                    "OBS-SAMPLE",
+                    ObservationTarget::Sample(SampleId::parse("SMP-COMP").unwrap()),
+                ),
+            ],
             &resolver,
         )
         .unwrap();
@@ -195,6 +203,7 @@ mod tests {
             .is_ok());
         assert_eq!(composition.events().events().len(), 1);
         assert_eq!(composition.samples().samples().len(), 1);
+        assert_eq!(composition.observations().observations().len(), 2);
     }
 
     #[test]
@@ -289,7 +298,10 @@ mod tests {
             vec![culture()],
             vec![],
             vec![],
-            vec![observation("OBS-UNKNOWN", ObservationTarget::Sample(SampleId::parse("SMP-MISSING").unwrap()))],
+            vec![observation(
+                "OBS-UNKNOWN",
+                ObservationTarget::Sample(SampleId::parse("SMP-MISSING").unwrap()),
+            )],
             &resolver,
         );
         assert!(matches!(
@@ -320,5 +332,4 @@ mod tests {
             ))
         );
     }
-
 }
