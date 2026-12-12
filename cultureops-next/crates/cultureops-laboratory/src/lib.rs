@@ -392,7 +392,7 @@ impl MeasurementRegister {
 
 mod equipment;
 pub use equipment::{
-    Equipment, EquipmentId, EquipmentKind, EquipmentOperation, EquipmentOperationId,
+    Equipment, EquipmentId, EquipmentKind, EquipmentOperationalReport, EquipmentOperation, EquipmentOperationId,
     EquipmentOperationKind, EquipmentOperationRegister, EquipmentOperationRegisterError,
     EquipmentRegister, EquipmentRegisterError, EquipmentServiceSchedule,
     EquipmentServiceScheduleId, EquipmentServiceScheduleRegister,
