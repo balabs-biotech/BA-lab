@@ -72,7 +72,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 9. Équipements et opérations de laboratoire.
 10. Retrait des façades et règles métier transitoires encore dans Core.
 
-État : **7/10**. Les cinq premiers jalons et le catalogue matériaux/lots sont représentés dans `cultureops-laboratory`. Le crate Laboratory possède le registre des mouvements et soldes de stock, les réservations et les allocations, avec tests directs des invariants : solde non négatif, chronologie, quantité disponible, libération, non-dépassement des réservations, rattachement à une opération et interdiction de conserver une allocation après libération de sa réservation. Les façades de compatibilité Core délèguent ces règles aux registres Laboratory. Le parcours de fulfillment lié à la production reste dans Core. Travail partiel non compté pour le jalon 8 : `ProductionOutputRegister` valide le lot produit et son rattachement à l'opération ; `ProductionInputRegister` relie les mouvements consommés aux sorties et allocations ; `ProductionLossRegister` rapproche chaque mouvement représenté entre quantités attribuées aux sorties et pertes déclarées ; `ProductionYield` calcule le rendement en comptant chaque mouvement physique une seule fois et refuse les sorties sans généalogie d'entrée. Le registre des pertes contrôle également le cumul des consommations représentées par allocation, y compris lorsque certaines consommations sont entièrement perdues. Limite restante : un mouvement de stock ne porte pas encore directement l'identifiant de son allocation ; une consommation qui n'apparaît dans aucun lien d'entrée ni aucune perte ne peut donc pas être attribuée automatiquement à une opération. Le jalon 8 reste ouvert tant que cette traçabilité et l'orchestration complète du cycle de production ne sont pas garanties. Le workflow Rust dédié valide formatage, frontières de dépendances, tests métier et Clippy sur le commit `74182674278fe3187573ac97b4a7753470bfd7d4`. Les jalons production complet, équipements et retrait des façades Core restent ouverts.
+État : **8/10**. Les jalons 1 à 8 sont validés dans `cultureops-laboratory`. Le crate possède les registres de mesures, protocoles, expériences, matériaux/lots, mouvements, réservations, allocations et production. Les invariants de stock couvrent notamment solde non négatif, chronologie, disponibilité, libération et rattachement à une opération. Pour la production, `ProductionInputRegister`, `ProductionOutputRegister`, `ProductionConsumptionRegister`, `ProductionLossRegister` et `ProductionYield` relient intrants, sorties, pertes, allocations et mouvements physiques. Le registre canonique refuse désormais qu'un mouvement consommé correspondant à une allocation active soit omis des consommations enregistrées (`MovementNotRegistered`). `ProductionBatchReport` clôture un lot uniquement lorsque l'opération est `Completed`, valide la généalogie des consommations et calcule le rendement à partir des entrées, sorties, pertes, stock et lots. Le test intégré `production_batch_report_closes_a_completed_operation_with_reconciled_genealogy` vérifie le rapprochement 3,0 kg d'entrée = 2,0 kg de sortie + 1,0 kg de perte ; `canonical_consumption_register_rejects_an_allocated_consumption_omitted_from_registry` couvre l'omission d'une consommation affectée. Validation GitHub Actions sur le commit `e428e87f2fa2620908079b12a0ef744a15754eb2` : **CultureOps Rust Core** run `48909941318` réussi et **CI générale** run `48909942109` réussie, 13/13 jobs. Les jalons encore ouverts sont équipements/opérations de laboratoire (9) et retrait des façades/règles métier transitoires de Core (10).
 
 ### Green Tech — 7 jalons
 
@@ -197,7 +197,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 |---|---:|---:|---:|---:|
 | Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
 | Mycology | 12 | 12/15 | 80,0 % | 9,60 |
-| Laboratory | 14 | 7/10 | 70,0 % | 9,80 |
+| Laboratory | 14 | 8/10 | 80,0 % | 11,20 |
 | Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
 | Application | 10 | 7/8 | 87,5 % | 8,75 |
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
@@ -208,9 +208,9 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **48,72 %** |
+| **Global pondéré** | **100** | — | — | **50,12 %** |
 
-Le global affiché est donc **48,7 %** au dernier recalcul. La contribution Application est de 8,75 points et Laboratory passe de 8,40 à 9,80 points (+1,40 point global) ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **50,1 %** au dernier recalcul. La contribution Application est de 8,75 points et Laboratory passe de 9,80 à 11,20 points (+1,40 point global) ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 
