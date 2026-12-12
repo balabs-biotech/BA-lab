@@ -702,6 +702,7 @@ mod tests {
     fn composition_returns_one_chronological_observation_timeline_for_a_culture_and_its_samples() {
         let materials = materials();
         let resolver = CatalogResolver(&materials);
+        let culture_id = CultureId::parse("CUL-COMP").unwrap();
         let sample_id = SampleId::parse("SMP-COMP").unwrap();
         let composition = build_mycology_composition(
             catalog(),
@@ -861,7 +862,6 @@ mod tests {
     fn composition_validates_observation_event_links_through_owner_resolvers() {
         let materials = materials();
         let resolver = CatalogResolver(&materials);
-        let culture_id = CultureId::parse("CUL-COMP").unwrap();
         let sample_id = SampleId::parse("SMP-COMP").unwrap();
         let composition = build_mycology_composition(
             catalog(),
