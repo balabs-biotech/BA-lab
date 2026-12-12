@@ -863,5 +863,4 @@ mod tests {
             Err(CrossDomainLinkValidationError::RelationshipMismatch)
         );
     }
-
 }
