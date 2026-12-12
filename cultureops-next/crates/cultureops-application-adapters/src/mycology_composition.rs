@@ -546,5 +546,4 @@ mod tests {
             vec!["OBS-EARLY", "OBS-LATE"]
         );
     }
-
 }
