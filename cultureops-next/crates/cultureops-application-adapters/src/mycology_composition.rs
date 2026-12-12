@@ -707,4 +707,58 @@ mod tests {
         );
     }
 
+    #[test]
+    fn unified_timeline_includes_sample_observations_and_keeps_events_first_on_ties() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let culture_id = CultureId::parse("CUL-COMP").unwrap();
+        let sample_id = SampleId::parse("SMP-COMP").unwrap();
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![CultureEvent::new(
+                EventId::parse("EV-SAME").unwrap(),
+                culture_id.clone(),
+                CultureEventKind::Created,
+                200,
+                Some("operator-1".into()),
+            )
+            .unwrap()],
+            vec![SampleRecord::new(
+                sample_id.clone(),
+                culture_id.clone(),
+                None,
+                150,
+            )],
+            vec![
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-SAMPLE").unwrap(),
+                    ObservationTarget::Sample(sample_id),
+                    ObservationKind::Morphology,
+                    "sample observation",
+                    200,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-CULTURE").unwrap(),
+                    ObservationTarget::Culture(culture_id.clone()),
+                    ObservationKind::Morphology,
+                    "culture observation",
+                    100,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+            ],
+            &resolver,
+        )
+        .unwrap();
+
+        let timeline = composition.timeline_for_culture(&culture_id);
+        assert_eq!(timeline.len(), 3);
+        assert!(matches!(timeline[0], MycologyTimelineEntry::Observation(item) if item.id().as_str() == "OBS-CULTURE"));
+        assert!(matches!(timeline[1], MycologyTimelineEntry::Event(item) if item.id().as_str() == "EV-SAME"));
+        assert!(matches!(timeline[2], MycologyTimelineEntry::Observation(item) if item.id().as_str() == "OBS-SAMPLE"));
+    }
+
 }
