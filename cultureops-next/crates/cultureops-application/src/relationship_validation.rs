@@ -28,6 +28,13 @@ pub enum ResolvedApplicationReference {
     BiologicalCulture {
         reference: VersionedReference,
     },
+    BiologicalCultureWithMaterial {
+        reference: VersionedReference,
+        material: String,
+    },
+    LaboratoryMaterialLot {
+        material: String,
+    },
     BiologicalSample {
         reference: VersionedReference,
         culture: VersionedReference,
@@ -111,6 +118,13 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver +
                     culture: event_culture,
                 },
             ) if measurement_culture == event_culture => Ok(()),
+            _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
+        },
+        CrossDomainRelation::CultureMaterialLot => match (&source, &target) {
+            (
+                ResolvedApplicationReference::BiologicalCultureWithMaterial { material: culture_material, .. },
+                ResolvedApplicationReference::LaboratoryMaterialLot { material: lot_material },
+            ) if culture_material == lot_material => Ok(()),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
         CrossDomainRelation::EventSampleOrigin => match (&source, &target) {
@@ -226,6 +240,7 @@ fn resolve_typed_reference<R: CrossDomainReferenceResolver + ?Sized>(
         (
             ApplicationReferenceKind::MycologyCulture,
             ResolvedApplicationReference::BiologicalCulture { .. }
+                | ResolvedApplicationReference::BiologicalCultureWithMaterial { .. }
         ) | (
             ApplicationReferenceKind::MycologySample,
             ResolvedApplicationReference::BiologicalSample { .. }
@@ -247,6 +262,9 @@ fn resolve_typed_reference<R: CrossDomainReferenceResolver + ?Sized>(
         ) | (
             ApplicationReferenceKind::LaboratoryMeasurement,
             ResolvedApplicationReference::LaboratoryMeasurement { .. }
+        ) | (
+            ApplicationReferenceKind::LaboratoryMaterialLot,
+            ResolvedApplicationReference::LaboratoryMaterialLot { .. }
         )
     );
     if matches_kind {
