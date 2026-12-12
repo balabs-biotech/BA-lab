@@ -946,4 +946,38 @@ mod tests {
             Err(MycologyObservationEventLinkError::DuplicateLink)
         );
     }
+
+    #[test]
+    fn composition_reports_missing_observation_and_event_references() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![event("EV-COMP", "CUL-COMP")],
+            vec![],
+            vec![observation(
+                "OBS-COMP",
+                ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap()),
+            )],
+            &resolver,
+        )
+        .unwrap();
+
+        assert_eq!(
+            composition.validate_observation_event_link(
+                &ObservationId::parse("OBS-MISSING").unwrap(),
+                &EventId::parse("EV-COMP").unwrap(),
+            ),
+            Err(CrossDomainLinkValidationError::SourceNotFound)
+        );
+        assert_eq!(
+            composition.validate_observation_event_link(
+                &ObservationId::parse("OBS-COMP").unwrap(),
+                &EventId::parse("EV-MISSING").unwrap(),
+            ),
+            Err(CrossDomainLinkValidationError::TargetNotFound)
+        );
+    }
+
 }
