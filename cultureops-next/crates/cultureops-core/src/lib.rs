@@ -904,6 +904,38 @@ pub struct ExperimentOriginLinkRegister {
 }
 
 impl ExperimentOriginLinkRegister {
+    /// Builds validated origin links directly against Mycology's canonical event log.
+    pub fn from_mycology(
+        links: Vec<ExperimentOriginLink>,
+        experiments: &ExperimentRegister,
+        events: &MycologyEventLog,
+        samples: &SampleRegister,
+    ) -> Result<Self, DomainError> {
+        let mut unique = HashSet::with_capacity(links.len());
+        for link in &links {
+            if !unique.insert(link.clone()) {
+                return Err(DomainError::DuplicateExperimentOriginLink);
+            }
+            let experiment = experiments.experiment(&link.experiment_id)?;
+            let unit = experiment
+                .units()
+                .iter()
+                .find(|unit| unit.id() == &link.unit_id)
+                .ok_or(DomainError::ExperimentalUnitNotFound)?;
+            let event = events
+                .event(&link.event_id)
+                .map_err(|_| DomainError::LinkedEventNotFound(link.event_id.clone()))?;
+            let unit_culture = match unit.target() {
+                ObservationTarget::Culture(culture_id) => culture_id,
+                ObservationTarget::Sample(sample_id) => samples.sample(sample_id)?.culture_id(),
+            };
+            if unit_culture != event.culture_id() {
+                return Err(DomainError::ExperimentOriginTargetMismatch);
+            }
+        }
+        Ok(Self { links })
+    }
+
     pub fn new(
         links: Vec<ExperimentOriginLink>,
         experiments: &ExperimentRegister,
