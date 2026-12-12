@@ -6423,6 +6423,32 @@ mod experiment_origin_link_tests {
     }
 
     #[test]
+    fn experiment_origin_links_can_use_canonical_mycology_event_log() {
+        let (experiments, events, samples) = setup();
+        let links = ExperimentOriginLinkRegister::from_mycology(
+            vec![
+                ExperimentOriginLink::new(
+                    ExperimentId::parse("EXP-OR").unwrap(),
+                    ExperimentalUnitId::parse("U-OR-C").unwrap(),
+                    EventId::parse("E-OR1").unwrap(),
+                ),
+                ExperimentOriginLink::new(
+                    ExperimentId::parse("EXP-OR").unwrap(),
+                    ExperimentalUnitId::parse("U-OR-S").unwrap(),
+                    EventId::parse("E-OR1").unwrap(),
+                ),
+            ],
+            &experiments,
+            &events.biological,
+            &samples,
+        )
+        .unwrap();
+
+        assert_eq!(links.links().len(), 2);
+        assert_eq!(links.for_event(&EventId::parse("E-OR1").unwrap()).len(), 2);
+    }
+
+    #[test]
     fn experiment_origin_links_reject_event_from_another_culture() {
         let (experiments, events, samples) = setup();
         let result = ExperimentOriginLinkRegister::new(
