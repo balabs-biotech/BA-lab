@@ -21,6 +21,6 @@ pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use mycology_composition::{
     build_mycology_composition, MycologyComposition, MycologyCompositionError,
-    MycologyTimelineEntry,
+    MycologyObservationEventLinkError, MycologyTimelineEntry,
 };
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
