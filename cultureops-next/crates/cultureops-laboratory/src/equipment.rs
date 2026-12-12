@@ -97,7 +97,7 @@ impl EquipmentRegister {
                 return Err(EquipmentRegisterError::DuplicateEquipmentId);
             }
         }
-        Ok(Self { equipment, positions })
+        Ok(Self {\n            equipment,\n            positions,\n        })
     }
 
     pub fn equipment(&self) -> &[Equipment] {
@@ -105,7 +105,7 @@ impl EquipmentRegister {
     }
 
     pub fn get(&self, id: &EquipmentId) -> Option<&Equipment> {
-        self.positions.get(id).map(|position| &self.equipment[*position])
+        self.positions\n            .get(id)\n            .map(|position| &self.equipment[*position])
     }
 }
 
@@ -158,13 +158,13 @@ impl EquipmentOperation {
         actor_id: Option<String>,
         note: Option<String>,
     ) -> Result<Self, EquipmentOperationRegisterError> {
-        if actor_id.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if actor_id\n            .as_ref()\n            .is_some_and(|value| value.trim().is_empty())\n        {
             return Err(EquipmentOperationRegisterError::InvalidActorIdentifier);
         }
         if note.as_ref().is_some_and(|value| value.trim().is_empty()) {
             return Err(EquipmentOperationRegisterError::InvalidNote);
         }
-        Ok(Self { id, equipment_id, kind, occurred_at, actor_id, note })
+        Ok(Self {\n            id,\n            equipment_id,\n            kind,\n            occurred_at,\n            actor_id,\n            note,\n        })
     }
 
     pub fn id(&self) -> &EquipmentOperationId {
