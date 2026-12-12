@@ -44,12 +44,12 @@ mod tests {
     use super::*;
     use cultureops_application::ApplicationReferenceKind;
     use std::cell::Cell;
-    
+
     struct StubResolver {
         result: Result<ResolvedApplicationReference, CrossDomainLinkValidationError>,
         calls: Cell<usize>,
     }
-    
+
     impl StubResolver {
         fn returning(
             result: Result<ResolvedApplicationReference, CrossDomainLinkValidationError>,
@@ -60,7 +60,7 @@ mod tests {
             }
         }
     }
-    
+
     impl CrossDomainReferenceResolver for StubResolver {
         fn resolve(
             &self,
@@ -70,7 +70,7 @@ mod tests {
             self.result.clone()
         }
     }
-    
+
     #[test]
     fn composed_resolver_delegates_laboratory_references_after_mycology_declines_them() {
         let mycology = StubResolver::returning(Err(CrossDomainLinkValidationError::Unavailable));
@@ -82,7 +82,7 @@ mod tests {
             "EXP-COMPOSED",
         )
         .unwrap();
-    
+
         assert_eq!(
             resolver.resolve(&reference),
             Ok(ResolvedApplicationReference::LaboratoryExperiment)
@@ -90,7 +90,7 @@ mod tests {
         assert_eq!(mycology.calls.get(), 1);
         assert_eq!(laboratory.calls.get(), 1);
     }
-    
+
     #[test]
     fn composed_resolver_does_not_hide_a_mycology_reference_not_found_error() {
         let mycology = StubResolver::returning(Err(CrossDomainLinkValidationError::ReferenceNotFound));
@@ -100,7 +100,7 @@ mod tests {
         let reference =
             ApplicationReference::new(ApplicationReferenceKind::MycologyCulture, "CUL-MISSING")
                 .unwrap();
-    
+
         assert_eq!(
             resolver.resolve(&reference),
             Err(CrossDomainLinkValidationError::ReferenceNotFound)
@@ -108,7 +108,7 @@ mod tests {
         assert_eq!(mycology.calls.get(), 1);
         assert_eq!(laboratory.calls.get(), 0);
     }
-    
+
     #[test]
     fn composed_resolver_returns_unavailable_when_no_domain_owns_the_reference() {
         let mycology = StubResolver::returning(Err(CrossDomainLinkValidationError::Unavailable));
@@ -119,7 +119,7 @@ mod tests {
             "EXP-UNKNOWN",
         )
         .unwrap();
-    
+
         assert_eq!(
             resolver.resolve(&reference),
             Err(CrossDomainLinkValidationError::Unavailable)
@@ -127,5 +127,4 @@ mod tests {
         assert_eq!(mycology.calls.get(), 1);
         assert_eq!(laboratory.calls.get(), 1);
     }
-    
 }
