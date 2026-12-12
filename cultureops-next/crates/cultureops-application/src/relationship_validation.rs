@@ -30,7 +30,7 @@ pub enum ResolvedApplicationReference {
     },
     BiologicalCultureWithMaterial {
         reference: VersionedReference,
-        material: String,
+        material: VersionedReference,
     },
     LaboratoryMaterialLot {
         material: String,
@@ -1141,7 +1141,7 @@ mod tests {
         let matching = resolver(vec![
             (
                 culture.clone(),
-                ResolvedApplicationReference::BiologicalCulture {
+                ResolvedApplicationReference::BiologicalCultureWithMaterial {
                     reference: versioned("culture-1"),
                     material: versioned("material-agar"),
                 },
