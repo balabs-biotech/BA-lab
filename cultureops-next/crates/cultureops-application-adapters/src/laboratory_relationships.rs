@@ -164,10 +164,11 @@ mod tests {
     use super::*;
     use crate::{CompositeCrossDomainReferenceResolver, MycologyCrossDomainReferenceResolver};
     use cultureops_application::{CrossDomainLinkValidator, CrossDomainReferenceResolver};
+    use cultureops_mycology::{ObservationKind, ObservationRecord, ObservationTarget};
     use cultureops_laboratory::{
         ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
         ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome,
-        ProtocolStepStatus, ObservationKind, ObservationRecord, ObservationTarget,
+        ProtocolStepStatus,
     };
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
