@@ -113,6 +113,18 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver>(
             ) if measurement_culture == event_culture => Ok(()),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
+        CrossDomainRelation::EventSampleOrigin => match (&source, &target) {
+            (
+                ResolvedApplicationReference::BiologicalEvent {
+                    culture: event_culture,
+                },
+                ResolvedApplicationReference::BiologicalSample {
+                    culture: sample_culture,
+                    ..
+                },
+            ) if event_culture == sample_culture => Ok(()),
+            _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
+        },
         CrossDomainRelation::ProtocolOutcomeEvidence => {
             let outcome_target = match &source {
                 ResolvedApplicationReference::LaboratoryProtocolStepOutcome { target, .. } => {
@@ -1033,4 +1045,41 @@ mod tests {
             Err(CrossDomainLinkValidationError::ContextNotFound)
         );
     }
+    #[test]
+    fn event_sample_origin_requires_the_sample_to_belong_to_the_event_culture() {
+        let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event:1");
+        let sample = reference(ApplicationReferenceKind::MycologySample, "sample:1");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::EventSampleOrigin,
+            event.clone(),
+            sample.clone(),
+            None,
+        ).unwrap();
+        let valid = resolver(vec![
+            (event.clone(), ResolvedApplicationReference::BiologicalEvent {
+                culture: versioned("culture:1"),
+            }),
+            (sample.clone(), ResolvedApplicationReference::BiologicalSample {
+                reference: versioned("sample:1"),
+                culture: versioned("culture:1"),
+            }),
+        ]);
+        assert_eq!(validate_cross_domain_link_relationship(&valid, &link), Ok(()));
+
+        let mismatched = resolver(vec![
+            (event, ResolvedApplicationReference::BiologicalEvent {
+                culture: versioned("culture:1"),
+            }),
+            (sample, ResolvedApplicationReference::BiologicalSample {
+                reference: versioned("sample:1"),
+                culture: versioned("culture:2"),
+            }),
+        ]);
+        assert_eq!(
+            validate_cross_domain_link_relationship(&mismatched, &link),
+            Err(CrossDomainLinkValidationError::RelationshipMismatch)
+        );
+    }
+
+
 }
