@@ -172,8 +172,8 @@ mod tests {
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
         MaterialReference, MycologyCultureRegister, MycologyEventLog, MycologyObservationRegister,
-        MycologySampleRegister, ObservationKind, ObservationRecord, ObservationTarget, SampleRecord,
-        Species, SpeciesId, Strain, StrainId,
+        MycologySampleRegister, ObservationKind, ObservationRecord, ObservationTarget,
+        SampleRecord, Species, SpeciesId, Strain, StrainId,
     };
 
     #[test]
