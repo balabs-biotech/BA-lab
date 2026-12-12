@@ -61,7 +61,7 @@ mod tests {
     use cultureops_laboratory::{Material, MaterialCategory, MaterialRegister};
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
-        MaterialReference, Species, SpeciesId, Strain, StrainId,
+        MaterialReference, SampleId, SampleRecord, Species, SpeciesId, Strain, StrainId,
     };
 
     struct CatalogResolver<'a>(&'a MaterialRegister);
@@ -117,6 +117,15 @@ mod tests {
         .unwrap()
     }
 
+    fn sample(id: &str, culture: &str) -> SampleRecord {
+        SampleRecord::new(
+            SampleId::parse(id).unwrap(),
+            CultureId::parse(culture).unwrap(),
+            None,
+            120,
+        )
+    }
+
     fn event(id: &str, culture: &str) -> CultureEvent {
         CultureEvent::new(
             EventId::parse(id).unwrap(),
@@ -136,6 +145,7 @@ mod tests {
             catalog(),
             vec![culture()],
             vec![event("EV-COMP", "CUL-COMP")],
+            vec![sample("SMP-COMP", "CUL-COMP")],
             &resolver,
         )
         .unwrap();
@@ -145,6 +155,7 @@ mod tests {
             .culture(&CultureId::parse("CUL-COMP").unwrap())
             .is_ok());
         assert_eq!(composition.events().events().len(), 1);
+        assert_eq!(composition.samples().samples().len(), 1);
     }
 
     #[test]
@@ -155,6 +166,7 @@ mod tests {
             catalog(),
             vec![culture()],
             vec![event("EV-UNKNOWN", "CUL-MISSING")],
+            vec![],
             &resolver,
         );
 
@@ -174,6 +186,7 @@ mod tests {
             catalog(),
             vec![culture()],
             vec![event("EV-DUP", "CUL-COMP"), event("EV-DUP", "CUL-COMP")],
+            vec![],
             &resolver,
         );
 
@@ -184,4 +197,47 @@ mod tests {
             ))
         );
     }
+    #[test]
+    fn composition_rejects_a_sample_for_an_unknown_culture() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let result = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![],
+            vec![sample("SMP-UNKNOWN", "CUL-MISSING")],
+            &resolver,
+        );
+
+        assert!(matches!(
+            result,
+            Err(MycologyCompositionError::Samples(
+                cultureops_mycology::MycologySampleRegisterError::CultureNotFound { .. }
+            ))
+        ));
+    }
+
+    #[test]
+    fn composition_rejects_duplicate_sample_identifiers() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let result = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![],
+            vec![
+                sample("SMP-DUP", "CUL-COMP"),
+                sample("SMP-DUP", "CUL-COMP"),
+            ],
+            &resolver,
+        );
+
+        assert_eq!(
+            result,
+            Err(MycologyCompositionError::Samples(
+                cultureops_mycology::MycologySampleRegisterError::DuplicateSampleId
+            ))
+        );
+    }
+
 }
