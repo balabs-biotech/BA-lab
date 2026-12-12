@@ -72,7 +72,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 9. Équipements et opérations de laboratoire.
 10. Retrait des façades et règles métier transitoires encore dans Core.
 
-État : **8/10**. Les jalons 1 à 8 sont validés dans `cultureops-laboratory`. Le crate possède les registres de mesures, protocoles, expériences, matériaux/lots, mouvements, réservations, allocations et production. Les invariants de stock couvrent notamment solde non négatif, chronologie, disponibilité, libération et rattachement à une opération. Pour la production, `ProductionInputRegister`, `ProductionOutputRegister`, `ProductionConsumptionRegister`, `ProductionLossRegister` et `ProductionYield` relient intrants, sorties, pertes, allocations et mouvements physiques. Le registre canonique refuse désormais qu'un mouvement consommé correspondant à une allocation active soit omis des consommations enregistrées (`MovementNotRegistered`). `ProductionBatchReport` clôture un lot uniquement lorsque l'opération est `Completed`, valide la généalogie des consommations et calcule le rendement à partir des entrées, sorties, pertes, stock et lots. Le test intégré `production_batch_report_closes_a_completed_operation_with_reconciled_genealogy` vérifie le rapprochement 3,0 kg d'entrée = 2,0 kg de sortie + 1,0 kg de perte ; `canonical_consumption_register_rejects_an_allocated_consumption_omitted_from_registry` couvre l'omission d'une consommation affectée. Validation GitHub Actions sur le commit `e428e87f2fa2620908079b12a0ef744a15754eb2` : **CultureOps Rust Core** run `48909941318` réussi et **CI générale** run `48909942109` réussie, 13/13 jobs. Les jalons encore ouverts sont équipements/opérations de laboratoire (9) et retrait des façades/règles métier transitoires de Core (10).
+État : **9/10**. Les jalons 1 à 9 sont validés dans `cultureops-laboratory`. Le crate possède les registres de mesures, protocoles, expériences, matériaux/lots, mouvements, réservations, allocations, production et équipements. Les invariants de stock couvrent notamment solde non négatif, chronologie, disponibilité, libération et rattachement à une opération. Pour la production, `ProductionInputRegister`, `ProductionOutputRegister`, `ProductionConsumptionRegister`, `ProductionLossRegister` et `ProductionYield` relient intrants, sorties, pertes, allocations et mouvements physiques. Le registre canonique refuse qu'un mouvement consommé correspondant à une allocation active soit omis des consommations enregistrées (`MovementNotRegistered`). `ProductionBatchReport` clôture un lot uniquement lorsque l'opération est `Completed`, valide la généalogie des consommations et calcule le rendement à partir des entrées, sorties, pertes, stock et lots. Le test intégré `production_batch_report_closes_a_completed_operation_with_reconciled_genealogy` vérifie le rapprochement 3,0 kg d'entrée = 2,0 kg de sortie + 1,0 kg de perte. Le domaine équipements comprend un catalogue d'équipements typés, un historique append-only d'utilisation et d'entretien, la validation des références et de la chronologie, des échéances configurables de calibration/maintenance, le calcul des échéances échues non satisfaites et un rapport opérationnel cohérent à une date donnée. Les rapports excluent les opérations futures par rapport à leur instantané. Les tests d'intégration couvrent notamment doublons, références inconnues, régression temporelle, mutations refusées sans altération, échéances, clôture par opération correspondante et instantanés historiques. Validation GitHub Actions sur le commit `73eb89977844df2a754708ba444d512d56b01282` : **CultureOps Rust Core** run `48917062966` réussi et **CI générale** run `48917062988` réussie. Le seul jalon Laboratory restant est le retrait des façades et règles métier transitoires encore dans Core (10).
 
 ### Green Tech — 7 jalons
 
@@ -197,7 +197,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 |---|---:|---:|---:|---:|
 | Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
 | Mycology | 12 | 12/15 | 80,0 % | 9,60 |
-| Laboratory | 14 | 8/10 | 80,0 % | 11,20 |
+| Laboratory | 14 | 9/10 | 90,0 % | 12,60 |
 | Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
 | Application | 10 | 7/8 | 87,5 % | 8,75 |
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
@@ -208,9 +208,9 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **50,12 %** |
+| **Global pondéré** | **100** | — | — | **51,52 %** |
 
-Le global affiché est donc **50,1 %** au dernier recalcul. La contribution Application est de 8,75 points et Laboratory passe de 9,80 à 11,20 points (+1,40 point global) ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **51,5 %** au dernier recalcul. Laboratory passe de 8/10 à 9/10, soit +1,40 point global ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 
@@ -377,3 +377,13 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - GitHub Actions **CultureOps Rust Core**, run `48901182570` : succès. CI générale de PR, run `48901182745` : **13/13 jobs réussis**, dont `explorer-2d-browser-smoke`.
 - PR #438 vérifiée ouverte, en brouillon et non fusionnée ; tête `81038e59cb06cbcd7276628afef4cdefab003284`.
 - Aucun endpoint, transport concret, changement Supabase ou contrat wire approuvé. Jalons officiels inchangés : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %** (affichage **48,7 %**).
+
+
+## Validation du jalon Laboratory 9 — équipements et opérations — 12 décembre 2026
+
+- Le domaine `equipment.rs` fournit les identifiants et types d'équipement, le catalogue validé, les événements append-only, l'historique chronologique, les échéances de calibration/maintenance et leur suivi.
+- `EquipmentRegister::operational_reports` produit un instantané par équipement avec dernière activité, dernier service et échéances encore ouvertes à la date demandée ; les événements postérieurs à l'instantané sont exclus.
+- Les tests d'intégration `equipment_operations.rs` couvrent le catalogue, l'historique, les appendions, les échéances, les rapports consolidés et les lectures historiques.
+- Commit de code validé : `73eb89977844df2a754708ba444d512d56b01282`. GitHub Actions **CultureOps Rust Core**, run `48917062966`, et **CI** générale, run `48917062988`, terminés avec succès.
+- Le jalon Laboratory 9 est donc validé : **9/10 = 90,0 %**. Le jalon 10 reste ouvert : retrait des façades et règles métier transitoires de Core.
+- Global recalculé à poids constants : **51,52 %** (affichage **51,5 %**). PR #438 reste ouverte, en brouillon et non fusionnée.
