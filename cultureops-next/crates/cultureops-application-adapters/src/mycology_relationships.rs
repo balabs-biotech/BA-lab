@@ -303,7 +303,10 @@ mod tests {
         let link = cultureops_application::CrossDomainLink::new(
             cultureops_application::CrossDomainRelation::ObservationOfBiologicalEvent,
             reference(ApplicationReferenceKind::MycologyObservation, "OBS-SAMPLE"),
-            reference(ApplicationReferenceKind::MycologyBiologicalEvent, "EV-MISSING"),
+            reference(
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                "EV-MISSING",
+            ),
             None,
         )
         .unwrap();
