@@ -394,3 +394,69 @@ fn service_schedule_is_not_cleared_by_an_operation_before_its_deadline() {
         1
     );
 }
+
+
+#[test]
+fn service_schedule_register_appends_a_valid_deadline() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let mut schedules = EquipmentServiceScheduleRegister::new(&equipment, Vec::new()).unwrap();
+    let schedule = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Calibration,
+        100,
+    )
+    .unwrap();
+
+    schedules.append(&equipment, schedule).unwrap();
+
+    assert_eq!(schedules.schedules().len(), 1);
+    assert_eq!(schedules.schedules()[0].id().as_str(), "SVC-1");
+}
+
+#[test]
+fn service_schedule_register_rejects_duplicate_append_without_mutation() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let existing = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Calibration,
+        100,
+    )
+    .unwrap();
+    let mut schedules =
+        EquipmentServiceScheduleRegister::new(&equipment, vec![existing]).unwrap();
+    let duplicate = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Maintenance,
+        120,
+    )
+    .unwrap();
+
+    assert_eq!(
+        schedules.append(&equipment, duplicate),
+        Err(EquipmentServiceScheduleRegisterError::DuplicateScheduleId)
+    );
+    assert_eq!(schedules.schedules().len(), 1);
+    assert_eq!(schedules.schedules()[0].kind(), EquipmentOperationKind::Calibration);
+}
+
+#[test]
+fn service_schedule_register_rejects_unknown_equipment_append_without_mutation() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let mut schedules = EquipmentServiceScheduleRegister::new(&equipment, Vec::new()).unwrap();
+    let schedule = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-MISSING").unwrap(),
+        EquipmentOperationKind::Maintenance,
+        100,
+    )
+    .unwrap();
+
+    assert!(matches!(
+        schedules.append(&equipment, schedule),
+        Err(EquipmentServiceScheduleRegisterError::EquipmentNotFound(_))
+    ));
+    assert!(schedules.schedules().is_empty());
+}
