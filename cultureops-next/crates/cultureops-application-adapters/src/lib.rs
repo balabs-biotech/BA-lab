@@ -11,7 +11,9 @@ mod material_catalog;
 mod mycology_relationships;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
-pub use composed_relationships::CompositeCrossDomainReferenceResolver;
+pub use composed_relationships::{
+    CompositeCrossDomainReferenceResolver, ResolvedCrossDomainLinkValidator,
+};
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
