@@ -215,3 +215,51 @@ fn equipment_operation_register_rejects_unknown_equipment_append_without_mutatio
     ));
     assert!(register.operations().is_empty());
 }
+
+
+#[test]
+fn service_schedule_reports_due_at_its_configured_timestamp() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let schedule = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-1").unwrap(),
+        EquipmentOperationKind::Calibration,
+        100,
+    )
+    .unwrap();
+    let register = EquipmentServiceScheduleRegister::new(&equipment, vec![schedule]).unwrap();
+
+    assert!(register.due_at(99).is_empty());
+    assert_eq!(register.due_at(100).len(), 1);
+    assert_eq!(register.due_at(120).len(), 1);
+}
+
+#[test]
+fn service_schedule_rejects_unknown_equipment() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let schedule = EquipmentServiceSchedule::new(
+        EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+        EquipmentId::parse("EQ-MISSING").unwrap(),
+        EquipmentOperationKind::Maintenance,
+        100,
+    )
+    .unwrap();
+
+    assert!(matches!(
+        EquipmentServiceScheduleRegister::new(&equipment, vec![schedule]),
+        Err(EquipmentServiceScheduleRegisterError::EquipmentNotFound(_))
+    ));
+}
+
+#[test]
+fn service_schedule_rejects_non_service_operation_kinds() {
+    assert_eq!(
+        EquipmentServiceSchedule::new(
+            EquipmentServiceScheduleId::parse("SVC-1").unwrap(),
+            EquipmentId::parse("EQ-1").unwrap(),
+            EquipmentOperationKind::Use,
+            100,
+        ),
+        Err(EquipmentServiceScheduleRegisterError::InvalidServiceKind)
+    );
+}
