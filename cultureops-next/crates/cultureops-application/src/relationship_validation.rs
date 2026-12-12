@@ -134,7 +134,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver +
             };
             let evidence_target = target_of_evidence(&target)
                 .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
-            if outcome_target == evidence_target {
+            if biological_target_identity_matches(outcome_target, evidence_target) {
                 Ok(())
             } else {
                 Err(CrossDomainLinkValidationError::RelationshipMismatch)
@@ -172,7 +172,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver +
             };
             let evidence_target = target_of_evidence(&target)
                 .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
-            if unit_target == evidence_target {
+            if biological_target_identity_matches(unit_target, evidence_target) {
                 Ok(())
             } else {
                 Err(CrossDomainLinkValidationError::RelationshipMismatch)
@@ -253,6 +253,19 @@ fn resolve_typed_reference<R: CrossDomainReferenceResolver + ?Sized>(
         Ok(resolved)
     } else {
         Err(CrossDomainLinkValidationError::RelationshipMismatch)
+    }
+}
+
+fn biological_target_identity_matches(
+    left: &ResolvedBiologicalTarget,
+    right: &ResolvedBiologicalTarget,
+) -> bool {
+    match (left, right) {
+        (ResolvedBiologicalTarget::Culture(left), ResolvedBiologicalTarget::Culture(right))
+        | (ResolvedBiologicalTarget::Sample(left), ResolvedBiologicalTarget::Sample(right)) => {
+            left.as_str() == right.as_str()
+        }
+        _ => false,
     }
 }
 
