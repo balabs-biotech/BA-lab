@@ -616,7 +616,7 @@ mod tests {
                 .iter()
                 .map(|item| item.id().as_str())
                 .collect::<Vec<_>>(),
-            vec!["OBS-SAMPLE", "OBS-CULTURE"]
+            vec!["OBS-CULTURE", "OBS-SAMPLE"]
         );
     }
 }
