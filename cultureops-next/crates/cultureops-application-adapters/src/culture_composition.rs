@@ -63,20 +63,34 @@ mod tests {
             &self,
             reference: &MaterialCatalogReference,
         ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
-            let material_id = cultureops_laboratory::MaterialId::parse(
-                reference.reference().as_str(),
-            )
-            .map_err(|_| ReferenceResolutionError::NotFound)?;
+            let material_id =
+                cultureops_laboratory::MaterialId::parse(reference.reference().as_str())
+                    .map_err(|_| ReferenceResolutionError::NotFound)?;
             let found = self.0.material(&material_id).is_ok();
-            Ok(MaterialCatalogResolution::new(reference.clone(), if found { ReferenceResolutionStatus::Found } else { ReferenceResolutionStatus::NotFound }))
+            Ok(MaterialCatalogResolution::new(
+                reference.clone(),
+                if found {
+                    ReferenceResolutionStatus::Found
+                } else {
+                    ReferenceResolutionStatus::NotFound
+                },
+            ))
         }
     }
 
     fn biological_catalog() -> BiologicalCatalog {
         BiologicalCatalog::new(
-            vec![Species { id: SpeciesId::parse("SP-1").unwrap(), scientific_name: "Agaricus bisporus".into() }],
-            vec![Strain { id: StrainId::parse("ST-1").unwrap(), species_id: SpeciesId::parse("SP-1").unwrap(), designation: "BA-1".into() }],
-        ).unwrap()
+            vec![Species {
+                id: SpeciesId::parse("SP-1").unwrap(),
+                scientific_name: "Agaricus bisporus".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-1").unwrap(),
+                species_id: SpeciesId::parse("SP-1").unwrap(),
+                designation: "BA-1".into(),
+            }],
+        )
+        .unwrap()
     }
 
     fn culture(id: &str, material: &str, parent: Option<&str>, generation: u32) -> CultureRecord {
@@ -90,9 +104,13 @@ mod tests {
     }
 
     fn material_register() -> MaterialRegister {
-        MaterialRegister::new(vec![
-            Material::new("MAT-AGAR", "Agar", MaterialCategory::CultureMedium).unwrap(),
-        ]).unwrap()
+        MaterialRegister::new(vec![Material::new(
+            "MAT-AGAR",
+            "Agar",
+            MaterialCategory::CultureMedium,
+        )
+        .unwrap()])
+        .unwrap()
     }
 
     #[test]
@@ -103,7 +121,8 @@ mod tests {
             biological_catalog(),
             vec![culture("CUL-1", "MAT-AGAR", None, 0)],
             &resolver,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(register.cultures().len(), 1);
         assert_eq!(register.cultures()[0].material_id.as_str(), "MAT-AGAR");
@@ -119,7 +138,9 @@ mod tests {
                 vec![culture("CUL-1", "MAT-MISSING", None, 0)],
                 &resolver,
             ),
-            Err(CultureCompositionError::MaterialResolution(ReferenceResolutionError::NotFound))
+            Err(CultureCompositionError::MaterialResolution(
+                ReferenceResolutionError::NotFound
+            ))
         );
     }
 
