@@ -134,7 +134,8 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cultureops_application::{CrossDomainReferenceResolver, MycologyCrossDomainReferenceResolver};
+    use cultureops_application::CrossDomainReferenceResolver;
+    use crate::MycologyCrossDomainReferenceResolver;
     use cultureops_mycology::{
         BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
         MycologyEventLog, MycologyObservationRegister, MycologySampleRegister, SampleRecord,
