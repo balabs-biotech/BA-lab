@@ -4,7 +4,6 @@
 //! bounded-context implementations. Domain crates remain independent from it,
 //! and Application remains independent from every domain crate.
 
-#[cfg(test)]
 mod composed_relationships;
 mod biological_reference;
 mod laboratory_relationships;
@@ -12,6 +11,7 @@ mod material_catalog;
 mod mycology_relationships;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
+pub use composed_relationships::CompositeCrossDomainReferenceResolver;
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
