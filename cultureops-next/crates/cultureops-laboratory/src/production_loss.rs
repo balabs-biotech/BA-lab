@@ -640,6 +640,21 @@ mod tests {
     }
 
     #[test]
+    fn canonical_consumption_register_rejects_an_allocated_consumption_omitted_from_registry() {
+        let f = fixture("kg", "kg");
+
+        assert_eq!(
+            ProductionConsumptionRegister::new(
+                Vec::new(),
+                &f.allocations,
+                &f.reservations,
+                &f.stock,
+            ),
+            Err(ProductionConsumptionError::MovementNotRegistered)
+        );
+    }
+
+    #[test]
     fn canonical_consumption_register_rejects_unclassified_production_movement() {
         let f = fixture("kg", "kg");
         let inputs = ProductionInputRegister::new(
