@@ -72,11 +72,7 @@ impl<'a> LaboratoryCrossDomainReferenceResolver<'a> {
             (
                 MeasurementSubjectKind::Sample,
                 ResolvedApplicationReference::BiologicalSample { reference, culture },
-            ) => {
-                let culture =
-                    Self::versioned(culture.as_str(), subject.reference().contract_version())?;
-                Ok((ResolvedBiologicalTarget::Sample(reference), culture))
-            }
+            ) => Ok((ResolvedBiologicalTarget::Sample(reference), culture)),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         }
     }
@@ -394,7 +390,7 @@ mod tests {
                 target: ResolvedBiologicalTarget::Sample(
                     VersionedReference::from_versioned("SMP-LAB", 3).unwrap(),
                 ),
-                culture: VersionedReference::from_versioned("CUL-LAB", 3).unwrap(),
+                culture: VersionedReference::new("CUL-LAB").unwrap(),
             })
         );
 
