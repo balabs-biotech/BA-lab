@@ -196,6 +196,7 @@ mod tests {
     use cultureops_application::{CrossDomainLinkValidator, CrossDomainReferenceResolver};
     use cultureops_laboratory::{
         ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
+        Material, MaterialCategory, MaterialLot, MaterialLotRegister, MaterialRegister,
         ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome,
         ProtocolStepStatus,
     };
@@ -335,12 +336,30 @@ mod tests {
         )
         .unwrap();
 
+        let materials = MaterialRegister::new(vec![
+            Material::new("MAT-OPAQUE", "Culture medium", MaterialCategory::CultureMedium)
+                .unwrap(),
+            Material::new("MAT-GRAIN", "Grain substrate", MaterialCategory::Substrate)
+                .unwrap(),
+        ])
+        .unwrap();
+        let material_lots = MaterialLotRegister::new(
+            vec![
+                MaterialLot::new("LOT-MATCH", "MAT-OPAQUE", "BATCH-AGAR", 1, None, 1.0, "kg")
+                    .unwrap(),
+                MaterialLot::new("LOT-MISMATCH", "MAT-GRAIN", "BATCH-GRAIN", 1, None, 1.0, "kg")
+                    .unwrap(),
+            ],
+            &materials,
+        )
+        .unwrap();
         let laboratory = LaboratoryCrossDomainReferenceResolver::new(
             &experiments,
             &measurements,
             &outcomes,
             &mycology,
-        );
+        )
+        .with_material_lots(&material_lots);
         let resolver = CompositeCrossDomainReferenceResolver::new(&mycology, &laboratory);
         let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
         let measurement_event_link = cultureops_application::CrossDomainLink::new(
@@ -361,6 +380,47 @@ mod tests {
         )
         .unwrap();
         assert_eq!(validator.validate(&measurement_event_link), Ok(()));
+
+        let culture_material_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::CultureMaterialLot,
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::MycologyCulture,
+                "CUL-LAB",
+                3,
+            )
+            .unwrap(),
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryMaterialLot,
+                "LOT-MATCH",
+                3,
+            )
+            .unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&culture_material_link), Ok(()));
+
+        let mismatched_culture_material_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::CultureMaterialLot,
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::MycologyCulture,
+                "CUL-LAB",
+                3,
+            )
+            .unwrap(),
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryMaterialLot,
+                "LOT-MISMATCH",
+                3,
+            )
+            .unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            validator.validate(&mismatched_culture_material_link),
+            Err(CrossDomainLinkValidationError::RelationshipMismatch)
+        );
 
         let experiment_ref = ApplicationReference::from_versioned(
             ApplicationReferenceKind::LaboratoryExperiment,
