@@ -1,3 +1,46 @@
+//! Composition of bounded-context reference resolvers at the adapter boundary.
+
+use cultureops_application::{
+    ApplicationReference, CrossDomainLinkValidationError, CrossDomainReferenceResolver,
+    ResolvedApplicationReference,
+};
+
+/// Dispatches cross-domain references to their owning bounded-context adapter.
+///
+/// Unavailable means that the adapter does not own the reference kind. Domain
+/// failures such as ReferenceNotFound are terminal and are never masked by the
+/// next adapter.
+pub struct CompositeCrossDomainReferenceResolver<'a> {
+    mycology: &'a dyn CrossDomainReferenceResolver,
+    laboratory: &'a dyn CrossDomainReferenceResolver,
+}
+
+impl<'a> CompositeCrossDomainReferenceResolver<'a> {
+    pub fn new(
+        mycology: &'a dyn CrossDomainReferenceResolver,
+        laboratory: &'a dyn CrossDomainReferenceResolver,
+    ) -> Self {
+        Self {
+            mycology,
+            laboratory,
+        }
+    }
+}
+
+impl CrossDomainReferenceResolver for CompositeCrossDomainReferenceResolver<'_> {
+    fn resolve(
+        &self,
+        reference: &ApplicationReference,
+    ) -> Result<ResolvedApplicationReference, CrossDomainLinkValidationError> {
+        match self.mycology.resolve(reference) {
+            Err(CrossDomainLinkValidationError::Unavailable) => {
+                self.laboratory.resolve(reference)
+            }
+            result => result,
+        }
+    }
+}
+
 use cultureops_application::{
     ApplicationReference, ApplicationReferenceKind, CrossDomainLinkValidationError,
     CrossDomainReferenceResolver, ResolvedApplicationReference,
