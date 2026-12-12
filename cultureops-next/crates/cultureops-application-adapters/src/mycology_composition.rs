@@ -3,8 +3,9 @@
 use cultureops_application::MaterialCatalogResolver;
 use cultureops_mycology::{
     BiologicalCatalog, CultureEvent, CultureRecord, EventId, MycologyCultureRegister,
-    MycologyEventLog, MycologyEventLogError, MycologySampleRegister, MycologySampleRegisterError,
-    SampleRecord,
+    MycologyEventLog, MycologyEventLogError, MycologySampleRegister, MycologySampleRegisterError, MycologyObservationRegister,
+    MycologyObservationRegisterError, ObservationId, ObservationKind, ObservationRecord,
+    ObservationTarget, SampleRecord,
 };
 
 use crate::{build_validated_mycology_culture_register, CultureCompositionError};
@@ -140,6 +141,19 @@ mod tests {
         )
     }
 
+
+    fn observation(id: &str, target: ObservationTarget) -> ObservationRecord {
+        ObservationRecord::new(
+            ObservationId::parse(id).unwrap(),
+            target,
+            ObservationKind::Morphology,
+            "white mycelium",
+            150,
+            Some("operator-1".into()),
+        )
+        .unwrap()
+    }
+
     fn event(id: &str, culture: &str) -> CultureEvent {
         CultureEvent::new(
             EventId::parse(id).unwrap(),
@@ -160,6 +174,7 @@ mod tests {
             vec![culture()],
             vec![event("EV-COMP", "CUL-COMP")],
             vec![sample("SMP-COMP", "CUL-COMP")],
+            vec![observation("OBS-CULTURE", ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap())), observation("OBS-SAMPLE", ObservationTarget::Sample(SampleId::parse("SMP-COMP").unwrap()))],
             &resolver,
         )
         .unwrap();
@@ -181,6 +196,7 @@ mod tests {
             vec![culture()],
             vec![event("EV-UNKNOWN", "CUL-MISSING")],
             vec![],
+            vec![],
             &resolver,
         );
 
@@ -200,6 +216,7 @@ mod tests {
             catalog(),
             vec![culture()],
             vec![event("EV-DUP", "CUL-COMP"), event("EV-DUP", "CUL-COMP")],
+            vec![],
             vec![],
             &resolver,
         );
@@ -221,6 +238,7 @@ mod tests {
             vec![culture()],
             vec![],
             vec![sample("SMP-UNKNOWN", "CUL-MISSING")],
+            vec![],
             &resolver,
         );
 
@@ -241,6 +259,7 @@ mod tests {
             vec![culture()],
             vec![],
             vec![sample("SMP-DUP", "CUL-COMP"), sample("SMP-DUP", "CUL-COMP")],
+            vec![],
             &resolver,
         );
 
@@ -251,4 +270,45 @@ mod tests {
             ))
         );
     }
+    #[test]
+    fn composition_rejects_an_observation_for_an_unknown_sample() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let result = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![],
+            vec![],
+            vec![observation("OBS-UNKNOWN", ObservationTarget::Sample(SampleId::parse("SMP-MISSING").unwrap()))],
+            &resolver,
+        );
+        assert!(matches!(
+            result,
+            Err(MycologyCompositionError::Observations(
+                MycologyObservationRegisterError::SampleNotFound { .. }
+            ))
+        ));
+    }
+
+    #[test]
+    fn composition_rejects_duplicate_observation_identifiers() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap());
+        let result = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![],
+            vec![],
+            vec![observation("OBS-DUP", target.clone()), observation("OBS-DUP", target)],
+            &resolver,
+        );
+        assert_eq!(
+            result,
+            Err(MycologyCompositionError::Observations(
+                MycologyObservationRegisterError::DuplicateObservationId
+            ))
+        );
+    }
+
 }
