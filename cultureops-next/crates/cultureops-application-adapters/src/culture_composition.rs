@@ -1,5 +1,43 @@
 //! Composition boundary for validating biological cultures against Laboratory materials.
 
+use cultureops_application::{require_resolved_materials, MaterialCatalogReference, MaterialCatalogResolver, ReferenceResolutionError};
+use cultureops_mycology::{BiologicalCatalog, CultureRecord, MaterialReference, MycologyCultureRegister, MycologyCultureRegisterError};
+
+/// Failure while composing Mycology's biological register with Laboratory's catalogue.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum CultureCompositionError {
+    InvalidMaterialReference,
+    MaterialResolution(ReferenceResolutionError),
+    BiologicalRegister(MycologyCultureRegisterError),
+}
+
+/// Validates all opaque material references before constructing the biological register.
+///
+/// Mycology remains independent: material lookup happens through the Application port,
+/// and no partially validated register is returned.
+pub fn build_validated_mycology_culture_register<R: MaterialCatalogResolver>(
+    catalog: BiologicalCatalog,
+    cultures: Vec<CultureRecord>,
+    resolver: &R,
+) -> Result<MycologyCultureRegister, CultureCompositionError> {
+    let references = cultures
+        .iter()
+        .map(|culture| {
+            MaterialCatalogReference::from_versioned(
+                culture.material_id.as_str(),
+                culture.material_id.contract_version(),
+            )
+            .map_err(|_| CultureCompositionError::InvalidMaterialReference)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    require_resolved_materials(resolver, &references)
+        .map_err(CultureCompositionError::MaterialResolution)?;
+
+    MycologyCultureRegister::new(catalog, cultures)
+        .map_err(CultureCompositionError::BiologicalRegister)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
