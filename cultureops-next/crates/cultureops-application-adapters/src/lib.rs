@@ -5,17 +5,17 @@
 //! and Application remains independent from every domain crate.
 
 mod biological_reference;
-mod culture_composition;
 mod composed_relationships;
+mod culture_composition;
 mod laboratory_relationships;
 mod material_catalog;
 mod mycology_relationships;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
-pub use culture_composition::{build_validated_mycology_culture_register, CultureCompositionError};
 pub use composed_relationships::{
     CompositeCrossDomainReferenceResolver, ResolvedCrossDomainLinkValidator,
 };
+pub use culture_composition::{build_validated_mycology_culture_register, CultureCompositionError};
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
