@@ -972,7 +972,7 @@ mod tests {
         assert_eq!(register.links()[0].source(), &first_observation);
         assert_eq!(register.for_source(&first_observation).len(), 1);
         assert_eq!(register.for_target(&second_event).len(), 1);
-        assert_eq!(register.for_target(&second_event)[0].source().reference().value(), "OBS-SECOND");
+        assert_eq!(register.for_target(&second_event)[0].source().reference().as_str(), "OBS-SECOND");
     }
 
     #[test]
