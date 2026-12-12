@@ -86,7 +86,8 @@ mod tests {
     use cultureops_laboratory::{Material, MaterialCategory, MaterialRegister};
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
-        MaterialReference, SampleId, SampleRecord, Species, SpeciesId, Strain, StrainId,
+        MaterialReference, ObservationId, ObservationKind, ObservationTarget, SampleId,
+        SampleRecord, Species, SpeciesId, Strain, StrainId,
     };
 
     struct CatalogResolver<'a>(&'a MaterialRegister);
