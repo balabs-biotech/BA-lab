@@ -754,9 +754,14 @@ mod tests {
 
         let timeline = composition.timeline_for_culture(&culture_id);
         assert_eq!(timeline.len(), 3);
-        assert!(matches!(timeline[0], MycologyTimelineEntry::Observation(item) if item.id().as_str() == "OBS-CULTURE"));
-        assert!(matches!(timeline[1], MycologyTimelineEntry::Event(item) if item.id().as_str() == "EV-SAME"));
-        assert!(matches!(timeline[2], MycologyTimelineEntry::Observation(item) if item.id().as_str() == "OBS-SAMPLE"));
+        assert!(
+            matches!(timeline[0], MycologyTimelineEntry::Observation(item) if item.id().as_str() == "OBS-CULTURE")
+        );
+        assert!(
+            matches!(timeline[1], MycologyTimelineEntry::Event(item) if item.id().as_str() == "EV-SAME")
+        );
+        assert!(
+            matches!(timeline[2], MycologyTimelineEntry::Observation(item) if item.id().as_str() == "OBS-SAMPLE")
+        );
     }
-
 }
