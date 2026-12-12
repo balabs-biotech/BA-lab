@@ -979,5 +979,4 @@ mod tests {
             Err(CrossDomainLinkValidationError::TargetNotFound)
         );
     }
-
 }
