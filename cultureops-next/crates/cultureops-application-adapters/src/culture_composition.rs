@@ -1,7 +1,12 @@
 //! Composition boundary for validating biological cultures against Laboratory materials.
 
-use cultureops_application::{require_resolved_materials, MaterialCatalogReference, MaterialCatalogResolver, ReferenceResolutionError};
-use cultureops_mycology::{BiologicalCatalog, CultureRecord, MaterialReference, MycologyCultureRegister, MycologyCultureRegisterError};
+use cultureops_application::{
+    require_resolved_materials, MaterialCatalogReference, MaterialCatalogResolver,
+    ReferenceResolutionError,
+};
+use cultureops_mycology::{
+    BiologicalCatalog, CultureRecord, MycologyCultureRegister, MycologyCultureRegisterError,
+};
 
 /// Failure while composing Mycology's biological register with Laboratory's catalogue.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -41,15 +46,28 @@ pub fn build_validated_mycology_culture_register<R: MaterialCatalogResolver>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cultureops_application::{MaterialCatalogReference, MaterialCatalogResolution, MaterialCatalogResolver, ReferenceResolutionError, ReferenceResolutionStatus};
+    use cultureops_application::{
+        MaterialCatalogReference, MaterialCatalogResolution, MaterialCatalogResolver,
+        ReferenceResolutionError, ReferenceResolutionStatus,
+    };
     use cultureops_laboratory::{Material, MaterialCategory, MaterialRegister};
-    use cultureops_mycology::{BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegisterError, Species, SpeciesId, Strain, StrainId};
+    use cultureops_mycology::{
+        BiologicalCatalog, CultureId, CultureRecord, MaterialReference,
+        MycologyCultureRegisterError, Species, SpeciesId, Strain, StrainId,
+    };
 
     struct CatalogResolver<'a>(&'a MaterialRegister);
 
     impl MaterialCatalogResolver for CatalogResolver<'_> {
-        fn resolve(&self, reference: &MaterialCatalogReference) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
-            let found = self.0.material(&cultureops_laboratory::MaterialId::parse(reference.reference().as_str()).map_err(|_| ReferenceResolutionError::NotFound)?).is_ok();
+        fn resolve(
+            &self,
+            reference: &MaterialCatalogReference,
+        ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
+            let material_id = cultureops_laboratory::MaterialId::parse(
+                reference.reference().as_str(),
+            )
+            .map_err(|_| ReferenceResolutionError::NotFound)?;
+            let found = self.0.material(&material_id).is_ok();
             Ok(MaterialCatalogResolution::new(reference.clone(), if found { ReferenceResolutionStatus::Found } else { ReferenceResolutionStatus::NotFound }))
         }
     }
@@ -118,7 +136,9 @@ mod tests {
                 ],
                 &resolver,
             ),
-            Err(CultureCompositionError::BiologicalRegister(MycologyCultureRegisterError::DuplicateCultureId))
+            Err(CultureCompositionError::BiologicalRegister(
+                MycologyCultureRegisterError::DuplicateCultureId
+            ))
         );
     }
 }
