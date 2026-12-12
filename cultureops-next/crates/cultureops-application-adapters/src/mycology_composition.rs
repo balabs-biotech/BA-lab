@@ -446,4 +446,79 @@ mod tests {
         );
     }
 
+    #[test]
+    fn composition_exposes_ordered_timelines_for_culture_sample_and_observation() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let target = ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap());
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![
+                event("EV-LATE", "CUL-COMP"),
+                CultureEvent::new(
+                    EventId::parse("EV-EARLY").unwrap(),
+                    CultureId::parse("CUL-COMP").unwrap(),
+                    CultureEventKind::Created,
+                    50,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+            ],
+            vec![
+                SampleRecord::new(
+                    SampleId::parse("SMP-LATE").unwrap(),
+                    CultureId::parse("CUL-COMP").unwrap(),
+                    None,
+                    140,
+                ),
+                SampleRecord::new(
+                    SampleId::parse("SMP-EARLY").unwrap(),
+                    CultureId::parse("CUL-COMP").unwrap(),
+                    None,
+                    110,
+                ),
+            ],
+            vec![
+                observation("OBS-LATE", target.clone()),
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-EARLY").unwrap(),
+                    target.clone(),
+                    ObservationKind::Morphology,
+                    "early growth",
+                    120,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+            ],
+            &resolver,
+        )
+        .unwrap();
+
+        assert_eq!(
+            composition
+                .events_for_culture(&CultureId::parse("CUL-COMP").unwrap())
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["EV-EARLY", "EV-LATE"]
+        );
+        assert_eq!(
+            composition
+                .samples_for_culture(&CultureId::parse("CUL-COMP").unwrap())
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["SMP-EARLY", "SMP-LATE"]
+        );
+        assert_eq!(
+            composition
+                .observations_for_target(&target)
+                .iter()
+                .map(|item| item.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["OBS-EARLY", "OBS-LATE"]
+        );
+    }
+
 }
