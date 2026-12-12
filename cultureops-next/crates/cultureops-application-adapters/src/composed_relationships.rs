@@ -61,8 +61,8 @@ impl CrossDomainLinkValidator for ResolvedCrossDomainLinkValidator<'_> {
 mod validator_tests {
     use super::*;
     use cultureops_application::{
-        ApplicationReferenceKind, CrossDomainLink, CrossDomainLinkValidator,
-        CrossDomainRelation, ResolvedApplicationReference,
+        ApplicationReferenceKind, CrossDomainLink, CrossDomainLinkValidator, CrossDomainRelation,
+        ResolvedApplicationReference,
     };
     use cultureops_kernel::VersionedReference;
 
@@ -95,25 +95,28 @@ mod validator_tests {
     fn event_sample_link() -> CrossDomainLink {
         CrossDomainLink::new(
             CrossDomainRelation::EventSampleOrigin,
-            ApplicationReference::new(
-                ApplicationReferenceKind::MycologyBiologicalEvent,
-                "EVT-1",
-            ).unwrap(),
+            ApplicationReference::new(ApplicationReferenceKind::MycologyBiologicalEvent, "EVT-1")
+                .unwrap(),
             ApplicationReference::new(ApplicationReferenceKind::MycologySample, "SMP-1").unwrap(),
             None,
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
     fn resolver_backed_validator_accepts_sample_owned_by_event_culture() {
-        let resolver = BiologicalResolver { sample_culture: "CUL-1" };
+        let resolver = BiologicalResolver {
+            sample_culture: "CUL-1",
+        };
         let validator = ResolvedCrossDomainLinkValidator::new(&resolver);
         assert_eq!(validator.validate(&event_sample_link()), Ok(()));
     }
 
     #[test]
     fn resolver_backed_validator_rejects_sample_owned_by_another_culture() {
-        let resolver = BiologicalResolver { sample_culture: "CUL-2" };
+        let resolver = BiologicalResolver {
+            sample_culture: "CUL-2",
+        };
         let validator = ResolvedCrossDomainLinkValidator::new(&resolver);
         assert_eq!(
             validator.validate(&event_sample_link()),
