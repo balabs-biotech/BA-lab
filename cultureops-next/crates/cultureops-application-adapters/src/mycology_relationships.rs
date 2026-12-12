@@ -280,6 +280,41 @@ mod tests {
     }
 
     #[test]
+    fn resolver_backed_validator_accepts_sample_observation_of_its_culture_event() {
+        let fixture = Fixture::new();
+        let resolver = fixture.resolver();
+        let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
+        let link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ObservationOfBiologicalEvent,
+            reference(ApplicationReferenceKind::MycologyObservation, "OBS-SAMPLE"),
+            reference(ApplicationReferenceKind::MycologyBiologicalEvent, "EV-LINK"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(validator.validate(&link), Ok(()));
+    }
+
+    #[test]
+    fn sample_observation_of_a_missing_event_is_rejected_as_target_not_found() {
+        let fixture = Fixture::new();
+        let resolver = fixture.resolver();
+        let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
+        let link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ObservationOfBiologicalEvent,
+            reference(ApplicationReferenceKind::MycologyObservation, "OBS-SAMPLE"),
+            reference(ApplicationReferenceKind::MycologyBiologicalEvent, "EV-MISSING"),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(
+            validator.validate(&link),
+            Err(CrossDomainLinkValidationError::TargetNotFound)
+        );
+    }
+
+    #[test]
     fn sample_observation_keeps_sample_identity_and_normalizes_its_culture() {
         let fixture = Fixture::new();
         let resolved = fixture
