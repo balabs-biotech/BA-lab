@@ -134,16 +134,16 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cultureops_application::CrossDomainReferenceResolver;
     use crate::MycologyCrossDomainReferenceResolver;
+    use cultureops_application::CrossDomainReferenceResolver;
+    use cultureops_laboratory::{
+        ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
+        ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep,
+    };
     use cultureops_mycology::{
         BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
         MycologyEventLog, MycologyObservationRegister, MycologySampleRegister, SampleRecord,
         Species, SpeciesId, Strain, StrainId,
-    };
-    use cultureops_laboratory::{
-        ExperimentalUnit, ExperimentalUnitId, ExperimentRecord, ProtocolDefinition, ProtocolId,
-        ProtocolRegister, ProtocolStep, MeasurementRecord,
     };
 
     #[test]
@@ -151,47 +151,113 @@ mod tests {
         let species_id = SpeciesId::parse("SP-LAB").unwrap();
         let strain_id = StrainId::parse("ST-LAB").unwrap();
         let catalog = BiologicalCatalog::new(
-            vec![Species { id: species_id.clone(), scientific_name: "Pleurotus ostreatus".into() }],
-            vec![Strain { id: strain_id.clone(), species_id, designation: "BA-LAB".into() }],
-        ).unwrap();
-        let cultures = MycologyCultureRegister::new(catalog, vec![CultureRecord {
-            id: CultureId::parse("CUL-LAB").unwrap(),
-            strain_id,
-            material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
-            parent_id: None,
-            generation: 0,
-        }]).unwrap();
-        let samples = MycologySampleRegister::new(vec![SampleRecord::new(
-            cultureops_mycology::SampleId::parse("SMP-LAB").unwrap(),
-            CultureId::parse("CUL-LAB").unwrap(), None, 1,
-        )], &cultures).unwrap();
+            vec![Species {
+                id: species_id.clone(),
+                scientific_name: "Pleurotus ostreatus".into(),
+            }],
+            vec![Strain {
+                id: strain_id.clone(),
+                species_id,
+                designation: "BA-LAB".into(),
+            }],
+        )
+        .unwrap();
+        let cultures = MycologyCultureRegister::new(
+            catalog,
+            vec![CultureRecord {
+                id: CultureId::parse("CUL-LAB").unwrap(),
+                strain_id,
+                material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
+                parent_id: None,
+                generation: 0,
+            }],
+        )
+        .unwrap();
+        let samples = MycologySampleRegister::new(
+            vec![SampleRecord::new(
+                cultureops_mycology::SampleId::parse("SMP-LAB").unwrap(),
+                CultureId::parse("CUL-LAB").unwrap(),
+                None,
+                1,
+            )],
+            &cultures,
+        )
+        .unwrap();
         let events = MycologyEventLog::new(vec![], &cultures).unwrap();
-        let observations = MycologyObservationRegister::new(vec![], &cultures, &samples).unwrap();
-        let mycology = MycologyCrossDomainReferenceResolver::new(&cultures, &samples, &events, &observations);
+        let observations =
+            MycologyObservationRegister::new(vec![], &cultures, &samples).unwrap();
+        let mycology =
+            MycologyCrossDomainReferenceResolver::new(&cultures, &samples, &events, &observations);
 
-        let subject = MeasurementSubject::from_versioned(MeasurementSubjectKind::Sample, "SMP-LAB", 3).unwrap();
-        let measurements = MeasurementRegister::new(vec![MeasurementRecord::new(
-            "MEAS-LAB", subject, "temperature", 24.0, "Cel", 10, None, None,
-        ).unwrap()]).unwrap();
-        let protocols = ProtocolRegister::new(vec![ProtocolDefinition::new(
-            ProtocolId::parse("PROT-LAB").unwrap(), 1, "Observation",
-            vec![ProtocolStep::new(1, "Inspect", "Inspect sample")],
-        ).unwrap()]).unwrap();
-        let experiments = ExperimentRegister::new(vec![ExperimentRecord::new(
-            ExperimentId::parse("EXP-LAB").unwrap(), "Experiment",
-            ProtocolId::parse("PROT-LAB").unwrap(), 1, 1, None,
-            vec![ExperimentalUnit::new(ExperimentalUnitId::parse("UNIT-LAB").unwrap(),
-                MeasurementSubject::sample("SMP-LAB").unwrap(), 1)],
-        ).unwrap()], &protocols).unwrap();
+        let subject =
+            MeasurementSubject::from_versioned(MeasurementSubjectKind::Sample, "SMP-LAB", 3)
+                .unwrap();
+        let measurements = MeasurementRegister::new(vec![
+            MeasurementRecord::new(
+                "MEAS-LAB",
+                subject,
+                "temperature",
+                24.0,
+                "Cel",
+                10,
+                None,
+                None,
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let protocols = ProtocolRegister::new(vec![
+            ProtocolDefinition::new(
+                ProtocolId::parse("PROT-LAB").unwrap(),
+                1,
+                "Observation",
+                vec![ProtocolStep::new(1, "Inspect", "Inspect sample")],
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let experiments = ExperimentRegister::new(
+            vec![
+                ExperimentRecord::new(
+                    ExperimentId::parse("EXP-LAB").unwrap(),
+                    "Experiment",
+                    ProtocolId::parse("PROT-LAB").unwrap(),
+                    1,
+                    1,
+                    None,
+                    vec![ExperimentalUnit::new(
+                        ExperimentalUnitId::parse("UNIT-LAB").unwrap(),
+                        MeasurementSubject::sample("SMP-LAB").unwrap(),
+                        1,
+                    )],
+                )
+                .unwrap(),
+            ],
+            &protocols,
+        )
+        .unwrap();
         let outcomes = ProtocolExecutionRegister::new(vec![], &experiments, &protocols).unwrap();
 
-        let resolver = LaboratoryCrossDomainReferenceResolver::new(&experiments, &measurements, &outcomes, &mycology);
+        let resolver = LaboratoryCrossDomainReferenceResolver::new(
+            &experiments,
+            &measurements,
+            &outcomes,
+            &mycology,
+        );
         let reference = ApplicationReference::from_versioned(
-            ApplicationReferenceKind::LaboratoryMeasurement, "MEAS-LAB", 3,
-        ).unwrap();
-        assert_eq!(resolver.resolve(&reference), Ok(ResolvedApplicationReference::LaboratoryMeasurement {
-            target: ResolvedBiologicalTarget::Sample(VersionedReference::from_versioned("SMP-LAB", 3).unwrap()),
-            culture: VersionedReference::from_versioned("CUL-LAB", 3).unwrap(),
-        }));
+            ApplicationReferenceKind::LaboratoryMeasurement,
+            "MEAS-LAB",
+            3,
+        )
+        .unwrap();
+        assert_eq!(
+            resolver.resolve(&reference),
+            Ok(ResolvedApplicationReference::LaboratoryMeasurement {
+                target: ResolvedBiologicalTarget::Sample(
+                    VersionedReference::from_versioned("SMP-LAB", 3).unwrap(),
+                ),
+                culture: VersionedReference::from_versioned("CUL-LAB", 3).unwrap(),
+            })
+        );
     }
 }
