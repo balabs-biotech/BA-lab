@@ -830,4 +830,38 @@ mod tests {
             Ok(())
         );
     }
+
+    #[test]
+    fn composition_rejects_observation_event_links_across_different_cultures() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let other_culture = CultureRecord {
+            id: CultureId::parse("CUL-OTHER").unwrap(),
+            strain_id: StrainId::parse("ST-COMP").unwrap(),
+            material_id: MaterialReference::new("MAT-COMP").unwrap(),
+            parent_id: Some(CultureId::parse("CUL-COMP").unwrap()),
+            generation: 1,
+        };
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture(), other_culture],
+            vec![event("EV-COMP", "CUL-COMP")],
+            vec![sample("SMP-OTHER", "CUL-OTHER")],
+            vec![observation(
+                "OBS-OTHER",
+                ObservationTarget::Sample(SampleId::parse("SMP-OTHER").unwrap()),
+            )],
+            &resolver,
+        )
+        .unwrap();
+
+        assert_eq!(
+            composition.validate_observation_event_link(
+                &ObservationId::parse("OBS-OTHER").unwrap(),
+                &EventId::parse("EV-COMP").unwrap(),
+            ),
+            Err(CrossDomainLinkValidationError::RelationshipMismatch)
+        );
+    }
+
 }
