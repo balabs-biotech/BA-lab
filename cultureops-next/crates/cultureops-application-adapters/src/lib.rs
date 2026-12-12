@@ -20,6 +20,6 @@ pub use culture_composition::{build_validated_mycology_culture_register, Culture
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use mycology_composition::{
-    build_mycology_composition, MycologyComposition, MycologyCompositionError,
+    build_mycology_composition, MycologyComposition, MycologyCompositionError, MycologyTimelineEntry,
 };
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
