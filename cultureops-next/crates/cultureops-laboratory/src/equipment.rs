@@ -237,9 +237,7 @@ impl EquipmentOperationRegister {
                 return Err(EquipmentOperationRegisterError::DuplicateOperationId);
             }
             let item = equipment.get(&operation.equipment_id).ok_or_else(|| {
-                EquipmentOperationRegisterError::EquipmentNotFound(
-                    operation.equipment_id.clone(),
-                )
+                EquipmentOperationRegisterError::EquipmentNotFound(operation.equipment_id.clone())
             })?;
             if operation.occurred_at < item.commissioned_at {
                 return Err(EquipmentOperationRegisterError::OperationBeforeCommissioning);
