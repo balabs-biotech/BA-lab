@@ -581,3 +581,31 @@ fn latest_equipment_operation_is_none_when_history_is_empty() {
         .latest_for_equipment(&EquipmentId::parse("EQ-1").unwrap())
         .is_none());
 }
+
+#[test]
+fn equipment_register_appends_a_new_equipment_item() {
+    let mut register = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+
+    register.append(equipment("EQ-2", 20)).unwrap();
+
+    assert_eq!(register.equipment().len(), 2);
+    assert_eq!(
+        register
+            .get(&EquipmentId::parse("EQ-2").unwrap())
+            .unwrap()
+            .name(),
+        "Incubateur principal"
+    );
+}
+
+#[test]
+fn equipment_register_rejects_duplicate_append_without_mutation() {
+    let mut register = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+
+    assert_eq!(
+        register.append(equipment("EQ-1", 20)),
+        Err(EquipmentRegisterError::DuplicateEquipmentId)
+    );
+    assert_eq!(register.equipment().len(), 1);
+    assert_eq!(register.equipment()[0].commissioned_at(), 10);
+}
