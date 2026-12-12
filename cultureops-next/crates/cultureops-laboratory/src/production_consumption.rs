@@ -152,9 +152,9 @@ impl ProductionConsumptionRegister {
                     candidate.allocation_id() == event.allocation_id()
                         && candidate.occurred_at() <= movement.occurred_at()
                 });
-                if !latest_allocation_event.is_some_and(|latest| {
-                    latest.kind() == StockAllocationEventKind::Allocated
-                }) {
+                if !latest_allocation_event
+                    .is_some_and(|latest| latest.kind() == StockAllocationEventKind::Allocated)
+                {
                     return false;
                 }
 
