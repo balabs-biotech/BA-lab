@@ -166,7 +166,7 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::MycologyCrossDomainReferenceResolver;
+    use crate::{CompositeCrossDomainReferenceResolver, MycologyCrossDomainReferenceResolver};
     use cultureops_application::CrossDomainReferenceResolver;
     use cultureops_laboratory::{
         ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
@@ -279,12 +279,13 @@ mod tests {
         )
         .unwrap();
 
-        let resolver = LaboratoryCrossDomainReferenceResolver::new(
+        let laboratory = LaboratoryCrossDomainReferenceResolver::new(
             &experiments,
             &measurements,
             &outcomes,
             &mycology,
         );
+        let resolver = CompositeCrossDomainReferenceResolver::new(&mycology, &laboratory);
         let reference = ApplicationReference::from_versioned(
             ApplicationReferenceKind::LaboratoryMeasurement,
             "MEAS-LAB",
