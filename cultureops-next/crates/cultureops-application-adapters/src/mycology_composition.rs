@@ -55,6 +55,29 @@ impl MycologyComposition {
         self.observations.for_target(target)
     }
 
+    /// Returns observations attached to a culture or any sample originating from it.
+    pub fn observations_for_culture(&self, culture_id: &CultureId) -> Vec<&ObservationRecord> {
+        let sample_ids = self
+            .samples
+            .samples_for_culture(culture_id)
+            .into_iter()
+            .map(|sample| sample.id())
+            .collect::<Vec<_>>();
+        let mut observations = self
+            .observations
+            .observations()
+            .iter()
+            .filter(|observation| match observation.target() {
+                ObservationTarget::Culture(target_culture) => target_culture == culture_id,
+                ObservationTarget::Sample(target_sample) => {
+                    sample_ids.iter().any(|sample_id| *sample_id == target_sample)
+                }
+            })
+            .collect::<Vec<_>>();
+        observations.sort_by_key(|observation| observation.observed_at());
+        observations
+    }
+
     pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, MycologySampleRegisterError> {
         self.samples.sample(id)
     }
