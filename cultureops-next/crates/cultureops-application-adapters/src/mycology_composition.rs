@@ -1,4 +1,4 @@
-//! Root composition for Mycology's culture and event aggregates.
+//! Root composition for Mycology's cultures, events, and sample provenance.
 
 use cultureops_application::MaterialCatalogResolver;
 use cultureops_mycology::{
@@ -43,7 +43,7 @@ pub enum MycologyCompositionError {
     Samples(MycologySampleRegisterError),
 }
 
-/// Resolves Laboratory material references, builds Mycology cultures, then validates events.
+/// Resolves Laboratory material references, then validates cultures, events, and samples.
 pub fn build_mycology_composition<R: MaterialCatalogResolver>(
     catalog: BiologicalCatalog,
     cultures: Vec<CultureRecord>,
@@ -211,6 +211,7 @@ mod tests {
             ))
         );
     }
+
     #[test]
     fn composition_rejects_a_sample_for_an_unknown_culture() {
         let materials = materials();
@@ -253,5 +254,4 @@ mod tests {
             ))
         );
     }
-
 }
