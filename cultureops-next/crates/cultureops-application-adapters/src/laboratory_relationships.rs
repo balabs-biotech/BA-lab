@@ -164,14 +164,13 @@ mod tests {
     use super::*;
     use crate::{CompositeCrossDomainReferenceResolver, MycologyCrossDomainReferenceResolver};
     use cultureops_application::{CrossDomainLinkValidator, CrossDomainReferenceResolver};
-    use cultureops_mycology::{ObservationKind, ObservationRecord, ObservationTarget};
     use cultureops_laboratory::{
         ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
         ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome,
         ProtocolStepStatus,
     };
     use cultureops_mycology::{
-        BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
+        ObservationKind, ObservationRecord, ObservationTarget, BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
         MaterialReference, MycologyCultureRegister, MycologyEventLog, MycologyObservationRegister,
         MycologySampleRegister, SampleRecord, Species, SpeciesId, Strain, StrainId,
     };
@@ -228,9 +227,7 @@ mod tests {
         let observations = MycologyObservationRegister::new(
             vec![ObservationRecord::new(
                 cultureops_mycology::ObservationId::parse("OBS-LAB").unwrap(),
-                ObservationTarget::Sample(
-                    cultureops_mycology::SampleId::parse("SMP-LAB").unwrap(),
-                ),
+                ObservationTarget::Sample(cultureops_mycology::SampleId::parse("SMP-LAB").unwrap()),
                 ObservationKind::Morphology,
                 "dense white mycelium",
                 12,
@@ -423,12 +420,14 @@ mod tests {
             )
             .unwrap(),
             observation_ref.clone(),
-            Some(ApplicationReference::from_versioned(
-                ApplicationReferenceKind::LaboratoryExperiment,
-                "EXP-LAB",
-                3,
-            )
-            .unwrap()),
+            Some(
+                ApplicationReference::from_versioned(
+                    ApplicationReferenceKind::LaboratoryExperiment,
+                    "EXP-LAB",
+                    3,
+                )
+                .unwrap(),
+            ),
         )
         .unwrap();
         assert_eq!(validator.validate(&unit_observation_evidence_link), Ok(()));
@@ -445,7 +444,10 @@ mod tests {
             None,
         )
         .unwrap();
-        assert_eq!(validator.validate(&outcome_observation_evidence_link), Ok(()));
+        assert_eq!(
+            validator.validate(&outcome_observation_evidence_link),
+            Ok(())
+        );
 
         let reference = ApplicationReference::from_versioned(
             ApplicationReferenceKind::LaboratoryMeasurement,
