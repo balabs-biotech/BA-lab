@@ -545,8 +545,22 @@ impl EquipmentRegister {
             .iter()
             .map(|item| EquipmentOperationalReport {
                 equipment: item,
-                latest_operation: operations.latest_for_equipment(&item.id),
-                latest_service: operations.latest_service_for_equipment(&item.id),
+                latest_operation: operations
+                    .operations()
+                    .iter()
+                    .rev()
+                    .find(|operation| {
+                        operation.equipment_id == item.id && operation.occurred_at <= timestamp
+                    }),
+                latest_service: operations.operations().iter().rev().find(|operation| {
+                    operation.equipment_id == item.id
+                        && operation.occurred_at <= timestamp
+                        && matches!(
+                            operation.kind,
+                            EquipmentOperationKind::Calibration
+                                | EquipmentOperationKind::Maintenance
+                        )
+                }),
                 outstanding_schedules: schedules
                     .outstanding_at(timestamp, operations.operations())
                     .into_iter()
