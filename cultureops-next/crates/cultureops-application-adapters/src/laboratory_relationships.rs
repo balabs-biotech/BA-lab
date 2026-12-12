@@ -254,8 +254,12 @@ mod tests {
                 None,
                 vec![ExperimentalUnit::new(
                     ExperimentalUnitId::parse("UNIT-LAB").unwrap(),
-                    MeasurementSubject::from_versioned(MeasurementSubjectKind::Sample, "SMP-LAB", 3)
-                        .unwrap(),
+                    MeasurementSubject::from_versioned(
+                        MeasurementSubjectKind::Sample,
+                        "SMP-LAB",
+                        3,
+                    )
+                    .unwrap(),
                     1,
                 )],
             )
