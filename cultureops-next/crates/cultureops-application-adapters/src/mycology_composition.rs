@@ -587,11 +587,24 @@ mod tests {
                 100,
             )],
             vec![
-                observation(
-                    "OBS-CULTURE",
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-CULTURE").unwrap(),
                     ObservationTarget::Culture(culture_id.clone()),
-                ),
-                observation("OBS-SAMPLE", ObservationTarget::Sample(sample_id)),
+                    ObservationKind::Morphology,
+                    "culture observation",
+                    140,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
+                ObservationRecord::new(
+                    ObservationId::parse("OBS-SAMPLE").unwrap(),
+                    ObservationTarget::Sample(sample_id),
+                    ObservationKind::Morphology,
+                    "sample observation",
+                    150,
+                    Some("operator-1".into()),
+                )
+                .unwrap(),
             ],
             &resolver,
         )
