@@ -996,10 +996,7 @@ mod tests {
         let composition = build_mycology_composition(
             catalog(),
             vec![culture(), other_culture],
-            vec![
-                event("EV-COMP", "CUL-COMP"),
-                event("EV-OTHER", "CUL-OTHER"),
-            ],
+            vec![event("EV-COMP", "CUL-COMP"), event("EV-OTHER", "CUL-OTHER")],
             vec![],
             vec![
                 observation(
