@@ -5,11 +5,11 @@
 //! and Application remains independent from every domain crate.
 
 mod biological_reference;
-mod material_catalog;
 mod laboratory_relationships;
+mod material_catalog;
 mod mycology_relationships;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
-pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
+pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
