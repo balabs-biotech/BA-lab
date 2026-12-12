@@ -97,11 +97,9 @@ fn composed_resolver_does_not_hide_a_mycology_reference_not_found_error() {
     let laboratory =
         StubResolver::returning(Ok(ResolvedApplicationReference::LaboratoryExperiment));
     let resolver = super::CompositeCrossDomainReferenceResolver::new(&mycology, &laboratory);
-    let reference = ApplicationReference::new(
-        ApplicationReferenceKind::MycologyCulture,
-        "CUL-MISSING",
-    )
-    .unwrap();
+    let reference =
+        ApplicationReference::new(ApplicationReferenceKind::MycologyCulture, "CUL-MISSING")
+            .unwrap();
 
     assert_eq!(
         resolver.resolve(&reference),
