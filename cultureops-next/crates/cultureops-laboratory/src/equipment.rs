@@ -258,16 +258,13 @@ impl EquipmentOperationRegister {
         &self.operations
     }
 
-    pub fn for_equipment(
-        &self,
-        equipment_id: &EquipmentId,
-    ) -> Result<Vec<&EquipmentOperation>, EquipmentOperationRegisterError> {
+    pub fn for_equipment(&self, equipment_id: &EquipmentId) -> Vec<&EquipmentOperation> {
         let mut history = self
             .operations
             .iter()
             .filter(|operation| &operation.equipment_id == equipment_id)
             .collect::<Vec<_>>();
         history.sort_by_key(|operation| operation.occurred_at);
-        Ok(history)
+        history
     }
 }
