@@ -99,6 +99,10 @@ impl CultureRegister {
         })
     }
 
+    pub(super) fn biological_register(&self) -> &MycologyCultureRegister {
+        &self.biological
+    }
+
     pub fn catalog(&self) -> &BiologicalCatalog {
         &self.catalog
     }
