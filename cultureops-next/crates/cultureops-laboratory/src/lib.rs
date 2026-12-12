@@ -390,6 +390,13 @@ impl MeasurementRegister {
     }
 }
 
+mod equipment;
+pub use equipment::{
+    Equipment, EquipmentId, EquipmentKind, EquipmentOperation, EquipmentOperationId,
+    EquipmentOperationKind, EquipmentOperationRegister, EquipmentOperationRegisterError,
+    EquipmentRegister, EquipmentRegisterError,
+};
+
 mod execution;
 pub use execution::{
     ProtocolExecutionError, ProtocolExecutionRegister, ProtocolStepExecutionId,
