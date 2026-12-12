@@ -101,6 +101,32 @@ fn equipment_history_is_chronological_and_keeps_equal_timestamp_order() {
 }
 
 #[test]
+fn equipment_history_for_unregistered_id_is_empty() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let register = EquipmentOperationRegister::new(&equipment, Vec::new()).unwrap();
+
+    let history = register.for_equipment(&EquipmentId::parse("EQ-UNKNOWN").unwrap());
+    assert!(history.is_empty());
+}
+
+#[test]
+fn operation_register_rejects_timestamp_regression_for_one_equipment() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let result = EquipmentOperationRegister::new(
+        &equipment,
+        vec![
+            operation("EV-1", "EQ-1", EquipmentOperationKind::Use, 30),
+            operation("EV-2", "EQ-1", EquipmentOperationKind::Cleaning, 29),
+        ],
+    );
+
+    assert_eq!(
+        result,
+        Err(EquipmentOperationRegisterError::TimestampRegression)
+    );
+}
+
+#[test]
 fn operation_register_rejects_duplicate_operation_ids() {
     let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
     assert_eq!(
