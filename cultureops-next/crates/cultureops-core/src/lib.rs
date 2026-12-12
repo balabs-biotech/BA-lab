@@ -6982,6 +6982,47 @@ mod material_lot_tests {
     }
 
     #[test]
+    fn culture_material_lot_link_register_legacy_and_canonical_constructors_are_equivalent() {
+        let cultures = setup();
+        let link = CultureMaterialLotLink::new(
+            CultureId::parse("CUL-LOT-A").unwrap(),
+            MaterialLotId::parse("LOT-A").unwrap(),
+        );
+        let legacy = CultureMaterialLotLinkRegister::new(
+            vec![link.clone()],
+            &cultures,
+            &MaterialLotRegister::new(
+                vec![lot("LOT-A", "MAT-LOT-A", "A", 1, None, 1.0, "kg")],
+                &cultures,
+            )
+            .unwrap(),
+        )
+        .unwrap();
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-LOT-A",
+                "Substrate",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let canonical_lots = MaterialLotRegister::from_catalog(
+            vec![lot("LOT-A", "MAT-LOT-A", "A", 1, None, 1.0, "kg")],
+            &materials,
+        )
+        .unwrap();
+        let canonical = CultureMaterialLotLinkRegister::from_mycology(
+            vec![link],
+            &cultures.biological,
+            &canonical_lots,
+        )
+        .unwrap();
+
+        assert_eq!(legacy, canonical);
+    }
+
+    #[test]
     fn culture_material_lot_links_require_the_same_material_definition() {
         let cultures = setup();
         let lots = MaterialLotRegister::new(
