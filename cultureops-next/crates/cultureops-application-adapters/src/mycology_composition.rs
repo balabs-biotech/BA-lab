@@ -3,7 +3,8 @@
 use cultureops_application::MaterialCatalogResolver;
 use cultureops_mycology::{
     BiologicalCatalog, CultureEvent, CultureRecord, EventId, MycologyCultureRegister,
-    MycologyEventLog, MycologyEventLogError,
+    MycologyEventLog, MycologyEventLogError, MycologySampleRegister,
+    MycologySampleRegisterError, SampleRecord,
 };
 
 use crate::{build_validated_mycology_culture_register, CultureCompositionError};
@@ -13,6 +14,7 @@ use crate::{build_validated_mycology_culture_register, CultureCompositionError};
 pub struct MycologyComposition {
     cultures: MycologyCultureRegister,
     events: MycologyEventLog,
+    samples: MycologySampleRegister,
 }
 
 impl MycologyComposition {
@@ -27,6 +29,10 @@ impl MycologyComposition {
     pub fn event(&self, id: &EventId) -> Result<&CultureEvent, MycologyEventLogError> {
         self.events.event(id)
     }
+
+    pub fn samples(&self) -> &MycologySampleRegister {
+        &self.samples
+    }
 }
 
 /// Errors raised while constructing the validated Mycology composition root.
@@ -34,6 +40,7 @@ impl MycologyComposition {
 pub enum MycologyCompositionError {
     Cultures(CultureCompositionError),
     EventLog(MycologyEventLogError),
+    Samples(MycologySampleRegisterError),
 }
 
 /// Resolves Laboratory material references, builds Mycology cultures, then validates events.
@@ -41,14 +48,21 @@ pub fn build_mycology_composition<R: MaterialCatalogResolver>(
     catalog: BiologicalCatalog,
     cultures: Vec<CultureRecord>,
     events: Vec<CultureEvent>,
+    samples: Vec<SampleRecord>,
     resolver: &R,
 ) -> Result<MycologyComposition, MycologyCompositionError> {
     let cultures = build_validated_mycology_culture_register(catalog, cultures, resolver)
         .map_err(MycologyCompositionError::Cultures)?;
     let events =
         MycologyEventLog::new(events, &cultures).map_err(MycologyCompositionError::EventLog)?;
+    let samples = MycologySampleRegister::new(samples, &cultures)
+        .map_err(MycologyCompositionError::Samples)?;
 
-    Ok(MycologyComposition { cultures, events })
+    Ok(MycologyComposition {
+        cultures,
+        events,
+        samples,
+    })
 }
 
 #[cfg(test)]
