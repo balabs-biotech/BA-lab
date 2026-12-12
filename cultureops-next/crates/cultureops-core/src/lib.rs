@@ -6650,36 +6650,17 @@ mod material_lot_tests {
 mod stock_movement_tests {
     use super::*;
 
-    fn setup() -> (MaterialLotRegister, CultureRegister) {
-        let catalog = BiologicalCatalog::new(
-            vec![Species {
-                id: SpeciesId::parse("SP-STK").unwrap(),
-                scientific_name: "Pleurotus ostreatus".into(),
-            }],
-            vec![Strain {
-                id: StrainId::parse("ST-STK").unwrap(),
-                species_id: SpeciesId::parse("SP-STK").unwrap(),
-                designation: "PO-STK".into(),
-            }],
-        )
+    fn setup() -> MaterialLotRegister {
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-STK",
+                "Agar",
+                cultureops_laboratory::MaterialCategory::CultureMedium,
+            )
+            .unwrap(),
+        ])
         .unwrap();
-        let cultures = CultureRegister::new(
-            catalog,
-            vec![Material {
-                id: MaterialId::parse("MAT-STK").unwrap(),
-                name: "Agar".into(),
-                category: MaterialCategory::CultureMedium,
-            }],
-            vec![CultureRecord {
-                id: CultureId::parse("CUL-STK").unwrap(),
-                strain_id: StrainId::parse("ST-STK").unwrap(),
-                material_id: MaterialReference::new("MAT-STK").unwrap(),
-                parent_id: None,
-                generation: 0,
-            }],
-        )
-        .unwrap();
-        let lots = MaterialLotRegister::new(
+        MaterialLotRegister::from_catalog(
             vec![MaterialLot::new(
                 MaterialLotId::parse("LOT-STK").unwrap(),
                 MaterialId::parse("MAT-STK").unwrap(),
@@ -6690,10 +6671,9 @@ mod stock_movement_tests {
                 "kg",
             )
             .unwrap()],
-            &cultures,
+            &materials,
         )
-        .unwrap();
-        (lots, cultures)
+        .unwrap()
     }
 
     fn movement(id: &str, kind: StockMovementKind, delta: f64, at: i64) -> StockMovement {
@@ -6714,7 +6694,7 @@ mod stock_movement_tests {
 
     #[test]
     fn stock_ledger_derives_balance_from_receipt_and_movements() {
-        let (lots, _) = setup();
+        let lots = setup();
         let ledger = StockLedger::new(
             vec![
                 movement("M1", StockMovementKind::Consumed, -2.0, 110),
@@ -6732,7 +6712,7 @@ mod stock_movement_tests {
 
     #[test]
     fn stock_ledger_sorts_movements_chronologically_before_validating_balance() {
-        let (lots, _) = setup();
+        let lots = setup();
         let ledger = StockLedger::new(
             vec![
                 movement("LATE", StockMovementKind::Consumed, -3.0, 120),
@@ -6753,7 +6733,7 @@ mod stock_movement_tests {
 
     #[test]
     fn stock_ledger_rejects_negative_balance_at_any_point_in_time() {
-        let (lots, _) = setup();
+        let lots = setup();
         let result = StockLedger::new(
             vec![movement("M1", StockMovementKind::Consumed, -11.0, 110)],
             &lots,
@@ -6763,7 +6743,7 @@ mod stock_movement_tests {
 
     #[test]
     fn stock_ledger_rejects_movement_before_lot_receipt() {
-        let (lots, _) = setup();
+        let lots = setup();
         let result = StockLedger::new(
             vec![movement("M1", StockMovementKind::Consumed, -1.0, 99)],
             &lots,
@@ -6822,7 +6802,7 @@ mod stock_movement_tests {
 
     #[test]
     fn stock_ledger_rejects_unknown_lots_and_duplicate_movement_ids() {
-        let (lots, _) = setup();
+        let lots = setup();
         let missing = StockLedger::new(
             vec![StockMovement::new(
                 StockMovementId::parse("M").unwrap(),
@@ -6853,7 +6833,7 @@ mod stock_movement_tests {
 
     #[test]
     fn stock_ledger_returns_lot_movements_in_stable_time_order() {
-        let (lots, _) = setup();
+        let lots = setup();
         let ledger = StockLedger::new(
             vec![
                 movement("A", StockMovementKind::Consumed, -1.0, 110),
