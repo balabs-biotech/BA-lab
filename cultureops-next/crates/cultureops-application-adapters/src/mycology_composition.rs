@@ -16,6 +16,7 @@ pub struct MycologyComposition {
     cultures: MycologyCultureRegister,
     events: MycologyEventLog,
     samples: MycologySampleRegister,
+    observations: MycologyObservationRegister,
 }
 
 impl MycologyComposition {
@@ -34,6 +35,10 @@ impl MycologyComposition {
     pub fn samples(&self) -> &MycologySampleRegister {
         &self.samples
     }
+
+    pub fn observations(&self) -> &MycologyObservationRegister {
+        &self.observations
+    }
 }
 
 /// Errors raised while constructing the validated Mycology composition root.
@@ -42,6 +47,7 @@ pub enum MycologyCompositionError {
     Cultures(CultureCompositionError),
     EventLog(MycologyEventLogError),
     Samples(MycologySampleRegisterError),
+    Observations(MycologyObservationRegisterError),
 }
 
 /// Resolves Laboratory material references, then validates cultures, events, and samples.
@@ -50,6 +56,7 @@ pub fn build_mycology_composition<R: MaterialCatalogResolver>(
     cultures: Vec<CultureRecord>,
     events: Vec<CultureEvent>,
     samples: Vec<SampleRecord>,
+    observations: Vec<ObservationRecord>,
     resolver: &R,
 ) -> Result<MycologyComposition, MycologyCompositionError> {
     let cultures = build_validated_mycology_culture_register(catalog, cultures, resolver)
@@ -58,11 +65,14 @@ pub fn build_mycology_composition<R: MaterialCatalogResolver>(
         MycologyEventLog::new(events, &cultures).map_err(MycologyCompositionError::EventLog)?;
     let samples = MycologySampleRegister::new(samples, &cultures)
         .map_err(MycologyCompositionError::Samples)?;
+    let observations = MycologyObservationRegister::new(observations, &cultures, &samples)
+        .map_err(MycologyCompositionError::Observations)?;
 
     Ok(MycologyComposition {
         cultures,
         events,
         samples,
+        observations,
     })
 }
 
