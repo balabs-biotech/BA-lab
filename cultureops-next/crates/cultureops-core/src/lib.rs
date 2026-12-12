@@ -1974,7 +1974,7 @@ impl CultureMaterialLotLinkRegister {
             let lot = lots
                 .lot(&link.lot_id)
                 .map_err(|_| DomainError::LinkedMaterialLotNotFound(link.lot_id.clone()))?;
-            if culture.material_id().as_str() != lot.material_id.as_str() {
+            if culture.material_id.as_str() != lot.material_id.as_str() {
                 return Err(DomainError::CultureMaterialLotMismatch);
             }
         }
