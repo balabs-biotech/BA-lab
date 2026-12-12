@@ -167,7 +167,7 @@ mod tests {
     use cultureops_laboratory::{
         ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
         ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome,
-        ProtocolStepStatus,
+        ProtocolStepStatus, ObservationKind, ObservationRecord, ObservationTarget,
     };
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
@@ -224,7 +224,22 @@ mod tests {
             &cultures,
         )
         .unwrap();
-        let observations = MycologyObservationRegister::new(vec![], &cultures, &samples).unwrap();
+        let observations = MycologyObservationRegister::new(
+            vec![ObservationRecord::new(
+                cultureops_mycology::ObservationId::parse("OBS-LAB").unwrap(),
+                ObservationTarget::Sample(
+                    cultureops_mycology::SampleId::parse("SMP-LAB").unwrap(),
+                ),
+                ObservationKind::Morphology,
+                "dense white mycelium",
+                12,
+                None,
+            )
+            .unwrap()],
+            &cultures,
+            &samples,
+        )
+        .unwrap();
         let mycology =
             MycologyCrossDomainReferenceResolver::new(&cultures, &samples, &events, &observations);
 
@@ -377,6 +392,59 @@ mod tests {
         )
         .unwrap();
         assert_eq!(validator.validate(&outcome_evidence_link), Ok(()));
+
+        let observation_ref = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::MycologyObservation,
+            "OBS-LAB",
+            3,
+        )
+        .unwrap();
+        let observation_event_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ObservationOfBiologicalEvent,
+            observation_ref.clone(),
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::MycologyBiologicalEvent,
+                "EV-LAB",
+                3,
+            )
+            .unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&observation_event_link), Ok(()));
+
+        let unit_observation_evidence_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ExperimentUnitEvidence,
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryExperimentalUnit,
+                "UNIT-LAB",
+                3,
+            )
+            .unwrap(),
+            observation_ref.clone(),
+            Some(ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryExperiment,
+                "EXP-LAB",
+                3,
+            )
+            .unwrap()),
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&unit_observation_evidence_link), Ok(()));
+
+        let outcome_observation_evidence_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ProtocolOutcomeEvidence,
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+                "OUT-LAB",
+                3,
+            )
+            .unwrap(),
+            observation_ref,
+            None,
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&outcome_observation_evidence_link), Ok(()));
 
         let reference = ApplicationReference::from_versioned(
             ApplicationReferenceKind::LaboratoryMeasurement,
