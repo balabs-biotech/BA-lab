@@ -170,9 +170,10 @@ mod tests {
         ProtocolStepStatus,
     };
     use cultureops_mycology::{
-        ObservationKind, ObservationRecord, ObservationTarget, BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
+        BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
         MaterialReference, MycologyCultureRegister, MycologyEventLog, MycologyObservationRegister,
-        MycologySampleRegister, SampleRecord, Species, SpeciesId, Strain, StrainId,
+        MycologySampleRegister, ObservationKind, ObservationRecord, ObservationTarget, SampleRecord,
+        Species, SpeciesId, Strain, StrainId,
     };
 
     #[test]
