@@ -655,6 +655,90 @@ mod tests {
     }
 
     #[test]
+    fn production_batch_report_closes_a_completed_operation_with_reconciled_genealogy() {
+        let f = fixture("kg", "kg");
+        let consumptions = ProductionConsumptionRegister::new(
+            vec![ProductionConsumption::new(
+                f.operation_id.clone(),
+                f.allocation_id.clone(),
+                f.movement_id.clone(),
+            )],
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+        )
+        .unwrap();
+        let loss = ProductionLoss::new(
+            "LOSS-BATCH",
+            f.operation_id.clone(),
+            f.allocation_id.clone(),
+            f.movement_id.clone(),
+            1.0,
+            135,
+            "Batch loss",
+        )
+        .unwrap();
+        let losses = ProductionLossRegister::new_with_consumptions(
+            vec![loss],
+            &f.outputs,
+            &f.inputs,
+            &f.allocations,
+            &f.reservations,
+            &f.stock,
+            &consumptions,
+        )
+        .unwrap();
+        let operations = ProductionOperationRegister::new(
+            vec![ProductionOperation::new(
+                f.operation_id.clone(),
+                "Production batch",
+                100,
+                None,
+                None,
+            )
+            .unwrap()],
+            vec![
+                ProductionOperationEvent::new(
+                    ProductionOperationEventId::parse("EV-START-BATCH").unwrap(),
+                    f.operation_id.clone(),
+                    ProductionOperationStatus::Running,
+                    110,
+                    None,
+                    None,
+                )
+                .unwrap(),
+                ProductionOperationEvent::new(
+                    ProductionOperationEventId::parse("EV-COMPLETE-BATCH").unwrap(),
+                    f.operation_id.clone(),
+                    ProductionOperationStatus::Completed,
+                    150,
+                    None,
+                    None,
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+
+        let report = ProductionBatchReport::new(
+            &f.operation_id,
+            &operations,
+            &consumptions,
+            &f.inputs,
+            &f.outputs,
+            &losses,
+            &f.stock,
+            &f.lots,
+        )
+        .unwrap();
+
+        assert_eq!(report.operation_id(), &f.operation_id);
+        assert_eq!(report.yield_record().input_quantity(), 3.0);
+        assert_eq!(report.yield_record().output_quantity(), 2.0);
+        assert_eq!(report.yield_record().loss_quantity(), 1.0);
+    }
+
+    #[test]
     fn canonical_consumption_register_rejects_unclassified_production_movement() {
         let f = fixture("kg", "kg");
         let inputs = ProductionInputRegister::new(
