@@ -919,6 +919,63 @@ mod tests {
     }
 
     #[test]
+    fn composition_builds_queryable_observation_event_association_register() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![
+                event("EV-FIRST", "CUL-COMP"),
+                event("EV-SECOND", "CUL-COMP"),
+            ],
+            vec![],
+            vec![
+                observation(
+                    "OBS-FIRST",
+                    ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap()),
+                ),
+                observation(
+                    "OBS-SECOND",
+                    ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap()),
+                ),
+            ],
+            &resolver,
+        )
+        .unwrap();
+
+        let first_observation = ApplicationReference::new(
+            ApplicationReferenceKind::MycologyObservation,
+            "OBS-FIRST",
+        )
+        .unwrap();
+        let second_event = ApplicationReference::new(
+            ApplicationReferenceKind::MycologyBiologicalEvent,
+            "EV-SECOND",
+        )
+        .unwrap();
+        let register = composition
+            .build_observation_event_links(vec![
+                (
+                    ObservationId::parse("OBS-FIRST").unwrap(),
+                    EventId::parse("EV-FIRST").unwrap(),
+                ),
+                (
+                    ObservationId::parse("OBS-SECOND").unwrap(),
+                    EventId::parse("EV-SECOND").unwrap(),
+                ),
+            ])
+            .unwrap();
+
+        assert_eq!(register.links().len(), 2);
+        assert_eq!(register.links()[0].relation(), CrossDomainRelation::ObservationOfBiologicalEvent);
+        assert_eq!(register.links()[0].source(), &first_observation);
+        assert_eq!(register.for_source(&first_observation).len(), 1);
+        assert_eq!(register.for_target(&second_event).len(), 1);
+        assert_eq!(register.for_target(&second_event)[0].source().reference().value(), "OBS-SECOND");
+    }
+
+    #[test]
     fn composition_rejects_duplicate_observation_event_associations() {
         let materials = materials();
         let resolver = CatalogResolver(&materials);
