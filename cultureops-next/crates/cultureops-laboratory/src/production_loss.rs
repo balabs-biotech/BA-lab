@@ -720,16 +720,16 @@ mod tests {
         )
         .unwrap();
 
-        let report = ProductionBatchReport::new(
-            &f.operation_id,
-            &operations,
-            &consumptions,
-            &f.inputs,
-            &f.outputs,
-            &losses,
-            &f.stock,
-            &f.lots,
-        )
+        let report = ProductionBatchReport::new(ProductionBatchContext {
+            operation_id: &f.operation_id,
+            operations: &operations,
+            consumptions: &consumptions,
+            inputs: &f.inputs,
+            outputs: &f.outputs,
+            losses: &losses,
+            stock: &f.stock,
+            lots: &f.lots,
+        })
         .unwrap();
 
         assert_eq!(report.operation_id(), &f.operation_id);
