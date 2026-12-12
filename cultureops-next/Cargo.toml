@@ -1,0 +1,8 @@
+[workspace]
+resolver = "2"
+members = ["crates/cultureops-kernel", "crates/cultureops-core", "crates/cultureops-mycology", "crates/cultureops-storage-sqlite", "crates/cultureops-green-tech", "crates/cultureops-laboratory", "crates/cultureops-application", "crates/cultureops-application-adapters", "crates/cultureops-sync-runtime"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+rust-version = "1.77"

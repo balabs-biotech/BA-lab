@@ -1,0 +1,1073 @@
+use crate::{
+    MaterialLotId, MaterialLotRegister, ProductionLossId, ProductionOperationId,
+    ProductionOperationRegister, ProductionOutputId, StockAllocationId, StockAllocationRegister,
+    StockFulfillmentRegister, StockLedger, StockMovementId,
+};
+use std::collections::{HashMap, HashSet};
+
+/// One produced batch. Its inventory lot is recorded separately in the material
+/// lot register; this record adds the production operation that created it.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ProductionOutputRecord {
+    id: ProductionOutputId,
+    operation_id: ProductionOperationId,
+    lot_id: MaterialLotId,
+    produced_at: i64,
+}
+
+impl ProductionOutputRecord {
+    pub fn new(
+        id: ProductionOutputId,
+        operation_id: ProductionOperationId,
+        lot_id: MaterialLotId,
+        produced_at: i64,
+    ) -> Self {
+        Self {
+            id,
+            operation_id,
+            lot_id,
+            produced_at,
+        }
+    }
+
+    pub fn id(&self) -> &ProductionOutputId {
+        &self.id
+    }
+
+    pub fn operation_id(&self) -> &ProductionOperationId {
+        &self.operation_id
+    }
+
+    pub fn lot_id(&self) -> &MaterialLotId {
+        &self.lot_id
+    }
+
+    pub fn produced_at(&self) -> i64 {
+        self.produced_at
+    }
+}
+
+/// Attributes a produced batch to a precise physical consumption movement.
+/// This preserves exact source-lot genealogy when an allocation spans lots.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionInputLink {
+    output_id: ProductionOutputId,
+    movement_id: StockMovementId,
+    quantity: f64,
+}
+
+impl ProductionInputLink {
+    pub fn new(
+        output_id: ProductionOutputId,
+        movement_id: StockMovementId,
+        quantity: f64,
+    ) -> Result<Self, ProductionOutputError> {
+        if !quantity.is_finite() || quantity <= 0.0 {
+            return Err(ProductionOutputError::InvalidInputQuantity);
+        }
+        Ok(Self {
+            output_id,
+            movement_id,
+            quantity,
+        })
+    }
+
+    pub fn output_id(&self) -> &ProductionOutputId {
+        &self.output_id
+    }
+
+    pub fn movement_id(&self) -> &StockMovementId {
+        &self.movement_id
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProductionOutputError {
+    DuplicateOutputId,
+    DuplicateOutputLot,
+    DuplicateInputLink,
+    DuplicateLossId,
+    OutputNotFound(ProductionOutputId),
+    OperationNotFound(ProductionOperationId),
+    OutputLotNotFound(MaterialLotId),
+    OutputLotTimestampMismatch,
+    OutputBeforeOperationCreation,
+    ConsumptionNotFound(StockMovementId),
+    AllocationNotFound(StockAllocationId),
+    AllocationOperationMismatch,
+    InvalidInputQuantity,
+    InvalidLossQuantity,
+    InvalidLossReason,
+    LossBeforeConsumption,
+    LossAndOutputExceedConsumption(StockMovementId),
+    InputAttributionExceedsConsumption(StockMovementId),
+    InputConsumedAfterOutput,
+    NoProductionYieldInput,
+    NoProductionYieldOutput,
+    IncompatibleProductionYieldUnits,
+}
+
+/// One explicitly recorded process loss, attributed to the exact consumed stock movement.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionLossRecord {
+    id: ProductionLossId,
+    operation_id: ProductionOperationId,
+    movement_id: StockMovementId,
+    quantity: f64,
+    occurred_at: i64,
+    reason: String,
+}
+
+impl ProductionLossRecord {
+    pub fn new(
+        id: ProductionLossId,
+        operation_id: ProductionOperationId,
+        movement_id: StockMovementId,
+        quantity: f64,
+        occurred_at: i64,
+        reason: impl Into<String>,
+    ) -> Result<Self, ProductionOutputError> {
+        let reason = reason.into();
+        if !quantity.is_finite() || quantity <= 0.0 {
+            return Err(ProductionOutputError::InvalidLossQuantity);
+        }
+        if reason.trim().is_empty() {
+            return Err(ProductionOutputError::InvalidLossReason);
+        }
+        Ok(Self {
+            id,
+            operation_id,
+            movement_id,
+            quantity,
+            occurred_at,
+            reason,
+        })
+    }
+
+    pub fn id(&self) -> &ProductionLossId {
+        &self.id
+    }
+
+    pub fn operation_id(&self) -> &ProductionOperationId {
+        &self.operation_id
+    }
+
+    pub fn movement_id(&self) -> &StockMovementId {
+        &self.movement_id
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+
+    pub fn reason(&self) -> &str {
+        &self.reason
+    }
+}
+
+/// Validated loss records. Quantities use the source lot's unit and are never converted.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionLossRegister {
+    losses: Vec<ProductionLossRecord>,
+}
+
+impl ProductionLossRegister {
+    pub fn new(
+        losses: Vec<ProductionLossRecord>,
+        outputs: &ProductionOutputRegister,
+        operations: &ProductionOperationRegister,
+        allocations: &StockAllocationRegister,
+        fulfillment: &StockFulfillmentRegister,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+    ) -> Result<Self, ProductionOutputError> {
+        let mut ids = HashSet::with_capacity(losses.len());
+        let mut losses_by_movement: HashMap<StockMovementId, f64> = HashMap::new();
+
+        for loss in &losses {
+            if !ids.insert(loss.id.clone()) {
+                return Err(ProductionOutputError::DuplicateLossId);
+            }
+            operations
+                .operation(&loss.operation_id)
+                .map_err(|_| ProductionOutputError::OperationNotFound(loss.operation_id.clone()))?;
+
+            let consumption = fulfillment
+                .links()
+                .iter()
+                .find(|link| link.movement_id() == &loss.movement_id)
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(loss.movement_id.clone())
+                })?;
+            let allocation = allocations
+                .events()
+                .iter()
+                .find(|event| event.allocation_id() == consumption.allocation_id())
+                .ok_or_else(|| {
+                    ProductionOutputError::AllocationNotFound(consumption.allocation_id().clone())
+                })?;
+            if allocation.operation_id() != &loss.operation_id {
+                return Err(ProductionOutputError::AllocationOperationMismatch);
+            }
+
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == &loss.movement_id)
+                .expect("fulfillment register only contains validated movement references");
+            if loss.occurred_at < movement.occurred_at() {
+                return Err(ProductionOutputError::LossBeforeConsumption);
+            }
+            // Loss quantities use the source lot's unit_code. No conversion or
+            // cross-unit aggregation is performed.
+            lots.lot(movement.lot_id())
+                .map_err(|_| ProductionOutputError::OutputLotNotFound(movement.lot_id().clone()))?;
+
+            let attributed_to_outputs: f64 = outputs
+                .input_links()
+                .iter()
+                .filter(|link| link.movement_id() == &loss.movement_id)
+                .map(ProductionInputLink::quantity)
+                .sum();
+            let total_loss = losses_by_movement
+                .entry(loss.movement_id.clone())
+                .or_insert(0.0);
+            *total_loss += loss.quantity;
+            if attributed_to_outputs + *total_loss > -movement.quantity_delta() + f64::EPSILON {
+                return Err(ProductionOutputError::LossAndOutputExceedConsumption(
+                    loss.movement_id.clone(),
+                ));
+            }
+        }
+        Ok(Self { losses })
+    }
+
+    pub fn losses(&self) -> &[ProductionLossRecord] {
+        &self.losses
+    }
+
+    pub fn losses_for_operation(
+        &self,
+        operation_id: &ProductionOperationId,
+    ) -> Vec<&ProductionLossRecord> {
+        self.losses
+            .iter()
+            .filter(|loss| &loss.operation_id == operation_id)
+            .collect()
+    }
+
+    pub fn total_loss_for_operation(&self, operation_id: &ProductionOperationId) -> f64 {
+        self.losses_for_operation(operation_id)
+            .iter()
+            .map(|loss| loss.quantity)
+            .sum()
+    }
+}
+
+/// A unit-safe production yield summary for one operation. Losses are
+/// reported separately; they are not added to the consumed-input denominator.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionYield {
+    operation_id: ProductionOperationId,
+    unit_code: String,
+    input_quantity: f64,
+    output_quantity: f64,
+    loss_quantity: f64,
+}
+
+impl ProductionYield {
+    pub fn calculate(
+        operation_id: &ProductionOperationId,
+        outputs: &ProductionOutputRegister,
+        losses: &ProductionLossRegister,
+        allocations: &StockAllocationRegister,
+        fulfillment: &StockFulfillmentRegister,
+        stock: &StockLedger,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, ProductionOutputError> {
+        let mut unit_code: Option<String> = None;
+        let mut input_quantity = 0.0;
+        let mut output_quantity = 0.0;
+        let mut loss_quantity = 0.0;
+
+        let mut add_quantity = |unit: &str| {
+            match unit_code.as_deref() {
+                Some(expected) if expected != unit => {
+                    Err(ProductionOutputError::IncompatibleProductionYieldUnits)
+                }
+                None => {
+                    unit_code = Some(unit.to_owned());
+                    Ok(())
+                }
+                _ => Ok(()),
+            }?;
+            Ok::<(), ProductionOutputError>(())
+        };
+
+        for link in fulfillment.links() {
+            let allocation = allocations
+                .events()
+                .iter()
+                .find(|event| {
+                    event.allocation_id() == link.allocation_id()
+                        && event.kind() == crate::StockAllocationEventKind::Allocated
+                })
+                .ok_or_else(|| {
+                    ProductionOutputError::AllocationNotFound(link.allocation_id().clone())
+                })?;
+            if allocation.operation_id() != operation_id {
+                continue;
+            }
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == link.movement_id())
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(link.movement_id().clone())
+                })?;
+            let lot = lots
+                .lot(movement.lot_id())
+                .map_err(|_| ProductionOutputError::OutputLotNotFound(movement.lot_id().clone()))?;
+            add_quantity(lot.unit_code())?;
+            input_quantity += -movement.quantity_delta();
+        }
+
+        if input_quantity <= 0.0 {
+            return Err(ProductionOutputError::NoProductionYieldInput);
+        }
+
+        for output in outputs
+            .outputs()
+            .iter()
+            .filter(|output| output.operation_id() == operation_id)
+        {
+            let lot = lots
+                .lot(output.lot_id())
+                .map_err(|_| ProductionOutputError::OutputLotNotFound(output.lot_id().clone()))?;
+            add_quantity(lot.unit_code())?;
+            output_quantity += lot.quantity();
+        }
+
+        if output_quantity <= 0.0 {
+            return Err(ProductionOutputError::NoProductionYieldOutput);
+        }
+
+        for loss in losses.losses_for_operation(operation_id) {
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == loss.movement_id())
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(loss.movement_id().clone())
+                })?;
+            let lot = lots
+                .lot(movement.lot_id())
+                .map_err(|_| ProductionOutputError::OutputLotNotFound(movement.lot_id().clone()))?;
+            add_quantity(lot.unit_code())?;
+            loss_quantity += loss.quantity();
+        }
+
+        Ok(Self {
+            operation_id: operation_id.clone(),
+            unit_code: unit_code.ok_or(ProductionOutputError::NoProductionYieldInput)?,
+            input_quantity,
+            output_quantity,
+            loss_quantity,
+        })
+    }
+
+    pub fn operation_id(&self) -> &ProductionOperationId {
+        &self.operation_id
+    }
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+    pub fn input_quantity(&self) -> f64 {
+        self.input_quantity
+    }
+    pub fn output_quantity(&self) -> f64 {
+        self.output_quantity
+    }
+    pub fn loss_quantity(&self) -> f64 {
+        self.loss_quantity
+    }
+    pub fn ratio(&self) -> f64 {
+        self.output_quantity / self.input_quantity
+    }
+    pub fn percentage(&self) -> f64 {
+        self.ratio() * 100.0
+    }
+}
+
+/// Validated production outputs and their input-allocation genealogy.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionOutputRegister {
+    outputs: Vec<ProductionOutputRecord>,
+    input_links: Vec<ProductionInputLink>,
+    output_positions: HashMap<ProductionOutputId, usize>,
+}
+
+impl ProductionOutputRegister {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        outputs: Vec<ProductionOutputRecord>,
+        input_links: Vec<ProductionInputLink>,
+        operations: &ProductionOperationRegister,
+        lots: &MaterialLotRegister,
+        allocations: &StockAllocationRegister,
+        fulfillment: &StockFulfillmentRegister,
+        stock: &StockLedger,
+    ) -> Result<Self, ProductionOutputError> {
+        let mut output_positions = HashMap::with_capacity(outputs.len());
+        let mut output_lots = HashSet::with_capacity(outputs.len());
+
+        for (position, output) in outputs.iter().enumerate() {
+            if output_positions
+                .insert(output.id.clone(), position)
+                .is_some()
+            {
+                return Err(ProductionOutputError::DuplicateOutputId);
+            }
+            if !output_lots.insert(output.lot_id.clone()) {
+                return Err(ProductionOutputError::DuplicateOutputLot);
+            }
+
+            let operation = operations.operation(&output.operation_id).map_err(|_| {
+                ProductionOutputError::OperationNotFound(output.operation_id.clone())
+            })?;
+            if output.produced_at < operation.created_at() {
+                return Err(ProductionOutputError::OutputBeforeOperationCreation);
+            }
+
+            let lot = lots
+                .lot(&output.lot_id)
+                .map_err(|_| ProductionOutputError::OutputLotNotFound(output.lot_id.clone()))?;
+            if lot.received_at() != output.produced_at {
+                return Err(ProductionOutputError::OutputLotTimestampMismatch);
+            }
+        }
+
+        let mut unique_links = HashSet::with_capacity(input_links.len());
+        let mut attributed_by_movement: HashMap<StockMovementId, f64> = HashMap::new();
+        for link in &input_links {
+            if !unique_links.insert((link.output_id.clone(), link.movement_id.clone())) {
+                return Err(ProductionOutputError::DuplicateInputLink);
+            }
+
+            let output = output_positions
+                .get(&link.output_id)
+                .map(|position| &outputs[*position])
+                .ok_or_else(|| ProductionOutputError::OutputNotFound(link.output_id.clone()))?;
+
+            let consumption = fulfillment
+                .links()
+                .iter()
+                .find(|consumption| consumption.movement_id() == &link.movement_id)
+                .ok_or_else(|| {
+                    ProductionOutputError::ConsumptionNotFound(link.movement_id.clone())
+                })?;
+
+            let allocation = allocations
+                .events()
+                .iter()
+                .find(|event| event.allocation_id() == consumption.allocation_id())
+                .ok_or_else(|| {
+                    ProductionOutputError::AllocationNotFound(consumption.allocation_id().clone())
+                })?;
+            if allocation.operation_id() != &output.operation_id {
+                return Err(ProductionOutputError::AllocationOperationMismatch);
+            }
+
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == &link.movement_id)
+                .expect("fulfillment register only contains validated movement references");
+            if movement.occurred_at() > output.produced_at {
+                return Err(ProductionOutputError::InputConsumedAfterOutput);
+            }
+
+            let attributed = attributed_by_movement
+                .entry(link.movement_id.clone())
+                .or_insert(0.0);
+            *attributed += link.quantity;
+            if *attributed > -movement.quantity_delta() + f64::EPSILON {
+                return Err(ProductionOutputError::InputAttributionExceedsConsumption(
+                    link.movement_id.clone(),
+                ));
+            }
+        }
+
+        Ok(Self {
+            outputs,
+            input_links,
+            output_positions,
+        })
+    }
+
+    pub fn outputs(&self) -> &[ProductionOutputRecord] {
+        &self.outputs
+    }
+
+    pub fn input_links(&self) -> &[ProductionInputLink] {
+        &self.input_links
+    }
+
+    pub fn output(
+        &self,
+        id: &ProductionOutputId,
+    ) -> Result<&ProductionOutputRecord, ProductionOutputError> {
+        self.output_positions
+            .get(id)
+            .map(|position| &self.outputs[*position])
+            .ok_or_else(|| ProductionOutputError::OutputNotFound(id.clone()))
+    }
+
+    /// Returns distinct physical input lots attributed to this output. The
+    /// quantities remain available on each input link in the source unit.
+    pub fn source_lots_for_output(
+        &self,
+        output_id: &ProductionOutputId,
+        stock: &StockLedger,
+    ) -> Result<Vec<MaterialLotId>, ProductionOutputError> {
+        self.output(output_id)?;
+        let mut lot_ids = Vec::new();
+
+        for input in self
+            .input_links
+            .iter()
+            .filter(|link| &link.output_id == output_id)
+        {
+            let movement = stock
+                .movements()
+                .iter()
+                .find(|movement| movement.id() == &input.movement_id)
+                .expect("validated production input links always resolve to stock movements");
+            if !lot_ids.contains(movement.lot_id()) {
+                lot_ids.push(movement.lot_id().clone());
+            }
+        }
+
+        Ok(lot_ids)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::*;
+
+    fn fixture() -> (
+        ProductionOperationRegister,
+        MaterialLotRegister,
+        StockAllocationRegister,
+        StockFulfillmentRegister,
+        StockLedger,
+    ) {
+        fixture_with_units("kg", "kg")
+    }
+
+    fn fixture_with_units(
+        input_unit: &str,
+        output_unit: &str,
+    ) -> (
+        ProductionOperationRegister,
+        MaterialLotRegister,
+        StockAllocationRegister,
+        StockFulfillmentRegister,
+        StockLedger,
+    ) {
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-IN",
+                "Grain",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+            cultureops_laboratory::Material::new(
+                "MAT-OUT",
+                "Spawn",
+                cultureops_laboratory::MaterialCategory::Spawn,
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let lots = MaterialLotRegister::from_catalog(
+            vec![
+                MaterialLot::new(
+                    MaterialLotId::parse("LOT-IN").unwrap(),
+                    MaterialId::parse("MAT-IN").unwrap(),
+                    "SUP-1",
+                    90,
+                    None,
+                    10.0,
+                    input_unit,
+                )
+                .unwrap(),
+                MaterialLot::new(
+                    MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                    MaterialId::parse("MAT-OUT").unwrap(),
+                    "PROD-1",
+                    140,
+                    None,
+                    2.0,
+                    output_unit,
+                )
+                .unwrap(),
+                MaterialLot::new(
+                    MaterialLotId::parse("LOT-OUT-2").unwrap(),
+                    MaterialId::parse("MAT-OUT").unwrap(),
+                    "PROD-2",
+                    150,
+                    None,
+                    1.0,
+                    output_unit,
+                )
+                .unwrap(),
+            ],
+            &materials,
+        )
+        .unwrap();
+        let operation = ProductionOperation::new(
+            ProductionOperationId::parse("OP-1").unwrap(),
+            "Production",
+            100,
+            None,
+            None,
+        )
+        .unwrap();
+        let operations = ProductionOperationRegister::new(vec![operation], vec![]).unwrap();
+        let stock = StockLedger::new(
+            vec![StockMovement::new(
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                MaterialLotId::parse("LOT-IN").unwrap(),
+                StockMovementKind::Consumed,
+                -2.0,
+                130,
+                None,
+            )
+            .unwrap()],
+            &lots,
+        )
+        .unwrap();
+        let reservations = StockReservationRegister::new(
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RES-EV").unwrap(),
+                StockReservationId::parse("RES-1").unwrap(),
+                MaterialLotId::parse("LOT-IN").unwrap(),
+                StockReservationEventKind::Reserved,
+                4.0,
+                110,
+            )
+            .unwrap()],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        let allocations = StockAllocationRegister::new(
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("ALLOC-EV").unwrap(),
+                StockAllocationId::parse("ALLOC-1").unwrap(),
+                StockReservationId::parse("RES-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )
+            .unwrap()],
+            &reservations,
+        )
+        .unwrap();
+        let fulfillment = StockFulfillmentRegister::new(
+            vec![StockConsumptionLink::new(
+                StockAllocationId::parse("ALLOC-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+            )],
+            &lots,
+            &stock,
+            &reservations,
+            &allocations,
+        )
+        .unwrap();
+
+        (operations, lots, allocations, fulfillment, stock)
+    }
+
+    #[test]
+    fn production_losses_are_traced_to_source_movements_and_accumulate() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.0,
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
+
+        let losses = ProductionLossRegister::new(
+            vec![ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.5,
+                135,
+                "Contamination during handling",
+            )
+            .unwrap()],
+            &outputs,
+            &operations,
+            &allocations,
+            &fulfillment,
+            &lots,
+            &stock,
+        )
+        .unwrap();
+
+        assert_eq!(
+            losses.total_loss_for_operation(&ProductionOperationId::parse("OP-1").unwrap()),
+            0.5
+        );
+        assert_eq!(losses.losses()[0].reason(), "Contamination during handling");
+    }
+
+    #[test]
+    fn production_losses_cannot_exceed_consumption_after_output_attribution() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.5,
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
+
+        let result = ProductionLossRegister::new(
+            vec![ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.6,
+                135,
+                "Spillage",
+            )
+            .unwrap()],
+            &outputs,
+            &operations,
+            &allocations,
+            &fulfillment,
+            &lots,
+            &stock,
+        );
+
+        assert_eq!(
+            result,
+            Err(ProductionOutputError::LossAndOutputExceedConsumption(
+                StockMovementId::parse("MOVE-IN").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn production_loss_rejects_blank_reason_and_invalid_quantity() {
+        assert_eq!(
+            ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.0,
+                135,
+                "Spillage",
+            ),
+            Err(ProductionOutputError::InvalidLossQuantity)
+        );
+        assert_eq!(
+            ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.5,
+                135,
+                "  ",
+            ),
+            Err(ProductionOutputError::InvalidLossReason)
+        );
+    }
+
+    #[test]
+    fn production_yield_reports_inputs_outputs_and_losses_separately() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let outputs = ProductionOutputRegister::new(
+            vec![
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                    140,
+                ),
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-2").unwrap(),
+                    150,
+                ),
+            ],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.5,
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
+        let losses = ProductionLossRegister::new(
+            vec![ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.5,
+                135,
+                "Handling loss",
+            )
+            .unwrap()],
+            &outputs,
+            &operations,
+            &allocations,
+            &fulfillment,
+            &lots,
+            &stock,
+        )
+        .unwrap();
+
+        let result = ProductionYield::calculate(
+            &ProductionOperationId::parse("OP-1").unwrap(),
+            &outputs,
+            &losses,
+            &allocations,
+            &fulfillment,
+            &stock,
+            &lots,
+        )
+        .unwrap();
+
+        assert_eq!(result.unit_code(), "kg");
+        assert!((result.input_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((result.output_quantity() - 3.0).abs() < f64::EPSILON);
+        assert!((result.loss_quantity() - 0.5).abs() < f64::EPSILON);
+        assert!((result.percentage() - 150.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn production_yield_rejects_incompatible_units_without_conversion() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture_with_units("kg", "L");
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
+        let losses = ProductionLossRegister::new(
+            vec![],
+            &outputs,
+            &operations,
+            &allocations,
+            &fulfillment,
+            &lots,
+            &stock,
+        )
+        .unwrap();
+
+        assert_eq!(
+            ProductionYield::calculate(
+                &ProductionOperationId::parse("OP-1").unwrap(),
+                &outputs,
+                &losses,
+                &allocations,
+                &fulfillment,
+                &stock,
+                &lots
+            ),
+            Err(ProductionOutputError::IncompatibleProductionYieldUnits)
+        );
+    }
+
+    #[test]
+    fn production_outputs_support_multiple_partial_batches_and_trace_input_lots() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let register = ProductionOutputRegister::new(
+            vec![
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                    140,
+                ),
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-2").unwrap(),
+                    150,
+                ),
+            ],
+            vec![
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
+                    1.0,
+                )
+                .unwrap(),
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
+                    1.0,
+                )
+                .unwrap(),
+            ],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
+
+        assert_eq!(register.outputs().len(), 2);
+        assert_eq!(
+            register
+                .source_lots_for_output(&ProductionOutputId::parse("OUT-1").unwrap(), &stock)
+                .unwrap(),
+            vec![MaterialLotId::parse("LOT-IN").unwrap()]
+        );
+        assert_eq!(
+            register
+                .source_lots_for_output(&ProductionOutputId::parse("OUT-2").unwrap(), &stock)
+                .unwrap(),
+            vec![MaterialLotId::parse("LOT-IN").unwrap()]
+        );
+    }
+
+    #[test]
+    fn production_outputs_reject_input_attribution_above_actual_consumption() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let result = ProductionOutputRegister::new(
+            vec![
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                    140,
+                ),
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-2").unwrap(),
+                    150,
+                ),
+            ],
+            vec![
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
+                    1.5,
+                )
+                .unwrap(),
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
+                    1.0,
+                )
+                .unwrap(),
+            ],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        );
+
+        assert_eq!(
+            result,
+            Err(ProductionOutputError::InputAttributionExceedsConsumption(
+                StockMovementId::parse("MOVE-IN").unwrap()
+            ))
+        );
+    }
+
+    #[test]
+    fn production_outputs_reject_unknown_consumption_movements() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let result = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-MISSING").unwrap(),
+                1.0,
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        );
+
+        assert_eq!(
+            result,
+            Err(ProductionOutputError::ConsumptionNotFound(
+                StockMovementId::parse("MOVE-MISSING").unwrap()
+            ))
+        );
+    }
+}

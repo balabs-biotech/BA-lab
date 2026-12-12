@@ -1,0 +1,389 @@
+# CultureOps Next — référentiel de progression pondéré
+
+**Référence :** commit `8100e866ee40ed50ecce92a9c099d2736908c40a` sur `cultureops-next/rust-first`  
+**Date de référence :** 6 décembre 2026  
+**Statut :** base de mesure auditable ; les poids sont fixes jusqu'à décision architecturale explicite.  
+**Dernière validation CI complète du code :** commit `9f8bf464fb4304ec98b9451ef58034d61823d97d`. GitHub Actions **CultureOps Rust Core** (run `48228497938`) et **CI** générale (run `48228498014`) ont tous deux terminé avec succès. Le job `cultureops-rust` de la CI générale installe explicitement Rust `1.77.0` et a validé les tests du workspace, le formatage et Clippy ; le MSRV déclaré est donc vérifié sur ce commit. Le commit documentaire `f73a1ce` actualise l'ADR pour consigner cette preuve sans modifier le comportement. La PR #438 reste ouverte, en brouillon et non fusionnée. Les poids, jalons officiels et le global restent inchangés.
+
+Ce document remplace les anciennes estimations non traçables. Il sert de référence unique pour recalculer les pourcentages à chaque tranche.
+
+## 1. Ce que mesure le pourcentage
+
+Le pourcentage mesure la part des jalons architecturaux acceptés qui est effectivement réalisée dans CultureOps Next. Il ne mesure ni le temps passé, ni le nombre de lignes, ni le nombre de fichiers.
+
+Un jalon est compté comme terminé uniquement si son implémentation est présente dans la branche Next et si les validations pertinentes existent. Une décision d'architecture, un inventaire historique, un contrat seulement documenté ou une fonctionnalité présente uniquement dans l'ancienne application ne valent pas une intégration terminée.
+
+Les façades de compatibilité dans `cultureops-core` sont considérées comme transitoires : elles permettent la continuité, mais ne prouvent pas que la séparation architecturale est achevée.
+
+Les pourcentages de chaque bloc sont calculés par jalons de poids égal à l'intérieur de ce bloc. Les poids globaux des blocs sont ceux du tableau ci-dessous et totalisent exactement 100 points.
+
+## 2. Poids fixes de l'architecture cible
+
+| Bloc architectural | Poids global |
+|---|---:|
+| Kernel Rust | 8 |
+| Mycology | 12 |
+| Laboratory | 14 |
+| Green Tech | 9 |
+| Application | 10 |
+| SQLite Android | 6 |
+| Synchronisation hors ligne | 10 |
+| Supabase | 8 |
+| Données satellitaires et environnementales historiques | 6 |
+| OSINT historique | 3 |
+| IndexedDB Web | 4 |
+| Runtime Android et Web | 5 |
+| Interfaces Next | 5 |
+| **Total** | **100** |
+
+Justification de la pondération : les domaines métier et l'orchestration portent les règles et les parcours fonctionnels centraux ; stockage et synchronisation portent la persistance multi-appareil et le fonctionnement hors ligne ; backend, runtimes, interfaces et capacités historiques représentent les couches d'intégration et de livraison. Les données satellitaires et OSINT sont isolées de Green Tech pour que la présence d'un contrat environnemental générique ne fasse pas artificiellement progresser les intégrations historiques.
+
+Ces poids ne changent pas parce qu'un bloc avance ou prend du retard. Ils ne peuvent être modifiés qu'en cas de changement explicite du périmètre architectural, avec historique de l'ancienne et de la nouvelle pondération.
+
+## 3. Jalons de calcul par bloc
+
+### Kernel Rust — 4 jalons
+
+1. Identifiants neutres utilisateur, organisation et requête.
+2. Contexte applicatif sans privilège implicite.
+3. Référence opaque et versionnée, validée.
+4. Crate indépendant, tests et absence de dépendance plateforme/infrastructure.
+
+État : **4/4**. Sources : `crates/cultureops-kernel/src/lib.rs`, ADR-009 et ADR-010 dans `docs/architecture-decisions.md`.
+
+### Mycology — 15 jalons
+
+Le dénominateur est celui de la checklist d'extraction Mycology déjà suivie dans `architecture/mycology-extraction-plan.md`. Elle contient 15 cases d'acceptation/migration, dont 12 terminées à la référence. Le résultat de cette checklist est donc 12/15.
+
+Attention : ce ratio mesure l'extraction documentée, pas la complétude de toutes les fonctions mycologiques imaginables. La façade de compatibilité `CultureRegister` et la résolution de référence matériau restent des points ouverts.
+
+État : **12/15**.
+
+### Laboratory — 10 jalons
+
+1. Mesures numériques et validation des unités.
+2. Définitions de protocoles versionnées.
+3. Expériences et unités expérimentales.
+4. Exécutions de protocoles et résultats.
+5. Historique d'état, amendements et progression dérivée.
+6. Catalogue des matériaux et lots.
+7. Mouvements de stock, réservations et allocations.
+8. Production, entrées et sorties.
+9. Équipements et opérations de laboratoire.
+10. Retrait des façades et règles métier transitoires encore dans Core.
+
+État : **9/10**. Les jalons 1 à 9 sont validés dans `cultureops-laboratory`. Le crate possède les registres de mesures, protocoles, expériences, matériaux/lots, mouvements, réservations, allocations, production et équipements. Les invariants de stock couvrent notamment solde non négatif, chronologie, disponibilité, libération et rattachement à une opération. Pour la production, `ProductionInputRegister`, `ProductionOutputRegister`, `ProductionConsumptionRegister`, `ProductionLossRegister` et `ProductionYield` relient intrants, sorties, pertes, allocations et mouvements physiques. Le registre canonique refuse qu'un mouvement consommé correspondant à une allocation active soit omis des consommations enregistrées (`MovementNotRegistered`). `ProductionBatchReport` clôture un lot uniquement lorsque l'opération est `Completed`, valide la généalogie des consommations et calcule le rendement à partir des entrées, sorties, pertes, stock et lots. Le test intégré `production_batch_report_closes_a_completed_operation_with_reconciled_genealogy` vérifie le rapprochement 3,0 kg d'entrée = 2,0 kg de sortie + 1,0 kg de perte. Le domaine équipements comprend un catalogue d'équipements typés, un historique append-only d'utilisation et d'entretien, la validation des références et de la chronologie, des échéances configurables de calibration/maintenance, le calcul des échéances échues non satisfaites et un rapport opérationnel cohérent à une date donnée. Les rapports excluent les opérations futures par rapport à leur instantané. Les tests d'intégration couvrent notamment doublons, références inconnues, régression temporelle, mutations refusées sans altération, échéances, clôture par opération correspondante et instantanés historiques. Validation GitHub Actions sur le commit `73eb89977844df2a754708ba444d512d56b01282` : **CultureOps Rust Core** run `48917062966` réussi et **CI générale** run `48917062988` réussie. Le seul jalon Laboratory restant est le retrait des façades et règles métier transitoires encore dans Core (10).
+
+### Green Tech — 7 jalons
+
+1. Crate autonome et frontière de dépendance.
+2. Contrat d'observation externe avec provenance, période, résolution et qualité.
+3. Registre complet des sites et contrats de capteurs/IoT.
+4. Collecte et lecture historique NASA POWER.
+5. Catalogue et traitement Sentinel-2, MODIS et données de télédétection.
+6. Intégration, cache et validation de provenance dans les adaptateurs.
+7. Audit OSINT environnemental achevé et capacités historiques identifiées.
+
+État : **2/7**. Le crate et les contrats d'observation externe existent. Les connecteurs fournisseurs, le cycle complet des sites/capteurs et les adaptateurs ne sont pas migrés. L'audit OSINT demeure ouvert et ne peut être déclaré absent sur la seule base des fichiers inspectés.
+
+### Application — 8 jalons
+
+1. Crate indépendant qui ne dépend que du Kernel.
+2. Port de résolution de références biologiques.
+3. Résolution en lot sans résultat partiel.
+4. Contrats opaques de relations inter-domaines.
+5. Validation typée des relations et invariants exacts culture/échantillon.
+6. Adaptateur concret de résolution branché dans la composition applicative cible.
+7. Cas d'usage orchestrés avec transactions et autorisation.
+8. Retrait des politiques et façades transitoires de Core.
+
+État : **7/8**. Les contrats et validations sont présents dans Application. Les adaptateurs concrets Mycology (Culture/Sample) et Laboratory (catalogue matériaux) sont implémentés dans `cultureops-application-adapters`, hors des crates métier. Le cas d'usage complet Mycology → Application → Laboratory/mesures → SQLite est maintenant exercé avec le vrai `MycologyBiologicalReferenceResolver`, le `SqliteLocalStore` comme Unit of Work, une autorisation positive, un refus d'autorisation avant résolution/écriture, un commit durable et un rollback après append. Les workflows Rust dédiés et workspace ont réussi sur le commit `b1bb2488c42d6bdec1f7b231b5e8b3ce1181eef7`. Le retrait des politiques/façades transitoires de Core reste ouvert.
+
+### SQLite Android — 6 jalons
+
+1. Crate SQLite dédié avec schéma versionné et migrations.
+2. Isolation persistante par utilisateur et organisation.
+3. Historique typé des mesures avec append-only et révisions.
+4. Outbox durable et ordre d'enqueue stable.
+5. Tentatives, leases, conflits et reprise après réouverture, couverts par tests.
+6. Adaptateur découplé de Core et branché dans le runtime Android cible.
+
+État : **5/6**. L'adaptateur possède déjà un schéma versionné, des migrations, l'isolation de scope, l'historique des mesures et une outbox avec leases et résolution de conflits. Il dépend encore de Core et n'est pas branché dans un runtime Android livré.
+
+### Synchronisation hors ligne — 6 jalons
+
+1. Identité stable des opérations, payloads versionnés et digest.
+2. Négociation des capacités et validation des enveloppes.
+3. Outbox locale durable, retries, claims et conflits.
+4. Worker de synchronisation réellement exécuté par les runtimes cibles.
+5. Adaptateur serveur transactionnel idempotent, authentifié et testé sur le backend réel.
+6. Parcours d'intégration complet Android/Web/serveur, y compris reprise et conflits.
+
+État : **3/6**. Les contrats Core, la négociation et l'outbox SQLite sont implémentés et testés. Les contrats du worker et du serveur sont documentés, mais les runtimes et l'adaptateur serveur ne sont pas encore livrés.
+
+### Supabase — 5 jalons
+
+1. Crate/adaptateur backend dédié.
+2. Authentification et contexte de session vérifié.
+3. Autorisation transactionnelle et intégration RLS vérifiée.
+4. Application idempotente des opérations et reçus persistants.
+5. Tests d'intégration sur environnement backend approuvé.
+
+État : **0/5** pour l'adaptateur Next. Le projet Supabase historique continue d'exister, mais le design PostgreSQL documenté n'est pas une implémentation. Aucune migration de schéma ou modification de données n'est autorisée par ce référentiel.
+
+### Données satellitaires et environnementales historiques — 5 jalons
+
+1. Lecture historique des observations NASA POWER.
+2. Import planifié NASA POWER.
+3. Recherche de scènes Sentinel-2 avec catalogue disponible.
+4. Aperçu NDVI et comparaison temporelle avec provenance et limites de résolution.
+5. Couches MODIS/NASA GIBS et distinction explicite des résolutions.
+
+État : **0/5** dans Next. L'inventaire historique est documenté dans `architecture/green-tech-legacy-inventory.md`, mais les flux ne sont pas encore migrés dans le nouveau produit. La documentation ne compte pas comme intégration.
+
+### OSINT historique — 4 jalons
+
+1. Inventaire complet des écrans et sources de l'ancienne application.
+2. Inventaire des appels réseau, fonctions Edge, tâches planifiées et services externes.
+3. Définition des sources et du modèle de provenance/veille réellement utilisés.
+4. Réimplémentation et tests dans le périmètre Green Tech ou un sous-module explicitement propriétaire.
+
+État : **0/4**. L'audit existant est partiel et reste ouvert. Zéro signifie qu'aucun jalon d'intégration OSINT Next n'est validé, pas que l'ancienne application n'a jamais eu de fonction de veille.
+
+### IndexedDB Web — 4 jalons
+
+1. Crate/adaptateur IndexedDB dédié.
+2. Isolation des données par utilisateur et organisation.
+3. Persistance locale et outbox hors ligne conforme aux contrats communs.
+4. Tests navigateur de migration, reprise, isolation et intégrité.
+
+État : **0/4**. Aucun adaptateur IndexedDB n'est présent dans le workspace Next.
+
+### Runtime Android et Web — 5 jalons
+
+1. Liaison du noyau Rust dans Android natif.
+2. Liaison du noyau Rust dans le navigateur.
+3. Cycle de vie, stockage sécurisé de session et gestion des erreurs par plateforme.
+4. Tests d'intégration sur appareils/ navigateurs cibles.
+5. Publication candidate et validation des parcours de lancement.
+
+État : **0/5**. Les plateformes cibles sont décidées par ADR-005, mais les runtimes ne sont pas implémentés.
+
+### Interfaces Next — 5 jalons
+
+1. Structure applicative web/mobile et navigation.
+2. Parcours Mycology.
+3. Parcours Laboratory.
+4. Parcours Green Tech, cartographie et données environnementales.
+5. Parcours transversaux, accessibilité et tests utilisateurs.
+
+État : **0/5**. Aucun parcours d'interface CultureOps Next n'est livré dans ce workspace.
+
+## 4. Calcul du global
+
+Pour chaque bloc :
+
+`Progression du bloc = jalons terminés / jalons totaux × 100`
+
+Pour le projet :
+
+`Global = somme(poids du bloc × progression du bloc) / 100`
+
+Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arrondi à une décimale. Un bloc à 0 % signifie que ses jalons Next ne sont pas livrés, même si une capacité existe dans l'application historique.
+
+## 5. État calculé à la référence
+
+| Bloc architectural | Poids | Jalons | Progression | Contribution au global |
+|---|---:|---:|---:|---:|
+| Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
+| Mycology | 12 | 12/15 | 80,0 % | 9,60 |
+| Laboratory | 14 | 9/10 | 90,0 % | 12,60 |
+| Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
+| Application | 10 | 7/8 | 87,5 % | 8,75 |
+| SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
+| Synchronisation hors ligne | 10 | 3/6 | 50,0 % | 5,00 |
+| Supabase | 8 | 0/5 | 0,0 % | 0,00 |
+| Données satellitaires et environnementales historiques | 6 | 0/5 | 0,0 % | 0,00 |
+| OSINT historique | 3 | 0/4 | 0,0 % | 0,00 |
+| IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
+| Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
+| Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
+| **Global pondéré** | **100** | — | — | **51,52 %** |
+
+Le global affiché est donc **51,5 %** au dernier recalcul. Laboratory passe de 8/10 à 9/10, soit +1,40 point global ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+
+## 6. Règles de mise à jour
+
+- Ne jamais modifier les poids pour améliorer artificiellement le global.
+- Ne cocher un jalon qu'avec une preuve dans le code, les tests ou une validation d'intégration adaptée.
+- Un test unitaire seul ne valide pas un adaptateur de production ; une documentation seule ne valide pas une intégration.
+- Garder les fonctionnalités historiques distinctes des fonctionnalités Next.
+- Recalculer le global après chaque changement de statut, avec les mêmes poids et le même dénominateur.
+- Si un jalon est subdivisé, conserver son poids total et documenter la subdivision avant de recalculer.
+- Conserver le SHA de référence pour que les chiffres puissent être reproduits.
+
+
+### Suivi interne du jalon 4 — worker de synchronisation (non comptabilisé)
+
+Le jalon 4 reste officiellement ouvert tant que le worker complet n'est pas exécuté et validé dans les runtimes cibles. Pour suivre le chantier sans modifier le dénominateur officiel, l'implémentation est suivie en cinq sous-étapes de même poids, avec fractionnement explicite des étapes partielles :
+
+| Sous-étape du worker | État | Avancement |
+|---|---|---:|
+| 1. Crate runtime et politique de durée des leases | Validé | 1,00/1 |
+| 2. Lecture transactionnelle de l'outbox et orchestration FIFO | Validé | 1,00/1 |
+| 3. Claim exclusif commité avant tout appel réseau | Validé | 1,00/1 |
+| 4. Transport, validation des reçus et persistance des outcomes | Partiel : dispatch typé, succès/conflit/rejet permanent persistés sous lease et test SQLite après redémarrage ; adaptateur réseau concret absent | 0,85/1 |
+| 5. Reprise après crash et intégration | Partiel : récupération SQLite, jeton paresseux, orchestration one-shot, horloge injectée, test de passage exclusif de l'opération claimée à la factory et tests d'échec de commit des outcomes ; runtime Android/Web et scheduler absents | 0,50/1 |
+| **Sous-avancement interne** | **4,35/5** | **87,0 %** |
+
+Les trois premières sous-étapes sont implémentées dans `crates/cultureops-sync-runtime` : politique de durée et création du lease à partir d'un token fourni par la plateforme ; lecture FIFO dans une transaction séparée et commitée avant décision ; claim dans une seconde transaction commitée avant de retourner `Claimed`. Les tests SQLite de stockage couvrent l'exclusivité, les leases durables, la récupération après réouverture et le rejet d'un ancien propriétaire. Le token propriétaire doit toujours venir d'un fournisseur cryptographiquement sûr de la plateforme.
+
+La sous-étape 4 comprend maintenant `SyncTransportPort`, `send_validated_envelope`, `dispatch_claimed_delivery` et `dispatch_claimed_delivery_with_clock`. Le runtime contrôle le scope, l'identité de l'opération, le digest et les capacités serveur avant l'envoi, puis échantillonne l'horloge juste avant le transport. Après le retour réseau, il échantillonne un horodatage frais, vérifie à nouveau le lease, valide le reçu et persiste l'acquittement dans une transaction locale. Le test `clocked_transport_samples_dispatch_time_after_validation_and_before_send` vérifie l'ordre horloge → transport ; le test SQLite `sqlite_dispatch_rejects_a_response_received_after_lease_expiry` vérifie qu'une réponse tardive ne peut pas acquitter l'opération et que celle-ci reste pending. Le test `tests/dispatch_sqlite.rs` utilise un transport simulé et un vrai fichier SQLite pour vérifier le parcours claim → transport → acquittement durable et disparition de la file pending. Le runtime persiste également les conflits et les rejets permanents owner-checked ; le rejet est conservé dans `sync_outbox_rejections` (schéma v9), relu comme `Rejected { code }` après réouverture et exclu des files `pending`/`pending_entries`. Le test de rejet ferme puis rouvre le fichier SQLite et vérifie ces invariants. Le transport réseau effectif (authentification, HTTP/API et décodage strict de la réponse côté adaptateur) reste à fournir par Android/Web ou par un service dédié.
+
+La sous-étape 5 couvre deux chemins de reprise. `recover_ambiguous_claim` recharge les entrées dans une nouvelle transaction et distingue lease actif, lease expiré et état incohérent. `recover_ambiguous_acknowledgement` relit la phase durable dans une transaction fraîche : un acquittement déjà enregistré devient `CompleteLocally`, une opération encore pending devient `ReevaluateQueue`, et une ligne absente, conflictuelle ou rejetée devient `Pause`. Le port de file expose une lecture de phase ; l'adaptateur SQLite l'implémente à partir de la table durable. Le test d'intégration `sqlite_recovery.rs` vérifie la réouverture du fichier SQLite après un acquittement commité et confirme que l'opération ne réapparaît pas dans la file pending. Le workflow **CultureOps Rust Core** a validé formatage, frontières, tests du workspace et Clippy sur le commit `bf06eddfa69d7b77f25ce10abacf5a4251729785`. Le test `one_shot_worker_prepares_only_the_exact_fifo_operation_that_was_claimed` utilise deux entrées FIFO et vérifie que la factory ne reçoit que l'identifiant de la tête revendiquée, après commit des transactions de lecture et de claim. Le test `terminal_outcome_persistence_never_reports_success_when_commit_fails` couvre les chemins Accepted, Conflict et Rejected : si le commit local échoue, chaque API retourne une erreur de persistance au lieu d'annoncer un outcome terminal réussi.
+
+Le 87,0 % interne ne signifie pas que le worker est terminé : il manque un adaptateur réseau concret, la boucle worker/dispatcher, l'intégration dans les runtimes Android/Web et des scénarios de crash plus larges. La synchronisation hors ligne reste officiellement à **3/6 = 50,0 %**, et le global pondéré reste à **48,72 %** jusqu'à validation complète du jalon et des autres blocs.
+
+
+## Validation du commit c2acc95 — 9 décembre 2026
+
+- Le test SQLite `sqlite_reopen_recognizes_acknowledgement_after_ambiguous_commit_without_redelivery` est présent dans `tests/sqlite_recovery.rs`. Il commit un acquittement, simule la perte de sa confirmation en fermant le store, rouvre la base, appelle `recover_ambiguous_acknowledgement`, vérifie `CompleteLocally`, confirme que la file pending est vide et qu'un nouveau claim retourne `Idle`.
+- Workflow **CultureOps Rust Core** : run `48201740042`, réussite.
+- Workflow **CI** général : run `48201740194`, réussite. Le job `cultureops-rust`, les tests navigateur storefront/explorateur/écosystème, les tests Supabase et les contrôles firmware présents dans ce run ont terminé avec succès.
+- Cette validation confirme le code déjà présent sur `c2acc95b270045f0ddf31555abe7b8e849c8c18d`. Elle ne constitue pas encore un test unique qui traverse `run_one_sync_worker_invocation`, provoque une confirmation de commit perdue après dispatch, puis déclenche automatiquement la récupération. Cette preuve de bout en bout reste ouverte.
+- Aucun jalon officiel supplémentaire n'est validé : worker interne **87,0 %**, synchronisation hors ligne **3/6 = 50,0 %**, global pondéré **48,72 %**.
+
+
+## Validation Rust actualisée — 11 décembre 2026
+
+Référence de code : commit `67aa7235b74e8f8fae595a10797b477defbf2528` sur `cultureops-next/rust-first`, PR #438 toujours ouverte et en brouillon.
+
+- Workflow **CultureOps Rust Core** : run `48870155481`, terminé avec succès. Formatage, frontières entre domaines, tests `cargo test --workspace --all-targets` et Clippy `cargo clippy --workspace --all-targets -- -D warnings` validés.
+- Workflow **CI** général : run `48870155588`. Le job `cultureops-rust` a terminé avec succès : `cargo test --workspace`, formatage et Clippy avec avertissements interdits. Les autres jobs de ce workflow étaient encore en cours lors de cette mise à jour ; ne pas présenter la CI générale comme entièrement terminée.
+- Les tests SQLite de migration ont été réalignés sur le schéma v12 : fixtures v9/v10 avec outbox existante, préservation d'un payload outbox pendant la migration, remise à l'état v7/v6 en retirant aussi `retry_not_before`, et attente de la version supportée 12.
+- Le test de récupération après commit ambigu du worker one-shot reste couvert par `tests/dispatch_sqlite.rs` et `tests/sqlite_recovery.rs`. Le contrat serveur, le transport HTTP concret et les runtimes Android/Web restent hors de cette validation.
+
+Aucun jalon architectural supplémentaire n'est coché par cette passe de correction et de validation. Les poids et dénominateurs restent inchangés : worker de synchronisation suivi en interne **87,0 %**, synchronisation hors ligne officielle **3/6 = 50,0 %**, global pondéré **48,72 %** (affichage **48,7 %**).
+
+
+## Contrat Sync v1 — proposition soumise à décision, 11 décembre 2026
+
+- Proposition ajoutée : `docs/architecture/sync-wire-contract-proposal-v1.md`, version initiale `7fe6246f8bbccf0d743a941466c31477caa0a967`, précisée par `a0255ad95619b02bf9bd1ef933c4c750391311be`.
+- Elle recommande REST HTTPS, GET capacités, POST unitaire, Base64 standard pour les octets canoniques, SHA-256 hex minuscule, mapping HTTP et fixtures de conformité.
+- **Statut non approuvé** : aucun DTO normatif, code transport, endpoint, changement Supabase ou déploiement n'a été créé. Les décisions listées dans la section 8 nécessitent validation explicite.
+- Le workflow CI général run `48870155588` a maintenant terminé : 13/13 jobs terminés avec succès. Le job Rust, migrations Supabase, tests authentifiés Culture Ops, tests navigateur, firmware, secrets et régressions ont réussi.
+- La proposition clarifie le prochain travail mais n'ajoute aucun jalon architectural livré. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+## Traçabilité du contrat Sync v1 — 11 décembre 2026
+
+- La proposition wire v1 a été complétée par une matrice de correspondance avec les types Rust réellement présents : `SyncCapabilityDocument`, les limites batch/octet, les codes de conflits, autorisation, erreurs transitoires et rejets.
+- Les limites d'octets ne sont pas inventées : leurs valeurs restent à décider. La proposition fixe seulement la règle de cohérence et le mode v1 sans batch.
+- Les codes wire sont explicitement reliés aux variantes Core ; toute extension `outcome_unknown` reste une décision séparée, non présentée comme une variante existante.
+- Le scope du reçu est reconstruit avec l'identité authentifiée locale ; aucun `user_id` n'est ajouté au DTO.
+- Commit de traçabilité : `28d76e1ed53ccedd849ba6f3358f7eb984166966`.
+- Aucun code produit, endpoint ou schéma Supabase modifié. Aucun jalon de progression n'est gagné : sync offline **50,0 %**, worker interne **87,0 %**, global **48,72 %**.
+
+
+## Échec du transport et expiration du claim — 11 décembre 2026
+
+- Inspection de `run_one_sync_worker_invocation`, `dispatch_claimed_delivery_with_clock` et des erreurs `SyncRuntimeDispatchError` dans `crates/cultureops-sync-runtime/src/lib.rs`.
+- Comportement observé : une erreur de transport est remontée comme `SyncRuntimeWorkerError::Dispatch`. Le worker ne libère pas le claim et ne programme pas un retry local immédiat. Le lease durable reste donc la barrière de reprise ; le scheduler ne peut reprendre l'opération qu'après l'expiration du lease.
+- Interprétation de sûreté : un timeout ou une rupture réseau ne prouve pas que le serveur n'a pas appliqué l'opération. Ne pas convertir automatiquement cette erreur en retry immédiat ni en rejet permanent. Une nouvelle tentative doit conserver la même identité d'opération et le même digest, sous réserve du contrat idempotent serveur encore à approuver.
+- Les chemins de commit ambigu de claim, retry et acknowledgement disposent de récupérations distinctes ; le worker traite explicitement les deux derniers cas dans son orchestration. Le transport en échec reste un cas distinct, sans mutation locale terminale.
+- Point de couverture restant : ajouter un test worker one-shot avec un transport qui retourne une erreur, vérifier que l'opération n'est ni acquittée ni marquée en rejet et que le claim reste durable jusqu'à son expiration, puis vérifier la reprise après expiration. Le code observé n'est pas modifié dans cette passe ; aucun test n'a été exécuté localement.
+- Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**. La couverture de ce cas est un travail de validation à faire, pas une progression acquise.
+
+
+## Test worker — erreur de transport et reprise du lease — 11 décembre 2026
+
+- Test d'intégration ajouté dans `crates/cultureops-sync-runtime/tests/dispatch_sqlite.rs` : `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation`.
+- Le scénario utilise un vrai fichier SQLite et un transport qui retourne une erreur réseau. Il vérifie que le worker remonte l'erreur typée, que l'opération reste Pending, que le compteur de tentative reste à 1, que le lease initial expire à t=190, et qu'une tentative à t=120 attend au lieu de reprendre l'opération.
+- À t=190, le test vérifie que la même opération et le même digest redeviennent revendicables avec un nouveau propriétaire. Il couvre ainsi la conservation du claim après une erreur de transport, distinctement de l'annulation d'une future en vol.
+- Commit du test : `d88e4ae675c537dae30865a68bd81bc08c5554cb`. Aucun code de production modifié.
+- **Validation en attente** : aucun workflow GitHub Actions n'est encore remonté pour ce commit au moment de l'inscription. Ne pas annoncer le test comme exécuté ou réussi avant résultat CI.
+- Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+### Correction de formatage — test erreur de transport
+
+- Le premier workflow Rust dédié du test (run `48881114548`, commit `b750fe6de8111aea7dd202074fda1c1648bd3686`) a échoué uniquement à l'étape `cargo fmt --all -- --check` : une ligne vide supplémentaire précédait le nouveau test. Les étapes dépendances, tests et Clippy ont été ignorées après cet échec.
+- Correction minimale appliquée au fichier de test, sans changement de logique : commit `5067c525ce59a1e6a7d329676a2672aca8940136`.
+- La validation du test lui-même reste en attente d'un nouveau workflow sur ce commit. Aucun résultat de test ou Clippy n'est revendiqué.
+
+
+### Validation du test worker — erreur de transport — 11 décembre 2026
+
+- Le test d'intégration SQLite `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation` est présent dans `crates/cultureops-sync-runtime/tests/dispatch_sqlite.rs`.
+- Le scénario vérifie l'erreur transport typée, l'état Pending, l'identité de l'opération, le digest, le compteur et l'horodatage de tentative, ainsi que l'expiration durable du lease à t=190.
+- La reprise à t=120 retourne `WaitUntil(190)`; à t=190, le même operation ID est revendicable avec un nouveau propriétaire.
+- GitHub Actions **CultureOps Rust Core**, run `48881241845`, commit de tête `bdc312e0c228533c6ca8fcd098f253538a38b60b` : terminé avec succès. Le test est donc exécuté et validé dans le workflow Rust dédié.
+- La CI générale run `48881241962` est encore en cours au moment de ce contrôle.
+- Aucun code de production n'a été modifié dans cette tranche. Aucun jalon officiel supplémentaire n'est validé : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+### Test de reprise après réouverture SQLite — 11 décembre 2026
+
+- Le test `sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same_operation` a été renforcé : après l'erreur transport et la vérification de l'état durable, il ferme la connexion SQLite initiale et rouvre le même fichier avant de tester le délai d'attente et la reprise du claim.
+- Les assertions à t=120 et t=190 utilisent désormais exclusivement la nouvelle instance `SqliteLocalStore`, ce qui teste la récupération à partir de l'état persistant après fermeture de la connexion.
+- Commit du test : `ed58dd15b85eff1851c5658c67d0112f32a3c6b5`.
+- GitHub Actions **CultureOps Rust Core**, run `48882020903`, a terminé avec succès sur ce commit : le test renforcé est validé par le workflow Rust dédié.
+- La CI générale du commit test (run `48882021030`) et du commit documentaire précédent (run `48882054026`) reste en cours ; aucun échec n'est remonté, mais plusieurs jobs navigateur/E2E/firmware ne sont pas terminés.
+- Aucun code de production modifié. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**.
+
+
+### Perte de confirmation du commit de claim SQLite — 11 décembre 2026
+
+- Le test `one_shot_worker_recovers_ambiguous_sqlite_claim_commit_without_preparing_or_sending` injecte la perte de confirmation du commit durable du claim. Il vérifie l'absence de préparation d'enveloppe et d'appel transport tant que le lease persiste, puis ferme/réouvre SQLite et contrôle la persistance de la même opération, du digest, du compteur et de l'horodatage de tentative et de l'expiration du lease.
+- Commit du test : `ca68a282e5971e357dcd30ec9ddf9e0a7ef10e9c`. GitHub Actions **CultureOps Rust Core**, run `48884234445` : succès ; tests workspace, formatage et Clippy réussis sur la toolchain minimale du projet.
+- La CI générale de la PR, run `48884234441`, est encore en cours : 12 jobs sur 13 sont terminés avec succès ; le contrôle navigateur `explorer-2d-browser-smoke` reste actif au dernier contrôle.
+- Aucun jalon métier supplémentaire n'est validé par ce test de résilience. Progression officielle inchangée : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %**. Aucun endpoint, adaptateur réseau ou changement Supabase n'a été introduit.
+
+- Mise à jour CI générale : le workflow de PR `48884234441` sur le commit `ca68a282e5971e357dcd30ec9ddf9e0a7ef10e9c` est désormais terminé avec **13/13 jobs réussis**, y compris `explorer-2d-browser-smoke` (scène continue, sélection directe, zoom, langues et Academy sur le moteur partagé). Aucun échec.
+
+
+### Validation CI générale — commit documentaire a04a2aa — 12 décembre 2026
+
+- Le workflow **CultureOps Rust Core**, run `48885036653`, est terminé avec succès.
+- La CI générale de la PR, run `48885036640`, est terminée avec **13/13 jobs réussis**. Cela inclut les deux derniers contrôles navigateur `explorer-2d-browser-smoke` et `ecosystem-browser-smoke`, ainsi que les contrôles firmware, Supabase, CultureOps authentifié et régression écosystème.
+- La PR #438 reste ouverte, en brouillon et non fusionnée. Tête vérifiée : `a04a2aa0eb31ceb16f425c44c241f1585451c1db`.
+- Aucun changement de code métier ou de contrat réseau dans cette tranche. Les pourcentages officiels restent inchangés : global pondéré **48,72 %** ; synchronisation hors ligne **3/6 = 50,0 %** ; worker interne **87,0 %**.
+
+
+### Récupération d'un accusé de réception au commit ambigu — 12 décembre 2026
+
+- Le worker propage désormais les décisions de récupération au planificateur au lieu de les convertir en erreur de dispatch : une opération durablement **Acknowledged** termine localement avec `RecoveredAcknowledgement`; une opération encore **Pending** retourne `ReevaluateQueue`; une opération **Conflicted**, **Rejected** ou absente retourne `Paused`.
+- Le test `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending` couvre ces branches. Aucun nouvel envoi réseau n'est déclenché par la récupération.
+- Correctif de comportement : commit `50dac94416de1baac2e5c67dc428528a3df56142`. Correction rustfmt : commit `a8c6f61980269f0a90c03f1d9d57737d9bcf1125`.
+- GitHub Actions **CultureOps Rust Core**, run `48898109432`, sur `a8c6f61` : succès complet. Tests du workspace, formatage et Clippy réussis.
+- CI générale de la PR, run `48898109432` : **13/13 jobs réussis**, dont firmware, navigateur, CultureOps authentifié, Supabase et tests de régression.
+- PR #438 vérifiée ouverte, en brouillon et non fusionnée. Aucun endpoint, contrat réseau ou changement Supabase introduit.
+- Les jalons officiels restent inchangés : global pondéré **48,72 %**, synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**.
+
+
+## Validation de la récupération d'accusé — phase Rejected — 12 décembre 2026
+
+- Le test `worker_recovers_only_durable_acknowledgement_after_commit_error_without_resending` couvre désormais explicitement la phase `Rejected { code: InvalidEnvelope }`, en plus des phases Acknowledged, Pending, Conflicted et de l'absence de ligne.
+- Pour une phase Rejected durable, la récupération retourne `SyncRuntimeWorkerOutcome::Paused` ; aucun nouvel envoi réseau n'est effectué.
+- Commit du test : `15647b117b129692ed11a40c61beb5938ed4d2c0`.
+- GitHub Actions CI générale, run `48899883604` : 13/13 jobs terminés avec succès. Le job `cultureops-rust` a validé les tests du workspace, `cargo fmt --check` et Clippy avec avertissements interdits.
+- Cette couverture supplémentaire ne valide ni le transport serveur ni le contrat wire proposé. Aucun jalon officiel supplémentaire n'est coché : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %** (affichage **48,7 %**). La PR #438 reste ouverte, en brouillon et non fusionnée.
+
+
+### Commit ambigu du snapshot de récupération d'accusé — 12 décembre 2026
+
+- Nouveau test `acknowledgement_recovery_does_not_accept_a_phase_when_fresh_read_commit_fails` : même si la lecture fraîche retourne en mémoire une phase `Acknowledged`, le runtime ne l'accepte pas lorsque le commit de la transaction de lecture échoue. Il retourne l'erreur `CommitAcknowledgementRecoveryRead` et ne valide aucun commit.
+- Commit : `81038e59cb06cbcd7276628afef4cdefab003284`.
+- GitHub Actions **CultureOps Rust Core**, run `48901182570` : succès. CI générale de PR, run `48901182745` : **13/13 jobs réussis**, dont `explorer-2d-browser-smoke`.
+- PR #438 vérifiée ouverte, en brouillon et non fusionnée ; tête `81038e59cb06cbcd7276628afef4cdefab003284`.
+- Aucun endpoint, transport concret, changement Supabase ou contrat wire approuvé. Jalons officiels inchangés : synchronisation hors ligne **3/6 = 50,0 %**, worker interne **87,0 %**, global pondéré **48,72 %** (affichage **48,7 %**).
+
+
+## Validation du jalon Laboratory 9 — équipements et opérations — 12 décembre 2026
+
+- Le domaine `equipment.rs` fournit les identifiants et types d'équipement, le catalogue validé, les événements append-only, l'historique chronologique, les échéances de calibration/maintenance et leur suivi.
+- `EquipmentRegister::operational_reports` produit un instantané par équipement avec dernière activité, dernier service et échéances encore ouvertes à la date demandée ; les événements postérieurs à l'instantané sont exclus.
+- Les tests d'intégration `equipment_operations.rs` couvrent le catalogue, l'historique, les appendions, les échéances, les rapports consolidés et les lectures historiques.
+- Commit de code validé : `73eb89977844df2a754708ba444d512d56b01282`. GitHub Actions **CultureOps Rust Core**, run `48917062966`, et **CI** générale, run `48917062988`, terminés avec succès.
+- Le jalon Laboratory 9 est donc validé : **9/10 = 90,0 %**. Le jalon 10 reste ouvert : retrait des façades et règles métier transitoires de Core.
+- Global recalculé à poids constants : **51,52 %** (affichage **51,5 %**). PR #438 reste ouverte, en brouillon et non fusionnée.

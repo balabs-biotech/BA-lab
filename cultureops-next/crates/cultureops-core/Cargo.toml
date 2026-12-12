@@ -1,0 +1,18 @@
+[package]
+name = "cultureops-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Pure domain core for CultureOps Next"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+cultureops-kernel = { path = "../cultureops-kernel" }
+cultureops-application = { path = "../cultureops-application" }
+cultureops-mycology = { path = "../cultureops-mycology" }
+cultureops-green-tech = { path = "../cultureops-green-tech" }
+cultureops-laboratory = { path = "../cultureops-laboratory" }
+sha2 = "0.10"
