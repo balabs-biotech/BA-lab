@@ -83,6 +83,7 @@ pub enum CrossDomainRelation {
     ExperimentUnitOrigin,
     ObservationOfBiologicalEvent,
     MeasurementOfBiologicalEvent,
+    EventSampleOrigin,
 }
 
 /// Validation errors for cross-domain links.
@@ -153,6 +154,10 @@ impl CrossDomainLink {
             CrossDomainRelation::MeasurementOfBiologicalEvent => {
                 source.kind == ApplicationReferenceKind::LaboratoryMeasurement
                     && target.kind == ApplicationReferenceKind::MycologyBiologicalEvent
+            }
+            CrossDomainRelation::EventSampleOrigin => {
+                source.kind == ApplicationReferenceKind::MycologyBiologicalEvent
+                    && target.kind == ApplicationReferenceKind::MycologySample
             }
         };
 
