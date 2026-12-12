@@ -3785,6 +3785,20 @@ mod tests {
     }
 
     #[test]
+    fn event_log_legacy_and_canonical_constructors_are_equivalent() {
+        let register = culture_register_for_events();
+        let events = vec![
+            culture_event("EV-PARITY-2", "CUL-001", CultureEventKind::Transferred, 200, None),
+            culture_event("EV-PARITY-1", "CUL-001", CultureEventKind::Created, 100, None),
+        ];
+
+        let legacy = EventLog::new(events.clone(), &register).unwrap();
+        let canonical = EventLog::from_biological(events, &register.biological).unwrap();
+
+        assert_eq!(legacy, canonical);
+    }
+
+    #[test]
     fn event_log_accepts_events_for_known_cultures_and_orders_them_chronologically() {
         let register = culture_register_for_events();
         let log = EventLog::new(
