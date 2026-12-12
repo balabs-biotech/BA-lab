@@ -4,6 +4,8 @@
 //! bounded-context implementations. Domain crates remain independent from it,
 //! and Application remains independent from every domain crate.
 
+#[cfg(test)]
+mod composed_relationships;
 mod biological_reference;
 mod laboratory_relationships;
 mod material_catalog;
