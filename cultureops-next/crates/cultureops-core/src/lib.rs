@@ -19,8 +19,6 @@ pub use cultureops_mycology::{
 };
 
 
-mod material_catalog_resolver;
-pub use material_catalog_resolver::*;
 
 mod application_context;
 pub use application_context::*;
