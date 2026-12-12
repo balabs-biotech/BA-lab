@@ -2,10 +2,10 @@
 
 use cultureops_application::MaterialCatalogResolver;
 use cultureops_mycology::{
-    BiologicalCatalog, CultureEvent, CultureRecord, EventId, MycologyCultureRegister,
+    BiologicalCatalog, CultureEvent, CultureId, CultureRecord, EventId, MycologyCultureRegister,
     MycologyEventLog, MycologyEventLogError, MycologyObservationRegister,
     MycologyObservationRegisterError, MycologySampleRegister, MycologySampleRegisterError,
-    ObservationRecord, SampleRecord,
+    ObservationId, ObservationRecord, ObservationTarget, SampleId, SampleRecord,
 };
 
 use crate::{build_validated_mycology_culture_register, CultureCompositionError};
@@ -38,6 +38,35 @@ impl MycologyComposition {
 
     pub fn observations(&self) -> &MycologyObservationRegister {
         &self.observations
+    }
+
+    /// Returns the culture event timeline in chronological order.
+    pub fn events_for_culture(&self, culture_id: &CultureId) -> Vec<&CultureEvent> {
+        self.events.for_culture(culture_id)
+    }
+
+    /// Returns samples collected from a culture in chronological order.
+    pub fn samples_for_culture(&self, culture_id: &CultureId) -> Vec<&SampleRecord> {
+        self.samples.samples_for_culture(culture_id)
+    }
+
+    /// Returns observations for a biological target in chronological order.
+    pub fn observations_for_target(
+        &self,
+        target: &ObservationTarget,
+    ) -> Vec<&ObservationRecord> {
+        self.observations.for_target(target)
+    }
+
+    pub fn sample(&self, id: &SampleId) -> Result<&SampleRecord, MycologySampleRegisterError> {
+        self.samples.sample(id)
+    }
+
+    pub fn observation(
+        &self,
+        id: &ObservationId,
+    ) -> Result<&ObservationRecord, MycologyObservationRegisterError> {
+        self.observations.observation(id)
     }
 }
 
