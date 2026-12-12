@@ -340,11 +340,13 @@ mod tests {
         .unwrap();
         assert_eq!(
             resolver.resolve(&outcome),
-            Ok(ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
-                experiment: VersionedReference::from_versioned("EXP-LAB", 3).unwrap(),
-                target: expected_target,
-                culture: expected_culture,
-            })
+            Ok(
+                ResolvedApplicationReference::LaboratoryProtocolStepOutcome {
+                    experiment: VersionedReference::from_versioned("EXP-LAB", 3).unwrap(),
+                    target: expected_target,
+                    culture: expected_culture,
+                }
+            )
         );
     }
 }
