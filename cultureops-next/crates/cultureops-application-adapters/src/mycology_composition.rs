@@ -45,8 +45,8 @@ pub fn build_mycology_composition<R: MaterialCatalogResolver>(
 ) -> Result<MycologyComposition, MycologyCompositionError> {
     let cultures = build_validated_mycology_culture_register(catalog, cultures, resolver)
         .map_err(MycologyCompositionError::Cultures)?;
-    let events = MycologyEventLog::new(events, &cultures)
-        .map_err(MycologyCompositionError::EventLog)?;
+    let events =
+        MycologyEventLog::new(events, &cultures).map_err(MycologyCompositionError::EventLog)?;
 
     Ok(MycologyComposition { cultures, events })
 }
@@ -140,7 +140,7 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(composition.cultures().culture(&CultureId::parse("CUL-COMP").unwrap()).is_ok(), true);
+        assert!(composition.cultures().culture(&CultureId::parse("CUL-COMP").unwrap()).is_ok());
         assert_eq!(composition.events().events().len(), 1);
     }
 
@@ -170,10 +170,7 @@ mod tests {
         let result = build_mycology_composition(
             catalog(),
             vec![culture()],
-            vec![
-                event("EV-DUP", "CUL-COMP"),
-                event("EV-DUP", "CUL-COMP"),
-            ],
+            vec![event("EV-DUP", "CUL-COMP"), event("EV-DUP", "CUL-COMP")],
             &resolver,
         );
 
