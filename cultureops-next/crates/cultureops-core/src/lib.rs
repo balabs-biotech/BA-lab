@@ -3008,37 +3008,43 @@ impl ObservationRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
+        Self::from_mycology(observations, &cultures.biological, &samples.biological)
+    }
+
+    pub fn from_mycology(
+        observations: Vec<ObservationRecord>,
+        cultures: &MycologyCultureRegister,
+        samples: &MycologySampleRegister,
+    ) -> Result<Self, DomainError> {
         let biological_records = observations
             .iter()
             .map(|item| item.biological.clone())
             .collect();
-        let biological = MycologyObservationRegister::new(
-            biological_records,
-            &cultures.biological,
-            &samples.biological,
-        )
-        .map_err(|error| match error {
-            MycologyObservationRegisterError::DuplicateObservationId => {
-                DomainError::DuplicateObservationId
-            }
-            MycologyObservationRegisterError::CultureNotFound {
-                observation,
-                culture,
-            } => DomainError::ObservationCultureNotFound {
-                observation,
-                culture,
-            },
-            MycologyObservationRegisterError::SampleNotFound {
-                observation,
-                sample,
-            } => DomainError::ObservationSampleNotFound {
-                observation,
-                sample,
-            },
-            MycologyObservationRegisterError::ObservationNotFound => {
-                DomainError::ObservationNotFound
-            }
-        })?;
+        let biological =
+            MycologyObservationRegister::new(biological_records, cultures, samples).map_err(
+                |error| match error {
+                    MycologyObservationRegisterError::DuplicateObservationId => {
+                        DomainError::DuplicateObservationId
+                    }
+                    MycologyObservationRegisterError::CultureNotFound {
+                        observation,
+                        culture,
+                    } => DomainError::ObservationCultureNotFound {
+                        observation,
+                        culture,
+                    },
+                    MycologyObservationRegisterError::SampleNotFound {
+                        observation,
+                        sample,
+                    } => DomainError::ObservationSampleNotFound {
+                        observation,
+                        sample,
+                    },
+                    MycologyObservationRegisterError::ObservationNotFound => {
+                        DomainError::ObservationNotFound
+                    }
+                },
+            )?;
         Ok(Self {
             observations,
             biological,
