@@ -399,6 +399,27 @@ mod tests {
     }
 
     #[test]
+    fn event_can_be_linked_to_a_sample_through_an_opaque_application_relation() {
+        let event = reference(
+            ApplicationReferenceKind::MycologyBiologicalEvent,
+            "event:1",
+        );
+        let sample = reference(ApplicationReferenceKind::MycologySample, "sample:1");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::EventSampleOrigin,
+            event.clone(),
+            sample.clone(),
+            None,
+        )
+        .unwrap();
+
+        assert_eq!(link.relation(), CrossDomainRelation::EventSampleOrigin);
+        assert_eq!(link.source(), &event);
+        assert_eq!(link.target(), &sample);
+        assert_eq!(link.context(), None);
+    }
+
+    #[test]
     fn application_reference_preserves_opaque_versioned_identifier() {
         let reference = ApplicationReference::from_versioned(
             ApplicationReferenceKind::MycologyCulture,
