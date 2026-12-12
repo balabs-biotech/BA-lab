@@ -195,10 +195,9 @@ mod tests {
     use crate::{CompositeCrossDomainReferenceResolver, MycologyCrossDomainReferenceResolver};
     use cultureops_application::{CrossDomainLinkValidator, CrossDomainReferenceResolver};
     use cultureops_laboratory::{
-        ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, MeasurementRecord,
-        Material, MaterialCategory, MaterialLot, MaterialLotRegister, MaterialRegister,
-        ProtocolDefinition, ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome,
-        ProtocolStepStatus,
+        ExperimentRecord, ExperimentalUnit, ExperimentalUnitId, Material, MaterialCategory,
+        MaterialLot, MaterialLotRegister, MaterialRegister, MeasurementRecord, ProtocolDefinition,
+        ProtocolId, ProtocolRegister, ProtocolStep, ProtocolStepOutcome, ProtocolStepStatus,
     };
     use cultureops_mycology::{
         BiologicalCatalog, CultureEvent, CultureEventKind, CultureId, CultureRecord, EventId,
@@ -337,18 +336,29 @@ mod tests {
         .unwrap();
 
         let materials = MaterialRegister::new(vec![
-            Material::new("MAT-OPAQUE", "Culture medium", MaterialCategory::CultureMedium)
-                .unwrap(),
-            Material::new("MAT-GRAIN", "Grain substrate", MaterialCategory::Substrate)
-                .unwrap(),
+            Material::new(
+                "MAT-OPAQUE",
+                "Culture medium",
+                MaterialCategory::CultureMedium,
+            )
+            .unwrap(),
+            Material::new("MAT-GRAIN", "Grain substrate", MaterialCategory::Substrate).unwrap(),
         ])
         .unwrap();
         let material_lots = MaterialLotRegister::new(
             vec![
                 MaterialLot::new("LOT-MATCH", "MAT-OPAQUE", "BATCH-AGAR", 1, None, 1.0, "kg")
                     .unwrap(),
-                MaterialLot::new("LOT-MISMATCH", "MAT-GRAIN", "BATCH-GRAIN", 1, None, 1.0, "kg")
-                    .unwrap(),
+                MaterialLot::new(
+                    "LOT-MISMATCH",
+                    "MAT-GRAIN",
+                    "BATCH-GRAIN",
+                    1,
+                    None,
+                    1.0,
+                    "kg",
+                )
+                .unwrap(),
             ],
             &materials,
         )
