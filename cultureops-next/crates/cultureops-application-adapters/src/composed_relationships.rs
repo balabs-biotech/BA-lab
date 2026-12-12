@@ -1,7 +1,8 @@
 //! Composition of bounded-context reference resolvers at the adapter boundary.
 
 use cultureops_application::{
-    ApplicationReference, CrossDomainLinkValidationError, CrossDomainReferenceResolver,
+    validate_cross_domain_link_relationship, ApplicationReference, CrossDomainLink,
+    CrossDomainLinkValidationError, CrossDomainLinkValidator, CrossDomainReferenceResolver,
     ResolvedApplicationReference,
 };
 
@@ -42,6 +43,18 @@ impl CrossDomainReferenceResolver for CompositeCrossDomainReferenceResolver<'_> 
 /// Resolver-backed validator for application-level cross-domain links.
 pub struct ResolvedCrossDomainLinkValidator<'a> {
     resolver: &'a dyn CrossDomainReferenceResolver,
+}
+
+impl<'a> ResolvedCrossDomainLinkValidator<'a> {
+    pub fn new(resolver: &'a dyn CrossDomainReferenceResolver) -> Self {
+        Self { resolver }
+    }
+}
+
+impl CrossDomainLinkValidator for ResolvedCrossDomainLinkValidator<'_> {
+    fn validate(&self, link: &CrossDomainLink) -> Result<(), CrossDomainLinkValidationError> {
+        validate_cross_domain_link_relationship(self.resolver, link)
+    }
 }
 
 #[cfg(test)]
