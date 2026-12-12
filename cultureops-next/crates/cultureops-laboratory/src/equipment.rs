@@ -545,13 +545,9 @@ impl EquipmentRegister {
             .iter()
             .map(|item| EquipmentOperationalReport {
                 equipment: item,
-                latest_operation: operations
-                    .operations()
-                    .iter()
-                    .rev()
-                    .find(|operation| {
-                        operation.equipment_id == item.id && operation.occurred_at <= timestamp
-                    }),
+                latest_operation: operations.operations().iter().rev().find(|operation| {
+                    operation.equipment_id == item.id && operation.occurred_at <= timestamp
+                }),
                 latest_service: operations.operations().iter().rev().find(|operation| {
                     operation.equipment_id == item.id
                         && operation.occurred_at <= timestamp
