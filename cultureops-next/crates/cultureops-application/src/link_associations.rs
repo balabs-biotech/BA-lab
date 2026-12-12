@@ -405,10 +405,7 @@ mod tests {
 
     #[test]
     fn event_can_be_linked_to_a_sample_through_an_opaque_application_relation() {
-        let event = reference(
-            ApplicationReferenceKind::MycologyBiologicalEvent,
-            "event:1",
-        );
+        let event = reference(ApplicationReferenceKind::MycologyBiologicalEvent, "event:1");
         let sample = reference(ApplicationReferenceKind::MycologySample, "sample:1");
         let link = CrossDomainLink::new(
             CrossDomainRelation::EventSampleOrigin,
