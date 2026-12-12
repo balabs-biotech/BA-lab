@@ -1,0 +1,96 @@
+use cultureops_laboratory::{
+    Equipment, EquipmentId, EquipmentKind, EquipmentOperation, EquipmentOperationId,
+    EquipmentOperationKind, EquipmentOperationRegister, EquipmentRegister,
+    EquipmentRegisterError, EquipmentOperationRegisterError,
+};
+
+fn equipment(id: &str, commissioned_at: i64) -> Equipment {
+    Equipment::new(
+        EquipmentId::parse(id).unwrap(),
+        "Incubateur principal",
+        EquipmentKind::Incubator,
+        commissioned_at,
+    )
+    .unwrap()
+}
+
+fn operation(id: &str, equipment_id: &str, kind: EquipmentOperationKind, at: i64) -> EquipmentOperation {
+    EquipmentOperation::new(
+        EquipmentOperationId::parse(id).unwrap(),
+        EquipmentId::parse(equipment_id).unwrap(),
+        kind,
+        at,
+        Some("operator-1".to_owned()),
+        None,
+    )
+    .unwrap()
+}
+
+#[test]
+fn equipment_register_rejects_duplicate_equipment_ids() {
+    assert_eq!(
+        EquipmentRegister::new(vec![equipment("EQ-1", 10), equipment("EQ-1", 20)]),
+        Err(EquipmentRegisterError::DuplicateEquipmentId)
+    );
+}
+
+#[test]
+fn operation_register_rejects_unknown_equipment() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let result = EquipmentOperationRegister::new(
+        &equipment,
+        vec![operation("EV-1", "EQ-MISSING", EquipmentOperationKind::Calibration, 20)],
+    );
+    assert!(matches!(
+        result,
+        Err(EquipmentOperationRegisterError::EquipmentNotFound(_))
+    ));
+}
+
+#[test]
+fn operation_register_rejects_operations_before_commissioning() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let result = EquipmentOperationRegister::new(
+        &equipment,
+        vec![operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 9)],
+    );
+    assert_eq!(
+        result,
+        Err(EquipmentOperationRegisterError::OperationBeforeCommissioning)
+    );
+}
+
+#[test]
+fn equipment_history_is_chronological_and_keeps_equal_timestamp_order() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let register = EquipmentOperationRegister::new(
+        &equipment,
+        vec![
+            operation("EV-3", "EQ-1", EquipmentOperationKind::Use, 30),
+            operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 20),
+            operation("EV-2", "EQ-1", EquipmentOperationKind::Calibration, 20),
+        ],
+    )
+    .unwrap();
+
+    let history = register.for_equipment(&EquipmentId::parse("EQ-1").unwrap()).unwrap();
+    assert_eq!(
+        history.iter().map(|event| event.id().as_str()).collect::<Vec<_>>(),
+        vec!["EV-1", "EV-2", "EV-3"]
+    );
+}
+
+#[test]
+fn operation_register_rejects_duplicate_operation_ids() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    assert_eq!(
+        EquipmentOperationRegister::new(
+            &equipment,
+            vec![
+                operation("EV-1", "EQ-1", EquipmentOperationKind::Use, 20),
+                operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 30),
+            ],
+        ),
+        Err(EquipmentOperationRegisterError::DuplicateOperationId)
+    );
+}
