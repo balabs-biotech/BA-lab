@@ -414,7 +414,7 @@ mod tests {
         let expected_target = ResolvedBiologicalTarget::Sample(
             VersionedReference::from_versioned("SMP-LAB", 3).unwrap(),
         );
-        let expected_culture = VersionedReference::from_versioned("CUL-LAB", 3).unwrap();
+        let expected_culture = VersionedReference::new("CUL-LAB").unwrap();
         assert_eq!(
             resolver.resolve(&unit),
             Ok(ResolvedApplicationReference::LaboratoryExperimentalUnit {
