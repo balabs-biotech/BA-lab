@@ -6457,12 +6457,7 @@ mod experiment_origin_link_tests {
         ];
 
         assert_eq!(
-            ExperimentOriginLinkRegister::new(
-                links.clone(),
-                &experiments,
-                &events,
-                &samples,
-            ),
+            ExperimentOriginLinkRegister::new(links.clone(), &experiments, &events, &samples,),
             ExperimentOriginLinkRegister::from_mycology(
                 links,
                 &experiments,
