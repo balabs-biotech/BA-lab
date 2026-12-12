@@ -69,8 +69,7 @@ impl MycologyComposition {
             .iter()
             .filter(|observation| match observation.target() {
                 ObservationTarget::Culture(target_culture) => target_culture == culture_id,
-                ObservationTarget::Sample(target_sample) => sample_ids
-                    .contains(&target_sample),
+                ObservationTarget::Sample(target_sample) => sample_ids.contains(&target_sample),
             })
             .collect::<Vec<_>>();
         observations.sort_by_key(|observation| observation.observed_at());
