@@ -162,7 +162,8 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
                 let lot = lots.lot(&id)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
                 Ok(ResolvedApplicationReference::LaboratoryMaterialLot {
-                    material: lot.material_id().as_str().to_owned(),
+                    material: VersionedReference::new(lot.material_id().as_str())
+                        .map_err(|_| CrossDomainLinkValidationError::Unavailable)?,
                 })
             }
             ApplicationReferenceKind::LaboratoryMeasurement => {
