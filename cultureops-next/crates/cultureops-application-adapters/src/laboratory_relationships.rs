@@ -94,8 +94,8 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
                         }
                     }
                 }
-                let (experiment, unit) = found
-                    .ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
+                let (experiment, unit) =
+                    found.ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
                 let (target, culture) = self.resolve_subject(unit.subject())?;
                 Ok(ResolvedApplicationReference::LaboratoryExperimentalUnit {
                     experiment: Self::versioned(experiment.id().as_str(), version)?,
@@ -106,12 +106,19 @@ impl CrossDomainReferenceResolver for LaboratoryCrossDomainReferenceResolver<'_>
             ApplicationReferenceKind::LaboratoryProtocolStepOutcome => {
                 let id = ProtocolStepExecutionId::parse(value)
                     .map_err(|_| CrossDomainLinkValidationError::ReferenceNotFound)?;
-                let outcome = self.outcomes.outcomes().iter()
+                let outcome = self
+                    .outcomes
+                    .outcomes()
+                    .iter()
                     .find(|item| item.id() == &id)
                     .ok_or(CrossDomainLinkValidationError::ReferenceNotFound)?;
-                let experiment = self.experiments.experiment(outcome.experiment_id())
+                let experiment = self
+                    .experiments
+                    .experiment(outcome.experiment_id())
                     .map_err(|_| CrossDomainLinkValidationError::RelationshipMismatch)?;
-                let unit = experiment.units().iter()
+                let unit = experiment
+                    .units()
+                    .iter()
                     .find(|item| item.id() == outcome.unit_id())
                     .ok_or(CrossDomainLinkValidationError::RelationshipMismatch)?;
                 let (target, culture) = self.resolve_subject(unit.subject())?;
