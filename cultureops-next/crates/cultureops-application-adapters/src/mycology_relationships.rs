@@ -250,7 +250,7 @@ mod tests {
                 ApplicationReferenceKind::MycologyCulture,
                 "CUL-LINK"
             )),
-            Ok(ResolvedApplicationReference::BiologicalCulture { .. })
+            Ok(ResolvedApplicationReference::BiologicalCultureWithMaterial { .. })
         ));
         assert_eq!(
             resolver.resolve(&reference(
