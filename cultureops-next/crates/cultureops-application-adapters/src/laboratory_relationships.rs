@@ -264,9 +264,9 @@ mod tests {
         .unwrap();
         let outcomes = ProtocolExecutionRegister::new(
             vec![ProtocolStepOutcome::new(
-                "OUT-LAB",
-                "EXP-LAB",
-                "UNIT-LAB",
+                ProtocolStepExecutionId::parse("OUT-LAB").unwrap(),
+                ExperimentId::parse("EXP-LAB").unwrap(),
+                ExperimentalUnitId::parse("UNIT-LAB").unwrap(),
                 1,
                 ProtocolStepStatus::Completed,
                 11,
