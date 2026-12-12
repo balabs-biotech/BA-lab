@@ -322,6 +322,67 @@ mod tests {
         )
         .unwrap();
         assert_eq!(validator.validate(&measurement_event_link), Ok(()));
+
+        let experiment_ref = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::LaboratoryExperiment,
+            "EXP-LAB",
+            3,
+        )
+        .unwrap();
+        let unit_ref = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::LaboratoryExperimentalUnit,
+            "UNIT-LAB",
+            3,
+        )
+        .unwrap();
+        let event_ref = ApplicationReference::from_versioned(
+            ApplicationReferenceKind::MycologyBiologicalEvent,
+            "EV-LAB",
+            3,
+        )
+        .unwrap();
+        let origin_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ExperimentUnitOrigin,
+            unit_ref.clone(),
+            event_ref,
+            Some(experiment_ref.clone()),
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&origin_link), Ok(()));
+
+        let unit_evidence_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ExperimentUnitEvidence,
+            unit_ref,
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "MEAS-LAB",
+                3,
+            )
+            .unwrap(),
+            Some(experiment_ref),
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&unit_evidence_link), Ok(()));
+
+        let outcome_evidence_link = cultureops_application::CrossDomainLink::new(
+            cultureops_application::CrossDomainRelation::ProtocolOutcomeEvidence,
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryProtocolStepOutcome,
+                "OUT-LAB",
+                3,
+            )
+            .unwrap(),
+            ApplicationReference::from_versioned(
+                ApplicationReferenceKind::LaboratoryMeasurement,
+                "MEAS-LAB",
+                3,
+            )
+            .unwrap(),
+            None,
+        )
+        .unwrap();
+        assert_eq!(validator.validate(&outcome_evidence_link), Ok(()));
+
         let reference = ApplicationReference::from_versioned(
             ApplicationReferenceKind::LaboratoryMeasurement,
             "MEAS-LAB",
