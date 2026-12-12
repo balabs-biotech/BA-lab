@@ -530,3 +530,54 @@ fn service_operation_for_another_equipment_does_not_clear_deadline() {
         1
     );
 }
+
+#[test]
+fn latest_equipment_operation_returns_the_last_recorded_event() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let register = EquipmentOperationRegister::new(
+        &equipment,
+        vec![
+            operation("EV-1", "EQ-1", EquipmentOperationKind::Cleaning, 20),
+            operation("EV-2", "EQ-1", EquipmentOperationKind::Use, 30),
+            operation("EV-3", "EQ-1", EquipmentOperationKind::Inspection, 30),
+        ],
+    )
+    .unwrap();
+
+    let latest = register
+        .latest_for_equipment(&EquipmentId::parse("EQ-1").unwrap())
+        .unwrap();
+
+    assert_eq!(latest.id().as_str(), "EV-3");
+}
+
+#[test]
+fn latest_service_operation_ignores_later_non_service_events() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let register = EquipmentOperationRegister::new(
+        &equipment,
+        vec![
+            operation("EV-1", "EQ-1", EquipmentOperationKind::Calibration, 20),
+            operation("EV-2", "EQ-1", EquipmentOperationKind::Use, 30),
+            operation("EV-3", "EQ-1", EquipmentOperationKind::Maintenance, 40),
+            operation("EV-4", "EQ-1", EquipmentOperationKind::Cleaning, 50),
+        ],
+    )
+    .unwrap();
+
+    let latest_service = register
+        .latest_service_for_equipment(&EquipmentId::parse("EQ-1").unwrap())
+        .unwrap();
+
+    assert_eq!(latest_service.id().as_str(), "EV-3");
+}
+
+#[test]
+fn latest_equipment_operation_is_none_when_history_is_empty() {
+    let equipment = EquipmentRegister::new(vec![equipment("EQ-1", 10)]).unwrap();
+    let register = EquipmentOperationRegister::new(&equipment, Vec::new()).unwrap();
+
+    assert!(register
+        .latest_for_equipment(&EquipmentId::parse("EQ-1").unwrap())
+        .is_none());
+}
