@@ -2,7 +2,8 @@
 
 use cultureops_application::{
     validate_cross_domain_link_relationship, ApplicationReference, ApplicationReferenceKind,
-    CrossDomainLink, CrossDomainLinkValidationError, CrossDomainRelation, MaterialCatalogResolver,
+    CrossDomainLink, CrossDomainLinkError, CrossDomainLinkRegister,
+    CrossDomainLinkValidationError, CrossDomainRelation, MaterialCatalogResolver,
 };
 use cultureops_mycology::{
     BiologicalCatalog, CultureEvent, CultureId, CultureRecord, EventId, MycologyCultureRegister,
@@ -863,4 +864,33 @@ mod tests {
             Err(CrossDomainLinkValidationError::RelationshipMismatch)
         );
     }
+
+    #[test]
+    fn composition_rejects_duplicate_observation_event_associations() {
+        let materials = materials();
+        let resolver = CatalogResolver(&materials);
+        let composition = build_mycology_composition(
+            catalog(),
+            vec![culture()],
+            vec![event("EV-COMP", "CUL-COMP")],
+            vec![],
+            vec![observation(
+                "OBS-COMP",
+                ObservationTarget::Culture(CultureId::parse("CUL-COMP").unwrap()),
+            )],
+            &resolver,
+        )
+        .unwrap();
+        let observation_id = ObservationId::parse("OBS-COMP").unwrap();
+        let event_id = EventId::parse("EV-COMP").unwrap();
+
+        assert_eq!(
+            composition.build_observation_event_links(vec![
+                (observation_id.clone(), event_id.clone()),
+                (observation_id, event_id),
+            ]),
+            Err(MycologyObservationEventLinkError::DuplicateLink)
+        );
+    }
+
 }
