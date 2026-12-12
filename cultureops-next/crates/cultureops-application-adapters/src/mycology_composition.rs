@@ -1,6 +1,9 @@
 //! Root composition for Mycology's cultures, events, and sample provenance.
 
-use cultureops_application::MaterialCatalogResolver;
+use cultureops_application::{
+    validate_cross_domain_link_relationship, ApplicationReference, ApplicationReferenceKind,
+    CrossDomainLink, CrossDomainLinkValidationError, CrossDomainRelation, MaterialCatalogResolver,
+};
 use cultureops_mycology::{
     BiologicalCatalog, CultureEvent, CultureId, CultureRecord, EventId, MycologyCultureRegister,
     MycologyEventLog, MycologyEventLogError, MycologyObservationRegister,
@@ -122,6 +125,41 @@ impl MycologyComposition {
         id: &ObservationId,
     ) -> Result<&ObservationRecord, MycologyObservationRegisterError> {
         self.observations.observation(id)
+    }
+
+    /// Validates that an observation and event belong to the same biological culture.
+    ///
+    /// Sample observations are normalized through their owning sample before comparison.
+    pub fn validate_observation_event_link(
+        &self,
+        observation_id: &ObservationId,
+        event_id: &EventId,
+    ) -> Result<(), CrossDomainLinkValidationError> {
+        let source = ApplicationReference::new(
+            ApplicationReferenceKind::MycologyObservation,
+            observation_id.as_str(),
+        )
+        .map_err(|_| CrossDomainLinkValidationError::Unavailable)?;
+        let target = ApplicationReference::new(
+            ApplicationReferenceKind::MycologyBiologicalEvent,
+            event_id.as_str(),
+        )
+        .map_err(|_| CrossDomainLinkValidationError::Unavailable)?;
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::ObservationOfBiologicalEvent,
+            source,
+            target,
+            None,
+        )
+        .map_err(|_| CrossDomainLinkValidationError::Unavailable)?;
+        let resolver = crate::MycologyCrossDomainReferenceResolver::new(
+            &self.cultures,
+            &self.samples,
+            &self.events,
+            &self.observations,
+        );
+
+        validate_cross_domain_link_relationship(&resolver, &link)
     }
 }
 
