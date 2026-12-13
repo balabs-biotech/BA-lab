@@ -1071,3 +1071,27 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod laboratory_migration_contract_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_register_exposes_a_validated_laboratory_migration() {
+        let _: fn(
+            &ProductionOutputRegister,
+            &cultureops_laboratory::ProductionOperationRegister,
+            &cultureops_laboratory::MaterialLotRegister,
+            &cultureops_laboratory::StockAllocationRegister,
+            &cultureops_laboratory::StockReservationRegister,
+            &cultureops_laboratory::StockFulfillmentRegister,
+            &cultureops_laboratory::StockLedger,
+        ) -> Result<
+            (
+                cultureops_laboratory::ProductionOutputRegister,
+                cultureops_laboratory::ProductionInputRegister,
+            ),
+            ProductionOutputMigrationError,
+        > = ProductionOutputRegister::to_laboratory;
+    }
+}
