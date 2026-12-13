@@ -98,9 +98,22 @@ impl ProductionBatchReport {
             ProductionYield::calculate(operation_id, outputs, inputs, losses, stock, lots)
                 .map_err(ProductionBatchReportError::Yield)?;
 
+        let output_traces = outputs
+            .outputs_for_operation(operation_id)
+            .into_iter()
+            .map(|output| ProductionBatchOutputTrace {
+                output_id: output.id().clone(),
+                lot_id: output.lot_id().clone(),
+                quantity: output.quantity(),
+                unit_code: output.unit_code().to_owned(),
+                source_lots: inputs.source_lots_for_output(output.id(), stock),
+            })
+            .collect();
+
         Ok(Self {
             operation_id: operation_id.clone(),
             yield_record,
+            outputs: output_traces,
         })
     }
 
@@ -110,6 +123,10 @@ impl ProductionBatchReport {
 
     pub fn yield_record(&self) -> &ProductionYield {
         &self.yield_record
+    }
+
+    pub fn outputs(&self) -> &[ProductionBatchOutputTrace] {
+        &self.outputs
     }
 }
 
