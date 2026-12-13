@@ -1280,7 +1280,6 @@ impl ProductionOutputRegister {
     }
 }
 
-
 #[cfg(test)]
 mod production_loss_migration_record_tests {
     use super::*;
