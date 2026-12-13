@@ -1561,6 +1561,16 @@ mod production_loss_register_migration_tests {
                 &stock,
             )
             .unwrap();
+
+        assert_eq!(canonical_inputs.links().len(), 2);
+        assert_eq!(canonical_inputs.links()[0].output_id().as_str(), "OUT-1");
+        assert_eq!(canonical_inputs.links()[1].output_id().as_str(), "OUT-2");
+        for link in canonical_inputs.links() {
+            assert_eq!(link.allocation_id().as_str(), "ALLOC-1");
+            assert_eq!(link.movement_id().as_str(), "MOVE-IN");
+            assert!((link.quantity() - 0.75).abs() < f64::EPSILON);
+        }
+
         let consumptions = ProductionConsumptionRegister::new(
             vec![ProductionConsumption::new(
                 operation_id,
