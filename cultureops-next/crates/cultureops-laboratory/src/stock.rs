@@ -1322,4 +1322,70 @@ mod stock_commitment_tests {
             Err(StockAllocationError::ReservationNotActive)
         );
     }
+
+    #[test]
+    fn fulfillment_reconciles_consumption_against_allocation_and_reservation() {
+        let (lots, lot_id, stock) = setup();
+        let stock = StockLedger::new(
+            vec![movement("M-CONSUMED", StockMovementKind::Consumed, -3.0, 130)],
+            &lots,
+        )
+        .unwrap();
+        let reservations = StockReservationRegister::new_for_fulfillment(
+            vec![reservation_event(
+                "RE-1",
+                "RES-1",
+                StockReservationEventKind::Reserved,
+                5.0,
+                110,
+            )],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        let allocations = StockAllocationRegister::new(
+            vec![allocation_event(
+                "AE-1",
+                "ALLOC-1",
+                "RES-1",
+                "OP-1",
+                StockAllocationEventKind::Allocated,
+                5.0,
+                120,
+            )],
+            &reservations,
+        )
+        .unwrap();
+        let fulfillment = StockFulfillmentRegister::new(
+            vec![StockConsumptionLink::new(
+                StockAllocationId::parse("ALLOC-1").unwrap(),
+                StockMovementId::parse("M-CONSUMED").unwrap(),
+            )],
+            &lots,
+            &stock,
+            &reservations,
+            &allocations,
+        )
+        .unwrap();
+
+        assert_eq!(
+            fulfillment.consumed_quantity_for_allocation(
+                &StockAllocationId::parse("ALLOC-1").unwrap()
+            ),
+            3.0
+        );
+        assert_eq!(
+            fulfillment.remaining_reserved_quantity(
+                &StockReservationId::parse("RES-1").unwrap(),
+                &reservations
+            ),
+            2.0
+        );
+        assert_eq!(
+            fulfillment.available_quantity(&lot_id, &lots, &stock, &reservations)
+                .unwrap(),
+            7.0
+        );
+    }
+
 }
