@@ -3397,8 +3397,7 @@ mod tests {
             material("MAT-006", "Other", MaterialCategory::Other),
         ];
 
-        let register =
-            material_catalog_compatibility::from_legacy_materials(&materials).unwrap();
+        let register = material_catalog_compatibility::from_legacy_materials(&materials).unwrap();
 
         assert_eq!(
             register
