@@ -7,7 +7,10 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-pub use cultureops_laboratory::ProtocolStep;
+pub use cultureops_laboratory::{
+    ProductionBatchContext, ProductionBatchOutputTrace, ProductionBatchReport,
+    ProductionBatchReportError, ProtocolStep,
+};
 
 pub use cultureops_mycology::{
     Culture, CultureEvent as MycologyCultureEvent, CultureEventKind, CultureId, CultureRecord,
