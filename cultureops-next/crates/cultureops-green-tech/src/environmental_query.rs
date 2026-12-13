@@ -408,6 +408,53 @@ mod tests {
     }
 
     #[test]
+    fn environmental_context_summary_keeps_provider_datasets_separate() {
+        let query = query();
+        let nasa = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-provider-nasa").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            50.0,
+            "%",
+            1_800_000_000,
+            1_800_010_000,
+            1_800_100_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap();
+        let satellite = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-provider-satellite").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::EarthSearchAws,
+            "sentinel-derived-humidity",
+            "relative_humidity",
+            70.0,
+            "%",
+            1_800_010_000,
+            1_800_020_000,
+            1_800_100_000,
+            Some(10.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://earth-search.aws.element84.com/v1",
+        )
+        .unwrap();
+
+        let summary = EnvironmentalContextSummary::build(&query, &[nasa, satellite]).unwrap();
+
+        assert_eq!(summary.metrics().len(), 2);
+        assert_eq!(summary.metrics()[0].accepted_mean(), Some(50.0));
+        assert_eq!(summary.metrics()[1].accepted_mean(), Some(70.0));
+        assert_eq!(summary.metrics()[0].source_observation_ids().len(), 1);
+        assert_eq!(summary.metrics()[1].source_observation_ids().len(), 1);
+    }
+
+    #[test]
     fn environmental_context_summary_rejects_observations_outside_query() {
         let query = query();
         let outside = observation(
