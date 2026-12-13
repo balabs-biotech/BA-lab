@@ -1338,6 +1338,195 @@ impl ProductionOutputRegister {
     }
 }
 
+
+#[cfg(test)]
+mod production_loss_register_migration_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_loss_register_migrates_into_fully_reconciled_laboratory_register() {
+        use cultureops_laboratory::{
+            Material, MaterialCategory, MaterialLot, MaterialLotRegister, MaterialRegister,
+            ProductionConsumption, ProductionConsumptionRegister, ProductionOperation,
+            ProductionOperationEvent, ProductionOperationEventId, ProductionOperationRegister,
+            ProductionOperationStatus, StockAllocationEvent, StockAllocationEventId,
+            StockAllocationEventKind, StockAllocationRegister, StockConsumptionLink,
+            StockFulfillmentRegister, StockLedger, StockMovement, StockMovementKind,
+            StockReservationEvent, StockReservationEventId, StockReservationEventKind,
+            StockReservationRegister,
+        };
+
+        let (legacy_operations, legacy_lots, legacy_allocations, legacy_fulfillment, legacy_stock) =
+            super::tests::fixture();
+        let legacy_outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.5,
+            )
+            .unwrap()],
+            &legacy_operations,
+            &legacy_lots,
+            &legacy_allocations,
+            &legacy_fulfillment,
+            &legacy_stock,
+        )
+        .unwrap();
+        let legacy_losses = ProductionLossRegister::new(
+            vec![ProductionLossRecord::new(
+                ProductionLossId::parse("LOSS-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                0.5,
+                135,
+                "Contamination during handling",
+            )
+            .unwrap()],
+            &legacy_outputs,
+            &legacy_operations,
+            &legacy_allocations,
+            &legacy_fulfillment,
+            &legacy_lots,
+            &legacy_stock,
+        )
+        .unwrap();
+
+        let materials = MaterialRegister::new(vec![
+            Material::new("MAT-IN", "Grain", MaterialCategory::Substrate).unwrap(),
+            Material::new("MAT-OUT", "Spawn", MaterialCategory::Spawn).unwrap(),
+        ])
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![
+                MaterialLot::new("LOT-IN", "MAT-IN", "SUP-1", 90, None, 10.0, "kg").unwrap(),
+                MaterialLot::new("LOT-OUT-1", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg")
+                    .unwrap(),
+            ],
+            &materials,
+        )
+        .unwrap();
+        let operation_id = cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
+        let operations = ProductionOperationRegister::new(
+            vec![ProductionOperation::new(
+                operation_id.clone(),
+                "Production",
+                100,
+                None,
+                None,
+            )
+            .unwrap()],
+            vec![ProductionOperationEvent::new(
+                ProductionOperationEventId::parse("EV-START").unwrap(),
+                operation_id.clone(),
+                ProductionOperationStatus::Running,
+                110,
+                None,
+                None,
+            )
+            .unwrap()],
+        )
+        .unwrap();
+        let stock = StockLedger::new(
+            vec![StockMovement::new(
+                "MOVE-IN",
+                "LOT-IN",
+                StockMovementKind::Consumed,
+                -2.0,
+                130,
+                None,
+            )
+            .unwrap()],
+            &lots,
+        )
+        .unwrap();
+        let reservations = StockReservationRegister::new(
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RES-EV").unwrap(),
+                cultureops_laboratory::StockReservationId::parse("RES-1").unwrap(),
+                cultureops_laboratory::MaterialLotId::parse("LOT-IN").unwrap(),
+                StockReservationEventKind::Reserved,
+                4.0,
+                115,
+            )
+            .unwrap()],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        let allocations = StockAllocationRegister::new(
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("ALLOC-EV").unwrap(),
+                cultureops_laboratory::StockAllocationId::parse("ALLOC-1").unwrap(),
+                cultureops_laboratory::StockReservationId::parse("RES-1").unwrap(),
+                operation_id.clone(),
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )
+            .unwrap()],
+            &reservations,
+        )
+        .unwrap();
+        let fulfillment = StockFulfillmentRegister::new(
+            vec![StockConsumptionLink::new(
+                cultureops_laboratory::StockAllocationId::parse("ALLOC-1").unwrap(),
+                cultureops_laboratory::StockMovementId::parse("MOVE-IN").unwrap(),
+            )],
+            &lots,
+            &stock,
+            &reservations,
+            &allocations,
+        )
+        .unwrap();
+        let (canonical_outputs, canonical_inputs) = legacy_outputs
+            .to_laboratory(
+                &operations,
+                &lots,
+                &allocations,
+                &reservations,
+                &fulfillment,
+                &stock,
+            )
+            .unwrap();
+        let consumptions = ProductionConsumptionRegister::new(
+            vec![ProductionConsumption::new(
+                operation_id,
+                cultureops_laboratory::StockAllocationId::parse("ALLOC-1").unwrap(),
+                cultureops_laboratory::StockMovementId::parse("MOVE-IN").unwrap(),
+            )],
+            &allocations,
+            &reservations,
+            &stock,
+        )
+        .unwrap();
+
+        let canonical_losses = legacy_losses
+            .to_laboratory(
+                &canonical_outputs,
+                &canonical_inputs,
+                &allocations,
+                &reservations,
+                &stock,
+                &consumptions,
+            )
+            .unwrap();
+
+        assert_eq!(canonical_losses.losses().len(), 1);
+        assert_eq!(canonical_losses.losses()[0].id().as_str(), "LOSS-1");
+        assert_eq!(canonical_losses.losses()[0].allocation_id().as_str(), "ALLOC-1");
+        assert_eq!(canonical_losses.losses()[0].movement_id().as_str(), "MOVE-IN");
+        assert!((canonical_losses.total_loss_for_operation(
+            &cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap()
+        ) - 0.5).abs() < f64::EPSILON);
+    }
+}
+
 #[cfg(test)]
 mod production_loss_migration_record_tests {
     use super::*;
