@@ -226,15 +226,26 @@ mod tests {
         .unwrap();
         let lot_id = MaterialLotId::parse("LOT-FUL").unwrap();
         let stock = StockLedger::new(
-            vec![StockMovement::new(
-                "M-CONSUMED",
-                "LOT-FUL",
-                StockMovementKind::Consumed,
-                -3.0,
-                130,
-                None,
-            )
-            .unwrap()],
+            vec![
+                StockMovement::new(
+                    "M-CONSUMED",
+                    "LOT-FUL",
+                    StockMovementKind::Consumed,
+                    -3.0,
+                    130,
+                    None,
+                )
+                .unwrap(),
+                StockMovement::new(
+                    "M-CONSUMED-LATER",
+                    "LOT-FUL",
+                    StockMovementKind::Consumed,
+                    -1.0,
+                    150,
+                    None,
+                )
+                .unwrap(),
+            ],
             &lots,
         )
         .unwrap();
@@ -267,10 +278,16 @@ mod tests {
         )
         .unwrap();
         let fulfillment = StockFulfillmentRegister::new(
-            vec![StockConsumptionLink::new(
-                StockAllocationId::parse("ALLOC-1").unwrap(),
-                StockMovementId::parse("M-CONSUMED").unwrap(),
-            )],
+            vec![
+                StockConsumptionLink::new(
+                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    StockMovementId::parse("M-CONSUMED").unwrap(),
+                ),
+                StockConsumptionLink::new(
+                    StockAllocationId::parse("ALLOC-1").unwrap(),
+                    StockMovementId::parse("M-CONSUMED-LATER").unwrap(),
+                ),
+            ],
             &lots,
             &stock,
             &reservations,
@@ -287,6 +304,14 @@ mod tests {
             fulfillment.remaining_reserved_quantity(
                 &StockReservationId::parse("RES-1").unwrap(),
                 &reservations
+            ),
+            1.0
+        );
+        assert_eq!(
+            fulfillment.remaining_reserved_quantity_at(
+                &StockReservationId::parse("RES-1").unwrap(),
+                &reservations,
+                140
             ),
             2.0
         );
