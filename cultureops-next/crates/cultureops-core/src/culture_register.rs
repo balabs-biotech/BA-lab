@@ -18,21 +18,18 @@ impl CultureRegister {
         materials: Vec<Material>,
         cultures: Vec<CultureRecord>,
     ) -> Result<Self, DomainError> {
+        let laboratory_catalog =
+            material_catalog_compatibility::from_legacy_materials(&materials)?;
         let mut material_positions = HashMap::with_capacity(materials.len());
         for (position, material) in materials.iter().enumerate() {
-            if material.name.trim().is_empty() {
-                return Err(DomainError::InvalidMaterialName);
-            }
-            if material_positions
-                .insert(material.id.as_str().to_owned(), position)
-                .is_some()
-            {
-                return Err(DomainError::DuplicateMaterialId);
-            }
+            material_positions.insert(material.id.as_str().to_owned(), position);
         }
 
         for culture in &cultures {
-            if !material_positions.contains_key(culture.material_id.as_str()) {
+            let material_id =
+                cultureops_laboratory::MaterialId::parse(culture.material_id.as_str())
+                    .map_err(|_| DomainError::InvalidIdentifier)?;
+            if laboratory_catalog.material(&material_id).is_err() {
                 return Err(DomainError::MaterialNotFoundForCulture {
                     culture: culture.id.clone(),
                     material: MaterialId::parse(culture.material_id.as_str())
