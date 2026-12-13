@@ -1110,30 +1110,19 @@ mod laboratory_migration_contract_tests {
         .unwrap()])
         .unwrap();
         let lots = MaterialLotRegister::new(
-            vec![MaterialLot::new(
-                "LOT-OUT-1",
-                "MAT-OUT",
-                "BATCH-OUT-1",
-                140,
-                None,
-                2.0,
-                "kg",
-            )
-            .unwrap()],
+            vec![
+                MaterialLot::new("LOT-OUT-1", "MAT-OUT", "BATCH-OUT-1", 140, None, 2.0, "kg")
+                    .unwrap(),
+            ],
             &materials,
         )
         .unwrap();
-        let operation_id =
-            cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
+        let operation_id = cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
         let operations = cultureops_laboratory::ProductionOperationRegister::new(
-            vec![ProductionOperation::new(
-                operation_id.clone(),
-                "Production",
-                100,
-                None,
-                None,
-            )
-            .unwrap()],
+            vec![
+                ProductionOperation::new(operation_id.clone(), "Production", 100, None, None)
+                    .unwrap(),
+            ],
             vec![ProductionOperationEvent::new(
                 ProductionOperationEventId::parse("EV-START").unwrap(),
                 operation_id,
