@@ -460,7 +460,7 @@ mod stock;
 mod stock_fulfillment;
 pub use material_lot::{MaterialLot, MaterialLotId, MaterialLotRegister, MaterialLotRegisterError};
 pub use stock_fulfillment::{
-    StockConsumptionLink, StockFulfillmentError, StockFulfillmentRegister,
+    StockConsumptionLink, StockFulfillmentError, StockFulfillmentLedger, StockFulfillmentRegister,
 };
 
 pub use material::{
