@@ -935,7 +935,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod error_mapping_tests {
     use super::*;
