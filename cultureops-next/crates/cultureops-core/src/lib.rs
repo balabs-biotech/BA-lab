@@ -19,6 +19,7 @@ pub use cultureops_mycology::{
 };
 
 mod culture_register;
+mod material_catalog_compatibility;
 pub use culture_register::CultureRegister;
 
 mod application_context;
@@ -1651,66 +1652,7 @@ impl MaterialLotRegister {
     /// Compatibility constructor for callers that still hold a combined
     /// CultureRegister. New code should pass Laboratory's catalogue directly.
     pub fn new(lots: Vec<MaterialLot>, materials: &CultureRegister) -> Result<Self, DomainError> {
-        let catalog = cultureops_laboratory::MaterialRegister::new(
-            materials
-                .materials()
-                .iter()
-                .map(|material| {
-                    cultureops_laboratory::Material::new(
-                        material.id.as_str(),
-                        material.name.clone(),
-                        match material.category {
-                            MaterialCategory::CultureMedium => {
-                                cultureops_laboratory::MaterialCategory::CultureMedium
-                            }
-                            MaterialCategory::Substrate => {
-                                cultureops_laboratory::MaterialCategory::Substrate
-                            }
-                            MaterialCategory::Spawn => {
-                                cultureops_laboratory::MaterialCategory::Spawn
-                            }
-                            MaterialCategory::Tissue => {
-                                cultureops_laboratory::MaterialCategory::Tissue
-                            }
-                            MaterialCategory::Reagent => {
-                                cultureops_laboratory::MaterialCategory::Reagent
-                            }
-                            MaterialCategory::Other => {
-                                cultureops_laboratory::MaterialCategory::Other
-                            }
-                        },
-                    )
-                    .map_err(|error| match error {
-                        cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => {
-                            DomainError::InvalidIdentifier
-                        }
-                        cultureops_laboratory::MaterialRegisterError::InvalidName => {
-                            DomainError::InvalidMaterialName
-                        }
-                        cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => {
-                            DomainError::DuplicateMaterialId
-                        }
-                        cultureops_laboratory::MaterialRegisterError::MaterialNotFound => {
-                            DomainError::MaterialNotFound
-                        }
-                    })
-                })
-                .collect::<Result<Vec<_>, _>>()?,
-        )
-        .map_err(|error| match error {
-            cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => {
-                DomainError::InvalidIdentifier
-            }
-            cultureops_laboratory::MaterialRegisterError::InvalidName => {
-                DomainError::InvalidMaterialName
-            }
-            cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => {
-                DomainError::DuplicateMaterialId
-            }
-            cultureops_laboratory::MaterialRegisterError::MaterialNotFound => {
-                DomainError::MaterialNotFound
-            }
-        })?;
+        let catalog = material_catalog_compatibility::from_legacy_materials(materials.materials())?;
         Self::from_catalog(lots, &catalog)
     }
 
@@ -6839,6 +6781,47 @@ mod material_lot_tests {
                 .lot_code(),
             "SUP-2026-001"
         );
+    }
+
+    #[test]
+    fn material_lot_register_legacy_and_catalog_constructors_are_equivalent() {
+        let legacy_materials = vec![
+            Material {
+                id: MaterialId::parse("MAT-LOT-A").unwrap(),
+                name: "Agar medium".into(),
+                category: MaterialCategory::CultureMedium,
+            },
+            Material {
+                id: MaterialId::parse("MAT-LOT-B").unwrap(),
+                name: "Grain substrate".into(),
+                category: MaterialCategory::Substrate,
+            },
+        ];
+        let cultures = CultureRegister::new(
+            BiologicalCatalog::new(vec![Strain::new(
+                StrainId::parse("ST-LOT").unwrap(),
+                "Test strain",
+            ).unwrap()]),
+            legacy_materials.clone(),
+            vec![],
+        ).unwrap();
+        let lots = vec![lot("LOT-1", "MAT-LOT-A", "SUP-1", 100, None, 2.5, "kg")];
+        let legacy = MaterialLotRegister::new(lots.clone(), &cultures).unwrap();
+        let catalog = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-LOT-A",
+                "Agar medium",
+                cultureops_laboratory::MaterialCategory::CultureMedium,
+            ).unwrap(),
+            cultureops_laboratory::Material::new(
+                "MAT-LOT-B",
+                "Grain substrate",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            ).unwrap(),
+        ]).unwrap();
+        let canonical = MaterialLotRegister::from_catalog(lots, &catalog).unwrap();
+
+        assert_eq!(legacy, canonical);
     }
 
     #[test]
