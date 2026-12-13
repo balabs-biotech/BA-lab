@@ -18,8 +18,7 @@ impl CultureRegister {
         materials: Vec<Material>,
         cultures: Vec<CultureRecord>,
     ) -> Result<Self, DomainError> {
-        let laboratory_catalog =
-            material_catalog_compatibility::from_legacy_materials(&materials)?;
+        let laboratory_catalog = material_catalog_compatibility::from_legacy_materials(&materials)?;
         let mut material_positions = HashMap::with_capacity(materials.len());
         for (position, material) in materials.iter().enumerate() {
             material_positions.insert(material.id.as_str().to_owned(), position);
