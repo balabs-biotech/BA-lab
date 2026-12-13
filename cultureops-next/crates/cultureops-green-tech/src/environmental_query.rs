@@ -70,7 +70,6 @@ impl EnvironmentalContextQuery {
     }
 }
 
-
 /// Aggregated environmental evidence for one validated location and time window.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnvironmentalContextSummary {
@@ -153,10 +152,14 @@ impl EnvironmentalContextSummary {
                 metric.accepted_count += 1;
                 metric.accepted_sum += value;
                 metric.accepted_minimum = Some(
-                    metric.accepted_minimum.map_or(value, |current| current.min(value)),
+                    metric
+                        .accepted_minimum
+                        .map_or(value, |current| current.min(value)),
                 );
                 metric.accepted_maximum = Some(
-                    metric.accepted_maximum.map_or(value, |current| current.max(value)),
+                    metric
+                        .accepted_maximum
+                        .map_or(value, |current| current.max(value)),
                 );
             }
         }
@@ -164,12 +167,24 @@ impl EnvironmentalContextSummary {
         Ok(summary)
     }
 
-    pub fn location_id(&self) -> &EnvironmentalLocationId { &self.location_id }
-    pub fn observation_count(&self) -> usize { self.observation_count }
-    pub fn accepted_count(&self) -> usize { self.accepted_count }
-    pub fn suspect_count(&self) -> usize { self.suspect_count }
-    pub fn no_data_count(&self) -> usize { self.no_data_count }
-    pub fn cloud_contaminated_count(&self) -> usize { self.cloud_contaminated_count }
+    pub fn location_id(&self) -> &EnvironmentalLocationId {
+        &self.location_id
+    }
+    pub fn observation_count(&self) -> usize {
+        self.observation_count
+    }
+    pub fn accepted_count(&self) -> usize {
+        self.accepted_count
+    }
+    pub fn suspect_count(&self) -> usize {
+        self.suspect_count
+    }
+    pub fn no_data_count(&self) -> usize {
+        self.no_data_count
+    }
+    pub fn cloud_contaminated_count(&self) -> usize {
+        self.cloud_contaminated_count
+    }
 
     pub fn accepted_mean(
         &self,
@@ -202,7 +217,9 @@ impl EnvironmentalContextSummary {
             .and_then(|metric| metric.accepted_maximum)
     }
 
-    pub fn metrics(&self) -> &[EnvironmentalMetricSummary] { &self.metrics }
+    pub fn metrics(&self) -> &[EnvironmentalMetricSummary] {
+        &self.metrics
+    }
 
     fn metric(
         &self,
@@ -219,15 +236,27 @@ impl EnvironmentalContextSummary {
 }
 
 impl EnvironmentalMetricSummary {
-    pub fn parameter_code(&self) -> &str { &self.parameter_code }
-    pub fn unit_code(&self) -> &str { &self.unit_code }
-    pub fn kind(&self) -> crate::EnvironmentalObservationKind { self.kind }
-    pub fn accepted_count(&self) -> usize { self.accepted_count }
+    pub fn parameter_code(&self) -> &str {
+        &self.parameter_code
+    }
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+    pub fn kind(&self) -> crate::EnvironmentalObservationKind {
+        self.kind
+    }
+    pub fn accepted_count(&self) -> usize {
+        self.accepted_count
+    }
     pub fn accepted_mean(&self) -> Option<f64> {
         (self.accepted_count > 0).then(|| self.accepted_sum / self.accepted_count as f64)
     }
-    pub fn accepted_minimum(&self) -> Option<f64> { self.accepted_minimum }
-    pub fn accepted_maximum(&self) -> Option<f64> { self.accepted_maximum }
+    pub fn accepted_minimum(&self) -> Option<f64> {
+        self.accepted_minimum
+    }
+    pub fn accepted_maximum(&self) -> Option<f64> {
+        self.accepted_maximum
+    }
     pub fn source_observation_ids(&self) -> &[crate::EnvironmentalObservationId] {
         &self.source_observation_ids
     }
@@ -322,7 +351,8 @@ mod tests {
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Accepted,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
         let suspect = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("env-summary-3").unwrap(),
             EnvironmentalLocationId::parse("field-north").unwrap(),
@@ -338,12 +368,14 @@ mod tests {
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Suspect,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
 
         let summary = EnvironmentalContextSummary::build(
             &query,
             &[accepted_one, accepted_two, suspect],
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(summary.location_id(), query.location_id());
         assert_eq!(summary.observation_count(), 3);
@@ -352,15 +384,27 @@ mod tests {
         assert_eq!(summary.no_data_count(), 0);
         assert_eq!(summary.cloud_contaminated_count(), 0);
         assert_eq!(
-            summary.accepted_mean("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate),
+            summary.accepted_mean(
+                "relative_humidity",
+                "%",
+                EnvironmentalObservationKind::GriddedEstimate
+            ),
             Some(60.0)
         );
         assert_eq!(
-            summary.accepted_minimum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate),
+            summary.accepted_minimum(
+                "relative_humidity",
+                "%",
+                EnvironmentalObservationKind::GriddedEstimate
+            ),
             Some(50.0)
         );
         assert_eq!(
-            summary.accepted_maximum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate),
+            summary.accepted_maximum(
+                "relative_humidity",
+                "%",
+                EnvironmentalObservationKind::GriddedEstimate
+            ),
             Some(70.0)
         );
     }
