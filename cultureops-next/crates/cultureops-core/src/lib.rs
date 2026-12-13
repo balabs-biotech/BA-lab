@@ -7850,3 +7850,14 @@ mod culture_material_reference_tests {
         assert_eq!(record.material_id.contract_version(), 1);
     }
 }
+
+#[cfg(test)]
+mod production_batch_compatibility_tests {
+    #[test]
+    fn core_exposes_the_canonical_laboratory_batch_report_contract() {
+        let _: Option<crate::ProductionBatchReport> = None;
+        let _: Option<crate::ProductionBatchOutputTrace> = None;
+        let _: Option<crate::ProductionBatchContext<'static>> = None;
+        let _: Option<crate::ProductionBatchReportError> = None;
+    }
+}
