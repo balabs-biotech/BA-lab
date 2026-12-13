@@ -498,6 +498,26 @@ mod tests {
         assert_eq!(summary.metrics()[1].accepted_mean(), Some(70.0));
         assert_eq!(summary.metrics()[0].source_observation_ids().len(), 1);
         assert_eq!(summary.metrics()[1].source_observation_ids().len(), 1);
+        assert_eq!(
+            summary.accepted_minimum_from(
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                "relative_humidity",
+                "%",
+                EnvironmentalObservationKind::GriddedEstimate,
+            ),
+            Some(50.0)
+        );
+        assert_eq!(
+            summary.accepted_maximum_from(
+                EnvironmentalProvider::EarthSearchAws,
+                "sentinel-derived-humidity",
+                "relative_humidity",
+                "%",
+                EnvironmentalObservationKind::GriddedEstimate,
+            ),
+            Some(70.0)
+        );
     }
 
     #[test]
