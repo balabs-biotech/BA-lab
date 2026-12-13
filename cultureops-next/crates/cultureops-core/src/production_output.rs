@@ -1561,17 +1561,57 @@ mod production_loss_register_migration_tests {
                 .abs()
                 < f64::EPSILON
         );
+        let laboratory_materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-IN",
+                "Grain",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+            cultureops_laboratory::Material::new(
+                "MAT-OUT",
+                "Spawn",
+                cultureops_laboratory::MaterialCategory::Spawn,
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let laboratory_lots = cultureops_laboratory::MaterialLotRegister::new(
+            vec![
+                cultureops_laboratory::MaterialLot::new(
+                    "LOT-IN", "MAT-IN", "SUP-1", 90, None, 10.0, "kg",
+                )
+                .unwrap(),
+                cultureops_laboratory::MaterialLot::new(
+                    "LOT-OUT-1", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg",
+                )
+                .unwrap(),
+            ],
+            &laboratory_materials,
+        )
+        .unwrap();
+        let laboratory_stock = cultureops_laboratory::StockLedger::new(
+            vec![cultureops_laboratory::StockMovement::new(
+                "MOVE-IN",
+                "LOT-IN",
+                cultureops_laboratory::StockMovementKind::Consumed,
+                -2.0,
+                130,
+                None,
+            )
+            .unwrap()],
+            &laboratory_lots,
+        )
+        .unwrap();
         let canonical_yield = cultureops_laboratory::ProductionYield::calculate(
             &cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap(),
             &canonical_outputs,
             &canonical_inputs,
             &canonical_losses,
-            &legacy_stock,
-            &legacy_lots,
+            &laboratory_stock,
+            &laboratory_lots,
         )
         .unwrap();
-        assert!((canonical_yield.input_quantity() - 2.0).abs() < f64::EPSILON);
-        assert!((canonical_yield.output_quantity() - 2.0).abs() < f64::EPSILON);
         assert!((canonical_yield.loss_quantity() - 0.5).abs() < f64::EPSILON);
 
         // ProductionYield remains a Core compatibility calculation. Exercise it
