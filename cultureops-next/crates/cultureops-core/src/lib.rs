@@ -6798,9 +6798,11 @@ mod material_lot_tests {
             },
         ];
         let cultures = CultureRegister::new(
-            BiologicalCatalog::new(vec![
-                Strain::new(StrainId::parse("ST-LOT").unwrap(), "Test strain").unwrap(),
-            ]),
+            BiologicalCatalog::new(vec![Strain::new(
+                StrainId::parse("ST-LOT").unwrap(),
+                "Test strain",
+            )
+            .unwrap()]),
             legacy_materials.clone(),
             vec![],
         )
