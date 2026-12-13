@@ -82,9 +82,11 @@ pub struct EnvironmentalContextSummary {
     metrics: Vec<EnvironmentalMetricSummary>,
 }
 
-/// Statistics are isolated by parameter, unit, and observation kind.
+/// Statistics are isolated by provider, dataset, parameter, unit, and observation kind.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnvironmentalMetricSummary {
+    provider: crate::EnvironmentalProvider,
+    dataset: String,
     parameter_code: String,
     unit_code: String,
     kind: crate::EnvironmentalObservationKind,
@@ -124,7 +126,9 @@ impl EnvironmentalContextSummary {
             }
 
             let metric_index = summary.metrics.iter().position(|metric| {
-                metric.parameter_code == observation.parameter_code()
+                metric.provider == observation.provider()
+                    && metric.dataset == observation.dataset()
+                    && metric.parameter_code == observation.parameter_code()
                     && metric.unit_code == observation.unit_code()
                     && metric.kind == observation.kind()
             });
@@ -132,6 +136,8 @@ impl EnvironmentalContextSummary {
                 Some(index) => index,
                 None => {
                     summary.metrics.push(EnvironmentalMetricSummary {
+                        provider: observation.provider(),
+                        dataset: observation.dataset().to_owned(),
                         parameter_code: observation.parameter_code().to_owned(),
                         unit_code: observation.unit_code().to_owned(),
                         kind: observation.kind(),
@@ -192,7 +198,7 @@ impl EnvironmentalContextSummary {
         unit_code: &str,
         kind: crate::EnvironmentalObservationKind,
     ) -> Option<f64> {
-        self.metric(parameter_code, unit_code, kind)
+        self.unique_metric(parameter_code, unit_code, kind)
             .filter(|metric| metric.accepted_count > 0)
             .map(|metric| metric.accepted_sum / metric.accepted_count as f64)
     }
@@ -203,7 +209,7 @@ impl EnvironmentalContextSummary {
         unit_code: &str,
         kind: crate::EnvironmentalObservationKind,
     ) -> Option<f64> {
-        self.metric(parameter_code, unit_code, kind)
+        self.unique_metric(parameter_code, unit_code, kind)
             .and_then(|metric| metric.accepted_minimum)
     }
 
@@ -213,7 +219,7 @@ impl EnvironmentalContextSummary {
         unit_code: &str,
         kind: crate::EnvironmentalObservationKind,
     ) -> Option<f64> {
-        self.metric(parameter_code, unit_code, kind)
+        self.unique_metric(parameter_code, unit_code, kind)
             .and_then(|metric| metric.accepted_maximum)
     }
 
@@ -221,14 +227,48 @@ impl EnvironmentalContextSummary {
         &self.metrics
     }
 
-    fn metric(
+    /// Returns statistics only when the legacy key identifies exactly one source.
+    /// Callers with multiple providers or datasets must use `metric_from`.
+    fn unique_metric(
         &self,
         parameter_code: &str,
         unit_code: &str,
         kind: crate::EnvironmentalObservationKind,
     ) -> Option<&EnvironmentalMetricSummary> {
-        self.metrics.iter().find(|metric| {
+        let mut matches = self.metrics.iter().filter(|metric| {
             metric.parameter_code == parameter_code
+                && metric.unit_code == unit_code
+                && metric.kind == kind
+        });
+        let metric = matches.next()?;
+        matches.next().is_none().then_some(metric)
+    }
+
+    pub fn accepted_mean_from(
+        &self,
+        provider: crate::EnvironmentalProvider,
+        dataset: &str,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<f64> {
+        self.metric_from(provider, dataset, parameter_code, unit_code, kind)
+            .filter(|metric| metric.accepted_count > 0)
+            .map(|metric| metric.accepted_sum / metric.accepted_count as f64)
+    }
+
+    fn metric_from(
+        &self,
+        provider: crate::EnvironmentalProvider,
+        dataset: &str,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<&EnvironmentalMetricSummary> {
+        self.metrics.iter().find(|metric| {
+            metric.provider == provider
+                && metric.dataset == dataset
+                && metric.parameter_code == parameter_code
                 && metric.unit_code == unit_code
                 && metric.kind == kind
         })
@@ -236,6 +276,12 @@ impl EnvironmentalContextSummary {
 }
 
 impl EnvironmentalMetricSummary {
+    pub fn provider(&self) -> crate::EnvironmentalProvider {
+        self.provider
+    }
+    pub fn dataset(&self) -> &str {
+        &self.dataset
+    }
     pub fn parameter_code(&self) -> &str {
         &self.parameter_code
     }
