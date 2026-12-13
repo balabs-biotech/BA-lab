@@ -443,7 +443,8 @@ pub use production::{
     ProductionOperationStatus,
 };
 pub use production_batch::{
-    ProductionBatchContext, ProductionBatchReport, ProductionBatchReportError,
+    ProductionBatchContext, ProductionBatchOutputTrace, ProductionBatchReport,
+    ProductionBatchReportError,
 };
 pub use production_input::{ProductionInputError, ProductionInputLink, ProductionInputRegister};
 pub use production_loss::{
