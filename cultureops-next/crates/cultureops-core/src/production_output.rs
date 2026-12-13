@@ -1106,17 +1106,12 @@ mod laboratory_migration_contract_tests {
         )
         .unwrap();
 
-        let operation_id =
-            cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
+        let operation_id = cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
         let canonical_operations = cultureops_laboratory::ProductionOperationRegister::new(
-            vec![ProductionOperation::new(
-                operation_id.clone(),
-                "Production",
-                100,
-                None,
-                None,
-            )
-            .unwrap()],
+            vec![
+                ProductionOperation::new(operation_id.clone(), "Production", 100, None, None)
+                    .unwrap(),
+            ],
             vec![ProductionOperationEvent::new(
                 ProductionOperationEventId::parse("EV-START").unwrap(),
                 operation_id,
@@ -1161,10 +1156,15 @@ mod laboratory_migration_contract_tests {
         assert_eq!(inputs.links()[0].quantity(), 1.25);
         assert_eq!(inputs.links()[0].allocation_id().as_str(), "ALLOC-1");
         assert_eq!(inputs.links()[0].movement_id().as_str(), "MOVE-IN");
-        assert_eq!(inputs.source_lots_for_output(
-            &cultureops_laboratory::ProductionOutputId::parse("OUT-1").unwrap(),
-            &stock,
-        ).unwrap(), vec![MaterialLotId::parse("LOT-IN").unwrap()]);
+        assert_eq!(
+            inputs
+                .source_lots_for_output(
+                    &cultureops_laboratory::ProductionOutputId::parse("OUT-1").unwrap(),
+                    &stock,
+                )
+                .unwrap(),
+            vec![MaterialLotId::parse("LOT-IN").unwrap()]
+        );
     }
 
     fn legacy_register_exposes_a_validated_laboratory_migration() {
