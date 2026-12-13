@@ -897,7 +897,12 @@ mod tests {
     #[test]
     fn historical_reservation_balance_ignores_future_linked_consumption() {
         let fixture = fixture(
-            vec![movement("MOVE-FUTURE", StockMovementKind::Consumed, -1.5, 130)],
+            vec![movement(
+                "MOVE-FUTURE",
+                StockMovementKind::Consumed,
+                -1.5,
+                130,
+            )],
             vec![allocation_event(
                 "AE-FUTURE",
                 StockAllocationEventKind::Allocated,
@@ -919,19 +924,13 @@ mod tests {
         let reservation_id = StockReservationId::parse("RES-FUL").unwrap();
 
         assert_eq!(
-            fulfillment.remaining_reserved_quantity_at(
-                &reservation_id,
-                &fixture.reservations,
-                125,
-            ),
+            fulfillment
+                .remaining_reserved_quantity_at(&reservation_id, &fixture.reservations, 125),
             6.0
         );
         assert_eq!(
-            fulfillment.remaining_reserved_quantity_at(
-                &reservation_id,
-                &fixture.reservations,
-                130,
-            ),
+            fulfillment
+                .remaining_reserved_quantity_at(&reservation_id, &fixture.reservations, 130),
             4.5
         );
     }
