@@ -31,14 +31,14 @@ pub(super) fn from_legacy_materials(
     cultureops_laboratory::MaterialRegister::new(converted).map_err(map_material_register_error)
 }
 
-fn map_material_register_error(
-    error: cultureops_laboratory::MaterialRegisterError,
-) -> DomainError {
+fn map_material_register_error(error: cultureops_laboratory::MaterialRegisterError) -> DomainError {
     match error {
         cultureops_laboratory::MaterialRegisterError::InvalidIdentifier => {
             DomainError::InvalidIdentifier
         }
-        cultureops_laboratory::MaterialRegisterError::InvalidName => DomainError::InvalidMaterialName,
+        cultureops_laboratory::MaterialRegisterError::InvalidName => {
+            DomainError::InvalidMaterialName
+        }
         cultureops_laboratory::MaterialRegisterError::DuplicateMaterialId => {
             DomainError::DuplicateMaterialId
         }
