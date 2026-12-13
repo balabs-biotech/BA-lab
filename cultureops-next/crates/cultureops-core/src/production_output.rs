@@ -565,7 +565,7 @@ mod tests {
     use super::*;
     use crate::*;
 
-    fn fixture() -> (
+    pub(super) fn fixture() -> (
         ProductionOperationRegister,
         MaterialLotRegister,
         StockAllocationRegister,
@@ -1078,6 +1078,95 @@ mod laboratory_migration_contract_tests {
 
     #[test]
     #[allow(clippy::type_complexity)]
+    fn legacy_register_migrates_output_and_input_genealogy_without_quantity_drift() {
+        use cultureops_laboratory::{
+            ProductionOperation, ProductionOperationEvent, ProductionOperationEventId,
+            ProductionOperationStatus,
+        };
+
+        let (legacy_operations, lots, allocations, fulfillment, stock) = super::tests::fixture();
+        let legacy = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![ProductionInputLink::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                StockMovementId::parse("MOVE-IN").unwrap(),
+                1.25,
+            )
+            .unwrap()],
+            &legacy_operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
+
+        let operation_id =
+            cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
+        let canonical_operations = cultureops_laboratory::ProductionOperationRegister::new(
+            vec![ProductionOperation::new(
+                operation_id.clone(),
+                "Production",
+                100,
+                None,
+                None,
+            )
+            .unwrap()],
+            vec![ProductionOperationEvent::new(
+                ProductionOperationEventId::parse("EV-START").unwrap(),
+                operation_id,
+                ProductionOperationStatus::Running,
+                120,
+                None,
+                None,
+            )
+            .unwrap()],
+        )
+        .unwrap();
+
+        let (outputs, inputs) = legacy
+            .to_laboratory(
+                &canonical_operations,
+                &lots,
+                &allocations,
+                &cultureops_laboratory::StockReservationRegister::new(
+                    vec![cultureops_laboratory::StockReservationEvent::new(
+                        cultureops_laboratory::StockReservationEventId::parse("RES-EV").unwrap(),
+                        cultureops_laboratory::StockReservationId::parse("RES-1").unwrap(),
+                        MaterialLotId::parse("LOT-IN").unwrap(),
+                        cultureops_laboratory::StockReservationEventKind::Reserved,
+                        4.0,
+                        110,
+                    )
+                    .unwrap()],
+                    &lots,
+                    &stock,
+                )
+                .unwrap(),
+                &fulfillment,
+                &stock,
+            )
+            .unwrap();
+
+        assert_eq!(outputs.outputs().len(), 1);
+        assert_eq!(outputs.outputs()[0].quantity(), 2.0);
+        assert_eq!(outputs.outputs()[0].unit_code(), "kg");
+        assert_eq!(outputs.outputs()[0].produced_at(), 140);
+        assert_eq!(inputs.links().len(), 1);
+        assert_eq!(inputs.links()[0].quantity(), 1.25);
+        assert_eq!(inputs.links()[0].allocation_id().as_str(), "ALLOC-1");
+        assert_eq!(inputs.links()[0].movement_id().as_str(), "MOVE-IN");
+        assert_eq!(inputs.source_lots_for_output(
+            &cultureops_laboratory::ProductionOutputId::parse("OUT-1").unwrap(),
+            &stock,
+        ).unwrap(), vec![MaterialLotId::parse("LOT-IN").unwrap()]);
+    }
+
     fn legacy_register_exposes_a_validated_laboratory_migration() {
         let _: fn(
             &ProductionOutputRegister,
