@@ -321,6 +321,39 @@ impl ProductionLossRegister {
     }
 }
 
+/// Errors raised while migrating the complete legacy loss register into Laboratory.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProductionLossMigrationError {
+    InvalidIdentifier,
+    Register(cultureops_laboratory::ProductionLossError),
+}
+
+impl ProductionLossRegister {
+    /// Migrates all losses and delegates full genealogy and quantity reconciliation
+    /// to Laboratory using explicitly supplied canonical registers.
+    pub fn to_laboratory(
+        &self,
+        outputs: &cultureops_laboratory::ProductionOutputRegister,
+        inputs: &cultureops_laboratory::ProductionInputRegister,
+        allocations: &cultureops_laboratory::StockAllocationRegister,
+        reservations: &cultureops_laboratory::StockReservationRegister,
+        stock: &cultureops_laboratory::StockLedger,
+        consumptions: &cultureops_laboratory::ProductionConsumptionRegister,
+    ) -> Result<cultureops_laboratory::ProductionLossRegister, ProductionLossMigrationError> {
+        let canonical = cultureops_laboratory::ProductionLossRegister::new_with_consumptions(
+            self.laboratory_losses.clone(),
+            outputs,
+            inputs,
+            allocations,
+            reservations,
+            stock,
+            consumptions,
+        )
+        .map_err(ProductionLossMigrationError::Register)?;
+        Ok(canonical)
+    }
+}
+
 /// A unit-safe production yield summary for one operation. Losses are
 /// reported separately; they are not added to the consumed-input denominator.
 #[derive(Clone, Debug, PartialEq)]
