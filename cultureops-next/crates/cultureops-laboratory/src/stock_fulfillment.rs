@@ -1,8 +1,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-    MaterialLotId, MaterialLotRegister, StockAllocationEventKind, StockAllocationId,
-    StockAllocationError, StockAllocationEvent, StockAllocationRegister, StockLedger,
+    MaterialLotId, MaterialLotRegister, StockAllocationError, StockAllocationEvent,
+    StockAllocationEventKind, StockAllocationId, StockAllocationRegister, StockLedger,
     StockMovement, StockMovementError, StockMovementId, StockMovementKind, StockReservationError,
     StockReservationEvent, StockReservationId, StockReservationRegister,
 };
@@ -231,7 +231,6 @@ impl StockFulfillmentRegister {
             - self.reserved_quantity_for_lot(lot_id, reservations))
     }
 }
-
 
 impl From<StockMovementError> for StockFulfillmentError {
     fn from(error: StockMovementError) -> Self {
