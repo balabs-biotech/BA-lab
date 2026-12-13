@@ -401,6 +401,13 @@ mod tests {
                 .collect::<Vec<_>>(),
             vec!["LOT-INPUT"]
         );
+
+        let input = &output.inputs()[0];
+        assert_eq!(input.allocation_id().as_str(), "ALLOC-BATCH-1");
+        assert_eq!(input.movement_id().as_str(), "MOVE-CONSUMED");
+        assert_eq!(input.source_lot_id().as_str(), "LOT-INPUT");
+        assert!((input.quantity() - 4.0).abs() < f64::EPSILON);
+        assert_eq!(input.unit_code(), "kg");
     }
 
     #[test]
