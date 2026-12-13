@@ -1323,5 +1323,4 @@ mod stock_commitment_tests {
         );
     }
 
-
 }
