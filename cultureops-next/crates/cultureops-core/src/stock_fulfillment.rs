@@ -199,10 +199,14 @@ fn map_laboratory_stock_fulfillment_error(
         LaboratoryError::StockCoverageExceeded => {
             StockFulfillmentError::Domain(DomainError::StockReservationExceedsAvailable)
         }
-        LaboratoryError::Stock(_)
-        | LaboratoryError::Reservation(_)
-        | LaboratoryError::Allocation(_) => {
-            StockFulfillmentError::Domain(DomainError::InvalidIdentifier)
+        LaboratoryError::Stock(error) => {
+            StockFulfillmentError::Domain(super::map_laboratory_stock_movement_error(error))
+        }
+        LaboratoryError::Reservation(error) => {
+            StockFulfillmentError::Domain(super::map_laboratory_stock_reservation_error(error))
+        }
+        LaboratoryError::Allocation(error) => {
+            StockFulfillmentError::Domain(super::map_laboratory_stock_allocation_error(error))
         }
     }
 }
