@@ -1561,6 +1561,21 @@ mod production_loss_register_migration_tests {
                 .abs()
                 < f64::EPSILON
         );
+        let canonical_operation_id =
+            cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
+        let canonical_yield = ProductionYield::calculate_laboratory(
+            &canonical_operation_id,
+            &canonical_outputs,
+            &canonical_inputs,
+            &canonical_losses,
+            &stock,
+            &lots,
+        )
+        .unwrap();
+
+        assert!((canonical_yield.input_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((canonical_yield.output_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((canonical_yield.loss_quantity() - 0.5).abs() < f64::EPSILON);
     }
 }
 
