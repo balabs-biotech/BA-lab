@@ -125,6 +125,90 @@ mod tests {
     }
 
     #[test]
+    fn environmental_context_summary_aggregates_accepted_values_without_mixing_quality() {
+        let query = query();
+        let accepted_one = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-summary-1").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            50.0,
+            "%",
+            1_800_000_000,
+            1_800_010_000,
+            1_800_100_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+        let accepted_two = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-summary-2").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            70.0,
+            "%",
+            1_800_010_000,
+            1_800_020_000,
+            1_800_100_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+        let suspect = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-summary-3").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            99.0,
+            "%",
+            1_800_020_000,
+            1_800_030_000,
+            1_800_100_000,
+            Some(11_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Suspect,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+
+        let summary = EnvironmentalContextSummary::build(
+            &query,
+            &[accepted_one, accepted_two, suspect],
+        ).unwrap();
+
+        assert_eq!(summary.location_id(), query.location_id());
+        assert_eq!(summary.observation_count(), 3);
+        assert_eq!(summary.accepted_count(), 2);
+        assert_eq!(summary.suspect_count(), 1);
+        assert_eq!(summary.no_data_count(), 0);
+        assert_eq!(summary.cloud_contaminated_count(), 0);
+        assert_eq!(summary.accepted_mean("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate), Some(60.0));
+        assert_eq!(summary.accepted_minimum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate), Some(50.0));
+        assert_eq!(summary.accepted_maximum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate), Some(70.0));
+    }
+
+    #[test]
+    fn environmental_context_summary_rejects_observations_outside_query() {
+        let query = query();
+        let outside = observation(
+            "env-summary-outside",
+            "field-north",
+            1_799_999_999,
+            1_800_000_001,
+        );
+
+        assert!(matches!(
+            EnvironmentalContextSummary::build(&query, &[outside]),
+            Err(EnvironmentalQueryError::ObservationOutsideRequestedPeriod)
+        ));
+    }
+
+    #[test]
     fn environmental_query_keeps_location_and_requested_period() {
         let query = query();
 
