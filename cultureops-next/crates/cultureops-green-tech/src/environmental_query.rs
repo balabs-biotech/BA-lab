@@ -257,6 +257,30 @@ impl EnvironmentalContextSummary {
             .map(|metric| metric.accepted_sum / metric.accepted_count as f64)
     }
 
+    pub fn accepted_minimum_from(
+        &self,
+        provider: crate::EnvironmentalProvider,
+        dataset: &str,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<f64> {
+        self.metric_from(provider, dataset, parameter_code, unit_code, kind)
+            .and_then(|metric| metric.accepted_minimum)
+    }
+
+    pub fn accepted_maximum_from(
+        &self,
+        provider: crate::EnvironmentalProvider,
+        dataset: &str,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<f64> {
+        self.metric_from(provider, dataset, parameter_code, unit_code, kind)
+            .and_then(|metric| metric.accepted_maximum)
+    }
+
     fn metric_from(
         &self,
         provider: crate::EnvironmentalProvider,
