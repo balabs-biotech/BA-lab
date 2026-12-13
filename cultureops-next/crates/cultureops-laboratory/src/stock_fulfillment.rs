@@ -2,8 +2,9 @@ use std::collections::{HashMap, HashSet};
 
 use crate::{
     MaterialLotId, MaterialLotRegister, StockAllocationEventKind, StockAllocationId,
-    StockAllocationRegister, StockLedger, StockMovementError, StockMovementId, StockMovementKind,
-    StockReservationId, StockReservationRegister,
+    StockAllocationError, StockAllocationEvent, StockAllocationRegister, StockLedger,
+    StockMovement, StockMovementError, StockMovementId, StockMovementKind, StockReservationError,
+    StockReservationEvent, StockReservationId, StockReservationRegister,
 };
 
 /// Links one production allocation to the physical movement that fulfilled it.
@@ -40,7 +41,10 @@ pub enum StockFulfillmentError {
     ReservationNotActiveAtMovement,
     AllocationLotMismatch,
     ConsumptionExceedsAllocation,
+    StockCoverageExceeded,
     Stock(StockMovementError),
+    Reservation(StockReservationError),
+    Allocation(StockAllocationError),
 }
 
 /// Validated reconciliation of physical consumption with allocations and reservations.
@@ -225,6 +229,136 @@ impl StockFulfillmentRegister {
             .balance(lot_id, lots)
             .map_err(StockFulfillmentError::Stock)?
             - self.reserved_quantity_for_lot(lot_id, reservations))
+    }
+}
+
+
+impl From<StockReservationError> for StockFulfillmentError {
+    fn from(error: StockReservationError) -> Self {
+        Self::Reservation(error)
+    }
+}
+
+impl From<StockAllocationError> for StockFulfillmentError {
+    fn from(error: StockAllocationError) -> Self {
+        Self::Allocation(error)
+    }
+}
+
+/// Complete stock commitment view, including historical physical coverage.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockFulfillmentLedger {
+    stock: StockLedger,
+    reservations: StockReservationRegister,
+    allocations: StockAllocationRegister,
+    fulfillment: StockFulfillmentRegister,
+}
+
+impl StockFulfillmentLedger {
+    pub fn new(
+        movements: Vec<StockMovement>,
+        reservation_events: Vec<StockReservationEvent>,
+        allocation_events: Vec<StockAllocationEvent>,
+        links: Vec<StockConsumptionLink>,
+        lots: &MaterialLotRegister,
+    ) -> Result<Self, StockFulfillmentError> {
+        let stock = StockLedger::new(movements, lots)?;
+        let reservations =
+            StockReservationRegister::new_for_fulfillment(reservation_events, lots, &stock)?;
+        let allocations = StockAllocationRegister::new(allocation_events, &reservations)?;
+        let fulfillment =
+            StockFulfillmentRegister::new(links, lots, &stock, &reservations, &allocations)?;
+
+        let ledger = Self {
+            stock,
+            reservations,
+            allocations,
+            fulfillment,
+        };
+        ledger.validate_reserved_stock_coverage(lots)?;
+        Ok(ledger)
+    }
+
+    pub fn stock(&self) -> &StockLedger {
+        &self.stock
+    }
+
+    pub fn reservations(&self) -> &StockReservationRegister {
+        &self.reservations
+    }
+
+    pub fn allocations(&self) -> &StockAllocationRegister {
+        &self.allocations
+    }
+
+    pub fn fulfillment(&self) -> &StockFulfillmentRegister {
+        &self.fulfillment
+    }
+
+    pub fn available_quantity(
+        &self,
+        lot_id: &MaterialLotId,
+        lots: &MaterialLotRegister,
+    ) -> Result<f64, StockFulfillmentError> {
+        self.fulfillment
+            .available_quantity(lot_id, lots, &self.stock, &self.reservations)
+    }
+
+    fn validate_reserved_stock_coverage(
+        &self,
+        lots: &MaterialLotRegister,
+    ) -> Result<(), StockFulfillmentError> {
+        let mut reservation_ids = HashSet::new();
+        for event in self.reservations.events() {
+            reservation_ids.insert(event.reservation_id().clone());
+        }
+
+        let mut checkpoints: Vec<i64> = self
+            .stock
+            .movements()
+            .iter()
+            .map(StockMovement::occurred_at)
+            .collect();
+        checkpoints.extend(
+            self.reservations
+                .events()
+                .iter()
+                .map(|event| event.occurred_at()),
+        );
+        checkpoints.extend(
+            self.allocations
+                .events()
+                .iter()
+                .map(|event| event.occurred_at()),
+        );
+        checkpoints.sort_unstable();
+        checkpoints.dedup();
+
+        for checkpoint in checkpoints {
+            let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
+            for reservation_id in &reservation_ids {
+                let Some((lot_id, _)) = self
+                    .reservations
+                    .active_reservation_at(reservation_id, checkpoint)
+                else {
+                    continue;
+                };
+                let remaining = self.fulfillment.remaining_reserved_quantity_at(
+                    reservation_id,
+                    &self.reservations,
+                    checkpoint,
+                );
+                *held_by_lot.entry(lot_id).or_insert(0.0) += remaining;
+            }
+
+            for (lot_id, held_quantity) in held_by_lot {
+                let on_hand = self.stock.balance_at(&lot_id, lots, checkpoint)?;
+                if held_quantity > on_hand + f64::EPSILON {
+                    return Err(StockFulfillmentError::StockCoverageExceeded);
+                }
+            }
+        }
+        Ok(())
     }
 }
 
