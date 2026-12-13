@@ -78,3 +78,252 @@ impl ProductionBatchReport {
         &self.yield_record
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::*;
+
+    struct Fixture {
+        operation_id: ProductionOperationId,
+        operations: ProductionOperationRegister,
+        consumptions: ProductionConsumptionRegister,
+        inputs: ProductionInputRegister,
+        outputs: ProductionOutputRegister,
+        losses: ProductionLossRegister,
+        stock: StockLedger,
+        lots: MaterialLotRegister,
+    }
+
+    fn completed_batch(output_at: i64, completed_at: i64) -> Fixture {
+        let operation_id = ProductionOperationId::parse("OP-BATCH-1").unwrap();
+        let operations = ProductionOperationRegister::new(
+            vec![ProductionOperation::new(
+                operation_id.clone(),
+                "Substrate production",
+                100,
+                None,
+                None,
+            )
+            .unwrap()],
+            vec![
+                ProductionOperationEvent::new(
+                    ProductionOperationEventId::parse("OP-EVENT-START").unwrap(),
+                    operation_id.clone(),
+                    ProductionOperationStatus::Running,
+                    110,
+                    None,
+                    None,
+                )
+                .unwrap(),
+                ProductionOperationEvent::new(
+                    ProductionOperationEventId::parse("OP-EVENT-COMPLETE").unwrap(),
+                    operation_id.clone(),
+                    ProductionOperationStatus::Completed,
+                    completed_at,
+                    None,
+                    None,
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-SUBSTRATE",
+            "Production substrate",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![
+                MaterialLot::new(
+                    "LOT-INPUT",
+                    "MAT-SUBSTRATE",
+                    "INPUT-001",
+                    90,
+                    None,
+                    20.0,
+                    "kg",
+                )
+                .unwrap(),
+                MaterialLot::new(
+                    "LOT-OUTPUT",
+                    "MAT-SUBSTRATE",
+                    "OUTPUT-001",
+                    output_at,
+                    None,
+                    4.0,
+                    "kg",
+                )
+                .unwrap(),
+            ],
+            &materials,
+        )
+        .unwrap();
+        let stock = StockLedger::new(
+            vec![StockMovement::new(
+                "MOVE-CONSUMED",
+                "LOT-INPUT",
+                StockMovementKind::Consumed,
+                -5.0,
+                130,
+                None,
+            )
+            .unwrap()],
+            &lots,
+        )
+        .unwrap();
+
+        let reservation_id = StockReservationId::parse("RES-BATCH-1").unwrap();
+        let reservations = StockReservationRegister::new_for_fulfillment(
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RES-EVENT-BATCH-1").unwrap(),
+                reservation_id.clone(),
+                MaterialLotId::parse("LOT-INPUT").unwrap(),
+                StockReservationEventKind::Reserved,
+                10.0,
+                115,
+            )
+            .unwrap()],
+            &lots,
+            &stock,
+        )
+        .unwrap();
+        let allocation_id = StockAllocationId::parse("ALLOC-BATCH-1").unwrap();
+        let allocations = StockAllocationRegister::new(
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("ALLOC-EVENT-BATCH-1").unwrap(),
+                allocation_id.clone(),
+                reservation_id,
+                operation_id.clone(),
+                StockAllocationEventKind::Allocated,
+                5.0,
+                120,
+            )
+            .unwrap()],
+            &reservations,
+        )
+        .unwrap();
+        let movement_id = StockMovementId::parse("MOVE-CONSUMED").unwrap();
+        let consumptions = ProductionConsumptionRegister::new(
+            vec![ProductionConsumption::new(
+                operation_id.clone(),
+                allocation_id.clone(),
+                movement_id.clone(),
+            )],
+            &allocations,
+            &reservations,
+            &stock,
+        )
+        .unwrap();
+
+        let output_id = ProductionOutputId::parse("OUTPUT-BATCH-1").unwrap();
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutput::new(
+                output_id.clone(),
+                operation_id.clone(),
+                MaterialLotId::parse("LOT-OUTPUT").unwrap(),
+                4.0,
+                "kg",
+                output_at,
+                None,
+            )
+            .unwrap()],
+            &operations,
+            &lots,
+        )
+        .unwrap();
+        let inputs = ProductionInputRegister::new(
+            vec![ProductionInputLink::new(
+                output_id,
+                allocation_id.clone(),
+                movement_id.clone(),
+                4.0,
+            )
+            .unwrap()],
+            &outputs,
+            &allocations,
+            &reservations,
+            &stock,
+            &lots,
+        )
+        .unwrap();
+        let losses = ProductionLossRegister::new_with_consumptions(
+            vec![ProductionLoss::new(
+                "LOSS-BATCH-1",
+                operation_id.clone(),
+                allocation_id,
+                movement_id,
+                1.0,
+                140,
+                "Process evaporation",
+            )
+            .unwrap()],
+            &outputs,
+            &inputs,
+            &allocations,
+            &reservations,
+            &stock,
+            &consumptions,
+        )
+        .unwrap();
+
+        Fixture {
+            operation_id,
+            operations,
+            consumptions,
+            inputs,
+            outputs,
+            losses,
+            stock,
+            lots,
+        }
+    }
+
+    #[test]
+    fn completed_batch_reconciles_consumption_output_loss_and_yield() {
+        let fixture = completed_batch(150, 160);
+
+        let report = ProductionBatchReport::new(ProductionBatchContext {
+            operation_id: &fixture.operation_id,
+            operations: &fixture.operations,
+            consumptions: &fixture.consumptions,
+            inputs: &fixture.inputs,
+            outputs: &fixture.outputs,
+            losses: &fixture.losses,
+            stock: &fixture.stock,
+            lots: &fixture.lots,
+        })
+        .unwrap();
+
+        assert_eq!(report.yield_record().unit_code(), "kg");
+        assert!((report.yield_record().input_quantity() - 5.0).abs() < f64::EPSILON);
+        assert!((report.yield_record().output_quantity() - 4.0).abs() < f64::EPSILON);
+        assert!((report.yield_record().loss_quantity() - 1.0).abs() < f64::EPSILON);
+        assert!((report.yield_record().percentage() - 80.0).abs() < f64::EPSILON);
+    }
+
+    #[test]
+    fn completed_batch_rejects_output_recorded_after_completion() {
+        let fixture = completed_batch(170, 160);
+
+        let result = ProductionBatchReport::new(ProductionBatchContext {
+            operation_id: &fixture.operation_id,
+            operations: &fixture.operations,
+            consumptions: &fixture.consumptions,
+            inputs: &fixture.inputs,
+            outputs: &fixture.outputs,
+            losses: &fixture.losses,
+            stock: &fixture.stock,
+            lots: &fixture.lots,
+        });
+
+        assert_eq!(
+            result,
+            Err(ProductionBatchReportError::ActivityAfterCompletion)
+        );
+    }
+}
