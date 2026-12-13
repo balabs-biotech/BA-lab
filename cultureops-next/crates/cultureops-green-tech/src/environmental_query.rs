@@ -371,11 +371,9 @@ mod tests {
         )
         .unwrap();
 
-        let summary = EnvironmentalContextSummary::build(
-            &query,
-            &[accepted_one, accepted_two, suspect],
-        )
-        .unwrap();
+        let summary =
+            EnvironmentalContextSummary::build(&query, &[accepted_one, accepted_two, suspect])
+                .unwrap();
 
         assert_eq!(summary.location_id(), query.location_id());
         assert_eq!(summary.observation_count(), 3);
