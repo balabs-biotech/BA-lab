@@ -458,7 +458,9 @@ mod material;
 mod material_lot;
 mod stock;
 mod stock_fulfillment;
-pub use stock_fulfillment::{StockConsumptionLink, StockFulfillmentError, StockFulfillmentRegister};
+pub use stock_fulfillment::{
+    StockConsumptionLink, StockFulfillmentError, StockFulfillmentRegister,
+};
 pub use material_lot::{MaterialLot, MaterialLotId, MaterialLotRegister, MaterialLotRegisterError};
 
 pub use material::{
