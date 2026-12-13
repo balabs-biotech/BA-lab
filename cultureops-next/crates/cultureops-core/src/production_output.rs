@@ -1414,18 +1414,34 @@ mod production_loss_register_migration_tests {
         let (legacy_operations, legacy_lots, legacy_allocations, legacy_fulfillment, legacy_stock) =
             super::tests::fixture();
         let legacy_outputs = ProductionOutputRegister::new(
-            vec![ProductionOutputRecord::new(
-                ProductionOutputId::parse("OUT-1").unwrap(),
-                ProductionOperationId::parse("OP-1").unwrap(),
-                MaterialLotId::parse("LOT-OUT-1").unwrap(),
-                140,
-            )],
-            vec![ProductionInputLink::new(
-                ProductionOutputId::parse("OUT-1").unwrap(),
-                StockMovementId::parse("MOVE-IN").unwrap(),
-                1.5,
-            )
-            .unwrap()],
+            vec![
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                    140,
+                ),
+                ProductionOutputRecord::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    ProductionOperationId::parse("OP-1").unwrap(),
+                    MaterialLotId::parse("LOT-OUT-2").unwrap(),
+                    150,
+                ),
+            ],
+            vec![
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-1").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
+                    0.75,
+                )
+                .unwrap(),
+                ProductionInputLink::new(
+                    ProductionOutputId::parse("OUT-2").unwrap(),
+                    StockMovementId::parse("MOVE-IN").unwrap(),
+                    0.75,
+                )
+                .unwrap(),
+            ],
             &legacy_operations,
             &legacy_lots,
             &legacy_allocations,
@@ -1461,6 +1477,7 @@ mod production_loss_register_migration_tests {
             vec![
                 MaterialLot::new("LOT-IN", "MAT-IN", "SUP-1", 90, None, 10.0, "kg").unwrap(),
                 MaterialLot::new("LOT-OUT-1", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg").unwrap(),
+                MaterialLot::new("LOT-OUT-2", "MAT-OUT", "PROD-2", 150, None, 1.0, "kg").unwrap(),
             ],
             &materials,
         )
@@ -1615,6 +1632,16 @@ mod production_loss_register_migration_tests {
                     "kg",
                 )
                 .unwrap(),
+                cultureops_laboratory::MaterialLot::new(
+                    "LOT-OUT-2",
+                    "MAT-OUT",
+                    "PROD-2",
+                    150,
+                    None,
+                    1.0,
+                    "kg",
+                )
+                .unwrap(),
             ],
             &laboratory_materials,
         )
@@ -1643,7 +1670,7 @@ mod production_loss_register_migration_tests {
         .unwrap();
         assert_eq!(canonical_yield.unit_code(), "kg");
         assert!((canonical_yield.input_quantity() - 2.0).abs() < f64::EPSILON);
-        assert!((canonical_yield.output_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((canonical_yield.output_quantity() - 3.0).abs() < f64::EPSILON);
         assert!((canonical_yield.loss_quantity() - 0.5).abs() < f64::EPSILON);
 
         let migrated_yield = ProductionYield::calculate_laboratory(
@@ -1657,7 +1684,7 @@ mod production_loss_register_migration_tests {
         .unwrap();
         assert_eq!(migrated_yield.unit_code(), "kg");
         assert!((migrated_yield.input_quantity() - 2.0).abs() < f64::EPSILON);
-        assert!((migrated_yield.output_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((migrated_yield.output_quantity() - 3.0).abs() < f64::EPSILON);
         assert!((migrated_yield.loss_quantity() - 0.5).abs() < f64::EPSILON);
 
         // ProductionYield remains a Core compatibility calculation. Exercise it
@@ -1676,7 +1703,7 @@ mod production_loss_register_migration_tests {
         .unwrap();
 
         assert!((production_yield.input_quantity() - 2.0).abs() < f64::EPSILON);
-        assert!((production_yield.output_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((production_yield.output_quantity() - 3.0).abs() < f64::EPSILON);
         assert!((production_yield.loss_quantity() - 0.5).abs() < f64::EPSILON);
 
         // The legacy compatibility path and canonical Laboratory calculation
