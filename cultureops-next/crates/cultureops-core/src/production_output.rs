@@ -102,6 +102,7 @@ pub enum ProductionOutputError {
     InvalidInputQuantity,
     InvalidLossQuantity,
     InvalidLossReason,
+    LossMigrationInvalidIdentifier,
     LossBeforeConsumption,
     LossAndOutputExceedConsumption(StockMovementId),
     InputAttributionExceedsConsumption(StockMovementId),
@@ -170,6 +171,40 @@ impl ProductionLossRecord {
 
     pub fn reason(&self) -> &str {
         &self.reason
+    }
+
+    /// Converts the compatibility record into Laboratory's canonical loss value.
+    /// The allocation is supplied by the caller because legacy records only retain
+    /// the physical movement, not its allocation identity.
+    pub fn to_laboratory(
+        &self,
+        allocation_id: cultureops_laboratory::StockAllocationId,
+    ) -> Result<cultureops_laboratory::ProductionLoss, ProductionOutputError> {
+        let movement_id =
+            cultureops_laboratory::StockMovementId::parse(self.movement_id.as_str())
+                .map_err(|_| ProductionOutputError::LossMigrationInvalidIdentifier)?;
+
+        cultureops_laboratory::ProductionLoss::new(
+            self.id.as_str(),
+            self.operation_id.clone(),
+            allocation_id,
+            movement_id,
+            self.quantity,
+            self.occurred_at,
+            self.reason.clone(),
+        )
+        .map_err(|error| match error {
+            cultureops_laboratory::ProductionLossError::InvalidIdentifier => {
+                ProductionOutputError::LossMigrationInvalidIdentifier
+            }
+            cultureops_laboratory::ProductionLossError::InvalidQuantity => {
+                ProductionOutputError::InvalidLossQuantity
+            }
+            cultureops_laboratory::ProductionLossError::InvalidReason => {
+                ProductionOutputError::InvalidLossReason
+            }
+            _ => ProductionOutputError::LossMigrationInvalidIdentifier,
+        })
     }
 }
 
