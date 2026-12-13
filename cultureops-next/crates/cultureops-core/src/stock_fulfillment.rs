@@ -220,6 +220,7 @@ pub struct StockFulfillmentLedger {
     reservations: StockReservationRegister,
     allocations: StockAllocationRegister,
     fulfillment: StockFulfillmentRegister,
+    laboratory: cultureops_laboratory::StockFulfillmentLedger,
 }
 
 impl StockFulfillmentLedger {
@@ -236,7 +237,7 @@ impl StockFulfillmentLedger {
         let fulfillment =
             StockFulfillmentRegister::new(links, lots, &stock, &reservations, &allocations)?;
 
-        cultureops_laboratory::StockFulfillmentLedger::new(
+        let laboratory = cultureops_laboratory::StockFulfillmentLedger::new(
             stock.laboratory.movements().to_vec(),
             reservations.laboratory.events().to_vec(),
             allocations.laboratory.events().to_vec(),
@@ -250,6 +251,7 @@ impl StockFulfillmentLedger {
             reservations,
             allocations,
             fulfillment,
+            laboratory,
         })
     }
 
@@ -267,6 +269,10 @@ impl StockFulfillmentLedger {
 
     pub fn fulfillment(&self) -> &StockFulfillmentRegister {
         &self.fulfillment
+    }
+
+    pub fn laboratory_ledger(&self) -> &cultureops_laboratory::StockFulfillmentLedger {
+        &self.laboratory
     }
 
     pub fn available_quantity(
