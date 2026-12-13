@@ -337,6 +337,20 @@ mod tests {
         assert!((report.yield_record().output_quantity() - 4.0).abs() < f64::EPSILON);
         assert!((report.yield_record().loss_quantity() - 1.0).abs() < f64::EPSILON);
         assert!((report.yield_record().percentage() - 80.0).abs() < f64::EPSILON);
+
+        let output = &report.outputs()[0];
+        assert_eq!(output.output_id().as_str(), "OUTPUT-BATCH-1");
+        assert_eq!(output.lot_id().as_str(), "LOT-OUTPUT");
+        assert!((output.quantity() - 4.0).abs() < f64::EPSILON);
+        assert_eq!(output.unit_code(), "kg");
+        assert_eq!(
+            output
+                .source_lots()
+                .iter()
+                .map(MaterialLotId::as_str)
+                .collect::<Vec<_>>(),
+            vec!["LOT-INPUT"]
+        );
     }
 
     #[test]
