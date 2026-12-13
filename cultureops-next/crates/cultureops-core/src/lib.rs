@@ -185,7 +185,7 @@ pub struct EventLog {
 impl EventLog {
     /// Compatibility constructor for callers still holding Core's combined register.
     pub fn new(events: Vec<CultureEvent>, register: &CultureRegister) -> Result<Self, DomainError> {
-        Self::from_biological(events, &register.biological_register())
+        Self::from_biological(events, register.biological_register())
     }
 
     /// Builds an event log directly from Mycology's canonical culture register.
@@ -653,7 +653,7 @@ impl ExperimentRegister {
         Self::from_mycology(
             experiments,
             protocols,
-            &cultures.biological_register(),
+            cultures.biological_register(),
             &samples.biological,
         )
     }
@@ -1833,7 +1833,7 @@ impl CultureMaterialLotLinkRegister {
         cultures: &CultureRegister,
         lots: &MaterialLotRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(links, &cultures.biological_register(), lots)
+        Self::from_mycology(links, cultures.biological_register(), lots)
     }
 
     pub fn from_mycology(
@@ -2912,7 +2912,7 @@ impl ObservationRegister {
     ) -> Result<Self, DomainError> {
         Self::from_mycology(
             observations,
-            &cultures.biological_register(),
+            cultures.biological_register(),
             &samples.biological,
         )
     }
@@ -3100,7 +3100,7 @@ impl MeasurementRegister {
     ) -> Result<Self, DomainError> {
         Self::from_mycology(
             measurements,
-            &cultures.biological_register(),
+            cultures.biological_register(),
             &samples.biological,
         )
     }
@@ -3657,7 +3657,7 @@ mod tests {
                 100,
                 None,
             )],
-            &register.biological_register(),
+            register.biological_register(),
         )
         .unwrap();
 
@@ -3691,7 +3691,7 @@ mod tests {
         ];
 
         let legacy = EventLog::new(events.clone(), &register).unwrap();
-        let canonical = EventLog::from_biological(events, &register.biological_register()).unwrap();
+        let canonical = EventLog::from_biological(events, register.biological_register()).unwrap();
 
         assert_eq!(legacy, canonical);
     }
@@ -3985,7 +3985,7 @@ mod tests {
 
         let legacy = SampleRegister::new(records.clone(), &combined).unwrap();
         let canonical =
-            SampleRegister::from_mycology(records, &combined.biological_register()).unwrap();
+            SampleRegister::from_mycology(records, combined.biological_register()).unwrap();
 
         assert_eq!(legacy, canonical);
         assert_eq!(
@@ -4019,7 +4019,7 @@ impl SampleRegister {
         samples: Vec<SampleRecord>,
         cultures: &CultureRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(samples, &cultures.biological_register())
+        Self::from_mycology(samples, cultures.biological_register())
     }
 
     pub fn from_mycology(
@@ -4216,7 +4216,7 @@ mod observation_tests {
         let legacy = ObservationRegister::new(records.clone(), &cultures, &samples).unwrap();
         let canonical = ObservationRegister::from_mycology(
             records,
-            &cultures.biological_register(),
+            cultures.biological_register(),
             &samples.biological,
         )
         .unwrap();
@@ -4471,7 +4471,7 @@ mod measurement_tests {
         let legacy = MeasurementRegister::new(records.clone(), &cultures, &samples).unwrap();
         let canonical = MeasurementRegister::from_mycology(
             records,
-            &cultures.biological_register(),
+            cultures.biological_register(),
             &samples.biological,
         )
         .unwrap();
@@ -5503,7 +5503,7 @@ mod experiment_lifecycle_tests {
         let canonical = ExperimentRegister::from_mycology(
             records,
             &protocols,
-            &cultures.biological_register(),
+            cultures.biological_register(),
             &samples.biological,
         )
         .unwrap();
@@ -6987,7 +6987,7 @@ mod material_lot_tests {
         .unwrap();
         let canonical = CultureMaterialLotLinkRegister::from_mycology(
             vec![link],
-            &cultures.biological_register(),
+            cultures.biological_register(),
             &canonical_lots,
         )
         .unwrap();
