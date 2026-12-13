@@ -783,6 +783,15 @@ mod tests {
             0.5
         );
         assert_eq!(losses.losses()[0].reason(), "Contamination during handling");
+        let canonical = losses.laboratory_losses();
+        assert_eq!(canonical.len(), 1);
+        assert_eq!(canonical[0].id().as_str(), "LOSS-1");
+        assert_eq!(canonical[0].operation_id().as_str(), "OP-1");
+        assert_eq!(canonical[0].allocation_id().as_str(), "ALLOC-1");
+        assert_eq!(canonical[0].movement_id().as_str(), "MOVE-IN");
+        assert!((canonical[0].quantity() - 0.5).abs() < f64::EPSILON);
+        assert_eq!(canonical[0].occurred_at(), 135);
+        assert_eq!(canonical[0].reason(), "Contamination during handling");
     }
 
     #[test]
