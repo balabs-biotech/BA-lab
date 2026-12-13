@@ -1371,7 +1371,6 @@ impl ProductionOutputRegister {
     }
 }
 
-
 #[cfg(test)]
 mod production_loss_register_migration_tests {
     use super::*;
@@ -1438,22 +1437,17 @@ mod production_loss_register_migration_tests {
         let lots = MaterialLotRegister::new(
             vec![
                 MaterialLot::new("LOT-IN", "MAT-IN", "SUP-1", 90, None, 10.0, "kg").unwrap(),
-                MaterialLot::new("LOT-OUT-1", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg")
-                    .unwrap(),
+                MaterialLot::new("LOT-OUT-1", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg").unwrap(),
             ],
             &materials,
         )
         .unwrap();
         let operation_id = cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap();
         let operations = ProductionOperationRegister::new(
-            vec![ProductionOperation::new(
-                operation_id.clone(),
-                "Production",
-                100,
-                None,
-                None,
-            )
-            .unwrap()],
+            vec![
+                ProductionOperation::new(operation_id.clone(), "Production", 100, None, None)
+                    .unwrap(),
+            ],
             vec![ProductionOperationEvent::new(
                 ProductionOperationEventId::parse("EV-START").unwrap(),
                 operation_id.clone(),
@@ -1552,11 +1546,21 @@ mod production_loss_register_migration_tests {
 
         assert_eq!(canonical_losses.losses().len(), 1);
         assert_eq!(canonical_losses.losses()[0].id().as_str(), "LOSS-1");
-        assert_eq!(canonical_losses.losses()[0].allocation_id().as_str(), "ALLOC-1");
-        assert_eq!(canonical_losses.losses()[0].movement_id().as_str(), "MOVE-IN");
-        assert!((canonical_losses.total_loss_for_operation(
-            &cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap()
-        ) - 0.5).abs() < f64::EPSILON);
+        assert_eq!(
+            canonical_losses.losses()[0].allocation_id().as_str(),
+            "ALLOC-1"
+        );
+        assert_eq!(
+            canonical_losses.losses()[0].movement_id().as_str(),
+            "MOVE-IN"
+        );
+        assert!(
+            (canonical_losses.total_loss_for_operation(
+                &cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap()
+            ) - 0.5)
+                .abs()
+                < f64::EPSILON
+        );
     }
 }
 
