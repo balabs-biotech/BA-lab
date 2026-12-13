@@ -273,7 +273,6 @@ impl StockFulfillmentLedger {
         self.fulfillment
             .available_quantity(lot_id, lots, &self.stock, &self.reservations)
     }
-
 }
 
 /// Constructs the reservation state after validating each reservation event
@@ -607,26 +606,26 @@ mod tests {
         let lot_id = MaterialLotId::parse("LOT-HIST").unwrap();
         let reservation_id = StockReservationId::parse("RES-HIST").unwrap();
         assert!(
-            (ledger.stock().balance_at(&lot_id, &lots, 125).unwrap() - 6.0).abs()
-                < f64::EPSILON
+            (ledger.stock().balance_at(&lot_id, &lots, 125).unwrap() - 6.0).abs() < f64::EPSILON
         );
         assert!(
-            (ledger
-                .fulfillment()
-                .remaining_reserved_quantity_at(&reservation_id, ledger.reservations(), 125)
-                - 6.0)
+            (ledger.fulfillment().remaining_reserved_quantity_at(
+                &reservation_id,
+                ledger.reservations(),
+                125
+            ) - 6.0)
                 .abs()
                 < f64::EPSILON
         );
         assert!(
-            (ledger.stock().balance_at(&lot_id, &lots, 130).unwrap() - 4.5).abs()
-                < f64::EPSILON
+            (ledger.stock().balance_at(&lot_id, &lots, 130).unwrap() - 4.5).abs() < f64::EPSILON
         );
         assert!(
-            (ledger
-                .fulfillment()
-                .remaining_reserved_quantity_at(&reservation_id, ledger.reservations(), 130)
-                - 4.5)
+            (ledger.fulfillment().remaining_reserved_quantity_at(
+                &reservation_id,
+                ledger.reservations(),
+                130
+            ) - 4.5)
                 .abs()
                 < f64::EPSILON
         );
