@@ -1,0 +1,208 @@
+use std::collections::{HashMap, HashSet};
+
+use crate::{
+    MaterialLotId, MaterialLotRegister, StockAllocationEventKind, StockAllocationId,
+    StockAllocationRegister, StockLedger, StockMovementId, StockMovementKind,
+    StockMovementError, StockReservationId, StockReservationRegister,
+};
+
+/// Links one production allocation to the physical movement that fulfilled it.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct StockConsumptionLink {
+    allocation_id: StockAllocationId,
+    movement_id: StockMovementId,
+}
+
+impl StockConsumptionLink {
+    pub fn new(allocation_id: StockAllocationId, movement_id: StockMovementId) -> Self {
+        Self { allocation_id, movement_id }
+    }
+
+    pub fn allocation_id(&self) -> &StockAllocationId { &self.allocation_id }
+    pub fn movement_id(&self) -> &StockMovementId { &self.movement_id }
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StockFulfillmentError {
+    DuplicateMovementLink,
+    MovementNotFound(StockMovementId),
+    MovementMustBeConsumption,
+    AllocationNotFound(StockAllocationId),
+    MovementBeforeAllocation,
+    AllocationNotActiveAtMovement,
+    ReservationNotActiveAtMovement,
+    AllocationLotMismatch,
+    ConsumptionExceedsAllocation,
+    Stock(StockMovementError),
+}
+
+/// Validated reconciliation of physical consumption with allocations and reservations.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StockFulfillmentRegister {
+    links: Vec<StockConsumptionLink>,
+    consumed_by_allocation: HashMap<StockAllocationId, f64>,
+    consumed_by_reservation: HashMap<StockReservationId, f64>,
+}
+
+impl StockFulfillmentRegister {
+    pub fn new(
+        links: Vec<StockConsumptionLink>,
+        lots: &MaterialLotRegister,
+        stock: &StockLedger,
+        reservations: &StockReservationRegister,
+        allocations: &StockAllocationRegister,
+    ) -> Result<Self, StockFulfillmentError> {
+        let mut linked_movements = HashSet::with_capacity(links.len());
+        let mut consumed_by_allocation: HashMap<StockAllocationId, f64> = HashMap::new();
+        let mut consumed_by_reservation: HashMap<StockReservationId, f64> = HashMap::new();
+
+        for link in &links {
+            if !linked_movements.insert(link.movement_id.clone()) {
+                return Err(StockFulfillmentError::DuplicateMovementLink);
+            }
+            let movement = stock.movements().iter()
+                .find(|movement| movement.id() == &link.movement_id)
+                .ok_or_else(|| StockFulfillmentError::MovementNotFound(link.movement_id.clone()))?;
+            if movement.kind() != StockMovementKind::Consumed {
+                return Err(StockFulfillmentError::MovementMustBeConsumption);
+            }
+            let first_allocation = allocations.events().iter().find(|event| {
+                event.allocation_id() == &link.allocation_id
+                    && event.kind() == StockAllocationEventKind::Allocated
+            }).ok_or_else(|| StockFulfillmentError::AllocationNotFound(link.allocation_id.clone()))?;
+            if movement.occurred_at() < first_allocation.occurred_at() {
+                return Err(StockFulfillmentError::MovementBeforeAllocation);
+            }
+            let state_at_movement = allocations.events().iter().rfind(|event| {
+                event.allocation_id() == &link.allocation_id
+                    && event.occurred_at() <= movement.occurred_at()
+            });
+            let Some(allocation_event) = state_at_movement else {
+                return Err(StockFulfillmentError::AllocationNotActiveAtMovement);
+            };
+            if allocation_event.kind() != StockAllocationEventKind::Allocated {
+                return Err(StockFulfillmentError::AllocationNotActiveAtMovement);
+            }
+            let reservation_id = allocation_event.reservation_id();
+            let Some((reserved_lot_id, _)) =
+                reservations.active_reservation_at(reservation_id, movement.occurred_at())
+            else {
+                return Err(StockFulfillmentError::ReservationNotActiveAtMovement);
+            };
+            if reserved_lot_id != *movement.lot_id() || lots.lot(&reserved_lot_id).is_err() {
+                return Err(StockFulfillmentError::AllocationLotMismatch);
+            }
+
+            let consumed = -movement.quantity_delta();
+            let allocation_total = consumed_by_allocation.entry(link.allocation_id.clone()).or_insert(0.0);
+            *allocation_total += consumed;
+            if *allocation_total > first_allocation.quantity() + f64::EPSILON {
+                return Err(StockFulfillmentError::ConsumptionExceedsAllocation);
+            }
+            *consumed_by_reservation.entry(reservation_id.clone()).or_insert(0.0) += consumed;
+        }
+
+        Ok(Self { links, consumed_by_allocation, consumed_by_reservation })
+    }
+
+    pub fn links(&self) -> &[StockConsumptionLink] { &self.links }
+
+    pub fn consumed_quantity_for_allocation(&self, id: &StockAllocationId) -> f64 {
+        self.consumed_by_allocation.get(id).copied().unwrap_or(0.0)
+    }
+
+    pub fn remaining_allocated_quantity(
+        &self, id: &StockAllocationId, allocations: &StockAllocationRegister,
+    ) -> f64 {
+        let Some(event) = allocations.events().iter().rfind(|event| event.allocation_id() == id) else {
+            return 0.0;
+        };
+        if event.kind() != StockAllocationEventKind::Allocated { return 0.0; }
+        (event.quantity() - self.consumed_quantity_for_allocation(id)).max(0.0)
+    }
+
+    pub fn remaining_reserved_quantity(
+        &self, id: &StockReservationId, reservations: &StockReservationRegister,
+    ) -> f64 {
+        let Some((_, quantity)) = reservations.active_reservation_at(id, i64::MAX) else {
+            return 0.0;
+        };
+        (quantity - self.consumed_by_reservation.get(id).copied().unwrap_or(0.0)).max(0.0)
+    }
+
+    pub fn reserved_quantity_for_lot(
+        &self, lot_id: &MaterialLotId, reservations: &StockReservationRegister,
+    ) -> f64 {
+        let mut ids = HashSet::new();
+        reservations.events().iter()
+            .filter(|event| ids.insert(event.reservation_id().clone()))
+            .filter_map(|event| {
+                reservations.active_reservation_at(event.reservation_id(), i64::MAX)
+                    .filter(|(active_lot, _)| active_lot == lot_id)
+                    .map(|_| event.reservation_id().clone())
+            })
+            .map(|id| self.remaining_reserved_quantity(&id, reservations))
+            .sum()
+    }
+
+    pub fn available_quantity(
+        &self, lot_id: &MaterialLotId, lots: &MaterialLotRegister,
+        stock: &StockLedger, reservations: &StockReservationRegister,
+    ) -> Result<f64, StockFulfillmentError> {
+        Ok(stock.balance(lot_id, lots).map_err(StockFulfillmentError::Stock)?
+            - self.reserved_quantity_for_lot(lot_id, reservations))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        Material, MaterialCategory, MaterialLot, MaterialRegister, ProductionOperationId,
+        StockAllocationEvent, StockAllocationEventId, StockAllocationEventKind,
+        StockMovement, StockReservationEvent, StockReservationEventId, StockReservationEventKind,
+    };
+
+    #[test]
+    fn fulfillment_reconciles_consumption_against_allocation_and_reservation() {
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-FUL", "Grain", MaterialCategory::Substrate,
+        ).unwrap()]).unwrap();
+        let lots = MaterialLotRegister::new(vec![MaterialLot::new(
+            "LOT-FUL", "MAT-FUL", "SUPPLIER", 100, None, 10.0, "kg",
+        ).unwrap()], &materials).unwrap();
+        let lot_id = MaterialLotId::parse("LOT-FUL").unwrap();
+        let stock = StockLedger::new(vec![StockMovement::new(
+            "M-CONSUMED", "LOT-FUL", StockMovementKind::Consumed, -3.0, 130, None,
+        ).unwrap()], &lots).unwrap();
+        let reservations = StockReservationRegister::new_for_fulfillment(vec![
+            StockReservationEvent::new(
+                StockReservationEventId::parse("RE-1").unwrap(),
+                StockReservationId::parse("RES-1").unwrap(),
+                lot_id.clone(), StockReservationEventKind::Reserved, 5.0, 110,
+            ).unwrap(),
+        ], &lots, &stock).unwrap();
+        let allocations = StockAllocationRegister::new(vec![
+            StockAllocationEvent::new(
+                StockAllocationEventId::parse("AE-1").unwrap(),
+                StockAllocationId::parse("ALLOC-1").unwrap(),
+                StockReservationId::parse("RES-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                StockAllocationEventKind::Allocated, 5.0, 120,
+            ).unwrap(),
+        ], &reservations).unwrap();
+        let fulfillment = StockFulfillmentRegister::new(vec![
+            StockConsumptionLink::new(
+                StockAllocationId::parse("ALLOC-1").unwrap(),
+                StockMovementId::parse("M-CONSUMED").unwrap(),
+            ),
+        ], &lots, &stock, &reservations, &allocations).unwrap();
+
+        assert_eq!(fulfillment.consumed_quantity_for_allocation(
+            &StockAllocationId::parse("ALLOC-1").unwrap()), 3.0);
+        assert_eq!(fulfillment.remaining_reserved_quantity(
+            &StockReservationId::parse("RES-1").unwrap(), &reservations), 2.0);
+        assert_eq!(fulfillment.available_quantity(
+            &lot_id, &lots, &stock, &reservations).unwrap(), 7.0);
+    }
+}
