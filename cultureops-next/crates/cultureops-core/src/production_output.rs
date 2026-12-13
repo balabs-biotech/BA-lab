@@ -1139,10 +1139,8 @@ impl ProductionOutputRegister {
         for output in &self.outputs {
             let output_id = LaboratoryProductionOutputId::parse(output.id.as_str())
                 .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
-            let operation_id = LaboratoryProductionOperationId::parse(
-                output.operation_id.as_str(),
-            )
-            .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            let operation_id = LaboratoryProductionOperationId::parse(output.operation_id.as_str())
+                .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
             let lot_id = LaboratoryMaterialLotId::parse(output.lot_id.as_str())
                 .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
             let lot = lots.lot(&lot_id).map_err(|_| {
