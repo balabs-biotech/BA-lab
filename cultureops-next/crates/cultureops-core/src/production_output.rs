@@ -1279,3 +1279,33 @@ impl ProductionOutputRegister {
         Ok((canonical_outputs, canonical_inputs))
     }
 }
+
+
+#[cfg(test)]
+mod production_loss_migration_record_tests {
+    use super::*;
+
+    #[test]
+    fn legacy_loss_record_preserves_identity_quantity_timestamp_and_reason_in_laboratory() {
+        let legacy = ProductionLossRecord::new(
+            ProductionLossId::parse("LOSS-MIG").unwrap(),
+            ProductionOperationId::parse("OP-MIG").unwrap(),
+            StockMovementId::parse("MOVE-MIG").unwrap(),
+            0.75,
+            245,
+            "Contamination removal",
+        )
+        .unwrap();
+        let allocation = cultureops_laboratory::StockAllocationId::parse("ALLOC-MIG").unwrap();
+
+        let canonical = legacy.to_laboratory(allocation).unwrap();
+
+        assert_eq!(canonical.id().as_str(), "LOSS-MIG");
+        assert_eq!(canonical.operation_id().as_str(), "OP-MIG");
+        assert_eq!(canonical.allocation_id().as_str(), "ALLOC-MIG");
+        assert_eq!(canonical.movement_id().as_str(), "MOVE-MIG");
+        assert!((canonical.quantity() - 0.75).abs() < f64::EPSILON);
+        assert_eq!(canonical.occurred_at(), 245);
+        assert_eq!(canonical.reason(), "Contamination removal");
+    }
+}
