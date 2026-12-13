@@ -49,6 +49,7 @@ pub struct StockFulfillmentRegister {
     links: Vec<StockConsumptionLink>,
     consumed_by_allocation: HashMap<StockAllocationId, f64>,
     consumed_by_reservation: HashMap<StockReservationId, f64>,
+    consumption_timestamps_by_reservation: HashMap<StockReservationId, Vec<(i64, f64)>>,
 }
 
 impl StockFulfillmentRegister {
@@ -62,6 +63,8 @@ impl StockFulfillmentRegister {
         let mut linked_movements = HashSet::with_capacity(links.len());
         let mut consumed_by_allocation: HashMap<StockAllocationId, f64> = HashMap::new();
         let mut consumed_by_reservation: HashMap<StockReservationId, f64> = HashMap::new();
+        let mut consumption_timestamps_by_reservation: HashMap<StockReservationId, Vec<(i64, f64)>> =
+            HashMap::new();
 
         for link in &links {
             if !linked_movements.insert(link.movement_id.clone()) {
@@ -119,12 +122,17 @@ impl StockFulfillmentRegister {
             *consumed_by_reservation
                 .entry(reservation_id.clone())
                 .or_insert(0.0) += consumed;
+            consumption_timestamps_by_reservation
+                .entry(reservation_id.clone())
+                .or_default()
+                .push((movement.occurred_at(), consumed));
         }
 
         Ok(Self {
             links,
             consumed_by_allocation,
             consumed_by_reservation,
+            consumption_timestamps_by_reservation,
         })
     }
 
@@ -159,10 +167,29 @@ impl StockFulfillmentRegister {
         id: &StockReservationId,
         reservations: &StockReservationRegister,
     ) -> f64 {
-        let Some((_, quantity)) = reservations.active_reservation_at(id, i64::MAX) else {
+        self.remaining_reserved_quantity_at(id, reservations, i64::MAX)
+    }
+
+    /// Returns the unfulfilled reservation quantity at a historical checkpoint.
+    /// Future consumption movements do not reduce an earlier reservation balance.
+    pub fn remaining_reserved_quantity_at(
+        &self,
+        id: &StockReservationId,
+        reservations: &StockReservationRegister,
+        as_of: i64,
+    ) -> f64 {
+        let Some((_, quantity)) = reservations.active_reservation_at(id, as_of) else {
             return 0.0;
         };
-        (quantity - self.consumed_by_reservation.get(id).copied().unwrap_or(0.0)).max(0.0)
+        let consumed_by_checkpoint: f64 = self
+            .consumption_timestamps_by_reservation
+            .get(id)
+            .into_iter()
+            .flatten()
+            .filter(|(occurred_at, _)| *occurred_at <= as_of)
+            .map(|(_, quantity)| quantity)
+            .sum();
+        (quantity - consumed_by_checkpoint).max(0.0)
     }
 
     pub fn reserved_quantity_for_lot(
