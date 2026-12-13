@@ -9,6 +9,7 @@ use crate::{
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ProductionBatchReportError {
     OperationNotCompleted,
+    ActivityAfterCompletion,
     ConsumptionGenealogy(ProductionConsumptionError),
     Yield(ProductionYieldError),
 }
@@ -54,6 +55,38 @@ impl ProductionBatchReport {
             .map_err(|_| ProductionBatchReportError::OperationNotCompleted)?;
         if status != ProductionOperationStatus::Completed {
             return Err(ProductionBatchReportError::OperationNotCompleted);
+        }
+
+        let completed_at = operations
+            .events_for(operation_id)
+            .map_err(|_| ProductionBatchReportError::OperationNotCompleted)?
+            .into_iter()
+            .rev()
+            .find(|event| event.status() == ProductionOperationStatus::Completed)
+            .map(|event| event.occurred_at())
+            .ok_or(ProductionBatchReportError::OperationNotCompleted)?;
+
+        let consumption_after_completion = consumptions
+            .for_operation(operation_id)
+            .iter()
+            .any(|consumption| {
+                stock
+                    .movements()
+                    .iter()
+                    .find(|movement| movement.id() == consumption.movement_id())
+                    .is_some_and(|movement| movement.occurred_at() > completed_at)
+            });
+        let output_after_completion = outputs
+            .outputs_for_operation(operation_id)
+            .iter()
+            .any(|output| output.produced_at() > completed_at);
+        let loss_after_completion = losses
+            .losses_for_operation(operation_id)
+            .iter()
+            .any(|loss| loss.occurred_at() > completed_at);
+
+        if consumption_after_completion || output_after_completion || loss_after_completion {
+            return Err(ProductionBatchReportError::ActivityAfterCompletion);
         }
 
         consumptions
