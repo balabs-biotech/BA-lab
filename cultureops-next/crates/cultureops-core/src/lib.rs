@@ -8,8 +8,8 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 
 pub use cultureops_laboratory::{
-    ProductionBatchContext, ProductionBatchOutputTrace, ProductionBatchReport,
-    ProductionBatchReportError, ProtocolStep,
+    ProductionBatchContext, ProductionBatchInputTrace, ProductionBatchOutputTrace,
+    ProductionBatchReport, ProductionBatchReportError, ProtocolStep,
 };
 
 pub use cultureops_mycology::{
@@ -7859,6 +7859,7 @@ mod production_batch_compatibility_tests {
     #[test]
     fn core_exposes_the_canonical_laboratory_batch_report_contract() {
         let _: Option<crate::ProductionBatchReport> = None;
+        let _: Option<crate::ProductionBatchInputTrace> = None;
         let _: Option<crate::ProductionBatchOutputTrace> = None;
         let _: Option<crate::ProductionBatchContext<'static>> = None;
         let _: Option<crate::ProductionBatchReportError> = None;
