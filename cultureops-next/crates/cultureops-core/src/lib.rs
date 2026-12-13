@@ -2910,7 +2910,11 @@ impl ObservationRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(observations, &cultures.biological_register(), &samples.biological)
+        Self::from_mycology(
+            observations,
+            &cultures.biological_register(),
+            &samples.biological,
+        )
     }
 
     pub fn from_mycology(
@@ -3094,7 +3098,11 @@ impl MeasurementRegister {
         cultures: &CultureRegister,
         samples: &SampleRegister,
     ) -> Result<Self, DomainError> {
-        Self::from_mycology(measurements, &cultures.biological_register(), &samples.biological)
+        Self::from_mycology(
+            measurements,
+            &cultures.biological_register(),
+            &samples.biological,
+        )
     }
 
     pub fn from_mycology(
@@ -3976,7 +3984,8 @@ mod tests {
         let records = vec![sample("S-CANON", "CUL-001", None, 100)];
 
         let legacy = SampleRegister::new(records.clone(), &combined).unwrap();
-        let canonical = SampleRegister::from_mycology(records, &combined.biological_register()).unwrap();
+        let canonical =
+            SampleRegister::from_mycology(records, &combined.biological_register()).unwrap();
 
         assert_eq!(legacy, canonical);
         assert_eq!(
@@ -4205,9 +4214,12 @@ mod observation_tests {
         )];
 
         let legacy = ObservationRegister::new(records.clone(), &cultures, &samples).unwrap();
-        let canonical =
-            ObservationRegister::from_mycology(records, &cultures.biological_register(), &samples.biological)
-                .unwrap();
+        let canonical = ObservationRegister::from_mycology(
+            records,
+            &cultures.biological_register(),
+            &samples.biological,
+        )
+        .unwrap();
 
         assert_eq!(legacy, canonical);
     }
@@ -4457,9 +4469,12 @@ mod measurement_tests {
         let records = vec![measurement("M-CANON", 24.5, "Cel", 10)];
 
         let legacy = MeasurementRegister::new(records.clone(), &cultures, &samples).unwrap();
-        let canonical =
-            MeasurementRegister::from_mycology(records, &cultures.biological_register(), &samples.biological)
-                .unwrap();
+        let canonical = MeasurementRegister::from_mycology(
+            records,
+            &cultures.biological_register(),
+            &samples.biological,
+        )
+        .unwrap();
 
         assert_eq!(legacy, canonical);
     }
