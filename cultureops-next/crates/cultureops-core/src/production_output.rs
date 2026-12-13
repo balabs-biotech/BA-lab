@@ -180,9 +180,8 @@ impl ProductionLossRecord {
         &self,
         allocation_id: cultureops_laboratory::StockAllocationId,
     ) -> Result<cultureops_laboratory::ProductionLoss, ProductionOutputError> {
-        let movement_id =
-            cultureops_laboratory::StockMovementId::parse(self.movement_id.as_str())
-                .map_err(|_| ProductionOutputError::LossMigrationInvalidIdentifier)?;
+        let movement_id = cultureops_laboratory::StockMovementId::parse(self.movement_id.as_str())
+            .map_err(|_| ProductionOutputError::LossMigrationInvalidIdentifier)?;
 
         cultureops_laboratory::ProductionLoss::new(
             self.id.as_str(),
