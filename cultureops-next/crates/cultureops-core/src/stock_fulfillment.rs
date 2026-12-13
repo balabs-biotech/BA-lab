@@ -893,4 +893,46 @@ mod tests {
             Err(StockFulfillmentError::AllocationNotActiveAtMovement)
         );
     }
+
+    #[test]
+    fn historical_reservation_balance_ignores_future_linked_consumption() {
+        let fixture = fixture(
+            vec![movement("MOVE-FUTURE", StockMovementKind::Consumed, -1.5, 130)],
+            vec![allocation_event(
+                "AE-FUTURE",
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )],
+        );
+        let fulfillment = StockFulfillmentRegister::new(
+            vec![StockConsumptionLink::new(
+                StockAllocationId::parse("ALLOC-FUL").unwrap(),
+                StockMovementId::parse("MOVE-FUTURE").unwrap(),
+            )],
+            &fixture.lots,
+            &fixture.stock,
+            &fixture.reservations,
+            &fixture.allocations,
+        )
+        .unwrap();
+        let reservation_id = StockReservationId::parse("RES-FUL").unwrap();
+
+        assert_eq!(
+            fulfillment.remaining_reserved_quantity_at(
+                &reservation_id,
+                &fixture.reservations,
+                125,
+            ),
+            6.0
+        );
+        assert_eq!(
+            fulfillment.remaining_reserved_quantity_at(
+                &reservation_id,
+                &fixture.reservations,
+                130,
+            ),
+            4.5
+        );
+    }
 }
