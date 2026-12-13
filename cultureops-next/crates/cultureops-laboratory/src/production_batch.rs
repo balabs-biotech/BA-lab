@@ -34,6 +34,39 @@ pub struct ProductionBatchOutputTrace {
     quantity: f64,
     unit_code: String,
     source_lots: Vec<crate::MaterialLotId>,
+    inputs: Vec<ProductionBatchInputTrace>,
+}
+
+/// One physical consumption movement attributed to a produced output lot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionBatchInputTrace {
+    allocation_id: crate::StockAllocationId,
+    movement_id: crate::StockMovementId,
+    source_lot_id: crate::MaterialLotId,
+    quantity: f64,
+    unit_code: String,
+}
+
+impl ProductionBatchInputTrace {
+    pub fn allocation_id(&self) -> &crate::StockAllocationId {
+        &self.allocation_id
+    }
+
+    pub fn movement_id(&self) -> &crate::StockMovementId {
+        &self.movement_id
+    }
+
+    pub fn source_lot_id(&self) -> &crate::MaterialLotId {
+        &self.source_lot_id
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
 }
 
 impl ProductionBatchOutputTrace {
@@ -55,6 +88,10 @@ impl ProductionBatchOutputTrace {
 
     pub fn source_lots(&self) -> &[crate::MaterialLotId] {
         &self.source_lots
+    }
+
+    pub fn inputs(&self) -> &[ProductionBatchInputTrace] {
+        &self.inputs
     }
 }
 
@@ -140,6 +177,28 @@ impl ProductionBatchReport {
                 quantity: output.quantity(),
                 unit_code: output.unit_code().to_owned(),
                 source_lots: inputs.source_lots_for_output(output.id(), stock),
+                inputs: inputs
+                    .links()
+                    .iter()
+                    .filter(|link| link.output_id() == output.id())
+                    .map(|link| {
+                        let movement = stock
+                            .movements()
+                            .iter()
+                            .find(|movement| movement.id() == link.movement_id())
+                            .expect("validated production input links resolve to stock movements");
+                        let source_lot = lots
+                            .lot(movement.lot_id())
+                            .expect("validated production input links resolve to source lots");
+                        ProductionBatchInputTrace {
+                            allocation_id: link.allocation_id().clone(),
+                            movement_id: link.movement_id().clone(),
+                            source_lot_id: movement.lot_id().clone(),
+                            quantity: link.quantity(),
+                            unit_code: source_lot.unit_code().to_owned(),
+                        }
+                    })
+                    .collect(),
             })
             .collect();
 
