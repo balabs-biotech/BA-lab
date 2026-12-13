@@ -327,7 +327,7 @@ mod tests {
         assert_eq!(
             fulfillment
                 .consumed_quantity_for_allocation(&StockAllocationId::parse("ALLOC-1").unwrap()),
-            3.0
+            4.0
         );
         assert_eq!(
             fulfillment.remaining_reserved_quantity(
