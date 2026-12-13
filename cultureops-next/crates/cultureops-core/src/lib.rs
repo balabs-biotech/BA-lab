@@ -6797,16 +6797,20 @@ mod material_lot_tests {
                 category: MaterialCategory::Substrate,
             },
         ];
-        let cultures = CultureRegister::new(
-            BiologicalCatalog::new(vec![Strain::new(
-                StrainId::parse("ST-LOT").unwrap(),
-                "Test strain",
-            )
-            .unwrap()]),
-            legacy_materials.clone(),
-            vec![],
+        let species_id = SpeciesId::parse("SP-LOT").unwrap();
+        let catalog = BiologicalCatalog::new(
+            vec![Species {
+                id: species_id.clone(),
+                scientific_name: "Test species".into(),
+            }],
+            vec![Strain {
+                id: StrainId::parse("ST-LOT").unwrap(),
+                species_id,
+                designation: "Test strain".into(),
+            }],
         )
         .unwrap();
+        let cultures = CultureRegister::new(catalog, legacy_materials.clone(), vec![]).unwrap();
         let lots = vec![lot("LOT-1", "MAT-LOT-A", "SUP-1", 100, None, 2.5, "kg")];
         let legacy = MaterialLotRegister::new(lots.clone(), &cultures).unwrap();
         let catalog = cultureops_laboratory::MaterialRegister::new(vec![
