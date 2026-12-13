@@ -64,10 +64,8 @@ impl StockFulfillmentRegister {
             .iter()
             .map(|link| {
                 Ok(cultureops_laboratory::StockConsumptionLink::new(
-                    cultureops_laboratory::StockAllocationId::parse(
-                        link.allocation_id().as_str(),
-                    )
-                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockAllocationId::parse(link.allocation_id().as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
                     cultureops_laboratory::StockMovementId::parse(link.movement_id().as_str())
                         .map_err(|_| DomainError::InvalidIdentifier)?,
                 ))
@@ -132,11 +130,8 @@ impl StockFulfillmentRegister {
         else {
             return 0.0;
         };
-        self.laboratory.remaining_reserved_quantity_at(
-            &id,
-            &reservations.laboratory,
-            as_of,
-        )
+        self.laboratory
+            .remaining_reserved_quantity_at(&id, &reservations.laboratory, as_of)
     }
 
     pub fn reserved_quantity_for_lot(
@@ -158,8 +153,7 @@ impl StockFulfillmentRegister {
         stock: &StockLedger,
         reservations: &StockReservationRegister,
     ) -> Result<f64, DomainError> {
-        Ok(stock.balance(lot_id, lots)?
-            - self.reserved_quantity_for_lot(lot_id, reservations))
+        Ok(stock.balance(lot_id, lots)? - self.reserved_quantity_for_lot(lot_id, reservations))
     }
 }
 
@@ -203,9 +197,9 @@ fn map_laboratory_stock_fulfillment_error(
         LaboratoryError::ConsumptionExceedsAllocation => {
             StockFulfillmentError::ConsumptionExceedsAllocation
         }
-        LaboratoryError::StockCoverageExceeded => StockFulfillmentError::Domain(
-            DomainError::StockReservationExceedsAvailable,
-        ),
+        LaboratoryError::StockCoverageExceeded => {
+            StockFulfillmentError::Domain(DomainError::StockReservationExceedsAvailable)
+        }
         LaboratoryError::Stock(_)
         | LaboratoryError::Reservation(_)
         | LaboratoryError::Allocation(_) => {
