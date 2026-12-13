@@ -1561,6 +1561,19 @@ mod production_loss_register_migration_tests {
                 .abs()
                 < f64::EPSILON
         );
+        let canonical_yield = ProductionYield::calculate_laboratory(
+            &cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap(),
+            &canonical_outputs,
+            &canonical_inputs,
+            &canonical_losses,
+            &legacy_stock,
+            &legacy_lots,
+        )
+        .unwrap();
+        assert!((canonical_yield.input_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((canonical_yield.output_quantity() - 2.0).abs() < f64::EPSILON);
+        assert!((canonical_yield.loss_quantity() - 0.5).abs() < f64::EPSILON);
+
         // ProductionYield remains a Core compatibility calculation. Exercise it
         // with the legacy Core registers; the canonical Laboratory migration above
         // is validated independently through canonical_losses.
