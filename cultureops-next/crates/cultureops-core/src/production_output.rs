@@ -1145,11 +1145,11 @@ impl ProductionOutputRegister {
             .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
             let lot_id = LaboratoryMaterialLotId::parse(output.lot_id.as_str())
                 .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
-            let lot = lots
-                .lot(&lot_id)
-                .map_err(|_| ProductionOutputMigrationError::Output(
+            let lot = lots.lot(&lot_id).map_err(|_| {
+                ProductionOutputMigrationError::Output(
                     cultureops_laboratory::ProductionOutputError::LotNotFound,
-                ))?;
+                )
+            })?;
             canonical_outputs.push(
                 LaboratoryProductionOutput::new(
                     output_id,
@@ -1164,13 +1164,12 @@ impl ProductionOutputRegister {
             );
         }
 
-        let canonical_outputs =
-            cultureops_laboratory::ProductionOutputRegister::new(
-                canonical_outputs,
-                operations,
-                lots,
-            )
-            .map_err(ProductionOutputMigrationError::Output)?;
+        let canonical_outputs = cultureops_laboratory::ProductionOutputRegister::new(
+            canonical_outputs,
+            operations,
+            lots,
+        )
+        .map_err(ProductionOutputMigrationError::Output)?;
 
         let mut canonical_links = Vec::with_capacity(self.input_links.len());
         for link in &self.input_links {
@@ -1185,10 +1184,9 @@ impl ProductionOutputRegister {
                 .ok_or(ProductionOutputMigrationError::Input(
                     cultureops_laboratory::ProductionInputError::AllocationNotFound,
                 ))?;
-            let allocation_id = LaboratoryStockAllocationId::parse(
-                allocation.allocation_id().as_str(),
-            )
-            .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            let allocation_id =
+                LaboratoryStockAllocationId::parse(allocation.allocation_id().as_str())
+                    .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
             canonical_links.push(
                 LaboratoryProductionInputLink::new(
                     output_id,
