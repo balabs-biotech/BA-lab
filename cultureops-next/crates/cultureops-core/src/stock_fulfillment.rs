@@ -844,8 +844,7 @@ mod tests {
         let lot_id = MaterialLotId::parse("LOT-INT").unwrap();
         let reservation_id = StockReservationId::parse("RES-INT").unwrap();
         let allocation_id = StockAllocationId::parse("ALLOC-INT").unwrap();
-        let laboratory_lot_id =
-            cultureops_laboratory::MaterialLotId::parse("LOT-INT").unwrap();
+        let laboratory_lot_id = cultureops_laboratory::MaterialLotId::parse("LOT-INT").unwrap();
         let laboratory_reservation_id =
             cultureops_laboratory::StockReservationId::parse("RES-INT").unwrap();
 
