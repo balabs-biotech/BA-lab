@@ -980,7 +980,7 @@ mod tests {
                 &stock,
                 &lots,
             ),
-            Err(ProductionOutputError::OutputWithoutInputGenealogy),
+            Err(ProductionOutputError::NoProductionYieldInput),
         );
     }
 
