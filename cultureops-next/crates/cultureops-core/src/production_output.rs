@@ -1561,7 +1561,7 @@ mod production_loss_register_migration_tests {
                 .abs()
                 < f64::EPSILON
         );
-        let canonical_yield = ProductionYield::calculate_laboratory(
+        let canonical_yield = cultureops_laboratory::ProductionYield::calculate(
             &cultureops_laboratory::ProductionOperationId::parse("OP-1").unwrap(),
             &canonical_outputs,
             &canonical_inputs,
