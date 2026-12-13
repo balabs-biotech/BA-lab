@@ -233,6 +233,12 @@ impl StockFulfillmentRegister {
 }
 
 
+impl From<StockMovementError> for StockFulfillmentError {
+    fn from(error: StockMovementError) -> Self {
+        Self::Stock(error)
+    }
+}
+
 impl From<StockReservationError> for StockFulfillmentError {
     fn from(error: StockReservationError) -> Self {
         Self::Reservation(error)
