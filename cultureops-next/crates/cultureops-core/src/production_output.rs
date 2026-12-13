@@ -377,9 +377,15 @@ impl ProductionYield {
         losses: &cultureops_laboratory::ProductionLossRegister,
         stock: &cultureops_laboratory::StockLedger,
         lots: &cultureops_laboratory::MaterialLotRegister,
-    ) -> Result<cultureops_laboratory::ProductionYield, cultureops_laboratory::ProductionYieldError> {
+    ) -> Result<cultureops_laboratory::ProductionYield, cultureops_laboratory::ProductionYieldError>
+    {
         cultureops_laboratory::ProductionYield::calculate(
-            operation_id, outputs, inputs, losses, stock, lots,
+            operation_id,
+            outputs,
+            inputs,
+            losses,
+            stock,
+            lots,
         )
     }
 
