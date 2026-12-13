@@ -1095,3 +1095,121 @@ mod laboratory_migration_contract_tests {
         > = ProductionOutputRegister::to_laboratory;
     }
 }
+
+/// Errors raised while moving a legacy Core production register into Laboratory.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProductionOutputMigrationError {
+    InvalidIdentifier,
+    Output(cultureops_laboratory::ProductionOutputError),
+    Input(cultureops_laboratory::ProductionInputError),
+}
+
+impl ProductionOutputRegister {
+    /// Rebuilds this compatibility register with Laboratory's canonical contracts.
+    ///
+    /// All canonical ledgers are supplied explicitly: the adapter never guesses
+    /// allocation genealogy or reconstructs stock history from legacy identifiers.
+    #[allow(clippy::too_many_arguments)]
+    pub fn to_laboratory(
+        &self,
+        operations: &cultureops_laboratory::ProductionOperationRegister,
+        lots: &cultureops_laboratory::MaterialLotRegister,
+        allocations: &cultureops_laboratory::StockAllocationRegister,
+        reservations: &cultureops_laboratory::StockReservationRegister,
+        fulfillment: &cultureops_laboratory::StockFulfillmentRegister,
+        stock: &cultureops_laboratory::StockLedger,
+    ) -> Result<
+        (
+            cultureops_laboratory::ProductionOutputRegister,
+            cultureops_laboratory::ProductionInputRegister,
+        ),
+        ProductionOutputMigrationError,
+    > {
+        use cultureops_laboratory::{
+            MaterialLotId as LaboratoryMaterialLotId,
+            ProductionInputLink as LaboratoryProductionInputLink,
+            ProductionOperationId as LaboratoryProductionOperationId,
+            ProductionOutput as LaboratoryProductionOutput,
+            ProductionOutputId as LaboratoryProductionOutputId,
+            StockAllocationId as LaboratoryStockAllocationId,
+            StockMovementId as LaboratoryStockMovementId,
+        };
+
+        let mut canonical_outputs = Vec::with_capacity(self.outputs.len());
+        for output in &self.outputs {
+            let output_id = LaboratoryProductionOutputId::parse(output.id.as_str())
+                .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            let operation_id = LaboratoryProductionOperationId::parse(
+                output.operation_id.as_str(),
+            )
+            .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            let lot_id = LaboratoryMaterialLotId::parse(output.lot_id.as_str())
+                .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            let lot = lots
+                .lot(&lot_id)
+                .map_err(|_| ProductionOutputMigrationError::Output(
+                    cultureops_laboratory::ProductionOutputError::LotNotFound,
+                ))?;
+            canonical_outputs.push(
+                LaboratoryProductionOutput::new(
+                    output_id,
+                    operation_id,
+                    lot_id,
+                    lot.quantity(),
+                    lot.unit_code(),
+                    output.produced_at,
+                    None,
+                )
+                .map_err(ProductionOutputMigrationError::Output)?,
+            );
+        }
+
+        let canonical_outputs =
+            cultureops_laboratory::ProductionOutputRegister::new(
+                canonical_outputs,
+                operations,
+                lots,
+            )
+            .map_err(ProductionOutputMigrationError::Output)?;
+
+        let mut canonical_links = Vec::with_capacity(self.input_links.len());
+        for link in &self.input_links {
+            let output_id = LaboratoryProductionOutputId::parse(link.output_id.as_str())
+                .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            let movement_id = LaboratoryStockMovementId::parse(link.movement_id.as_str())
+                .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            let allocation = fulfillment
+                .links()
+                .iter()
+                .find(|entry| entry.movement_id() == &movement_id)
+                .ok_or(ProductionOutputMigrationError::Input(
+                    cultureops_laboratory::ProductionInputError::AllocationNotFound,
+                ))?;
+            let allocation_id = LaboratoryStockAllocationId::parse(
+                allocation.allocation_id().as_str(),
+            )
+            .map_err(|_| ProductionOutputMigrationError::InvalidIdentifier)?;
+            canonical_links.push(
+                LaboratoryProductionInputLink::new(
+                    output_id,
+                    allocation_id,
+                    movement_id,
+                    link.quantity,
+                )
+                .map_err(ProductionOutputMigrationError::Input)?,
+            );
+        }
+
+        let canonical_inputs = cultureops_laboratory::ProductionInputRegister::new(
+            canonical_links,
+            &canonical_outputs,
+            allocations,
+            reservations,
+            stock,
+            lots,
+        )
+        .map_err(ProductionOutputMigrationError::Input)?;
+
+        Ok((canonical_outputs, canonical_inputs))
+    }
+}
