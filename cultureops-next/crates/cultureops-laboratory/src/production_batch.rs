@@ -66,16 +66,17 @@ impl ProductionBatchReport {
             .map(|event| event.occurred_at())
             .ok_or(ProductionBatchReportError::OperationNotCompleted)?;
 
-        let consumption_after_completion = consumptions
-            .for_operation(operation_id)
-            .iter()
-            .any(|consumption| {
-                stock
-                    .movements()
-                    .iter()
-                    .find(|movement| movement.id() == consumption.movement_id())
-                    .is_some_and(|movement| movement.occurred_at() > completed_at)
-            });
+        let consumption_after_completion =
+            consumptions
+                .for_operation(operation_id)
+                .iter()
+                .any(|consumption| {
+                    stock
+                        .movements()
+                        .iter()
+                        .find(|movement| movement.id() == consumption.movement_id())
+                        .is_some_and(|movement| movement.occurred_at() > completed_at)
+                });
         let output_after_completion = outputs
             .outputs_for_operation(operation_id)
             .iter()
@@ -111,7 +112,6 @@ impl ProductionBatchReport {
         &self.yield_record
     }
 }
-
 
 #[cfg(test)]
 mod tests {
