@@ -351,4 +351,55 @@ mod tests {
             5.0
         );
     }
+
+    #[test]
+    fn ledger_rejects_reservation_that_loses_physical_coverage_after_unlinked_consumption() {
+        let materials = MaterialRegister::new(vec![Material::new(
+            "MAT-COVER",
+            "Grain",
+            MaterialCategory::Substrate,
+        )
+        .unwrap()])
+        .unwrap();
+        let lots = MaterialLotRegister::new(
+            vec![MaterialLot::new(
+                "LOT-COVER",
+                "MAT-COVER",
+                "SUPPLIER",
+                100,
+                None,
+                10.0,
+                "kg",
+            )
+            .unwrap()],
+            &materials,
+        )
+        .unwrap();
+
+        let result = StockFulfillmentLedger::new(
+            vec![StockMovement::new(
+                "MOVE-COVER",
+                "LOT-COVER",
+                StockMovementKind::Consumed,
+                -5.0,
+                120,
+                None,
+            )
+            .unwrap()],
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RES-EVENT-COVER").unwrap(),
+                StockReservationId::parse("RES-COVER").unwrap(),
+                MaterialLotId::parse("LOT-COVER").unwrap(),
+                StockReservationEventKind::Reserved,
+                8.0,
+                110,
+            )
+            .unwrap()],
+            Vec::new(),
+            Vec::new(),
+            &lots,
+        );
+
+        assert_eq!(result, Err(StockFulfillmentError::StockCoverageExceeded));
+    }
 }
