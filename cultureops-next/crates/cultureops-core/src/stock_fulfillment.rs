@@ -440,6 +440,57 @@ mod tests {
     }
 
     #[test]
+    fn fulfillment_migrates_physical_consumptions_with_their_operation_ownership() {
+        let fixture = fixture(
+            vec![
+                movement("MOVE-1", StockMovementKind::Consumed, -1.0, 130),
+                movement("MOVE-2", StockMovementKind::Consumed, -0.5, 131),
+            ],
+            vec![allocation_event(
+                "AE-1",
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )],
+        );
+        let fulfillment = StockFulfillmentRegister::new(
+            vec![
+                StockConsumptionLink::new(
+                    StockAllocationId::parse("ALLOC-FUL").unwrap(),
+                    StockMovementId::parse("MOVE-1").unwrap(),
+                ),
+                StockConsumptionLink::new(
+                    StockAllocationId::parse("ALLOC-FUL").unwrap(),
+                    StockMovementId::parse("MOVE-2").unwrap(),
+                ),
+            ],
+            &fixture.lots,
+            &fixture.stock,
+            &fixture.reservations,
+            &fixture.allocations,
+        )
+        .unwrap();
+
+        let canonical = fulfillment
+            .to_production_consumptions(&fixture.allocations, &fixture.reservations, &fixture.stock)
+            .unwrap();
+
+        assert_eq!(canonical.consumptions().len(), 2);
+        for consumption in canonical.consumptions() {
+            assert_eq!(consumption.operation_id().as_str(), "OP-FUL");
+            assert_eq!(consumption.allocation_id().as_str(), "ALLOC-FUL");
+        }
+        assert_eq!(
+            canonical.consumptions()[0].movement_id().as_str(),
+            "MOVE-1"
+        );
+        assert_eq!(
+            canonical.consumptions()[1].movement_id().as_str(),
+            "MOVE-2"
+        );
+    }
+
+    #[test]
     fn partial_consumption_reduces_allocation_and_reservation_commitments_once() {
         let fixture = fixture(
             vec![movement("MOVE-1", StockMovementKind::Consumed, -1.5, 130)],
