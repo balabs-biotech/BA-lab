@@ -362,16 +362,10 @@ mod tests {
         .unwrap()])
         .unwrap();
         let lots = MaterialLotRegister::new(
-            vec![MaterialLot::new(
-                "LOT-COVER",
-                "MAT-COVER",
-                "SUPPLIER",
-                100,
-                None,
-                10.0,
-                "kg",
-            )
-            .unwrap()],
+            vec![
+                MaterialLot::new("LOT-COVER", "MAT-COVER", "SUPPLIER", 100, None, 10.0, "kg")
+                    .unwrap(),
+            ],
             &materials,
         )
         .unwrap();
