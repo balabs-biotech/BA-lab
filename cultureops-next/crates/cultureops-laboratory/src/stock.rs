@@ -1322,5 +1322,4 @@ mod stock_commitment_tests {
             Err(StockAllocationError::ReservationNotActive)
         );
     }
-
 }
