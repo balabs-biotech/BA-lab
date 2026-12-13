@@ -49,8 +49,7 @@ pub enum StockFulfillmentError {
 #[derive(Clone, Debug, PartialEq)]
 pub struct StockFulfillmentRegister {
     links: Vec<StockConsumptionLink>,
-    consumed_by_allocation: HashMap<StockAllocationId, f64>,
-    consumed_by_reservation: HashMap<StockReservationId, f64>,
+    laboratory: cultureops_laboratory::StockFulfillmentRegister,
 }
 
 impl StockFulfillmentRegister {
@@ -61,83 +60,30 @@ impl StockFulfillmentRegister {
         reservations: &StockReservationRegister,
         allocations: &StockAllocationRegister,
     ) -> Result<Self, StockFulfillmentError> {
-        let mut linked_movements = HashSet::with_capacity(links.len());
-        let mut consumed_by_allocation: HashMap<StockAllocationId, f64> = HashMap::new();
-        let mut consumed_by_reservation: HashMap<StockReservationId, f64> = HashMap::new();
+        let laboratory_links = links
+            .iter()
+            .map(|link| {
+                Ok(cultureops_laboratory::StockConsumptionLink::new(
+                    cultureops_laboratory::StockAllocationId::parse(
+                        link.allocation_id().as_str(),
+                    )
+                    .map_err(|_| DomainError::InvalidIdentifier)?,
+                    cultureops_laboratory::StockMovementId::parse(link.movement_id().as_str())
+                        .map_err(|_| DomainError::InvalidIdentifier)?,
+                ))
+            })
+            .collect::<Result<Vec<_>, DomainError>>()?;
 
-        for link in &links {
-            if !linked_movements.insert(link.movement_id.clone()) {
-                return Err(StockFulfillmentError::DuplicateMovementLink);
-            }
+        let laboratory = cultureops_laboratory::StockFulfillmentRegister::new(
+            laboratory_links,
+            lots.laboratory_register(),
+            &stock.laboratory,
+            &reservations.laboratory,
+            &allocations.laboratory,
+        )
+        .map_err(map_laboratory_stock_fulfillment_error)?;
 
-            let movement = stock
-                .movements()
-                .iter()
-                .find(|movement| movement.id() == &link.movement_id)
-                .ok_or_else(|| StockFulfillmentError::MovementNotFound(link.movement_id.clone()))?;
-            if movement.kind() != StockMovementKind::Consumed {
-                return Err(StockFulfillmentError::MovementMustBeConsumption);
-            }
-
-            let first_allocation = allocations
-                .events()
-                .iter()
-                .find(|event| {
-                    event.allocation_id() == &link.allocation_id
-                        && event.kind() == StockAllocationEventKind::Allocated
-                })
-                .ok_or_else(|| {
-                    StockFulfillmentError::AllocationNotFound(link.allocation_id.clone())
-                })?;
-
-            if movement.occurred_at() < first_allocation.occurred_at() {
-                return Err(StockFulfillmentError::MovementBeforeAllocation);
-            }
-
-            let state_at_movement = allocations.events().iter().rfind(|event| {
-                event.allocation_id() == &link.allocation_id
-                    && event.occurred_at() <= movement.occurred_at()
-            });
-            let Some(allocation_event) = state_at_movement else {
-                return Err(StockFulfillmentError::AllocationNotActiveAtMovement);
-            };
-            if allocation_event.kind() != StockAllocationEventKind::Allocated {
-                return Err(StockFulfillmentError::AllocationNotActiveAtMovement);
-            }
-
-            let reservation_id = allocation_event.reservation_id();
-            let Some((reserved_lot_id, _)) =
-                reservations.active_reservation_at(reservation_id, movement.occurred_at())
-            else {
-                return Err(StockFulfillmentError::ReservationNotActiveAtMovement);
-            };
-            if reserved_lot_id != *movement.lot_id() {
-                return Err(StockFulfillmentError::AllocationLotMismatch);
-            }
-            // Resolve the lot explicitly so an invalid reference cannot be
-            // hidden by a future change to the stock ledger implementation.
-            lots.lot(&reserved_lot_id)
-                .map_err(|_| StockFulfillmentError::AllocationLotMismatch)?;
-
-            let consumed = -movement.quantity_delta();
-            let allocation_total = consumed_by_allocation
-                .entry(link.allocation_id.clone())
-                .or_insert(0.0);
-            *allocation_total += consumed;
-            if *allocation_total > first_allocation.quantity() + f64::EPSILON {
-                return Err(StockFulfillmentError::ConsumptionExceedsAllocation);
-            }
-
-            *consumed_by_reservation
-                .entry(reservation_id.clone())
-                .or_insert(0.0) += consumed;
-        }
-
-        Ok(Self {
-            links,
-            consumed_by_allocation,
-            consumed_by_reservation,
-        })
+        Ok(Self { links, laboratory })
     }
 
     pub fn links(&self) -> &[StockConsumptionLink] {
@@ -145,50 +91,52 @@ impl StockFulfillmentRegister {
     }
 
     pub fn consumed_quantity_for_allocation(&self, allocation_id: &StockAllocationId) -> f64 {
-        self.consumed_by_allocation
-            .get(allocation_id)
-            .copied()
-            .unwrap_or(0.0)
+        let Ok(id) = cultureops_laboratory::StockAllocationId::parse(allocation_id.as_str()) else {
+            return 0.0;
+        };
+        self.laboratory.consumed_quantity_for_allocation(&id)
     }
 
-    /// Returns the active allocation's unfulfilled quantity. A released
-    /// allocation has no remaining commitment.
     pub fn remaining_allocated_quantity(
         &self,
         allocation_id: &StockAllocationId,
         allocations: &StockAllocationRegister,
     ) -> f64 {
-        let Some(last_event) = allocations
-            .events()
-            .iter()
-            .rfind(|event| event.allocation_id() == allocation_id)
-        else {
+        let Ok(id) = cultureops_laboratory::StockAllocationId::parse(allocation_id.as_str()) else {
             return 0.0;
         };
-        if last_event.kind() != StockAllocationEventKind::Allocated {
-            return 0.0;
-        }
-        (last_event.quantity() - self.consumed_quantity_for_allocation(allocation_id)).max(0.0)
+        self.laboratory
+            .remaining_allocated_quantity(&id, &allocations.laboratory)
     }
 
-    /// Returns the active reservation's quantity not yet physically consumed
-    /// through any allocation. Released reservations have no remaining hold.
     pub fn remaining_reserved_quantity(
         &self,
         reservation_id: &StockReservationId,
         reservations: &StockReservationRegister,
     ) -> f64 {
-        let Some((_, quantity)) = reservations.active_reservation_at(reservation_id, i64::MAX)
+        let Ok(id) = cultureops_laboratory::StockReservationId::parse(reservation_id.as_str())
         else {
             return 0.0;
         };
-        (quantity
-            - self
-                .consumed_by_reservation
-                .get(reservation_id)
-                .copied()
-                .unwrap_or(0.0))
-        .max(0.0)
+        self.laboratory
+            .remaining_reserved_quantity(&id, &reservations.laboratory)
+    }
+
+    pub fn remaining_reserved_quantity_at(
+        &self,
+        reservation_id: &StockReservationId,
+        reservations: &StockReservationRegister,
+        as_of: i64,
+    ) -> f64 {
+        let Ok(id) = cultureops_laboratory::StockReservationId::parse(reservation_id.as_str())
+        else {
+            return 0.0;
+        };
+        self.laboratory.remaining_reserved_quantity_at(
+            &id,
+            &reservations.laboratory,
+            as_of,
+        )
     }
 
     pub fn reserved_quantity_for_lot(
@@ -196,23 +144,13 @@ impl StockFulfillmentRegister {
         lot_id: &MaterialLotId,
         reservations: &StockReservationRegister,
     ) -> f64 {
-        let mut reservation_ids = HashSet::new();
-        reservations
-            .events()
-            .iter()
-            .filter(|event| reservation_ids.insert(event.reservation_id().clone()))
-            .filter_map(|event| {
-                reservations
-                    .active_reservation_at(event.reservation_id(), i64::MAX)
-                    .filter(|(active_lot, _)| active_lot == lot_id)
-                    .map(|_| event.reservation_id().clone())
-            })
-            .map(|reservation_id| self.remaining_reserved_quantity(&reservation_id, reservations))
-            .sum()
+        let Ok(id) = cultureops_laboratory::MaterialLotId::parse(lot_id.as_str()) else {
+            return 0.0;
+        };
+        self.laboratory
+            .reserved_quantity_for_lot(&id, &reservations.laboratory)
     }
 
-    /// Physical on-hand less the unfulfilled portion of every active
-    /// reservation on the lot.
     pub fn available_quantity(
         &self,
         lot_id: &MaterialLotId,
@@ -220,13 +158,59 @@ impl StockFulfillmentRegister {
         stock: &StockLedger,
         reservations: &StockReservationRegister,
     ) -> Result<f64, DomainError> {
-        Ok(stock.balance(lot_id, lots)? - self.reserved_quantity_for_lot(lot_id, reservations))
+        Ok(stock.balance(lot_id, lots)?
+            - self.reserved_quantity_for_lot(lot_id, reservations))
     }
 }
 
 impl From<DomainError> for StockFulfillmentError {
     fn from(error: DomainError) -> Self {
         Self::Domain(error)
+    }
+}
+
+fn map_laboratory_stock_fulfillment_error(
+    error: cultureops_laboratory::StockFulfillmentError,
+) -> StockFulfillmentError {
+    use cultureops_laboratory::StockFulfillmentError as LaboratoryError;
+
+    match error {
+        LaboratoryError::DuplicateMovementLink => StockFulfillmentError::DuplicateMovementLink,
+        LaboratoryError::MovementNotFound(id) => StockFulfillmentError::MovementNotFound(
+            StockMovementId::parse(id.as_str()).unwrap_or_else(|_| {
+                // Laboratory identifiers were created from validated Core identifiers.
+                unreachable!("validated stock movement identifier changed during adaptation")
+            }),
+        ),
+        LaboratoryError::MovementMustBeConsumption => {
+            StockFulfillmentError::MovementMustBeConsumption
+        }
+        LaboratoryError::AllocationNotFound(id) => StockFulfillmentError::AllocationNotFound(
+            StockAllocationId::parse(id.as_str()).unwrap_or_else(|_| {
+                unreachable!("validated allocation identifier changed during adaptation")
+            }),
+        ),
+        LaboratoryError::MovementBeforeAllocation => {
+            StockFulfillmentError::MovementBeforeAllocation
+        }
+        LaboratoryError::AllocationNotActiveAtMovement => {
+            StockFulfillmentError::AllocationNotActiveAtMovement
+        }
+        LaboratoryError::ReservationNotActiveAtMovement => {
+            StockFulfillmentError::ReservationNotActiveAtMovement
+        }
+        LaboratoryError::AllocationLotMismatch => StockFulfillmentError::AllocationLotMismatch,
+        LaboratoryError::ConsumptionExceedsAllocation => {
+            StockFulfillmentError::ConsumptionExceedsAllocation
+        }
+        LaboratoryError::StockCoverageExceeded => StockFulfillmentError::Domain(
+            DomainError::StockReservationExceedsAvailable,
+        ),
+        LaboratoryError::Stock(_)
+        | LaboratoryError::Reservation(_)
+        | LaboratoryError::Allocation(_) => {
+            StockFulfillmentError::Domain(DomainError::InvalidIdentifier)
+        }
     }
 }
 
