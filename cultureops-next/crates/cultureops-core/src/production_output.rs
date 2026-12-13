@@ -1077,6 +1077,7 @@ mod laboratory_migration_contract_tests {
     use super::*;
 
     #[test]
+    #[allow(clippy::type_complexity)]
     fn legacy_register_exposes_a_validated_laboratory_migration() {
         let _: fn(
             &ProductionOutputRegister,
