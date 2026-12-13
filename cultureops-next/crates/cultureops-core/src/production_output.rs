@@ -942,6 +942,49 @@ mod tests {
     }
 
     #[test]
+    fn production_yield_rejects_outputs_without_input_genealogy() {
+        let (operations, lots, allocations, fulfillment, stock) = fixture();
+        let outputs = ProductionOutputRegister::new(
+            vec![ProductionOutputRecord::new(
+                ProductionOutputId::parse("OUT-1").unwrap(),
+                ProductionOperationId::parse("OP-1").unwrap(),
+                MaterialLotId::parse("LOT-OUT-1").unwrap(),
+                140,
+            )],
+            vec![],
+            &operations,
+            &lots,
+            &allocations,
+            &fulfillment,
+            &stock,
+        )
+        .unwrap();
+        let losses = ProductionLossRegister::new(
+            vec![],
+            &outputs,
+            &operations,
+            &allocations,
+            &fulfillment,
+            &lots,
+            &stock,
+        )
+        .unwrap();
+
+        assert_eq!(
+            ProductionYield::calculate(
+                &ProductionOperationId::parse("OP-1").unwrap(),
+                &outputs,
+                &losses,
+                &allocations,
+                &fulfillment,
+                &stock,
+                &lots,
+            ),
+            Err(ProductionOutputError::OutputWithoutInputGenealogy),
+        );
+    }
+
+    #[test]
     fn production_yield_reports_inputs_outputs_and_losses_separately() {
         let (operations, lots, allocations, fulfillment, stock) = fixture();
         let outputs = ProductionOutputRegister::new(
