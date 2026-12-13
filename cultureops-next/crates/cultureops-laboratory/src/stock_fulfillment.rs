@@ -218,8 +218,9 @@ mod tests {
         .unwrap()])
         .unwrap();
         let lots = MaterialLotRegister::new(
-            vec![MaterialLot::new("LOT-FUL", "MAT-FUL", "SUPPLIER", 100, None, 10.0, "kg")
-                .unwrap()],
+            vec![
+                MaterialLot::new("LOT-FUL", "MAT-FUL", "SUPPLIER", 100, None, 10.0, "kg").unwrap(),
+            ],
             &materials,
         )
         .unwrap();
@@ -251,7 +252,8 @@ mod tests {
             &stock,
         )
         .unwrap();
-        let allocations = StockAllocationRegister::new(vec![StockAllocationEvent::new(
+        let allocations = StockAllocationRegister::new(
+            vec![StockAllocationEvent::new(
                 StockAllocationEventId::parse("AE-1").unwrap(),
                 StockAllocationId::parse("ALLOC-1").unwrap(),
                 StockReservationId::parse("RES-1").unwrap(),
@@ -264,7 +266,8 @@ mod tests {
             &reservations,
         )
         .unwrap();
-        let fulfillment = StockFulfillmentRegister::new(vec![StockConsumptionLink::new(
+        let fulfillment = StockFulfillmentRegister::new(
+            vec![StockConsumptionLink::new(
                 StockAllocationId::parse("ALLOC-1").unwrap(),
                 StockMovementId::parse("M-CONSUMED").unwrap(),
             )],
