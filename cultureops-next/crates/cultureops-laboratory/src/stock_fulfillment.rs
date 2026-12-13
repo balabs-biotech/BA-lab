@@ -63,8 +63,10 @@ impl StockFulfillmentRegister {
         let mut linked_movements = HashSet::with_capacity(links.len());
         let mut consumed_by_allocation: HashMap<StockAllocationId, f64> = HashMap::new();
         let mut consumed_by_reservation: HashMap<StockReservationId, f64> = HashMap::new();
-        let mut consumption_timestamps_by_reservation: HashMap<StockReservationId, Vec<(i64, f64)>> =
-            HashMap::new();
+        let mut consumption_timestamps_by_reservation: HashMap<
+            StockReservationId,
+            Vec<(i64, f64)>,
+        > = HashMap::new();
 
         for link in &links {
             if !linked_movements.insert(link.movement_id.clone()) {
