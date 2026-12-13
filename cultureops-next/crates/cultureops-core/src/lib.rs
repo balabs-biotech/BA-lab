@@ -7855,6 +7855,19 @@ mod culture_material_reference_tests {
 }
 
 #[cfg(test)]
+mod laboratory_facade_tests {
+    #[test]
+    fn core_exposes_the_complete_laboratory_domain_namespace() {
+        let _: Option<crate::laboratory::ProductionOperationRegister> = None;
+        let _: Option<crate::laboratory::ProductionOutputRegister> = None;
+        let _: Option<crate::laboratory::ProductionLossRegister> = None;
+        let _: Option<crate::laboratory::ProductionYield> = None;
+        let _: Option<crate::laboratory::ProductionBatchReport> = None;
+        let _: Option<crate::laboratory::StockLedger> = None;
+    }
+}
+
+#[cfg(test)]
 mod production_batch_compatibility_tests {
     #[test]
     fn core_exposes_the_canonical_laboratory_batch_report_contract() {
