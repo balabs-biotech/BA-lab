@@ -1,5 +1,4 @@
 use crate::*;
-use std::collections::{HashMap, HashSet};
 
 /// A link from one production allocation to the physical stock movement that
 /// fulfilled part of that allocation. The fulfilled quantity is derived from
@@ -233,14 +232,21 @@ impl StockFulfillmentLedger {
         let fulfillment =
             StockFulfillmentRegister::new(links, lots, &stock, &reservations, &allocations)?;
 
-        let ledger = Self {
+        cultureops_laboratory::StockFulfillmentLedger::new(
+            stock.laboratory.movements().to_vec(),
+            reservations.laboratory.events().to_vec(),
+            allocations.laboratory.events().to_vec(),
+            fulfillment.laboratory.links().to_vec(),
+            lots.laboratory_register(),
+        )
+        .map_err(map_laboratory_stock_fulfillment_error)?;
+
+        Ok(Self {
             stock,
             reservations,
             allocations,
             fulfillment,
-        };
-        ledger.validate_reserved_stock_coverage(lots)?;
-        Ok(ledger)
+        })
     }
 
     pub fn stock(&self) -> &StockLedger {
@@ -268,83 +274,6 @@ impl StockFulfillmentLedger {
             .available_quantity(lot_id, lots, &self.stock, &self.reservations)
     }
 
-    fn validate_reserved_stock_coverage(
-        &self,
-        lots: &MaterialLotRegister,
-    ) -> Result<(), StockFulfillmentError> {
-        let mut reservation_ids = HashSet::new();
-        for event in self.reservations.events() {
-            reservation_ids.insert(event.reservation_id().clone());
-        }
-
-        let mut checkpoints: Vec<i64> = self
-            .stock
-            .movements()
-            .iter()
-            .map(StockMovement::occurred_at)
-            .collect();
-        checkpoints.extend(
-            self.reservations
-                .events()
-                .iter()
-                .map(StockReservationEvent::occurred_at),
-        );
-        checkpoints.extend(
-            self.allocations
-                .events()
-                .iter()
-                .map(StockAllocationEvent::occurred_at),
-        );
-        checkpoints.sort_unstable();
-        checkpoints.dedup();
-
-        for checkpoint in checkpoints {
-            let mut held_by_lot: HashMap<MaterialLotId, f64> = HashMap::new();
-            for reservation_id in &reservation_ids {
-                let Some((lot_id, reserved_quantity)) = self
-                    .reservations
-                    .active_reservation_at(reservation_id, checkpoint)
-                else {
-                    continue;
-                };
-
-                let consumed_by_checkpoint: f64 = self
-                    .fulfillment
-                    .links()
-                    .iter()
-                    .filter_map(|link| {
-                        let movement = self
-                            .stock
-                            .movements()
-                            .iter()
-                            .find(|movement| movement.id() == link.movement_id())?;
-                        if movement.occurred_at() > checkpoint {
-                            return None;
-                        }
-                        let allocation = self.allocations.events().iter().find(|event| {
-                            event.allocation_id() == link.allocation_id()
-                                && event.kind() == StockAllocationEventKind::Allocated
-                        })?;
-                        (allocation.reservation_id() == reservation_id)
-                            .then_some(-movement.quantity_delta())
-                    })
-                    .sum();
-
-                *held_by_lot.entry(lot_id).or_insert(0.0) +=
-                    (reserved_quantity - consumed_by_checkpoint).max(0.0);
-            }
-
-            for (lot_id, held_quantity) in held_by_lot {
-                if held_quantity > self.stock.balance_at(&lot_id, lots, checkpoint)? + f64::EPSILON
-                {
-                    return Err(StockFulfillmentError::Domain(
-                        DomainError::StockReservationExceedsAvailable,
-                    ));
-                }
-            }
-        }
-        Ok(())
-    }
 }
 
 /// Constructs the reservation state after validating each reservation event
@@ -609,6 +538,97 @@ mod tests {
         assert_eq!(
             result,
             Err(StockFulfillmentError::MovementMustBeConsumption)
+        );
+    }
+
+    #[test]
+    fn integrated_ledger_preserves_historical_stock_coverage_for_linked_consumption() {
+        let materials = cultureops_laboratory::MaterialRegister::new(vec![
+            cultureops_laboratory::Material::new(
+                "MAT-HIST",
+                "Pleurotus ostreatus",
+                cultureops_laboratory::MaterialCategory::Substrate,
+            )
+            .unwrap(),
+        ])
+        .unwrap();
+        let lots = MaterialLotRegister::from_catalog(
+            vec![MaterialLot::new(
+                MaterialLotId::parse("LOT-HIST").unwrap(),
+                MaterialId::parse("MAT-HIST").unwrap(),
+                "SUP-HIST",
+                100,
+                None,
+                6.0,
+                "kg",
+            )
+            .unwrap()],
+            &materials,
+        )
+        .unwrap();
+
+        let ledger = StockFulfillmentLedger::new(
+            vec![StockMovement::new(
+                StockMovementId::parse("MOVE-HIST").unwrap(),
+                MaterialLotId::parse("LOT-HIST").unwrap(),
+                StockMovementKind::Consumed,
+                -1.5,
+                130,
+                None,
+            )
+            .unwrap()],
+            vec![StockReservationEvent::new(
+                StockReservationEventId::parse("RE-HIST").unwrap(),
+                StockReservationId::parse("RES-HIST").unwrap(),
+                MaterialLotId::parse("LOT-HIST").unwrap(),
+                StockReservationEventKind::Reserved,
+                6.0,
+                110,
+            )
+            .unwrap()],
+            vec![StockAllocationEvent::new(
+                StockAllocationEventId::parse("AE-HIST").unwrap(),
+                StockAllocationId::parse("ALLOC-HIST").unwrap(),
+                StockReservationId::parse("RES-HIST").unwrap(),
+                ProductionOperationId::parse("OP-HIST").unwrap(),
+                StockAllocationEventKind::Allocated,
+                4.0,
+                120,
+            )
+            .unwrap()],
+            vec![StockConsumptionLink::new(
+                StockAllocationId::parse("ALLOC-HIST").unwrap(),
+                StockMovementId::parse("MOVE-HIST").unwrap(),
+            )],
+            &lots,
+        )
+        .unwrap();
+
+        let lot_id = MaterialLotId::parse("LOT-HIST").unwrap();
+        let reservation_id = StockReservationId::parse("RES-HIST").unwrap();
+        assert!(
+            (ledger.stock().balance_at(&lot_id, &lots, 125).unwrap() - 6.0).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (ledger
+                .fulfillment()
+                .remaining_reserved_quantity_at(&reservation_id, ledger.reservations(), 125)
+                - 6.0)
+                .abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (ledger.stock().balance_at(&lot_id, &lots, 130).unwrap() - 4.5).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (ledger
+                .fulfillment()
+                .remaining_reserved_quantity_at(&reservation_id, ledger.reservations(), 130)
+                - 4.5)
+                .abs()
+                < f64::EPSILON
         );
     }
 
