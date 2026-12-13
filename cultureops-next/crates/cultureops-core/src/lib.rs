@@ -6798,13 +6798,13 @@ mod material_lot_tests {
             },
         ];
         let cultures = CultureRegister::new(
-            BiologicalCatalog::new(vec![Strain::new(
-                StrainId::parse("ST-LOT").unwrap(),
-                "Test strain",
-            ).unwrap()]),
+            BiologicalCatalog::new(vec![
+                Strain::new(StrainId::parse("ST-LOT").unwrap(), "Test strain").unwrap(),
+            ]),
             legacy_materials.clone(),
             vec![],
-        ).unwrap();
+        )
+        .unwrap();
         let lots = vec![lot("LOT-1", "MAT-LOT-A", "SUP-1", 100, None, 2.5, "kg")];
         let legacy = MaterialLotRegister::new(lots.clone(), &cultures).unwrap();
         let catalog = cultureops_laboratory::MaterialRegister::new(vec![
@@ -6812,13 +6812,16 @@ mod material_lot_tests {
                 "MAT-LOT-A",
                 "Agar medium",
                 cultureops_laboratory::MaterialCategory::CultureMedium,
-            ).unwrap(),
+            )
+            .unwrap(),
             cultureops_laboratory::Material::new(
                 "MAT-LOT-B",
                 "Grain substrate",
                 cultureops_laboratory::MaterialCategory::Substrate,
-            ).unwrap(),
-        ]).unwrap();
+            )
+            .unwrap(),
+        ])
+        .unwrap();
         let canonical = MaterialLotRegister::from_catalog(lots, &catalog).unwrap();
 
         assert_eq!(legacy, canonical);
