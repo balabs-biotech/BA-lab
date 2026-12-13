@@ -7,6 +7,9 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+/// Canonical laboratory bounded context, exposed without copying its domain rules.
+pub use cultureops_laboratory as laboratory;
+
 pub use cultureops_laboratory::{
     ProductionBatchContext, ProductionBatchInputTrace, ProductionBatchOutputTrace,
     ProductionBatchReport, ProductionBatchReportError, ProtocolStep,
