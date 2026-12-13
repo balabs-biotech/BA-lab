@@ -211,6 +211,7 @@ impl ProductionLossRecord {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProductionLossRegister {
     losses: Vec<ProductionLossRecord>,
+    laboratory_losses: Vec<cultureops_laboratory::ProductionLoss>,
 }
 
 impl ProductionLossRegister {
@@ -225,6 +226,7 @@ impl ProductionLossRegister {
     ) -> Result<Self, ProductionOutputError> {
         let mut ids = HashSet::with_capacity(losses.len());
         let mut losses_by_movement: HashMap<StockMovementId, f64> = HashMap::new();
+        let mut laboratory_losses = Vec::with_capacity(losses.len());
 
         for loss in &losses {
             if !ids.insert(loss.id.clone()) {
@@ -251,6 +253,11 @@ impl ProductionLossRegister {
             if allocation.operation_id() != &loss.operation_id {
                 return Err(ProductionOutputError::AllocationOperationMismatch);
             }
+            let canonical_allocation_id = cultureops_laboratory::StockAllocationId::parse(
+                consumption.allocation_id().as_str(),
+            )
+            .map_err(|_| ProductionOutputError::LossMigrationInvalidIdentifier)?;
+            laboratory_losses.push(loss.to_laboratory(canonical_allocation_id)?);
 
             let movement = stock
                 .movements()
@@ -281,7 +288,15 @@ impl ProductionLossRegister {
                 ));
             }
         }
-        Ok(Self { losses })
+        Ok(Self {
+            losses,
+            laboratory_losses,
+        })
+    }
+
+    /// Canonical Laboratory loss values, preserving their physical allocation genealogy.
+    pub fn laboratory_losses(&self) -> &[cultureops_laboratory::ProductionLoss] {
+        &self.laboratory_losses
     }
 
     pub fn losses(&self) -> &[ProductionLossRecord] {
