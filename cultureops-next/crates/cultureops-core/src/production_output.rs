@@ -1583,7 +1583,13 @@ mod production_loss_register_migration_tests {
                 )
                 .unwrap(),
                 cultureops_laboratory::MaterialLot::new(
-                    "LOT-OUT-1", "MAT-OUT", "PROD-1", 140, None, 2.0, "kg",
+                    "LOT-OUT-1",
+                    "MAT-OUT",
+                    "PROD-1",
+                    140,
+                    None,
+                    2.0,
+                    "kg",
                 )
                 .unwrap(),
             ],
