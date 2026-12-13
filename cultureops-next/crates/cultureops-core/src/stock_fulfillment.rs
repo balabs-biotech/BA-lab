@@ -930,3 +930,45 @@ mod tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod error_mapping_tests {
+    use super::*;
+
+    #[test]
+    fn maps_stock_movement_failures_to_their_domain_error() {
+        assert_eq!(
+            map_laboratory_stock_fulfillment_error(
+                cultureops_laboratory::StockFulfillmentError::Stock(
+                    cultureops_laboratory::StockMovementError::BalanceWouldBecomeNegative,
+                ),
+            ),
+            StockFulfillmentError::Domain(DomainError::StockBalanceWouldBecomeNegative),
+        );
+    }
+
+    #[test]
+    fn maps_reservation_failures_to_their_domain_error() {
+        assert_eq!(
+            map_laboratory_stock_fulfillment_error(
+                cultureops_laboratory::StockFulfillmentError::Reservation(
+                    cultureops_laboratory::StockReservationError::ExceedsAvailable,
+                ),
+            ),
+            StockFulfillmentError::Domain(DomainError::StockReservationExceedsAvailable),
+        );
+    }
+
+    #[test]
+    fn maps_allocation_failures_to_their_domain_error() {
+        assert_eq!(
+            map_laboratory_stock_fulfillment_error(
+                cultureops_laboratory::StockFulfillmentError::Allocation(
+                    cultureops_laboratory::StockAllocationError::OperationMismatch,
+                ),
+            ),
+            StockFulfillmentError::Domain(DomainError::StockAllocationOperationMismatch),
+        );
+    }
+}
