@@ -70,6 +70,169 @@ impl EnvironmentalContextQuery {
     }
 }
 
+
+/// Aggregated environmental evidence for one validated location and time window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvironmentalContextSummary {
+    location_id: EnvironmentalLocationId,
+    observation_count: usize,
+    accepted_count: usize,
+    suspect_count: usize,
+    no_data_count: usize,
+    cloud_contaminated_count: usize,
+    metrics: Vec<EnvironmentalMetricSummary>,
+}
+
+/// Statistics are isolated by parameter, unit, and observation kind.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvironmentalMetricSummary {
+    parameter_code: String,
+    unit_code: String,
+    kind: crate::EnvironmentalObservationKind,
+    accepted_count: usize,
+    accepted_sum: f64,
+    accepted_minimum: Option<f64>,
+    accepted_maximum: Option<f64>,
+    source_observation_ids: Vec<crate::EnvironmentalObservationId>,
+}
+
+impl EnvironmentalContextSummary {
+    /// Builds a summary without allowing suspect or unusable values into statistics.
+    pub fn build(
+        query: &EnvironmentalContextQuery,
+        observations: &[ExternalEnvironmentalObservation],
+    ) -> Result<Self, EnvironmentalQueryError> {
+        query.validate_results(observations)?;
+
+        let mut summary = Self {
+            location_id: query.location_id().clone(),
+            observation_count: observations.len(),
+            accepted_count: 0,
+            suspect_count: 0,
+            no_data_count: 0,
+            cloud_contaminated_count: 0,
+            metrics: Vec::new(),
+        };
+
+        for observation in observations {
+            match observation.quality() {
+                crate::EnvironmentalQuality::Accepted => summary.accepted_count += 1,
+                crate::EnvironmentalQuality::Suspect => summary.suspect_count += 1,
+                crate::EnvironmentalQuality::NoData => summary.no_data_count += 1,
+                crate::EnvironmentalQuality::CloudContaminated => {
+                    summary.cloud_contaminated_count += 1;
+                }
+            }
+
+            let metric_index = summary.metrics.iter().position(|metric| {
+                metric.parameter_code == observation.parameter_code()
+                    && metric.unit_code == observation.unit_code()
+                    && metric.kind == observation.kind()
+            });
+            let index = match metric_index {
+                Some(index) => index,
+                None => {
+                    summary.metrics.push(EnvironmentalMetricSummary {
+                        parameter_code: observation.parameter_code().to_owned(),
+                        unit_code: observation.unit_code().to_owned(),
+                        kind: observation.kind(),
+                        accepted_count: 0,
+                        accepted_sum: 0.0,
+                        accepted_minimum: None,
+                        accepted_maximum: None,
+                        source_observation_ids: Vec::new(),
+                    });
+                    summary.metrics.len() - 1
+                }
+            };
+            let metric = &mut summary.metrics[index];
+            metric.source_observation_ids.push(observation.id().clone());
+
+            if observation.quality() == crate::EnvironmentalQuality::Accepted {
+                let value = observation.value();
+                metric.accepted_count += 1;
+                metric.accepted_sum += value;
+                metric.accepted_minimum = Some(
+                    metric.accepted_minimum.map_or(value, |current| current.min(value)),
+                );
+                metric.accepted_maximum = Some(
+                    metric.accepted_maximum.map_or(value, |current| current.max(value)),
+                );
+            }
+        }
+
+        Ok(summary)
+    }
+
+    pub fn location_id(&self) -> &EnvironmentalLocationId { &self.location_id }
+    pub fn observation_count(&self) -> usize { self.observation_count }
+    pub fn accepted_count(&self) -> usize { self.accepted_count }
+    pub fn suspect_count(&self) -> usize { self.suspect_count }
+    pub fn no_data_count(&self) -> usize { self.no_data_count }
+    pub fn cloud_contaminated_count(&self) -> usize { self.cloud_contaminated_count }
+
+    pub fn accepted_mean(
+        &self,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<f64> {
+        self.metric(parameter_code, unit_code, kind)
+            .filter(|metric| metric.accepted_count > 0)
+            .map(|metric| metric.accepted_sum / metric.accepted_count as f64)
+    }
+
+    pub fn accepted_minimum(
+        &self,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<f64> {
+        self.metric(parameter_code, unit_code, kind)
+            .and_then(|metric| metric.accepted_minimum)
+    }
+
+    pub fn accepted_maximum(
+        &self,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<f64> {
+        self.metric(parameter_code, unit_code, kind)
+            .and_then(|metric| metric.accepted_maximum)
+    }
+
+    pub fn metrics(&self) -> &[EnvironmentalMetricSummary] { &self.metrics }
+
+    fn metric(
+        &self,
+        parameter_code: &str,
+        unit_code: &str,
+        kind: crate::EnvironmentalObservationKind,
+    ) -> Option<&EnvironmentalMetricSummary> {
+        self.metrics.iter().find(|metric| {
+            metric.parameter_code == parameter_code
+                && metric.unit_code == unit_code
+                && metric.kind == kind
+        })
+    }
+}
+
+impl EnvironmentalMetricSummary {
+    pub fn parameter_code(&self) -> &str { &self.parameter_code }
+    pub fn unit_code(&self) -> &str { &self.unit_code }
+    pub fn kind(&self) -> crate::EnvironmentalObservationKind { self.kind }
+    pub fn accepted_count(&self) -> usize { self.accepted_count }
+    pub fn accepted_mean(&self) -> Option<f64> {
+        (self.accepted_count > 0).then(|| self.accepted_sum / self.accepted_count as f64)
+    }
+    pub fn accepted_minimum(&self) -> Option<f64> { self.accepted_minimum }
+    pub fn accepted_maximum(&self) -> Option<f64> { self.accepted_maximum }
+    pub fn source_observation_ids(&self) -> &[crate::EnvironmentalObservationId] {
+        &self.source_observation_ids
+    }
+}
+
 /// Fetches fresh observations from an external provider. Implementations are
 /// adapters around existing provider integrations; they must not write to the
 /// application database as a side effect.
@@ -142,7 +305,8 @@ mod tests {
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Accepted,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
         let accepted_two = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("env-summary-2").unwrap(),
             EnvironmentalLocationId::parse("field-north").unwrap(),
@@ -187,9 +351,18 @@ mod tests {
         assert_eq!(summary.suspect_count(), 1);
         assert_eq!(summary.no_data_count(), 0);
         assert_eq!(summary.cloud_contaminated_count(), 0);
-        assert_eq!(summary.accepted_mean("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate), Some(60.0));
-        assert_eq!(summary.accepted_minimum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate), Some(50.0));
-        assert_eq!(summary.accepted_maximum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate), Some(70.0));
+        assert_eq!(
+            summary.accepted_mean("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate),
+            Some(60.0)
+        );
+        assert_eq!(
+            summary.accepted_minimum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate),
+            Some(50.0)
+        );
+        assert_eq!(
+            summary.accepted_maximum("relative_humidity", "%", EnvironmentalObservationKind::GriddedEstimate),
+            Some(70.0)
+        );
     }
 
     #[test]
