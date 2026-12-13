@@ -3386,6 +3386,37 @@ mod tests {
         assert_eq!(result, Err(DomainError::InvalidStrainDesignation));
     }
 
+    #[test]
+    fn legacy_material_adapter_preserves_every_laboratory_category() {
+        let materials = vec![
+            material("MAT-001", "Medium", MaterialCategory::CultureMedium),
+            material("MAT-002", "Substrate", MaterialCategory::Substrate),
+            material("MAT-003", "Spawn", MaterialCategory::Spawn),
+            material("MAT-004", "Tissue", MaterialCategory::Tissue),
+            material("MAT-005", "Reagent", MaterialCategory::Reagent),
+            material("MAT-006", "Other", MaterialCategory::Other),
+        ];
+
+        let register =
+            material_catalog_compatibility::from_legacy_materials(&materials).unwrap();
+
+        assert_eq!(
+            register
+                .materials()
+                .iter()
+                .map(cultureops_laboratory::Material::category)
+                .collect::<Vec<_>>(),
+            vec![
+                cultureops_laboratory::MaterialCategory::CultureMedium,
+                cultureops_laboratory::MaterialCategory::Substrate,
+                cultureops_laboratory::MaterialCategory::Spawn,
+                cultureops_laboratory::MaterialCategory::Tissue,
+                cultureops_laboratory::MaterialCategory::Reagent,
+                cultureops_laboratory::MaterialCategory::Other,
+            ]
+        );
+    }
+
     fn material(id: &str, name: &str, category: MaterialCategory) -> Material {
         Material {
             id: MaterialId::parse(id).unwrap(),
