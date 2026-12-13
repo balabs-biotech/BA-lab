@@ -1164,7 +1164,6 @@ mod laboratory_migration_contract_tests {
         assert_eq!(outputs.outputs()[0].produced_at(), 140);
         assert!(inputs.links().is_empty());
     }
-
 }
 
 /// Errors raised while moving a legacy Core production register into Laboratory.
