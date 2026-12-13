@@ -1678,6 +1678,23 @@ mod production_loss_register_migration_tests {
         assert!((production_yield.input_quantity() - 2.0).abs() < f64::EPSILON);
         assert!((production_yield.output_quantity() - 2.0).abs() < f64::EPSILON);
         assert!((production_yield.loss_quantity() - 0.5).abs() < f64::EPSILON);
+
+        // The legacy compatibility path and canonical Laboratory calculation
+        // must remain numerically equivalent while callers migrate.
+        assert_eq!(production_yield.unit_code(), migrated_yield.unit_code());
+        assert!(
+            (production_yield.input_quantity() - migrated_yield.input_quantity()).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (production_yield.output_quantity() - migrated_yield.output_quantity()).abs()
+                < f64::EPSILON
+        );
+        assert!(
+            (production_yield.loss_quantity() - migrated_yield.loss_quantity()).abs()
+                < f64::EPSILON
+        );
+        assert!((production_yield.ratio() - migrated_yield.ratio()).abs() < f64::EPSILON);
     }
 }
 
