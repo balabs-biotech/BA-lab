@@ -23,6 +23,39 @@ pub enum ProductionBatchReportError {
 pub struct ProductionBatchReport {
     operation_id: ProductionOperationId,
     yield_record: ProductionYield,
+    outputs: Vec<ProductionBatchOutputTrace>,
+}
+
+/// One output lot and its physical source-lot genealogy in a completed batch.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProductionBatchOutputTrace {
+    output_id: crate::ProductionOutputId,
+    lot_id: crate::MaterialLotId,
+    quantity: f64,
+    unit_code: String,
+    source_lots: Vec<crate::MaterialLotId>,
+}
+
+impl ProductionBatchOutputTrace {
+    pub fn output_id(&self) -> &crate::ProductionOutputId {
+        &self.output_id
+    }
+
+    pub fn lot_id(&self) -> &crate::MaterialLotId {
+        &self.lot_id
+    }
+
+    pub fn quantity(&self) -> f64 {
+        self.quantity
+    }
+
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+
+    pub fn source_lots(&self) -> &[crate::MaterialLotId] {
+        &self.source_lots
+    }
 }
 
 /// Complete set of domain registers required to close a production operation.
