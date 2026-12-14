@@ -1,6 +1,6 @@
 # Contrat BALM v2 — payload de mesure versionné
 
-**Statut :** codec v2 implémenté et validé par CI sur la branche `cultureops-next/rust-first`. Son intégration aux consommateurs de stockage/runtime reste hors périmètre et nécessite une tranche séparée. Ce document ne modifie ni le codec BALM v1, ni les DTO, ni le transport, ni les schémas SQLite/Supabase.
+**Statut :** codec v2 implémenté et validé par CI sur la branche `cultureops-next/rust-first`. L'intégration aux consommateurs de stockage/runtime reste une tranche séparée. Ce document ne modifie ni le codec BALM v1, ni les DTO, ni le transport, ni les schémas SQLite/Supabase.
 
 ## 1. Décision de compatibilité
 
@@ -84,18 +84,36 @@ Les tests suivants sont présents dans `cultureops-core/src/measurement_payload_
 8. Vérification des métadonnées de l'opération v2 : kind, version de schéma, canonicalisation, scope, octets canoniques et SHA-256.
 9. Les tests et vecteurs v1 existants restent présents et inchangés dans le même module source historique.
 
-**Validation CI :** commit `dfeb120b8a10eb1f773687d0099fbb66bdb3f9c3`. Le workflow Rust dédié a réussi le formatage, les frontières de dépendances, les tests métier et Clippy. Le workflow CI général associé a terminé avec succès sur ses 14 jobs, dont les tests Rust du workspace.
+**Validation CI :** commit de code `dfeb120b8a10eb1f773687d0099fbb66bdb3f9c3`. Le workflow Rust dédié a réussi le formatage, les frontières de dépendances, les tests métier et Clippy. Le workflow CI général associé a terminé avec succès sur ses 14 jobs.
 
-## 7. Portée, limites et prochaines portes
+## 7. Premier consommateur SQLite — analyse du 14 décembre 2026
 
-Le codec, le décodeur et le constructeur de `SyncOperation` v2 sont implémentés. Cette validation ne prouve pas encore qu'un consommateur SQLite, Android, Web ou serveur sait persister, recharger et router un `LaboratoryMeasurementRecord` v2.
+Inspection du code de `cultureops-storage-sqlite/src/lib.rs` sur `cultureops-next/rust-first` :
 
-Avant toute intégration de consommateur, il faudra :
+- `SqliteMeasurementSyncQueue` implémente actuellement `OfflineSyncQueuePort<SqliteTransaction, cultureops_core::MeasurementRecord>`.
+- Son chemin d'encodage/décodage délègue au stockage générique des opérations dont le payload est représenté par un identifiant de mesure.
+- `SqliteSyncPayload for cultureops_core::MeasurementRecord` exige explicitement `payload_kind = measurement`, `schema_version = 1`, `canonicalization = bal-measurement-bin-v1` et des octets canoniques vérifiés.
+- Le même adaptateur appelle exclusivement `canonical_measurement_v1` à l'écriture et `decode_measurement_v1` à la relecture.
+- Le constructeur `measurement_sync_operation_v2` produit au contraire un `SyncOperation<cultureops_laboratory::MeasurementRecord>`.
 
-1. Identifier le propriétaire du dispatch de payload et les consommateurs réels de `SyncOperation`.
-2. Définir une adaptation additive qui route explicitement sur kind + schema version + canonicalization, sans interprétation implicite.
-3. Ajouter des tests de contrat sur le consommateur choisi avant toute modification de production.
-4. Préserver les opérations v1 déjà en file et refuser les combinaisons de métadonnées incohérentes.
-5. Obtenir une validation CI dédiée avant d'envisager une activation runtime.
+**Conclusion :** l'adaptateur SQLite actuel ne peut ni accepter ni reconstruire une opération v2. Cette incompatibilité est explicite et sûre ; elle ne doit pas être contournée en supprimant le contrôle de version v1 ou en faisant passer le modèle Laboratory dans le type Core historique.
+
+Aucun changement de code SQLite, de schéma, de données ou de transport n'a été effectué dans cette tranche.
+
+## 8. Prochaine tranche proposée — contrat de stockage additif
+
+Avant toute implémentation, il faut déterminer si le stockage générique existant peut conserver les métadonnées v2 sans changement de schéma et définir un adaptateur typé distinct pour `cultureops_laboratory::MeasurementRecord`. La tranche devra commencer par des tests de contrat démontrant :
+
+1. persistance puis relecture d'une opération v2 avec octets canoniques et digest identiques ;
+2. conservation de la version du sujet après fermeture/réouverture SQLite ;
+3. rejet des métadonnées incohérentes et du croisement v1/v2 ;
+4. absence de régression sur les opérations v1 existantes ;
+5. absence de modification du schéma SQLite et du transport.
+
+Si le stockage générique ne peut pas préserver ces garanties avec le schéma actuel, l'évolution de schéma devra être isolée et explicitement autorisée avant tout changement.
+
+## 9. Portée et limites
+
+Le codec, le décodeur et le constructeur de `SyncOperation` v2 sont implémentés et validés. Cela ne prouve pas encore qu'un consommateur SQLite, Android, Web ou serveur sait persister, recharger et router un `LaboratoryMeasurementRecord` v2.
 
 Restent hors périmètre sans autorisation explicite : changement de schéma SQLite, migration de lignes/outbox, DTO HTTP, transport serveur, Supabase, authentification, RLS et suppression de la façade Core historique. Aucun changement de ces éléments n'est inclus dans le codec v2.
