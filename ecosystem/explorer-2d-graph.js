@@ -214,6 +214,7 @@ export function createPublicMycologyNetwork(sourceTree, hub) {
     universeCount: 8,
     inoculationPoints: 8,
     mycologySubpageCount: mycologyChildren.length,
+    mycologyBranchPageCount: nodes.filter((node) => node.rootId === hub.id && node.data?.notionId).length,
     nodeCount: nodes.length,
     edgeCount: edges.length,
     verifiedRelations: relationPairs.size,
