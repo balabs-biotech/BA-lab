@@ -1,7 +1,182 @@
 //! Typed persistence for Green Tech provider observations on generic local records.
 //!
-//! This adapter intentionally reuses the existing `local_records` table. It
-//! does not add a table, change SQLite schema version, or alter sync payloads.
+//! This adapter reuses the existing `local_records` table. It does not add a
+//! table, change the SQLite schema version, or alter synchronization payloads.
+
+use crate::{SqliteStorageError, SqliteTransaction};
+use cultureops_green_tech::{
+    EnvironmentalContextError, EnvironmentalLocationId, EnvironmentalObservationId,
+    EnvironmentalObservationKind, EnvironmentalObservationRegister, EnvironmentalProvider,
+    EnvironmentalQuality, EnvironmentalSiteRegister, ExternalEnvironmentalObservation,
+};
+use serde_json::{json, Value};
+
+const RECORD_TYPE: &str = "green-tech.environmental-observation.v1";
+
+impl SqliteTransaction {
+    /// Persists every observation in one validated register as an atomic batch.
+    ///
+    /// The caller controls the surrounding transaction and decides when it is
+    /// committed. A duplicate or invalid write rolls back this batch to its
+    /// savepoint even if the caller subsequently commits other work.
+    pub fn save_environmental_observations(
+        &mut self,
+        register: &EnvironmentalObservationRegister,
+    ) -> Result<(), SqliteStorageError> {
+        let records = register
+            .observations()
+            .iter()
+            .map(|observation| {
+                (
+                    observation.id().as_str().to_owned(),
+                    encode_observation(observation),
+                )
+            })
+            .collect::<Vec<_>>();
+        self.put_records_batch(RECORD_TYPE, &records)
+    }
+
+    /// Loads only this transaction's user/organization observations and
+    /// revalidates every record against the canonical site register.
+    pub fn load_environmental_observations(
+        &self,
+        sites: &EnvironmentalSiteRegister,
+    ) -> Result<EnvironmentalObservationRegister, SqliteStorageError> {
+        let observations = self
+            .list_records(RECORD_TYPE)?
+            .iter()
+            .map(|(_, payload)| decode_observation(payload))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        EnvironmentalObservationRegister::new(observations, sites)
+            .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)
+    }
+}
+
+fn encode_observation(observation: &ExternalEnvironmentalObservation) -> String {
+    json!({
+        "id": observation.id().as_str(),
+        "location_id": observation.location_id().as_str(),
+        "provider": provider_code(observation.provider()),
+        "dataset": observation.dataset(),
+        "parameter_code": observation.parameter_code(),
+        "value": observation.value(),
+        "unit_code": observation.unit_code(),
+        "observed_from": observation.observed_from(),
+        "observed_until": observation.observed_until(),
+        "retrieved_at": observation.retrieved_at(),
+        "spatial_resolution_m": observation.spatial_resolution_m(),
+        "kind": kind_code(observation.kind()),
+        "quality": quality_code(observation.quality()),
+        "source_url": observation.source_url()
+    })
+    .to_string()
+}
+
+fn decode_observation(payload: &str) -> Result<ExternalEnvironmentalObservation, SqliteStorageError> {
+    let value: Value = serde_json::from_str(payload)
+        .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)?;
+    let string = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_str)
+            .ok_or(SqliteStorageError::InvalidStoredEnvironmentalObservation)
+    };
+    let integer = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_i64)
+            .ok_or(SqliteStorageError::InvalidStoredEnvironmentalObservation)
+    };
+    let number = |key: &str| {
+        value
+            .get(key)
+            .and_then(Value::as_f64)
+            .ok_or(SqliteStorageError::InvalidStoredEnvironmentalObservation)
+    };
+    let resolution = match value.get("spatial_resolution_m") {
+        Some(Value::Null) => None,
+        Some(value) => Some(
+            value
+                .as_f64()
+                .ok_or(SqliteStorageError::InvalidStoredEnvironmentalObservation)?,
+        ),
+        None => return Err(SqliteStorageError::InvalidStoredEnvironmentalObservation),
+    };
+
+    ExternalEnvironmentalObservation::new(
+        EnvironmentalObservationId::parse(string("id")?)
+            .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)?,
+        EnvironmentalLocationId::parse(string("location_id")?)
+            .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)?,
+        parse_provider(string("provider")?)?,
+        string("dataset")?,
+        string("parameter_code")?,
+        number("value")?,
+        string("unit_code")?,
+        integer("observed_from")?,
+        integer("observed_until")?,
+        integer("retrieved_at")?,
+        resolution,
+        parse_kind(string("kind")?)?,
+        parse_quality(string("quality")?)?,
+        string("source_url")?,
+    )
+    .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)
+}
+
+fn provider_code(provider: EnvironmentalProvider) -> &'static str {
+    match provider {
+        EnvironmentalProvider::NasaPower => "nasa_power",
+        EnvironmentalProvider::CopernicusSentinel2 => "copernicus_sentinel_2",
+        EnvironmentalProvider::EarthSearchAws => "earth_search_aws",
+    }
+}
+
+fn parse_provider(value: &str) -> Result<EnvironmentalProvider, SqliteStorageError> {
+    match value {
+        "nasa_power" => Ok(EnvironmentalProvider::NasaPower),
+        "copernicus_sentinel_2" => Ok(EnvironmentalProvider::CopernicusSentinel2),
+        "earth_search_aws" => Ok(EnvironmentalProvider::EarthSearchAws),
+        _ => Err(SqliteStorageError::InvalidStoredEnvironmentalObservation),
+    }
+}
+
+fn kind_code(kind: EnvironmentalObservationKind) -> &'static str {
+    match kind {
+        EnvironmentalObservationKind::GriddedEstimate => "gridded_estimate",
+        EnvironmentalObservationKind::SatelliteDerivedAggregate => "satellite_derived_aggregate",
+    }
+}
+
+fn parse_kind(value: &str) -> Result<EnvironmentalObservationKind, SqliteStorageError> {
+    match value {
+        "gridded_estimate" => Ok(EnvironmentalObservationKind::GriddedEstimate),
+        "satellite_derived_aggregate" => {
+            Ok(EnvironmentalObservationKind::SatelliteDerivedAggregate)
+        }
+        _ => Err(SqliteStorageError::InvalidStoredEnvironmentalObservation),
+    }
+}
+
+fn quality_code(quality: EnvironmentalQuality) -> &'static str {
+    match quality {
+        EnvironmentalQuality::Accepted => "accepted",
+        EnvironmentalQuality::Suspect => "suspect",
+        EnvironmentalQuality::NoData => "no_data",
+        EnvironmentalQuality::CloudContaminated => "cloud_contaminated",
+    }
+}
+
+fn parse_quality(value: &str) -> Result<EnvironmentalQuality, SqliteStorageError> {
+    match value {
+        "accepted" => Ok(EnvironmentalQuality::Accepted),
+        "suspect" => Ok(EnvironmentalQuality::Suspect),
+        "no_data" => Ok(EnvironmentalQuality::NoData),
+        "cloud_contaminated" => Ok(EnvironmentalQuality::CloudContaminated),
+        _ => Err(SqliteStorageError::InvalidStoredEnvironmentalObservation),
+    }
+}
 
 #[cfg(test)]
 mod tests {
