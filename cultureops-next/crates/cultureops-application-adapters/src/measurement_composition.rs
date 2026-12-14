@@ -57,10 +57,16 @@ mod tests {
     #[test]
     fn measurement_composition_accepts_existing_culture_and_sample_subjects() {
         let (cultures, samples) = biological_registers();
-        let result = build_validated_measurement_register(
+        let result: LaboratoryMeasurementRegister = build_validated_measurement_register(
             vec![
-                measurement("MEAS-CULTURE", MeasurementSubject::culture("CUL-MEASURE").unwrap()),
-                measurement("MEAS-SAMPLE", MeasurementSubject::sample("SMP-MEASURE").unwrap()),
+                measurement(
+                    "MEAS-CULTURE",
+                    MeasurementSubject::culture("CUL-MEASURE").unwrap(),
+                ),
+                measurement(
+                    "MEAS-SAMPLE",
+                    MeasurementSubject::sample("SMP-MEASURE").unwrap(),
+                ),
             ],
             &cultures,
             &samples,
@@ -74,7 +80,10 @@ mod tests {
     fn measurement_composition_rejects_a_missing_culture_subject() {
         let (cultures, samples) = biological_registers();
         let result = build_validated_measurement_register(
-            vec![measurement("MEAS-MISSING", MeasurementSubject::culture("CUL-MISSING").unwrap())],
+            vec![measurement(
+                "MEAS-MISSING",
+                MeasurementSubject::culture("CUL-MISSING").unwrap(),
+            )],
             &cultures,
             &samples,
         );
@@ -92,7 +101,10 @@ mod tests {
     fn measurement_composition_rejects_a_missing_sample_subject() {
         let (cultures, samples) = biological_registers();
         let result = build_validated_measurement_register(
-            vec![measurement("MEAS-MISSING", MeasurementSubject::sample("SMP-MISSING").unwrap())],
+            vec![measurement(
+                "MEAS-MISSING",
+                MeasurementSubject::sample("SMP-MISSING").unwrap(),
+            )],
             &cultures,
             &samples,
         );
@@ -111,7 +123,10 @@ mod tests {
         let (cultures, samples) = biological_registers();
         let subject = MeasurementSubject::culture("CUL-MEASURE").unwrap();
         let result = build_validated_measurement_register(
-            vec![measurement("MEAS-DUPLICATE", subject.clone()), measurement("MEAS-DUPLICATE", subject)],
+            vec![
+                measurement("MEAS-DUPLICATE", subject.clone()),
+                measurement("MEAS-DUPLICATE", subject),
+            ],
             &cultures,
             &samples,
         );
@@ -124,5 +139,4 @@ mod tests {
         );
     }
 
-    fn _laboratory_register_type_is_returned(_: LaboratoryMeasurementRegister) {}
 }
