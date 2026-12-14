@@ -427,7 +427,6 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
     let _ = std::fs::remove_file(path);
 }
 
-
 #[test]
 fn retiring_sensor_before_persisted_reading_rejects_revision_and_preserves_sqlite_state() {
     let path = database_path();
@@ -461,8 +460,12 @@ fn retiring_sensor_before_persisted_reading_rejects_revision_and_preserves_sqlit
     .unwrap();
 
     let mut initial_write = store.begin_local(&scope()).unwrap();
-    initial_write.save_environmental_sensors(&original_sensors).unwrap();
-    initial_write.save_environmental_telemetry(&original_telemetry).unwrap();
+    initial_write
+        .save_environmental_sensors(&original_sensors)
+        .unwrap();
+    initial_write
+        .save_environmental_telemetry(&original_telemetry)
+        .unwrap();
     initial_write.commit().unwrap();
 
     let premature_retirement = EnvironmentalSensor::new(
@@ -485,21 +488,31 @@ fn retiring_sensor_before_persisted_reading_rejects_revision_and_preserves_sqlit
 
     assert!(matches!(
         result,
-        Err(cultureops_application_adapters::EnvironmentalDeviceUpdateError::Telemetry(
-            cultureops_green_tech::EnvironmentalContextError::InvalidTelemetryTime
-        ))
+        Err(
+            cultureops_application_adapters::EnvironmentalDeviceUpdateError::Telemetry(
+                cultureops_green_tech::EnvironmentalContextError::InvalidTelemetryTime
+            )
+        )
     ));
 
     let read = store.begin_local(&scope()).unwrap();
     let restored_sensors = read.load_environmental_sensors(&sites).unwrap();
-    let restored_telemetry = read.load_environmental_telemetry(&restored_sensors).unwrap();
+    let restored_telemetry = read
+        .load_environmental_telemetry(&restored_sensors)
+        .unwrap();
     assert_eq!(restored_sensors, original_sensors);
     assert_eq!(restored_telemetry, original_telemetry);
     assert_eq!(
-        restored_sensors.sensor("sensor-retirement-1").unwrap().retired_at(),
+        restored_sensors
+            .sensor("sensor-retirement-1")
+            .unwrap()
+            .retired_at(),
         None
     );
-    assert_eq!(restored_telemetry.readings()[0].observed_at(), 1_700_000_100);
+    assert_eq!(
+        restored_telemetry.readings()[0].observed_at(),
+        1_700_000_100
+    );
 
     drop(read);
     drop(store);
