@@ -154,3 +154,15 @@ Sur le head `4f24240a6e3c1b8a0c2f7ed42bd67a6d442f9381`, le crate `cultureops-app
 **Décision de migration :** ne pas faire dépendre Core de `cultureops-application-adapters`, ne pas remplacer silencieusement `ObservationTarget`, et ne pas modifier le format binaire `BALM\\0\\x01`, les DTO, le transport ou le schéma de persistance. Avant tout raccordement, définir et tester explicitement la frontière de conversion entre le modèle historique et le modèle Laboratory canonique, en préservant l'identité, le type de cible, la référence opaque et la version du contrat. Vérifier aussi les consommateurs du payload de synchronisation. La façade Core reste en place pendant cette migration.
 
 **Validation du code au moment de ce point :** workflow Rust dédié réussi sur le head ci-dessus (formatage, frontières de dépendances, tests de domaine et Clippy). La CI générale était encore en cours ; ses tests Rust et les migrations/replays Supabase avaient réussi, mais les jobs E2E et navigateurs n'étaient pas tous terminés. Ne pas déclarer la suite générale verte sur cette base.
+
+
+## 11. Validation générale du point de reprise — 14 décembre 2026
+
+Le head courant de la PR #438 est maintenant `b1f826bb2cbdc73ef29fbbf56eb28e5422aa7313`. Les deux workflows associés à ce commit ont terminé avec succès :
+
+- **CultureOps Rust Core** : réussi.
+- **CI générale** : 13/13 jobs réussis, y compris Rust, E2E authentifié CultureOps, navigateurs, firmware, santé du dépôt, régressions écosystème et migrations/replay Supabase.
+
+La validation confirme l'état actuel de la branche ; elle ne transforme pas la composition de mesures en chemin applicatif intégré. Le jalon de migration reste ouvert tant qu'un consommateur réel n'utilise pas le modèle Laboratory via la frontière de conversion documentée.
+
+**Prochaine étape autorisée sans toucher aux contrats :** inventorier les consommateurs exacts de `MeasurementRecord`, `ObservationTarget` et du payload `BALM\\0\\x01`, puis définir une stratégie additive de compatibilité. Toute conversion de comportement devra commencer par un test de régression rouge.
