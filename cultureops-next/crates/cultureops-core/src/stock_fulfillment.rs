@@ -128,19 +128,21 @@ impl StockFulfillmentRegister {
                     cultureops_laboratory::ProductionOperationId::parse(
                         allocation.operation_id().as_str(),
                     )
-                    .map_err(|_| ProductionConsumptionMigrationError::Domain(
-                        DomainError::InvalidIdentifier,
-                    ))?,
-                    cultureops_laboratory::StockAllocationId::parse(
-                        link.allocation_id().as_str(),
-                    )
-                    .map_err(|_| ProductionConsumptionMigrationError::Domain(
-                        DomainError::InvalidIdentifier,
-                    ))?,
+                    .map_err(|_| {
+                        ProductionConsumptionMigrationError::Domain(DomainError::InvalidIdentifier)
+                    })?,
+                    cultureops_laboratory::StockAllocationId::parse(link.allocation_id().as_str())
+                        .map_err(|_| {
+                            ProductionConsumptionMigrationError::Domain(
+                                DomainError::InvalidIdentifier,
+                            )
+                        })?,
                     cultureops_laboratory::StockMovementId::parse(link.movement_id().as_str())
-                        .map_err(|_| ProductionConsumptionMigrationError::Domain(
-                            DomainError::InvalidIdentifier,
-                        ))?,
+                        .map_err(|_| {
+                            ProductionConsumptionMigrationError::Domain(
+                                DomainError::InvalidIdentifier,
+                            )
+                        })?,
                 ))
             })
             .collect::<Result<Vec<_>, ProductionConsumptionMigrationError>>()?;
@@ -547,14 +549,8 @@ mod tests {
             assert_eq!(consumption.operation_id().as_str(), "OP-FUL");
             assert_eq!(consumption.allocation_id().as_str(), "ALLOC-FUL");
         }
-        assert_eq!(
-            canonical.consumptions()[0].movement_id().as_str(),
-            "MOVE-1"
-        );
-        assert_eq!(
-            canonical.consumptions()[1].movement_id().as_str(),
-            "MOVE-2"
-        );
+        assert_eq!(canonical.consumptions()[0].movement_id().as_str(), "MOVE-1");
+        assert_eq!(canonical.consumptions()[1].movement_id().as_str(), "MOVE-2");
     }
 
     #[test]
