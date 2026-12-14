@@ -254,8 +254,12 @@ mod tests {
         )
         .unwrap();
 
-        assert!(build_nasa_power_daily_query(&site, "20200230", "20200301", &["T2M".into()]).is_err());
-        assert!(build_nasa_power_daily_query(&site, "20200302", "20200301", &["T2M".into()]).is_err());
+        assert!(
+            build_nasa_power_daily_query(&site, "20200230", "20200301", &["T2M".into()]).is_err()
+        );
+        assert!(
+            build_nasa_power_daily_query(&site, "20200302", "20200301", &["T2M".into()]).is_err()
+        );
         assert!(build_nasa_power_daily_query(&site, "20200301", "20200302", &[]).is_err());
     }
 
