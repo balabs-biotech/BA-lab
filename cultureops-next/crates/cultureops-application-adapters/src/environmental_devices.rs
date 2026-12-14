@@ -122,9 +122,11 @@ mod tests {
         let sites = sites();
         let current_sensors =
             EnvironmentalSensorRegister::new(vec![sensor("temperature_probe")], &sites).unwrap();
-        let current_telemetry =
-            EnvironmentalTelemetryRegister::new(vec![telemetry("reading-1", 18.0)], &current_sensors)
-                .unwrap();
+        let current_telemetry = EnvironmentalTelemetryRegister::new(
+            vec![telemetry("reading-1", 18.0)],
+            &current_sensors,
+        )
+        .unwrap();
 
         let result = upsert_environmental_device_state(
             &current_sensors,
@@ -177,7 +179,13 @@ mod tests {
                 "sqlite write failed"
             ))
         );
-        assert_eq!(current_sensors.sensor("device-sensor").unwrap().sensor_type(), "temperature_probe");
+        assert_eq!(
+            current_sensors
+                .sensor("device-sensor")
+                .unwrap()
+                .sensor_type(),
+            "temperature_probe"
+        );
         assert_eq!(current_telemetry.readings()[0].value(), 18.0);
     }
 }
