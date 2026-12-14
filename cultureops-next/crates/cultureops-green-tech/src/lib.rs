@@ -1062,3 +1062,63 @@ mod tests {
         assert_eq!(register.observations().len(), 1);
     }
 }
+
+
+#[cfg(test)]
+mod source_metadata_tests {
+    use super::*;
+
+    #[test]
+    fn external_observation_retains_opaque_provider_metadata() {
+        let record = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("metadata-observation").unwrap(),
+            EnvironmentalLocationId::parse("metadata-field").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "air_temperature_mean",
+            18.5,
+            "degC",
+            1_704_067_200,
+            1_704_153_600,
+            1_704_240_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily/point",
+        )
+        .unwrap()
+        .with_source_metadata_json(r#"{"source_parameter":"T2M"}"#)
+        .unwrap();
+
+        assert_eq!(
+            record.source_metadata_json(),
+            Some(r#"{"source_parameter":"T2M"}"#)
+        );
+    }
+
+    #[test]
+    fn external_observation_rejects_blank_provider_metadata() {
+        let record = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("metadata-blank").unwrap(),
+            EnvironmentalLocationId::parse("metadata-field").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "air_temperature_mean",
+            18.5,
+            "degC",
+            1_704_067_200,
+            1_704_153_600,
+            1_704_240_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily/point",
+        )
+        .unwrap();
+
+        assert_eq!(
+            record.with_source_metadata_json("  ").unwrap_err(),
+            EnvironmentalContextError::InvalidProvenance
+        );
+    }
+}
