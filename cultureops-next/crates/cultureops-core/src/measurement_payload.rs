@@ -7,6 +7,8 @@
 //! including the sign bit of zero. The domain constructor already rejects
 //! non-finite values.
 
+use cultureops_laboratory::{MeasurementRecord as LaboratoryMeasurementRecord, MeasurementSubjectKind};
+
 use crate::{
     CultureId, LocalStorageScope, MeasurementId, MeasurementRecord, ObservationTarget, SampleId,
     SyncOperation, SyncOperationId, SyncPayloadMetadataError,
@@ -18,6 +20,10 @@ pub const MEASUREMENT_PAYLOAD_KIND_V1: &str = "measurement";
 pub const MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V1: u32 = 1;
 /// Stable canonicalization identifier for the first measurement payload.
 pub const MEASUREMENT_CANONICALIZATION_V1: &str = "bal-measurement-bin-v1";
+/// Stable schema version for the version-preserving measurement payload.
+pub const MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2: u32 = 2;
+/// Stable canonicalization identifier for the version-preserving measurement payload.
+pub const MEASUREMENT_CANONICALIZATION_V2: &str = "bal-measurement-bin-v2";
 
 /// Failure while producing the canonical measurement byte representation.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -199,6 +205,40 @@ pub fn measurement_sync_operation_v1(
 /// The order above is normative. Optional absence (tag 0) differs from
 /// presence (tag 1). This function does not include user/organization scope;
 /// that remains part of the outer synchronization idempotency key.
+/// Encodes a canonical Laboratory measurement using the additive, version-preserving v2 contract.
+///
+/// Unlike v1, v2 stores the subject's contract version. The historical v1
+/// encoder remains unchanged so already-queued operations retain their bytes.
+pub fn canonical_measurement_v2(
+    measurement: &LaboratoryMeasurementRecord,
+) -> Result<Vec<u8>, MeasurementPayloadError> {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(b"BALM\\0\\x02");
+    append_string(&mut bytes, measurement.id())?;
+
+    match measurement.subject().kind() {
+        MeasurementSubjectKind::Culture => bytes.push(0),
+        MeasurementSubjectKind::Sample => bytes.push(1),
+    }
+    append_string(&mut bytes, measurement.subject().reference().as_str())?;
+    bytes.extend_from_slice(
+        &measurement
+            .subject()
+            .reference()
+            .contract_version()
+            .to_be_bytes(),
+    );
+
+    append_string(&mut bytes, measurement.variable_code())?;
+    bytes.extend_from_slice(&measurement.value().to_bits().to_be_bytes());
+    append_string(&mut bytes, measurement.unit_code())?;
+    bytes.extend_from_slice(&measurement.measured_at().to_be_bytes());
+    append_optional_string(&mut bytes, measurement.method_code())?;
+    append_optional_string(&mut bytes, measurement.instrument_id())?;
+
+    Ok(bytes)
+}
+
 pub fn canonical_measurement_v1(
     measurement: &MeasurementRecord,
 ) -> Result<Vec<u8>, MeasurementPayloadError> {
