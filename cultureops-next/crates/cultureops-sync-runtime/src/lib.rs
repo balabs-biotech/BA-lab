@@ -4025,6 +4025,10 @@ mod tests {
             measurement.clone(),
         )
         .unwrap();
+        assert_eq!(
+            operation.payload_metadata().unwrap().canonicalization(),
+            cultureops_core::MEASUREMENT_CANONICALIZATION_V2
+        );
         let expected_bytes = operation
             .payload_metadata()
             .unwrap()
@@ -4107,10 +4111,6 @@ mod tests {
             })
         );
         assert_eq!(*sent_bytes.lock().unwrap(), expected_bytes);
-        assert_eq!(
-            operation_metadata_canonicalization(&expected_bytes),
-            cultureops_core::MEASUREMENT_CANONICALIZATION_V2
-        );
 
         let mut verify = store.begin_local(&partition).unwrap();
         assert_eq!(
