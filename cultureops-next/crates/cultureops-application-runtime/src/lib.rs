@@ -666,6 +666,71 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_cultivation_commands_persist_the_green_tech_cycle() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let credential = SessionCredential::new("verified-token");
+        let plot_id = CultivationPlotId::parse("command-plot").unwrap();
+        let cycle_id = CropCycleId::parse("command-cycle").unwrap();
+
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::RegisterPlot(
+                CultivationPlot::new(plot_id.clone(), "Command plot", 75.0).unwrap(),
+            ),
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::StartCycle(
+                CropCycle::new(
+                    cycle_id.clone(),
+                    plot_id,
+                    "pepper",
+                    1_700_000_000,
+                    None,
+                )
+                .unwrap(),
+            ),
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::RecordOperation {
+                cycle_id: cycle_id.clone(),
+                operation: CultivationOperation::new(
+                    CultivationOperationId::parse("command-irrigation").unwrap(),
+                    1_700_010_000,
+                    CultivationOperationKind::Irrigation,
+                    Some(8.0),
+                    Some("L".to_owned()),
+                    None,
+                )
+                .unwrap(),
+            },
+        )
+        .unwrap();
+
+        let restored = load_cultivation_register(&sessions, &credential, &store).unwrap();
+        let cycle = restored.cycle(&cycle_id).unwrap();
+        assert_eq!(cycle.crop_code(), "pepper");
+        assert_eq!(cycle.operations().len(), 1);
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn authenticated_cultivation_update_commits_domain_changes_atomically() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
