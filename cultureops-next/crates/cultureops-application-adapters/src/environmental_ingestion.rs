@@ -291,5 +291,4 @@ mod tests {
             "https://power.larc.nasa.gov/api/temporal/daily"
         );
     }
-
 }
