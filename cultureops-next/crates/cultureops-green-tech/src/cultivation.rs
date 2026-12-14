@@ -147,7 +147,7 @@ impl CultivationOperation {
             Some(value) if !value.is_finite() || value < 0.0 => {
                 return Err(CultivationError::InvalidQuantity);
             }
-            Some(_) if unit.as_deref().is_none_or(|value| value.trim().is_empty()) => {
+            Some(_) if unit.as_deref().map_or(true, |value| value.trim().is_empty()) => {
                 return Err(CultivationError::InvalidUnit);
             }
             None if unit.is_some() => return Err(CultivationError::InvalidUnit),
