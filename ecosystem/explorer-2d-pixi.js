@@ -25,6 +25,7 @@ export function createPixiRenderer(canvas) {
   return createAcademyPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
-    maxOverviewEdgeDepth: 2
+    maxOverviewEdgeDepth: 2,
+    maxOverviewCrossEdgeScale: 3.2
   });
 }
