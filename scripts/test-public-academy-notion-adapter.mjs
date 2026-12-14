@@ -24,7 +24,7 @@ const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",imp
 const explorerSource=readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8");
 const sharedRenderer=readFileSync(new URL("../ecosystem-core/explorer-2d-pixi.js",import.meta.url),"utf8");
 assert.match(graphSource,/createVernpixiNetwork/);
-assert.match(graphSource,/rootAnchors: ROOT_ANCHORS/);
+assert.match(graphSource,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
 assert.match(rendererSource,/createAcademyPixiRenderer/);
 assert.match(rendererSource,/hub: 5\.2/);
 assert.match(rendererSource,/primary: 3\.2/);
