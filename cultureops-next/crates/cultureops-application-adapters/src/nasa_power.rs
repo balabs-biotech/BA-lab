@@ -375,7 +375,7 @@ fn parse_nasa_power_date(value: &str) -> Option<i64> {
 mod tests {
     use super::{
         NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider,
-        NasaPowerHttpTransport, NasaPowerSiteResolver,
+        nasa_power_date_from_days, NasaPowerHttpTransport, NasaPowerSiteResolver,
     };
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
@@ -401,6 +401,14 @@ mod tests {
             "RH2M": { "units": "%" }
         }
     }"#;
+
+    #[test]
+    fn converts_unix_days_to_gregorian_dates_across_leap_and_year_boundaries() {
+        assert_eq!(nasa_power_date_from_days(0), "19700101");
+        assert_eq!(nasa_power_date_from_days(18_261), "20200101");
+        assert_eq!(nasa_power_date_from_days(18_320), "20200229");
+        assert_eq!(nasa_power_date_from_days(18_627), "20210101");
+    }
 
     #[test]
     fn decodes_each_daily_parameter_with_source_units_and_no_data_quality() {
