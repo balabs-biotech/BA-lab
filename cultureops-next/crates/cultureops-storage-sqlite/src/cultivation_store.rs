@@ -196,7 +196,7 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
     for stored in cycles {
         let cycle_id = CropCycleId::parse(string(stored, "id")?).map_err(|_| invalid())?;
         let plot_id = CultivationPlotId::parse(string(stored, "plot_id")?).map_err(|_| invalid())?;
-        let mut cycle = CropCycle::new(
+        let cycle = CropCycle::new(
             cycle_id.clone(),
             plot_id,
             string(stored, "crop_code")?,
@@ -205,27 +205,22 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
         ).map_err(|_| invalid())?;
         let operations = stored.get("operations").and_then(Value::as_array).ok_or_else(invalid)?;
         let observations = stored.get("observations").and_then(Value::as_array).ok_or_else(invalid)?;
-        let mut harvest_id = None;
+        let mut harvest_details = None;
         for operation in operations {
             let kind = parse_operation_kind(string(operation, "kind")?)?;
             let id = CultivationOperationId::parse(string(operation, "id")?).map_err(|_| invalid())?;
             let occurred_at = integer(operation, "occurred_at")?;
             if kind == CultivationOperationKind::Harvest {
-                if harvest_id.replace(id).is_some() {
+                if harvest_details.replace((
+                    id,
+                    occurred_at,
+                    optional_number(operation, "quantity")?,
+                    optional_string(operation, "unit")?,
+                    optional_string(operation, "note")?,
+                )).is_some() {
                     return Err(invalid());
                 }
-                continue;
             }
-            let item = CultivationOperation::new(
-                id,
-                occurred_at,
-                kind,
-                optional_number(operation, "quantity")?,
-                optional_string(operation, "unit")?,
-                optional_string(operation, "note")?,
-            ).map_err(|_| invalid())?;
-            // Applied after insertion below, once the cycle exists in the register.
-            let _ = item;
         }
         register.start_cycle(cycle.clone()).map_err(|_| invalid())?;
 
@@ -262,7 +257,7 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
             "Active" => {
                 if optional_integer(stored, "harvested_at")?.is_some()
                     || optional_number(stored, "yield_kg")?.is_some()
-                    || harvest_id.is_some()
+                    || harvest_details.is_some()
                 {
                     return Err(invalid());
                 }
@@ -270,13 +265,19 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
             "Completed" => {
                 let harvested_at = optional_integer(stored, "harvested_at")?.ok_or_else(invalid)?;
                 let yield_kg = optional_number(stored, "yield_kg")?.ok_or_else(invalid)?;
-                let id = harvest_id.ok_or_else(invalid)?;
+                let (id, operation_at, quantity, unit, note) =
+                    harvest_details.ok_or_else(invalid)?;
+                if operation_at != harvested_at
+                    || quantity != Some(yield_kg)
+                    || unit.as_deref() != Some("kg")
+                    || note.is_some()
+                {
+                    return Err(invalid());
+                }
                 register.complete_cycle(&cycle_id, id, harvested_at, yield_kg).map_err(|_| invalid())?;
             }
             _ => return Err(invalid()),
         }
-        cycle = register.cycle(&cycle_id).map_err(|_| invalid())?.clone();
-        let _ = cycle;
     }
 
     Ok(register)
