@@ -21,8 +21,9 @@ pub use composed_relationships::{
 };
 pub use culture_composition::{build_validated_mycology_culture_register, CultureCompositionError};
 pub use environmental_ingestion::{
-    ingest_and_persist_environmental_context, ingest_environmental_context,
-    EnvironmentalIngestionError, EnvironmentalIngestionPersistenceError,
+    ingest_and_persist_environmental_context, ingest_and_upsert_persist_environmental_context,
+    ingest_environmental_context, EnvironmentalIngestionError,
+    EnvironmentalIngestionPersistenceError,
 };
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
