@@ -4,7 +4,7 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    CultivationRegister,
+    CultivationError, CultivationRegister,
     EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalContextSummary,
     EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
 };
@@ -25,6 +25,8 @@ pub enum CultivationRuntimeStorageStage {
     BeginWrite,
     SaveRegister,
     CommitWrite,
+    BeginUpdate,
+    CommitUpdate,
 }
 
 /// A cultivation persistence failure annotated with its transaction stage.
@@ -39,6 +41,7 @@ pub struct CultivationRuntimeStorageError {
 pub enum CultivationRuntimeError<AuthenticationError> {
     MissingCredential,
     Authentication(AuthenticationError),
+    Domain(CultivationError),
     Storage(CultivationRuntimeStorageError),
 }
 
@@ -113,6 +116,54 @@ where
     transaction.commit().map_err(|source| {
         CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
             stage: CultivationRuntimeStorageStage::CommitWrite,
+            source,
+        })
+    })?;
+    Ok(())
+}
+
+/// Applies a domain operation and persists the resulting register in one
+/// authenticated SQLite transaction. If the domain operation fails, no write
+/// is committed and the stored register remains unchanged.
+pub fn update_cultivation_register<S, F>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    update: F,
+) -> Result<(), CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    F: FnOnce(&mut CultivationRegister) -> Result<(), CultivationError>,
+{
+    if credential.is_empty() {
+        return Err(CultivationRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(CultivationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction = store.begin_local(&scope).map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::BeginUpdate,
+            source,
+        })
+    })?;
+    let mut register = transaction.load_cultivation_register().map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::LoadRegister,
+            source,
+        })
+    })?;
+    update(&mut register).map_err(CultivationRuntimeError::Domain)?;
+    transaction.save_cultivation_register(&register).map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::SaveRegister,
+            source,
+        })
+    })?;
+    transaction.commit().map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::CommitUpdate,
             source,
         })
     })?;
