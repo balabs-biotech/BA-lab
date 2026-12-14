@@ -375,27 +375,28 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
     initial_write.commit().unwrap();
 
     let result: Result<_, cultureops_application_adapters::EnvironmentalDeviceUpdateError<()>> =
+        upsert_environmental_device_state(
             &original_sensors,
-        &original_telemetry,
-        vec![EnvironmentalSensor::new(
-            "sensor-rollback-1",
-            EnvironmentalLocationId::parse("field-device").unwrap(),
-            "precision_temperature_probe",
-            vec!["air_temperature".to_owned()],
-            1_700_000_000,
-            None,
-        )
-        .unwrap()],
-        vec![EnvironmentalTelemetry::new(
-            "reading-rollback-1",
-            "sensor-rollback-1",
-            "air_temperature",
-            21.5,
-            "degC",
-            1_700_000_200,
-        )
-        .unwrap()],
-        &sites,
+            &original_telemetry,
+            vec![EnvironmentalSensor::new(
+                "sensor-rollback-1",
+                EnvironmentalLocationId::parse("field-device").unwrap(),
+                "precision_temperature_probe",
+                vec!["air_temperature".to_owned()],
+                1_700_000_000,
+                None,
+            )
+            .unwrap()],
+            vec![EnvironmentalTelemetry::new(
+                "reading-rollback-1",
+                "sensor-rollback-1",
+                "air_temperature",
+                21.5,
+                "degC",
+                1_700_000_200,
+            )
+            .unwrap()],
+            &sites,
             |sensors, _| {
                 let mut transaction = store.begin_local(&scope()).unwrap();
                 transaction
@@ -403,7 +404,7 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
                     .map_err(|_| "sensor persistence failed")?;
                 Err("telemetry persistence failed")
             },
-    );
+        );
 
     assert!(matches!(
         result,
