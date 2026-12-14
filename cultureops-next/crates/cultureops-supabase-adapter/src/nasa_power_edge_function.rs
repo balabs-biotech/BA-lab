@@ -35,10 +35,18 @@ pub struct NasaPowerRefreshReceipt {
 }
 
 impl NasaPowerRefreshReceipt {
-    pub fn cached(&self) -> bool { self.cached }
-    pub fn records(&self) -> Option<usize> { self.records }
-    pub fn variables_checked(&self) -> Option<usize> { self.variables_checked }
-    pub fn variables(&self) -> &[String] { &self.variables }
+    pub fn cached(&self) -> bool {
+        self.cached
+    }
+    pub fn records(&self) -> Option<usize> {
+        self.records
+    }
+    pub fn variables_checked(&self) -> Option<usize> {
+        self.variables_checked
+    }
+    pub fn variables(&self) -> &[String] {
+        &self.variables
+    }
 }
 
 /// Failure stages for an authenticated Edge Function refresh.
@@ -61,18 +69,32 @@ pub enum NasaPowerEdgeFunctionError {
 impl fmt::Display for NasaPowerEdgeFunctionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfiguration => f.write_str("invalid Supabase project URL or publishable key"),
-            Self::MissingAccessToken => f.write_str("authenticated Supabase access token is required"),
-            Self::NoCompleteUtcDays => f.write_str("the requested period contains no complete UTC day"),
+            Self::InvalidConfiguration => {
+                f.write_str("invalid Supabase project URL or publishable key")
+            }
+            Self::MissingAccessToken => {
+                f.write_str("authenticated Supabase access token is required")
+            }
+            Self::NoCompleteUtcDays => {
+                f.write_str("the requested period contains no complete UTC day")
+            }
             Self::DateRangeExceedsLimit => f.write_str("NASA POWER refresh is limited to 366 days"),
             Self::Transport(error) => write!(f, "Supabase Edge Function transport failed: {error}"),
             Self::Unauthorized => f.write_str("Supabase session is invalid or expired"),
-            Self::Forbidden => f.write_str("the session does not have permission to refresh this location"),
+            Self::Forbidden => {
+                f.write_str("the session does not have permission to refresh this location")
+            }
             Self::LocationUnavailable => f.write_str("location was not found or is not accessible"),
-            Self::InvalidRequest(error) => write!(f, "NASA POWER refresh request rejected: {error}"),
+            Self::InvalidRequest(error) => {
+                write!(f, "NASA POWER refresh request rejected: {error}")
+            }
             Self::ProviderUnavailable(error) => write!(f, "NASA POWER provider failed: {error}"),
-            Self::UnexpectedStatus(status) => write!(f, "unexpected Supabase Edge Function status: {status}"),
-            Self::InvalidResponse => f.write_str("Supabase Edge Function returned an invalid response"),
+            Self::UnexpectedStatus(status) => {
+                write!(f, "unexpected Supabase Edge Function status: {status}")
+            }
+            Self::InvalidResponse => {
+                f.write_str("Supabase Edge Function returned an invalid response")
+            }
         }
     }
 }
@@ -101,7 +123,11 @@ impl<T: SupabaseEdgeFunctionTransport> NasaPowerEdgeFunctionClient<T> {
         if (!secure_url && !local_url) || publishable_key.trim().is_empty() {
             return Err(NasaPowerEdgeFunctionError::InvalidConfiguration);
         }
-        Ok(Self { transport, project_url, publishable_key })
+        Ok(Self {
+            transport,
+            project_url,
+            publishable_key,
+        })
     }
 
     /// Refreshes complete UTC days inside [observed_from, observed_until).
@@ -133,9 +159,11 @@ impl<T: SupabaseEdgeFunctionTransport> NasaPowerEdgeFunctionClient<T> {
             "start_date": date_from_days(first_full_day),
             "end_date": date_from_days(end_exclusive_day - 1),
             "refresh": force_refresh,
-        }).to_string();
+        })
+        .to_string();
         let endpoint = format!("{}/functions/v1/{}", self.project_url, FUNCTION_NAME);
-        let (status, response) = self.transport
+        let (status, response) = self
+            .transport
             .post_json(&endpoint, &self.publishable_key, access_token, &body)
             .map_err(|error| NasaPowerEdgeFunctionError::Transport(error.to_string()))?;
 
@@ -144,7 +172,10 @@ impl<T: SupabaseEdgeFunctionTransport> NasaPowerEdgeFunctionClient<T> {
         if status == 200 {
             return decode_receipt(&payload).map(Some);
         }
-        let code = payload.get("error").and_then(Value::as_str).unwrap_or_default();
+        let code = payload
+            .get("error")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
         let error = match status {
             401 => NasaPowerEdgeFunctionError::Unauthorized,
             403 => NasaPowerEdgeFunctionError::Forbidden,
@@ -161,12 +192,28 @@ fn decode_receipt(payload: &Value) -> Result<NasaPowerRefreshReceipt, NasaPowerE
     if payload.get("ok").and_then(Value::as_bool) != Some(true) {
         return Err(NasaPowerEdgeFunctionError::InvalidResponse);
     }
-    let cached = payload.get("cached").and_then(Value::as_bool)
+    let cached = payload
+        .get("cached")
+        .and_then(Value::as_bool)
         .ok_or(NasaPowerEdgeFunctionError::InvalidResponse)?;
-    let records = payload.get("records").and_then(Value::as_u64).map(|value| value as usize);
-    let variables_checked = payload.get("variables_checked").and_then(Value::as_u64).map(|value| value as usize);
-    let variables = payload.get("variables").and_then(Value::as_array)
-        .map(|values| values.iter().filter_map(Value::as_str).map(str::to_owned).collect())
+    let records = payload
+        .get("records")
+        .and_then(Value::as_u64)
+        .map(|value| value as usize);
+    let variables_checked = payload
+        .get("variables_checked")
+        .and_then(Value::as_u64)
+        .map(|value| value as usize);
+    let variables = payload
+        .get("variables")
+        .and_then(Value::as_array)
+        .map(|values| {
+            values
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
         .unwrap_or_default();
     if !cached && records.is_none() {
         return Err(NasaPowerEdgeFunctionError::InvalidResponse);
@@ -174,15 +221,25 @@ fn decode_receipt(payload: &Value) -> Result<NasaPowerRefreshReceipt, NasaPowerE
     if cached && variables_checked.is_none() {
         return Err(NasaPowerEdgeFunctionError::InvalidResponse);
     }
-    Ok(NasaPowerRefreshReceipt { cached, records, variables_checked, variables })
+    Ok(NasaPowerRefreshReceipt {
+        cached,
+        records,
+        variables_checked,
+        variables,
+    })
 }
 
 /// Converts days since the Unix epoch to a Gregorian YYYY-MM-DD date.
 fn date_from_days(days_since_epoch: i64) -> String {
     let shifted_days = days_since_epoch + 719_468;
-    let era = if shifted_days >= 0 { shifted_days / 146_097 } else { (shifted_days - 146_096) / 146_097 };
+    let era = if shifted_days >= 0 {
+        shifted_days / 146_097
+    } else {
+        (shifted_days - 146_096) / 146_097
+    };
     let day_of_era = shifted_days - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_part = (5 * day_of_year + 2) / 153;
@@ -219,7 +276,9 @@ impl SupabaseEdgeFunctionTransport for UreqSupabaseEdgeFunctionTransport {
         access_token: &str,
         body: &str,
     ) -> Result<(u16, String), Self::Error> {
-        let response = self.agent.post(url)
+        let response = self
+            .agent
+            .post(url)
             .set("apikey", publishable_key)
             .set("Authorization", &format!("Bearer {access_token}"))
             .set("Content-Type", "application/json")
@@ -253,28 +312,62 @@ mod tests {
 
     impl SupabaseEdgeFunctionTransport for RecordingTransport {
         type Error = &'static str;
-        fn post_json(&self, url: &str, key: &str, token: &str, body: &str) -> Result<(u16, String), Self::Error> {
-            *self.request.borrow_mut() = Some((url.to_owned(), key.to_owned(), token.to_owned(),
-                serde_json::from_str(body).unwrap()));
+        fn post_json(
+            &self,
+            url: &str,
+            key: &str,
+            token: &str,
+            body: &str,
+        ) -> Result<(u16, String), Self::Error> {
+            *self.request.borrow_mut() = Some((
+                url.to_owned(),
+                key.to_owned(),
+                token.to_owned(),
+                serde_json::from_str(body).unwrap(),
+            ));
             Ok(self.response.borrow().clone())
         }
     }
 
     fn query(from: i64, until: i64) -> EnvironmentalContextQuery {
-        EnvironmentalContextQuery::new(EnvironmentalLocationId::parse("field-a").unwrap(), from, until).unwrap()
+        EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            from,
+            until,
+        )
+        .unwrap()
     }
 
     #[test]
     fn refresh_uses_existing_edge_function_and_authenticated_bounded_request() {
         let transport = RecordingTransport::default();
-        *transport.response.borrow_mut() = (200, r#"{"ok":true,"cached":false,"records":8,"variables":["air_temperature_mean"]}"#.to_owned());
-        let client = NasaPowerEdgeFunctionClient::new(transport, "https://project.supabase.co/", "publishable").unwrap();
-        let receipt = client.refresh(&query(1_704_067_200, 1_704_240_000), "user-access-token", false).unwrap().unwrap();
+        *transport.response.borrow_mut() = (
+            200,
+            r#"{"ok":true,"cached":false,"records":8,"variables":["air_temperature_mean"]}"#
+                .to_owned(),
+        );
+        let client = NasaPowerEdgeFunctionClient::new(
+            transport,
+            "https://project.supabase.co/",
+            "publishable",
+        )
+        .unwrap();
+        let receipt = client
+            .refresh(
+                &query(1_704_067_200, 1_704_240_000),
+                "user-access-token",
+                false,
+            )
+            .unwrap()
+            .unwrap();
         assert!(!receipt.cached());
         assert_eq!(receipt.records(), Some(8));
         let transport = client.transport;
         let request = transport.request.into_inner().unwrap();
-        assert_eq!(request.0, "https://project.supabase.co/functions/v1/nasa-power-agroclimate");
+        assert_eq!(
+            request.0,
+            "https://project.supabase.co/functions/v1/nasa-power-agroclimate"
+        );
         assert_eq!(request.1, "publishable");
         assert_eq!(request.2, "user-access-token");
         assert_eq!(request.3["location_id"], "field-a");
@@ -286,31 +379,60 @@ mod tests {
     #[test]
     fn refresh_does_not_call_edge_function_for_partial_day_only() {
         let transport = RecordingTransport::default();
-        let client = NasaPowerEdgeFunctionClient::new(transport, "https://project.supabase.co", "publishable").unwrap();
-        assert!(client.refresh(&query(1_704_067_201, 1_704_086_399), "token", true).unwrap().is_none());
+        let client = NasaPowerEdgeFunctionClient::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
+        assert!(client
+            .refresh(&query(1_704_067_201, 1_704_086_399), "token", true)
+            .unwrap()
+            .is_none());
         assert!(client.transport.request.borrow().is_none());
     }
 
     #[test]
     fn refresh_rejects_missing_session_before_network_access() {
         let transport = RecordingTransport::default();
-        let client = NasaPowerEdgeFunctionClient::new(transport, "https://project.supabase.co", "publishable").unwrap();
-        assert_eq!(client.refresh(&query(1_704_067_200, 1_704_153_600), " ", false), Err(NasaPowerEdgeFunctionError::MissingAccessToken));
+        let client = NasaPowerEdgeFunctionClient::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
+        assert_eq!(
+            client.refresh(&query(1_704_067_200, 1_704_153_600), " ", false),
+            Err(NasaPowerEdgeFunctionError::MissingAccessToken)
+        );
         assert!(client.transport.request.borrow().is_none());
     }
 
     #[test]
     fn refresh_maps_permission_and_provider_failures_without_exposing_server_secrets() {
         let transport = RecordingTransport::default();
-        *transport.response.borrow_mut() = (403, r#"{"error":"write_permission_required"}"#.to_owned());
-        let client = NasaPowerEdgeFunctionClient::new(transport, "https://project.supabase.co", "publishable").unwrap();
-        assert_eq!(client.refresh(&query(1_704_067_200, 1_704_153_600), "token", false), Err(NasaPowerEdgeFunctionError::Forbidden));
+        *transport.response.borrow_mut() =
+            (403, r#"{"error":"write_permission_required"}"#.to_owned());
+        let client = NasaPowerEdgeFunctionClient::new(
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
+        assert_eq!(
+            client.refresh(&query(1_704_067_200, 1_704_153_600), "token", false),
+            Err(NasaPowerEdgeFunctionError::Forbidden)
+        );
     }
 
     #[test]
     fn client_rejects_insecure_non_local_project_urls() {
         assert!(matches!(
-            NasaPowerEdgeFunctionClient::new(RecordingTransport::default(), "http://example.com", "publishable"),
+            NasaPowerEdgeFunctionClient::new(
+                RecordingTransport::default(),
+                "http://example.com",
+                "publishable"
+            ),
             Err(NasaPowerEdgeFunctionError::InvalidConfiguration)
         ));
     }
