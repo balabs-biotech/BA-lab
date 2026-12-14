@@ -128,7 +128,8 @@ mod tests {
         )
         .unwrap();
 
-        let result = upsert_environmental_device_state(
+        let result: Result<_, EnvironmentalDeviceUpdateError<&'static str>> =
+            upsert_environmental_device_state(
             &current_sensors,
             &current_telemetry,
             vec![sensor("temperature_probe")],
