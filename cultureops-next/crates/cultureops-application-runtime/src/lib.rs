@@ -6,9 +6,8 @@ use cultureops_core::{
 use cultureops_green_tech::{
     CropCycle, CropCycleId, CropCycleProgress, CultivationError, CultivationOperation,
     CultivationPlot, CultivationPlotId, CultivationProductionSummary, CultivationRegister,
-    EnvironmentalContextError,
-    EnvironmentalContextQuery, EnvironmentalContextSummary, EnvironmentalObservationRegister,
-    EnvironmentalQueryError, EnvironmentalSiteRegister,
+    EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalContextSummary,
+    EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 use cultureops_supabase_adapter::{
@@ -857,13 +856,9 @@ mod tests {
             get_cultivation_cycles_for_plot(&sessions, &credential, &store, &plot_id).unwrap();
         assert_eq!(plot_cycles.len(), 1);
         assert_eq!(plot_cycles[0].id(), &cycle_id);
-        let production_summary = get_cultivation_production_summary_for_plot(
-            &sessions,
-            &credential,
-            &store,
-            &plot_id,
-        )
-        .unwrap();
+        let production_summary =
+            get_cultivation_production_summary_for_plot(&sessions, &credential, &store, &plot_id)
+                .unwrap();
         assert_eq!(production_summary.active_cycles(), 1);
         assert_eq!(production_summary.completed_cycles(), 0);
         assert_eq!(production_summary.total_harvest_kg(), 0.0);
