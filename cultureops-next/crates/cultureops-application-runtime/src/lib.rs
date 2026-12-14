@@ -4,9 +4,9 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    CultivationError, CultivationRegister,
-    EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalContextSummary,
-    EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
+    CultivationError, CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
+    EnvironmentalContextSummary, EnvironmentalObservationRegister, EnvironmentalQueryError,
+    EnvironmentalSiteRegister,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 use cultureops_supabase_adapter::{
@@ -14,7 +14,6 @@ use cultureops_supabase_adapter::{
     SupabaseEnvironmentalObservationReader, SupabaseNasaPowerEnvironmentalContextGateway,
     SupabaseNasaPowerGatewayError, SupabaseRestTransport,
 };
-
 
 /// SQLite transaction stages for authenticated cultivation-register access.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -107,12 +106,14 @@ where
             source,
         })
     })?;
-    transaction.save_cultivation_register(register).map_err(|source| {
-        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
-            stage: CultivationRuntimeStorageStage::SaveRegister,
-            source,
-        })
-    })?;
+    transaction
+        .save_cultivation_register(register)
+        .map_err(|source| {
+            CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+                stage: CultivationRuntimeStorageStage::SaveRegister,
+                source,
+            })
+        })?;
     transaction.commit().map_err(|source| {
         CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
             stage: CultivationRuntimeStorageStage::CommitWrite,
@@ -155,12 +156,14 @@ where
         })
     })?;
     update(&mut register).map_err(CultivationRuntimeError::Domain)?;
-    transaction.save_cultivation_register(&register).map_err(|source| {
-        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
-            stage: CultivationRuntimeStorageStage::SaveRegister,
-            source,
-        })
-    })?;
+    transaction
+        .save_cultivation_register(&register)
+        .map_err(|source| {
+            CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+                stage: CultivationRuntimeStorageStage::SaveRegister,
+                source,
+            })
+        })?;
     transaction.commit().map_err(|source| {
         CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
             stage: CultivationRuntimeStorageStage::CommitUpdate,
@@ -577,12 +580,9 @@ mod tests {
             &register,
         )
         .unwrap();
-        let restored = load_cultivation_register(
-            &sessions,
-            &SessionCredential::new("verified-token"),
-            &store,
-        )
-        .unwrap();
+        let restored =
+            load_cultivation_register(&sessions, &SessionCredential::new("verified-token"), &store)
+                .unwrap();
 
         assert_eq!(
             restored
@@ -597,11 +597,7 @@ mod tests {
             reject: true,
         };
         assert!(matches!(
-            load_cultivation_register(
-                &rejected,
-                &SessionCredential::new("invalid-token"),
-                &store,
-            ),
+            load_cultivation_register(&rejected, &SessionCredential::new("invalid-token"), &store,),
             Err(CultivationRuntimeError::Authentication(
                 "invalid or expired session"
             ))
@@ -623,17 +619,14 @@ mod tests {
 
         update_cultivation_register(&sessions, &credential, &store, |register| {
             let plot_id = CultivationPlotId::parse("atomic-plot").unwrap();
-            register
-                .register_plot(CultivationPlot::new(plot_id.clone(), "Atomic plot", 50.0)?)?;
-            register.start_cycle(
-                CropCycle::new(
-                    CropCycleId::parse("atomic-cycle").unwrap(),
-                    plot_id,
-                    "tomato",
-                    1_700_000_000,
-                    None,
-                )?,
-            )?;
+            register.register_plot(CultivationPlot::new(plot_id.clone(), "Atomic plot", 50.0)?)?;
+            register.start_cycle(CropCycle::new(
+                CropCycleId::parse("atomic-cycle").unwrap(),
+                plot_id,
+                "tomato",
+                1_700_000_000,
+                None,
+            )?)?;
             Ok(())
         })
         .unwrap();
@@ -669,13 +662,11 @@ mod tests {
         ));
 
         let unchanged = load_cultivation_register(&sessions, &credential, &store).unwrap();
-        assert!(
-            unchanged
-                .cycle(&CropCycleId::parse("atomic-cycle").unwrap())
-                .unwrap()
-                .operations()
-                .is_empty()
-        );
+        assert!(unchanged
+            .cycle(&CropCycleId::parse("atomic-cycle").unwrap())
+            .unwrap()
+            .operations()
+            .is_empty());
 
         drop(store);
         let _ = std::fs::remove_file(path);
