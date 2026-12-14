@@ -512,6 +512,4 @@ mod tests {
             reversed_lifecycle,
             Err(EnvironmentalContextError::InvalidSensorLifecycle)
         ));
-    }
-
-}
+    }}
