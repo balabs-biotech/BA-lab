@@ -17,11 +17,16 @@ for(const lang of ["fr","en","ar","pt"]){
 }
 const graphSource=readFileSync(new URL("../ecosystem/explorer-2d-graph.js",import.meta.url),"utf8");
 const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
+const explorerSource=readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8");
+const sharedRenderer=readFileSync(new URL("../ecosystem-core/explorer-2d-pixi.js",import.meta.url),"utf8");
 assert.match(graphSource,/createVernpixiNetwork/);
 assert.match(graphSource,/rootAnchors: ROOT_ANCHORS/);
 assert.match(rendererSource,/createAcademyPixiRenderer/);
 assert.match(rendererSource,/hub: 5\.2/);
 assert.match(rendererSource,/primary: 3\.2/);
 assert.match(rendererSource,/Math\.pow\(0\.64/);
+assert.match(explorerSource,/canvas\.dataset\.geometryEngine="academy-shared-vern-pixi"/);
+assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
+assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
 console.log("✓ Academy engine delegation and lineage thickness contract");
