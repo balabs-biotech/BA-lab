@@ -723,7 +723,10 @@ mod tests {
         let cycle = restored.cycle(&cycle_id).unwrap();
         assert_eq!(cycle.crop_code(), "pepper");
         assert_eq!(cycle.operations().len(), 1);
-        assert_eq!(restored.plot(&plot_id).unwrap().name(), "Expanded command plot");
+        assert_eq!(
+            restored.plot(&plot_id).unwrap().name(),
+            "Expanded command plot"
+        );
         assert_eq!(restored.plot(&plot_id).unwrap().area_m2(), 95.0);
 
         drop(store);
