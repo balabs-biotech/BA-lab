@@ -605,6 +605,28 @@ impl EnvironmentalObservationRegister {
         combined.extend(incoming);
         Self::new(combined, sites)
     }
+
+    /// Inserts new provider observations and explicitly replaces matching IDs.
+    /// The incoming batch and final register are validated atomically.
+    pub fn upsert_batch(
+        &self,
+        incoming: Vec<ExternalEnvironmentalObservation>,
+        sites: &EnvironmentalSiteRegister,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let incoming = Self::new(incoming, sites)?;
+        let mut combined = self.observations.clone();
+        for observation in incoming.observations {
+            if let Some(index) = combined
+                .iter()
+                .position(|existing| existing.id() == observation.id())
+            {
+                combined[index] = observation;
+            } else {
+                combined.push(observation);
+            }
+        }
+        Self::new(combined, sites)
+    }
 }
 
 #[cfg(test)]
@@ -1138,5 +1160,89 @@ mod source_metadata_tests {
             record.with_source_metadata_json("  ").unwrap_err(),
             EnvironmentalContextError::InvalidProvenance
         );
+    }
+}
+
+#[cfg(test)]
+mod observation_upsert_tests {
+    use super::*;
+
+    fn sites() -> EnvironmentalSiteRegister {
+        EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("upsert-field").unwrap(),
+            "Upsert Field",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()])
+        .unwrap()
+    }
+
+    fn observation(id: &str, value: f64) -> ExternalEnvironmentalObservation {
+        ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse(id).unwrap(),
+            EnvironmentalLocationId::parse("upsert-field").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "T2M",
+            value,
+            "C",
+            1_000,
+            1_500,
+            1_700,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn upsert_replaces_matching_provider_ids_and_appends_new_observations() {
+        let sites = sites();
+        let current = EnvironmentalObservationRegister::new(
+            vec![observation("power-1", 20.0)],
+            &sites,
+        )
+        .unwrap();
+
+        let updated = current
+            .upsert_batch(
+                vec![observation("power-1", 24.0), observation("power-2", 25.0)],
+                &sites,
+            )
+            .unwrap();
+
+        assert_eq!(updated.observations().len(), 2);
+        assert_eq!(
+            updated
+                .observation(&EnvironmentalObservationId::parse("power-1").unwrap())
+                .unwrap()
+                .value(),
+            24.0
+        );
+        assert_eq!(current.observations()[0].value(), 20.0);
+    }
+
+    #[test]
+    fn upsert_rejects_duplicate_ids_inside_incoming_batch_without_mutating_current() {
+        let sites = sites();
+        let current = EnvironmentalObservationRegister::new(
+            vec![observation("power-1", 20.0)],
+            &sites,
+        )
+        .unwrap();
+
+        assert_eq!(
+            current.upsert_batch(
+                vec![observation("power-2", 24.0), observation("power-2", 25.0)],
+                &sites,
+            ),
+            Err(EnvironmentalContextError::DuplicateObservation)
+        );
+        assert_eq!(current.observations().len(), 1);
+        assert_eq!(current.observations()[0].value(), 20.0);
     }
 }
