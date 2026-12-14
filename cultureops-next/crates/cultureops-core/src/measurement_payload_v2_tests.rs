@@ -69,4 +69,66 @@ mod tests {
             &[0, 2]
         );
     }
+
+    #[test]
+    fn decode_measurement_v2_round_trips_the_versioned_subject() {
+        let original = record(2);
+        let bytes = crate::canonical_measurement_v2(&original).unwrap();
+        let decoded = crate::decode_measurement_v2(&bytes).unwrap();
+        assert_eq!(decoded, original);
+        assert_eq!(crate::canonical_measurement_v2(&decoded).unwrap(), bytes);
+        assert_eq!(decoded.subject().reference().contract_version(), 2);
+    }
+
+    #[test]
+    fn decode_measurement_v2_rejects_truncated_payloads() {
+        let mut bytes = crate::canonical_measurement_v2(&record(2)).unwrap();
+        bytes.pop();
+        assert_eq!(
+            crate::decode_measurement_v2(&bytes),
+            Err(crate::MeasurementPayloadDecodeError::InvalidEncoding)
+        );
+    }
+
+    #[test]
+    fn decode_measurement_v2_rejects_trailing_bytes() {
+        let mut bytes = crate::canonical_measurement_v2(&record(2)).unwrap();
+        bytes.push(0);
+        assert_eq!(
+            crate::decode_measurement_v2(&bytes),
+            Err(crate::MeasurementPayloadDecodeError::InvalidEncoding)
+        );
+    }
+
+    #[test]
+    fn decode_measurement_v2_rejects_unknown_subject_tags() {
+        let mut bytes = crate::canonical_measurement_v2(&record(2)).unwrap();
+        let tag_offset = 6 + 4 + "measure-1".len();
+        bytes[tag_offset] = 9;
+        assert_eq!(
+            crate::decode_measurement_v2(&bytes),
+            Err(crate::MeasurementPayloadDecodeError::InvalidEncoding)
+        );
+    }
+
+    #[test]
+    fn decode_measurement_v2_rejects_zero_contract_versions() {
+        let mut bytes = crate::canonical_measurement_v2(&record(2)).unwrap();
+        let version_offset = 6 + 4 + "measure-1".len() + 1 + 4 + "culture-α".len();
+        bytes[version_offset..version_offset + 2].copy_from_slice(&0_u16.to_be_bytes());
+        assert_eq!(
+            crate::decode_measurement_v2(&bytes),
+            Err(crate::MeasurementPayloadDecodeError::InvalidEncoding)
+        );
+    }
+
+    #[test]
+    fn decode_measurement_v2_rejects_v1_magic() {
+        let mut bytes = crate::canonical_measurement_v2(&record(2)).unwrap();
+        bytes[5] = 1;
+        assert_eq!(
+            crate::decode_measurement_v2(&bytes),
+            Err(crate::MeasurementPayloadDecodeError::InvalidEncoding)
+        );
+    }
 }
