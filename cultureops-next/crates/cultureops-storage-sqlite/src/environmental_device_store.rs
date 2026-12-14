@@ -7,7 +7,6 @@ use crate::{SqliteStorageError, SqliteTransaction};
 use cultureops_green_tech::{
     EnvironmentalLocationId, EnvironmentalSensor, EnvironmentalSensorRegister,
     EnvironmentalSiteRegister, EnvironmentalTelemetry, EnvironmentalTelemetryRegister,
-    EnvironmentalSensorId,
 };
 use serde_json::{json, Value};
 
