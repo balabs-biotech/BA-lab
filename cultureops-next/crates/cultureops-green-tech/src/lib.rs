@@ -35,6 +35,7 @@ macro_rules! environmental_id {
 environmental_id!(EnvironmentalObservationId);
 environmental_id!(EnvironmentalLocationId);
 environmental_id!(EnvironmentalSensorId);
+environmental_id!(EnvironmentalTelemetryId);
 
 /// A named, georeferenced field, greenhouse, plot or monitoring location.
 #[derive(Clone, Debug, PartialEq)]
@@ -236,6 +237,105 @@ impl EnvironmentalSensorRegister {
     }
 }
 
+
+/// A timestamped value emitted by a configured physical sensor.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvironmentalTelemetry {
+    id: EnvironmentalTelemetryId,
+    sensor_id: EnvironmentalSensorId,
+    parameter_code: String,
+    value: f64,
+    unit_code: String,
+    observed_at: i64,
+}
+
+impl EnvironmentalTelemetry {
+    pub fn new(
+        id: impl Into<String>,
+        sensor_id: impl Into<String>,
+        parameter_code: impl Into<String>,
+        value: f64,
+        unit_code: impl Into<String>,
+        observed_at: i64,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let id = EnvironmentalTelemetryId::parse(id)?;
+        let sensor_id = EnvironmentalSensorId::parse(sensor_id)?;
+        let parameter_code = parameter_code.into();
+        let unit_code = unit_code.into();
+
+        if !value.is_finite() {
+            return Err(EnvironmentalContextError::InvalidTelemetryValue);
+        }
+        if parameter_code.trim().is_empty() || parameter_code.chars().any(char::is_control) {
+            return Err(EnvironmentalContextError::InvalidTelemetryParameter);
+        }
+        if unit_code.trim().is_empty() || unit_code.chars().any(char::is_control) {
+            return Err(EnvironmentalContextError::InvalidTelemetryUnit);
+        }
+
+        Ok(Self {
+            id,
+            sensor_id,
+            parameter_code,
+            value,
+            unit_code,
+            observed_at,
+        })
+    }
+
+    pub fn id(&self) -> &EnvironmentalTelemetryId { &self.id }
+    pub fn sensor_id(&self) -> &EnvironmentalSensorId { &self.sensor_id }
+    pub fn parameter_code(&self) -> &str { &self.parameter_code }
+    pub fn value(&self) -> f64 { self.value }
+    pub fn unit_code(&self) -> &str { &self.unit_code }
+    pub fn observed_at(&self) -> i64 { self.observed_at }
+}
+
+/// Telemetry history with sensor existence, parameter and lifecycle validation.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EnvironmentalTelemetryRegister {
+    readings: Vec<EnvironmentalTelemetry>,
+}
+
+impl EnvironmentalTelemetryRegister {
+    pub fn new(
+        readings: Vec<EnvironmentalTelemetry>,
+        sensors: &EnvironmentalSensorRegister,
+    ) -> Result<Self, EnvironmentalContextError> {
+        for (index, reading) in readings.iter().enumerate() {
+            let sensor = sensors
+                .sensor(reading.sensor_id().as_str())
+                .map_err(|_| EnvironmentalContextError::SensorNotFound)?;
+
+            if !sensor.parameter_codes().iter().any(|code| code == reading.parameter_code()) {
+                return Err(EnvironmentalContextError::InvalidTelemetryParameter);
+            }
+            if reading.observed_at() < sensor.installed_at()
+                || sensor.retired_at().is_some_and(|retired_at| reading.observed_at() > retired_at)
+            {
+                return Err(EnvironmentalContextError::InvalidTelemetryTime);
+            }
+            if readings[..index].iter().any(|existing| existing.id() == reading.id()) {
+                return Err(EnvironmentalContextError::DuplicateTelemetry);
+            }
+        }
+
+        Ok(Self { readings })
+    }
+
+    pub fn readings(&self) -> &[EnvironmentalTelemetry] { &self.readings }
+
+    pub fn reading(
+        &self,
+        id: &str,
+    ) -> Result<&EnvironmentalTelemetry, EnvironmentalContextError> {
+        self.readings
+            .iter()
+            .find(|reading| reading.id().as_str() == id)
+            .ok_or(EnvironmentalContextError::InvalidIdentifier)
+    }
+}
+
 /// Provider identity is kept separate from the dataset identifier.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EnvironmentalProvider {
@@ -277,6 +377,12 @@ pub enum EnvironmentalContextError {
     InvalidSensorParameters,
     InvalidSensorLifecycle,
     DuplicateSensor,
+    InvalidTelemetryValue,
+    InvalidTelemetryUnit,
+    InvalidTelemetryTime,
+    InvalidTelemetryParameter,
+    SensorNotFound,
+    DuplicateTelemetry,
 }
 
 /// Immutable provider-sourced environmental evidence.
