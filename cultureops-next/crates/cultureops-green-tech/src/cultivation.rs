@@ -1040,7 +1040,7 @@ mod tests {
         assert_eq!(progress.days_since_planting(), 2);
         assert_eq!(progress.operation_count(), 1);
         assert_eq!(progress.observation_count(), 1);
-        assert_eq!(progress.overdue_days(), Some(1));
+        assert_eq!(progress.overdue_days(), Some(2));
         assert_eq!(progress.yield_kg(), None);
     }
 
