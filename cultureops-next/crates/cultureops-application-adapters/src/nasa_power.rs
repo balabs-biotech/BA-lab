@@ -4,8 +4,7 @@ use cultureops_green_tech::{
     EnvironmentalContextError, EnvironmentalContextProviderPort, EnvironmentalContextQuery,
     EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
     EnvironmentalProvider, EnvironmentalQuality, EnvironmentalQueryError, EnvironmentalSite,
-    EnvironmentalSiteRegister,
-    ExternalEnvironmentalObservation,
+    EnvironmentalSiteRegister, ExternalEnvironmentalObservation,
 };
 use serde_json::Value;
 
