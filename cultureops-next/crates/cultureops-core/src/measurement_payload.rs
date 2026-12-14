@@ -240,10 +240,7 @@ pub fn measurement_sync_operation_v2(
     operation_id: SyncOperationId,
     scope: LocalStorageScope,
     measurement: LaboratoryMeasurementRecord,
-) -> Result<
-    SyncOperation<LaboratoryMeasurementRecord>,
-    MeasurementSyncOperationError,
-> {
+) -> Result<SyncOperation<LaboratoryMeasurementRecord>, MeasurementSyncOperationError> {
     let canonical_bytes = canonical_measurement_v2(&measurement)
         .map_err(MeasurementSyncOperationError::CanonicalPayload)?;
     let schema_version = u16::try_from(MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2)
