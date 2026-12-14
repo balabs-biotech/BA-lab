@@ -236,7 +236,9 @@ mod tests {
     use super::*;
     use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
     use cultureops_green_tech::{
-        EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalSite,
+        EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
+        EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite,
+        ExternalEnvironmentalObservation, EnvironmentalObservationRegister,
     };
     use cultureops_supabase_adapter::{SupabaseEdgeFunctionTransport, SupabaseRestTransport};
     use std::sync::{
@@ -390,6 +392,88 @@ mod tests {
             post_calls,
             get_calls,
         )
+    }
+
+
+    #[test]
+    fn authenticated_cached_summary_is_available_offline_and_excludes_other_quality_from_metrics() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sites = sites();
+        let query = query();
+        let accepted = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("runtime-summary-accepted").unwrap(),
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "air_temperature_mean",
+            18.5,
+            "degC",
+            1_704_067_200,
+            1_704_153_600,
+            1_704_240_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap();
+        let suspect = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("runtime-summary-suspect").unwrap(),
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "air_temperature_mean",
+            99.0,
+            "degC",
+            1_704_153_600,
+            1_704_240_000,
+            1_704_240_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Suspect,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap();
+        let register = EnvironmentalObservationRegister::new(
+            vec![accepted, suspect],
+            &sites,
+        )
+        .unwrap();
+        let scope = LocalStorageScope::from_context(&context());
+        let mut write = store.begin_local(&scope).unwrap();
+        write.save_environmental_observations(&register).unwrap();
+        write.commit().unwrap();
+
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let summary = summarize_cached_environmental_context(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &store,
+            &query,
+            &sites,
+        )
+        .unwrap();
+
+        assert_eq!(summary.observation_count(), 2);
+        assert_eq!(summary.accepted_count(), 1);
+        assert_eq!(summary.suspect_count(), 1);
+        assert_eq!(
+            summary.accepted_mean_from(
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                "air_temperature_mean",
+                "degC",
+                EnvironmentalObservationKind::GriddedEstimate,
+            ),
+            Some(18.5)
+        );
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
