@@ -70,15 +70,8 @@ mod tests {
     }
 
     fn telemetry(id: &str, value: f64) -> EnvironmentalTelemetry {
-        EnvironmentalTelemetry::new(
-            id,
-            "device-sensor",
-            "air_temperature",
-            value,
-            "degC",
-            1_500,
-        )
-        .unwrap()
+        EnvironmentalTelemetry::new(id, "device-sensor", "air_temperature", value, "degC", 1_500)
+            .unwrap()
     }
 
     #[test]
@@ -86,9 +79,11 @@ mod tests {
         let sites = sites();
         let current_sensors =
             EnvironmentalSensorRegister::new(vec![sensor("temperature_probe")], &sites).unwrap();
-        let current_telemetry =
-            EnvironmentalTelemetryRegister::new(vec![telemetry("reading-1", 18.0)], &current_sensors)
-                .unwrap();
+        let current_telemetry = EnvironmentalTelemetryRegister::new(
+            vec![telemetry("reading-1", 18.0)],
+            &current_sensors,
+        )
+        .unwrap();
 
         let (sensors, readings) = upsert_environmental_device_state(
             &current_sensors,
@@ -97,16 +92,28 @@ mod tests {
             vec![telemetry("reading-1", 19.5), telemetry("reading-2", 20.0)],
             &sites,
             |saved_sensors, saved_readings| {
-                assert_eq!(saved_sensors.sensor("device-sensor").unwrap().sensor_type(), "precision_temperature_probe");
+                assert_eq!(
+                    saved_sensors.sensor("device-sensor").unwrap().sensor_type(),
+                    "precision_temperature_probe"
+                );
                 assert_eq!(saved_readings.readings().len(), 2);
                 Ok::<(), &'static str>(())
             },
         )
         .unwrap();
 
-        assert_eq!(sensors.sensor("device-sensor").unwrap().sensor_type(), "precision_temperature_probe");
+        assert_eq!(
+            sensors.sensor("device-sensor").unwrap().sensor_type(),
+            "precision_temperature_probe"
+        );
         assert_eq!(readings.readings().len(), 2);
-        assert_eq!(current_sensors.sensor("device-sensor").unwrap().sensor_type(), "temperature_probe");
+        assert_eq!(
+            current_sensors
+                .sensor("device-sensor")
+                .unwrap()
+                .sensor_type(),
+            "temperature_probe"
+        );
         assert_eq!(current_telemetry.readings()[0].value(), 18.0);
     }
 
@@ -130,7 +137,8 @@ mod tests {
                 20.0,
                 "degC",
                 1_500,
-            ).unwrap()],
+            )
+            .unwrap()],
             &sites,
             |_, _| {
                 panic!("persistence must not run for invalid telemetry");
@@ -165,7 +173,9 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(EnvironmentalDeviceUpdateError::Persistence("sqlite write failed"))
+            Err(EnvironmentalDeviceUpdateError::Persistence(
+                "sqlite write failed"
+            ))
         );
         assert_eq!(current_sensors.sensor("device-sensor").unwrap().sensor_type(), "temperature_probe");
         assert_eq!(current_telemetry.readings()[0].value(), 18.0);
