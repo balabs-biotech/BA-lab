@@ -563,20 +563,21 @@ mod tests {
         )
         .unwrap();
 
-        let refreshed = cultureops_application_adapters::ingest_and_upsert_persist_environmental_context(
-            &provider,
-            &query,
-            &initial,
-            &sites,
-            |register| {
-                let mut transaction = store.begin_local(&scope).map_err(|_| "begin failed")?;
-                transaction
-                    .upsert_environmental_observations(register)
-                    .map_err(|_| "upsert failed")?;
-                transaction.commit().map_err(|_| "commit failed")
-            },
-        )
-        .unwrap();
+        let refreshed =
+            cultureops_application_adapters::ingest_and_upsert_persist_environmental_context(
+                &provider,
+                &query,
+                &initial,
+                &sites,
+                |register| {
+                    let mut transaction = store.begin_local(&scope).map_err(|_| "begin failed")?;
+                    transaction
+                        .upsert_environmental_observations(register)
+                        .map_err(|_| "upsert failed")?;
+                    transaction.commit().map_err(|_| "commit failed")
+                },
+            )
+            .unwrap();
 
         assert_eq!(refreshed.observations().len(), 1);
         assert_eq!(refreshed.observations()[0].value(), 26.0);
