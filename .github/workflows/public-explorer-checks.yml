@@ -5,11 +5,16 @@ on:
     branches: [main, rebuild/public-mycology-constellation]
     paths:
       - "ecosystem/explorer-2d.js"
+      - "ecosystem-core/explorer-2d-network.js"
+      - "ecosystem-core/explorer-2d-pixi.js"
+      - "ecosystem/index.html"
+      - "ecosystem/explorer-2d.html"
       - "ecosystem/explorer-2d-pixi.js"
       - "ecosystem/explorer-2d-graph.js"
       - "ecosystem/notion-tree.*.json"
       - "scripts/test-public-explorer-graph.mjs"
       - "scripts/test-public-academy-notion-adapter.mjs"
+      - "scripts/test-vernpixi-shared-engine.mjs"
       - ".github/workflows/public-explorer-checks.yml"
   pull_request:
     paths:
@@ -36,6 +41,8 @@ jobs:
           node --check ecosystem/explorer-2d.js
           node --check ecosystem/explorer-2d-pixi.js
           node --check ecosystem/explorer-2d-graph.js
+          node --check ecosystem-core/explorer-2d-network.js
+          node --check ecosystem-core/explorer-2d-pixi.js
       - name: Verify public Notion graph in all languages
         run: node scripts/test-public-explorer-graph.mjs
       - name: Verify Academy-aligned Notion adapter and page lineage
