@@ -463,9 +463,7 @@ where
         measurement.instrument_id().map(str::to_owned),
     )
     .map_err(|_| {
-        LaboratoryMeasurementRuntimeError::Domain(
-            LaboratoryMeasurementDomainError::InvalidRecord,
-        )
+        LaboratoryMeasurementRuntimeError::Domain(LaboratoryMeasurementDomainError::InvalidRecord)
     })?;
 
     let scope = LocalStorageScope::from_context(&context);
