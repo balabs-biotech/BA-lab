@@ -390,4 +390,129 @@ mod tests {
             Err(EnvironmentalContextError::InvalidSpatialResolution)
         ));
     }
+
+
+    fn site(id: &str) -> EnvironmentalSite {
+        EnvironmentalSite::new(
+            EnvironmentalLocationId::parse(id).unwrap(),
+            format!("Site {id}"),
+            36.75,
+            3.05,
+            Some(120.0),
+        )
+        .unwrap()
+    }
+
+    fn sensor(id: &str, site_id: &str) -> EnvironmentalSensor {
+        EnvironmentalSensor::new(
+            id,
+            EnvironmentalLocationId::parse(site_id).unwrap(),
+            "weather-station",
+            vec!["air_temperature".to_owned(), "relative_humidity".to_owned()],
+            1_800_000_000,
+            None,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn environmental_site_register_preserves_coordinates_and_rejects_unknown_lookup() {
+        let sites = EnvironmentalSiteRegister::new(vec![site("site-1")]).unwrap();
+        let found = sites.site(&EnvironmentalLocationId::parse("site-1").unwrap()).unwrap();
+
+        assert_eq!(found.name(), "Site site-1");
+        assert_eq!(found.latitude(), 36.75);
+        assert_eq!(found.longitude(), 3.05);
+        assert_eq!(found.elevation_m(), Some(120.0));
+        assert!(matches!(
+            sites.site(&EnvironmentalLocationId::parse("missing").unwrap()),
+            Err(EnvironmentalContextError::SiteNotFound)
+        ));
+    }
+
+    #[test]
+    fn environmental_site_rejects_coordinates_outside_geographic_bounds() {
+        let result = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("site-invalid").unwrap(),
+            "Invalid site",
+            91.0,
+            3.0,
+            None,
+        );
+
+        assert!(matches!(
+            result,
+            Err(EnvironmentalContextError::InvalidCoordinates)
+        ));
+    }
+
+    #[test]
+    fn environmental_site_register_rejects_duplicate_site_ids() {
+        let result = EnvironmentalSiteRegister::new(vec![site("site-1"), site("site-1")]);
+
+        assert!(matches!(
+            result,
+            Err(EnvironmentalContextError::DuplicateSite)
+        ));
+    }
+
+    #[test]
+    fn environmental_sensor_register_requires_a_known_site_and_unique_sensor_ids() {
+        let sites = EnvironmentalSiteRegister::new(vec![site("site-1")]).unwrap();
+        let valid = EnvironmentalSensorRegister::new(
+            vec![sensor("sensor-1", "site-1")],
+            &sites,
+        )
+        .unwrap();
+        assert_eq!(valid.sensors().len(), 1);
+        assert_eq!(valid.sensor("sensor-1").unwrap().site_id().as_str(), "site-1");
+
+        let unknown_site = EnvironmentalSensorRegister::new(
+            vec![sensor("sensor-2", "site-missing")],
+            &sites,
+        );
+        assert!(matches!(
+            unknown_site,
+            Err(EnvironmentalContextError::SiteNotFound)
+        ));
+
+        let duplicate = EnvironmentalSensorRegister::new(
+            vec![sensor("sensor-1", "site-1"), sensor("sensor-1", "site-1")],
+            &sites,
+        );
+        assert!(matches!(
+            duplicate,
+            Err(EnvironmentalContextError::DuplicateSensor)
+        ));
+    }
+
+    #[test]
+    fn environmental_sensor_rejects_empty_parameters_and_reversed_lifecycle() {
+        let empty_parameters = EnvironmentalSensor::new(
+            "sensor-empty",
+            EnvironmentalLocationId::parse("site-1").unwrap(),
+            "weather-station",
+            Vec::new(),
+            1_800_000_000,
+            None,
+        );
+        assert!(matches!(
+            empty_parameters,
+            Err(EnvironmentalContextError::InvalidSensorParameters)
+        ));
+
+        let reversed_lifecycle = EnvironmentalSensor::new(
+            "sensor-reversed",
+            EnvironmentalLocationId::parse("site-1").unwrap(),
+            "weather-station",
+            vec!["air_temperature".to_owned()],
+            1_800_086_400,
+            Some(1_800_000_000),
+        );
+        assert!(matches!(
+            reversed_lifecycle,
+            Err(EnvironmentalContextError::InvalidSensorLifecycle)
+        ));
+    }
+
 }
