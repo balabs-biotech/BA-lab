@@ -160,9 +160,11 @@ mod tests {
         let sites = sites();
         let current_sensors =
             EnvironmentalSensorRegister::new(vec![sensor("temperature_probe")], &sites).unwrap();
-        let current_telemetry =
-            EnvironmentalTelemetryRegister::new(vec![telemetry("reading-1", 18.0)], &current_sensors)
-                .unwrap();
+        let current_telemetry = EnvironmentalTelemetryRegister::new(
+            vec![telemetry("reading-1", 18.0)],
+            &current_sensors,
+        )
+        .unwrap();
 
         let result = upsert_environmental_device_state(
             &current_sensors,
