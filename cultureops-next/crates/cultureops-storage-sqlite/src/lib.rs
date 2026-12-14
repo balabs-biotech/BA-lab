@@ -15,6 +15,7 @@ use cultureops_core::{
 };
 use cultureops_laboratory::{
     MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister,
+    MeasurementRecord as LaboratoryMeasurementRecord,
 };
 use rusqlite::{params, Connection, OptionalExtension};
 use std::path::{Path, PathBuf};
@@ -188,6 +189,53 @@ impl SqliteSyncPayload for MeasurementRecord {
         let measurement = cultureops_core::decode_measurement_v1(bytes)
             .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
         if measurement.id().as_str() != stored {
+            return Err(SqliteStorageError::SyncOperationPayloadMismatch);
+        }
+        Ok(measurement)
+    }
+}
+
+impl SqliteSyncPayload for LaboratoryMeasurementRecord {
+    fn encode_for_storage(
+        &self,
+        metadata: Option<&SyncPayloadMetadata>,
+    ) -> Result<String, SqliteStorageError> {
+        let metadata = metadata.ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        if metadata.payload_kind() != cultureops_core::MEASUREMENT_PAYLOAD_KIND_V1
+            || metadata.schema_version()
+                != cultureops_core::MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2 as u16
+            || metadata.canonicalization() != cultureops_core::MEASUREMENT_CANONICALIZATION_V2
+            || !metadata.canonical_bytes_verified()
+        {
+            return Err(SqliteStorageError::InvalidStoredSyncOperation);
+        }
+        let canonical = cultureops_core::canonical_measurement_v2(self)
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+        if metadata.canonical_payload_bytes() != Some(canonical.as_slice()) {
+            return Err(SqliteStorageError::SyncOperationPayloadMismatch);
+        }
+        Ok(self.id().to_owned())
+    }
+
+    fn decode_from_storage(
+        stored: &str,
+        metadata: Option<SyncPayloadMetadata>,
+    ) -> Result<Self, SqliteStorageError> {
+        let metadata = metadata.ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        if metadata.payload_kind() != cultureops_core::MEASUREMENT_PAYLOAD_KIND_V1
+            || metadata.schema_version()
+                != cultureops_core::MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2 as u16
+            || metadata.canonicalization() != cultureops_core::MEASUREMENT_CANONICALIZATION_V2
+            || !metadata.canonical_bytes_verified()
+        {
+            return Err(SqliteStorageError::InvalidStoredSyncOperation);
+        }
+        let bytes = metadata
+            .canonical_payload_bytes()
+            .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+        let measurement = cultureops_core::decode_measurement_v2(bytes)
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)?;
+        if measurement.id() != stored {
             return Err(SqliteStorageError::SyncOperationPayloadMismatch);
         }
         Ok(measurement)
@@ -2773,6 +2821,39 @@ fn decode_measurement_operation(
     ))
 }
 
+fn encode_laboratory_measurement_operation(
+    operation: SyncOperation<LaboratoryMeasurementRecord>,
+) -> Result<SyncOperation<String>, SqliteStorageError> {
+    let metadata = operation
+        .payload_metadata()
+        .cloned()
+        .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+    let stored = operation.payload().encode_for_storage(Some(&metadata))?;
+    Ok(SyncOperation::new_versioned(
+        operation.id().clone(),
+        operation.scope().clone(),
+        stored,
+        metadata,
+    ))
+}
+
+fn decode_laboratory_measurement_operation(
+    operation: SyncOperation<String>,
+) -> Result<SyncOperation<LaboratoryMeasurementRecord>, SqliteStorageError> {
+    let metadata = operation
+        .payload_metadata()
+        .cloned()
+        .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
+    let measurement =
+        LaboratoryMeasurementRecord::decode_from_storage(operation.payload(), Some(metadata.clone()))?;
+    Ok(SyncOperation::new_versioned(
+        operation.id().clone(),
+        operation.scope().clone(),
+        measurement,
+        metadata,
+    ))
+}
+
 /// Typed facade for measurement payloads. Keeping it separate from the
 /// legacy string-payload store prevents ambiguous trait resolution at call sites.
 pub struct SqliteMeasurementSyncQueue<'a> {
@@ -2993,6 +3074,244 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteMeasur
             } => SyncConflictResolution::RetryWithReplacement {
                 conflicted_operation_id,
                 replacement: encode_measurement_operation(replacement)?,
+            },
+            SyncConflictResolution::DiscardLocal {
+                conflicted_operation_id,
+            } => SyncConflictResolution::DiscardLocal {
+                conflicted_operation_id,
+            },
+        };
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::resolve_conflict(
+            self.store,
+            transaction,
+            scope,
+            stored_resolution,
+            resolved_at,
+        )
+    }
+}
+
+
+/// Typed SQLite queue for the canonical Laboratory measurement model (BALM v2).
+/// The legacy Core measurement queue remains v1-only and unchanged.
+pub struct SqliteLaboratoryMeasurementSyncQueue<'a> {
+    store: &'a SqliteLocalStore,
+}
+
+impl<'a> SqliteLaboratoryMeasurementSyncQueue<'a> {
+    pub fn new(store: &'a SqliteLocalStore) -> Self {
+        Self { store }
+    }
+}
+
+impl OfflineSyncQueuePort<SqliteTransaction, LaboratoryMeasurementRecord> for SqliteLaboratoryMeasurementSyncQueue<'_> {
+    type Error = SqliteStorageError;
+
+    fn enqueue(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation: SyncOperation<LaboratoryMeasurementRecord>,
+    ) -> Result<SyncEnqueueOutcome, Self::Error> {
+        let operation = encode_laboratory_measurement_operation(operation)?;
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::enqueue(
+            self.store,
+            transaction,
+            scope,
+            operation,
+        )
+    }
+
+    fn pending(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncOperation<LaboratoryMeasurementRecord>>, Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending(
+            self.store,
+            transaction,
+            scope,
+            limit,
+        )?
+        .into_iter()
+        .map(decode_laboratory_measurement_operation)
+        .collect()
+    }
+
+    fn pending_entries(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        limit: usize,
+    ) -> Result<Vec<SyncQueueEntry<LaboratoryMeasurementRecord>>, Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::pending_entries(
+            self.store,
+            transaction,
+            scope,
+            limit,
+        )?
+        .into_iter()
+        .map(|entry| {
+            let operation = decode_laboratory_measurement_operation(entry.operation().clone())?;
+            SyncQueueEntry::new_with_retry_deadline(
+                operation,
+                entry.attempt_count(),
+                entry.last_attempt_at(),
+                entry.delivery_lease_expires_at(),
+                entry.server_retry_not_before(),
+            )
+            .map_err(|_| SqliteStorageError::InvalidStoredSyncOperation)
+        })
+        .collect()
+    }
+
+    fn record_attempt(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        attempted_at: i64,
+    ) -> Result<u32, Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::record_attempt(
+            self.store,
+            transaction,
+            scope,
+            operation_id,
+            attempted_at,
+        )
+    }
+
+    fn claim_delivery(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        claimed_at: i64,
+    ) -> Result<bool, Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::claim_delivery(
+            self.store,
+            transaction,
+            scope,
+            lease,
+            claimed_at,
+        )
+    }
+
+    fn schedule_retry_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        response_received_at: i64,
+        retry_after_seconds: Option<u64>,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::schedule_retry_claimed(
+            self.store,
+            transaction,
+            scope,
+            lease,
+            response_received_at,
+            retry_after_seconds,
+        )
+    }
+
+    fn acknowledge_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        lease: &SyncDeliveryLease,
+        acknowledged_at: i64,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::acknowledge_claimed(
+            self.store,
+            transaction,
+            scope,
+            lease,
+            acknowledged_at,
+        )
+    }
+
+    fn mark_conflict_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        conflict: SyncConflict,
+        lease: &SyncDeliveryLease,
+        conflicted_at: i64,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_conflict_claimed(
+            self.store,
+            transaction,
+            scope,
+            conflict,
+            lease,
+            conflicted_at,
+        )
+    }
+
+    fn mark_rejected_claimed(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        operation_id: &SyncOperationId,
+        code: SyncServerRejectionCode,
+        lease: &SyncDeliveryLease,
+        rejected_at: i64,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_rejected_claimed(
+            self.store,
+            transaction,
+            scope,
+            operation_id,
+            code,
+            lease,
+            rejected_at,
+        )
+    }
+
+    fn acknowledge(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        acknowledgement: SyncAcknowledgement,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::acknowledge(
+            self.store,
+            transaction,
+            scope,
+            acknowledgement,
+        )
+    }
+
+    fn mark_conflict(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        conflict: SyncConflict,
+    ) -> Result<(), Self::Error> {
+        <SqliteLocalStore as OfflineSyncQueuePort<SqliteTransaction, String>>::mark_conflict(
+            self.store,
+            transaction,
+            scope,
+            conflict,
+        )
+    }
+
+    fn resolve_conflict(
+        &self,
+        transaction: &mut SqliteTransaction,
+        scope: &LocalStorageScope,
+        resolution: SyncConflictResolution<LaboratoryMeasurementRecord>,
+        resolved_at: i64,
+    ) -> Result<SyncConflictResolutionOutcome, Self::Error> {
+        let stored_resolution = match resolution {
+            SyncConflictResolution::RetryWithReplacement {
+                conflicted_operation_id,
+                replacement,
+            } => SyncConflictResolution::RetryWithReplacement {
+                conflicted_operation_id,
+                replacement: encode_laboratory_measurement_operation(replacement)?,
             },
             SyncConflictResolution::DiscardLocal {
                 conflicted_operation_id,
