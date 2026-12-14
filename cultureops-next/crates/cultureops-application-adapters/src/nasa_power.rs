@@ -1,6 +1,142 @@
-//! NASA POWER daily point-response decoding tests.
-//!
-//! These tests pin the provider's YYYYMMDD daily series and -999 fill-value semantics.
+//! NASA POWER daily point-response decoding.
+
+use cultureops_green_tech::{
+    EnvironmentalContextError, EnvironmentalLocationId, EnvironmentalObservationId,
+    EnvironmentalObservationKind, EnvironmentalProvider, EnvironmentalQuality,
+    ExternalEnvironmentalObservation,
+};
+use serde_json::Value;
+
+/// Errors encountered while converting a NASA POWER daily JSON response.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NasaPowerDecodeError {
+    InvalidJson,
+    MissingParameterData,
+    MissingParameterUnits(String),
+    InvalidDate(String),
+    InvalidValue { parameter: String, date: String },
+    InvalidObservation(EnvironmentalContextError),
+}
+
+impl From<EnvironmentalContextError> for NasaPowerDecodeError {
+    fn from(error: EnvironmentalContextError) -> Self {
+        Self::InvalidObservation(error)
+    }
+}
+
+/// Decodes NASA POWER's `properties.parameter` daily series into provenance-rich
+/// domain observations. The provider's -999 fill value is retained and marked
+/// `NoData`; it is never silently converted to a measured zero.
+pub fn decode_nasa_power_daily_response(
+    location_id: &EnvironmentalLocationId,
+    response_json: &str,
+    retrieved_at: i64,
+) -> Result<Vec<ExternalEnvironmentalObservation>, NasaPowerDecodeError> {
+    let document: Value =
+        serde_json::from_str(response_json).map_err(|_| NasaPowerDecodeError::InvalidJson)?;
+    let parameter_data = document
+        .pointer("/properties/parameter")
+        .and_then(Value::as_object)
+        .ok_or(NasaPowerDecodeError::MissingParameterData)?;
+    let parameter_metadata = document
+        .get("parameters")
+        .and_then(Value::as_object)
+        .ok_or(NasaPowerDecodeError::MissingParameterData)?;
+
+    let mut observations = Vec::new();
+    for (parameter_code, daily_values) in parameter_data {
+        let unit_code = parameter_metadata
+            .get(parameter_code)
+            .and_then(|metadata| metadata.get("units"))
+            .and_then(Value::as_str)
+            .filter(|unit| !unit.trim().is_empty())
+            .ok_or_else(|| {
+                NasaPowerDecodeError::MissingParameterUnits(parameter_code.clone())
+            })?;
+
+        let daily_values = daily_values
+            .as_object()
+            .ok_or(NasaPowerDecodeError::MissingParameterData)?;
+        for (date, raw_value) in daily_values {
+            let value = raw_value.as_f64().ok_or_else(|| {
+                NasaPowerDecodeError::InvalidValue {
+                    parameter: parameter_code.clone(),
+                    date: date.clone(),
+                }
+            })?;
+            let observed_from = parse_nasa_power_date(date)
+                .ok_or_else(|| NasaPowerDecodeError::InvalidDate(date.clone()))?;
+            let observed_until = observed_from + 86_400;
+            let quality = if value == -999.0 {
+                EnvironmentalQuality::NoData
+            } else {
+                EnvironmentalQuality::Accepted
+            };
+            let id = format!(
+                "nasa-power-{}-{}-{}",
+                location_id.as_str(),
+                parameter_code.to_ascii_lowercase(),
+                date
+            );
+            observations.push(ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse(id)?,
+                location_id.clone(),
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                parameter_code,
+                value,
+                unit_code,
+                observed_from,
+                observed_until,
+                retrieved_at,
+                None,
+                EnvironmentalObservationKind::GriddedEstimate,
+                quality,
+                "https://power.larc.nasa.gov/api/temporal/daily/point",
+            )?);
+        }
+    }
+
+    observations.sort_by(|left, right| {
+        left.parameter_code()
+            .cmp(right.parameter_code())
+            .then_with(|| left.observed_from().cmp(&right.observed_from()))
+    });
+    Ok(observations)
+}
+
+/// Converts a strict Gregorian YYYYMMDD date to midnight UTC Unix seconds.
+fn parse_nasa_power_date(value: &str) -> Option<i64> {
+    if value.len() != 8 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let year = value[0..4].parse::<i64>().ok()?;
+    let month = value[4..6].parse::<i64>().ok()?;
+    let day = value[6..8].parse::<i64>().ok()?;
+    if !(1..=12).contains(&month) {
+        return None;
+    }
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let month_days = match month {
+        2 if leap_year => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if !(1..=month_days).contains(&day) {
+        return None;
+    }
+
+    let adjusted_year = year - i64::from(month <= 2);
+    let era = adjusted_year.div_euclid(400);
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era =
+        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days_since_epoch = era * 146_097 + day_of_era - 719_468;
+    Some(days_since_epoch * 86_400)
+}
 
 #[cfg(test)]
 mod tests {
