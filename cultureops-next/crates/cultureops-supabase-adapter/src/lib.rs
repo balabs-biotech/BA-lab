@@ -41,7 +41,8 @@ pub(crate) fn is_valid_project_url(project_url: &str) -> bool {
         return false;
     }
     let Some((host, port)) = authority.split_once(':') else {
-        return scheme == "https" && valid_project_host(authority);
+        return (scheme == "https" && valid_project_host(authority))
+            || (scheme == "http" && (authority == "localhost" || authority == "127.0.0.1"));
     };
     if !valid_project_host(host) || port.is_empty() || port.parse::<u16>().is_err() {
         return false;
@@ -64,6 +65,8 @@ mod project_url_tests {
     fn accepts_https_and_explicit_local_development_hosts() {
         assert!(is_valid_project_url("https://project.supabase.co"));
         assert!(is_valid_project_url("https://project.supabase.co:8443"));
+        assert!(is_valid_project_url("http://localhost"));
+        assert!(is_valid_project_url("http://127.0.0.1"));
         assert!(is_valid_project_url("http://localhost:54321"));
         assert!(is_valid_project_url("http://127.0.0.1:54321"));
     }
