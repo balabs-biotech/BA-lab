@@ -56,9 +56,9 @@ for(const lang of languages){
  assert.equal(graphPages.length,actualIds.size,`${lang}: Notion pages must have exactly one spatial identity`);
  assert.ok(graphPages.every(node=>node.data.url===`https://app.notion.com/p/${node.data.notionId}`));
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
- assert.ok(graph.edges.filter(edge=>edge.cross).every(edge=>edge.verified&&["notion-link","page-content"].includes(edge.basis)));
+ assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
  assert.ok(graph.stats.localAnastomoses>0,"The public overview must retain the Academy engine local biological anastomoses");
- assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified).every(edge=>edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe");
+ assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe");
  assert.equal(graph.stats.nodeCount,graph.nodes.length);
  assert.equal(graph.stats.edgeCount,graph.edges.length);
  const repeat=createPublicMycologyNetwork(manifest.domains,manifest.mycology);
