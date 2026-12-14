@@ -37,6 +37,7 @@ macro_rules! cultivation_id {
 cultivation_id!(CultivationPlotId);
 cultivation_id!(CropCycleId);
 cultivation_id!(CultivationOperationId);
+cultivation_id!(AgronomicObservationId);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CultivationError {
@@ -44,12 +45,14 @@ pub enum CultivationError {
     InvalidPlotName,
     InvalidArea,
     InvalidCropCode,
+    InvalidObservationParameter,
     InvalidTimestamp,
     InvalidQuantity,
     InvalidUnit,
     DuplicatePlot,
     DuplicateCycle,
     DuplicateOperation,
+    DuplicateObservation,
     PlotNotFound,
     CycleNotFound,
     ActiveCycleAlreadyExists,
@@ -57,6 +60,7 @@ pub enum CultivationError {
     OperationBeforePlanting,
     OperationOutOfOrder,
     HarvestBeforeLastOperation,
+    ObservationOutsideCycle,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -185,6 +189,97 @@ impl CultivationOperation {
     }
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AgronomicObservationKind {
+    Growth,
+    Soil,
+    PlantHealth,
+    PestPressure,
+    DiseasePressure,
+    Phenology,
+    WeatherImpact,
+    Other,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct AgronomicObservation {
+    id: AgronomicObservationId,
+    observed_at: i64,
+    kind: AgronomicObservationKind,
+    parameter: String,
+    value: f64,
+    unit: String,
+    note: Option<String>,
+}
+
+impl AgronomicObservation {
+    pub fn new(
+        id: AgronomicObservationId,
+        observed_at: i64,
+        kind: AgronomicObservationKind,
+        parameter: impl Into<String>,
+        value: f64,
+        unit: impl Into<String>,
+        note: Option<String>,
+    ) -> Result<Self, CultivationError> {
+        let parameter = parameter.into();
+        let unit = unit.into();
+        if observed_at < 0 {
+            return Err(CultivationError::InvalidTimestamp);
+        }
+        if parameter.trim().is_empty()
+            || parameter.chars().any(char::is_control)
+            || unit.trim().is_empty()
+            || unit.chars().any(char::is_control)
+        {
+            return Err(CultivationError::InvalidObservationParameter);
+        }
+        if !value.is_finite() {
+            return Err(CultivationError::InvalidQuantity);
+        }
+        let note = note
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        Ok(Self {
+            id,
+            observed_at,
+            kind,
+            parameter: parameter.trim().to_owned(),
+            value,
+            unit: unit.trim().to_owned(),
+            note,
+        })
+    }
+
+    pub fn id(&self) -> &AgronomicObservationId {
+        &self.id
+    }
+
+    pub fn observed_at(&self) -> i64 {
+        self.observed_at
+    }
+
+    pub fn kind(&self) -> AgronomicObservationKind {
+        self.kind
+    }
+
+    pub fn parameter(&self) -> &str {
+        &self.parameter
+    }
+
+    pub fn value(&self) -> f64 {
+        self.value
+    }
+
+    pub fn unit(&self) -> &str {
+        &self.unit
+    }
+
+    pub fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CropCycle {
     id: CropCycleId,
@@ -196,6 +291,7 @@ pub struct CropCycle {
     harvested_at: Option<i64>,
     yield_kg: Option<f64>,
     operations: Vec<CultivationOperation>,
+    observations: Vec<AgronomicObservation>,
 }
 
 impl CropCycle {
@@ -223,6 +319,7 @@ impl CropCycle {
             harvested_at: None,
             yield_kg: None,
             operations: Vec::new(),
+            observations: Vec::new(),
         })
     }
 
@@ -261,6 +358,10 @@ impl CropCycle {
     pub fn operations(&self) -> &[CultivationOperation] {
         &self.operations
     }
+
+    pub fn observations(&self) -> &[AgronomicObservation] {
+        &self.observations
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -295,6 +396,37 @@ impl CultivationRegister {
             return Err(CultivationError::ActiveCycleAlreadyExists);
         }
         self.cycles.insert(cycle.id.clone(), cycle);
+        Ok(())
+    }
+
+    pub fn record_observation(
+        &mut self,
+        cycle_id: &CropCycleId,
+        observation: AgronomicObservation,
+    ) -> Result<(), CultivationError> {
+        if self.cycles.values().any(|cycle| {
+            cycle
+                .observations()
+                .iter()
+                .any(|existing| existing.id() == observation.id())
+        }) {
+            return Err(CultivationError::DuplicateObservation);
+        }
+        let cycle = self
+            .cycles
+            .get_mut(cycle_id)
+            .ok_or(CultivationError::CycleNotFound)?;
+        if observation.observed_at() < cycle.planted_at()
+            || cycle
+                .harvested_at()
+                .is_some_and(|harvested_at| observation.observed_at() > harvested_at)
+        {
+            return Err(CultivationError::ObservationOutsideCycle);
+        }
+        cycle.observations.push(observation);
+        cycle
+            .observations
+            .sort_by_key(AgronomicObservation::observed_at);
         Ok(())
     }
 
@@ -439,6 +571,69 @@ mod tests {
             None,
         )
         .unwrap()
+    }
+
+    #[test]
+    fn agronomic_observations_are_tied_to_the_crop_cycle_and_sorted() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-1")).unwrap();
+        let cycle_id = CropCycleId::parse("cycle-1").unwrap();
+
+        let later = AgronomicObservation::new(
+            AgronomicObservationId::parse("obs-later").unwrap(),
+            1_700_050_000,
+            AgronomicObservationKind::PlantHealth,
+            "leaf_condition",
+            2.0,
+            "score",
+            Some("Minor chlorosis".to_owned()),
+        ).unwrap();
+        let earlier = AgronomicObservation::new(
+            AgronomicObservationId::parse("obs-earlier").unwrap(),
+            1_700_020_000,
+            AgronomicObservationKind::Soil,
+            "soil_moisture",
+            31.5,
+            "%",
+            None,
+        ).unwrap();
+        register.record_observation(&cycle_id, later).unwrap();
+        register.record_observation(&cycle_id, earlier).unwrap();
+
+        let observations = register.cycle(&cycle_id).unwrap().observations();
+        assert_eq!(observations.len(), 2);
+        assert_eq!(observations[0].parameter(), "soil_moisture");
+        assert_eq!(observations[1].note(), Some("Minor chlorosis"));
+    }
+
+    #[test]
+    fn observation_after_harvest_is_rejected() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-1")).unwrap();
+        let cycle_id = CropCycleId::parse("cycle-1").unwrap();
+        register.complete_cycle(
+            &cycle_id,
+            CultivationOperationId::parse("harvest-1").unwrap(),
+            1_700_090_000,
+            10.0,
+        ).unwrap();
+
+        let observation = AgronomicObservation::new(
+            AgronomicObservationId::parse("obs-after-harvest").unwrap(),
+            1_700_090_001,
+            AgronomicObservationKind::Growth,
+            "height",
+            40.0,
+            "cm",
+            None,
+        ).unwrap();
+
+        assert!(matches!(
+            register.record_observation(&cycle_id, observation),
+            Err(CultivationError::ObservationOutsideCycle)
+        ));
     }
 
     #[test]
