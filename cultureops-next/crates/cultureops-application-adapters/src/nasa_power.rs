@@ -159,6 +159,67 @@ pub fn build_nasa_power_daily_query(
     ))
 }
 
+
+/// Narrow HTTP boundary used by the NASA POWER adapter.
+pub trait NasaPowerHttpTransport {
+    fn get(&self, url: &str) -> Result<String, String>;
+}
+
+/// Failure stages for one NASA POWER daily request.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NasaPowerClientError {
+    Query(NasaPowerQueryError),
+    Transport(String),
+    Decode(NasaPowerDecodeError),
+}
+
+impl From<NasaPowerQueryError> for NasaPowerClientError {
+    fn from(error: NasaPowerQueryError) -> Self {
+        Self::Query(error)
+    }
+}
+
+impl From<NasaPowerDecodeError> for NasaPowerClientError {
+    fn from(error: NasaPowerDecodeError) -> Self {
+        Self::Decode(error)
+    }
+}
+
+/// Executes a NASA POWER daily request through an injected transport.
+///
+/// The adapter owns URL construction and response decoding; platform-specific
+/// HTTP clients implement only the small transport trait.
+pub struct NasaPowerDailyClient<T> {
+    transport: T,
+}
+
+impl<T: NasaPowerHttpTransport> NasaPowerDailyClient<T> {
+    pub fn new(transport: T) -> Self {
+        Self { transport }
+    }
+
+    pub fn fetch_daily(
+        &self,
+        site: &EnvironmentalSite,
+        location_id: &EnvironmentalLocationId,
+        start_date: &str,
+        end_date: &str,
+        parameters: &[String],
+        retrieved_at: i64,
+    ) -> Result<Vec<ExternalEnvironmentalObservation>, NasaPowerClientError> {
+        let query = build_nasa_power_daily_query(site, start_date, end_date, parameters)?;
+        let url = format!(
+            "https://power.larc.nasa.gov/api/temporal/daily/point?{query}"
+        );
+        let response = self
+            .transport
+            .get(&url)
+            .map_err(NasaPowerClientError::Transport)?;
+        decode_nasa_power_daily_response(location_id, &response, retrieved_at)
+            .map_err(NasaPowerClientError::Decode)
+    }
+}
+
 /// Converts a strict Gregorian YYYYMMDD date to midnight UTC Unix seconds.
 fn parse_nasa_power_date(value: &str) -> Option<i64> {
     if value.len() != 8 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
