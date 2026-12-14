@@ -366,8 +366,7 @@ mod tests {
         };
         let post_calls = Arc::new(AtomicUsize::new(0));
         let get_calls = Arc::new(AtomicUsize::new(0));
-        let (refresher, reader, _, _) =
-            clients(Arc::clone(&post_calls), Arc::clone(&get_calls));
+        let (refresher, reader, _, _) = clients(Arc::clone(&post_calls), Arc::clone(&get_calls));
 
         let result = refresh_and_cache_nasa_power(
             &sessions,
