@@ -7,6 +7,7 @@
 mod biological_reference;
 mod composed_relationships;
 mod culture_composition;
+mod environmental_devices;
 mod environmental_ingestion;
 mod laboratory_relationships;
 mod material_catalog;
@@ -20,6 +21,9 @@ pub use composed_relationships::{
     CompositeCrossDomainReferenceResolver, ResolvedCrossDomainLinkValidator,
 };
 pub use culture_composition::{build_validated_mycology_culture_register, CultureCompositionError};
+pub use environmental_devices::{
+    upsert_environmental_device_state, EnvironmentalDeviceUpdateError,
+};
 pub use environmental_ingestion::{
     ingest_and_persist_environmental_context, ingest_and_upsert_persist_environmental_context,
     ingest_environmental_context, EnvironmentalIngestionError,
