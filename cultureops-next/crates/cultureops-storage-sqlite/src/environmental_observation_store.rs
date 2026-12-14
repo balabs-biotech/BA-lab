@@ -538,4 +538,53 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    #[test]
+    fn provider_refresh_replaces_existing_sqlite_observation_in_one_application_flow() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = scope("user-refresh", "org-refresh");
+        let sites = sites();
+        let initial =
+            EnvironmentalObservationRegister::new(vec![observation("power-revision", 20.0)], &sites)
+                .unwrap();
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.save_environmental_observations(&initial).unwrap();
+        seed.commit().unwrap();
+
+        let provider = StaticEnvironmentalProvider {
+            observations: vec![observation("power-revision", 26.0)],
+        };
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            1_699_999_999,
+            1_700_086_401,
+        )
+        .unwrap();
+
+        let refreshed = cultureops_application_adapters::ingest_and_upsert_persist_environmental_context(
+            &provider,
+            &query,
+            &initial,
+            &sites,
+            |register| {
+                let mut transaction = store.begin_local(&scope).map_err(|_| "begin failed")?;
+                transaction
+                    .upsert_environmental_observations(register)
+                    .map_err(|_| "upsert failed")?;
+                transaction.commit().map_err(|_| "commit failed")
+            },
+        )
+        .unwrap();
+
+        assert_eq!(refreshed.observations().len(), 1);
+        assert_eq!(refreshed.observations()[0].value(), 26.0);
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read.load_environmental_observations(&sites).unwrap();
+        assert_eq!(restored, refreshed);
+
+        drop(read);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
