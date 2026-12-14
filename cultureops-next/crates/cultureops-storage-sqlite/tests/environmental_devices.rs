@@ -1,3 +1,4 @@
+use cultureops_application_adapters::upsert_environmental_device_state;
 use cultureops_core::{
     ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
     UserId,
@@ -232,6 +233,97 @@ fn sensor_and_telemetry_upserts_replace_existing_revisions_by_stable_id() {
     assert_eq!(restored_sensors, revised_sensors);
     assert_eq!(restored_telemetry, revised_telemetry);
     assert_eq!(restored_telemetry.readings()[0].value(), 23.5);
+
+    drop(read);
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
+
+#[test]
+fn coordinated_device_upsert_commits_both_registers_in_one_sqlite_transaction() {
+    let path = database_path();
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let sites = sites();
+    let original_sensors = EnvironmentalSensorRegister::new(
+        vec![EnvironmentalSensor::new(
+            "sensor-atomic-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "temperature_probe",
+            vec!["air_temperature".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        &sites,
+    )
+    .unwrap();
+    let original_telemetry = EnvironmentalTelemetryRegister::new(
+        vec![EnvironmentalTelemetry::new(
+            "reading-atomic-1",
+            "sensor-atomic-1",
+            "air_temperature",
+            18.0,
+            "degC",
+            1_700_000_100,
+        )
+        .unwrap()],
+        &original_sensors,
+    )
+    .unwrap();
+
+    let mut initial_write = store.begin_local(&scope()).unwrap();
+    initial_write
+        .save_environmental_sensors(&original_sensors)
+        .unwrap();
+    initial_write
+        .save_environmental_telemetry(&original_telemetry)
+        .unwrap();
+    initial_write.commit().unwrap();
+
+    let (updated_sensors, updated_telemetry) = upsert_environmental_device_state(
+        &original_sensors,
+        &original_telemetry,
+        vec![EnvironmentalSensor::new(
+            "sensor-atomic-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "precision_temperature_probe",
+            vec!["air_temperature".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        vec![EnvironmentalTelemetry::new(
+            "reading-atomic-1",
+            "sensor-atomic-1",
+            "air_temperature",
+            21.5,
+            "degC",
+            1_700_000_200,
+        )
+        .unwrap()],
+        &sites,
+        |sensors, telemetry| {
+            let mut transaction = store.begin_local(&scope()).unwrap();
+            transaction.upsert_environmental_sensors(sensors)?;
+            transaction.upsert_environmental_telemetry(telemetry)?;
+            transaction.commit()
+        },
+    )
+    .unwrap();
+
+    assert_eq!(
+        updated_sensors.sensor("sensor-atomic-1").unwrap().sensor_type(),
+        "precision_temperature_probe"
+    );
+    assert_eq!(updated_telemetry.readings()[0].value(), 21.5);
+
+    let read = store.begin_local(&scope()).unwrap();
+    let restored_sensors = read.load_environmental_sensors(&sites).unwrap();
+    let restored_telemetry = read
+        .load_environmental_telemetry(&restored_sensors)
+        .unwrap();
+    assert_eq!(restored_sensors, updated_sensors);
+    assert_eq!(restored_telemetry, updated_telemetry);
 
     drop(read);
     drop(store);
