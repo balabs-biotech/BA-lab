@@ -391,7 +391,6 @@ mod tests {
         ));
     }
 
-
     fn site(id: &str) -> EnvironmentalSite {
         EnvironmentalSite::new(
             EnvironmentalLocationId::parse(id).unwrap(),
@@ -418,7 +417,9 @@ mod tests {
     #[test]
     fn environmental_site_register_preserves_coordinates_and_rejects_unknown_lookup() {
         let sites = EnvironmentalSiteRegister::new(vec![site("site-1")]).unwrap();
-        let found = sites.site(&EnvironmentalLocationId::parse("site-1").unwrap()).unwrap();
+        let found = sites
+            .site(&EnvironmentalLocationId::parse("site-1").unwrap())
+            .unwrap();
 
         assert_eq!(found.name(), "Site site-1");
         assert_eq!(found.latitude(), 36.75);
@@ -459,18 +460,16 @@ mod tests {
     #[test]
     fn environmental_sensor_register_requires_a_known_site_and_unique_sensor_ids() {
         let sites = EnvironmentalSiteRegister::new(vec![site("site-1")]).unwrap();
-        let valid = EnvironmentalSensorRegister::new(
-            vec![sensor("sensor-1", "site-1")],
-            &sites,
-        )
-        .unwrap();
+        let valid =
+            EnvironmentalSensorRegister::new(vec![sensor("sensor-1", "site-1")], &sites).unwrap();
         assert_eq!(valid.sensors().len(), 1);
-        assert_eq!(valid.sensor("sensor-1").unwrap().site_id().as_str(), "site-1");
-
-        let unknown_site = EnvironmentalSensorRegister::new(
-            vec![sensor("sensor-2", "site-missing")],
-            &sites,
+        assert_eq!(
+            valid.sensor("sensor-1").unwrap().site_id().as_str(),
+            "site-1"
         );
+
+        let unknown_site =
+            EnvironmentalSensorRegister::new(vec![sensor("sensor-2", "site-missing")], &sites);
         assert!(matches!(
             unknown_site,
             Err(EnvironmentalContextError::SiteNotFound)
