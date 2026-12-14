@@ -4,8 +4,8 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    CropCycle, CropCycleId, CultivationError, CultivationOperation, CultivationPlot,
-    CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
+    CropCycle, CropCycleId, CropCycleProgress, CultivationError, CultivationOperation,
+    CultivationPlot, CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
     EnvironmentalContextSummary, EnvironmentalObservationRegister, EnvironmentalQueryError,
     EnvironmentalSiteRegister,
 };
@@ -81,6 +81,24 @@ where
         })
     })?;
     Ok(register)
+}
+
+/// Reads deterministic crop-cycle indicators from the authenticated local register.
+/// The explicit `as_of` timestamp keeps the query testable and usable offline.
+pub fn get_cultivation_cycle_progress<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    cycle_id: &CropCycleId,
+    as_of: i64,
+) -> Result<CropCycleProgress, CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let register = load_cultivation_register(sessions, credential, store)?;
+    register
+        .cycle_progress(cycle_id, as_of)
+        .map_err(CultivationRuntimeError::Domain)
 }
 
 /// Saves the full cultivation register atomically in the authenticated user's
