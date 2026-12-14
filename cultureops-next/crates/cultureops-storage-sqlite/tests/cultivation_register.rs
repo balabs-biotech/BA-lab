@@ -33,9 +33,7 @@ fn sample_register() -> CultivationRegister {
     let plot_active = CultivationPlotId::parse("plot-active").unwrap();
     let plot_done = CultivationPlotId::parse("plot-done").unwrap();
     register
-        .register_plot(
-            CultivationPlot::new(plot_active.clone(), "Greenhouse A", 120.0).unwrap(),
-        )
+        .register_plot(CultivationPlot::new(plot_active.clone(), "Greenhouse A", 120.0).unwrap())
         .unwrap();
     register
         .register_plot(CultivationPlot::new(plot_done.clone(), "Field B", 240.0).unwrap())
@@ -157,29 +155,53 @@ fn cultivation_register_round_trips_and_remains_isolated_by_user_and_organizatio
     let completed_plot = CultivationPlotId::parse("plot-done").unwrap();
     assert_eq!(restored.plot(&active_plot).unwrap().name(), "Greenhouse A");
     assert_eq!(
-        restored.cycle(&CropCycleId::parse("cycle-active").unwrap()).unwrap().operations().len(),
+        restored
+            .cycle(&CropCycleId::parse("cycle-active").unwrap())
+            .unwrap()
+            .operations()
+            .len(),
         1
     );
     assert_eq!(
-        restored.cycle(&CropCycleId::parse("cycle-active").unwrap()).unwrap().observations().len(),
+        restored
+            .cycle(&CropCycleId::parse("cycle-active").unwrap())
+            .unwrap()
+            .observations()
+            .len(),
         1
     );
     assert_eq!(
-        restored.cycle(&CropCycleId::parse("cycle-completed").unwrap()).unwrap().yield_kg(),
+        restored
+            .cycle(&CropCycleId::parse("cycle-completed").unwrap())
+            .unwrap()
+            .yield_kg(),
         Some(42.0)
     );
     assert_eq!(
-        restored.production_summary_for_plot(&completed_plot).unwrap().total_harvest_kg(),
+        restored
+            .production_summary_for_plot(&completed_plot)
+            .unwrap()
+            .total_harvest_kg(),
         42.0
     );
     assert_eq!(
-        restored.production_summary_for_plot(&active_plot).unwrap().active_cycles(),
+        restored
+            .production_summary_for_plot(&active_plot)
+            .unwrap()
+            .active_cycles(),
         1
     );
 
     let other_scope = scope("other-user", "cultivation-org");
     let other_read = store.begin_local(&other_scope).unwrap();
-    assert_eq!(other_read.load_cultivation_register().unwrap().plots().count(), 0);
+    assert_eq!(
+        other_read
+            .load_cultivation_register()
+            .unwrap()
+            .plots()
+            .count(),
+        0
+    );
     other_read.commit().unwrap();
 
     drop(store);
