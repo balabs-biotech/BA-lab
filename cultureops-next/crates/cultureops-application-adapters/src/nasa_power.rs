@@ -198,7 +198,7 @@ mod tests {
         EnvironmentalQuality,
     };
 
-    use crate::decode_nasa_power_daily_response;
+    use crate::{build_nasa_power_daily_query, decode_nasa_power_daily_response};
 
     const RESPONSE: &str = r#"{
         "properties": {
