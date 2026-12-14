@@ -3,6 +3,38 @@
   "source": "BA Labs public Notion universe portals",
   "language": "ar",
   "universeModel": "eight-scientific-domains",
+  "mycology": {
+    "id": "mycology-center",
+    "title": "🍄 علم الفطريات",
+    "notionId": "40173152f171813ba690d5064844f54a",
+    "url": "https://app.notion.com/p/40173152f171813ba690d5064844f54a",
+    "children": [
+      {
+        "id": "myco-resources",
+        "title": "الموارد الفطرية",
+        "notionId": "40173152f171814b88a0dbb38a75acdd",
+        "url": "https://app.notion.com/p/40173152f171814b88a0dbb38a75acdd",
+        "parentNotionId": "40173152f171813ba690d5064844f54a",
+        "children": []
+      },
+      {
+        "id": "myco-culture",
+        "title": "الزراعة والإكثار",
+        "notionId": "40173152f1718101afcbdb364eb5d44a",
+        "url": "https://app.notion.com/p/40173152f1718101afcbdb364eb5d44a",
+        "parentNotionId": "40173152f171813ba690d5064844f54a",
+        "children": []
+      },
+      {
+        "id": "myco-applications",
+        "title": "التطبيقات الفطرية",
+        "notionId": "40173152f17181afb288feda1d2c3e5c",
+        "url": "https://app.notion.com/p/40173152f17181afb288feda1d2c3e5c",
+        "parentNotionId": "40173152f171813ba690d5064844f54a",
+        "children": []
+      }
+    ]
+  },
   "domains": [
     {
       "id": "microbiology",
