@@ -332,3 +332,95 @@ fn coordinated_device_upsert_commits_both_registers_in_one_sqlite_transaction() 
     drop(store);
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_fails() {
+    let path = database_path();
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let sites = sites();
+    let original_sensors = EnvironmentalSensorRegister::new(
+        vec![EnvironmentalSensor::new(
+            "sensor-rollback-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "temperature_probe",
+            vec!["air_temperature".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        &sites,
+    )
+    .unwrap();
+    let original_telemetry = EnvironmentalTelemetryRegister::new(
+        vec![EnvironmentalTelemetry::new(
+            "reading-rollback-1",
+            "sensor-rollback-1",
+            "air_temperature",
+            18.0,
+            "degC",
+            1_700_000_100,
+        )
+        .unwrap()],
+        &original_sensors,
+    )
+    .unwrap();
+
+    let mut initial_write = store.begin_local(&scope()).unwrap();
+    initial_write
+        .save_environmental_sensors(&original_sensors)
+        .unwrap();
+    initial_write
+        .save_environmental_telemetry(&original_telemetry)
+        .unwrap();
+    initial_write.commit().unwrap();
+
+    let result = upsert_environmental_device_state(
+        &original_sensors,
+        &original_telemetry,
+        vec![EnvironmentalSensor::new(
+            "sensor-rollback-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "precision_temperature_probe",
+            vec!["air_temperature".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        vec![EnvironmentalTelemetry::new(
+            "reading-rollback-1",
+            "sensor-rollback-1",
+            "air_temperature",
+            21.5,
+            "degC",
+            1_700_000_200,
+        )
+        .unwrap()],
+        &sites,
+        |sensors, _| {
+            let mut transaction = store.begin_local(&scope()).unwrap();
+            transaction
+                .upsert_environmental_sensors(sensors)
+                .map_err(|_| "sensor persistence failed")?;
+            Err("telemetry persistence failed")
+        },
+    );
+
+    assert!(matches!(
+        result,
+        Err(cultureops_application_adapters::EnvironmentalDeviceUpdateError::Persistence(
+            "telemetry persistence failed"
+        ))
+    ));
+
+    let read = store.begin_local(&scope()).unwrap();
+    let restored_sensors = read.load_environmental_sensors(&sites).unwrap();
+    let restored_telemetry = read
+        .load_environmental_telemetry(&restored_sensors)
+        .unwrap();
+    assert_eq!(restored_sensors, original_sensors);
+    assert_eq!(restored_telemetry, original_telemetry);
+
+    drop(read);
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
