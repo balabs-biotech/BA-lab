@@ -208,7 +208,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **51,52 %** |
+| **Global pondéré** | **100** | — | — | **52,81 %** |
 
 Le global affiché est donc **52,8 %** au dernier recalcul. Green Tech passe de 2/7 à 3/7, soit +1,29 point global ; Laboratory reste à 9/10. Les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
