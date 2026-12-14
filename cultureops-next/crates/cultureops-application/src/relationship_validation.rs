@@ -1133,6 +1133,39 @@ mod tests {
         );
     }
     #[test]
+    fn culture_material_lot_rejects_the_same_material_id_with_a_different_contract_version() {
+        let culture = reference(ApplicationReferenceKind::MycologyCulture, "culture-1");
+        let lot = reference(ApplicationReferenceKind::LaboratoryMaterialLot, "lot-1");
+        let link = CrossDomainLink::new(
+            CrossDomainRelation::CultureMaterialLot,
+            culture.clone(),
+            lot.clone(),
+            None,
+        )
+        .unwrap();
+        let resolver = resolver(vec![
+            (
+                culture,
+                ResolvedApplicationReference::BiologicalCultureWithMaterial {
+                    reference: versioned("culture-1"),
+                    material: VersionedReference::from_versioned("material-agar", 2).unwrap(),
+                },
+            ),
+            (
+                lot,
+                ResolvedApplicationReference::LaboratoryMaterialLot {
+                    material: VersionedReference::from_versioned("material-agar", 3).unwrap(),
+                },
+            ),
+        ]);
+
+        assert_eq!(
+            validate_cross_domain_link_relationship(&resolver, &link),
+            Err(CrossDomainLinkValidationError::RelationshipMismatch)
+        );
+    }
+
+    #[test]
     fn culture_material_lot_requires_the_lot_material_to_match_the_culture_reference() {
         let culture = reference(ApplicationReferenceKind::MycologyCulture, "culture-1");
         let lot = reference(ApplicationReferenceKind::LaboratoryMaterialLot, "lot-1");
