@@ -205,29 +205,23 @@ pub fn apply_cultivation_command<S>(
 where
     S: SessionAuthenticationPort,
 {
-    update_cultivation_register(sessions, credential, store, move |register| {
-        match command {
-            CultivationCommand::RegisterPlot(plot) => register.register_plot(plot),
-            CultivationCommand::StartCycle(cycle) => register.start_cycle(cycle),
-            CultivationCommand::RecordOperation { cycle_id, operation } => {
-                register.record_operation(&cycle_id, operation)
-            }
-            CultivationCommand::RecordObservation {
-                cycle_id,
-                observation,
-            } => register.record_observation(&cycle_id, observation),
-            CultivationCommand::CompleteCycle {
-                cycle_id,
-                harvest_operation_id,
-                harvested_at,
-                yield_kg,
-            } => register.complete_cycle(
-                &cycle_id,
-                harvest_operation_id,
-                harvested_at,
-                yield_kg,
-            ),
-        }
+    update_cultivation_register(sessions, credential, store, move |register| match command {
+        CultivationCommand::RegisterPlot(plot) => register.register_plot(plot),
+        CultivationCommand::StartCycle(cycle) => register.start_cycle(cycle),
+        CultivationCommand::RecordOperation {
+            cycle_id,
+            operation,
+        } => register.record_operation(&cycle_id, operation),
+        CultivationCommand::RecordObservation {
+            cycle_id,
+            observation,
+        } => register.record_observation(&cycle_id, observation),
+        CultivationCommand::CompleteCycle {
+            cycle_id,
+            harvest_operation_id,
+            harvested_at,
+            yield_kg,
+        } => register.complete_cycle(&cycle_id, harvest_operation_id, harvested_at, yield_kg),
     })
 }
 
@@ -691,14 +685,7 @@ mod tests {
             &credential,
             &store,
             CultivationCommand::StartCycle(
-                CropCycle::new(
-                    cycle_id.clone(),
-                    plot_id,
-                    "pepper",
-                    1_700_000_000,
-                    None,
-                )
-                .unwrap(),
+                CropCycle::new(cycle_id.clone(), plot_id, "pepper", 1_700_000_000, None).unwrap(),
             ),
         )
         .unwrap();
