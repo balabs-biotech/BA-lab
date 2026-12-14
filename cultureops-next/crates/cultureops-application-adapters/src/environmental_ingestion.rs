@@ -95,7 +95,10 @@ mod tests {
         assert_eq!(stored.value(), 21.5);
         assert_eq!(stored.unit_code(), "C");
         assert_eq!(stored.quality(), EnvironmentalQuality::NoData);
-        assert_eq!(stored.source_url(), "https://power.larc.nasa.gov/api/temporal/daily");
+        assert_eq!(
+            stored.source_url(),
+            "https://power.larc.nasa.gov/api/temporal/daily"
+        );
         assert_eq!(current.observations().len(), 0);
     }
 
@@ -136,7 +139,9 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(EnvironmentalIngestionError::Provider("NASA POWER unavailable"))
+            Err(EnvironmentalIngestionError::Provider(
+                "NASA POWER unavailable"
+            ))
         ));
         assert!(current.observations().is_empty());
     }
