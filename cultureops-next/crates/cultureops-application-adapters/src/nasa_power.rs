@@ -405,9 +405,9 @@ mod tests {
     #[test]
     fn converts_unix_days_to_gregorian_dates_across_leap_and_year_boundaries() {
         assert_eq!(nasa_power_date_from_days(0), "19700101");
-        assert_eq!(nasa_power_date_from_days(18_261), "20200101");
-        assert_eq!(nasa_power_date_from_days(18_320), "20200229");
-        assert_eq!(nasa_power_date_from_days(18_627), "20210101");
+        assert_eq!(nasa_power_date_from_days(18_262), "20200101");
+        assert_eq!(nasa_power_date_from_days(18_321), "20200229");
+        assert_eq!(nasa_power_date_from_days(18_628), "20210101");
     }
 
     #[test]
