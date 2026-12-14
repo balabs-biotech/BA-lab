@@ -254,6 +254,7 @@ fn parse_nasa_power_date(value: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+    use super::{NasaPowerDailyClient, NasaPowerHttpTransport};
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
         EnvironmentalQuality,
@@ -439,5 +440,8 @@ mod tests {
             .as_ref()
             .unwrap()
             .starts_with("https://power.larc.nasa.gov/api/temporal/daily/point?"));
+        let requested_url = transport.requested_url.lock().unwrap().clone().unwrap();
+        assert!(requested_url.contains("longitude=3.050000&latitude=36.750000"));
+        assert!(requested_url.contains("parameters=RH2M%2CT2M"));
     }
 }
