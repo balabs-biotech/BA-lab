@@ -434,4 +434,38 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
+    #[test]
+    fn environmental_source_metadata_survives_sqlite_reopen() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = scope("user-metadata", "org-metadata");
+        let enriched = observation("power-metadata", 18.5)
+            .with_source_metadata_json(
+                r#"{"source_parameter":"T2M","source_time_standard":"NASA POWER daily local solar time"}"#,
+            )
+            .unwrap();
+        let register =
+            EnvironmentalObservationRegister::new(vec![enriched], &sites()).unwrap();
+
+        let mut write = store.begin_local(&scope).unwrap();
+        write.save_environmental_observations(&register).unwrap();
+        write.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let read = reopened.begin_local(&scope).unwrap();
+        let restored = read.load_environmental_observations(&sites()).unwrap();
+        assert_eq!(
+            restored.observations()[0].source_metadata_json(),
+            Some(
+                r#"{"source_parameter":"T2M","source_time_standard":"NASA POWER daily local solar time"}"#
+            )
+        );
+
+        drop(read);
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
