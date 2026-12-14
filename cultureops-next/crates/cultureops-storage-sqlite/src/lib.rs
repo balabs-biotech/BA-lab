@@ -2844,8 +2844,10 @@ fn decode_laboratory_measurement_operation(
         .payload_metadata()
         .cloned()
         .ok_or(SqliteStorageError::InvalidStoredSyncOperation)?;
-    let measurement =
-        LaboratoryMeasurementRecord::decode_from_storage(operation.payload(), Some(metadata.clone()))?;
+    let measurement = LaboratoryMeasurementRecord::decode_from_storage(
+        operation.payload(),
+        Some(metadata.clone()),
+    )?;
     Ok(SyncOperation::new_versioned(
         operation.id().clone(),
         operation.scope().clone(),
@@ -3104,7 +3106,9 @@ impl<'a> SqliteLaboratoryMeasurementSyncQueue<'a> {
     }
 }
 
-impl OfflineSyncQueuePort<SqliteTransaction, LaboratoryMeasurementRecord> for SqliteLaboratoryMeasurementSyncQueue<'_> {
+impl OfflineSyncQueuePort<SqliteTransaction, LaboratoryMeasurementRecord>
+    for SqliteLaboratoryMeasurementSyncQueue<'_>
+{
     type Error = SqliteStorageError;
 
     fn enqueue(
