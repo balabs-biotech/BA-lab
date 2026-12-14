@@ -130,23 +130,23 @@ mod tests {
 
         let result: Result<_, EnvironmentalDeviceUpdateError<&'static str>> =
             upsert_environmental_device_state(
-            &current_sensors,
-            &current_telemetry,
-            vec![sensor("temperature_probe")],
-            vec![EnvironmentalTelemetry::new(
-                "invalid-reading",
-                "missing-sensor",
-                "air_temperature",
-                20.0,
-                "degC",
-                1_500,
-            )
-            .unwrap()],
-            &sites,
-            |_, _| {
-                panic!("persistence must not run for invalid telemetry");
-            },
-        );
+                &current_sensors,
+                &current_telemetry,
+                vec![sensor("temperature_probe")],
+                vec![EnvironmentalTelemetry::new(
+                    "invalid-reading",
+                    "missing-sensor",
+                    "air_temperature",
+                    20.0,
+                    "degC",
+                    1_500,
+                )
+                .unwrap()],
+                &sites,
+                |_, _| {
+                    panic!("persistence must not run for invalid telemetry");
+                },
+            );
 
         assert!(matches!(
             result,
