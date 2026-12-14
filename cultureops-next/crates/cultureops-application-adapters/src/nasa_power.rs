@@ -247,9 +247,7 @@ impl NasaPowerHttpTransport for UreqNasaPowerHttpTransport {
             .get(url)
             .call()
             .map_err(|error| error.to_string())?;
-        response
-            .into_string()
-            .map_err(|error| error.to_string())
+        response.into_string().map_err(|error| error.to_string())
     }
 }
 
@@ -422,12 +420,12 @@ fn parse_nasa_power_date(value: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(target_arch = "wasm32"))]
+    use super::UreqNasaPowerHttpTransport;
     use super::{
         nasa_power_date_from_days, NasaPowerClock, NasaPowerDailyClient,
         NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport, NasaPowerSiteResolver,
     };
-    #[cfg(not(target_arch = "wasm32"))]
-    use super::UreqNasaPowerHttpTransport;
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
         EnvironmentalQuality,
