@@ -57,9 +57,13 @@ where
         &self,
         query: &EnvironmentalContextQuery,
     ) -> Result<Vec<ExternalEnvironmentalObservation>, SupabaseNasaPowerGatewayError> {
-        self.refresher
+        let receipt = self
+            .refresher
             .refresh(query, &self.access_token, self.force_refresh)
             .map_err(SupabaseNasaPowerGatewayError::Refresh)?;
+        if receipt.is_none() {
+            return Ok(Vec::new());
+        }
         self.reader
             .read(query, &self.access_token)
             .map_err(SupabaseNasaPowerGatewayError::Read)?
