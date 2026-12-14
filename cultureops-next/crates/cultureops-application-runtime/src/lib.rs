@@ -1369,4 +1369,91 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
+
+    #[test]
+    fn authenticated_laboratory_measurement_query_restores_scoped_history_offline() {
+        use cultureops_core::{
+            CultureId, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
+            ObservationTarget,
+        };
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let target = ObservationTarget::Culture(CultureId::parse("lab-culture-1").unwrap());
+        let measurement = MeasurementRecord::new(
+            MeasurementId::parse("lab-measurement-1").unwrap(),
+            target.clone(),
+            "temperature",
+            23.5,
+            "Cel",
+            1_704_067_200,
+            Some("probe-method".to_owned()),
+            Some("thermometer-01".to_owned()),
+        )
+        .unwrap();
+
+        let scope = LocalStorageScope::from_context(&context());
+        let mut write = store.begin_local(&scope).unwrap();
+        assert_eq!(
+            MeasurementHistoryPort::append(&store, &mut write, &context(), measurement, 0)
+                .unwrap(),
+            1
+        );
+        write.commit().unwrap();
+
+        let restored = get_laboratory_measurements_for_target(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &store,
+            &target,
+        )
+        .unwrap();
+
+        assert_eq!(restored.measurements().len(), 1);
+        let record = &restored.measurements()[0];
+        assert_eq!(record.id(), "lab-measurement-1");
+        assert_eq!(record.variable_code(), "temperature");
+        assert_eq!(record.value(), 23.5);
+        assert_eq!(record.unit_code(), "Cel");
+        assert_eq!(record.measured_at(), 1_704_067_200);
+        assert_eq!(record.method_code(), Some("probe-method"));
+        assert_eq!(record.instrument_id(), Some("thermometer-01"));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn laboratory_measurement_query_rejects_an_unauthenticated_session() {
+        use cultureops_core::{CultureId, ObservationTarget};
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: true,
+        };
+        let target = ObservationTarget::Culture(CultureId::parse("lab-culture-auth").unwrap());
+
+        assert!(matches!(
+            get_laboratory_measurements_for_target(
+                &sessions,
+                &SessionCredential::new("invalid-token"),
+                &store,
+                &target,
+            ),
+            Err(LaboratoryMeasurementRuntimeError::Authentication(
+                "invalid or expired session"
+            ))
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
