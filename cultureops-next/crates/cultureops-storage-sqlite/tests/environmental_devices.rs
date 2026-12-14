@@ -53,9 +53,9 @@ fn sensor_inventory_and_telemetry_round_trip_through_scoped_sqlite_records() {
             vec!["air_temperature".to_owned()],
             1_700_000_000,
             None,
-        )
-        .unwrap()],
-        &sites,
+            )
+            .unwrap()],
+            &sites,
     )
     .unwrap();
     let telemetry = EnvironmentalTelemetryRegister::new(
@@ -282,17 +282,17 @@ fn coordinated_device_upsert_commits_both_registers_in_one_sqlite_transaction() 
 
     let (updated_sensors, updated_telemetry) = upsert_environmental_device_state(
         &original_sensors,
-        &original_telemetry,
-        vec![EnvironmentalSensor::new(
+            &original_telemetry,
+            vec![EnvironmentalSensor::new(
             "sensor-atomic-1",
             EnvironmentalLocationId::parse("field-device").unwrap(),
             "precision_temperature_probe",
             vec!["air_temperature".to_owned()],
             1_700_000_000,
             None,
-        )
-        .unwrap()],
-        vec![EnvironmentalTelemetry::new(
+            )
+            .unwrap()],
+            vec![EnvironmentalTelemetry::new(
             "reading-atomic-1",
             "sensor-atomic-1",
             "air_temperature",
@@ -375,8 +375,7 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
     initial_write.commit().unwrap();
 
     let result: Result<_, cultureops_application_adapters::EnvironmentalDeviceUpdateError<()>> =
-        upsert_environmental_device_state(
-        &original_sensors,
+            &original_sensors,
         &original_telemetry,
         vec![EnvironmentalSensor::new(
             "sensor-rollback-1",
@@ -397,13 +396,13 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
         )
         .unwrap()],
         &sites,
-        |sensors, _| {
-            let mut transaction = store.begin_local(&scope()).unwrap();
-            transaction
-                .upsert_environmental_sensors(sensors)
-                .map_err(|_| "sensor persistence failed")?;
-            Err("telemetry persistence failed")
-        },
+            |sensors, _| {
+                let mut transaction = store.begin_local(&scope()).unwrap();
+                transaction
+                    .upsert_environmental_sensors(sensors)
+                    .map_err(|_| "sensor persistence failed")?;
+                Err("telemetry persistence failed")
+            },
     );
 
     assert!(matches!(
