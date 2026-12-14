@@ -33,7 +33,11 @@ pub(crate) fn is_valid_project_url(project_url: &str) -> bool {
         return false;
     };
     let authority = remainder.split('/').next().unwrap_or_default();
-    if authority.is_empty() || authority.contains('@') || authority.contains('?') || authority.contains('#') {
+    if authority.is_empty()
+        || authority.contains('@')
+        || authority.contains('?')
+        || authority.contains('#')
+    {
         return false;
     }
     let Some((host, port)) = authority.split_once(':') else {
