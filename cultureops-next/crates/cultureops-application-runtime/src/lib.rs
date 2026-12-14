@@ -704,7 +704,14 @@ mod tests {
             &credential,
             &store,
             CultivationCommand::StartCycle(
-                CropCycle::new(cycle_id.clone(), plot_id.clone(), "pepper", 1_700_000_000, None).unwrap(),
+                CropCycle::new(
+                    cycle_id.clone(),
+                    plot_id.clone(),
+                    "pepper",
+                    1_700_000_000,
+                    None,
+                )
+                .unwrap(),
             ),
         )
         .unwrap();
