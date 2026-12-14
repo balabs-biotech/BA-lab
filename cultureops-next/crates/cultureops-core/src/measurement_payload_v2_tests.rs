@@ -1,6 +1,11 @@
 #[cfg(test)]
 mod tests {
     use crate::laboratory::{MeasurementRecord, MeasurementSubject, MeasurementSubjectKind};
+    use crate::{
+        ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncOperationId,
+        SyncPayloadDigest, UserId, MEASUREMENT_CANONICALIZATION_V2,
+        MEASUREMENT_PAYLOAD_KIND_V1, MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2,
+    };
 
     fn record(contract_version: u16) -> MeasurementRecord {
         let subject = MeasurementSubject::from_versioned(
@@ -180,3 +185,37 @@ mod tests {
         );
     }
 }
+
+
+    #[test]
+    fn measurement_sync_operation_v2_pins_versioned_payload_metadata_and_scope() {
+        let measurement = record(2);
+        let canonical_bytes = crate::canonical_measurement_v2(&measurement).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("user-v2").unwrap(),
+            OrganizationId::parse("org-v2").unwrap(),
+            RequestId::parse("request-v2").unwrap(),
+        );
+        let scope = LocalStorageScope::from_context(&context);
+        let operation_id = SyncOperationId::parse("operation-v2").unwrap();
+
+        let operation = crate::measurement_sync_operation_v2(
+            operation_id.clone(),
+            scope.clone(),
+            measurement.clone(),
+        )
+        .unwrap();
+
+        assert_eq!(operation.id(), &operation_id);
+        assert_eq!(operation.scope(), &scope);
+        assert_eq!(operation.payload(), &measurement);
+
+        let metadata = operation.payload_metadata().unwrap();
+        assert_eq!(metadata.payload_kind(), MEASUREMENT_PAYLOAD_KIND_V1);
+        assert_eq!(metadata.schema_version(), MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2 as u16);
+        assert_eq!(metadata.digest_algorithm(), "sha256");
+        assert_eq!(metadata.canonicalization(), MEASUREMENT_CANONICALIZATION_V2);
+        assert!(metadata.canonical_bytes_verified());
+        assert_eq!(metadata.canonical_payload_bytes(), Some(canonical_bytes.as_slice()));
+        assert_eq!(metadata.digest(), &SyncPayloadDigest::sha256(&canonical_bytes));
+    }
