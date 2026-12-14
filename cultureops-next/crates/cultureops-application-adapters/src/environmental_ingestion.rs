@@ -43,7 +43,9 @@ mod tests {
         EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite, EnvironmentalSiteRegister,
         ExternalEnvironmentalObservation,
     };
-    use super::{NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport};
+    use crate::{
+        NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider,
+        NasaPowerHttpTransport,
     };
 
     struct FakeProvider {
