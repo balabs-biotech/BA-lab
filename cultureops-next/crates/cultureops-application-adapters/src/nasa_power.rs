@@ -215,6 +215,51 @@ mod tests {
     }
 
     #[test]
+    fn builds_a_stable_daily_point_query_from_a_site_and_validated_window() {
+        use cultureops_green_tech::EnvironmentalSite;
+
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            "Field North",
+            36.75,
+            3.05,
+            Some(120.0),
+        )
+        .unwrap();
+
+        let query = build_nasa_power_daily_query(
+            &site,
+            "20200101",
+            "20200103",
+            &["T2M".to_owned(), "RH2M".to_owned()],
+        )
+        .unwrap();
+
+        assert_eq!(
+            query,
+            "community=AG&longitude=3.050000&latitude=36.750000&start=20200101&end=20200103&parameters=RH2M%2CT2M&format=JSON"
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_dates_and_empty_parameter_lists_when_building_a_query() {
+        use cultureops_green_tech::EnvironmentalSite;
+
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            "Field North",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap();
+
+        assert!(build_nasa_power_daily_query(&site, "20200230", "20200301", &["T2M".into()]).is_err());
+        assert!(build_nasa_power_daily_query(&site, "20200302", "20200301", &["T2M".into()]).is_err());
+        assert!(build_nasa_power_daily_query(&site, "20200301", "20200302", &[]).is_err());
+    }
+
+    #[test]
     fn rejects_invalid_daily_values_instead_of_silently_coercing_them() {
         let location = EnvironmentalLocationId::parse("field-north").unwrap();
         let result = decode_nasa_power_daily_response(
