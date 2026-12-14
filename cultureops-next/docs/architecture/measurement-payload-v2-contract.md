@@ -117,3 +117,27 @@ Si le stockage générique ne peut pas préserver ces garanties avec le schéma 
 Le codec, le décodeur et le constructeur de `SyncOperation` v2 sont implémentés et validés. Cela ne prouve pas encore qu'un consommateur SQLite, Android, Web ou serveur sait persister, recharger et router un `LaboratoryMeasurementRecord` v2.
 
 Restent hors périmètre sans autorisation explicite : changement de schéma SQLite, migration de lignes/outbox, DTO HTTP, transport serveur, Supabase, authentification, RLS et suppression de la façade Core historique. Aucun changement de ces éléments n'est inclus dans le codec v2.
+
+## SQLite outbox — preuve de compatibilité du stockage générique (14 décembre 2026)
+
+L'inspection du code SQLite confirme que la persistance des métadonnées versionnées est déjà générique :
+
+- La migration 6 ajoute `payload_kind`, `payload_schema_version`, `digest_algorithm`, `canonicalization` et `payload_digest` à `sync_outbox`.
+- La migration 7 ajoute `canonical_payload BLOB`.
+- Le schéma courant est version 12 ; aucune colonne supplémentaire n'est nécessaire pour représenter les métadonnées BALM v2.
+- `decode_payload_metadata` reconstruit `SyncPayloadMetadata` depuis ces colonnes et vérifie à nouveau le digest SHA-256 lorsque les octets canoniques sont présents.
+- Le port générique `OfflineSyncQueuePort<SqliteTransaction, String>` persiste et relit ces champs sans imposer une version métier.
+
+La restriction se situe dans le type d'adaptateur : `SqliteMeasurementSyncQueue` est aujourd'hui défini pour le `MeasurementRecord` historique du Core. Son `SqliteSyncPayload` n'accepte que le schéma v1 et appelle exclusivement `canonical_measurement_v1` / `decode_measurement_v1`.
+
+### Tranche additive proposée — non implémentée
+
+Créer un adaptateur typé distinct pour `cultureops_laboratory::MeasurementRecord`, sans modifier l'adaptateur historique :
+
+1. Encoder le modèle Laboratory avec `canonical_measurement_v2` et exiger les métadonnées `measurement`, schéma 2, canonicalisation `bal-measurement-bin-v2`, octets canoniques vérifiés.
+2. Stocker une clé de payload stable (l'identifiant de mesure) dans la colonne `payload`, comme l'adaptateur v1, et conserver les octets BALM v2 dans `canonical_payload`.
+3. Au rechargement, exiger exactement le contrat v2, décoder avec `decode_measurement_v2`, puis vérifier que l'identifiant décodé correspond à la clé stockée.
+4. Réutiliser les opérations génériques d'outbox pour pending, claims, tentatives, ack, conflits et rejets ; ne pas dupliquer la logique SQL.
+5. Ajouter des tests d'intégration sur une vraie base temporaire : enqueue + commit + fermeture/réouverture + pending ; préservation du sujet versionné, du digest et des octets canoniques ; refus croisé v1/v2 ; idempotence et détection d'un operation ID réutilisé avec un payload différent.
+
+Aucun changement de schéma, migration, transport réseau ou contrat Supabase n'est requis par cette approche. Le code n'est pas encore modifié : les tests RED doivent précéder toute implémentation de l'adaptateur.
