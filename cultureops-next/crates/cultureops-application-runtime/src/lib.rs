@@ -179,6 +179,10 @@ pub enum CultivationCommand {
     RegisterPlot(CultivationPlot),
     UpdatePlot(CultivationPlot),
     StartCycle(CropCycle),
+    RescheduleCycle {
+        cycle_id: CropCycleId,
+        expected_harvest_at: Option<i64>,
+    },
     RecordOperation {
         cycle_id: CropCycleId,
         operation: CultivationOperation,
@@ -210,6 +214,10 @@ where
         CultivationCommand::RegisterPlot(plot) => register.register_plot(plot),
         CultivationCommand::UpdatePlot(plot) => register.update_plot(plot),
         CultivationCommand::StartCycle(cycle) => register.start_cycle(cycle),
+        CultivationCommand::RescheduleCycle {
+            cycle_id,
+            expected_harvest_at,
+        } => register.reschedule_cycle(&cycle_id, expected_harvest_at),
         CultivationCommand::RecordOperation {
             cycle_id,
             operation,
