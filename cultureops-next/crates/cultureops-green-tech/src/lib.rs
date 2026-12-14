@@ -960,4 +960,51 @@ mod tests {
             Err(EnvironmentalContextError::InvalidTelemetryTime)
         ));
     }
+
+    #[test]
+    fn environmental_observation_register_preserves_provider_evidence_and_rejects_unknown_sites() {
+        let sites = EnvironmentalSiteRegister::new(vec![site("location-field-1")]).unwrap();
+        let evidence = observation();
+
+        let register = EnvironmentalObservationRegister::new(vec![evidence.clone()], &sites).unwrap();
+
+        assert_eq!(register.observations().len(), 1);
+        let stored = &register.observations()[0];
+        assert_eq!(stored.id(), evidence.id());
+        assert_eq!(stored.provider(), EnvironmentalProvider::NasaPower);
+        assert_eq!(stored.dataset(), "POWER");
+        assert_eq!(stored.parameter_code(), "relative_humidity");
+        assert_eq!(stored.value(), 62.5);
+        assert_eq!(stored.unit_code(), "%");
+        assert_eq!(stored.observed_from(), 1_800_000_000);
+        assert_eq!(stored.observed_until(), 1_800_086_400);
+        assert_eq!(stored.retrieved_at(), 1_800_100_000);
+        assert_eq!(stored.spatial_resolution_m(), Some(55_000.0));
+        assert_eq!(stored.quality(), EnvironmentalQuality::Accepted);
+        assert_eq!(stored.source_url(), evidence.source_url());
+
+        let missing_site = EnvironmentalSiteRegister::default();
+        assert!(matches!(
+            EnvironmentalObservationRegister::new(vec![evidence], &missing_site),
+            Err(EnvironmentalContextError::SiteNotFound)
+        ));
+    }
+
+    #[test]
+    fn environmental_observation_register_rejects_duplicate_ids_and_batch_append_is_atomic() {
+        let sites = EnvironmentalSiteRegister::new(vec![site("location-field-1")]).unwrap();
+        let first = observation();
+        let register = EnvironmentalObservationRegister::new(vec![first.clone()], &sites).unwrap();
+
+        assert!(matches!(
+            EnvironmentalObservationRegister::new(vec![first.clone(), first.clone()], &sites),
+            Err(EnvironmentalContextError::DuplicateObservation)
+        ));
+        assert!(matches!(
+            register.append_batch(vec![first], &sites),
+            Err(EnvironmentalContextError::DuplicateObservation)
+        ));
+        assert_eq!(register.observations().len(), 1);
+    }
+
 }
