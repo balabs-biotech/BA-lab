@@ -70,7 +70,9 @@ mod project_url_tests {
 
     #[test]
     fn rejects_lookalike_local_hosts_and_malformed_authorities() {
-        assert!(!is_valid_project_url("http://localhost.attacker.example:54321"));
+        assert!(!is_valid_project_url(
+            "http://localhost.attacker.example:54321"
+        ));
         assert!(!is_valid_project_url("http://127.0.0.1.attacker.example"));
         assert!(!is_valid_project_url("https://"));
         assert!(!is_valid_project_url("https://user@project.supabase.co"));
