@@ -272,6 +272,12 @@ try {
     assert.deepEqual(errors, [], 'No uncaught browser errors');
     assert.deepEqual(consoleErrors, [], 'No browser console errors');
     assert.deepEqual(failedRequests, [], 'No failed network requests');
+    // Capture only after the focus animation reaches its target; otherwise the artifact records an in-between camera frame.
+    await page.waitForFunction(() => {
+      const field = document.querySelector('#field');
+      return Math.abs(Number(field?.dataset.scale || 0) - Number(field?.dataset.targetScale || 0)) < .01;
+    }, undefined, { timeout: 15000 });
+    await page.waitForTimeout(180);
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-selected.png`, fullPage: false });
     results.push({ viewport: viewport.name, canvas: [canvasSize.width, canvasSize.height], accessibleNodes: visibleNodes, languages: 'FR/EN/AR/PT', selectionStaysInScene: true, renderer: 'PixiJS WebGL', browserErrors: errors.length });
     await page.close();
