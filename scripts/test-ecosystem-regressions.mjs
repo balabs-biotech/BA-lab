@@ -33,7 +33,7 @@ assert.ok(publicPixiJs.includes('createAcademyPixiRenderer') && publicPixiJs.inc
 assert.ok(sharedPixiJs.includes('lineWidths.primary') && sharedPixiJs.includes('lineWidths.hub') && sharedPixiJs.includes('lineWidths.generation(generation)'), 'Shared Academy renderer must draw distinct primary, hub and descending generation filaments');
 assert.doesNotMatch(publicPixiJs, /drawnArms|upper-left|upper-right/, 'Public renderer must not retain legacy three-arm geometry; shared advancing branch points are part of the new biological model');
 assert.equal(publicPixiJs.includes('const count=depth===1?4:depth===2?3:2'), false, 'Public renderer must not draw synthetic branches without graph data');
-assert.ok(publicExplorerJs.includes('createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren})'), 'Public explorer must build the mycology hub, its localized Notion subpages and eight independent universes from the localized manifest');
+assert.ok(publicExplorerJs.includes('createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren},{layout})'), 'Public explorer must build the mycology hub, its localized Notion subpages and eight independent universes from the localized manifest');
 assert.ok(!html.includes('id="open2DExplorer"') && !html.includes("location.href='./explorer-2d.html?domain='"), 'Public homepage must not require a separate click-through page to enter the 2D engine');
 
 
