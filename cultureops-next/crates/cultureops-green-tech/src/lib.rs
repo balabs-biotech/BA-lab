@@ -426,6 +426,7 @@ pub struct ExternalEnvironmentalObservation {
     kind: EnvironmentalObservationKind,
     quality: EnvironmentalQuality,
     source_url: String,
+    source_metadata_json: Option<String>,
 }
 
 impl ExternalEnvironmentalObservation {
@@ -488,7 +489,22 @@ impl ExternalEnvironmentalObservation {
             kind,
             quality,
             source_url,
+            source_metadata_json: None,
         })
+    }
+
+    /// Attaches the original provider metadata as an opaque JSON document.
+    /// Parsing and provider-specific interpretation remain in infrastructure adapters.
+    pub fn with_source_metadata_json(
+        mut self,
+        metadata: impl Into<String>,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let metadata = metadata.into();
+        if metadata.trim().is_empty() || metadata.chars().any(char::is_control) {
+            return Err(EnvironmentalContextError::InvalidProvenance);
+        }
+        self.source_metadata_json = Some(metadata);
+        Ok(self)
     }
 
     pub fn id(&self) -> &EnvironmentalObservationId {
@@ -532,6 +548,9 @@ impl ExternalEnvironmentalObservation {
     }
     pub fn source_url(&self) -> &str {
         &self.source_url
+    }
+    pub fn source_metadata_json(&self) -> Option<&str> {
+        self.source_metadata_json.as_deref()
     }
 }
 
