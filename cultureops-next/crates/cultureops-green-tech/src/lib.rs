@@ -1202,11 +1202,9 @@ mod observation_upsert_tests {
     #[test]
     fn upsert_replaces_matching_provider_ids_and_appends_new_observations() {
         let sites = sites();
-        let current = EnvironmentalObservationRegister::new(
-            vec![observation("power-1", 20.0)],
-            &sites,
-        )
-        .unwrap();
+        let current =
+            EnvironmentalObservationRegister::new(vec![observation("power-1", 20.0)], &sites)
+                .unwrap();
 
         let updated = current
             .upsert_batch(
