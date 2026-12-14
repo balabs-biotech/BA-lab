@@ -3,7 +3,7 @@
 use cultureops_green_tech::{
     EnvironmentalContextError, EnvironmentalLocationId, EnvironmentalObservationId,
     EnvironmentalObservationKind, EnvironmentalProvider, EnvironmentalQuality,
-    ExternalEnvironmentalObservation,
+    EnvironmentalSite, ExternalEnvironmentalObservation,
 };
 use serde_json::Value;
 
@@ -101,6 +101,62 @@ pub fn decode_nasa_power_daily_response(
             .then_with(|| left.observed_from().cmp(&right.observed_from()))
     });
     Ok(observations)
+}
+
+/// Invalid input while building a NASA POWER daily point query.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NasaPowerQueryError {
+    InvalidDate(String),
+    ReversedDateRange,
+    EmptyParameters,
+    InvalidParameter(String),
+    DuplicateParameter(String),
+}
+
+/// Builds deterministic query parameters for NASA POWER's daily point endpoint.
+/// Parameter names are validated, sorted and URL-encoded as a comma-separated list.
+pub fn build_nasa_power_daily_query(
+    site: &EnvironmentalSite,
+    start_date: &str,
+    end_date: &str,
+    parameters: &[String],
+) -> Result<String, NasaPowerQueryError> {
+    let start = parse_nasa_power_date(start_date)
+        .ok_or_else(|| NasaPowerQueryError::InvalidDate(start_date.to_owned()))?;
+    let end = parse_nasa_power_date(end_date)
+        .ok_or_else(|| NasaPowerQueryError::InvalidDate(end_date.to_owned()))?;
+    if end < start {
+        return Err(NasaPowerQueryError::ReversedDateRange);
+    }
+    if parameters.is_empty() {
+        return Err(NasaPowerQueryError::EmptyParameters);
+    }
+
+    let mut normalized = parameters.to_vec();
+    for parameter in &normalized {
+        if parameter.is_empty()
+            || !parameter
+                .bytes()
+                .all(|byte| byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_')
+        {
+            return Err(NasaPowerQueryError::InvalidParameter(parameter.clone()));
+        }
+    }
+    normalized.sort();
+    for pair in normalized.windows(2) {
+        if pair[0] == pair[1] {
+            return Err(NasaPowerQueryError::DuplicateParameter(pair[0].clone()));
+        }
+    }
+
+    Ok(format!(
+        "community=AG&longitude={:.6}&latitude={:.6}&start={}&end={}&parameters={}&format=JSON",
+        site.longitude(),
+        site.latitude(),
+        start_date,
+        end_date,
+        normalized.join("%2C")
+    ))
 }
 
 /// Converts a strict Gregorian YYYYMMDD date to midnight UTC Unix seconds.
