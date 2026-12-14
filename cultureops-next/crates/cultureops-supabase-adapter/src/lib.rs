@@ -2,6 +2,7 @@
 
 mod environmental_observation_reader;
 mod nasa_power_edge_function;
+mod nasa_power_provider;
 
 pub use nasa_power_edge_function::{
     NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, NasaPowerRefreshReceipt,
@@ -10,6 +11,10 @@ pub use nasa_power_edge_function::{
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
+
+pub use nasa_power_provider::{
+    SupabaseNasaPowerEnvironmentalContextProvider, SupabaseNasaPowerProviderError,
+};
 
 pub use environmental_observation_reader::{
     SupabaseEnvironmentalObservationReader, SupabaseEnvironmentalObservationRow,
