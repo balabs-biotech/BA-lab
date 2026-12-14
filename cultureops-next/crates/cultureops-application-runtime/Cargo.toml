@@ -9,6 +9,5 @@ description = "Authenticated application composition for CultureOps Next"
 [dependencies]
 cultureops-core = { path = "../cultureops-core" }
 cultureops-green-tech = { path = "../cultureops-green-tech" }
-cultureops-application-adapters = { path = "../cultureops-application-adapters" }
 cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
 cultureops-supabase-adapter = { path = "../cultureops-supabase-adapter" }
