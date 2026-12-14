@@ -20,7 +20,7 @@ const PUBLIC_LINE_WIDTHS = {
 };
 
 // The public site uses the Academy renderer itself. Only taxonomy colours,
-// hierarchy thickness and overview depth are supplied by this adapter.
+// hierarchy thickness is supplied by this adapter; the Academy's full fractal depth stays visible.
 export function createPixiRenderer(canvas) {
   return createAcademyPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,

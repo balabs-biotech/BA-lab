@@ -158,13 +158,17 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     throw new Error("The MYCOLOGIE centre must remain fixed at the origin.");
   }
 
-  // Keep only true hierarchy edges from the shared graph. Spatially inferred
-  // anastomoses are intentionally disabled in the public Notion topology.
-  const edges = network.edges.filter((edge) => !edge.cross);
+  // Preserve the Academy's local biological anastomoses. Only documented
+  // cross-universe Notion/content relations are excluded from this mesh here;
+  // they are re-added below with their evidence and relation metadata.
+  const edges = network.edges
+    .filter((edge) => !edge.cross || (!edge.verified && edge.a.rootId === edge.b.rootId))
+    .map((edge) => edge.cross && !edge.verified ? { ...edge, localAnastomosis: true } : edge);
+  const localAnastomoses = edges.filter((edge) => edge.cross && !edge.verified).length;
   for (const edge of edges) {
     edge.generation = edge.depth ?? Math.max(edge.a.level, edge.b.level);
-    edge.fractal = true;
-    if (edge.generation === 1) edge.primaryHypha = true;
+    edge.fractal = !edge.localAnastomosis;
+    if (edge.generation === 1 && !edge.localAnastomosis) edge.primaryHypha = true;
   }
 
   // The eight universe roots are independent Notion siblings. Their connection
@@ -227,7 +231,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     explicitRelations,
     contentRelations,
     crossUniverseConnections: relationPairs.size,
-    localAnastomoses: 0,
+    localAnastomoses,
     canonicalNotionPageCount: nodes.filter((node) => node.data?.notionId).length
   };
   return { nodes, edges, byId, relationIndex, stats };
