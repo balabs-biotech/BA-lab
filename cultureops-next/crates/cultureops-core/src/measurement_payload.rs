@@ -232,6 +232,35 @@ pub fn canonical_measurement_v2(
     Ok(bytes)
 }
 
+/// Builds a versioned sync operation using the canonical measurement v2 bytes.
+///
+/// The v2 schema preserves the biological subject's contract version in the
+/// canonical payload while retaining the stable "measurement" payload kind.
+pub fn measurement_sync_operation_v2(
+    operation_id: SyncOperationId,
+    scope: LocalStorageScope,
+    measurement: LaboratoryMeasurementRecord,
+) -> Result<
+    SyncOperation<LaboratoryMeasurementRecord>,
+    MeasurementSyncOperationError,
+> {
+    let canonical_bytes = canonical_measurement_v2(&measurement)
+        .map_err(MeasurementSyncOperationError::CanonicalPayload)?;
+    let schema_version = u16::try_from(MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2)
+        .expect("measurement schema version fits in u16");
+
+    SyncOperation::new_versioned_from_canonical_bytes(
+        operation_id,
+        scope,
+        measurement,
+        MEASUREMENT_PAYLOAD_KIND_V1,
+        schema_version,
+        MEASUREMENT_CANONICALIZATION_V2,
+        &canonical_bytes,
+    )
+    .map_err(MeasurementSyncOperationError::SyncMetadata)
+}
+
 /// Decodes one complete canonical measurement v2 payload.
 ///
 /// Unlike the historical v1 decoder, this reconstructs the biological
