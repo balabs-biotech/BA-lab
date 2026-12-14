@@ -216,6 +216,23 @@ try {
       return Math.abs(Number(field?.dataset.scale || 0) - Number(field?.dataset.targetScale || 0)) < .01;
     }, undefined, { timeout: 15000 });
     await page.waitForFunction(id => Boolean(JSON.parse(document.querySelector('#field')?.dataset.visibleNodeHitBoxes || '{}')[id]), leafFixture.id, { timeout: 15000 });
+    // A visible label can exist while the camera is still travelling. Assert the
+    // settled focus, not the intermediate frame, on both desktop and mobile.
+    await page.waitForFunction(() => {
+      const field = document.querySelector('#field');
+      return Math.abs(Number(field?.dataset.scale || 0) - Number(field?.dataset.targetScale || 0)) < .01;
+    }, undefined, { timeout: 15000 });
+    const settledFocus = await page.locator('#field').evaluate((el,id) => {
+      const box = JSON.parse(el.dataset.visibleNodeHitBoxes || '{}')[id];
+      const rect = el.getBoundingClientRect();
+      return box ? { x:(box.left+box.right)/2, y:(box.top+box.bottom)/2, width:rect.width, height:rect.height } : null;
+    }, leafFixture.id);
+    assert.ok(settledFocus, 'The selected Notion page label must remain visible after the camera settles');
+    assert.ok(Math.abs(settledFocus.x-settledFocus.width/2) < 28,
+      'The selected Notion page must be horizontally centred after the focus animation: '+JSON.stringify(settledFocus));
+    assert.ok(settledFocus.y > 0 && settledFocus.y < settledFocus.height*.48,
+      'The selected Notion page must remain above the selection dock after the focus animation: '+JSON.stringify(settledFocus));
+    await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-selected.png`, fullPage: false });
     const pointForLeaf = async () => page.locator('#field').evaluate((el,id) => {
       const box = JSON.parse(el.dataset.visibleNodeHitBoxes || '{}')[id];
       if (!box) return null;
