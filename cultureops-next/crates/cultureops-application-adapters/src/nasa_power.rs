@@ -172,23 +172,37 @@ mod tests {
             decode_nasa_power_daily_response(&location, RESPONSE, 1_800_100_000).unwrap();
 
         assert_eq!(observations.len(), 3);
-        assert_eq!(observations[0].provider(), EnvironmentalProvider::NasaPower);
-        assert_eq!(observations[0].dataset(), "POWER");
-        assert_eq!(observations[0].parameter_code(), "T2M");
-        assert_eq!(observations[0].unit_code(), "C");
-        assert_eq!(observations[0].value(), 1.36);
-        assert_eq!(observations[0].observed_from(), 1_577_836_800);
-        assert_eq!(observations[0].observed_until(), 1_577_923_200);
-        assert_eq!(observations[0].kind(), EnvironmentalObservationKind::GriddedEstimate);
-        assert_eq!(observations[0].quality(), EnvironmentalQuality::Accepted);
+        let t2m = observations
+            .iter()
+            .find(|observation| {
+                observation.parameter_code() == "T2M"
+                    && observation.observed_from() == 1_577_836_800
+            })
+            .unwrap();
+        assert_eq!(t2m.provider(), EnvironmentalProvider::NasaPower);
+        assert_eq!(t2m.dataset(), "POWER");
+        assert_eq!(t2m.unit_code(), "C");
+        assert_eq!(t2m.value(), 1.36);
+        assert_eq!(t2m.observed_until(), 1_577_923_200);
+        assert_eq!(t2m.kind(), EnvironmentalObservationKind::GriddedEstimate);
+        assert_eq!(t2m.quality(), EnvironmentalQuality::Accepted);
 
-        assert_eq!(observations[1].parameter_code(), "T2M");
-        assert_eq!(observations[1].value(), -999.0);
-        assert_eq!(observations[1].quality(), EnvironmentalQuality::NoData);
+        let missing = observations
+            .iter()
+            .find(|observation| {
+                observation.parameter_code() == "T2M"
+                    && observation.observed_from() == 1_577_923_200
+            })
+            .unwrap();
+        assert_eq!(missing.value(), -999.0);
+        assert_eq!(missing.quality(), EnvironmentalQuality::NoData);
 
-        assert_eq!(observations[2].parameter_code(), "RH2M");
-        assert_eq!(observations[2].unit_code(), "%");
-        assert_eq!(observations[2].value(), 65.0);
+        let humidity = observations
+            .iter()
+            .find(|observation| observation.parameter_code() == "RH2M")
+            .unwrap();
+        assert_eq!(humidity.unit_code(), "%");
+        assert_eq!(humidity.value(), 65.0);
     }
 
     #[test]
