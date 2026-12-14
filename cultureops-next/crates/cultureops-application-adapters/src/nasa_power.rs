@@ -159,7 +159,6 @@ pub fn build_nasa_power_daily_query(
     ))
 }
 
-
 /// Narrow HTTP boundary used by the NASA POWER adapter.
 pub trait NasaPowerHttpTransport {
     fn get(&self, url: &str) -> Result<String, String>;
@@ -414,6 +413,7 @@ mod tests {
             response: RESPONSE.to_owned(),
             requested_url: std::sync::Mutex::new(None),
         };
+        let requested_url = transport.requested_url.clone();
         let client = NasaPowerDailyClient::new(transport);
         let location = EnvironmentalLocationId::parse("field-north").unwrap();
         let site =
@@ -431,14 +431,13 @@ mod tests {
             .unwrap();
 
         assert_eq!(observations.len(), 3);
-        assert!(transport
-            .requested_url
+        assert!(requested_url
             .lock()
             .unwrap()
             .as_ref()
             .unwrap()
             .starts_with("https://power.larc.nasa.gov/api/temporal/daily/point?"));
-        let requested_url = transport.requested_url.lock().unwrap().clone().unwrap();
+        let requested_url = requested_url.lock().unwrap().clone().unwrap();
         assert!(requested_url.contains("longitude=3.050000&latitude=36.750000"));
         assert!(requested_url.contains("parameters=RH2M%2CT2M"));
     }
