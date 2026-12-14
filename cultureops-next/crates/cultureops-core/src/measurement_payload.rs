@@ -242,7 +242,7 @@ pub fn decode_measurement_v2(
     bytes: &[u8],
 ) -> Result<LaboratoryMeasurementRecord, MeasurementPayloadDecodeError> {
     let mut reader = MeasurementPayloadReader::new(bytes);
-    if reader.take(6)? != b"BALM\\0\\x02" {
+    if reader.take(6)? != b"BALM\0\x02" {
         return Err(MeasurementPayloadDecodeError::InvalidEncoding);
     }
 
