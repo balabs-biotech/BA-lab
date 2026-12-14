@@ -1,5 +1,74 @@
 //! Application-level composition for Laboratory measurements with biological subjects.
 
+use cultureops_laboratory::{
+    MeasurementRecord, MeasurementRegister, MeasurementRegisterError, MeasurementSubjectKind,
+};
+use cultureops_mycology::{
+    CultureId, MycologyCultureRegister, MycologySampleRegister, SampleId,
+};
+
+/// Failure while validating the biological subject of a Laboratory measurement.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum MeasurementCompositionError {
+    InvalidSubjectReference { measurement_id: String },
+    CultureNotFound {
+        measurement_id: String,
+        culture_id: String,
+    },
+    SampleNotFound {
+        measurement_id: String,
+        sample_id: String,
+    },
+    Laboratory(MeasurementRegisterError),
+}
+
+/// Validates biological subject existence at the application boundary, then
+/// delegates measurement identity and ordering to Laboratory.
+///
+/// The Laboratory model remains independent: this adapter does not modify or
+/// reinterpret the opaque subject reference stored on each measurement.
+pub fn build_validated_measurement_register(
+    measurements: Vec<MeasurementRecord>,
+    cultures: &MycologyCultureRegister,
+    samples: &MycologySampleRegister,
+) -> Result<MeasurementRegister, MeasurementCompositionError> {
+    for measurement in &measurements {
+        let subject = measurement.subject();
+        match subject.kind() {
+            MeasurementSubjectKind::Culture => {
+                let value = subject.reference().as_str();
+                let id = CultureId::parse(value).map_err(|_| {
+                    MeasurementCompositionError::InvalidSubjectReference {
+                        measurement_id: measurement.id().to_owned(),
+                    }
+                })?;
+                cultures.culture(&id).map_err(|_| {
+                    MeasurementCompositionError::CultureNotFound {
+                        measurement_id: measurement.id().to_owned(),
+                        culture_id: value.to_owned(),
+                    }
+                })?;
+            }
+            MeasurementSubjectKind::Sample => {
+                let value = subject.reference().as_str();
+                let id = SampleId::parse(value).map_err(|_| {
+                    MeasurementCompositionError::InvalidSubjectReference {
+                        measurement_id: measurement.id().to_owned(),
+                    }
+                })?;
+                samples.sample(&id).map_err(|_| {
+                    MeasurementCompositionError::SampleNotFound {
+                        measurement_id: measurement.id().to_owned(),
+                        sample_id: value.to_owned(),
+                    }
+                })?;
+            }
+        }
+    }
+
+    MeasurementRegister::new(measurements).map_err(MeasurementCompositionError::Laboratory)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
