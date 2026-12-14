@@ -611,7 +611,8 @@ mod tests {
             FixedClock,
             vec!["T2M".to_owned()],
         );
-        let query = EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
+        let query =
+            EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
 
         let error = provider.fetch_observations(&query).unwrap_err();
 
@@ -733,7 +734,9 @@ mod tests {
         }
         struct FixedClock;
         impl NasaPowerClock for FixedClock {
-            fn unix_timestamp(&self) -> i64 { 1_800_100_000 }
+            fn unix_timestamp(&self) -> i64 {
+                1_800_100_000
+            }
         }
 
         let requested = EnvironmentalLocationId::parse("field-requested").unwrap();
@@ -745,7 +748,8 @@ mod tests {
             FixedClock,
             vec!["T2M".to_owned()],
         );
-        let query = EnvironmentalContextQuery::new(requested, 1_577_836_800, 1_577_923_200).unwrap();
+        let query =
+            EnvironmentalContextQuery::new(requested, 1_577_836_800, 1_577_923_200).unwrap();
 
         assert_eq!(
             provider.fetch_observations(&query).unwrap_err(),
@@ -793,5 +797,4 @@ mod tests {
             super::NasaPowerProviderError::SiteResolver("site catalogue unavailable".to_owned())
         );
     }
-
 }
