@@ -392,7 +392,8 @@ mod tests {
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
         EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
-        CultivationPlot, CultivationPlotId, CultivationRegister, EnvironmentalSite,
+        CultivationOperation, CultivationOperationId, CultivationOperationKind, CultivationPlot,
+        CultivationPlotId, CultivationRegister, CropCycle, CropCycleId, EnvironmentalSite,
         ExternalEnvironmentalObservation,
     };
     use cultureops_supabase_adapter::{SupabaseEdgeFunctionTransport, SupabaseRestTransport};
@@ -605,6 +606,76 @@ mod tests {
                 "invalid or expired session"
             ))
         ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn authenticated_cultivation_update_commits_domain_changes_atomically() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let credential = SessionCredential::new("verified-token");
+
+        update_cultivation_register(&sessions, &credential, &store, |register| {
+            let plot_id = CultivationPlotId::parse("atomic-plot").unwrap();
+            register
+                .register_plot(CultivationPlot::new(plot_id.clone(), "Atomic plot", 50.0)?)?;
+            register.start_cycle(
+                CropCycle::new(
+                    CropCycleId::parse("atomic-cycle").unwrap(),
+                    plot_id,
+                    "tomato",
+                    1_700_000_000,
+                    None,
+                )?,
+            )?;
+            Ok(())
+        })
+        .unwrap();
+
+        let restored = load_cultivation_register(&sessions, &credential, &store).unwrap();
+        assert_eq!(
+            restored
+                .cycle(&CropCycleId::parse("atomic-cycle").unwrap())
+                .unwrap()
+                .crop_code(),
+            "tomato"
+        );
+
+        let invalid = update_cultivation_register(&sessions, &credential, &store, |register| {
+            register.record_operation(
+                &CropCycleId::parse("atomic-cycle").unwrap(),
+                CultivationOperation::new(
+                    CultivationOperationId::parse("before-planting").unwrap(),
+                    1_699_999_999,
+                    CultivationOperationKind::Irrigation,
+                    None,
+                    None,
+                    None,
+                )?,
+            )?;
+            Ok(())
+        });
+        assert!(matches!(
+            invalid,
+            Err(CultivationRuntimeError::Domain(
+                cultureops_green_tech::CultivationError::OperationBeforePlanting
+            ))
+        ));
+
+        let unchanged = load_cultivation_register(&sessions, &credential, &store).unwrap();
+        assert!(
+            unchanged
+                .cycle(&CropCycleId::parse("atomic-cycle").unwrap())
+                .unwrap()
+                .operations()
+                .is_empty()
+        );
 
         drop(store);
         let _ = std::fs::remove_file(path);
