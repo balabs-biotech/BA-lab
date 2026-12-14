@@ -3,8 +3,8 @@ mod tests {
     use crate::laboratory::{MeasurementRecord, MeasurementSubject, MeasurementSubjectKind};
     use crate::{
         ApplicationContext, LocalStorageScope, OrganizationId, RequestId, SyncOperationId,
-        SyncPayloadDigest, UserId, MEASUREMENT_CANONICALIZATION_V2,
-        MEASUREMENT_PAYLOAD_KIND_V1, MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2,
+        SyncPayloadDigest, UserId, MEASUREMENT_CANONICALIZATION_V2, MEASUREMENT_PAYLOAD_KIND_V1,
+        MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2,
     };
 
     fn record(contract_version: u16) -> MeasurementRecord {
@@ -185,7 +185,7 @@ mod tests {
         );
     }
 
-#[test]
+    #[test]
     fn measurement_sync_operation_v2_pins_versioned_payload_metadata_and_scope() {
         let measurement = record(2);
         let canonical_bytes = crate::canonical_measurement_v2(&measurement).unwrap();
@@ -210,11 +210,20 @@ mod tests {
 
         let metadata = operation.payload_metadata().unwrap();
         assert_eq!(metadata.payload_kind(), MEASUREMENT_PAYLOAD_KIND_V1);
-        assert_eq!(metadata.schema_version(), MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2 as u16);
+        assert_eq!(
+            metadata.schema_version(),
+            MEASUREMENT_PAYLOAD_SCHEMA_VERSION_V2 as u16
+        );
         assert_eq!(metadata.digest_algorithm(), "sha256");
         assert_eq!(metadata.canonicalization(), MEASUREMENT_CANONICALIZATION_V2);
         assert!(metadata.canonical_bytes_verified());
-        assert_eq!(metadata.canonical_payload_bytes(), Some(canonical_bytes.as_slice()));
-        assert_eq!(metadata.digest(), &SyncPayloadDigest::sha256(&canonical_bytes));
+        assert_eq!(
+            metadata.canonical_payload_bytes(),
+            Some(canonical_bytes.as_slice())
+        );
+        assert_eq!(
+            metadata.digest(),
+            &SyncPayloadDigest::sha256(&canonical_bytes)
+        );
     }
 }
