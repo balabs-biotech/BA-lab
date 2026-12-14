@@ -4,6 +4,7 @@ use cultureops_green_tech::{
     EnvironmentalContextError, EnvironmentalContextProviderPort, EnvironmentalContextQuery,
     EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
     EnvironmentalProvider, EnvironmentalQuality, EnvironmentalQueryError, EnvironmentalSite,
+    EnvironmentalSiteRegister,
     ExternalEnvironmentalObservation,
 };
 use serde_json::Value;
@@ -224,6 +225,20 @@ pub trait NasaPowerSiteResolver {
         &self,
         location_id: &EnvironmentalLocationId,
     ) -> Result<Option<EnvironmentalSite>, String>;
+}
+
+/// Uses the canonical Green Tech site catalogue for NASA POWER location resolution.
+impl NasaPowerSiteResolver for EnvironmentalSiteRegister {
+    fn resolve_site(
+        &self,
+        location_id: &EnvironmentalLocationId,
+    ) -> Result<Option<EnvironmentalSite>, String> {
+        Ok(self
+            .sites()
+            .iter()
+            .find(|site| site.id() == location_id)
+            .cloned())
+    }
 }
 
 /// Supplies retrieval time without coupling the adapter to a platform clock.
