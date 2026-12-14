@@ -407,9 +407,11 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
 
     assert!(matches!(
         result,
-        Err(cultureops_application_adapters::EnvironmentalDeviceUpdateError::Persistence(
-            "telemetry persistence failed"
-        ))
+        Err(
+            cultureops_application_adapters::EnvironmentalDeviceUpdateError::Persistence(
+                "telemetry persistence failed"
+            )
+        )
     ));
 
     let read = store.begin_local(&scope()).unwrap();
