@@ -34,7 +34,7 @@ for(const lang of languages){
  const portraitRoots=universeIds.map(id=>portraitGraph.byId.get(id));
  const portraitWidth=Math.max(...portraitRoots.map(node=>node.x))-Math.min(...portraitRoots.map(node=>node.x));
  const portraitHeight=Math.max(...portraitRoots.map(node=>node.y))-Math.min(...portraitRoots.map(node=>node.y));
- assert.ok(portraitHeight>portraitWidth*1.15, `${lang}: mobile portrait layout must use the available vertical space instead of squeezing the Academy anchor field into a landscape`);
+ assert.ok(portraitHeight>portraitWidth*1.15, `${lang}: portrait geometry ratio failed (width=${portraitWidth.toFixed(1)}, height=${portraitHeight.toFixed(1)}, ratio=${(portraitHeight/portraitWidth).toFixed(3)})`);
  assert.ok(portraitWidth<560, `${lang}: portrait universe anchors must be horizontally compact enough to increase mobile overview scale (width=${portraitWidth})`);
  assert.ok(portraitHeight<650, `${lang}: portrait universe anchors must avoid excessive vertical spread that shrinks the mobile overview (height=${portraitHeight})`);
  assert.ok(roots.every(Boolean));
