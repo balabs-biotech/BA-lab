@@ -421,8 +421,11 @@ mod tests {
     fn reader_rejects_missing_session_without_network_access() {
         let transport = FakeRestTransport::default();
         let reader = SupabaseEnvironmentalObservationReader::new(
-            transport, "https://project.supabase.co", "publishable"
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
         assert_eq!(
             reader.read(&query(), " "),
             Err(SupabaseEnvironmentalReadError::MissingAccessToken)
@@ -435,8 +438,11 @@ mod tests {
         let transport = FakeRestTransport::default();
         *transport.response.borrow_mut() = (403, r#"{"code":"42501"}"#.to_owned());
         let reader = SupabaseEnvironmentalObservationReader::new(
-            transport, "https://project.supabase.co", "publishable"
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
         assert_eq!(
             reader.read(&query(), "token"),
             Err(SupabaseEnvironmentalReadError::Forbidden)
@@ -448,8 +454,11 @@ mod tests {
         let transport = FakeRestTransport::default();
         *transport.response.borrow_mut() = (200, response_row().replace("field-a", "field-b"));
         let reader = SupabaseEnvironmentalObservationReader::new(
-            transport, "https://project.supabase.co", "publishable"
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
         assert_eq!(
             reader.read(&query(), "token"),
             Err(SupabaseEnvironmentalReadError::ScopeMismatch)
@@ -464,8 +473,11 @@ mod tests {
             response_row().replace("2024-01-01T12:00:00", "2024-01-03T12:00:00"),
         );
         let reader = SupabaseEnvironmentalObservationReader::new(
-            transport, "https://project.supabase.co", "publishable"
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
         assert_eq!(
             reader.read(&query(), "token"),
             Err(SupabaseEnvironmentalReadError::ObservationOutsideRequestedPeriod)
