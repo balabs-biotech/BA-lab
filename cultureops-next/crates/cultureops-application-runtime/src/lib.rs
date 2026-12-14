@@ -4,6 +4,7 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
+    CultivationRegister,
     EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalContextSummary,
     EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
 };
@@ -13,6 +14,110 @@ use cultureops_supabase_adapter::{
     SupabaseEnvironmentalObservationReader, SupabaseNasaPowerEnvironmentalContextGateway,
     SupabaseNasaPowerGatewayError, SupabaseRestTransport,
 };
+
+
+/// SQLite transaction stages for authenticated cultivation-register access.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CultivationRuntimeStorageStage {
+    BeginRead,
+    LoadRegister,
+    CommitRead,
+    BeginWrite,
+    SaveRegister,
+    CommitWrite,
+}
+
+/// A cultivation persistence failure annotated with its transaction stage.
+#[derive(Debug)]
+pub struct CultivationRuntimeStorageError {
+    pub stage: CultivationRuntimeStorageStage,
+    pub source: SqliteStorageError,
+}
+
+/// Authentication and scoped-storage failures for cultivation use cases.
+#[derive(Debug)]
+pub enum CultivationRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Storage(CultivationRuntimeStorageError),
+}
+
+/// Loads the authenticated user's cultivation register from the local SQLite scope.
+/// This read path remains available offline and never contacts Supabase.
+pub fn load_cultivation_register<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<CultivationRegister, CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(CultivationRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(CultivationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope).map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::BeginRead,
+            source,
+        })
+    })?;
+    let register = transaction.load_cultivation_register().map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::LoadRegister,
+            source,
+        })
+    })?;
+    transaction.commit().map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::CommitRead,
+            source,
+        })
+    })?;
+    Ok(register)
+}
+
+/// Saves the full cultivation register atomically in the authenticated user's
+/// local SQLite scope. No caller-supplied user or organization identifiers are used.
+pub fn save_cultivation_register<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    register: &CultivationRegister,
+) -> Result<(), CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(CultivationRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(CultivationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction = store.begin_local(&scope).map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::BeginWrite,
+            source,
+        })
+    })?;
+    transaction.save_cultivation_register(register).map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::SaveRegister,
+            source,
+        })
+    })?;
+    transaction.commit().map_err(|source| {
+        CultivationRuntimeError::Storage(CultivationRuntimeStorageError {
+            stage: CultivationRuntimeStorageStage::CommitWrite,
+            source,
+        })
+    })?;
+    Ok(())
+}
 
 /// SQLite transaction phase that failed during local cache refresh.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
