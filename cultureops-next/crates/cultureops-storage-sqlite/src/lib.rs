@@ -3093,7 +3093,6 @@ impl OfflineSyncQueuePort<SqliteTransaction, MeasurementRecord> for SqliteMeasur
     }
 }
 
-
 /// Typed SQLite queue for the canonical Laboratory measurement model (BALM v2).
 /// The legacy Core measurement queue remains v1-only and unchanged.
 pub struct SqliteLaboratoryMeasurementSyncQueue<'a> {
