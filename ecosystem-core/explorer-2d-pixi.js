@@ -4,7 +4,13 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const PALETTE={bio:0x79a991,myco:0xb18fc2,soil:0xc19b73,lab:0x80aeb8,products:0xc88773,iot:0x7eaaa3,work:0xaa9cbb,evidence:0xb5b58d};
 const hash=s=>{let n=2166136261;for(let i=0;i<s.length;i++)n=Math.imul(n^s.charCodeAt(i),16777619);return n>>>0};
 
-export async function createPixiRenderer(canvas){
+export async function createPixiRenderer(canvas, options = {}){
+ const palette = options.palette || PALETTE;
+ const lineWidths = options.lineWidths || {
+  hub: 1.5, primary: 1.5, verified: 1.2, cross: .55,
+  generation: generation => Math.max(.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : .85)
+ };
+ const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
  const app=new Application();
  await app.init({canvas,backgroundAlpha:0,antialias:true,autoDensity:true,resolution:Math.min(window.devicePixelRatio||1,1.75),powerPreference:"high-performance",preference:"webgl",clearBeforeRender:true,autoStart:false});
  app.stage.eventMode="none";
@@ -27,14 +33,17 @@ export async function createPixiRenderer(canvas){
   const branchParents=new Set(edges.filter(e=>!e.cross).map(e=>e.a.id));
   const terminalIds=new Set(nodes.filter(n=>n.level>0&&!branchParents.has(n.id)).map(n=>n.id));
   const bezierPoint=(a,c,b,t)=>{const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};};
+  const visibleEdgeDepths=new Set();
   for(const e of edges){
    const depth=Math.max(e.a.level,e.b.level),alpha=alphaFor(depth);if(alpha<.015)continue;
+   if(scale<1.3&&depth>maxOverviewEdgeDepth)continue;
+   visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
    const bend=Math.min(58,len*.19)*side*(.62+((seed>>>5)&63)/100);
    const drift=(((seed>>>12)&255)/255-.5)*Math.min(24,len*.09);
    const cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift,cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
-   const color=PALETTE[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.verified?1.2:e.cross?.55:Math.max(.45,(e.depth===1?1.5:e.depth===2?1.15:.85)))*(hot?1.55:1);
+   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
    const strokeColor=hot?0xe4e7dd:e.verified?(e.basis==="notion-link"?0xb96b4d:0x7eaaa3):e.cross?0xb96b4d:color;
    const strokeAlpha=hot?Math.max(.88,alpha):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
@@ -103,7 +112,12 @@ export async function createPixiRenderer(canvas){
    const angle=Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
    const anchorX=dx>.32?0:dx<-.32?1:.5,anchorY=dy>.48?0:dy<-.48?1:.5;
    const radius=n.level===0?Math.max(15,n.r*scale+10):Math.max(7,n.r*scale+5);
-   const x=clamp(sx+dx*radius,5,width-5),y=clamp(sy+dy*radius,64,height-18);
+   const xMin=anchorX===1?label.width+5:anchorX===.5?label.width/2+5:5;
+   const xMax=anchorX===0?width-label.width-5:anchorX===.5?width-label.width/2-5:width-5;
+   const yMin=anchorY===1?label.height+64:anchorY===.5?label.height/2+64:64;
+   const yMax=anchorY===0?height-18-label.height:anchorY===.5?height-18-label.height/2:height-18;
+   const x=clamp(sx+dx*radius,Math.min(xMin,width/2),Math.max(xMax,width/2));
+   const y=clamp(sy+dy*radius,Math.min(yMin,height/2),Math.max(yMax,height/2));
    label.anchor.set(anchorX,anchorY);label.position.set(x,y);label.alpha=alpha;label.visible=true;
    const box={left:x-(anchorX===1?label.width:anchorX===.5?label.width/2:0),right:x+(anchorX===0?label.width:anchorX===.5?label.width/2:0),top:y-(anchorY===1?label.height:anchorY===.5?label.height/2:0),bottom:y+(anchorY===0?label.height:anchorY===.5?label.height/2:0)};
    const collides=occupied.some(o=>box.left<o.right+7&&box.right>o.left-7&&box.top<o.bottom+5&&box.bottom>o.top-5);
@@ -118,6 +132,7 @@ export async function createPixiRenderer(canvas){
   canvas.dataset.rootCandidateCount=String(rootCount);
   canvas.dataset.viewportWidth=String(width);
   canvas.dataset.viewportHeight=String(height);
+  canvas.dataset.visibleEdgeDepths=JSON.stringify([...visibleEdgeDepths].sort((a,b)=>a-b));
   app.render();
  }
  return{render,resize,destroy:()=>app.destroy({removeView:false,children:true})};
