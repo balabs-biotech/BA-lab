@@ -1,8 +1,9 @@
 //! NASA POWER daily point-response decoding.
 
 use cultureops_green_tech::{
-    EnvironmentalContextError, EnvironmentalLocationId, EnvironmentalObservationId,
-    EnvironmentalObservationKind, EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite,
+    EnvironmentalContextError, EnvironmentalContextProviderPort, EnvironmentalContextQuery,
+    EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
+    EnvironmentalProvider, EnvironmentalQuality, EnvironmentalQueryError, EnvironmentalSite,
     ExternalEnvironmentalObservation,
 };
 use serde_json::Value;
@@ -217,6 +218,129 @@ impl<T: NasaPowerHttpTransport> NasaPowerDailyClient<T> {
     }
 }
 
+/// Resolves a Green Tech location identifier to its georeferenced site record.
+pub trait NasaPowerSiteResolver {
+    fn resolve_site(
+        &self,
+        location_id: &EnvironmentalLocationId,
+    ) -> Result<Option<EnvironmentalSite>, String>;
+}
+
+/// Supplies retrieval time without coupling the adapter to a platform clock.
+pub trait NasaPowerClock {
+    fn unix_timestamp(&self) -> i64;
+}
+
+/// Errors returned while adapting NASA POWER to the Green Tech provider port.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum NasaPowerProviderError {
+    SiteResolver(String),
+    SiteNotFound,
+    SiteLocationMismatch,
+    Client(NasaPowerClientError),
+    InvalidQueryResults(EnvironmentalQueryError),
+}
+
+/// Application-port adapter for NASA POWER daily gridded estimates.
+///
+/// Only complete UTC days contained in the requested half-open interval are
+/// returned. Partial boundary days are intentionally excluded because POWER
+/// daily aggregates cannot represent a partial-day observation.
+pub struct NasaPowerEnvironmentalContextProvider<T, S, C> {
+    client: NasaPowerDailyClient<T>,
+    sites: S,
+    clock: C,
+    parameters: Vec<String>,
+}
+
+impl<T, S, C> NasaPowerEnvironmentalContextProvider<T, S, C> {
+    pub fn new(
+        client: NasaPowerDailyClient<T>,
+        sites: S,
+        clock: C,
+        parameters: Vec<String>,
+    ) -> Self {
+        Self {
+            client,
+            sites,
+            clock,
+            parameters,
+        }
+    }
+}
+
+impl<T, S, C> EnvironmentalContextProviderPort for NasaPowerEnvironmentalContextProvider<T, S, C>
+where
+    T: NasaPowerHttpTransport,
+    S: NasaPowerSiteResolver,
+    C: NasaPowerClock,
+{
+    type Error = NasaPowerProviderError;
+
+    fn fetch_observations(
+        &self,
+        query: &EnvironmentalContextQuery,
+    ) -> Result<Vec<ExternalEnvironmentalObservation>, Self::Error> {
+        const SECONDS_PER_DAY: i64 = 86_400;
+        let first_full_day = query.observed_from().div_euclid(SECONDS_PER_DAY)
+            + i64::from(query.observed_from().rem_euclid(SECONDS_PER_DAY) != 0);
+        let end_exclusive_day = query.observed_until().div_euclid(SECONDS_PER_DAY);
+        if first_full_day >= end_exclusive_day {
+            return Ok(Vec::new());
+        }
+
+        let site = self
+            .sites
+            .resolve_site(query.location_id())
+            .map_err(NasaPowerProviderError::SiteResolver)?
+            .ok_or(NasaPowerProviderError::SiteNotFound)?;
+        if site.id() != query.location_id() {
+            return Err(NasaPowerProviderError::SiteLocationMismatch);
+        }
+
+        let start_date = nasa_power_date_from_days(first_full_day);
+        let end_date = nasa_power_date_from_days(end_exclusive_day - 1);
+        let observations = self
+            .client
+            .fetch_daily(
+                &site,
+                query.location_id(),
+                &start_date,
+                &end_date,
+                &self.parameters,
+                self.clock.unix_timestamp(),
+            )
+            .map_err(NasaPowerProviderError::Client)?;
+
+        query
+            .validate_results(&observations)
+            .map_err(NasaPowerProviderError::InvalidQueryResults)?;
+        Ok(observations)
+    }
+}
+
+/// Converts days since the Unix epoch to a Gregorian YYYYMMDD date.
+fn nasa_power_date_from_days(days_since_epoch: i64) -> String {
+    let shifted_days = days_since_epoch + 719_468;
+    let era = if shifted_days >= 0 {
+        shifted_days / 146_097
+    } else {
+        (shifted_days - 146_096) / 146_097
+    };
+    let day_of_era = shifted_days - era * 146_097;
+    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524
+        - day_of_era / 146_096)
+        / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era
+        - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_part = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_part + 2) / 5 + 1;
+    let month = month_part + if month_part < 10 { 3 } else { -9 };
+    year += i64::from(month <= 2);
+    format!("{year:04}{month:02}{day:02}")
+}
+
 /// Converts a strict Gregorian YYYYMMDD date to midnight UTC Unix seconds.
 fn parse_nasa_power_date(value: &str) -> Option<i64> {
     if value.len() != 8 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
@@ -251,7 +375,10 @@ fn parse_nasa_power_date(value: &str) -> Option<i64> {
 
 #[cfg(test)]
 mod tests {
-    use super::{NasaPowerDailyClient, NasaPowerHttpTransport};
+    use super::{
+        NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider,
+        NasaPowerHttpTransport, NasaPowerSiteResolver,
+    };
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
         EnvironmentalQuality,
