@@ -237,8 +237,8 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
             let id =
                 CultivationOperationId::parse(string(operation, "id")?).map_err(|_| invalid())?;
             let occurred_at = integer(operation, "occurred_at")?;
-            if kind == CultivationOperationKind::Harvest {
-                if harvest_details
+            if kind == CultivationOperationKind::Harvest
+                && harvest_details
                     .replace((
                         id,
                         occurred_at,
@@ -247,9 +247,8 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
                         optional_string(operation, "note")?,
                     ))
                     .is_some()
-                {
-                    return Err(invalid());
-                }
+            {
+                return Err(invalid());
             }
         }
         register.start_cycle(cycle.clone()).map_err(|_| invalid())?;
