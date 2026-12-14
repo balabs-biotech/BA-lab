@@ -43,6 +43,8 @@ mod tests {
         EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite, EnvironmentalSiteRegister,
         ExternalEnvironmentalObservation,
     };
+    use super::{NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport};
+    };
 
     struct FakeProvider {
         observations: Result<Vec<ExternalEnvironmentalObservation>, &'static str>,
@@ -215,4 +217,77 @@ mod tests {
             ))
         ));
     }
+
+    #[test]
+    fn nasa_power_provider_observations_flow_into_the_validated_environmental_register() {
+        struct JsonTransport;
+
+        impl NasaPowerHttpTransport for JsonTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                Ok(r#"{
+                    "properties": {
+                        "parameter": {
+                            "T2M": {
+                                "20200101": -999.0,
+                                "20200102": 1.36
+                            }
+                        }
+                    },
+                    "parameters": {
+                        "T2M": { "units": "C" }
+                    }
+                }"#
+                .to_owned())
+            }
+        }
+
+        struct FixedClock;
+
+        impl NasaPowerClock for FixedClock {
+            fn unix_timestamp(&self) -> i64 {
+                1_800_100_000
+            }
+        }
+
+        let sites = site_register();
+        let current = EnvironmentalObservationRegister::default();
+        let provider = NasaPowerEnvironmentalContextProvider::new(
+            NasaPowerDailyClient::new(JsonTransport),
+            sites.clone(),
+            FixedClock,
+            vec!["T2M".to_owned()],
+        );
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            1_577_836_800,
+            1_578_009_600,
+        )
+        .unwrap();
+
+        let result = ingest_environmental_context(&provider, &query, &current, &sites).unwrap();
+
+        assert_eq!(result.observations().len(), 2);
+        let no_data = result
+            .observations()
+            .iter()
+            .find(|record| record.observed_from() == 1_577_836_800)
+            .unwrap();
+        assert_eq!(no_data.value(), -999.0);
+        assert_eq!(no_data.quality(), EnvironmentalQuality::NoData);
+        let measured = result
+            .observations()
+            .iter()
+            .find(|record| record.observed_from() == 1_577_923_200)
+            .unwrap();
+        assert_eq!(measured.value(), 1.36);
+        assert_eq!(measured.unit_code(), "C");
+        assert_eq!(measured.quality(), EnvironmentalQuality::Accepted);
+        assert_eq!(measured.provider(), EnvironmentalProvider::NasaPower);
+        assert_eq!(measured.dataset(), "POWER");
+        assert_eq!(
+            measured.source_url(),
+            "https://power.larc.nasa.gov/api/temporal/daily"
+        );
+    }
+
 }
