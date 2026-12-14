@@ -53,9 +53,9 @@ fn sensor_inventory_and_telemetry_round_trip_through_scoped_sqlite_records() {
             vec!["air_temperature".to_owned()],
             1_700_000_000,
             None,
-            )
-            .unwrap()],
-            &sites,
+        )
+        .unwrap()],
+        &sites,
     )
     .unwrap();
     let telemetry = EnvironmentalTelemetryRegister::new(
@@ -282,17 +282,17 @@ fn coordinated_device_upsert_commits_both_registers_in_one_sqlite_transaction() 
 
     let (updated_sensors, updated_telemetry) = upsert_environmental_device_state(
         &original_sensors,
-            &original_telemetry,
-            vec![EnvironmentalSensor::new(
+        &original_telemetry,
+        vec![EnvironmentalSensor::new(
             "sensor-atomic-1",
             EnvironmentalLocationId::parse("field-device").unwrap(),
             "precision_temperature_probe",
             vec!["air_temperature".to_owned()],
             1_700_000_000,
             None,
-            )
-            .unwrap()],
-            vec![EnvironmentalTelemetry::new(
+        )
+        .unwrap()],
+        vec![EnvironmentalTelemetry::new(
             "reading-atomic-1",
             "sensor-atomic-1",
             "air_temperature",
