@@ -1479,12 +1479,10 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn authenticated_laboratory_measurement_query_restores_scoped_history_offline() {
         use cultureops_core::{
-            CultureId, MeasurementHistoryPort, MeasurementId, MeasurementRecord,
-            ObservationTarget,
+            CultureId, MeasurementHistoryPort, MeasurementId, MeasurementRecord, ObservationTarget,
         };
 
         let path = database_path();
@@ -1509,8 +1507,7 @@ mod tests {
         let scope = LocalStorageScope::from_context(&context());
         let mut write = store.begin_local(&scope).unwrap();
         assert_eq!(
-            MeasurementHistoryPort::append(&store, &mut write, &context(), measurement, 0)
-                .unwrap(),
+            MeasurementHistoryPort::append(&store, &mut write, &context(), measurement, 0).unwrap(),
             1
         );
         write.commit().unwrap();
@@ -1564,5 +1561,4 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
