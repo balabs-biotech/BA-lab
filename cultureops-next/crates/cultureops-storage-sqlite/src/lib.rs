@@ -7108,12 +7108,8 @@ mod tests {
         let partition = scope("measurement-v2-user", "measurement-v2-org");
         let measurement = cultureops_laboratory::MeasurementRecord::new(
             "measurement-v2-typed-1",
-            MeasurementSubject::from_versioned(
-                MeasurementSubjectKind::Sample,
-                "sample:β",
-                3,
-            )
-            .unwrap(),
+            MeasurementSubject::from_versioned(MeasurementSubjectKind::Sample, "sample:β", 3)
+                .unwrap(),
             "temperature",
             24.5,
             "Cel",
@@ -7155,7 +7151,11 @@ mod tests {
             "sample:β"
         );
         assert_eq!(
-            pending[0].payload().subject().reference().contract_version(),
+            pending[0]
+                .payload()
+                .subject()
+                .reference()
+                .contract_version(),
             3
         );
         let metadata = pending[0].payload_metadata().unwrap();
