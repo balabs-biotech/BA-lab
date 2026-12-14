@@ -101,6 +101,24 @@ where
         .map_err(CultivationRuntimeError::Domain)
 }
 
+/// Reads one complete crop cycle, including its persisted operations and observations,
+/// from the authenticated user's local SQLite scope.
+pub fn get_cultivation_cycle<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    cycle_id: &CropCycleId,
+) -> Result<CropCycle, CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let register = load_cultivation_register(sessions, credential, store)?;
+    register
+        .cycle(cycle_id)
+        .cloned()
+        .map_err(CultivationRuntimeError::Domain)
+}
+
 /// Saves the full cultivation register atomically in the authenticated user's
 /// local SQLite scope. No caller-supplied user or organization identifiers are used.
 pub fn save_cultivation_register<S>(
@@ -791,6 +809,14 @@ mod tests {
         assert_eq!(cycle.observations().len(), 1);
         assert_eq!(cycle.observations()[0].parameter(), "soil_moisture");
         assert_eq!(cycle.observations()[0].value(), 31.5);
+        let queried_cycle =
+            get_cultivation_cycle(&sessions, &credential, &store, &cycle_id).unwrap();
+        assert_eq!(queried_cycle.operations().len(), 1);
+        assert_eq!(queried_cycle.observations().len(), 1);
+        assert_eq!(
+            queried_cycle.observations()[0].note(),
+            Some("After irrigation")
+        );
         assert_eq!(
             restored.plot(&plot_id).unwrap().name(),
             "Expanded command plot"
