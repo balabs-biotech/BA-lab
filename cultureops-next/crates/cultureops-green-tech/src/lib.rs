@@ -36,7 +36,6 @@ environmental_id!(EnvironmentalObservationId);
 environmental_id!(EnvironmentalLocationId);
 environmental_id!(EnvironmentalSensorId);
 
-
 /// A named, georeferenced field, greenhouse, plot or monitoring location.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnvironmentalSite {
@@ -114,7 +113,9 @@ impl EnvironmentalSiteRegister {
         Ok(Self { sites })
     }
 
-    pub fn sites(&self) -> &[EnvironmentalSite] { &self.sites }
+    pub fn sites(&self) -> &[EnvironmentalSite] {
+        &self.sites
+    }
 
     pub fn site(
         &self,
