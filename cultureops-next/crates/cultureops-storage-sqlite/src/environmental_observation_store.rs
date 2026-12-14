@@ -195,9 +195,10 @@ mod tests {
         UserId,
     };
     use cultureops_green_tech::{
-        EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
-        EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
-        EnvironmentalSite, EnvironmentalSiteRegister, ExternalEnvironmentalObservation,
+        EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
+        EnvironmentalObservationId, EnvironmentalObservationKind, EnvironmentalObservationRegister,
+        EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite, EnvironmentalSiteRegister,
+        ExternalEnvironmentalObservation,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -249,6 +250,64 @@ mod tests {
             "https://power.larc.nasa.gov/api/temporal/daily",
         )
         .unwrap()
+    }
+
+
+    struct StaticEnvironmentalProvider {
+        observations: Vec<ExternalEnvironmentalObservation>,
+    }
+
+    impl EnvironmentalContextProviderPort for StaticEnvironmentalProvider {
+        type Error = &'static str;
+
+        fn fetch_observations(
+            &self,
+            _query: &EnvironmentalContextQuery,
+        ) -> Result<Vec<ExternalEnvironmentalObservation>, Self::Error> {
+            Ok(self.observations.clone())
+        }
+    }
+
+    #[test]
+    fn provider_ingestion_validates_and_persists_through_sqlite_as_one_application_flow() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = scope("user-a", "org-a");
+        let sites = sites();
+        let current = EnvironmentalObservationRegister::default();
+        let provider = StaticEnvironmentalProvider {
+            observations: vec![observation("power-ingested", 23.0)],
+        };
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            1_699_999_999,
+            1_700_086_401,
+        )
+        .unwrap();
+
+        let ingested = cultureops_application_adapters::ingest_and_persist_environmental_context(
+            &provider,
+            &query,
+            &current,
+            &sites,
+            |register| {
+                let mut transaction = store.begin_local(&scope).map_err(|_| "begin failed")?;
+                transaction
+                    .save_environmental_observations(register)
+                    .map_err(|_| "save failed")?;
+                transaction.commit().map_err(|_| "commit failed")
+            },
+        )
+        .unwrap();
+
+        assert_eq!(ingested.observations().len(), 1);
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read.load_environmental_observations(&sites).unwrap();
+        assert_eq!(restored, ingested);
+
+        drop(read);
+        drop(store);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
