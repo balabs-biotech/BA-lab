@@ -282,9 +282,9 @@ mod tests {
             ApplicationReferenceKind::MycologyCulture,
             "CUL-LINK",
         )) {
-            Ok(
-                ResolvedApplicationReference::BiologicalCultureWithMaterial { material, .. },
-            ) => {
+            Ok(ResolvedApplicationReference::BiologicalCultureWithMaterial {
+                material, ..
+            }) => {
                 assert_eq!(material.as_str(), "MAT-OPAQUE");
                 assert_eq!(material.contract_version(), 2);
             }
