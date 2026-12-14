@@ -3774,10 +3774,10 @@ mod tests {
     #[test]
     fn retryable_worker_response_persists_deadline_and_prevents_early_redispatch() {
         use cultureops_core::{
-            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest, SyncCapabilityDocument,
-            SyncDigestCapability, SyncPayloadSchemaCapability, SyncProtocolVersion,
-            SyncServerResponse, SyncServerRetryableFailure, SyncServerTransientCode,
-            SyncTransportEnvelope, UserId,
+            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest,
+            SyncCapabilityDocument, SyncDigestCapability, SyncPayloadSchemaCapability,
+            SyncProtocolVersion, SyncServerResponse, SyncServerRetryableFailure,
+            SyncServerTransientCode, SyncTransportEnvelope, UserId,
         };
         use cultureops_laboratory::{
             MeasurementRecord, MeasurementSubject, MeasurementSubjectKind,
@@ -3957,9 +3957,10 @@ mod tests {
     #[test]
     fn typed_measurement_is_transported_and_acknowledged_with_its_pinned_binary_payload() {
         use cultureops_core::{
-            ApplicationContext, OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest, SyncCapabilityDocument,
-            SyncDigestCapability, SyncOperationPhaseKind, SyncPayloadSchemaCapability,
-            SyncProtocolVersion, SyncServerResponse, SyncTransportEnvelope, UserId,
+            ApplicationContext, OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest,
+            SyncCapabilityDocument, SyncDigestCapability, SyncOperationPhaseKind,
+            SyncPayloadSchemaCapability, SyncProtocolVersion, SyncServerResponse,
+            SyncTransportEnvelope, UserId,
         };
         use cultureops_laboratory::{
             MeasurementRecord, MeasurementSubject, MeasurementSubjectKind,
