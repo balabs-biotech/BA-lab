@@ -14,6 +14,7 @@ use cultureops_core::{
     SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
 };
 mod environmental_observation_store;
+mod environmental_device_store;
 
 use cultureops_laboratory::{
     MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister,
@@ -294,6 +295,8 @@ pub enum SqliteStorageError {
     InvalidStoredMaterialLot,
     InvalidStoredStockFulfillment,
     InvalidStoredEnvironmentalObservation,
+    InvalidStoredEnvironmentalSensor,
+    InvalidStoredEnvironmentalTelemetry,
     InvalidStockFulfillmentAppend,
 }
 
@@ -412,6 +415,12 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidStoredEnvironmentalObservation => formatter.write_str(
                 "stored environmental observation failed domain validation",
             ),
+            Self::InvalidStoredEnvironmentalSensor => {
+                formatter.write_str("stored environmental sensor failed domain validation")
+            }
+            Self::InvalidStoredEnvironmentalTelemetry => {
+                formatter.write_str("stored environmental telemetry failed domain validation")
+            }
             Self::InvalidStockFulfillmentAppend => formatter.write_str(
                 "stock fulfillment append failed domain validation",
             ),
