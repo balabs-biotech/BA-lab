@@ -576,6 +576,53 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_provider_returns_empty_for_a_window_without_a_complete_utc_day() {
+        use cultureops_green_tech::{
+            EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
+        };
+
+        struct UnusedTransport;
+        impl NasaPowerHttpTransport for UnusedTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                panic!("transport must not be called when the query contains no full UTC day");
+            }
+        }
+        struct UnusedSites;
+        impl NasaPowerSiteResolver for UnusedSites {
+            fn resolve_site(
+                &self,
+                _location_id: &EnvironmentalLocationId,
+            ) -> Result<Option<cultureops_green_tech::EnvironmentalSite>, String> {
+                panic!("site resolution is unnecessary when the query contains no full UTC day");
+            }
+        }
+        struct FixedClock;
+        impl NasaPowerClock for FixedClock {
+            fn unix_timestamp(&self) -> i64 {
+                1_800_100_000
+            }
+        }
+
+        let location = EnvironmentalLocationId::parse("field-north").unwrap();
+        let provider = NasaPowerEnvironmentalContextProvider::new(
+            NasaPowerDailyClient::new(UnusedTransport),
+            UnusedSites,
+            FixedClock,
+            vec!["T2M".to_owned()],
+        );
+        let query = EnvironmentalContextQuery::new(
+            location,
+            1_577_880_000,
+            1_577_923_200,
+        )
+        .unwrap();
+
+        let observations = provider.fetch_observations(&query).unwrap();
+
+        assert!(observations.is_empty());
+    }
+
+    #[test]
     fn nasa_power_client_fetches_and_decodes_a_daily_response_through_injected_transport() {
         use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSite};
 
