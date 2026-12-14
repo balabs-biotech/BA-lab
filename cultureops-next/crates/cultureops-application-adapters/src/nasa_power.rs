@@ -799,3 +799,35 @@ mod tests {
         );
     }
 }
+    #[test]
+    fn nasa_power_site_resolver_reads_the_canonical_environmental_site_register() {
+        use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSite, EnvironmentalSiteRegister};
+
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("field-canonical").unwrap(),
+            "Canonical field",
+            36.75,
+            3.05,
+            Some(120.0),
+        )
+        .unwrap();
+        let register = EnvironmentalSiteRegister::new(vec![site]).unwrap();
+        let requested = EnvironmentalLocationId::parse("field-canonical").unwrap();
+
+        let resolved = NasaPowerSiteResolver::resolve_site(&register, &requested).unwrap();
+
+        assert_eq!(resolved.unwrap().id(), &requested);
+    }
+
+    #[test]
+    fn nasa_power_site_resolver_returns_none_for_a_missing_registered_site() {
+        use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSiteRegister};
+
+        let register = EnvironmentalSiteRegister::default();
+        let requested = EnvironmentalLocationId::parse("field-absent").unwrap();
+
+        let resolved = NasaPowerSiteResolver::resolve_site(&register, &requested).unwrap();
+
+        assert!(resolved.is_none());
+    }
+
