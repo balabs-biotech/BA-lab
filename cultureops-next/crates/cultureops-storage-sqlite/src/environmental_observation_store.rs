@@ -459,8 +459,7 @@ mod tests {
                 r#"{"source_parameter":"T2M","source_time_standard":"NASA POWER daily local solar time"}"#,
             )
             .unwrap();
-        let register =
-            EnvironmentalObservationRegister::new(vec![enriched], &sites()).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![enriched], &sites()).unwrap();
 
         let mut write = store.begin_local(&scope).unwrap();
         write.save_environmental_observations(&register).unwrap();
@@ -481,5 +480,4 @@ mod tests {
         drop(reopened);
         let _ = std::fs::remove_file(path);
     }
-
 }
