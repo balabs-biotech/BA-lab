@@ -430,32 +430,32 @@ where
         .authenticate(credential)
         .map_err(LaboratoryMeasurementRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let mut transaction = store.begin_local(&scope).map_err(|source| {
-        LaboratoryMeasurementRuntimeError::Storage {
-            stage: LaboratoryMeasurementStorageStage::BeginRead,
-            source,
-        }
-    })?;
-    let snapshot = MeasurementHistoryPort::load_for_target(store, &mut transaction, &context, target)
+    let mut transaction =
+        store
+            .begin_local(&scope)
+            .map_err(|source| LaboratoryMeasurementRuntimeError::Storage {
+                stage: LaboratoryMeasurementStorageStage::BeginRead,
+                source,
+            })?;
+    let snapshot =
+        MeasurementHistoryPort::load_for_target(store, &mut transaction, &context, target)
+            .map_err(|source| LaboratoryMeasurementRuntimeError::Storage {
+                stage: LaboratoryMeasurementStorageStage::LoadHistory,
+                source,
+            })?;
+    transaction
+        .commit()
         .map_err(|source| LaboratoryMeasurementRuntimeError::Storage {
-            stage: LaboratoryMeasurementStorageStage::LoadHistory,
-            source,
-        })?;
-    transaction.commit().map_err(|source| {
-        LaboratoryMeasurementRuntimeError::Storage {
             stage: LaboratoryMeasurementStorageStage::CommitRead,
             source,
-        }
-    })?;
+        })?;
 
     let subject = match target {
         ObservationTarget::Culture(id) => MeasurementSubject::culture(id.as_str()),
         ObservationTarget::Sample(id) => MeasurementSubject::sample(id.as_str()),
     }
     .map_err(|_| {
-        LaboratoryMeasurementRuntimeError::Domain(
-            LaboratoryMeasurementDomainError::InvalidSubject,
-        )
+        LaboratoryMeasurementRuntimeError::Domain(LaboratoryMeasurementDomainError::InvalidSubject)
     })?;
 
     let records = snapshot
