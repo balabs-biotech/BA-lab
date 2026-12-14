@@ -9,6 +9,7 @@ mod composed_relationships;
 mod culture_composition;
 mod laboratory_relationships;
 mod material_catalog;
+mod measurement_composition;
 mod mycology_composition;
 mod mycology_relationships;
 
@@ -19,6 +20,9 @@ pub use composed_relationships::{
 pub use culture_composition::{build_validated_mycology_culture_register, CultureCompositionError};
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
+pub use measurement_composition::{
+    build_validated_measurement_register, MeasurementCompositionError,
+};
 pub use mycology_composition::{
     build_mycology_composition, MycologyComposition, MycologyCompositionError,
     MycologyObservationEventLinkError, MycologyTimelineEntry,
