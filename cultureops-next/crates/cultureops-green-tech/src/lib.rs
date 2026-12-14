@@ -1418,3 +1418,94 @@ mod device_upsert_tests {
         assert_eq!(current.readings().len(), 1);
     }
 }
+
+
+#[cfg(test)]
+mod sensor_lifecycle_revision_tests {
+    use super::*;
+
+    fn sites() -> EnvironmentalSiteRegister {
+        EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("lifecycle-site").unwrap(),
+            "Lifecycle Site",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()])
+        .unwrap()
+    }
+
+    fn sensor(retired_at: Option<i64>) -> EnvironmentalSensor {
+        EnvironmentalSensor::new(
+            "lifecycle-sensor",
+            EnvironmentalLocationId::parse("lifecycle-site").unwrap(),
+            "weather-station",
+            vec!["air_temperature".to_owned()],
+            1_000,
+            retired_at,
+        )
+        .unwrap()
+    }
+
+    fn reading(id: &str, observed_at: i64) -> EnvironmentalTelemetry {
+        EnvironmentalTelemetry::new(
+            id,
+            "lifecycle-sensor",
+            "air_temperature",
+            21.0,
+            "degC",
+            observed_at,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn retirement_preserves_historical_readings_and_allows_reading_at_retirement_time() {
+        let sites = sites();
+        let active = EnvironmentalSensorRegister::new(vec![sensor(None)], &sites).unwrap();
+        let history = EnvironmentalTelemetryRegister::new(
+            vec![reading("before-retirement", 1_400), reading("at-retirement", 1_500)],
+            &active,
+        )
+        .unwrap();
+
+        let retired = active.upsert_batch(vec![sensor(Some(1_500))], &sites).unwrap();
+        let retained = history.upsert_batch(Vec::new(), &retired).unwrap();
+
+        assert_eq!(retained.readings().len(), 2);
+        assert_eq!(retained.reading("before-retirement").unwrap().observed_at(), 1_400);
+        assert_eq!(retained.reading("at-retirement").unwrap().observed_at(), 1_500);
+    }
+
+    #[test]
+    fn retirement_revision_before_existing_reading_is_rejected_without_mutating_source() {
+        let sites = sites();
+        let active = EnvironmentalSensorRegister::new(vec![sensor(None)], &sites).unwrap();
+        let history = EnvironmentalTelemetryRegister::new(
+            vec![reading("historical-reading", 1_400)],
+            &active,
+        )
+        .unwrap();
+
+        let result = active.upsert_batch(vec![sensor(Some(1_300))], &sites);
+        assert_eq!(result, Err(EnvironmentalContextError::InvalidSensorLifecycle));
+        assert_eq!(active.sensor("lifecycle-sensor").unwrap().retired_at(), None);
+        assert_eq!(history.readings().len(), 1);
+    }
+
+    #[test]
+    fn telemetry_after_retirement_is_rejected_while_existing_history_remains_valid() {
+        let sites = sites();
+        let active = EnvironmentalSensorRegister::new(vec![sensor(Some(1_500))], &sites).unwrap();
+        let history = EnvironmentalTelemetryRegister::new(
+            vec![reading("historical-reading", 1_400)],
+            &active,
+        )
+        .unwrap();
+
+        let after_retirement = history.upsert_batch(vec![reading("late-reading", 1_501)], &active);
+        assert_eq!(after_retirement, Err(EnvironmentalContextError::InvalidTelemetryTime));
+        assert_eq!(history.readings().len(), 1);
+    }
+}
