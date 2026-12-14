@@ -60,6 +60,8 @@ pub enum CultivationError {
     OperationBeforePlanting,
     OperationOutOfOrder,
     HarvestBeforeLastOperation,
+    HarvestBeforePlanting,
+    HarvestMustCompleteCycle,
     ObservationOutsideCycle,
 }
 
@@ -478,6 +480,9 @@ impl CultivationRegister {
         if cycle.status() != CropCycleStatus::Active {
             return Err(CultivationError::CycleAlreadyClosed);
         }
+        if operation.kind() == CultivationOperationKind::Harvest {
+            return Err(CultivationError::HarvestMustCompleteCycle);
+        }
         if operation.occurred_at() < cycle.planted_at() {
             return Err(CultivationError::OperationBeforePlanting);
         }
@@ -519,6 +524,9 @@ impl CultivationRegister {
             .ok_or(CultivationError::CycleNotFound)?;
         if cycle.status() != CropCycleStatus::Active {
             return Err(CultivationError::CycleAlreadyClosed);
+        }
+        if harvested_at < cycle.planted_at() {
+            return Err(CultivationError::HarvestBeforePlanting);
         }
         if cycle
             .operations()
@@ -696,6 +704,40 @@ mod tests {
         assert!(matches!(
             register.record_observation(&cycle_id, observation),
             Err(CultivationError::ObservationOutsideCycle)
+        ));
+    }
+
+    #[test]
+    fn harvest_cannot_precede_planting_even_without_field_operations() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-1")).unwrap();
+
+        assert!(matches!(
+            register.complete_cycle(
+                &CropCycleId::parse("cycle-1").unwrap(),
+                CultivationOperationId::parse("harvest-early").unwrap(),
+                1_699_999_999,
+                5.0,
+            ),
+            Err(CultivationError::HarvestBeforePlanting)
+        ));
+        assert_eq!(
+            register.cycle(&CropCycleId::parse("cycle-1").unwrap()).unwrap().status(),
+            CropCycleStatus::Active
+        );
+    }
+
+    #[test]
+    fn harvest_operations_must_close_the_cycle_through_completion() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-1")).unwrap();
+        let operation = operation("manual-harvest", 1_700_050_000, CultivationOperationKind::Harvest);
+
+        assert!(matches!(
+            register.record_operation(&CropCycleId::parse("cycle-1").unwrap(), operation),
+            Err(CultivationError::HarvestMustCompleteCycle)
         ));
     }
 
