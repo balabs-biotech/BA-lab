@@ -1,3 +1,39 @@
+use cultureops_green_tech::{
+    EnvironmentalContextError, EnvironmentalContextProviderPort, EnvironmentalContextQuery,
+    EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
+};
+
+/// Failure stages for fetching, validating and adding external environmental evidence.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EnvironmentalIngestionError<E> {
+    Provider(E),
+    Query(EnvironmentalQueryError),
+    Register(EnvironmentalContextError),
+}
+
+/// Fetches provider evidence, validates its requested scope, then returns a new
+/// register containing the complete batch. No persistence or database writes
+/// are performed by this application adapter.
+pub fn ingest_environmental_context<P>(
+    provider: &P,
+    query: &EnvironmentalContextQuery,
+    current: &EnvironmentalObservationRegister,
+    sites: &EnvironmentalSiteRegister,
+) -> Result<EnvironmentalObservationRegister, EnvironmentalIngestionError<P::Error>>
+where
+    P: EnvironmentalContextProviderPort,
+{
+    let incoming = provider
+        .fetch_observations(query)
+        .map_err(EnvironmentalIngestionError::Provider)?;
+    query
+        .validate_results(&incoming)
+        .map_err(EnvironmentalIngestionError::Query)?;
+    current
+        .append_batch(incoming, sites)
+        .map_err(EnvironmentalIngestionError::Register)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -48,7 +84,7 @@ mod tests {
             EnvironmentalProvider::NasaPower,
             "POWER",
             "T2M",
-            21.5,
+            if quality == EnvironmentalQuality::NoData { -999.0 } else { 21.5 },
             "C",
             from,
             until,
@@ -92,7 +128,7 @@ mod tests {
         assert_eq!(stored.provider(), EnvironmentalProvider::NasaPower);
         assert_eq!(stored.dataset(), "POWER");
         assert_eq!(stored.parameter_code(), "T2M");
-        assert_eq!(stored.value(), 21.5);
+        assert_eq!(stored.value(), -999.0);
         assert_eq!(stored.unit_code(), "C");
         assert_eq!(stored.quality(), EnvironmentalQuality::NoData);
         assert_eq!(
