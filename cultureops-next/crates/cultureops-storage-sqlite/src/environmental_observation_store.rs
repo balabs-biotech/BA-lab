@@ -36,6 +36,25 @@ impl SqliteTransaction {
         self.put_records_batch(RECORD_TYPE, &records)
     }
 
+    /// Upserts provider revisions by their stable observation IDs.
+    /// This is separate from append-only save semantics used by ordinary batches.
+    pub fn upsert_environmental_observations(
+        &mut self,
+        register: &EnvironmentalObservationRegister,
+    ) -> Result<(), SqliteStorageError> {
+        let records = register
+            .observations()
+            .iter()
+            .map(|observation| {
+                (
+                    observation.id().as_str().to_owned(),
+                    encode_observation(observation),
+                )
+            })
+            .collect::<Vec<_>>();
+        self.upsert_records_batch(RECORD_TYPE, &records)
+    }
+
     /// Loads only this transaction's user/organization observations and
     /// revalidates every record against the canonical site register.
     pub fn load_environmental_observations(
@@ -480,4 +499,43 @@ mod tests {
         drop(reopened);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn environmental_observation_upsert_replaces_provider_revision_and_metadata() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = scope("user-upsert", "org-upsert");
+        let initial = EnvironmentalObservationRegister::new(
+            vec![observation("power-revision", 20.0)],
+            &sites(),
+        )
+        .unwrap();
+        let mut write = store.begin_local(&scope).unwrap();
+        write.save_environmental_observations(&initial).unwrap();
+        write.commit().unwrap();
+
+        let revised = observation("power-revision", 24.5)
+            .with_source_metadata_json(r#"{"revision":"provider-refresh-2"}"#)
+            .unwrap();
+        let revised_register =
+            EnvironmentalObservationRegister::new(vec![revised], &sites()).unwrap();
+        let mut update = store.begin_local(&scope).unwrap();
+        update
+            .upsert_environmental_observations(&revised_register)
+            .unwrap();
+        update.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read.load_environmental_observations(&sites()).unwrap();
+        assert_eq!(restored.observations().len(), 1);
+        assert_eq!(restored.observations()[0].value(), 24.5);
+        assert_eq!(
+            restored.observations()[0].source_metadata_json(),
+            Some(r#"{"revision":"provider-refresh-2"}"#)
+        );
+
+        drop(read);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
