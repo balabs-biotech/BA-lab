@@ -23,7 +23,8 @@ function levelOpacity(level){const thresholds=[0,.10,.22,.85,1.2,1.8,2.5,3.5],t=
 function screen(n){return{x:w/2+offset.x+n.x*scale,y:h/2+offset.y+n.y*scale}}
 function buildNetwork(){
  canvas.dataset.engine="public-mycology-constellation";canvas.dataset.geometryEngine="academy-shared-vern-pixi";
- const graph=createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren});
+ const layout=w<600?"portrait":"landscape";canvas.dataset.layout=layout;
+ const graph=createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren},{layout});
  nodes=graph.nodes;edges=graph.edges;byId=graph.byId;relationIndex=graph.relationIndex;canvas.dataset.hubConnections=String(edges.filter(edge=>edge.hubLink).length);
  for(const [key,value] of Object.entries(graph.stats))canvas.dataset[key]=String(value);
  canvas.dataset.universeCount=String(graph.stats.universeCount);
@@ -53,7 +54,7 @@ function fitOverview(){
  targetScale=clamp(Math.min(scaleX,scaleY)*1.12,.08,.72);
  targetOffset={x:-origin.x*targetScale,y:-origin.y*targetScale};
 }
-function resize(){const r=canvas.parentElement.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);if(pixiRenderer)pixiRenderer.resize(w,h);if(nodes.length){fitOverview();scale=targetScale;offset={...targetOffset};draw();}}
+function resize(){const r=canvas.parentElement.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);if(pixiRenderer)pixiRenderer.resize(w,h);if(nodes.length){const layout=w<600?"portrait":"landscape";if(canvas.dataset.layout!==layout){buildNetwork();selected=null;viewHistory=[];updateSelection();}fitOverview();scale=targetScale;offset={...targetOffset};draw();}}
 function draw(){if(!pixiRenderer)return;canvas.dataset.scale=String(scale);canvas.dataset.targetScale=String(targetScale);canvas.dataset.viewportWidth=String(w);canvas.dataset.viewportHeight=String(h);canvas.dataset.targetFocusY=String(selected?h/2+targetOffset.y+selected.y*targetScale:h/2);pixiRenderer.render({nodes,edges,selected,hovered,scale,offset,width:w,height:h,reduced,lang,time:performance.now()});}
 function syncUniverseRail(n){
  const root=n?(n.level===0?n.id:n.rootId):null;
