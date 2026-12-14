@@ -290,8 +290,7 @@ impl CultivationRegister {
             return Err(CultivationError::DuplicateCycle);
         }
         if self.cycles.values().any(|existing| {
-            existing.plot_id() == cycle.plot_id()
-                && existing.status() == CropCycleStatus::Active
+            existing.plot_id() == cycle.plot_id() && existing.status() == CropCycleStatus::Active
         }) {
             return Err(CultivationError::ActiveCycleAlreadyExists);
         }
@@ -430,11 +429,7 @@ mod tests {
         .unwrap()
     }
 
-    fn operation(
-        id: &str,
-        at: i64,
-        kind: CultivationOperationKind,
-    ) -> CultivationOperation {
+    fn operation(id: &str, at: i64, kind: CultivationOperationKind) -> CultivationOperation {
         CultivationOperation::new(
             CultivationOperationId::parse(id).unwrap(),
             at,
