@@ -312,7 +312,10 @@ fn coordinated_device_upsert_commits_both_registers_in_one_sqlite_transaction() 
     .unwrap();
 
     assert_eq!(
-        updated_sensors.sensor("sensor-atomic-1").unwrap().sensor_type(),
+        updated_sensors
+            .sensor("sensor-atomic-1")
+            .unwrap()
+            .sensor_type(),
         "precision_temperature_probe"
     );
     assert_eq!(updated_telemetry.readings()[0].value(), 21.5);
