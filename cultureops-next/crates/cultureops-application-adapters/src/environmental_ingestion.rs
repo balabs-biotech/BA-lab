@@ -221,6 +221,40 @@ mod tests {
     }
 
     #[test]
+    fn persistence_failure_is_returned_after_a_validated_batch_without_mutating_current_state() {
+        let sites = site_register();
+        let current = EnvironmentalObservationRegister::default();
+        let provider = FakeProvider {
+            observations: Ok(vec![observation(
+                "power-persist-failure",
+                "field-a",
+                1_000,
+                1_500,
+                EnvironmentalQuality::Accepted,
+            )]),
+        };
+
+        let result = ingest_and_persist_environmental_context(
+            &provider,
+            &query(),
+            &current,
+            &sites,
+            |register| {
+                assert_eq!(register.observations().len(), 1);
+                Err("disk unavailable")
+            },
+        );
+
+        assert!(matches!(
+            result,
+            Err(EnvironmentalIngestionPersistenceError::Persistence(
+                "disk unavailable"
+            ))
+        ));
+        assert!(current.observations().is_empty());
+    }
+
+    #[test]
     fn nasa_power_provider_observations_flow_into_the_validated_environmental_register() {
         struct JsonTransport;
 
