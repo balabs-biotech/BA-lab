@@ -89,3 +89,59 @@ fn sensor_inventory_and_telemetry_round_trip_through_scoped_sqlite_records() {
     drop(store);
     let _ = std::fs::remove_file(path);
 }
+
+
+#[test]
+fn sensor_inventory_and_telemetry_are_isolated_between_user_organization_scopes() {
+    let path = database_path();
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let sites = sites();
+    let sensors = EnvironmentalSensorRegister::new(
+        vec![EnvironmentalSensor::new(
+            "sensor-scoped-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "temperature_probe",
+            vec!["air_temperature".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        &sites,
+    )
+    .unwrap();
+    let telemetry = EnvironmentalTelemetryRegister::new(
+        vec![EnvironmentalTelemetry::new(
+            "telemetry-scoped-1",
+            "sensor-scoped-1",
+            "air_temperature",
+            21.0,
+            "degC",
+            1_700_000_100,
+        )
+        .unwrap()],
+        &sensors,
+    )
+    .unwrap();
+
+    let owner_scope = scope();
+    let mut write = store.begin_local(&owner_scope).unwrap();
+    write.save_environmental_sensors(&sensors).unwrap();
+    write.save_environmental_telemetry(&telemetry).unwrap();
+    write.commit().unwrap();
+
+    let other_scope = LocalStorageScope::from_context(&ApplicationContext::new(
+        UserId::parse("other-device-user").unwrap(),
+        OrganizationId::parse("other-device-org").unwrap(),
+        RequestId::parse("other-device-store-test").unwrap(),
+    ));
+    let read = store.begin_local(&other_scope).unwrap();
+    let other_sensors = read.load_environmental_sensors(&sites).unwrap();
+    let other_telemetry = read.load_environmental_telemetry(&other_sensors).unwrap();
+
+    assert!(other_sensors.sensors().is_empty());
+    assert!(other_telemetry.readings().is_empty());
+
+    drop(read);
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
