@@ -756,6 +756,26 @@ mod tests {
             &sessions,
             &credential,
             &store,
+            CultivationCommand::RecordObservation {
+                cycle_id: cycle_id.clone(),
+                observation: cultureops_green_tech::AgronomicObservation::new(
+                    cultureops_green_tech::AgronomicObservationId::parse("command-observation").unwrap(),
+                    1_700_020_000,
+                    cultureops_green_tech::AgronomicObservationKind::Soil,
+                    "soil_moisture",
+                    31.5,
+                    "%",
+                    Some("After irrigation".to_owned()),
+                )
+                .unwrap(),
+            },
+        )
+        .unwrap();
+
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
             CultivationCommand::RescheduleCycle {
                 cycle_id: cycle_id.clone(),
                 expected_harvest_at: Some(1_700_120_000),
@@ -768,6 +788,9 @@ mod tests {
         assert_eq!(cycle.crop_code(), "pepper");
         assert_eq!(cycle.expected_harvest_at(), Some(1_700_120_000));
         assert_eq!(cycle.operations().len(), 1);
+        assert_eq!(cycle.observations().len(), 1);
+        assert_eq!(cycle.observations()[0].parameter(), "soil_moisture");
+        assert_eq!(cycle.observations()[0].value(), 31.5);
         assert_eq!(
             restored.plot(&plot_id).unwrap().name(),
             "Expanded command plot"
