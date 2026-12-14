@@ -933,6 +933,67 @@ mod tests {
         );
     }
     #[test]
+    fn cycle_progress_reports_elapsed_time_activity_and_harvest_delay() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-progress")).unwrap();
+        let id = CropCycleId::parse("cycle-progress").unwrap();
+        register
+            .record_operation(
+                &id,
+                operation("progress-irrigation", 1_700_010_000, CultivationOperationKind::Irrigation),
+            )
+            .unwrap();
+        register
+            .record_observation(
+                &id,
+                AgronomicObservation::new(
+                    AgronomicObservationId::parse("progress-observation").unwrap(),
+                    1_700_020_000,
+                    AgronomicObservationKind::Growth,
+                    "height",
+                    18.0,
+                    "cm",
+                    None,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+
+        let progress = register.cycle_progress(&id, 1_700_200_000).unwrap();
+        assert_eq!(progress.days_since_planting(), 2);
+        assert_eq!(progress.operation_count(), 1);
+        assert_eq!(progress.observation_count(), 1);
+        assert_eq!(progress.overdue_days(), Some(1));
+        assert_eq!(progress.yield_kg(), None);
+    }
+
+    #[test]
+    fn cycle_progress_stops_at_harvest_and_rejects_dates_before_planting() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-progress")).unwrap();
+        let id = CropCycleId::parse("cycle-progress").unwrap();
+        register
+            .complete_cycle(
+                &id,
+                CultivationOperationId::parse("progress-harvest").unwrap(),
+                1_700_050_000,
+                24.0,
+            )
+            .unwrap();
+
+        let progress = register.cycle_progress(&id, 1_700_300_000).unwrap();
+        assert_eq!(progress.days_since_planting(), 0);
+        assert_eq!(progress.overdue_days(), None);
+        assert_eq!(progress.yield_kg(), Some(24.0));
+        assert_eq!(
+            register.cycle_progress(&id, 1_699_999_999),
+            Err(CultivationError::InvalidTimestamp)
+        );
+    }
+
+    #[test]
     fn rescheduling_active_cycle_updates_only_the_expected_harvest_date() {
         let mut register = CultivationRegister::new();
         register.register_plot(plot()).unwrap();
