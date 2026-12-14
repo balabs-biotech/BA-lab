@@ -5,7 +5,8 @@ use cultureops_core::{
 };
 use cultureops_green_tech::{
     CropCycle, CropCycleId, CropCycleProgress, CultivationError, CultivationOperation,
-    CultivationPlot, CultivationPlotId, CultivationRegister, EnvironmentalContextError,
+    CultivationPlot, CultivationPlotId, CultivationProductionSummary, CultivationRegister,
+    EnvironmentalContextError,
     EnvironmentalContextQuery, EnvironmentalContextSummary, EnvironmentalObservationRegister,
     EnvironmentalQueryError, EnvironmentalSiteRegister,
 };
@@ -139,6 +140,22 @@ where
         .into_iter()
         .cloned()
         .collect())
+}
+
+/// Reads the production indicators for one plot from the authenticated local register.
+pub fn get_cultivation_production_summary_for_plot<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    plot_id: &CultivationPlotId,
+) -> Result<CultivationProductionSummary, CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let register = load_cultivation_register(sessions, credential, store)?;
+    register
+        .production_summary_for_plot(plot_id)
+        .map_err(CultivationRuntimeError::Domain)
 }
 
 /// Saves the full cultivation register atomically in the authenticated user's
@@ -840,6 +857,17 @@ mod tests {
             get_cultivation_cycles_for_plot(&sessions, &credential, &store, &plot_id).unwrap();
         assert_eq!(plot_cycles.len(), 1);
         assert_eq!(plot_cycles[0].id(), &cycle_id);
+        let production_summary = get_cultivation_production_summary_for_plot(
+            &sessions,
+            &credential,
+            &store,
+            &plot_id,
+        )
+        .unwrap();
+        assert_eq!(production_summary.active_cycles(), 1);
+        assert_eq!(production_summary.completed_cycles(), 0);
+        assert_eq!(production_summary.total_harvest_kg(), 0.0);
+        assert_eq!(production_summary.average_yield_kg_per_m2(), None);
         assert_eq!(
             queried_cycle.observations()[0].note(),
             Some("After irrigation")
