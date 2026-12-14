@@ -727,9 +727,21 @@ mod tests {
         )
         .unwrap();
 
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::RescheduleCycle {
+                cycle_id: cycle_id.clone(),
+                expected_harvest_at: Some(1_700_120_000),
+            },
+        )
+        .unwrap();
+
         let restored = load_cultivation_register(&sessions, &credential, &store).unwrap();
         let cycle = restored.cycle(&cycle_id).unwrap();
         assert_eq!(cycle.crop_code(), "pepper");
+        assert_eq!(cycle.expected_harvest_at(), Some(1_700_120_000));
         assert_eq!(cycle.operations().len(), 1);
         assert_eq!(
             restored.plot(&plot_id).unwrap().name(),
