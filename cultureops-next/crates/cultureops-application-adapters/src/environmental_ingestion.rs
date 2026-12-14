@@ -37,8 +37,8 @@ where
     P: EnvironmentalContextProviderPort,
     Persist: FnOnce(&EnvironmentalObservationRegister) -> Result<(), PersistenceError>,
 {
-    let register = fetch_validated_register(provider, query, current, sites).map_err(
-        |error| match error {
+    let register =
+        fetch_validated_register(provider, query, current, sites).map_err(|error| match error {
             EnvironmentalIngestionError::Provider(error) => {
                 EnvironmentalIngestionPersistenceError::Provider(error)
             }
@@ -48,8 +48,7 @@ where
             EnvironmentalIngestionError::Register(error) => {
                 EnvironmentalIngestionPersistenceError::Register(error)
             }
-        },
-    )?;
+        })?;
     persist(&register).map_err(EnvironmentalIngestionPersistenceError::Persistence)?;
     Ok(register)
 }
