@@ -374,7 +374,7 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
         .unwrap();
     initial_write.commit().unwrap();
 
-    let result: Result<_, cultureops_application_adapters::EnvironmentalDeviceUpdateError<()>> =
+    let result: Result<_, cultureops_application_adapters::EnvironmentalDeviceUpdateError<&str>> =
         upsert_environmental_device_state(
             &original_sensors,
             &original_telemetry,
@@ -478,7 +478,8 @@ fn retiring_sensor_before_persisted_reading_rejects_revision_and_preserves_sqlit
         Some(1_700_000_050),
     )
     .unwrap();
-    let result = upsert_environmental_device_state(
+    let result: Result<_, cultureops_application_adapters::EnvironmentalDeviceUpdateError<()>> =
+        upsert_environmental_device_state(
         &original_sensors,
         &original_telemetry,
         vec![premature_retirement],
