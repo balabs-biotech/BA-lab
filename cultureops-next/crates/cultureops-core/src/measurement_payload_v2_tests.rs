@@ -123,6 +123,60 @@ mod tests {
     }
 
     #[test]
+    fn decode_measurement_v2_round_trips_sample_subject_and_optional_fields() {
+        let subject = MeasurementSubject::from_versioned(
+            MeasurementSubjectKind::Sample,
+            "sample-β",
+            3,
+        )
+        .unwrap();
+        let original = MeasurementRecord::new(
+            "measure-sample",
+            subject,
+            "humidity",
+            67.25,
+            "%",
+            123,
+            None,
+            Some("sensor-7".to_owned()),
+        )
+        .unwrap();
+        let bytes = crate::canonical_measurement_v2(&original).unwrap();
+        let decoded = crate::decode_measurement_v2(&bytes).unwrap();
+
+        assert_eq!(decoded, original);
+        assert_eq!(decoded.subject().kind(), MeasurementSubjectKind::Sample);
+        assert_eq!(decoded.subject().reference().contract_version(), 3);
+        assert_eq!(crate::canonical_measurement_v2(&decoded).unwrap(), bytes);
+    }
+
+    #[test]
+    fn decode_measurement_v2_preserves_negative_zero_bits() {
+        let subject = MeasurementSubject::from_versioned(
+            MeasurementSubjectKind::Culture,
+            "culture-zero",
+            1,
+        )
+        .unwrap();
+        let original = MeasurementRecord::new(
+            "measure-zero",
+            subject,
+            "temperature",
+            -0.0,
+            "Cel",
+            124,
+            None,
+            None,
+        )
+        .unwrap();
+        let bytes = crate::canonical_measurement_v2(&original).unwrap();
+        let decoded = crate::decode_measurement_v2(&bytes).unwrap();
+
+        assert_eq!(decoded.value().to_bits(), (-0.0_f64).to_bits());
+        assert_eq!(crate::canonical_measurement_v2(&decoded).unwrap(), bytes);
+    }
+
+    #[test]
     fn decode_measurement_v2_rejects_v1_magic() {
         let mut bytes = crate::canonical_measurement_v2(&record(2)).unwrap();
         bytes[5] = 1;
