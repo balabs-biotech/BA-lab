@@ -1,5 +1,8 @@
 //! Authenticated application composition for provider-backed environmental context.
 
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
 use cultureops_core::{ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential};use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
 use cultureops_green_tech::{
     EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalObservationRegister,
