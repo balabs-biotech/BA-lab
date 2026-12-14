@@ -191,6 +191,27 @@ mod material_lot_register_tests {
     }
 
     #[test]
+    fn material_lot_preserves_explicit_material_reference_contract_version() {
+        let materials = catalogue();
+        let lot = MaterialLot::from_versioned(
+            "LOT-V2",
+            "MAT-AGAR",
+            2,
+            "BATCH-V2",
+            100,
+            Some(500),
+            2.5,
+            "kg",
+        )
+        .unwrap();
+        let lots = MaterialLotRegister::new(vec![lot], &materials).unwrap();
+        let found = lots.lot(&MaterialLotId::parse("LOT-V2").unwrap()).unwrap();
+
+        assert_eq!(found.material_id().as_str(), "MAT-AGAR");
+        assert_eq!(found.material_contract_version(), 2);
+    }
+
+    #[test]
     fn material_lot_rejects_nonpositive_or_nonfinite_quantity() {
         for quantity in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
             assert_eq!(
