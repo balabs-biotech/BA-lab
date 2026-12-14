@@ -1,8 +1,5 @@
 //! Authenticated application composition for provider-backed environmental context.
 
-use cultureops_application_adapters::{
-    ingest_and_upsert_persist_environmental_context, EnvironmentalIngestionPersistenceError,
-};
 use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
 use cultureops_green_tech::{
     EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalObservationRegister,
@@ -12,7 +9,7 @@ use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 use cultureops_supabase_adapter::{
     NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError,
     SupabaseEdgeFunctionTransport, SupabaseEnvironmentalObservationReader,
-    SupabaseNasaPowerEnvironmentalContextProvider, SupabaseNasaPowerProviderError,
+    SupabaseNasaPowerEnvironmentalContextGateway, SupabaseNasaPowerGatewayError,
     SupabaseRestTransport,
 };
 
@@ -41,7 +38,7 @@ pub enum EnvironmentalRuntimeError<AuthenticationError> {
     Authentication(AuthenticationError),
     SiteNotRegistered(EnvironmentalContextError),
     ProviderConfiguration(NasaPowerEdgeFunctionError),
-    Provider(SupabaseNasaPowerProviderError),
+    Gateway(SupabaseNasaPowerGatewayError),
     Query(EnvironmentalQueryError),
     Register(EnvironmentalContextError),
     Storage(EnvironmentalRuntimeStorageError),
@@ -111,7 +108,7 @@ where
             source,
         }))?;
 
-    let provider = SupabaseNasaPowerEnvironmentalContextProvider::new(
+    let gateway = SupabaseNasaPowerEnvironmentalContextGateway::new(
         refresher,
         reader,
         credential.expose_to_authenticator().to_owned(),
@@ -119,48 +116,34 @@ where
     )
     .map_err(EnvironmentalRuntimeError::ProviderConfiguration)?;
 
-    let updated = ingest_and_upsert_persist_environmental_context(
-        &provider,
-        query,
-        &current,
-        sites,
-        |register| {
-            let mut write_transaction = store.begin_local(&scope).map_err(|source| {
-                EnvironmentalRuntimeStorageError {
-                    stage: EnvironmentalRuntimeStorageStage::BeginWrite,
-                    source,
-                }
-            })?;
-            write_transaction
-                .upsert_environmental_observations(register)
-                .map_err(|source| EnvironmentalRuntimeStorageError {
-                    stage: EnvironmentalRuntimeStorageStage::UpsertObservations,
-                    source,
-                })?;
-            write_transaction.commit().map_err(|source| {
-                EnvironmentalRuntimeStorageError {
-                    stage: EnvironmentalRuntimeStorageStage::CommitWrite,
-                    source,
-                }
-            })
-        },
-    );
+    let incoming = gateway
+        .refresh_and_read(query)
+        .map_err(EnvironmentalRuntimeError::Gateway)?;
+    query
+        .validate_results(&incoming)
+        .map_err(EnvironmentalRuntimeError::Query)?;
+    let register = current
+        .upsert_batch(incoming, sites)
+        .map_err(EnvironmentalRuntimeError::Register)?;
 
-    let register = match updated {
-        Ok(register) => register,
-        Err(EnvironmentalIngestionPersistenceError::Provider(error)) => {
-            return Err(EnvironmentalRuntimeError::Provider(error));
-        }
-        Err(EnvironmentalIngestionPersistenceError::Query(error)) => {
-            return Err(EnvironmentalRuntimeError::Query(error));
-        }
-        Err(EnvironmentalIngestionPersistenceError::Register(error)) => {
-            return Err(EnvironmentalRuntimeError::Register(error));
-        }
-        Err(EnvironmentalIngestionPersistenceError::Persistence(error)) => {
-            return Err(EnvironmentalRuntimeError::Storage(error));
-        }
-    };
+    let mut write_transaction = store
+        .begin_local(&scope)
+        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+            stage: EnvironmentalRuntimeStorageStage::BeginWrite,
+            source,
+        }))?;
+    write_transaction
+        .upsert_environmental_observations(&register)
+        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+            stage: EnvironmentalRuntimeStorageStage::UpsertObservations,
+            source,
+        }))?;
+    write_transaction
+        .commit()
+        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+            stage: EnvironmentalRuntimeStorageStage::CommitWrite,
+            source,
+        }))?;
 
     Ok(EnvironmentalContextRefreshResult {
         cached_observation_count: register.observations().len(),
