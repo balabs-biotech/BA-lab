@@ -6,6 +6,9 @@ for(const lang of ["fr","en","ar","pt"]){
  const manifest=JSON.parse(readFileSync(new URL(`../ecosystem/notion-tree.${lang}.json`,import.meta.url),"utf8"));
  const graph=createPublicMycologyNetwork(manifest.domains,manifest.mycology);
  assert.equal(graph.stats.mycologySubpageCount,3);
+ const universeRoots=graph.nodes.filter(node=>node.level===0&&node.id!=="mycology-center");
+ assert.equal(universeRoots.length,8);
+ assert.ok(universeRoots.every(node=>Math.hypot(node.x,node.y)>250),`${lang}: all eight universes must remain spatially separated from the MYCOLOGIE centre`);
  assert.ok(graph.stats.mycologyBranchPageCount>=40,`${lang}: the complete mycology branch must be present`);
  assert.equal(graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level===1).length,3);
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
