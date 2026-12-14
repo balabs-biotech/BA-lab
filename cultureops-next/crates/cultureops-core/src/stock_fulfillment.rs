@@ -42,6 +42,14 @@ pub enum StockFulfillmentError {
     ConsumptionExceedsAllocation,
 }
 
+/// Failures while migrating fulfillment links into canonical production consumption.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum ProductionConsumptionMigrationError {
+    Domain(DomainError),
+    AllocationNotFound(StockAllocationId),
+    Laboratory(cultureops_laboratory::ProductionConsumptionError),
+}
+
 /// Validated, append-only links between allocated quantities and physical
 /// consumption movements. Net commitments are derived; source ledgers remain
 /// unchanged and retain their gross event history.
@@ -85,6 +93,65 @@ impl StockFulfillmentRegister {
 
     pub fn links(&self) -> &[StockConsumptionLink] {
         &self.links
+    }
+
+    /// Migrates validated fulfillment links into the canonical production-consumption register.
+    /// Operation ownership is taken from the original allocation event; physical movement
+    /// validity, timing, reservation ownership and quantity limits are revalidated by Laboratory.
+    pub fn to_production_consumptions(
+        &self,
+        allocations: &StockAllocationRegister,
+        reservations: &StockReservationRegister,
+        stock: &StockLedger,
+    ) -> Result<
+        cultureops_laboratory::ProductionConsumptionRegister,
+        ProductionConsumptionMigrationError,
+    > {
+        let consumptions = self
+            .links
+            .iter()
+            .map(|link| {
+                let allocation = allocations
+                    .events()
+                    .iter()
+                    .find(|event| {
+                        event.allocation_id() == link.allocation_id()
+                            && event.kind() == StockAllocationEventKind::Allocated
+                    })
+                    .ok_or_else(|| {
+                        ProductionConsumptionMigrationError::AllocationNotFound(
+                            link.allocation_id().clone(),
+                        )
+                    })?;
+
+                Ok(cultureops_laboratory::ProductionConsumption::new(
+                    cultureops_laboratory::ProductionOperationId::parse(
+                        allocation.operation_id().as_str(),
+                    )
+                    .map_err(|_| ProductionConsumptionMigrationError::Domain(
+                        DomainError::InvalidIdentifier,
+                    ))?,
+                    cultureops_laboratory::StockAllocationId::parse(
+                        link.allocation_id().as_str(),
+                    )
+                    .map_err(|_| ProductionConsumptionMigrationError::Domain(
+                        DomainError::InvalidIdentifier,
+                    ))?,
+                    cultureops_laboratory::StockMovementId::parse(link.movement_id().as_str())
+                        .map_err(|_| ProductionConsumptionMigrationError::Domain(
+                            DomainError::InvalidIdentifier,
+                        ))?,
+                ))
+            })
+            .collect::<Result<Vec<_>, ProductionConsumptionMigrationError>>()?;
+
+        cultureops_laboratory::ProductionConsumptionRegister::new(
+            consumptions,
+            &allocations.laboratory,
+            &reservations.laboratory,
+            &stock.laboratory,
+        )
+        .map_err(ProductionConsumptionMigrationError::Laboratory)
     }
 
     pub fn consumed_quantity_for_allocation(&self, allocation_id: &StockAllocationId) -> f64 {
