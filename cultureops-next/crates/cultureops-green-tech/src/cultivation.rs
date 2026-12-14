@@ -584,8 +584,7 @@ impl CultivationRegister {
 
         if !completed_yields_per_m2.is_empty() {
             summary.average_yield_kg_per_m2 = Some(
-                completed_yields_per_m2.iter().sum::<f64>()
-                    / completed_yields_per_m2.len() as f64,
+                completed_yields_per_m2.iter().sum::<f64>() / completed_yields_per_m2.len() as f64,
             );
         }
         Ok(summary)
@@ -657,7 +656,8 @@ mod tests {
             31.5,
             "%",
             None,
-        ).unwrap();
+        )
+        .unwrap();
         register.record_observation(&cycle_id, later).unwrap();
         register.record_observation(&cycle_id, earlier).unwrap();
 
@@ -690,7 +690,8 @@ mod tests {
             40.0,
             "cm",
             None,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert!(matches!(
             register.record_observation(&cycle_id, observation),
@@ -788,12 +789,14 @@ mod tests {
         let mut register = CultivationRegister::new();
         register.register_plot(plot()).unwrap();
         register.start_cycle(cycle("cycle-1")).unwrap();
-        register.complete_cycle(
-            &CropCycleId::parse("cycle-1").unwrap(),
-            CultivationOperationId::parse("harvest-1").unwrap(),
-            1_700_090_000,
-            60.0,
-        ).unwrap();
+        register
+            .complete_cycle(
+                &CropCycleId::parse("cycle-1").unwrap(),
+                CultivationOperationId::parse("harvest-1").unwrap(),
+                1_700_090_000,
+                60.0,
+            )
+            .unwrap();
         register.start_cycle(cycle("cycle-2")).unwrap();
 
         let summary = register
