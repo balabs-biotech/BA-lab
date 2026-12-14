@@ -237,7 +237,6 @@ impl EnvironmentalSensorRegister {
     }
 }
 
-
 /// A timestamped value emitted by a configured physical sensor.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnvironmentalTelemetry {
@@ -283,12 +282,24 @@ impl EnvironmentalTelemetry {
         })
     }
 
-    pub fn id(&self) -> &EnvironmentalTelemetryId { &self.id }
-    pub fn sensor_id(&self) -> &EnvironmentalSensorId { &self.sensor_id }
-    pub fn parameter_code(&self) -> &str { &self.parameter_code }
-    pub fn value(&self) -> f64 { self.value }
-    pub fn unit_code(&self) -> &str { &self.unit_code }
-    pub fn observed_at(&self) -> i64 { self.observed_at }
+    pub fn id(&self) -> &EnvironmentalTelemetryId {
+        &self.id
+    }
+    pub fn sensor_id(&self) -> &EnvironmentalSensorId {
+        &self.sensor_id
+    }
+    pub fn parameter_code(&self) -> &str {
+        &self.parameter_code
+    }
+    pub fn value(&self) -> f64 {
+        self.value
+    }
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+    pub fn observed_at(&self) -> i64 {
+        self.observed_at
+    }
 }
 
 /// Telemetry history with sensor existence, parameter and lifecycle validation.
@@ -307,15 +318,24 @@ impl EnvironmentalTelemetryRegister {
                 .sensor(reading.sensor_id().as_str())
                 .map_err(|_| EnvironmentalContextError::SensorNotFound)?;
 
-            if !sensor.parameter_codes().iter().any(|code| code == reading.parameter_code()) {
+            if !sensor
+                .parameter_codes()
+                .iter()
+                .any(|code| code == reading.parameter_code())
+            {
                 return Err(EnvironmentalContextError::InvalidTelemetryParameter);
             }
             if reading.observed_at() < sensor.installed_at()
-                || sensor.retired_at().is_some_and(|retired_at| reading.observed_at() > retired_at)
+                || sensor
+                    .retired_at()
+                    .is_some_and(|retired_at| reading.observed_at() > retired_at)
             {
                 return Err(EnvironmentalContextError::InvalidTelemetryTime);
             }
-            if readings[..index].iter().any(|existing| existing.id() == reading.id()) {
+            if readings[..index]
+                .iter()
+                .any(|existing| existing.id() == reading.id())
+            {
                 return Err(EnvironmentalContextError::DuplicateTelemetry);
             }
         }
@@ -323,12 +343,11 @@ impl EnvironmentalTelemetryRegister {
         Ok(Self { readings })
     }
 
-    pub fn readings(&self) -> &[EnvironmentalTelemetry] { &self.readings }
+    pub fn readings(&self) -> &[EnvironmentalTelemetry] {
+        &self.readings
+    }
 
-    pub fn reading(
-        &self,
-        id: &str,
-    ) -> Result<&EnvironmentalTelemetry, EnvironmentalContextError> {
+    pub fn reading(&self, id: &str) -> Result<&EnvironmentalTelemetry, EnvironmentalContextError> {
         self.readings
             .iter()
             .find(|reading| reading.id().as_str() == id)
