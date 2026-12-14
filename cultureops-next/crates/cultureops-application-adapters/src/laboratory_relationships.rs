@@ -347,8 +347,17 @@ mod tests {
         .unwrap();
         let material_lots = MaterialLotRegister::new(
             vec![
-                MaterialLot::new("LOT-MATCH", "MAT-OPAQUE", "BATCH-AGAR", 1, None, 1.0, "kg")
-                    .unwrap(),
+                MaterialLot::from_versioned(
+                    "LOT-MATCH",
+                    "MAT-OPAQUE",
+                    2,
+                    "BATCH-AGAR",
+                    1,
+                    None,
+                    1.0,
+                    "kg",
+                )
+                .unwrap(),
                 MaterialLot::new(
                     "LOT-MISMATCH",
                     "MAT-GRAIN",
@@ -371,6 +380,23 @@ mod tests {
         )
         .with_material_lots(&material_lots);
         let resolver = CompositeCrossDomainReferenceResolver::new(&mycology, &laboratory);
+        let resolved_lot = laboratory
+            .resolve(
+                &ApplicationReference::from_versioned(
+                    ApplicationReferenceKind::LaboratoryMaterialLot,
+                    "LOT-MATCH",
+                    3,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+        match resolved_lot {
+            ResolvedApplicationReference::LaboratoryMaterialLot { material } => {
+                assert_eq!(material.as_str(), "MAT-OPAQUE");
+                assert_eq!(material.contract_version(), 2);
+            }
+            _ => panic!("expected a resolved Laboratory material lot"),
+        }
         let validator = crate::ResolvedCrossDomainLinkValidator::new(&resolver);
         let measurement_event_link = cultureops_application::CrossDomainLink::new(
             cultureops_application::CrossDomainRelation::MeasurementOfBiologicalEvent,
