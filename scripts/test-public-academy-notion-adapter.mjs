@@ -6,7 +6,11 @@ for(const lang of ["fr","en","ar","pt"]){
  const manifest=JSON.parse(readFileSync(new URL(`../ecosystem/notion-tree.${lang}.json`,import.meta.url),"utf8"));
  const graph=createPublicMycologyNetwork(manifest.domains,manifest.mycology);
  assert.equal(graph.stats.mycologySubpageCount,3);
+ assert.ok(graph.stats.mycologyBranchPageCount>=40,`${lang}: the complete mycology branch must be present`);
  assert.equal(graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level===1).length,3);
+ assert.equal(graph.byId.get("myco-resources").data.children.length,4);
+ assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
+ assert.equal(graph.byId.get("myco-other").data.children.length,10);
  assert.ok(graph.edges.filter(edge=>edge.hubLink).every(edge=>edge.depth===0&&edge.primaryHypha));
  assert.ok(graph.nodes.filter(node=>node.level>0).every(node=>node.parent&&graph.byId.has(node.parent)));
  console.log(`✓ ${lang}: Notion parent/child adapter connected to Academy graph`);
