@@ -44,8 +44,14 @@ impl SqliteTransaction {
     ) -> Result<EnvironmentalObservationRegister, SqliteStorageError> {
         let observations = self
             .list_records(RECORD_TYPE)?
-            .iter()
-            .map(|(_, payload)| decode_observation(payload))
+            .into_iter()
+            .map(|(record_id, payload)| {
+                let observation = decode_observation(&payload)?;
+                if observation.id().as_str() != record_id {
+                    return Err(SqliteStorageError::InvalidStoredEnvironmentalObservation);
+                }
+                Ok(observation)
+            })
             .collect::<Result<Vec<_>, _>>()?;
 
         EnvironmentalObservationRegister::new(observations, sites)
@@ -182,7 +188,8 @@ fn parse_quality(value: &str) -> Result<EnvironmentalQuality, SqliteStorageError
 
 #[cfg(test)]
 mod tests {
-    use crate::SqliteLocalStore;
+    use super::{encode_observation, RECORD_TYPE};
+    use crate::{SqliteLocalStore, SqliteStorageError};
     use cultureops_core::{
         ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
         UserId,
@@ -298,6 +305,33 @@ mod tests {
             .unwrap()
             .observations()
             .is_empty());
+
+        drop(read);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn environmental_observation_record_key_must_match_payload_identity() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = scope("user-a", "org-a");
+        let mut write = store.begin_local(&scope).unwrap();
+        write
+            .put_record(
+                RECORD_TYPE,
+                "power-record-key",
+                &encode_observation(&observation("power-payload-id", 21.0)),
+            )
+            .unwrap();
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        assert!(matches!(
+            read.load_environmental_observations(&sites()),
+            Err(SqliteStorageError::InvalidStoredEnvironmentalObservation)
+        ));
 
         drop(read);
         drop(store);
