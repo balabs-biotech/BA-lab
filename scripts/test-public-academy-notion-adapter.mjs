@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createPublicMycologyNetwork } from "../ecosystem/explorer-2d-graph.js";
+
+for(const lang of ["fr","en","ar","pt"]){
+ const manifest=JSON.parse(readFileSync(new URL(`../ecosystem/notion-tree.${lang}.json`,import.meta.url),"utf8"));
+ const graph=createPublicMycologyNetwork(manifest.domains,manifest.mycology);
+ assert.equal(graph.stats.mycologySubpageCount,3);
+ const universeRoots=graph.nodes.filter(node=>node.parent===null&&node.id!=="mycology-center");
+ assert.equal(universeRoots.length,8);
+ const rootDistances=universeRoots.map(node=>({id:node.id,distance:Math.hypot(node.x,node.y)}));
+ assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`);
+ assert.ok(graph.stats.mycologyBranchPageCount>=40,`${lang}: the complete mycology branch must be present`);
+ assert.equal(graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level===1).length,3);
+ assert.equal(graph.byId.get("myco-resources").data.children.length,4);
+ assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
+ assert.equal(graph.byId.get("myco-other").data.children.length,10);
+ assert.ok(graph.edges.filter(edge=>edge.hubLink).every(edge=>edge.depth===0&&edge.primaryHypha));
+ assert.ok(graph.nodes.filter(node=>node.level>0).every(node=>node.parent&&graph.byId.has(node.parent)));
+ console.log(`✓ ${lang}: Notion parent/child adapter connected to Academy graph`);
+}
+const graphSource=readFileSync(new URL("../ecosystem/explorer-2d-graph.js",import.meta.url),"utf8");
+const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
+const explorerSource=readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8");
+const sharedRenderer=readFileSync(new URL("../ecosystem-core/explorer-2d-pixi.js",import.meta.url),"utf8");
+assert.match(graphSource,/createVernpixiNetwork/);
+assert.match(graphSource,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
+assert.match(rendererSource,/createAcademyPixiRenderer/);
+assert.match(rendererSource,/hub: 5\.2/);
+assert.match(rendererSource,/primary: 3\.2/);
+assert.match(rendererSource,/Math\.pow\(0\.64/);
+assert.match(explorerSource,/canvas\.dataset\.geometryEngine="academy-shared-vern-pixi"/);
+assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
+assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
+assert.match(sharedRenderer,/e\.cross&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"Documented cross-links must stay hidden in the global view and reveal only when zoomed or attached to the selected page");
+assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
+console.log("✓ Academy engine delegation and lineage thickness contract");

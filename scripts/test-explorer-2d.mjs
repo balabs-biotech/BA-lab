@@ -144,6 +144,7 @@ try {
     await rootButton.focus();
     await rootButton.press('Enter');
     await page.waitForFunction(() => document.querySelector('#selection')?.textContent?.length > 0);
+    assert.equal(await page.locator('.stage-title').evaluate(el => getComputedStyle(el).display), 'none', 'The global title must leave the canvas clear while a Notion page is selected');
     assert.equal(await page.evaluate(() => window.__openedNotionUrls.length), 0, 'Selecting a universe must not automatically open Notion');
     assert.equal(await page.locator('#selection .selection-open-link').getAttribute('href'), rootExpectedUrl, 'The selected universe must expose its exact Notion destination');
     assert.equal(page.url(), initialUrl, 'Selecting a universe must preserve the explorer URL');
@@ -216,6 +217,23 @@ try {
       return Math.abs(Number(field?.dataset.scale || 0) - Number(field?.dataset.targetScale || 0)) < .01;
     }, undefined, { timeout: 15000 });
     await page.waitForFunction(id => Boolean(JSON.parse(document.querySelector('#field')?.dataset.visibleNodeHitBoxes || '{}')[id]), leafFixture.id, { timeout: 15000 });
+    // A visible label can exist while the camera is still travelling. Assert the
+    // settled focus, not the intermediate frame, on both desktop and mobile.
+    await page.waitForFunction(() => {
+      const field = document.querySelector('#field');
+      return Math.abs(Number(field?.dataset.scale || 0) - Number(field?.dataset.targetScale || 0)) < .01;
+    }, undefined, { timeout: 15000 });
+    const settledFocus = await page.locator('#field').evaluate((el,id) => {
+      const box = JSON.parse(el.dataset.visibleNodeHitBoxes || '{}')[id];
+      const rect = el.getBoundingClientRect();
+      return box ? { x:(box.left+box.right)/2, y:(box.top+box.bottom)/2, width:rect.width, height:rect.height } : null;
+    }, leafFixture.id);
+    assert.ok(settledFocus, 'The selected Notion page label must remain visible after the camera settles');
+    assert.ok(Math.abs(settledFocus.x-settledFocus.width/2) < 28,
+      'The selected Notion page must be horizontally centred after the focus animation: '+JSON.stringify(settledFocus));
+    assert.ok(settledFocus.y > 0 && settledFocus.y < settledFocus.height*.48,
+      'The selected Notion page must remain above the selection dock after the focus animation: '+JSON.stringify(settledFocus));
+    await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-selected.png`, fullPage: false });
     const pointForLeaf = async () => page.locator('#field').evaluate((el,id) => {
       const box = JSON.parse(el.dataset.visibleNodeHitBoxes || '{}')[id];
       if (!box) return null;
@@ -240,6 +258,7 @@ try {
     assert.equal(await page.locator('#selection').innerText(), selectedRoot, 'A second Back must restore the selected universe root');
     await page.locator('#back').click();
     assert.equal(await page.locator('#selection').innerText(), '', 'A third Back must return to the overview');
+    assert.notEqual(await page.locator('.stage-title').evaluate(el => getComputedStyle(el).display), 'none', 'The global title must return when the explorer returns to its overview');
     assert.equal(await page.locator('#back').isDisabled(), true, 'Back must disable only when the full history is exhausted');
     const domainUrl = new URL(base);
     domainUrl.searchParams.set('domain', 'microbiology');
@@ -272,6 +291,12 @@ try {
     assert.deepEqual(errors, [], 'No uncaught browser errors');
     assert.deepEqual(consoleErrors, [], 'No browser console errors');
     assert.deepEqual(failedRequests, [], 'No failed network requests');
+    // Capture only after the focus animation reaches its target; otherwise the artifact records an in-between camera frame.
+    await page.waitForFunction(() => {
+      const field = document.querySelector('#field');
+      return Math.abs(Number(field?.dataset.scale || 0) - Number(field?.dataset.targetScale || 0)) < .01;
+    }, undefined, { timeout: 15000 });
+    await page.waitForTimeout(180);
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-selected.png`, fullPage: false });
     results.push({ viewport: viewport.name, canvas: [canvasSize.width, canvasSize.height], accessibleNodes: visibleNodes, languages: 'FR/EN/AR/PT', selectionStaysInScene: true, renderer: 'PixiJS WebGL', browserErrors: errors.length });
     await page.close();

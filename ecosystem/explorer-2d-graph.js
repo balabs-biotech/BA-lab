@@ -1,241 +1,234 @@
-// Public-site graph topology: one continuous, fractal organism with eight autonomous territories.
-// Kept separate from ecosystem-core so the Academy's graph geometry is not changed.
-const hash=s=>{let n=2166136261;for(let i=0;i<s.length;i++)n=Math.imul(n^s.charCodeAt(i),16777619);return n>>>0;};
-const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+import { createVernpixiNetwork } from "../ecosystem-core/explorer-2d-network.js";
 
-// Eight inoculation points form a true, evenly spaced first growth ring.
-const ROOT_RING_RADIUS=430;
-const SECTOR_HALF_ANGLE=.39;
-const LOCAL_FAN_HALF_ANGLE=1.02;
-const ANCHORS=Array.from({length:8},(_,index)=>{
-  const angle=-Math.PI/2+index*Math.PI/4;
-  return{x:Math.cos(angle)*ROOT_RING_RADIUS,y:Math.sin(angle)*ROOT_RING_RADIUS,angle};
-});
-const COLOR_KEYS={microbiology:"microbiology",plants:"plants",ecology:"ecology",bioprocesses:"bioprocesses",biomaterials:"biomaterials",instrumentation:"instrumentation",digital:"digital",physical:"physical"};
-const countSubtree=node=>1+(node.children||[]).reduce((sum,child)=>sum+countSubtree(child),0);
+const UNIVERSE_IDS = [
+  "microbiology", "plants", "ecology", "bioprocesses",
+  "biomaterials", "instrumentation", "digital", "physical"
+];
+const ROOT_ANCHORS = [
+  [0, 0],
+  [-0.62, -0.34], [-0.17, -0.62], [0.39, -0.48], [0.68, 0.08],
+  [0.24, 0.53], [-0.34, 0.57], [-0.70, 0.19], [0.56, 0.55]
+];
+const ROOT_LAYOUT_IDS = ["publicCore", ...UNIVERSE_IDS];
+const PORTRAIT_ROOT_ANCHORS = [
+  [0, 0],
+  [-0.30, -0.58], [0, -0.22], [0.30, -0.58], [0.30, 0],
+  [0.30, 0.58], [0, 0.22], [-0.30, 0.58], [-0.30, 0]
+];
+const hash = (value) => {
+  let result = 2166136261;
+  for (let i = 0; i < value.length; i += 1) result = Math.imul(result ^ value.charCodeAt(i), 16777619);
+  return result >>> 0;
+};
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+const countSubtree = (node) => 1 + (node.children || []).reduce((sum, child) => sum + countSubtree(child), 0);
 
-// Notion reference entries are navigation links to canonical pages, not new
-// pages in the knowledge tree. Collapse them into explicit cross-universe
-// relations so every Notion page has one spatial identity.
-function canonicalizeNotionTree(tree){
-  const canonicalByNotionId=new Map();
-  const collect=(items)=>{
-    for(const item of items||[]){
-      if(item.kind!=="reference"&&item.kind!=="label"&&item.notionId&&!canonicalByNotionId.has(item.notionId))canonicalByNotionId.set(item.notionId,item.id);
+function notionIdFromUrl(url) {
+  return typeof url === "string" ? url.match(/\/p\/([a-f0-9]{32})/i)?.[1] || null : null;
+}
+function normalizeNotionNode(node) {
+  const notionId = node.notionId || notionIdFromUrl(node.url);
+  return {
+    ...node,
+    ...(notionId ? { notionId, url: `https://app.notion.com/p/${notionId}` } : {}),
+    children: (node.children || []).map(normalizeNotionNode)
+  };
+}
+
+// Reference blocks remain links to one canonical page; they never become duplicate nodes.
+function canonicalizeNotionTree(tree) {
+  const canonicalByNotionId = new Map();
+  const collect = (items) => {
+    for (const item of items || []) {
+      if (item.kind !== "reference" && item.kind !== "label" && item.notionId && !canonicalByNotionId.has(item.notionId)) {
+        canonicalByNotionId.set(item.notionId, item.id);
+      }
       collect(item.children);
     }
   };
   collect(tree);
-  const seen=new Set();
-  const prune=(item,parent=null)=>{
-    if(item.kind==="label"){
-      // Labels are visual section headings in the source tree, not Notion pages.
-      // Flatten their real children into the nearest canonical page.
-      for(const child of item.children||[]){
-        const kept=prune(child,parent);
-        if(kept&&parent)parent.children.push(kept);
+  const seen = new Set();
+  const prune = (item, parent = null) => {
+    if (item.kind === "label") {
+      for (const child of item.children || []) {
+        const kept = prune(child, parent);
+        if (kept && parent) parent.children.push(kept);
       }
       return null;
     }
-    if(item.kind==="reference"){
-      const target=canonicalByNotionId.get(item.notionId);
-      if(parent&&target&&target!==parent.id){
-        const relations=[...(parent.relations||[])];
-        if(!relations.some(relation=>relation.target===target))relations.push({target,label:"Notion reference",basis:"notion-link"});
-        parent.relations=relations;
+    if (item.kind === "reference") {
+      const target = canonicalByNotionId.get(item.notionId);
+      if (parent && target && target !== parent.id) {
+        const relations = [...(parent.relations || [])];
+        if (!relations.some((relation) => relation.target === target)) {
+          relations.push({ target, label: "Notion reference", basis: "notion-link" });
+        }
+        parent.relations = relations;
       }
       return null;
     }
-    if(item.notionId&&seen.has(item.notionId)){
-      const target=canonicalByNotionId.get(item.notionId);
-      if(parent&&target&&target!==parent.id){
-        const relations=[...(parent.relations||[])];
-        if(!relations.some(relation=>relation.target===target))relations.push({target,label:"Notion page link",basis:"notion-link"});
-        parent.relations=relations;
+    if (item.notionId && seen.has(item.notionId)) {
+      const target = canonicalByNotionId.get(item.notionId);
+      if (parent && target && target !== parent.id) {
+        const relations = [...(parent.relations || [])];
+        if (!relations.some((relation) => relation.target === target)) {
+          relations.push({ target, label: "Notion page link", basis: "notion-link" });
+        }
+        parent.relations = relations;
       }
       return null;
     }
-    if(item.notionId)seen.add(item.notionId);
-    const copy={...item,children:[]};
-    for(const child of item.children||[]){
-      const kept=prune(child,copy);
-      if(kept)copy.children.push(kept);
+    if (item.notionId) seen.add(item.notionId);
+    const copy = { ...item, children: [] };
+    for (const child of item.children || []) {
+      const kept = prune(child, copy);
+      if (kept) copy.children.push(kept);
     }
     return copy;
   };
-  return tree.map(item=>prune(item)).filter(Boolean);
+  return tree.map((item) => prune(item)).filter(Boolean);
 }
 
-
-function relaxPublicMorphology(nodes,edges){
-  const parentEdges=edges.filter(edge=>!edge.cross);
-  const parentPairs=new Set(parentEdges.map(edge=>[edge.a.id,edge.b.id].sort().join("|")));
-  const branchParents=new Set(parentEdges.map(edge=>edge.a.id));
-  const orderedNodes=[...nodes].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0);
-  const terminalIds=new Set(orderedNodes.filter(node=>node.level>0&&!branchParents.has(node.id)).map(node=>node.id));
-  const originalPositions=new Map(orderedNodes.map(node=>[node.id,{x:node.x,y:node.y}]));
-  const movementBudgets=new Map(orderedNodes.map(node=>[node.id,Infinity]));
-  for(const edge of parentEdges){
-    const length=Math.hypot(edge.b.x-edge.a.x,edge.b.y-edge.a.y);
-    movementBudgets.set(edge.a.id,Math.min(movementBudgets.get(edge.a.id),length*.03));
-    movementBudgets.set(edge.b.id,Math.min(movementBudgets.get(edge.b.id),length*(terminalIds.has(edge.b.id)?.18:.075)));
-  }
-  const cellSize=104,moved=new Set();
-  for(let pass=0;pass<20;pass++){
-    const grid=new Map();
-    for(const node of orderedNodes){
-      const key=Math.floor(node.x/cellSize)+":"+Math.floor(node.y/cellSize);
-      if(!grid.has(key))grid.set(key,[]);
-      grid.get(key).push(node);
-    }
-    const delta=new Map(orderedNodes.map(node=>[node.id,{x:0,y:0}]));
-    for(const a of orderedNodes){
-      const gx=Math.floor(a.x/cellSize),gy=Math.floor(a.y/cellSize);
-      for(let ox=-1;ox<=1;ox++)for(let oy=-1;oy<=1;oy++){
-        const bucket=grid.get((gx+ox)+":"+(gy+oy));if(!bucket)continue;
-        for(const b of bucket){
-          if(a.id>=b.id||a.level===0&&b.level===0)continue;
-          const sameTerritory=a.rootId===b.rootId;
-          if(sameTerritory&&parentPairs.has([a.id,b.id].sort().join("|")))continue;
-          const bothTerminal=terminalIds.has(a.id)&&terminalIds.has(b.id);
-          const dx=b.x-a.x,dy=b.y-a.y;
-          let distance=Math.hypot(dx,dy);
-          const minimum=bothTerminal?(sameTerritory?76:52):(sameTerritory?Math.max(25,a.r+b.r+12):Math.max(38,a.r+b.r+24));
-          if(distance>=minimum)continue;
-          let ux,uy;
-          if(distance<.001){
-            const seed=hash(a.id+"|"+b.id),angle=(seed%6283)/1000;
-            ux=Math.cos(angle);uy=Math.sin(angle);distance=1;
-          }else{ux=dx/distance;uy=dy/distance;}
-          const force=Math.min(bothTerminal?(sameTerritory?6.5:2.8):(sameTerritory?3:1.4),(minimum-distance)*(bothTerminal?(sameTerritory?.22:.11):(sameTerritory?.15:.08)));
-          const wa=a.level<=1?0:terminalIds.has(a.id)?.78:.42;
-          const wb=b.level<=1?0:terminalIds.has(b.id)?.78:.42;
-          const total=wa+wb;if(!total)continue;
-          const da=delta.get(a.id),db=delta.get(b.id);
-          da.x-=ux*force*wa/total;da.y-=uy*force*wa/total;
-          db.x+=ux*force*wb/total;db.y+=uy*force*wb/total;
-        }
-      }
-    }
-    for(const node of orderedNodes){
-      if(node.level===0)continue;
-      const shift=delta.get(node.id),length=Math.hypot(shift.x,shift.y);
-      if(!length)continue;
-      const cap=terminalIds.has(node.id)?19:8.2,scale=Math.min(1,cap/length);
-      const origin=originalPositions.get(node.id),budget=movementBudgets.get(node.id);
-      const proposedX=node.x+shift.x*scale,proposedY=node.y+shift.y*scale;
-      const totalX=proposedX-origin.x,totalY=proposedY-origin.y,totalLength=Math.hypot(totalX,totalY);
-      const budgetScale=totalLength>budget?budget/totalLength:1;
-      node.x=origin.x+totalX*budgetScale;node.y=origin.y+totalY*budgetScale;
-      moved.add(node.id);
-    }
-  }
-  const edgeLengthRatios=parentEdges.map(edge=>{
-    const originA=originalPositions.get(edge.a.id),originB=originalPositions.get(edge.b.id);
-    const originalLength=Math.hypot(originB.x-originA.x,originB.y-originA.y);
-    const currentLength=Math.hypot(edge.b.x-edge.a.x,edge.b.y-edge.a.y);
-    return currentLength/originalLength;
-  });
-  const maxParentEdgeStretchRatio=Math.max(1,...edgeLengthRatios);
-  const minParentEdgeLengthRatio=Math.min(1,...edgeLengthRatios);
-  return {movedNodes:moved.size,maxParentEdgeStretchRatio,minParentEdgeLengthRatio};
+function addRelationIndex(index, id, entry) {
+  if (!index.has(id)) index.set(id, []);
+  index.get(id).push(entry);
 }
 
-export function createPublicMycologyNetwork(sourceTree,hub){
-  if(!Array.isArray(sourceTree)||sourceTree.length!==8)throw new Error("The public explorer requires exactly eight scientific universes.");
-  const tree=canonicalizeNotionTree(sourceTree);
-  if(!hub||typeof hub.id!=="string"||typeof hub.url!=="string")throw new Error("A valid public mycology hub is required.");
-  const nodes=[],edges=[],byId=new Map(),relationIndex=new Map();
-  // Mycology is the sole biological center. BA Labs remains the site identity,
-  // not an extra graph node or a label competing with the central organism.
-  const center={id:"mycology-center",title:hub.title,x:0,y:0,r:28,level:0,generation:0,data:{...hub,children:tree},rootId:"mycology-center",colorKey:"publicCore",parent:null};
-  nodes.push(center);byId.set(center.id,center);
+/**
+ * Public Notion adapter over the Academy's shared Vernpixi graph engine.
+ * MYCOLOGIE is the fixed biological centre with its real Notion subpages.
+ * The eight scientific universes retain independent roots and Academy anchors;
+ * their hub filaments are visual links, not false Notion parent relationships.
+ */
+export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
+  if (!Array.isArray(sourceTree) || sourceTree.length !== 8) {
+    throw new Error("The public explorer requires exactly eight scientific universes.");
+  }
+  if (!hub || typeof hub.id !== "string" || typeof hub.url !== "string") {
+    throw new Error("A valid public mycology Notion page is required.");
+  }
+  if (sourceTree.some((universe, index) => universe.id !== UNIVERSE_IDS[index])) {
+    throw new Error("The public universe order must match the canonical eight-domain taxonomy.");
+  }
 
-  // Each knowledge branch grows recursively from its own inoculation point.
-  // Seeded angular drift creates a controlled fractal morphology without filler.
-  const walk=(data,parent,depth,rootId,inoculationIndex)=>{
-    const kids=[...(data.children||[])].sort((a,b)=>a.id.localeCompare(b.id));
-    if(!kids.length)return;
-    const territoryRadius=parent.territoryRadius||180;
-    // Hyphae advance from the real parent, not from the global origin.
-    // This preserves a constant local growth step while allowing each generation
-    // to form a genuinely branching, tree-like colony instead of concentric fans.
-    // Only the eight inoculation points use the initial radial sectors.
-    // Once a hypha has grown, its descendants fan around that real parent and
-    // may spread beyond the original wedge, like a colony leaving its inoculation
-    // point. The territory remains identifiable by lineage and colour, not walls.
-    const fanHalfAngle=parent.level===0?SECTOR_HALF_ANGLE:LOCAL_FAN_HALF_ANGLE;
-    const parentMin=parent.angle-fanHalfAngle;
-    const parentMax=parent.angle+fanHalfAngle;
-    // Allocate space by actual subtree complexity: a dense colony receives a wider
-    // growth sector, while every sibling keeps a separate, non-overlapping lane.
-    const gap=kids.length>1?Math.min(.006,(parentMax-parentMin)/(kids.length*3)):0;
-    const usable=Math.max(0,parentMax-parentMin-gap*(kids.length-1));
-    const growthLength=Math.max(300,Math.min(360,42/(2*Math.sin(Math.max(.001,usable/Math.max(1,kids.length))/2))));
-    // Keep the eight inoculation fans stable; below that first ring, use a
-    // sublinear branch-mass law so one dense subtree cannot starve smaller siblings.
-    const masses=kids.map(child=>parent.level===0?1:Math.pow(countSubtree(child),0.35));
-    const totalMass=masses.reduce((sum,mass)=>sum+mass,0)||1;
-    let cursor=parentMin;
-    const created=[];
-    kids.forEach((child,index)=>{
-      const seed=hash(child.id);
-      const equalLane=usable/kids.length;
-      const laneWidth=equalLane*.9+(usable*.1)*masses[index]/totalMass;
-      const sectorMin=cursor;
-      const sectorMax=cursor+laneWidth;
-      const angle=(sectorMin+sectorMax)/2;
-      cursor=sectorMax+gap;
-      const radialJitter=(((seed>>>16)&63)/63-.5)*(depth===1?5:depth===2?8:11);
-      const radial=growthLength+radialJitter;
-      const x=parent.x+Math.cos(angle)*radial;
-      const y=parent.y+Math.sin(angle)*radial;
-      const node={id:child.id,title:child.title,x,y,r:Math.max(1.8,7.6-depth*1.08),level:depth,generation:depth,data:child,rootId,parent:parent.id,colorKey:COLOR_KEYS[rootId],angle,sectorMin,sectorMax,inoculationIndex,territoryRadius};
-      if(byId.has(node.id))throw new Error("Duplicate public explorer node id: "+node.id);
-      nodes.push(node);byId.set(node.id,node);
-      edges.push({a:parent,b:node,depth,generation:depth,branchOrder:index,fractal:true,seed});
-      created.push(node);
-    });
-    // Keep the assigned sibling lanes as topology metadata for stable ownership.
-    // The next generation's actual fan is recentered locally and is no longer
-    // clipped to this lane, preventing repeated angular narrowing.
-    for(const node of created)walk(node.data,node,depth+1,rootId,inoculationIndex);
+  const normalizedHubChildren = (hub.children || []).map(normalizeNotionNode);
+  const normalizedUniverses = sourceTree.map(normalizeNotionNode);
+  const hubChildIds = new Set(normalizedHubChildren.map((node) => node.id));
+  const universeRootIds = new Set(normalizedUniverses.map((node) => node.id));
+
+  // Canonicalize all nine source branches together so a page referenced from
+  // another universe still receives one graph identity and an evidence link.
+  const canonicalRoot = canonicalizeNotionTree([{
+    id: "__public_notion_root__",
+    title: "Public Notion tree",
+    children: [...normalizedHubChildren, ...normalizedUniverses]
+  }])[0];
+  const canonicalItems = canonicalRoot?.children || [];
+  const mycologyChildren = canonicalItems.filter((node) => hubChildIds.has(node.id));
+  const universes = canonicalItems.filter((node) => universeRootIds.has(node.id));
+  if (universes.length !== 8) {
+    throw new Error("Notion canonicalization must preserve all eight scientific universe roots.");
+  }
+
+  const hubNotionId = hub.notionId || notionIdFromUrl(hub.url);
+  if (!hubNotionId) throw new Error("The mycology centre must resolve to a canonical Notion page ID.");
+  const hubTree = {
+    ...hub,
+    notionId: hubNotionId,
+    url: `https://app.notion.com/p/${hubNotionId}`,
+    r: 28,
+    children: mycologyChildren
   };
+  const universeTrees = universes.map((universe) => ({
+    ...universe,
+    r: clamp(13 + Math.sqrt(Math.max(1, countSubtree(universe) - 1)) * 0.72, 15, 25)
+  }));
 
-  tree.forEach((universe,index)=>{
-    if(!universe.id||!universe.title)throw new Error("Every scientific universe needs an id and title.");
-    const anchor=ANCHORS[index];
-    const territoryMass=countSubtree(universe)-1;
-    const territoryScale=clamp(0.82+Math.sqrt(territoryMass)/15,0.9,1.62);
-    const root={id:universe.id,title:universe.title,x:anchor.x,y:anchor.y,r:clamp(13+Math.sqrt(territoryMass)*0.72,15,25),level:0,generation:0,data:universe,rootId:universe.id,parent:center.id,colorKey:COLOR_KEYS[universe.id],angle:anchor.angle,inoculationIndex:index,territoryMass,territoryScale,territoryRadius:clamp(90+Math.sqrt(territoryMass)*30,150,300),sectorMin:anchor.angle-SECTOR_HALF_ANGLE+.015,sectorMax:anchor.angle+SECTOR_HALF_ANGLE-.015,fractal:true};
-    if(byId.has(root.id))throw new Error("Duplicate public explorer universe id: "+root.id);
-    nodes.push(root);byId.set(root.id,root);
-    edges.push({a:center,b:root,depth:0,generation:1,seed:hash("inoculation|"+root.id),hubLink:true,primaryHypha:true,inoculationIndex:index});
-    walk(universe,root,1,universe.id,index);
+  const network = createVernpixiNetwork([hubTree, ...universeTrees], {
+    rootLayoutIds: ROOT_LAYOUT_IDS,
+    rootAnchors: options.layout === "portrait" ? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS,
+    rootTerritoryMass: options.layout === "portrait" ? 1 : undefined,
+    fixedRootIds: [hub.id]
+  });
+  const nodes = network.nodes;
+  const byId = network.byId;
+  const center = byId.get(hub.id);
+  if (!center) throw new Error("The shared Academy engine did not create the MYCOLOGIE centre.");
+  if (Math.abs(center.x) > 1e-8 || Math.abs(center.y) > 1e-8) {
+    throw new Error("The MYCOLOGIE centre must remain fixed at the origin.");
+  }
+
+  // Keep only true hierarchy edges from the shared graph. Spatially inferred
+  // anastomoses are intentionally disabled in the public Notion topology.
+  const edges = network.edges.filter((edge) => !edge.cross);
+  for (const edge of edges) {
+    edge.generation = edge.depth ?? Math.max(edge.a.level, edge.b.level);
+    edge.fractal = true;
+    if (edge.generation === 1) edge.primaryHypha = true;
+  }
+
+  // The eight universe roots are independent Notion siblings. Their connection
+  // to MYCOLOGIE is a biological hub filament, never a fabricated page parent.
+  universes.forEach((universe, index) => {
+    const target = byId.get(universe.id);
+    if (!target) throw new Error("Missing canonical universe node: " + universe.id);
+    edges.push({
+      a: center,
+      b: target,
+      depth: 0,
+      generation: 1,
+      hubLink: true,
+      primaryHypha: true,
+      inoculationIndex: index,
+      seed: hash("mycology|" + universe.id)
+    });
   });
 
-  // Relax spatial crowding without moving the eight fixed inoculation anchors.
-  const relaxation=relaxPublicMorphology(nodes,edges);
-
-  // Transverse hyphae may connect any two knowledge nodes in different territories.
-  // Relations are read recursively; no decorative or nearest-neighbour edges are invented.
-  const relationPairs=new Set();let verifiedRelations=0,explicitRelations=0,contentRelations=0;
-  const addIndex=(id,entry)=>{if(!relationIndex.has(id))relationIndex.set(id,[]);relationIndex.get(id).push(entry);};
-  const knowledgeNodes=nodes.filter(node=>node.level>=0&&node.data?.relations?.length);
-  for(const source of knowledgeNodes){
-    for(const relation of source.data.relations){
-      const target=byId.get(relation.target);
-      if(!target||target.id===source.id||target.id===center.id||source.rootId===target.rootId)continue;
-      const key=[source.id,target.id].sort().join("|");
-      if(relationPairs.has(key))continue;
+  const relationIndex = new Map();
+  const relationPairs = new Set();
+  let explicitRelations = 0;
+  let contentRelations = 0;
+  for (const source of nodes) {
+    for (const relation of source.data?.relations || []) {
+      const target = byId.get(relation.target);
+      if (!target || target.id === source.id || source.rootId === target.rootId) continue;
+      const key = [source.id, target.id].sort().join("|");
+      if (relationPairs.has(key)) continue;
       relationPairs.add(key);
-      const basis=relation.basis==="notion-link"?"notion-link":"page-content";
-      edges.push({a:source,b:target,depth:Math.max(source.level,target.level),generation:Math.max(source.level,target.level)+1,cross:true,verified:true,basis,label:relation.label,evidence:relation.evidence,seed:hash(key)});
-      verifiedRelations++;
-      if(basis==="notion-link")explicitRelations++;else contentRelations++;
-      addIndex(source.id,{target:target.id,label:relation.label,basis,evidence:relation.evidence});
-      addIndex(target.id,{target:source.id,label:relation.label,basis,evidence:relation.evidence});
+      const basis = relation.basis === "notion-link" ? "notion-link" : "page-content";
+      const entry = { target: target.id, label: relation.label, basis, evidence: relation.evidence };
+      addRelationIndex(relationIndex, source.id, entry);
+      addRelationIndex(relationIndex, target.id, { ...entry, target: source.id });
+      edges.push({
+        a: source,
+        b: target,
+        depth: Math.max(source.level, target.level),
+        generation: Math.max(source.level, target.level) + 1,
+        cross: true,
+        verified: true,
+        basis,
+        label: relation.label,
+        evidence: relation.evidence,
+        seed: hash(key)
+      });
+      if (basis === "notion-link") explicitRelations += 1;
+      else contentRelations += 1;
     }
   }
-  return {nodes,edges,byId,relationIndex,stats:{universeCount:tree.length,inoculationPoints:ANCHORS.length,nodeCount:nodes.length,edgeCount:edges.length,verifiedRelations,explicitRelations,contentRelations,crossUniverseConnections:relationPairs.size,localAnastomoses:0,relaxedNodes:relaxation.movedNodes,maxParentEdgeStretchRatio:relaxation.maxParentEdgeStretchRatio,minParentEdgeLengthRatio:relaxation.minParentEdgeLengthRatio}};
+
+  const stats = {
+    universeCount: 8,
+    inoculationPoints: 8,
+    mycologySubpageCount: mycologyChildren.length,
+    mycologyBranchPageCount: nodes.filter((node) => node.rootId === hub.id && node.data?.notionId).length,
+    nodeCount: nodes.length,
+    edgeCount: edges.length,
+    verifiedRelations: relationPairs.size,
+    explicitRelations,
+    contentRelations,
+    crossUniverseConnections: relationPairs.size,
+    localAnastomoses: 0,
+    canonicalNotionPageCount: nodes.filter((node) => node.data?.notionId).length
+  };
+  return { nodes, edges, byId, relationIndex, stats };
 }

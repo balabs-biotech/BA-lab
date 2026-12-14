@@ -3,6 +3,386 @@
   "source": "BA Labs public Notion universe portals",
   "language": "ar",
   "universeModel": "eight-scientific-domains",
+  "mycology": {
+    "id": "mycology-center",
+    "title": "🍄 علم الفطريات",
+    "notionId": "40173152f171813ba690d5064844f54a",
+    "url": "https://app.notion.com/p/40173152f171813ba690d5064844f54a",
+    "children": [
+      {
+        "id": "myco-resources",
+        "title": "الموارد الفطرية",
+        "notionId": "40173152f171814b88a0dbb38a75acdd",
+        "url": "https://app.notion.com/p/40173152f171814b88a0dbb38a75acdd",
+        "parentNotionId": "40173152f171813ba690d5064844f54a",
+        "children": [
+          {
+            "id": "myco-oyster",
+            "title": "فطر المحار والموارد المرتبطة",
+            "notionId": "40273152f1718104965acbf434612d39",
+            "url": "https://app.notion.com/p/40273152f1718104965acbf434612d39",
+            "parentNotionId": "40173152f171814b88a0dbb38a75acdd",
+            "children": [
+              {
+                "id": "myco-oyster-black-pearl",
+                "title": "Black Pearl — بطاقة مورد من Pleurotus",
+                "notionId": "40273152f171810d88b2cd58d26b5374",
+                "url": "https://app.notion.com/p/40273152f171810d88b2cd58d26b5374",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-pearl",
+                "title": "Pearl — بطاقة مورد من Pleurotus",
+                "notionId": "40273152f171811a8404f8443efc81d8",
+                "url": "https://app.notion.com/p/40273152f171811a8404f8443efc81d8",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-kryos",
+                "title": "KRYOS — بطاقة مورد فطري",
+                "notionId": "40273152f17181b7a8e4d792b6abc95b",
+                "url": "https://app.notion.com/p/40273152f17181b7a8e4d792b6abc95b",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-g8",
+                "title": "G8 — بطاقة مورد فطري",
+                "notionId": "40273152f17181aab889f0631ab0cc98",
+                "url": "https://app.notion.com/p/40273152f17181aab889f0631ab0cc98",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-blue-oyster",
+                "title": "Blue Oyster — بطاقة مورد فطري",
+                "notionId": "40273152f1718145ae5dd1c02fbcd786",
+                "url": "https://app.notion.com/p/40273152f1718145ae5dd1c02fbcd786",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-gris-americain",
+                "title": "Gris américain — بطاقة مورد فطري",
+                "notionId": "40273152f171816fa456d1aa82646617",
+                "url": "https://app.notion.com/p/40273152f171816fa456d1aa82646617",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-djamor",
+                "title": "Pleurotus djamor — بطاقة الكائن",
+                "notionId": "40173152f171810da539ceb498a4bbf2",
+                "url": "https://app.notion.com/p/40173152f171810da539ceb498a4bbf2",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-ostreatus",
+                "title": "Pleurotus ostreatus — بطاقة النوع",
+                "notionId": "40173152f1718183a105f3b9cafc055c",
+                "url": "https://app.notion.com/p/40173152f1718183a105f3b9cafc055c",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-citrinopileatus",
+                "title": "Pleurotus citrinopileatus — بطاقة الكائن",
+                "notionId": "40173152f171816cbdbff911ab858ee1",
+                "url": "https://app.notion.com/p/40173152f171816cbdbff911ab858ee1",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-eryngii",
+                "title": "Pleurotus eryngii والهجن — بطاقة المجموعة",
+                "notionId": "40173152f17181759edbf2beb5b2ba78",
+                "url": "https://app.notion.com/p/40173152f17181759edbf2beb5b2ba78",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-hk35",
+                "title": "HK35 — بطاقة السلالة والمورد",
+                "notionId": "40173152f1718112be87f6224579ad30",
+                "url": "https://app.notion.com/p/40173152f1718112be87f6224579ad30",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-p80",
+                "title": "P80 — بطاقة السلالة والمورد",
+                "notionId": "40173152f17181d985eff110663e2bda",
+                "url": "https://app.notion.com/p/40173152f17181d985eff110663e2bda",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-pulmonarius",
+                "title": "Pleurotus pulmonarius — بطاقة النوع والزراعة",
+                "notionId": "40273152f17181c48525e7bb8ab81f2a",
+                "url": "https://app.notion.com/p/40273152f17181c48525e7bb8ab81f2a",
+                "parentNotionId": "40273152f1718104965acbf434612d39",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "myco-other",
+            "title": "فطريات أخرى",
+            "notionId": "40273152f171817dafeae0d07ecb305f",
+            "url": "https://app.notion.com/p/40273152f171817dafeae0d07ecb305f",
+            "parentNotionId": "40173152f171814b88a0dbb38a75acdd",
+            "children": [
+              {
+                "id": "myco-other-cyclocybe",
+                "title": "Cyclocybe aegerita — البيوبينو",
+                "notionId": "40273152f17181679ee3c313d3e1e1bf",
+                "url": "https://app.notion.com/p/40273152f17181679ee3c313d3e1e1bf",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-calocybe",
+                "title": "Calocybe indica — بطاقة الكائن",
+                "notionId": "40173152f17181ecb154ec8a8bf3b894",
+                "url": "https://app.notion.com/p/40173152f17181ecb154ec8a8bf3b894",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-hericium",
+                "title": "Hericium erinaceus — بطاقة الكائن",
+                "notionId": "40173152f17181eca3b4d7110a5cb836",
+                "url": "https://app.notion.com/p/40173152f17181eca3b4d7110a5cb836",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-hypsizygus-marmoreus",
+                "title": "Hypsizygus marmoreus — بطاقة الكائن",
+                "notionId": "40173152f17181549a76c71217f7337d",
+                "url": "https://app.notion.com/p/40173152f17181549a76c71217f7337d",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-hypsizygus-ulmarius",
+                "title": "Hypsizygus ulmarius — بطاقة الكائن",
+                "notionId": "40173152f17181338fe8f9fe77d8554a",
+                "url": "https://app.notion.com/p/40173152f17181338fe8f9fe77d8554a",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-lentinula",
+                "title": "Lentinula edodes — بطاقة الكائن",
+                "notionId": "40173152f1718129828cc0b8303cc4dc",
+                "url": "https://app.notion.com/p/40173152f1718129828cc0b8303cc4dc",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-pholiota",
+                "title": "Pholiota adiposa — بطاقة الكائن",
+                "notionId": "40173152f1718189b816f33b7d7b2b4f",
+                "url": "https://app.notion.com/p/40173152f1718189b816f33b7d7b2b4f",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-cordyceps",
+                "title": "Cordyceps militaris — بطاقة الكائن",
+                "notionId": "40173152f171818da055d9119d4b49d7",
+                "url": "https://app.notion.com/p/40173152f171818da055d9119d4b49d7",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-ganoderma",
+                "title": "Ganoderma lucidum — بطاقة الكائن",
+                "notionId": "40173152f171819ba9b7ce4edbfafe23",
+                "url": "https://app.notion.com/p/40173152f171819ba9b7ce4edbfafe23",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              },
+              {
+                "id": "myco-other-trametes",
+                "title": "Trametes versicolor — بطاقة الكائن",
+                "notionId": "40173152f17181f0a7ded106c63b48fc",
+                "url": "https://app.notion.com/p/40173152f17181f0a7ded106c63b48fc",
+                "parentNotionId": "40273152f171817dafeae0d07ecb305f",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "myco-interactions",
+            "title": "الفطريات المرتبطة بجذور النباتات",
+            "notionId": "40173152f17181c6b3baf6efc7bb60bc",
+            "url": "https://app.notion.com/p/40173152f17181c6b3baf6efc7bb60bc",
+            "parentNotionId": "40173152f171814b88a0dbb38a75acdd",
+            "children": [
+              {
+                "id": "ar-arbuscular-resources",
+                "title": "الفطريات الجذرية الشجيرية — الموارد والوظائف",
+                "notionId": "40273152f171813fb16ac5000499acfd",
+                "url": "https://app.notion.com/p/40273152f171813fb16ac5000499acfd",
+                "description": "مدخل إلى الفطريات الجذرية الشجيرية ووظائفها البيولوجية المحتملة وعلاقتها بجذور النباتات.",
+                "children": [
+                  {
+                    "id": "ar-rhizophagus-clarus",
+                    "title": "Rhizophagus clarus (Glomus clarum) — بطاقة الكائن",
+                    "notionId": "40173152f17181719006ef281004f5b9",
+                    "url": "https://app.notion.com/p/40173152f17181719006ef281004f5b9",
+                    "description": "فطر جذري تكافلي؛ تتناول البطاقة علاقته بالجذور وسياقه الزراعي.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  },
+                  {
+                    "id": "ar-funneliformis-mosseae",
+                    "title": "Funneliformis mosseae (Glomus mosseae) — بطاقة الكائن",
+                    "notionId": "40173152f171815b98f8e23d75ce30dc",
+                    "url": "https://app.notion.com/p/40173152f171815b98f8e23d75ce30dc",
+                    "description": "فطر جذري تكافلي من مجموعة الفطريات الشجيرية، مرتبط بتفاعلات الجذور.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  },
+                  {
+                    "id": "ar-glomus-brasilianum",
+                    "title": "Glomus brasilianum — بطاقة الكائن",
+                    "notionId": "40173152f1718130a2f3ecb93f2b4bb2",
+                    "url": "https://app.notion.com/p/40173152f1718130a2f3ecb93f2b4bb2",
+                    "description": "بطاقة تعريف لفطر جذري ضمن مجموعة الفطريات الشجيرية.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  },
+                  {
+                    "id": "ar-rhizophagus-irregularis",
+                    "title": "Rhizophagus irregularis (Glomus intraradices) — بطاقة الكائن",
+                    "notionId": "40173152f171814d8f84de5e8a48e1e6",
+                    "url": "https://app.notion.com/p/40173152f171814d8f84de5e8a48e1e6",
+                    "description": "فطر جذري شجيري واسع الدراسة، يرتبط بتبادل الموارد مع جذور النبات.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  },
+                  {
+                    "id": "ar-gigaspora-margarita",
+                    "title": "Gigaspora margarita — بطاقة الكائن",
+                    "notionId": "40173152f17181cd8677ec3204dfb9dd",
+                    "url": "https://app.notion.com/p/40173152f17181cd8677ec3204dfb9dd",
+                    "description": "فطر جذري شجيري من مجموعة Gigaspora، ضمن تفاعلات الفطر والنبات.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  },
+                  {
+                    "id": "ar-glomus-aggregatum",
+                    "title": "Glomus aggregatum — بطاقة الكائن",
+                    "notionId": "40173152f171815ea37ffc16917d2386",
+                    "url": "https://app.notion.com/p/40173152f171815ea37ffc16917d2386",
+                    "description": "فطر جذري شجيري، يُعرض ضمن الكائنات المرتبطة بجذور النباتات.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  },
+                  {
+                    "id": "ar-glomus-deserticola",
+                    "title": "Glomus deserticola — بطاقة الكائن",
+                    "notionId": "40173152f17181838ae8f585441b5db7",
+                    "url": "https://app.notion.com/p/40173152f17181838ae8f585441b5db7",
+                    "description": "فطر جذري شجيري مرتبط بدراسة تفاعلات الجذور والبيئة.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  },
+                  {
+                    "id": "ar-glomus-monosporus",
+                    "title": "Glomus monosporus — بطاقة الكائن",
+                    "notionId": "40173152f17181deb719fcea5367afe1",
+                    "url": "https://app.notion.com/p/40173152f17181deb719fcea5367afe1",
+                    "description": "بطاقة تعريف لفطر جذري ضمن مجموعة Glomus.",
+                    "children": [],
+                    "parentNotionId": "40273152f171813fb16ac5000499acfd"
+                  }
+                ],
+                "parentNotionId": "40173152f17181c6b3baf6efc7bb60bc"
+              },
+              {
+                "id": "ar-ectomycorrhizal-resources",
+                "title": "الفطريات الجذرية الخارجية — الموارد والتفاعلات مع النباتات",
+                "notionId": "40273152f17181e59ab3feebe521aa71",
+                "url": "https://app.notion.com/p/40273152f17181e59ab3feebe521aa71",
+                "description": "مدخل إلى الفطريات الجذرية الخارجية وتفاعلاتها مع النباتات المضيفة والسياق البيئي.",
+                "children": [
+                  {
+                    "id": "ar-pisolithus",
+                    "title": "Pisolithus tinctorius — بطاقة الكائن",
+                    "notionId": "40173152f171816294f4e4279f59b3f0",
+                    "url": "https://app.notion.com/p/40173152f171816294f4e4279f59b3f0",
+                    "description": "فطر جذري خارجي يرتبط بجذور بعض النباتات، ويُدرس ضمن التفاعلات بين الفطر والنبات.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181e59ab3feebe521aa71"
+                  },
+                  {
+                    "id": "ar-laccaria",
+                    "title": "Laccaria laccata — بطاقة الكائن",
+                    "notionId": "40173152f1718181af4ece2b3f17309a",
+                    "url": "https://app.notion.com/p/40173152f1718181af4ece2b3f17309a",
+                    "description": "فطر جذري خارجي؛ تعرض البطاقة علاقته بالنباتات المضيفة وسياقه البيئي.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181e59ab3feebe521aa71"
+                  },
+                  {
+                    "id": "ar-rhizopogon",
+                    "title": "Rhizopogon spp. — مجموعة الفطريات الجذرية الخارجية",
+                    "notionId": "40273152f17181329255c2052485c6c0",
+                    "url": "https://app.notion.com/p/40273152f17181329255c2052485c6c0",
+                    "description": "فطريات جذرية خارجية غالبًا ما تتكون أجسامها الثمرية تحت سطح التربة؛ ترتبط بجذور الأشجار وتُعرض هنا كمجموعة بيئية.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181e59ab3feebe521aa71"
+                  },
+                  {
+                    "id": "ar-scleroderma",
+                    "title": "Scleroderma spp. — مجموعة الفطريات الجذرية الخارجية",
+                    "notionId": "40273152f17181d4aa96c4d6aac56b26",
+                    "url": "https://app.notion.com/p/40273152f17181d4aa96c4d6aac56b26",
+                    "description": "فطريات جذرية خارجية تكوّن علاقة تكافلية مع جذور بعض الأشجار؛ تُعرض هنا كمجموعة بيولوجية لا كمنتج زراعي جاهز.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181e59ab3feebe521aa71"
+                  }
+                ],
+                "parentNotionId": "40173152f17181c6b3baf6efc7bb60bc"
+              }
+            ]
+          },
+          {
+            "id": "myco-mycorrhizae",
+            "title": "الميكورايزا وتفاعلات النبات والفطر: البيئة والأدلة",
+            "notionId": "43673152f1718139b383ddedfe5b7d93",
+            "url": "https://app.notion.com/p/43673152f1718139b383ddedfe5b7d93",
+            "parentNotionId": "40173152f171814b88a0dbb38a75acdd",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "myco-culture",
+        "title": "الزراعة والإكثار",
+        "notionId": "40173152f1718101afcbdb364eb5d44a",
+        "url": "https://app.notion.com/p/40173152f1718101afcbdb364eb5d44a",
+        "parentNotionId": "40173152f171813ba690d5064844f54a",
+        "children": []
+      },
+      {
+        "id": "myco-applications",
+        "title": "التطبيقات الفطرية",
+        "notionId": "40173152f17181afb288feda1d2c3e5c",
+        "url": "https://app.notion.com/p/40173152f17181afb288feda1d2c3e5c",
+        "parentNotionId": "40173152f171813ba690d5064844f54a",
+        "children": []
+      }
+    ]
+  },
   "domains": [
     {
       "id": "microbiology",

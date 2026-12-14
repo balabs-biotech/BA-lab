@@ -3,6 +3,386 @@
   "source": "BA Labs public Notion universe portals",
   "language": "pt",
   "universeModel": "eight-scientific-domains",
+  "mycology": {
+    "id": "mycology-center",
+    "title": "🍄 Micologia",
+    "notionId": "40173152f171814dad1adcd7559c7823",
+    "url": "https://app.notion.com/p/40173152f171814dad1adcd7559c7823",
+    "children": [
+      {
+        "id": "myco-resources",
+        "title": "Recursos fúngicos",
+        "notionId": "40173152f171812fb8d5de62178f6aef",
+        "url": "https://app.notion.com/p/40173152f171812fb8d5de62178f6aef",
+        "parentNotionId": "40173152f171814dad1adcd7559c7823",
+        "children": [
+          {
+            "id": "myco-oyster",
+            "title": "Cogumelos-ostra e recursos associados",
+            "notionId": "40273152f17181f29a8efba7e0d87825",
+            "url": "https://app.notion.com/p/40273152f17181f29a8efba7e0d87825",
+            "parentNotionId": "40173152f171812fb8d5de62178f6aef",
+            "children": [
+              {
+                "id": "myco-oyster-black-pearl",
+                "title": "Black Pearl — perfil de recurso Pleurotus",
+                "notionId": "40273152f17181e69641f29ec2925807",
+                "url": "https://app.notion.com/p/40273152f17181e69641f29ec2925807",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-pearl",
+                "title": "Pearl — perfil de recurso Pleurotus",
+                "notionId": "40273152f1718104aa82d39ea5634cbf",
+                "url": "https://app.notion.com/p/40273152f1718104aa82d39ea5634cbf",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-kryos",
+                "title": "KRYOS — perfil de recurso fúngico",
+                "notionId": "40273152f1718119a89bfcdee40969aa",
+                "url": "https://app.notion.com/p/40273152f1718119a89bfcdee40969aa",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-g8",
+                "title": "G8 — perfil de recurso fúngico",
+                "notionId": "40273152f17181839d37c01a7453ded8",
+                "url": "https://app.notion.com/p/40273152f17181839d37c01a7453ded8",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-blue-oyster",
+                "title": "Blue Oyster — perfil de recurso fúngico",
+                "notionId": "40273152f17181109a20f7dbed24a5c1",
+                "url": "https://app.notion.com/p/40273152f17181109a20f7dbed24a5c1",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-gris-americain",
+                "title": "Gris américain — perfil de recurso fúngico",
+                "notionId": "40273152f17181a1ac41c6b2e83a8fa1",
+                "url": "https://app.notion.com/p/40273152f17181a1ac41c6b2e83a8fa1",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-djamor",
+                "title": "Pleurotus djamor — ficha do organismo",
+                "notionId": "40173152f171816c9898d836c4e587eb",
+                "url": "https://app.notion.com/p/40173152f171816c9898d836c4e587eb",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-ostreatus",
+                "title": "Pleurotus ostreatus — ficha da espécie",
+                "notionId": "40173152f1718185b8ffcdb50b2d8d1d",
+                "url": "https://app.notion.com/p/40173152f1718185b8ffcdb50b2d8d1d",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-citrinopileatus",
+                "title": "Pleurotus citrinopileatus — ficha do organismo",
+                "notionId": "40173152f1718100862be142bdd4824b",
+                "url": "https://app.notion.com/p/40173152f1718100862be142bdd4824b",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-eryngii",
+                "title": "Pleurotus eryngii e híbridos — perfil do grupo",
+                "notionId": "40173152f171817d8b8acbf34382eb07",
+                "url": "https://app.notion.com/p/40173152f171817d8b8acbf34382eb07",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-hk35",
+                "title": "HK35 — perfil de estirpe e recurso",
+                "notionId": "40173152f17181629641f663cb8abcd3",
+                "url": "https://app.notion.com/p/40173152f17181629641f663cb8abcd3",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-p80",
+                "title": "P80 — perfil de estirpe e recurso",
+                "notionId": "40173152f1718194a960d2011187b860",
+                "url": "https://app.notion.com/p/40173152f1718194a960d2011187b860",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              },
+              {
+                "id": "myco-oyster-pulmonarius",
+                "title": "Pleurotus pulmonarius — perfil da espécie e cultivo",
+                "notionId": "40273152f1718185862ec2926a91f721",
+                "url": "https://app.notion.com/p/40273152f1718185862ec2926a91f721",
+                "parentNotionId": "40273152f17181f29a8efba7e0d87825",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "myco-other",
+            "title": "Outros fungos",
+            "notionId": "40273152f17181ec9770df8a5a662720",
+            "url": "https://app.notion.com/p/40273152f17181ec9770df8a5a662720",
+            "parentNotionId": "40173152f171812fb8d5de62178f6aef",
+            "children": [
+              {
+                "id": "myco-other-cyclocybe",
+                "title": "Cyclocybe aegerita — pioppino",
+                "notionId": "40273152f17181669cd8dd135bce91f3",
+                "url": "https://app.notion.com/p/40273152f17181669cd8dd135bce91f3",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-calocybe",
+                "title": "Calocybe indica — ficha do organismo",
+                "notionId": "40173152f17181eeba21c621278f2ae6",
+                "url": "https://app.notion.com/p/40173152f17181eeba21c621278f2ae6",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-hericium",
+                "title": "Hericium erinaceus — ficha do organismo",
+                "notionId": "40173152f171810ab499d4dac7e2fdc3",
+                "url": "https://app.notion.com/p/40173152f171810ab499d4dac7e2fdc3",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-hypsizygus-marmoreus",
+                "title": "Hypsizygus marmoreus — ficha do organismo",
+                "notionId": "40173152f17181b5827ce46e1aebce1b",
+                "url": "https://app.notion.com/p/40173152f17181b5827ce46e1aebce1b",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-hypsizygus-ulmarius",
+                "title": "Hypsizygus ulmarius — ficha do organismo",
+                "notionId": "40173152f17181b9bd46f76fea6de022",
+                "url": "https://app.notion.com/p/40173152f17181b9bd46f76fea6de022",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-lentinula",
+                "title": "Lentinula edodes — ficha do organismo",
+                "notionId": "40173152f171815fbc82cce01f2980f6",
+                "url": "https://app.notion.com/p/40173152f171815fbc82cce01f2980f6",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-pholiota",
+                "title": "Pholiota adiposa — ficha do organismo",
+                "notionId": "40173152f171816db975e9457fb536ff",
+                "url": "https://app.notion.com/p/40173152f171816db975e9457fb536ff",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-cordyceps",
+                "title": "Cordyceps militaris — ficha do organismo",
+                "notionId": "40173152f171816484f5eb9651855f2a",
+                "url": "https://app.notion.com/p/40173152f171816484f5eb9651855f2a",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-ganoderma",
+                "title": "Ganoderma lucidum — ficha do organismo",
+                "notionId": "40173152f17181e79ddbd6950bce763d",
+                "url": "https://app.notion.com/p/40173152f17181e79ddbd6950bce763d",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              },
+              {
+                "id": "myco-other-trametes",
+                "title": "Trametes versicolor — ficha do organismo",
+                "notionId": "40173152f1718188a519dc92863cdb0a",
+                "url": "https://app.notion.com/p/40173152f1718188a519dc92863cdb0a",
+                "parentNotionId": "40273152f17181ec9770df8a5a662720",
+                "children": []
+              }
+            ]
+          },
+          {
+            "id": "myco-interactions",
+            "title": "Fungos associados às raízes das plantas",
+            "notionId": "40173152f1718134a778d4c8d405ca62",
+            "url": "https://app.notion.com/p/40173152f1718134a778d4c8d405ca62",
+            "parentNotionId": "40173152f171812fb8d5de62178f6aef",
+            "children": [
+              {
+                "id": "pt-myco-arbuscular",
+                "title": "Micorrizas arbusculares — recursos e funções",
+                "notionId": "40273152f17181028a17ff4bc311aed2",
+                "url": "https://app.notion.com/p/40273152f17181028a17ff4bc311aed2",
+                "description": "Sous-page publique de ressources mycorhiziennes, relevée dans la page de ressources fongiques.",
+                "children": [
+                  {
+                    "id": "pt-myco-glomus-aggregatum",
+                    "title": "Glomus aggregatum — ficha do organismo",
+                    "notionId": "40173152f17181f58fe1e8de325091a1",
+                    "url": "https://app.notion.com/p/40173152f17181f58fe1e8de325091a1",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  },
+                  {
+                    "id": "pt-myco-glomus-brasilianum",
+                    "title": "Glomus brasilianum — ficha do organismo",
+                    "notionId": "40173152f17181dcb1b3cd27efc9e6ba",
+                    "url": "https://app.notion.com/p/40173152f17181dcb1b3cd27efc9e6ba",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  },
+                  {
+                    "id": "pt-myco-rhizophagus-clarus",
+                    "title": "Rhizophagus clarus (Glomus clarum) — ficha do organismo",
+                    "notionId": "40173152f171810fa3cfea9d340def15",
+                    "url": "https://app.notion.com/p/40173152f171810fa3cfea9d340def15",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  },
+                  {
+                    "id": "pt-myco-glomus-deserticola",
+                    "title": "Glomus deserticola — ficha do organismo",
+                    "notionId": "40173152f17181a2b966f4d767768104",
+                    "url": "https://app.notion.com/p/40173152f17181a2b966f4d767768104",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  },
+                  {
+                    "id": "pt-myco-rhizophagus-irregularis",
+                    "title": "Rhizophagus irregularis (Glomus intraradices) — ficha do organismo",
+                    "notionId": "40173152f1718150835bf0070e08dff0",
+                    "url": "https://app.notion.com/p/40173152f1718150835bf0070e08dff0",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  },
+                  {
+                    "id": "pt-myco-glomus-monosporus",
+                    "title": "Glomus monosporus — ficha do organismo",
+                    "notionId": "40173152f17181df8e47fc6472c2922d",
+                    "url": "https://app.notion.com/p/40173152f17181df8e47fc6472c2922d",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  },
+                  {
+                    "id": "pt-myco-funneliformis",
+                    "title": "Funneliformis mosseae (Glomus mosseae) — ficha do organismo",
+                    "notionId": "40173152f171818d9d53f667246b2d07",
+                    "url": "https://app.notion.com/p/40173152f171818d9d53f667246b2d07",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  },
+                  {
+                    "id": "pt-myco-gigaspora",
+                    "title": "Gigaspora margarita — ficha do organismo",
+                    "notionId": "40173152f171810c9bb4c17e568ee3a3",
+                    "url": "https://app.notion.com/p/40173152f171810c9bb4c17e568ee3a3",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181028a17ff4bc311aed2"
+                  }
+                ],
+                "parentNotionId": "40173152f1718134a778d4c8d405ca62"
+              },
+              {
+                "id": "pt-myco-ectomycorrhizae",
+                "title": "Ectomicorrizas — recursos e interações com plantas",
+                "notionId": "40273152f17181dc83dfe15afb255af0",
+                "url": "https://app.notion.com/p/40273152f17181dc83dfe15afb255af0",
+                "description": "Sous-page publique de ressources mycorhiziennes, relevée dans la page de ressources fongiques.",
+                "children": [
+                  {
+                    "id": "pt-myco-rhizopogon",
+                    "title": "Rhizopogon spp. — perfil do grupo ectomicorrízico",
+                    "notionId": "40273152f17181e2ac6bea5be62575c0",
+                    "url": "https://app.notion.com/p/40273152f17181e2ac6bea5be62575c0",
+                    "description": "Sous-page publique de ressources mycorhiziennes, relevée dans la page de ressources fongiques.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181dc83dfe15afb255af0"
+                  },
+                  {
+                    "id": "pt-myco-scleroderma",
+                    "title": "Scleroderma spp. — perfil do grupo ectomicorrízico",
+                    "notionId": "40273152f17181adb944fdf46ecde734",
+                    "url": "https://app.notion.com/p/40273152f17181adb944fdf46ecde734",
+                    "description": "Sous-page publique de ressources mycorhiziennes, relevée dans la page de ressources fongiques.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181dc83dfe15afb255af0"
+                  },
+                  {
+                    "id": "pt-myco-laccaria",
+                    "title": "Laccaria laccata — ficha do organismo",
+                    "notionId": "40173152f171818baf23d6a3923055e4",
+                    "url": "https://app.notion.com/p/40173152f171818baf23d6a3923055e4",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181dc83dfe15afb255af0"
+                  },
+                  {
+                    "id": "pt-myco-pisolithus",
+                    "title": "Pisolithus tinctorius — ficha do organismo",
+                    "notionId": "40173152f17181588b5ac47c42348529",
+                    "url": "https://app.notion.com/p/40173152f17181588b5ac47c42348529",
+                    "description": "Fiche d’organisme listée dans la sous-rubrique mycorhizienne correspondante.",
+                    "children": [],
+                    "parentNotionId": "40273152f17181dc83dfe15afb255af0"
+                  }
+                ],
+                "parentNotionId": "40173152f1718134a778d4c8d405ca62"
+              }
+            ]
+          },
+          {
+            "id": "myco-mycorrhizae",
+            "title": "Micorrizas e interações planta–fungo: ecologia e evidência",
+            "notionId": "43673152f17181d4ba75daf0e418dc39",
+            "url": "https://app.notion.com/p/43673152f17181d4ba75daf0e418dc39",
+            "parentNotionId": "40173152f171812fb8d5de62178f6aef",
+            "children": []
+          }
+        ]
+      },
+      {
+        "id": "myco-culture",
+        "title": "Cultura e propagação",
+        "notionId": "40173152f171811f89bddf90ecd97465",
+        "url": "https://app.notion.com/p/40173152f171811f89bddf90ecd97465",
+        "parentNotionId": "40173152f171814dad1adcd7559c7823",
+        "children": []
+      },
+      {
+        "id": "myco-applications",
+        "title": "Aplicações micológicas",
+        "notionId": "40173152f17181a99780d3ca1ee77cdb",
+        "url": "https://app.notion.com/p/40173152f17181a99780d3ca1ee77cdb",
+        "parentNotionId": "40173152f171814dad1adcd7559c7823",
+        "children": []
+      }
+    ]
+  },
   "domains": [
     {
       "id": "microbiology",
