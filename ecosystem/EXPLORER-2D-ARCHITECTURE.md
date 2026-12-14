@@ -1,31 +1,39 @@
-# BA Labs — architecture cible de l’explorateur 2D
+# BA Labs — architecture de l’explorateur public Notion 2D
 
-## Intention générale
+## Objectif
 
-L’explorateur représente BA Labs comme **un organisme scientifique global**, continu et évolutif. Il ne s’agit ni d’un organigramme, ni d’une roue de catégories, ni d’une constellation de huit satellites indépendants.
+L’explorateur public représente la base de connaissances Notion comme un organisme mycélien continu. Il doit restituer les vraies pages et sous-pages, sans inventer de catégories ni perdre les relations documentaires.
 
-L’organisme possède :
-- une identité centrale BA Labs, portée par le logo au cœur de la composition ;
-- un noyau mycologique qui constitue le tissu vivant de connexion ;
-- huit territoires scientifiques autonomes ;
-- des ramifications internes propres à chaque territoire ;
-- des connexions transversales documentées entre territoires.
+Le centre est **la page MYCOLOGIE de Notion**. BA Labs reste l’identité du site, mais ne devient pas un nœud concurrent au centre du graphe.
 
-Chaque territoire peut croître sans perdre son autonomie, tout en restant relié à l’organisme global.
+## Référence du moteur
 
-## Modèle spatial et biologique
+Le moteur 2D de l’Académie est la référence de géométrie et de rendu.
 
-### Centre de marque et noyau mycologique
+- Géométrie partagée : `ecosystem-core/explorer-2d-network.js`.
+- Renderer Pixi partagé : `ecosystem-core/explorer-2d-pixi.js`.
+- Adaptateur de données du site public : `ecosystem/explorer-2d-graph.js`.
+- Adaptateur de rendu public : `ecosystem/explorer-2d-pixi.js`.
+- Chargement des manifestes et navigation : `ecosystem/explorer-2d.js`.
 
-Le centre visuel reprend le symbole BA Labs fourni comme référence : même identité centrale pour le site public et l’Academy. Le logo n’est pas un simple nœud de plus dans le graphe ; c’est le repère de marque qui donne son origine à l’organisme.
+Le site public réutilise donc le moteur de l’Académie au lieu de conserver un deuxième moteur graphique divergent. L’adaptateur public ne définit que la topologie Notion, les couleurs des huit univers, les épaisseurs de filaments et les règles d’affichage global. Le code de l’application Académie et celui de Culture Ops ne sont pas modifiés.
 
-La mycologie constitue le noyau biologique au centre de cette composition. Elle doit être perceptible dans le signe central et dans le tissu de filaments qui relie les huit territoires. Elle ne doit pas devenir une branche latérale, un neuvième univers ni un simple hub en étoile.
+## Topologie documentaire
 
-Le Y du logo sert de géométrie d’inoculation et de repère initial. Il ne dicte pas une classification en trois grands bras rigides. Les huit territoires prennent leurs points d’ancrage autour du centre selon la géométrie du symbole de marque.
+### Centre mycologique
 
-### Huit territoires autonomes
+Le centre graphique correspond à la page Notion MYCOLOGIE, avec son véritable identifiant et son URL canonique. Il possède trois sous-pages directes :
 
-Les huit territoires de premier niveau sont exactement :
+1. Ressources fongiques
+2. Culture & multiplication
+3. Applications mycologiques
+
+Ces pages sont de vrais nœuds navigables, pas de simples libellés visuels.
+
+### Huit univers scientifiques
+
+Les huit univers restent exactement dans cet ordre :
+
 1. `microbiology`
 2. `plants`
 3. `ecology`
@@ -35,77 +43,55 @@ Les huit territoires de premier niveau sont exactement :
 7. `digital`
 8. `physical`
 
-Les huit points d’ancrage, leur ordre et leurs couleurs forment un contrat visuel commun au site public et à l’Academy. Les deux moteurs peuvent avoir des interactions, des règles de navigation, des données et des comportements différents ; ils doivent néanmoins présenter le même centre BA Labs / mycologie et les mêmes huit territoires, avec les mêmes repères chromatiques.
+Ils conservent leurs propres racines et leurs propres sous-arborescences. Dans Notion, ces pages sont sœurs de la page MYCOLOGIE sous la page d’exploration : elles ne doivent donc pas être artificiellement enregistrées comme ses enfants. Le lien entre le centre mycologique et chaque univers est un filament biologique de premier niveau, distinct d’une relation parent-enfant Notion.
 
-Chaque territoire possède son identité chromatique, son point d’inoculation, sa propre densité et ses ramifications. Il reste autonome : ajouter une branche dans un territoire ne doit pas déplacer arbitrairement les autres territoires ni modifier leur identité.
+### Pages, sous-pages et références
 
-### Croissance fractale contrôlée
+- Les manifestes FR / EN / AR / PT contiennent la page MYCOLOGIE, ses sous-pages directes et les huit arbres documentaires.
+- Chaque page possède un identifiant Notion canonique et une URL `https://app.notion.com/p/{id}`.
+- Un même identifiant Notion ne doit avoir qu’un seul nœud spatial.
+- Les blocs de référence et liens internes deviennent des relations vers la page canonique, pas des copies de cette page.
+- Les relations transversales sont conservées uniquement lorsqu’elles sont documentées dans Notion.
+- Aucun lien de proximité ou anastomose synthétique ne doit être présenté comme une relation documentaire.
 
-La croissance évoque un mycélium rhizomorphique qui colonise progressivement une gélose depuis plusieurs points d’inoculation :
-- un filament primaire se prolonge, puis se divise en branches secondaires et tertiaires ;
-- les bifurcations sont irrégulières, asymétriques et déterministes pour un même jeu de données ;
-- la direction, la longueur, la courbure et l’épaisseur varient selon la profondeur et le territoire ;
-- les branches peuvent s’anastomoser lorsqu’une relation réelle relie deux connaissances ;
-- la densité locale augmente avec le contenu disponible et le niveau de zoom ;
-- les extrémités restent fines et ouvertes, pour suggérer une croissance encore possible.
+## Géométrie et hiérarchie des connexions
 
-La géométrie est fractale dans son principe de croissance, mais ne doit pas être une fractale mathématique répétitive. Les branches ne doivent pas se multiplier artificiellement pour remplir l’écran : chaque prolongement représente un contenu, une sous-discipline, une ressource ou une relation réelle.
+Le site reprend le champ d’ancres asymétriques de l’Académie, et non un anneau régulier de huit points.
 
-### Lisibilité et maîtrise de la densité
+La hiérarchie visuelle des connexions est explicite :
 
-L’organicité ne doit jamais redevenir le fouillis de l’ancienne version. La lisibilité repose sur des règles explicites :
-- les huit territoires gardent des zones de croissance reconnaissables, sans être enfermés dans des secteurs ou des cercles ;
-- la caméra de vue globale calcule son cadre à partir des huit points d’inoculation et du noyau central, jamais à partir du seul centre de marque ;
-- sur mobile, l’ensemble des huit territoires doit rester visible à une échelle utile, sans simplement rabattre les labels sur les bords du viewport ;
-- les filaments principaux sont plus lisibles que les branches secondaires, qui sont elles-mêmes plus lisibles que les hyphes terminales ;
-- les ramifications doivent progresser latéralement et se déployer en rhizomorphes, pas former huit faisceaux radiaux ou des éventails réguliers ;
-- les labels ne s’affichent qu’au niveau de zoom où ils peuvent être lus sans collision ;
-- les connexions transversales sont plus fines et moins lumineuses que les branches hiérarchiques ;
-- les anastomoses restent rares, locales et fondées sur des relations documentées ;
-- la couleur du territoire accompagne les ramifications sans transformer le réseau en huit blocs colorés ;
-- les zones denses se révèlent progressivement par zoom, plutôt que d’être toutes affichées à la même échelle.
+| Connexion | Épaisseur cible |
+|---|---:|
+| MYCOLOGIE → univers | 5,2 |
+| Racine d’univers → première page | 3,2 |
+| Génération suivante | 2,048 |
+| Génération suivante | 1,311 |
+| Générations profondes | décroissance jusqu’au minimum lisible |
 
-Aucune connexion ne doit être ajoutée uniquement pour remplir visuellement l’espace. Le graphe peut rester asymétrique et présenter des densités différentes selon les contenus disponibles.
+Les connexions documentaires transversales restent plus fines que les ramifications hiérarchiques. Les territoires restent autonomes, sans secteurs rigides ni faux liens de parenté.
 
-## Expérience d’exploration
+## Rendu et navigation
 
-- Un seul espace 2D continu, sans remplacement de scène.
-- Zoom progressif : les ramifications secondaires et tertiaires apparaissent avec le niveau de détail.
-- Déplacement libre et zoom à la souris, au clavier et au tactile.
-- La sélection d’un nœud centre et rapproche la caméra sans quitter l’explorateur.
-- La fiche de sélection propose une action explicite pour ouvrir la ressource Notion ; la sélection seule ne déclenche pas de navigation externe.
-- La liste DOM accessible permet d’atteindre les nœuds au clavier.
-- Les préférences `prefers-reduced-motion` sont respectées.
+- Le renderer partagé de l’Académie assure les filaments, les jonctions, les nœuds et les labels.
+- L’adaptateur public applique la palette BA Labs et les épaisseurs propres à la hiérarchie Notion.
+- La vue globale montre le centre, les huit univers et les premières ramifications ; les générations profondes apparaissent progressivement au zoom.
+- Les labels doivent rester lisibles et ne pas se chevaucher, sur desktop comme sur mobile.
+- La sélection d’une page affiche son chemin documentaire et ses enfants directs.
+- L’ouverture de Notion reste une action explicite ; sélectionner un nœud ne quitte pas l’explorateur.
+- Les quatre langues, le RTL arabe, le tactile et la navigation clavier sont conservés.
 
-## Données et internationalisation
+## Critères de validation
 
-- Les quatre arbres Notion FR / EN / AR / PT restent les sources de vérité pour les territoires et leurs contenus.
-- Les identifiants stables sont conservés entre langues.
-- Les destinations Notion restent localisées.
-- L’arabe utilise le sens de lecture RTL.
-- Les relations transversales sont fondées sur les données disponibles, y compris lorsqu’elles sont portées par des pages imbriquées ; leur preuve et leur type doivent rester traçables.
+1. La page MYCOLOGIE est le centre géométrique et documentaire.
+2. Ses trois sous-pages directes sont présentes et ouvrent chacune leur propre page Notion.
+3. Les huit univers sont présents, autonomes et dans le bon ordre.
+4. Chaque page Notion canonique n’apparaît qu’une seule fois.
+5. Les liens transversaux sont documentés et traçables.
+6. Le site utilise la géométrie et le renderer partagés de l’Académie.
+7. L’épaisseur exprime clairement la filiation des générations.
+8. Desktop, mobile, FR / EN / AR / PT, RTL et accessibilité passent les tests.
+9. Aucun déploiement public n’intervient avant validation de la PR et inspection visuelle.
 
-## Direction visuelle
+## État du chantier
 
-- Référence biologique : mycélium qui colonise une gélose depuis un point d’inoculation, avec une densité et des ramifications qui augmentent progressivement.
-- Référence complémentaire : réseau neuronal, avec des nœuds et des prolongements qui établissent des connexions.
-- Filaments courbes, bifurcations irrégulières, anastomoses documentées, variations d’épaisseur et de densité.
-- Lueur maîtrisée et particules qui suivent les connexions réelles.
-- Palette BA Labs : graphite pétrole, vert minéral, cuivre oxydé et gris minéral.
-- Pas de roue radiale, d’anneau de satellites, de planètes, de cartes radiales, de tubes décoratifs ou de connexions arbitraires.
-
-## Critères d’acceptation
-
-1. BA Labs est identifiable au centre de la composition.
-2. La mycologie forme le noyau vivant de connexion, visuellement distinct des huit territoires.
-3. Les huit territoires restent autonomes et peuvent se ramifier indépendamment.
-4. Les connexions transversales relient les territoires uniquement sur la base de relations documentées.
-5. L’ensemble est un organisme continu et asymétrique, pas un organigramme ni une roue.
-6. Le zoom révèle les ramifications sans changer de page ni remplacer la scène.
-7. La sélection ne déclenche pas automatiquement l’ouverture de Notion.
-8. FR / EN / AR / PT, RTL, tactile et accessibilité clavier fonctionnent.
-9. Le moteur de l’Academy, CultureOps et les expériences 3D historiques restent hors du périmètre de modification.
-
-## État
-
-La refonte du moteur du site public est en cours sur la branche `rebuild/public-mycology-constellation`. Aucun déploiement public ne doit intervenir avant validation des tests, inspection visuelle desktop/mobile et revue de la PR.
+La mise à jour est en cours sur la branche `rework/public-academy-notion-bridge-20261214`, PR #442. La branche n’est pas fusionnée et aucun changement n’est publié sur GitHub Pages.
