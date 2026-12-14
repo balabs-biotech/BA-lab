@@ -20,7 +20,10 @@ pub use composed_relationships::{
     CompositeCrossDomainReferenceResolver, ResolvedCrossDomainLinkValidator,
 };
 pub use culture_composition::{build_validated_mycology_culture_register, CultureCompositionError};
-pub use environmental_ingestion::{ingest_environmental_context, EnvironmentalIngestionError};
+pub use environmental_ingestion::{
+    ingest_and_persist_environmental_context, ingest_environmental_context,
+    EnvironmentalIngestionError, EnvironmentalIngestionPersistenceError,
+};
 pub use laboratory_relationships::LaboratoryCrossDomainReferenceResolver;
 pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use measurement_composition::{
