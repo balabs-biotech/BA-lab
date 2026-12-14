@@ -268,3 +268,24 @@ Le problème ne se limite pas à remplacer un type Rust : le port applicatif `Me
 5. Retirer ensuite le producteur/lecteur de synchronisation BALM v1 si aucun autre consommateur ni donnée v1 à préserver ne subsiste.
 
 **Limite de cette tranche :** aucun test de migration n'a été ajouté, car le test doit traverser un contrat et un schéma SQLite qui ne sont pas encore autorisés à changer. Aucun changement comportemental ni de schéma n'est inclus. La prochaine modification de code devra commencer par le test d'intégration rouge décrit ci-dessus, après autorisation de la migration du schéma local.
+
+
+## 14. Inventaire des points d'entrée BALM v1 — 14 décembre 2026
+
+L'inventaire du code confirme que le chemin v1 n'est pas limité à des tests historiques :
+
+- `cultureops-core::measurement_sync_operation_v1` peut encore produire une opération v1 à partir de la façade Core.
+- `SqliteSyncPayload for cultureops_core::MeasurementRecord` encode et décode encore le payload v1.
+- `SqliteMeasurementSyncQueue` expose encore ce chemin via le port de file hors ligne.
+- Le test d'intégration SQLite de synchronisation v1 utilise explicitement cette file.
+- Le codec, le canonicaliseur et les vecteurs binaires v1 restent couverts par leurs tests de contrat.
+
+En parallèle, le runtime de synchronisation des mesures et le nouvel adaptateur SQLite utilisent désormais le modèle Laboratory et BALM v2. Cela établit v2 comme chemin de production cible, mais ne prouve pas qu'aucune ancienne opération v1 ne subsiste dans les bases locales ou les files déjà constituées.
+
+### Décision de retrait
+
+Le producteur v1 et la file SQLite v1 sont des candidats au retrait, mais ils ne seront pas supprimés sur la seule base de l'absence de références dans le runtime courant. Avant suppression, il faut établir l'état des files locales persistées et la capacité de reprise des opérations déjà créées. À défaut d'une télémétrie fiable, la décision doit être explicite : drainer les opérations v1, les migrer avec une règle vérifiable, ou abandonner les files locales avec consentement et procédure de récupération.
+
+Le décodeur et les vecteurs de canonicalisation v1 peuvent rester comme lecteur historique isolé jusqu'à la clôture de cette décision. Aucun nouveau flux runtime ne doit être ajouté sur v1. Aucune conversion silencieuse v1 vers v2 n'est autorisée : le sujet v1 n'ayant pas de version de contrat, une conversion ne peut inventer cette information.
+
+**Conclusion :** BALM v2 est le seul contrat cible pour les nouvelles opérations de mesure. Le chemin v1 est un chemin de compatibilité à retirer après audit des données persistées, pas un second contrat à développer. Aucune modification de code ou de schéma n'est incluse dans cet inventaire.
