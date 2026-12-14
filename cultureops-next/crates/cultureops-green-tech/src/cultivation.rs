@@ -1013,7 +1013,11 @@ mod tests {
         register
             .record_operation(
                 &id,
-                operation("progress-irrigation", 1_700_010_000, CultivationOperationKind::Irrigation),
+                operation(
+                    "progress-irrigation",
+                    1_700_010_000,
+                    CultivationOperationKind::Irrigation,
+                ),
             )
             .unwrap();
         register
