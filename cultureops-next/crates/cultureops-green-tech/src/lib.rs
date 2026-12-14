@@ -1419,7 +1419,6 @@ mod device_upsert_tests {
     }
 }
 
-
 #[cfg(test)]
 mod sensor_lifecycle_revision_tests {
     use super::*;
@@ -1465,17 +1464,28 @@ mod sensor_lifecycle_revision_tests {
         let sites = sites();
         let active = EnvironmentalSensorRegister::new(vec![sensor(None)], &sites).unwrap();
         let history = EnvironmentalTelemetryRegister::new(
-            vec![reading("before-retirement", 1_400), reading("at-retirement", 1_500)],
+            vec![
+                reading("before-retirement", 1_400),
+                reading("at-retirement", 1_500),
+            ],
             &active,
         )
         .unwrap();
 
-        let retired = active.upsert_batch(vec![sensor(Some(1_500))], &sites).unwrap();
+        let retired = active
+            .upsert_batch(vec![sensor(Some(1_500))], &sites)
+            .unwrap();
         let retained = history.upsert_batch(Vec::new(), &retired).unwrap();
 
         assert_eq!(retained.readings().len(), 2);
-        assert_eq!(retained.reading("before-retirement").unwrap().observed_at(), 1_400);
-        assert_eq!(retained.reading("at-retirement").unwrap().observed_at(), 1_500);
+        assert_eq!(
+            retained.reading("before-retirement").unwrap().observed_at(),
+            1_400
+        );
+        assert_eq!(
+            retained.reading("at-retirement").unwrap().observed_at(),
+            1_500
+        );
     }
 
     #[test]
@@ -1490,7 +1500,10 @@ mod sensor_lifecycle_revision_tests {
 
         let result = active.upsert_batch(vec![sensor(Some(1_300))], &sites);
         assert_eq!(result, Err(EnvironmentalContextError::InvalidTelemetryTime));
-        assert_eq!(active.sensor("lifecycle-sensor").unwrap().retired_at(), None);
+        assert_eq!(
+            active.sensor("lifecycle-sensor").unwrap().retired_at(),
+            None
+        );
         assert_eq!(history.readings().len(), 1);
     }
 
