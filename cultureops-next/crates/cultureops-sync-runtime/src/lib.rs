@@ -2342,7 +2342,7 @@ mod inspection_tests {
         let capabilities = SyncCapabilityDocument::new(
             1,
             vec![1],
-            vec![SyncPayloadSchemaCapability::new("measurement", vec![2]).unwrap()],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
             false,
             1,
             4096,
@@ -2378,7 +2378,7 @@ mod inspection_tests {
                 let envelope = SyncTransportEnvelope::from_apply_request(
                     request,
                     SyncProtocolVersion::CURRENT,
-                    2,
+                    1,
                     None,
                 )
                 .unwrap();
@@ -2484,7 +2484,7 @@ mod inspection_tests {
             let capabilities = SyncCapabilityDocument::new(
                 1,
                 vec![1],
-                vec![SyncPayloadSchemaCapability::new("measurement", vec![2]).unwrap()],
+                vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
                 false,
                 1,
                 4096,
