@@ -1489,7 +1489,7 @@ mod sensor_lifecycle_revision_tests {
         .unwrap();
 
         let result = active.upsert_batch(vec![sensor(Some(1_300))], &sites);
-        assert_eq!(result, Err(EnvironmentalContextError::InvalidSensorLifecycle));
+        assert_eq!(result, Err(EnvironmentalContextError::InvalidTelemetryTime));
         assert_eq!(active.sensor("lifecycle-sensor").unwrap().retired_at(), None);
         assert_eq!(history.readings().len(), 1);
     }
