@@ -12,6 +12,7 @@ mod material_catalog;
 mod measurement_composition;
 mod mycology_composition;
 mod mycology_relationships;
+mod nasa_power;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
 pub use composed_relationships::{
@@ -28,3 +29,4 @@ pub use mycology_composition::{
     MycologyObservationEventLinkError, MycologyTimelineEntry,
 };
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
+pub use nasa_power::{decode_nasa_power_daily_response, NasaPowerDecodeError};
