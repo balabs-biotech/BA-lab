@@ -193,9 +193,19 @@ fn date_from_days(days_since_epoch: i64) -> String {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-#[derive(Default)]
 pub struct UreqSupabaseEdgeFunctionTransport {
     agent: ureq::Agent,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for UreqSupabaseEdgeFunctionTransport {
+    fn default() -> Self {
+        Self {
+            agent: ureq::AgentBuilder::new()
+                .timeout(std::time::Duration::from_secs(30))
+                .build(),
+        }
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
