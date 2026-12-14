@@ -54,7 +54,10 @@ impl CrossDomainReferenceResolver for MycologyCrossDomainReferenceResolver<'_> {
                 Ok(
                     ResolvedApplicationReference::BiologicalCultureWithMaterial {
                         reference: reference.reference().clone(),
-                        material: VersionedReference::new(culture.material_id.as_str())
+                        material: VersionedReference::from_versioned(
+                            culture.material_id.as_str(),
+                            culture.material_id.contract_version(),
+                        )
                             .map_err(|_| CrossDomainLinkValidationError::Unavailable)?,
                     },
                 )
