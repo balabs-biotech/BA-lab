@@ -364,6 +364,34 @@ impl CropCycle {
     }
 }
 
+/// Aggregated crop-cycle indicators for one plot, suitable for dashboards
+/// and operational reports without coupling the domain to a presentation layer.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CultivationProductionSummary {
+    active_cycles: usize,
+    completed_cycles: usize,
+    total_harvest_kg: f64,
+    average_yield_kg_per_m2: Option<f64>,
+}
+
+impl CultivationProductionSummary {
+    pub fn active_cycles(&self) -> usize {
+        self.active_cycles
+    }
+
+    pub fn completed_cycles(&self) -> usize {
+        self.completed_cycles
+    }
+
+    pub fn total_harvest_kg(&self) -> f64 {
+        self.total_harvest_kg
+    }
+
+    pub fn average_yield_kg_per_m2(&self) -> Option<f64> {
+        self.average_yield_kg_per_m2
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CultivationRegister {
     plots: HashMap<CultivationPlotId, CultivationPlot>,
@@ -530,6 +558,37 @@ impl CultivationRegister {
             .collect();
         cycles.sort_by_key(|cycle| cycle.planted_at());
         cycles
+    }
+
+    pub fn production_summary_for_plot(
+        &self,
+        plot_id: &CultivationPlotId,
+    ) -> Result<CultivationProductionSummary, CultivationError> {
+        let plot = self.plot(plot_id)?;
+        let cycles = self.cycles_for_plot(plot_id);
+        let mut summary = CultivationProductionSummary::default();
+        let mut completed_yields_per_m2 = Vec::new();
+
+        for cycle in cycles {
+            match cycle.status() {
+                CropCycleStatus::Active => summary.active_cycles += 1,
+                CropCycleStatus::Completed => {
+                    summary.completed_cycles += 1;
+                    if let Some(yield_kg) = cycle.yield_kg() {
+                        summary.total_harvest_kg += yield_kg;
+                        completed_yields_per_m2.push(yield_kg / plot.area_m2());
+                    }
+                }
+            }
+        }
+
+        if !completed_yields_per_m2.is_empty() {
+            summary.average_yield_kg_per_m2 = Some(
+                completed_yields_per_m2.iter().sum::<f64>()
+                    / completed_yields_per_m2.len() as f64,
+            );
+        }
+        Ok(summary)
     }
 
     pub fn plots(&self) -> impl Iterator<Item = &CultivationPlot> {
@@ -719,6 +778,28 @@ mod tests {
             Err(CultivationError::CycleAlreadyClosed)
         ));
         assert_eq!(register.cycle(&id).unwrap().operations().len(), 1);
+    }
+
+    #[test]
+    fn plot_production_summary_aggregates_completed_yield_and_active_cycles() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-1")).unwrap();
+        register.complete_cycle(
+            &CropCycleId::parse("cycle-1").unwrap(),
+            CultivationOperationId::parse("harvest-1").unwrap(),
+            1_700_090_000,
+            60.0,
+        ).unwrap();
+        register.start_cycle(cycle("cycle-2")).unwrap();
+
+        let summary = register
+            .production_summary_for_plot(&CultivationPlotId::parse("plot-north").unwrap())
+            .unwrap();
+        assert_eq!(summary.active_cycles(), 1);
+        assert_eq!(summary.completed_cycles(), 1);
+        assert_eq!(summary.total_harvest_kg(), 60.0);
+        assert_eq!(summary.average_yield_kg_per_m2(), Some(0.5));
     }
 
     #[test]
