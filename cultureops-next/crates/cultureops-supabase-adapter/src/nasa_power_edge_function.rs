@@ -437,3 +437,34 @@ mod tests {
         ));
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+impl crate::SupabaseRestTransport for UreqSupabaseEdgeFunctionTransport {
+    type Error = String;
+
+    fn get_json(
+        &self,
+        url: &str,
+        publishable_key: &str,
+        access_token: &str,
+    ) -> Result<(u16, String), Self::Error> {
+        let response = self
+            .agent
+            .get(url)
+            .set("apikey", publishable_key)
+            .set("Authorization", &format!("Bearer {access_token}"))
+            .call();
+        match response {
+            Ok(response) => {
+                let status = response.status();
+                let body = response.into_string().map_err(|error| error.to_string())?;
+                Ok((status, body))
+            }
+            Err(ureq::Error::Status(status, response)) => {
+                let body = response.into_string().map_err(|error| error.to_string())?;
+                Ok((status, body))
+            }
+            Err(error) => Err(error.to_string()),
+        }
+    }
+}
