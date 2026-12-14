@@ -4,7 +4,7 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    CropCycle, CropCycleId, CropCycleProgress, CultivationError, CultivationOperation,
+    CropCycle, CropCycleId, CropCycleProgress, CropCycleStatus, CultivationError, CultivationOperation,
     CultivationPlot, CultivationPlotId, CultivationProductionSummary, CultivationRegister,
     EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalContextSummary,
     EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
@@ -168,6 +168,62 @@ where
     register
         .production_summary_for_plot(plot_id)
         .map_err(CultivationRuntimeError::Domain)
+}
+
+/// One crop cycle and its deterministic progress indicators for a plot dashboard.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CultivationCycleDashboard {
+    pub cycle: CropCycle,
+    pub progress: CropCycleProgress,
+}
+
+/// A single authenticated, offline-ready snapshot for a cultivation plot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CultivationPlotDashboard {
+    pub plot: CultivationPlot,
+    pub cycles: Vec<CultivationCycleDashboard>,
+    pub production: CultivationProductionSummary,
+}
+
+/// Reads plot metadata, cycle history, progress and production totals from one
+/// authenticated local-register snapshot. No network or wall-clock access occurs.
+pub fn get_cultivation_plot_dashboard<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    plot_id: &CultivationPlotId,
+    as_of: i64,
+) -> Result<CultivationPlotDashboard, CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let register = load_cultivation_register(sessions, credential, store)?;
+    let plot = register
+        .plot(plot_id)
+        .cloned()
+        .map_err(CultivationRuntimeError::Domain)?;
+    let production = register
+        .production_summary_for_plot(plot_id)
+        .map_err(CultivationRuntimeError::Domain)?;
+    let cycles = register
+        .cycles_for_plot(plot_id)
+        .into_iter()
+        .map(|cycle| {
+            let progress = register
+                .cycle_progress(cycle.id(), as_of)
+                .map_err(CultivationRuntimeError::Domain)?;
+            Ok(CultivationCycleDashboard {
+                cycle: cycle.clone(),
+                progress,
+            })
+        })
+        .collect::<Result<Vec<_>, CultivationRuntimeError<S::Error>>>()?;
+
+    Ok(CultivationPlotDashboard {
+        plot,
+        cycles,
+        production,
+    })
 }
 
 /// Saves the full cultivation register atomically in the authenticated user's
@@ -989,6 +1045,107 @@ mod tests {
                 "invalid or expired session"
             ))
         ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn authenticated_plot_dashboard_returns_cycles_progress_and_production_from_one_snapshot() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let credential = SessionCredential::new("verified-token");
+        let plot_id = CultivationPlotId::parse("dashboard-plot").unwrap();
+        let completed_id = CropCycleId::parse("dashboard-completed").unwrap();
+        let active_id = CropCycleId::parse("dashboard-active").unwrap();
+
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::RegisterPlot(
+                CultivationPlot::new(plot_id.clone(), "Dashboard plot", 100.0).unwrap(),
+            ),
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::StartCycle(
+                CropCycle::new(
+                    completed_id.clone(),
+                    plot_id.clone(),
+                    "tomato",
+                    1_700_000_000,
+                    Some(1_700_080_000),
+                )
+                .unwrap(),
+            ),
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::CompleteCycle {
+                cycle_id: completed_id,
+                harvest_operation_id: cultureops_green_tech::CultivationOperationId::parse(
+                    "dashboard-harvest",
+                )
+                .unwrap(),
+                harvested_at: 1_700_090_000,
+                yield_kg: 45.0,
+            },
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::StartCycle(
+                CropCycle::new(
+                    active_id,
+                    plot_id.clone(),
+                    "pepper",
+                    1_700_100_000,
+                    Some(1_700_150_000),
+                )
+                .unwrap(),
+            ),
+        )
+        .unwrap();
+
+        let dashboard = get_cultivation_plot_dashboard(
+            &sessions,
+            &credential,
+            &store,
+            &plot_id,
+            1_700_200_000,
+        )
+        .unwrap();
+
+        assert_eq!(dashboard.plot.name(), "Dashboard plot");
+        assert_eq!(dashboard.cycles.len(), 2);
+        assert_eq!(dashboard.cycles[0].cycle.crop_code(), "tomato");
+        assert_eq!(
+            dashboard.cycles[0].progress.status(),
+            CropCycleStatus::Completed
+        );
+        assert_eq!(dashboard.cycles[0].progress.yield_kg(), Some(45.0));
+        assert_eq!(dashboard.cycles[1].cycle.crop_code(), "pepper");
+        assert_eq!(dashboard.cycles[1].progress.overdue_days(), Some(1));
+        assert_eq!(dashboard.production.active_cycles(), 1);
+        assert_eq!(dashboard.production.completed_cycles(), 1);
+        assert_eq!(dashboard.production.total_harvest_kg(), 45.0);
+        assert_eq!(
+            dashboard.production.average_yield_kg_per_m2(),
+            Some(0.45)
+        );
 
         drop(store);
         let _ = std::fs::remove_file(path);
