@@ -1,6 +1,6 @@
 # Contrat BALM v2 — payload de mesure versionné
 
-**Statut :** BALM v2 est le format canonique cible. Le codec v2, l'adaptateur SQLite v2 et leur persistance après réouverture sont implémentés et validés par CI. Le runtime de synchronisation est générique, mais ses scénarios de mesure historiques utilisent encore v1 et doivent être basculés vers v2. La suppression de v1 dépend de la vérification de l'absence de données/outbox déployées à préserver.
+**Statut au 14 décembre 2026 :** BALM v2 est le seul modèle cible. Le codec, l'adaptateur SQLite et les scénarios de mesure du runtime sont désormais migrés vers `cultureops_laboratory::MeasurementRecord` / BALM v2. Le workflow Rust dédié du commit `f083e86ae72abfaa66e5ceed5e684da5d6ebfebe` a réussi ; la CI générale associée reste en cours sur un test navigateur de l'explorateur public. Des façades et adaptateurs v1 subsistent encore dans Core et SQLite ; ils ne doivent plus être utilisés pour de nouvelles opérations. Leur suppression nécessite l'inventaire des consommateurs et une décision explicite concernant les éventuelles outboxes v1 déjà déployées.
 
 ## 1. Décision de compatibilité
 
@@ -199,3 +199,28 @@ Conséquences :
 **État de l'inventaire au moment de cette décision :** le runtime contient trois scénarios de mesure utilisant le constructeur v1 et `SqliteMeasurementSyncQueue` (claim, retry et transport/ack). Le runtime lui-même est générique sur le type de payload ; ces usages sont dans ses tests. L'adaptateur SQLite v1 et le codec v1 existent encore. La présence éventuelle d'outboxes v1 dans des installations réelles n'est pas établie par le dépôt ou la CI.
 
 **Ordre d'exécution :** (a) convertir et valider les trois scénarios runtime en v2 ; (b) inventorier les autres usages de Core MeasurementRecord et du codec v1 sur la branche ; (c) retirer les façades/codec v1 devenus sans consommateur ; (d) ajouter un test de garde interdisant la réintroduction d'un producteur v1. Le retrait ne doit pas modifier le protocole de synchronisation réseau ou les schémas SQLite/Supabase sans revue séparée.
+
+
+## 12. État après migration des scénarios runtime (14 décembre 2026)
+
+Les trois scénarios de mesure du crate `cultureops-sync-runtime` ont été migrés vers le modèle canonique Laboratory :
+
+- scénario de claim et de restitution d'opération ;
+- scénario de retry et de délai ;
+- scénario de transport typé et d'acquittement.
+
+Ils construisent désormais `cultureops_laboratory::MeasurementRecord`, utilisent `measurement_sync_operation_v2` et `SqliteLaboratoryMeasurementSyncQueue`, déclarent la capacité de schéma 2 et vérifient la canonicalisation `bal-measurement-bin-v2` ainsi que la conservation de la version de contrat du sujet. La dépendance vers `cultureops-laboratory` est ajoutée uniquement en dépendance de développement au runtime ; la frontière de dépendances de production reste inchangée.
+
+Le commit de branche contrôlé est `f083e86ae72abfaa66e5ceed5e684da5d6ebfebe`. Le workflow Rust dédié est réussi. Dans la CI générale associée, les jobs Rust Culture Ops, E2E authentifié, migrations et rejeu Supabase, ainsi que les autres jobs terminés, sont réussis ; le job `explorer-2d-browser-smoke` était encore en cours au dernier contrôle. Cette suite de tests publics n'est pas une preuve de validation des interfaces Culture Ops.
+
+### Conséquence sur l'inventaire
+
+La phrase de la section 11 indiquant que les trois scénarios runtime utilisent encore v1 est dépassée par cette migration. Le runtime de mesure utilise maintenant v2. Les éléments v1 identifiés restent :
+
+- le codec et le constructeur d'opération v1 dans `cultureops-core` ;
+- `SqliteMeasurementSyncQueue` et son implémentation `SqliteSyncPayload for cultureops_core::MeasurementRecord` ;
+- la façade de compatibilité `cultureops_core::MeasurementRecord` et son registre, qui conservent encore des tests et consommateurs internes Core.
+
+La façade Core ne peut pas être supprimée par simple retrait du codec : elle porte aussi une validation de l'existence des sujets biologiques. La composition applicative `build_validated_measurement_register` existe, mais elle n'est pas encore la preuve que tous les consommateurs de la façade ont migré. La suppression doit donc être faite en tranches, en commençant par l'adaptateur de synchronisation v1 après inventaire complet de ses usages, puis par la façade Core lorsque ses responsabilités sont entièrement reprises dans les domaines et l'application.
+
+Aucune donnée installée n'a été inspectée par cette CI. La présence ou l'absence d'opérations v1 dans des bases réelles reste inconnue. Aucun reset, purge ou migration de données n'est autorisé implicitement par cette décision.
