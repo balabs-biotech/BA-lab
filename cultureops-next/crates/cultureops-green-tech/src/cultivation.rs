@@ -723,7 +723,10 @@ mod tests {
             Err(CultivationError::HarvestBeforePlanting)
         ));
         assert_eq!(
-            register.cycle(&CropCycleId::parse("cycle-1").unwrap()).unwrap().status(),
+            register
+                .cycle(&CropCycleId::parse("cycle-1").unwrap())
+                .unwrap()
+                .status(),
             CropCycleStatus::Active
         );
     }
@@ -733,7 +736,11 @@ mod tests {
         let mut register = CultivationRegister::new();
         register.register_plot(plot()).unwrap();
         register.start_cycle(cycle("cycle-1")).unwrap();
-        let operation = operation("manual-harvest", 1_700_050_000, CultivationOperationKind::Harvest);
+        let operation = operation(
+            "manual-harvest",
+            1_700_050_000,
+            CultivationOperationKind::Harvest,
+        );
 
         assert!(matches!(
             register.record_operation(&CropCycleId::parse("cycle-1").unwrap(), operation),
