@@ -146,7 +146,6 @@ fn sensor_inventory_and_telemetry_are_isolated_between_user_organization_scopes(
     let _ = std::fs::remove_file(path);
 }
 
-
 #[test]
 fn sensor_and_telemetry_upserts_replace_existing_revisions_by_stable_id() {
     let path = database_path();
