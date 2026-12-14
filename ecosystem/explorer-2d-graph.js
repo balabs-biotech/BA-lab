@@ -12,8 +12,8 @@ const ROOT_ANCHORS = [
 const ROOT_LAYOUT_IDS = ["publicCore", ...UNIVERSE_IDS];
 const PORTRAIT_ROOT_ANCHORS = [
   [0, 0],
-  [-0.34, -0.78], [0, -0.84], [0.34, -0.78], [0.39, -0.22],
-  [0.34, 0.58], [0, 0.72], [-0.34, 0.58], [-0.39, -0.22]
+  [-0.58, -0.85], [0, -0.85], [0.58, -0.85], [0.58, 0],
+  [0.58, 0.85], [0, 0.85], [-0.58, 0.85], [-0.58, 0]
 ];
 const hash = (value) => {
   let result = 2166136261;
@@ -147,6 +147,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   const network = createVernpixiNetwork([hubTree, ...universeTrees], {
     rootLayoutIds: ROOT_LAYOUT_IDS,
     rootAnchors: options.layout === "portrait" ? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS,
+    rootTerritoryMass: options.layout === "portrait" ? 1 : undefined,
     fixedRootIds: [hub.id]
   });
   const nodes = network.nodes;
