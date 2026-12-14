@@ -431,12 +431,7 @@ mod tests {
             FixedClock(1_800_100_000),
             vec!["T2M".to_owned(), "RH2M".to_owned()],
         );
-        let query = EnvironmentalContextQuery::new(
-            location,
-            1_577_836_800,
-            1_578_009_600,
-        )
-        .unwrap();
+        let query = EnvironmentalContextQuery::new(location, 1_577_836_800, 1_578_009_600).unwrap();
 
         let observations = provider.fetch_observations(&query).unwrap();
 
