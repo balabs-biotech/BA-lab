@@ -399,6 +399,44 @@ impl CultivationProductionSummary {
     }
 }
 
+/// Deterministic operational indicators for a crop cycle at a supplied timestamp.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CropCycleProgress {
+    status: CropCycleStatus,
+    days_since_planting: i64,
+    operation_count: usize,
+    observation_count: usize,
+    overdue_days: Option<i64>,
+    yield_kg: Option<f64>,
+}
+
+impl CropCycleProgress {
+    pub fn status(&self) -> CropCycleStatus {
+        self.status
+    }
+
+    pub fn days_since_planting(&self) -> i64 {
+        self.days_since_planting
+    }
+
+    pub fn operation_count(&self) -> usize {
+        self.operation_count
+    }
+
+    pub fn observation_count(&self) -> usize {
+        self.observation_count
+    }
+
+    /// Whole overdue days, rounded up; None means no active overdue target.
+    pub fn overdue_days(&self) -> Option<i64> {
+        self.overdue_days
+    }
+
+    pub fn yield_kg(&self) -> Option<f64> {
+        self.yield_kg
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct CultivationRegister {
     plots: HashMap<CultivationPlotId, CultivationPlot>,
@@ -600,6 +638,40 @@ impl CultivationRegister {
 
     pub fn cycle(&self, id: &CropCycleId) -> Result<&CropCycle, CultivationError> {
         self.cycles.get(id).ok_or(CultivationError::CycleNotFound)
+    }
+
+    /// Builds cycle indicators at an explicit timestamp; no system clock is read.
+    pub fn cycle_progress(
+        &self,
+        cycle_id: &CropCycleId,
+        as_of: i64,
+    ) -> Result<CropCycleProgress, CultivationError> {
+        let cycle = self.cycle(cycle_id)?;
+        if as_of < cycle.planted_at() || as_of < 0 {
+            return Err(CultivationError::InvalidTimestamp);
+        }
+
+        let effective_end = cycle.harvested_at().unwrap_or(as_of).min(as_of);
+        let elapsed_seconds = effective_end - cycle.planted_at();
+        let overdue_days = if cycle.status() == CropCycleStatus::Active {
+            cycle.expected_harvest_at().and_then(|expected| {
+                (as_of > expected).then(|| {
+                    let overdue_seconds = as_of - expected;
+                    overdue_seconds / 86_400 + i64::from(overdue_seconds % 86_400 != 0)
+                })
+            })
+        } else {
+            None
+        };
+
+        Ok(CropCycleProgress {
+            status: cycle.status(),
+            days_since_planting: elapsed_seconds / 86_400,
+            operation_count: cycle.operations().len(),
+            observation_count: cycle.observations().len(),
+            overdue_days,
+            yield_kg: cycle.yield_kg(),
+        })
     }
 
     pub fn cycles_for_plot(&self, plot_id: &CultivationPlotId) -> Vec<&CropCycle> {
