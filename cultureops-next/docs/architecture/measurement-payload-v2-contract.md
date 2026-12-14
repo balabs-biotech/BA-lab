@@ -141,3 +141,43 @@ Créer un adaptateur typé distinct pour `cultureops_laboratory::MeasurementReco
 5. Ajouter des tests d'intégration sur une vraie base temporaire : enqueue + commit + fermeture/réouverture + pending ; préservation du sujet versionné, du digest et des octets canoniques ; refus croisé v1/v2 ; idempotence et détection d'un operation ID réutilisé avec un payload différent.
 
 Aucun changement de schéma, migration, transport réseau ou contrat Supabase n'est requis par cette approche. Le code n'est pas encore modifié : les tests RED doivent précéder toute implémentation de l'adaptateur.
+
+## 10. Adaptateur SQLite BALM v2 — implémenté et validé (14 décembre 2026)
+
+La tranche additive décrite ci-dessus est maintenant implémentée dans
+`cultureops-storage-sqlite/src/lib.rs` :
+
+- `SqliteLaboratoryMeasurementSyncQueue` implémente
+  `OfflineSyncQueuePort<SqliteTransaction, cultureops_laboratory::MeasurementRecord>`.
+- L'adaptateur encode et vérifie le payload via `canonical_measurement_v2`,
+  exige le kind `measurement`, le schéma 2, la canonicalisation
+  `bal-measurement-bin-v2` et des octets canoniques vérifiés.
+- À la relecture, il décode avec `decode_measurement_v2` et vérifie que
+  l'identifiant décodé correspond à la clé de payload stockée.
+- Il réutilise l'outbox générique et ses opérations de pending, claims,
+  tentatives, acquittements, conflits et rejets.
+- L'adaptateur Core historique reste strictement v1 ; aucun assouplissement
+  du décodeur v1 ni changement de schéma SQLite n'a été introduit.
+
+Le test d'intégration
+`sqlite_outbox_round_trips_laboratory_measurement_v2_after_reopening`
+écrit une opération v2, commit, ferme puis rouvre SQLite et vérifie le
+modèle reconstitué, le type de sujet Sample, la référence UTF-8
+`sample:β`, sa version de contrat 3, les métadonnées v2, le digest
+vérifié et les octets canoniques.
+
+**Validation vérifiée sur le commit**
+`f530e23818ab01cad75474f8e2015ce88c92de13` :
+
+- Workflow Rust dédié : formatage, frontières de dépendances, tests métier
+  et Clippy réussis.
+- CI générale : 13/13 jobs réussis, y compris le workspace Rust, les
+  migrations et leur rejeu Supabase, l'E2E authentifié Culture Ops
+  (connexion, verrouillage UI, import, autorisation et idempotence),
+  ainsi que les tests navigateur de l'écosystème et de l'explorateur 2D.
+
+Cette validation couvre l'adaptateur SQLite v2 et le dépôt sur ce commit.
+Elle ne signifie pas que le worker de synchronisation Android/Web ou un
+transport serveur v2 est activé. Ces intégrations restent des étapes
+distinctes ; aucun schéma, DTO, transport, Supabase, RLS, merge ou
+déploiement n'a été modifié.
