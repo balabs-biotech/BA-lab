@@ -4,7 +4,8 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    CultivationError, CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
+    CropCycle, CropCycleId, CultivationError, CultivationOperation, CultivationPlot,
+    CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
     EnvironmentalContextSummary, EnvironmentalObservationRegister, EnvironmentalQueryError,
     EnvironmentalSiteRegister,
 };
@@ -171,6 +172,63 @@ where
         })
     })?;
     Ok(())
+}
+
+/// A typed command that changes the authenticated Green Tech cultivation register.
+pub enum CultivationCommand {
+    RegisterPlot(CultivationPlot),
+    StartCycle(CropCycle),
+    RecordOperation {
+        cycle_id: CropCycleId,
+        operation: CultivationOperation,
+    },
+    RecordObservation {
+        cycle_id: CropCycleId,
+        observation: cultureops_green_tech::AgronomicObservation,
+    },
+    CompleteCycle {
+        cycle_id: CropCycleId,
+        harvest_operation_id: cultureops_green_tech::CultivationOperationId,
+        harvested_at: i64,
+        yield_kg: f64,
+    },
+}
+
+/// Applies one typed cultivation command and commits it atomically to the
+/// authenticated user's local register.
+pub fn apply_cultivation_command<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    command: CultivationCommand,
+) -> Result<(), CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    update_cultivation_register(sessions, credential, store, move |register| {
+        match command {
+            CultivationCommand::RegisterPlot(plot) => register.register_plot(plot),
+            CultivationCommand::StartCycle(cycle) => register.start_cycle(cycle),
+            CultivationCommand::RecordOperation { cycle_id, operation } => {
+                register.record_operation(&cycle_id, operation)
+            }
+            CultivationCommand::RecordObservation {
+                cycle_id,
+                observation,
+            } => register.record_observation(&cycle_id, observation),
+            CultivationCommand::CompleteCycle {
+                cycle_id,
+                harvest_operation_id,
+                harvested_at,
+                yield_kg,
+            } => register.complete_cycle(
+                &cycle_id,
+                harvest_operation_id,
+                harvested_at,
+                yield_kg,
+            ),
+        }
+    })
 }
 
 /// SQLite transaction phase that failed during local cache refresh.
