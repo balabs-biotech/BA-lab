@@ -392,7 +392,6 @@ mod tests {
         )
     }
 
-
     #[test]
     fn authenticated_cached_summary_is_available_offline_and_excludes_other_quality_from_metrics() {
         let path = database_path();
