@@ -182,11 +182,10 @@ fn parse_quality(value: &str) -> Result<EnvironmentalQuality, SqliteStorageError
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::SqliteLocalStore;
     use cultureops_core::{
-        ApplicationContext, ApplicationTransaction, LocalStorageScope, LocalStorageUnitOfWork,
-        OrganizationId, RequestId, UserId,
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+        UserId,
     };
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
