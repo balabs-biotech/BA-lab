@@ -34,6 +34,154 @@ macro_rules! environmental_id {
 
 environmental_id!(EnvironmentalObservationId);
 environmental_id!(EnvironmentalLocationId);
+environmental_id!(EnvironmentalSensorId);
+
+
+/// A named, georeferenced field, greenhouse, plot or monitoring location.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EnvironmentalSite {
+    id: EnvironmentalLocationId,
+    name: String,
+    latitude: f64,
+    longitude: f64,
+    elevation_m: Option<f64>,
+}
+
+impl EnvironmentalSite {
+    pub fn new(
+        id: EnvironmentalLocationId,
+        name: impl Into<String>,
+        latitude: f64,
+        longitude: f64,
+        elevation_m: Option<f64>,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let name = name.into();
+        if name.trim().is_empty() || name.chars().any(char::is_control) {
+            return Err(EnvironmentalContextError::InvalidSiteName);
+        }
+        if !latitude.is_finite()
+            || !longitude.is_finite()
+            || !(-90.0..=90.0).contains(&latitude)
+            || !(-180.0..=180.0).contains(&longitude)
+        {
+            return Err(EnvironmentalContextError::InvalidCoordinates);
+        }
+        if elevation_m.is_some_and(|value| !value.is_finite()) {
+            return Err(EnvironmentalContextError::InvalidElevation);
+        }
+        Ok(Self { id, name, latitude, longitude, elevation_m })
+    }
+
+    pub fn id(&self) -> &EnvironmentalLocationId { &self.id }
+    pub fn name(&self) -> &str { &self.name }
+    pub fn latitude(&self) -> f64 { self.latitude }
+    pub fn longitude(&self) -> f64 { self.longitude }
+    pub fn elevation_m(&self) -> Option<f64> { self.elevation_m }
+}
+
+/// Validated site catalogue; identifiers are unique within the register.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EnvironmentalSiteRegister {
+    sites: Vec<EnvironmentalSite>,
+}
+
+impl EnvironmentalSiteRegister {
+    pub fn new(sites: Vec<EnvironmentalSite>) -> Result<Self, EnvironmentalContextError> {
+        for (index, site) in sites.iter().enumerate() {
+            if sites[..index].iter().any(|existing| existing.id() == site.id()) {
+                return Err(EnvironmentalContextError::DuplicateSite);
+            }
+        }
+        Ok(Self { sites })
+    }
+
+    pub fn sites(&self) -> &[EnvironmentalSite] { &self.sites }
+
+    pub fn site(
+        &self,
+        id: &EnvironmentalLocationId,
+    ) -> Result<&EnvironmentalSite, EnvironmentalContextError> {
+        self.sites.iter().find(|site| site.id() == id)
+            .ok_or(EnvironmentalContextError::SiteNotFound)
+    }
+}
+
+/// A physical sensor deployment and the parameters it is configured to report.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EnvironmentalSensor {
+    id: EnvironmentalSensorId,
+    site_id: EnvironmentalLocationId,
+    sensor_type: String,
+    parameter_codes: Vec<String>,
+    installed_at: i64,
+    retired_at: Option<i64>,
+}
+
+impl EnvironmentalSensor {
+    pub fn new(
+        id: impl Into<String>,
+        site_id: EnvironmentalLocationId,
+        sensor_type: impl Into<String>,
+        parameter_codes: Vec<String>,
+        installed_at: i64,
+        retired_at: Option<i64>,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let id = EnvironmentalSensorId::parse(id)?;
+        let sensor_type = sensor_type.into();
+        if sensor_type.trim().is_empty() || sensor_type.chars().any(char::is_control) {
+            return Err(EnvironmentalContextError::InvalidSensorType);
+        }
+        if parameter_codes.is_empty()
+            || parameter_codes.iter().any(|code| code.trim().is_empty() || code.chars().any(char::is_control))
+        {
+            return Err(EnvironmentalContextError::InvalidSensorParameters);
+        }
+        for (index, code) in parameter_codes.iter().enumerate() {
+            if parameter_codes[..index].iter().any(|existing| existing == code) {
+                return Err(EnvironmentalContextError::InvalidSensorParameters);
+            }
+        }
+        if retired_at.is_some_and(|retired| retired < installed_at) {
+            return Err(EnvironmentalContextError::InvalidSensorLifecycle);
+        }
+        Ok(Self { id, site_id, sensor_type, parameter_codes, installed_at, retired_at })
+    }
+
+    pub fn id(&self) -> &EnvironmentalSensorId { &self.id }
+    pub fn site_id(&self) -> &EnvironmentalLocationId { &self.site_id }
+    pub fn sensor_type(&self) -> &str { &self.sensor_type }
+    pub fn parameter_codes(&self) -> &[String] { &self.parameter_codes }
+    pub fn installed_at(&self) -> i64 { self.installed_at }
+    pub fn retired_at(&self) -> Option<i64> { self.retired_at }
+}
+
+/// Validated sensor inventory with referential integrity to known sites.
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EnvironmentalSensorRegister {
+    sensors: Vec<EnvironmentalSensor>,
+}
+
+impl EnvironmentalSensorRegister {
+    pub fn new(
+        sensors: Vec<EnvironmentalSensor>,
+        sites: &EnvironmentalSiteRegister,
+    ) -> Result<Self, EnvironmentalContextError> {
+        for (index, sensor) in sensors.iter().enumerate() {
+            sites.site(sensor.site_id())?;
+            if sensors[..index].iter().any(|existing| existing.id() == sensor.id()) {
+                return Err(EnvironmentalContextError::DuplicateSensor);
+            }
+        }
+        Ok(Self { sensors })
+    }
+
+    pub fn sensors(&self) -> &[EnvironmentalSensor] { &self.sensors }
+
+    pub fn sensor(&self, id: &str) -> Result<&EnvironmentalSensor, EnvironmentalContextError> {
+        self.sensors.iter().find(|sensor| sensor.id().as_str() == id)
+            .ok_or(EnvironmentalContextError::InvalidIdentifier)
+    }
+}
 
 /// Provider identity is kept separate from the dataset identifier.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -67,6 +215,15 @@ pub enum EnvironmentalContextError {
     InvalidObservationPeriod,
     RetrievedBeforeObservation,
     InvalidSpatialResolution,
+    InvalidSiteName,
+    InvalidCoordinates,
+    InvalidElevation,
+    DuplicateSite,
+    SiteNotFound,
+    InvalidSensorType,
+    InvalidSensorParameters,
+    InvalidSensorLifecycle,
+    DuplicateSensor,
 }
 
 /// Immutable provider-sourced environmental evidence.
