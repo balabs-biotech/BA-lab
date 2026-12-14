@@ -1,4 +1,6 @@
 //! NASA POWER daily point-response decoding tests.
+//!
+//! These tests pin the provider's YYYYMMDD daily series and -999 fill-value semantics.
 
 #[cfg(test)]
 mod tests {
