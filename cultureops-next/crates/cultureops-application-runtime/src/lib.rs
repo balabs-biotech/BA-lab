@@ -7,10 +7,9 @@ use cultureops_green_tech::{
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 use cultureops_supabase_adapter::{
-    NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError,
-    SupabaseEdgeFunctionTransport, SupabaseEnvironmentalObservationReader,
-    SupabaseNasaPowerEnvironmentalContextGateway, SupabaseNasaPowerGatewayError,
-    SupabaseRestTransport,
+    NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, SupabaseEdgeFunctionTransport,
+    SupabaseEnvironmentalObservationReader, SupabaseNasaPowerEnvironmentalContextGateway,
+    SupabaseNasaPowerGatewayError, SupabaseRestTransport,
 };
 
 /// SQLite transaction phase that failed during local cache refresh.
@@ -68,10 +67,7 @@ pub fn refresh_and_cache_nasa_power<S, P, R>(
     query: &EnvironmentalContextQuery,
     sites: &EnvironmentalSiteRegister,
     force_refresh: bool,
-) -> Result<
-    EnvironmentalContextRefreshResult,
-    EnvironmentalRuntimeError<S::Error>,
->
+) -> Result<EnvironmentalContextRefreshResult, EnvironmentalRuntimeError<S::Error>>
 where
     S: SessionAuthenticationPort,
     P: SupabaseEdgeFunctionTransport,
@@ -89,24 +85,26 @@ where
         .map_err(EnvironmentalRuntimeError::SiteNotRegistered)?;
 
     let scope = LocalStorageScope::from_context(&context);
-    let mut read_transaction = store
-        .begin_local(&scope)
-        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+    let mut read_transaction = store.begin_local(&scope).map_err(|source| {
+        EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
             stage: EnvironmentalRuntimeStorageStage::BeginRead,
             source,
-        }))?;
+        })
+    })?;
     let current = read_transaction
         .load_environmental_observations(sites)
-        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
-            stage: EnvironmentalRuntimeStorageStage::LoadCache,
-            source,
-        }))?;
-    read_transaction
-        .commit()
-        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+        .map_err(|source| {
+            EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+                stage: EnvironmentalRuntimeStorageStage::LoadCache,
+                source,
+            })
+        })?;
+    read_transaction.commit().map_err(|source| {
+        EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
             stage: EnvironmentalRuntimeStorageStage::CommitRead,
             source,
-        }))?;
+        })
+    })?;
 
     let gateway = SupabaseNasaPowerEnvironmentalContextGateway::new(
         refresher,
@@ -126,24 +124,26 @@ where
         .upsert_batch(incoming, sites)
         .map_err(EnvironmentalRuntimeError::Register)?;
 
-    let mut write_transaction = store
-        .begin_local(&scope)
-        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+    let mut write_transaction = store.begin_local(&scope).map_err(|source| {
+        EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
             stage: EnvironmentalRuntimeStorageStage::BeginWrite,
             source,
-        }))?;
+        })
+    })?;
     write_transaction
         .upsert_environmental_observations(&register)
-        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
-            stage: EnvironmentalRuntimeStorageStage::UpsertObservations,
-            source,
-        }))?;
-    write_transaction
-        .commit()
-        .map_err(|source| EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+        .map_err(|source| {
+            EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+                stage: EnvironmentalRuntimeStorageStage::UpsertObservations,
+                source,
+            })
+        })?;
+    write_transaction.commit().map_err(|source| {
+        EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
             stage: EnvironmentalRuntimeStorageStage::CommitWrite,
             source,
-        }))?;
+        })
+    })?;
 
     Ok(EnvironmentalContextRefreshResult {
         cached_observation_count: register.observations().len(),
@@ -154,13 +154,11 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use cultureops_core::{
-        ApplicationContext, OrganizationId, RequestId, UserId,
+    use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
+    use cultureops_green_tech::{
+        EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalSite,
     };
-    use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalSite};
-    use cultureops_supabase_adapter::{
-        SupabaseEdgeFunctionTransport, SupabaseRestTransport,
-    };
+    use cultureops_supabase_adapter::{SupabaseEdgeFunctionTransport, SupabaseRestTransport};
     use std::sync::{
         atomic::{AtomicU64, AtomicUsize, Ordering},
         Arc,
@@ -301,12 +299,8 @@ mod tests {
             calls: Arc::clone(&get_calls),
         };
         (
-            NasaPowerEdgeFunctionClient::new(
-                post,
-                "https://project.supabase.co",
-                "publishable",
-            )
-            .unwrap(),
+            NasaPowerEdgeFunctionClient::new(post, "https://project.supabase.co", "publishable")
+                .unwrap(),
             SupabaseEnvironmentalObservationReader::new(
                 get,
                 "https://project.supabase.co",
@@ -328,8 +322,7 @@ mod tests {
         };
         let post_calls = Arc::new(AtomicUsize::new(0));
         let get_calls = Arc::new(AtomicUsize::new(0));
-        let (refresher, reader, _, _) =
-            clients(Arc::clone(&post_calls), Arc::clone(&get_calls));
+        let (refresher, reader, _, _) = clients(Arc::clone(&post_calls), Arc::clone(&get_calls));
 
         let result = refresh_and_cache_nasa_power(
             &sessions,
@@ -351,7 +344,9 @@ mod tests {
         let read = store.begin_local(&scope).unwrap();
         let restored = read.load_environmental_observations(&sites()).unwrap();
         let observation = restored
-            .observation(&EnvironmentalObservationId::parse("e7f6d9b0-32f0-4c12-9b50-8c4b7a43a2b1").unwrap())
+            .observation(
+                &EnvironmentalObservationId::parse("e7f6d9b0-32f0-4c12-9b50-8c4b7a43a2b1").unwrap(),
+            )
             .unwrap();
         assert_eq!(observation.value(), 18.5);
         assert!(observation.source_metadata_json().unwrap().contains("T2M"));
