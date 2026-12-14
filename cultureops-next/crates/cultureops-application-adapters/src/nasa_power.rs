@@ -2,8 +2,8 @@
 
 use cultureops_green_tech::{
     EnvironmentalContextError, EnvironmentalLocationId, EnvironmentalObservationId,
-    EnvironmentalObservationKind, EnvironmentalProvider, EnvironmentalQuality,
-    EnvironmentalSite, ExternalEnvironmentalObservation,
+    EnvironmentalObservationKind, EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite,
+    ExternalEnvironmentalObservation,
 };
 use serde_json::Value;
 
