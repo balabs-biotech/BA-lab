@@ -2,7 +2,7 @@
 
 mod environmental_observation_reader;
 mod nasa_power_edge_function;
-mod nasa_power_provider;
+mod nasa_power_gateway;
 
 pub use nasa_power_edge_function::{
     NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, NasaPowerRefreshReceipt,
