@@ -611,8 +611,7 @@ mod tests {
             FixedClock,
             vec!["T2M".to_owned()],
         );
-        let query =
-            EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
+        let query = EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
 
         let error = provider.fetch_observations(&query).unwrap_err();
 
@@ -654,12 +653,7 @@ mod tests {
             FixedClock,
             vec!["T2M".to_owned()],
         );
-        let query = EnvironmentalContextQuery::new(
-            location,
-            1_577_880_000,
-            1_577_923_200,
-        )
-        .unwrap();
+        let query = EnvironmentalContextQuery::new(location, 1_577_880_000, 1_577_923_200).unwrap();
 
         let observations = provider.fetch_observations(&query).unwrap();
 
