@@ -356,14 +356,8 @@ mod tests {
         };
         let client = NasaPowerDailyClient::new(transport);
         let location = EnvironmentalLocationId::parse("field-north").unwrap();
-        let site = EnvironmentalSite::new(
-            location.clone(),
-            "Field North",
-            36.75,
-            3.05,
-            None,
-        )
-        .unwrap();
+        let site =
+            EnvironmentalSite::new(location.clone(), "Field North", 36.75, 3.05, None).unwrap();
 
         let observations = client
             .fetch_daily(
@@ -385,5 +379,4 @@ mod tests {
             .unwrap()
             .starts_with("https://power.larc.nasa.gov/api/temporal/daily/point?"));
     }
-
 }
