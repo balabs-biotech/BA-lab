@@ -230,7 +230,7 @@ mod tests {
             vec![CultureRecord {
                 id: CultureId::parse("CUL-LAB").unwrap(),
                 strain_id,
-                material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
+                material_id: MaterialReference::from_versioned("MAT-OPAQUE", 2).unwrap(),
                 parent_id: None,
                 generation: 0,
             }],
