@@ -611,8 +611,7 @@ mod tests {
             FixedClock,
             vec!["T2M".to_owned()],
         );
-        let query =
-            EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
+        let query = EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
 
         let error = provider.fetch_observations(&query).unwrap_err();
 
@@ -780,7 +779,9 @@ mod tests {
         }
         struct FixedClock;
         impl NasaPowerClock for FixedClock {
-            fn unix_timestamp(&self) -> i64 { 1_800_100_000 }
+            fn unix_timestamp(&self) -> i64 {
+                1_800_100_000
+            }
         }
 
         let location = EnvironmentalLocationId::parse("field-north").unwrap();
