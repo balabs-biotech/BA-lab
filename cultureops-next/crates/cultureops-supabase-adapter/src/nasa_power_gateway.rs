@@ -2,8 +2,7 @@
 
 use crate::{
     NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, SupabaseEdgeFunctionTransport,
-    SupabaseEnvironmentalObservationReader, SupabaseEnvironmentalReadError,
-    SupabaseRestTransport,
+    SupabaseEnvironmentalObservationReader, SupabaseEnvironmentalReadError, SupabaseRestTransport,
 };
 use cultureops_green_tech::{EnvironmentalContextQuery, ExternalEnvironmentalObservation};
 
@@ -222,5 +221,4 @@ mod tests {
 
         assert!(gateway.refresh_and_read(&query).unwrap().is_empty());
     }
-
 }
