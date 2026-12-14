@@ -50,20 +50,18 @@ pub fn decode_nasa_power_daily_response(
             .and_then(|metadata| metadata.get("units"))
             .and_then(Value::as_str)
             .filter(|unit| !unit.trim().is_empty())
-            .ok_or_else(|| {
-                NasaPowerDecodeError::MissingParameterUnits(parameter_code.clone())
-            })?;
+            .ok_or_else(|| NasaPowerDecodeError::MissingParameterUnits(parameter_code.clone()))?;
 
         let daily_values = daily_values
             .as_object()
             .ok_or(NasaPowerDecodeError::MissingParameterData)?;
         for (date, raw_value) in daily_values {
-            let value = raw_value.as_f64().ok_or_else(|| {
-                NasaPowerDecodeError::InvalidValue {
+            let value = raw_value
+                .as_f64()
+                .ok_or_else(|| NasaPowerDecodeError::InvalidValue {
                     parameter: parameter_code.clone(),
                     date: date.clone(),
-                }
-            })?;
+                })?;
             let observed_from = parse_nasa_power_date(date)
                 .ok_or_else(|| NasaPowerDecodeError::InvalidDate(date.clone()))?;
             let observed_until = observed_from + 86_400;
@@ -132,8 +130,7 @@ fn parse_nasa_power_date(value: &str) -> Option<i64> {
     let year_of_era = adjusted_year - era * 400;
     let adjusted_month = month + if month > 2 { -3 } else { 9 };
     let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
-    let day_of_era =
-        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     let days_since_epoch = era * 146_097 + day_of_era - 719_468;
     Some(days_since_epoch * 86_400)
 }
