@@ -1296,7 +1296,9 @@ mod device_upsert_tests {
             36.75,
             3.05,
             None,
-        ).unwrap()]).unwrap()
+        )
+        .unwrap()])
+        .unwrap()
     }
 
     fn sensor(id: &str, sensor_type: &str) -> EnvironmentalSensor {
@@ -1307,35 +1309,53 @@ mod device_upsert_tests {
             vec!["air_temperature".to_owned()],
             1_000,
             None,
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     fn telemetry(id: &str, value: f64) -> EnvironmentalTelemetry {
-        EnvironmentalTelemetry::new(
-            id, "device-sensor", "air_temperature", value, "degC", 1_500,
-        ).unwrap()
+        EnvironmentalTelemetry::new(id, "device-sensor", "air_temperature", value, "degC", 1_500)
+            .unwrap()
     }
 
     #[test]
     fn sensor_upsert_replaces_matching_id_and_appends_new_sensors_without_mutating_source() {
         let sites = sites();
-        let current = EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station-v1")], &sites).unwrap();
-        let updated = current.upsert_batch(
-            vec![sensor("device-sensor", "station-v2"), sensor("device-sensor-2", "soil-probe")],
-            &sites,
-        ).unwrap();
+        let current =
+            EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station-v1")], &sites)
+                .unwrap();
+        let updated = current
+            .upsert_batch(
+                vec![
+                    sensor("device-sensor", "station-v2"),
+                    sensor("device-sensor-2", "soil-probe"),
+                ],
+                &sites,
+            )
+            .unwrap();
 
         assert_eq!(updated.sensors().len(), 2);
-        assert_eq!(updated.sensor("device-sensor").unwrap().sensor_type(), "station-v2");
-        assert_eq!(current.sensor("device-sensor").unwrap().sensor_type(), "station-v1");
+        assert_eq!(
+            updated.sensor("device-sensor").unwrap().sensor_type(),
+            "station-v2"
+        );
+        assert_eq!(
+            current.sensor("device-sensor").unwrap().sensor_type(),
+            "station-v1"
+        );
     }
 
     #[test]
     fn sensor_upsert_rejects_duplicate_incoming_ids_atomically() {
         let sites = sites();
-        let current = EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station-v1")], &sites).unwrap();
+        let current =
+            EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station-v1")], &sites)
+                .unwrap();
         let result = current.upsert_batch(
-            vec![sensor("new-sensor", "station"), sensor("new-sensor", "station")],
+            vec![
+                sensor("new-sensor", "station"),
+                sensor("new-sensor", "station"),
+            ],
             &sites,
         );
         assert_eq!(result, Err(EnvironmentalContextError::DuplicateSensor));
@@ -1345,12 +1365,18 @@ mod device_upsert_tests {
     #[test]
     fn telemetry_upsert_revises_value_and_appends_new_reading_atomically() {
         let sites = sites();
-        let sensors = EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station")], &sites).unwrap();
-        let current = EnvironmentalTelemetryRegister::new(vec![telemetry("reading-1", 18.0)], &sensors).unwrap();
-        let updated = current.upsert_batch(
-            vec![telemetry("reading-1", 19.5), telemetry("reading-2", 20.0)],
-            &sensors,
-        ).unwrap();
+        let sensors =
+            EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station")], &sites)
+                .unwrap();
+        let current =
+            EnvironmentalTelemetryRegister::new(vec![telemetry("reading-1", 18.0)], &sensors)
+                .unwrap();
+        let updated = current
+            .upsert_batch(
+                vec![telemetry("reading-1", 19.5), telemetry("reading-2", 20.0)],
+                &sensors,
+            )
+            .unwrap();
 
         assert_eq!(updated.readings().len(), 2);
         assert_eq!(updated.reading("reading-1").unwrap().value(), 19.5);
@@ -1360,18 +1386,31 @@ mod device_upsert_tests {
     #[test]
     fn telemetry_upsert_rejects_invalid_sensor_or_duplicate_incoming_ids() {
         let sites = sites();
-        let sensors = EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station")], &sites).unwrap();
-        let current = EnvironmentalTelemetryRegister::new(vec![telemetry("reading-1", 18.0)], &sensors).unwrap();
+        let sensors =
+            EnvironmentalSensorRegister::new(vec![sensor("device-sensor", "station")], &sites)
+                .unwrap();
+        let current =
+            EnvironmentalTelemetryRegister::new(vec![telemetry("reading-1", 18.0)], &sensors)
+                .unwrap();
 
         let duplicate = current.upsert_batch(
             vec![telemetry("reading-2", 19.0), telemetry("reading-2", 20.0)],
             &sensors,
         );
-        assert_eq!(duplicate, Err(EnvironmentalContextError::DuplicateTelemetry));
+        assert_eq!(
+            duplicate,
+            Err(EnvironmentalContextError::DuplicateTelemetry)
+        );
 
         let invalid = EnvironmentalTelemetry::new(
-            "reading-3", "missing-sensor", "air_temperature", 21.0, "degC", 1_500,
-        ).unwrap();
+            "reading-3",
+            "missing-sensor",
+            "air_temperature",
+            21.0,
+            "degC",
+            1_500,
+        )
+        .unwrap();
         assert_eq!(
             current.upsert_batch(vec![invalid], &sensors),
             Err(EnvironmentalContextError::SensorNotFound)
@@ -1379,4 +1418,3 @@ mod device_upsert_tests {
         assert_eq!(current.readings().len(), 1);
     }
 }
-
