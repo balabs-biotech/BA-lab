@@ -146,6 +146,10 @@ mod tests {
 
     impl Fixture {
         fn new() -> Self {
+            Self::with_material_reference(MaterialReference::new("MAT-OPAQUE").unwrap())
+        }
+
+        fn with_material_reference(material_reference: MaterialReference) -> Self {
             let species_id = SpeciesId::parse("SP-LINK").unwrap();
             let strain_id = StrainId::parse("ST-LINK").unwrap();
             let catalog = BiologicalCatalog::new(
@@ -165,7 +169,7 @@ mod tests {
                 vec![CultureRecord {
                     id: CultureId::parse("CUL-LINK").unwrap(),
                     strain_id,
-                    material_id: MaterialReference::new("MAT-OPAQUE").unwrap(),
+                    material_id: material_reference,
                     parent_id: None,
                     generation: 0,
                 }],
@@ -262,6 +266,25 @@ mod tests {
                 culture: VersionedReference::new("CUL-LINK").unwrap(),
             })
         );
+    }
+
+    #[test]
+    fn resolves_culture_material_reference_without_losing_contract_version() {
+        let fixture = Fixture::with_material_reference(
+            MaterialReference::from_versioned("MAT-OPAQUE", 2).unwrap(),
+        );
+        let resolver = fixture.resolver();
+
+        match resolver.resolve(&reference(
+            ApplicationReferenceKind::MycologyCulture,
+            "CUL-LINK",
+        )) {
+            Ok(ResolvedApplicationReference::BiologicalCultureWithMaterial { material, .. }) => {
+                assert_eq!(material.as_str(), "MAT-OPAQUE");
+                assert_eq!(material.contract_version(), 2);
+            }
+            other => panic!("expected a resolved biological culture, got {other:?}"),
+        }
     }
 
     #[test]
