@@ -177,6 +177,7 @@ where
 /// A typed command that changes the authenticated Green Tech cultivation register.
 pub enum CultivationCommand {
     RegisterPlot(CultivationPlot),
+    UpdatePlot(CultivationPlot),
     StartCycle(CropCycle),
     RecordOperation {
         cycle_id: CropCycleId,
@@ -207,6 +208,7 @@ where
 {
     update_cultivation_register(sessions, credential, store, move |register| match command {
         CultivationCommand::RegisterPlot(plot) => register.register_plot(plot),
+        CultivationCommand::UpdatePlot(plot) => register.update_plot(plot),
         CultivationCommand::StartCycle(cycle) => register.start_cycle(cycle),
         CultivationCommand::RecordOperation {
             cycle_id,
@@ -684,6 +686,15 @@ mod tests {
             &sessions,
             &credential,
             &store,
+            CultivationCommand::UpdatePlot(
+                CultivationPlot::new(plot_id.clone(), "Expanded command plot", 95.0).unwrap(),
+            ),
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
             CultivationCommand::StartCycle(
                 CropCycle::new(cycle_id.clone(), plot_id, "pepper", 1_700_000_000, None).unwrap(),
             ),
@@ -712,6 +723,8 @@ mod tests {
         let cycle = restored.cycle(&cycle_id).unwrap();
         assert_eq!(cycle.crop_code(), "pepper");
         assert_eq!(cycle.operations().len(), 1);
+        assert_eq!(restored.plot(&plot_id).unwrap().name(), "Expanded command plot");
+        assert_eq!(restored.plot(&plot_id).unwrap().area_m2(), 95.0);
 
         drop(store);
         let _ = std::fs::remove_file(path);
