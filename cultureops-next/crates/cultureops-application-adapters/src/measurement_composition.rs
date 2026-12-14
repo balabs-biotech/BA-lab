@@ -73,8 +73,7 @@ pub fn build_validated_measurement_register(
 mod tests {
     use super::*;
     use cultureops_laboratory::{
-        MeasurementRecord, MeasurementRegister as LaboratoryMeasurementRegister,
-        MeasurementSubject,
+        MeasurementRecord, MeasurementRegister as LaboratoryMeasurementRegister, MeasurementSubject,
     };
     use cultureops_mycology::{
         BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
