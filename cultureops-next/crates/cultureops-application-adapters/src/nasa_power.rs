@@ -435,7 +435,7 @@ mod tests {
             assert!(request.starts_with("GET /nasa-power HTTP/1.1"));
             write!(
                 stream,
-                "HTTP/1.1 200 OK\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n{}",
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
                 server_body.len(),
                 server_body
             )
@@ -466,7 +466,7 @@ mod tests {
             let body = "provider unavailable";
             write!(
                 stream,
-                "HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n{}",
+                "HTTP/1.1 503 Service Unavailable\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
                 body.len(),
                 body
             )
