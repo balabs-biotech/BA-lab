@@ -129,3 +129,17 @@ Les observations qualitatives (morphologie, couleur, odeur, contamination suspec
 - [x] Garder `MeasurementRecord` hors de Mycologie : les valeurs numériques, codes de variable, unités, méthodes et instruments ne sont pas des observations qualitatives.
 - [ ] Extraire les mesures et leur validation vers le périmètre Laboratoire, sans introduire de dépendance Mycologie → Laboratoire.
 - [ ] Exécuter les tests ciblés et workspace sur la tête courante ; CI encore en attente.
+
+
+## 9. Point de reprise — 14 décembre 2026
+
+État vérifié sur `cultureops-next/rust-first`, commit de code `cf2a4e5b20a205c145ede1ad33dd4eb5e276cd9e` :
+
+- Le port applicatif de résolution des références matériaux existe et la composition adapter `build_validated_mycology_culture_register` l'utilise avant de construire `MycologyCultureRegister`. Les nouveaux chemins applicatifs peuvent donc résoudre les références sans passer par `CultureRegister`.
+- Cela ne signifie pas que la façade historique est découplée : `CultureRegister::new` conserve encore `Vec<Material>`, son index et sa validation de catalogue. Les consommateurs Core recensés à la section 8 n'ont pas tous été migrés. La façade ne doit pas être supprimée ni dépréciée dans cette tranche.
+- Le résolveur matériau expose actuellement les états `Found` et `NotFound`, avec les erreurs techniques séparées. La distinction métier « archivé » n'est pas encore représentée ; ne pas la déclarer terminée.
+- `MeasurementRecord` et `MeasurementRegister` canoniques existent déjà dans `cultureops-laboratory`. La façade Core délègue la validation des mesures et l'ordre chronologique à Laboratoire, mais conserve la validation des cibles Culture/Sample. L'extraction du modèle numérique est donc partiellement réalisée ; le déplacement de la validation inter-domaines reste à traiter dans un adaptateur applicatif.
+- La composition Mycology expose les agrégats canoniques cultures, événements, échantillons et observations. Les prochaines migrations doivent remplacer les consommateurs Core identifiés à la section 8 par ces types canoniques et des résolveurs explicites, sans modifier les signatures publiques historiques dans cette étape.
+- Validation du commit : workflow Rust dédié réussi et CI générale réussie (13/13 jobs). Cette validation porte sur le commit ci-dessus ; chaque modification ultérieure devra être validée sur son propre head.
+
+**Prochaine tranche technique :** introduire le chemin applicatif de validation des mesures contre les références biologiques, en laissant les invariants numériques dans Laboratoire et en préservant les façades Core pour les consommateurs historiques. Écrire d'abord un test de composition qui échoue sur la situation actuelle ; ne pas modifier les DTO, le transport, les schémas ou les signatures publiques.
