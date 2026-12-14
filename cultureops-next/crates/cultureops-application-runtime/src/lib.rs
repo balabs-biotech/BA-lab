@@ -1,8 +1,9 @@
 //! Authenticated application composition for provider-backed environmental context.
 
 use cultureops_core::{
-    ApplicationTransaction, LocalStorageScope, MeasurementHistoryPort, ObservationTarget,
-    SessionAuthenticationPort, SessionCredential,
+    ApplicationTransaction, CultureId, LocalStorageScope, MeasurementHistoryPort,
+    MeasurementId as CoreMeasurementId, MeasurementRecord as CoreMeasurementRecord,
+    ObservationTarget, SampleId, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
     CropCycle, CropCycleId, CropCycleProgress, CultivationError, CultivationOperation,
@@ -13,6 +14,7 @@ use cultureops_green_tech::{
 use cultureops_laboratory::{
     MeasurementRecord as LaboratoryMeasurementRecord,
     MeasurementRegister as LaboratoryMeasurementRegister, MeasurementSubject,
+    MeasurementSubjectKind,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 use cultureops_supabase_adapter::{
@@ -395,6 +397,7 @@ pub enum LaboratoryMeasurementStorageStage {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum LaboratoryMeasurementDomainError {
     InvalidSubject,
+    InvalidTarget,
     InvalidRecord,
     DuplicateMeasurementId,
 }
@@ -409,6 +412,88 @@ pub enum LaboratoryMeasurementRuntimeError<AuthenticationError> {
         source: SqliteStorageError,
     },
     Domain(LaboratoryMeasurementDomainError),
+}
+
+/// Appends one validated Laboratory measurement using the target history's
+/// optimistic revision. The write is authenticated, tenant-scoped and atomic.
+pub fn record_laboratory_measurement<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    measurement: LaboratoryMeasurementRecord,
+    expected_revision: u64,
+) -> Result<u64, LaboratoryMeasurementRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(LaboratoryMeasurementRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(LaboratoryMeasurementRuntimeError::Authentication)?;
+    let target = match measurement.subject().kind() {
+        MeasurementSubjectKind::Culture => ObservationTarget::Culture(
+            CultureId::parse(measurement.subject().reference().as_str()).map_err(|_| {
+                LaboratoryMeasurementRuntimeError::Domain(
+                    LaboratoryMeasurementDomainError::InvalidTarget,
+                )
+            })?,
+        ),
+        MeasurementSubjectKind::Sample => ObservationTarget::Sample(
+            SampleId::parse(measurement.subject().reference().as_str()).map_err(|_| {
+                LaboratoryMeasurementRuntimeError::Domain(
+                    LaboratoryMeasurementDomainError::InvalidTarget,
+                )
+            })?,
+        ),
+    };
+    let core_measurement = CoreMeasurementRecord::new(
+        CoreMeasurementId::parse(measurement.id()).map_err(|_| {
+            LaboratoryMeasurementRuntimeError::Domain(
+                LaboratoryMeasurementDomainError::InvalidRecord,
+            )
+        })?,
+        target,
+        measurement.variable_code(),
+        measurement.value(),
+        measurement.unit_code(),
+        measurement.measured_at(),
+        measurement.method_code().map(str::to_owned),
+        measurement.instrument_id().map(str::to_owned),
+    )
+    .map_err(|_| {
+        LaboratoryMeasurementRuntimeError::Domain(
+            LaboratoryMeasurementDomainError::InvalidRecord,
+        )
+    })?;
+
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction =
+        store
+            .begin_local(&scope)
+            .map_err(|source| LaboratoryMeasurementRuntimeError::Storage {
+                stage: LaboratoryMeasurementStorageStage::BeginRead,
+                source,
+            })?;
+    let revision = MeasurementHistoryPort::append(
+        store,
+        &mut transaction,
+        &context,
+        core_measurement,
+        expected_revision,
+    )
+    .map_err(|source| LaboratoryMeasurementRuntimeError::Storage {
+        stage: LaboratoryMeasurementStorageStage::LoadHistory,
+        source,
+    })?;
+    transaction
+        .commit()
+        .map_err(|source| LaboratoryMeasurementRuntimeError::Storage {
+            stage: LaboratoryMeasurementStorageStage::CommitRead,
+            source,
+        })?;
+    Ok(revision)
 }
 
 /// Reads one biological target's append-only measurement history from the
@@ -1529,6 +1614,54 @@ mod tests {
         assert_eq!(record.measured_at(), 1_704_067_200);
         assert_eq!(record.method_code(), Some("probe-method"));
         assert_eq!(record.instrument_id(), Some("thermometer-01"));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn authenticated_laboratory_measurement_command_appends_and_reads_revisioned_history() {
+        use cultureops_laboratory::{MeasurementRecord, MeasurementSubject};
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let measurement = MeasurementRecord::new(
+            "lab-command-measurement-1",
+            MeasurementSubject::culture("lab-command-culture").unwrap(),
+            "humidity",
+            61.0,
+            "%",
+            1_704_067_300,
+            Some("gravimetric".to_owned()),
+            Some("sensor-02".to_owned()),
+        )
+        .unwrap();
+
+        let revision = record_laboratory_measurement(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &store,
+            measurement,
+            0,
+        )
+        .unwrap();
+        assert_eq!(revision, 1);
+
+        let target = ObservationTarget::Culture(CultureId::parse("lab-command-culture").unwrap());
+        let restored = get_laboratory_measurements_for_target(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &store,
+            &target,
+        )
+        .unwrap();
+        assert_eq!(restored.measurements().len(), 1);
+        assert_eq!(restored.measurements()[0].value(), 61.0);
+        assert_eq!(restored.measurements()[0].variable_code(), "humidity");
 
         drop(store);
         let _ = std::fs::remove_file(path);
