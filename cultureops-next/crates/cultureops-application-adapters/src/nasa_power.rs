@@ -208,9 +208,7 @@ impl<T: NasaPowerHttpTransport> NasaPowerDailyClient<T> {
         retrieved_at: i64,
     ) -> Result<Vec<ExternalEnvironmentalObservation>, NasaPowerClientError> {
         let query = build_nasa_power_daily_query(site, start_date, end_date, parameters)?;
-        let url = format!(
-            "https://power.larc.nasa.gov/api/temporal/daily/point?{query}"
-        );
+        let url = format!("https://power.larc.nasa.gov/api/temporal/daily/point?{query}");
         let response = self
             .transport
             .get(&url)
