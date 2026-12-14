@@ -723,4 +723,123 @@ mod tests {
             Err(EnvironmentalContextError::InvalidSensorLifecycle)
         ));
     }
+
+    fn telemetry(id: &str, sensor_id: &str, parameter: &str) -> EnvironmentalTelemetry {
+        EnvironmentalTelemetry::new(
+            id,
+            sensor_id,
+            parameter,
+            22.4,
+            "celsius",
+            1_800_086_400,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn telemetry_register_accepts_only_configured_sensor_parameters() {
+        let sites = EnvironmentalSiteRegister::new(vec![site("site-1")]).unwrap();
+        let sensors =
+            EnvironmentalSensorRegister::new(vec![sensor("sensor-1", "site-1")], &sites).unwrap();
+        let valid = EnvironmentalTelemetryRegister::new(
+            vec![telemetry("reading-1", "sensor-1", "air_temperature")],
+            &sensors,
+        )
+        .unwrap();
+        assert_eq!(valid.readings().len(), 1);
+        assert_eq!(valid.reading("reading-1").unwrap().value(), 22.4);
+
+        let invalid_parameter = EnvironmentalTelemetryRegister::new(
+            vec![telemetry("reading-2", "sensor-1", "soil_nutrients")],
+            &sensors,
+        );
+        assert!(matches!(
+            invalid_parameter,
+            Err(EnvironmentalContextError::InvalidTelemetryParameter)
+        ));
+    }
+
+    #[test]
+    fn telemetry_register_rejects_unknown_sensors_and_duplicate_reading_ids() {
+        let sites = EnvironmentalSiteRegister::new(vec![site("site-1")]).unwrap();
+        let sensors =
+            EnvironmentalSensorRegister::new(vec![sensor("sensor-1", "site-1")], &sites).unwrap();
+
+        let unknown_sensor = EnvironmentalTelemetryRegister::new(
+            vec![telemetry("reading-1", "sensor-missing", "air_temperature")],
+            &sensors,
+        );
+        assert!(matches!(
+            unknown_sensor,
+            Err(EnvironmentalContextError::SensorNotFound)
+        ));
+
+        let duplicate = EnvironmentalTelemetryRegister::new(
+            vec![
+                telemetry("reading-1", "sensor-1", "air_temperature"),
+                telemetry("reading-1", "sensor-1", "relative_humidity"),
+            ],
+            &sensors,
+        );
+        assert!(matches!(
+            duplicate,
+            Err(EnvironmentalContextError::DuplicateTelemetry)
+        ));
+    }
+
+    #[test]
+    fn telemetry_rejects_invalid_values_units_and_sensor_lifecycle_times() {
+        let invalid_value = EnvironmentalTelemetry::new(
+            "reading-nan",
+            "sensor-1",
+            "air_temperature",
+            f64::INFINITY,
+            "celsius",
+            1_800_086_400,
+        );
+        assert!(matches!(
+            invalid_value,
+            Err(EnvironmentalContextError::InvalidTelemetryValue)
+        ));
+
+        let invalid_unit = EnvironmentalTelemetry::new(
+            "reading-unit",
+            "sensor-1",
+            "air_temperature",
+            22.4,
+            " ",
+            1_800_086_400,
+        );
+        assert!(matches!(
+            invalid_unit,
+            Err(EnvironmentalContextError::InvalidTelemetryUnit)
+        ));
+
+        let sites = EnvironmentalSiteRegister::new(vec![site("site-1")]).unwrap();
+        let retired_sensor = EnvironmentalSensorRegister::new(
+            vec![EnvironmentalSensor::new(
+                "sensor-retired",
+                EnvironmentalLocationId::parse("site-1").unwrap(),
+                "weather-station",
+                vec!["air_temperature".to_owned()],
+                1_800_000_000,
+                Some(1_800_050_000),
+            )
+            .unwrap()],
+            &sites,
+        )
+        .unwrap();
+        let after_retirement = EnvironmentalTelemetryRegister::new(
+            vec![telemetry(
+                "reading-late",
+                "sensor-retired",
+                "air_temperature",
+            )],
+            &retired_sensor,
+        );
+        assert!(matches!(
+            after_retirement,
+            Err(EnvironmentalContextError::InvalidTelemetryTime)
+        ));
+    }
 }
