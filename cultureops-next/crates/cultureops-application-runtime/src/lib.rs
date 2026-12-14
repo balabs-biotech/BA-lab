@@ -235,8 +235,8 @@ mod tests {
     use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
-        EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite,
-        ExternalEnvironmentalObservation, EnvironmentalObservationRegister,
+        EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
+        EnvironmentalSite, ExternalEnvironmentalObservation,
     };
     use cultureops_supabase_adapter::{SupabaseEdgeFunctionTransport, SupabaseRestTransport};
     use std::sync::{
@@ -433,11 +433,8 @@ mod tests {
             "https://power.larc.nasa.gov/api/temporal/daily",
         )
         .unwrap();
-        let register = EnvironmentalObservationRegister::new(
-            vec![accepted, suspect],
-            &sites,
-        )
-        .unwrap();
+        let register =
+            EnvironmentalObservationRegister::new(vec![accepted, suspect], &sites).unwrap();
         let scope = LocalStorageScope::from_context(&context());
         let mut write = store.begin_local(&scope).unwrap();
         write.save_environmental_observations(&register).unwrap();
