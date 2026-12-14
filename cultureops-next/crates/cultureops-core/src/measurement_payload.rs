@@ -188,7 +188,7 @@ pub fn measurement_sync_operation_v1(
     .map_err(MeasurementSyncOperationError::SyncMetadata)
 }
 
- Encodes a canonical Laboratory measurement using the additive, version-preserving v2 contract.
+/// Encodes a canonical Laboratory measurement using the additive, version-preserving v2 contract.
 ///
 /// Unlike v1, v2 stores the subject's contract version. The historical v1
 /// encoder remains unchanged so already-queued operations retain their bytes.
@@ -196,7 +196,7 @@ pub fn canonical_measurement_v2(
     measurement: &LaboratoryMeasurementRecord,
 ) -> Result<Vec<u8>, MeasurementPayloadError> {
     let mut bytes = Vec::new();
-    bytes.extend_from_slice(b"BALM\\0\\x02");
+    bytes.extend_from_slice(b"BALM\0\x02");
     append_string(&mut bytes, measurement.id())?;
 
     match measurement.subject().kind() {
