@@ -47,16 +47,32 @@ pub enum SupabaseEnvironmentalReadError {
 impl fmt::Display for SupabaseEnvironmentalReadError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfiguration => f.write_str("invalid Supabase project URL or publishable key"),
-            Self::MissingAccessToken => f.write_str("authenticated Supabase access token is required"),
+            Self::InvalidConfiguration => {
+                f.write_str("invalid Supabase project URL or publishable key")
+            }
+            Self::MissingAccessToken => {
+                f.write_str("authenticated Supabase access token is required")
+            }
             Self::Transport(error) => write!(f, "Supabase REST transport failed: {error}"),
             Self::Unauthorized => f.write_str("Supabase session is invalid or expired"),
-            Self::Forbidden => f.write_str("the session cannot read this organization's environmental observations"),
-            Self::InvalidRequest => f.write_str("Supabase rejected the environmental observation query"),
-            Self::UnexpectedStatus(status) => write!(f, "unexpected Supabase REST status: {status}"),
-            Self::InvalidResponse => f.write_str("Supabase returned malformed environmental observation data"),
-            Self::ScopeMismatch => f.write_str("Supabase returned an observation outside the requested location/provider scope"),
-            Self::ObservationOutsideRequestedPeriod => f.write_str("Supabase returned an observation outside the requested time window"),
+            Self::Forbidden => f.write_str(
+                "the session cannot read this organization's environmental observations",
+            ),
+            Self::InvalidRequest => {
+                f.write_str("Supabase rejected the environmental observation query")
+            }
+            Self::UnexpectedStatus(status) => {
+                write!(f, "unexpected Supabase REST status: {status}")
+            }
+            Self::InvalidResponse => {
+                f.write_str("Supabase returned malformed environmental observation data")
+            }
+            Self::ScopeMismatch => f.write_str(
+                "Supabase returned an observation outside the requested location/provider scope",
+            ),
+            Self::ObservationOutsideRequestedPeriod => {
+                f.write_str("Supabase returned an observation outside the requested time window")
+            }
         }
     }
 }
@@ -87,7 +103,11 @@ impl<T: SupabaseRestTransport> SupabaseEnvironmentalObservationReader<T> {
         if (!secure_url && !local_url) || publishable_key.trim().is_empty() {
             return Err(SupabaseEnvironmentalReadError::InvalidConfiguration);
         }
-        Ok(Self { transport, project_url, publishable_key })
+        Ok(Self {
+            transport,
+            project_url,
+            publishable_key,
+        })
     }
 
     pub fn read(
@@ -109,7 +129,8 @@ impl<T: SupabaseRestTransport> SupabaseEnvironmentalObservationReader<T> {
             encode_query_component(&format!("eq.{}", query.location_id().as_str())),
             encode_query_component(&filter),
         );
-        let (status, body) = self.transport
+        let (status, body) = self
+            .transport
             .get_json(&endpoint, &self.publishable_key, access_token)
             .map_err(|error| SupabaseEnvironmentalReadError::Transport(error.to_string()))?;
         match status {
@@ -122,7 +143,9 @@ impl<T: SupabaseRestTransport> SupabaseEnvironmentalObservationReader<T> {
 
         let payload: Value = serde_json::from_str(&body)
             .map_err(|_| SupabaseEnvironmentalReadError::InvalidResponse)?;
-        let values = payload.as_array().ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+        let values = payload
+            .as_array()
+            .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
         if values.len() > MAX_ROWS {
             return Err(SupabaseEnvironmentalReadError::InvalidResponse);
         }
@@ -146,27 +169,48 @@ impl<T: SupabaseRestTransport> SupabaseEnvironmentalObservationReader<T> {
     }
 }
 
-fn decode_row(value: &Value) -> Result<SupabaseEnvironmentalObservationRow, SupabaseEnvironmentalReadError> {
-    let object = value.as_object().ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+fn decode_row(
+    value: &Value,
+) -> Result<SupabaseEnvironmentalObservationRow, SupabaseEnvironmentalReadError> {
+    let object = value
+        .as_object()
+        .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
     let required_string = |key: &str| {
-        object.get(key).and_then(Value::as_str).filter(|value| !value.trim().is_empty())
-            .map(str::to_owned).ok_or(SupabaseEnvironmentalReadError::InvalidResponse)
+        object
+            .get(key)
+            .and_then(Value::as_str)
+            .filter(|value| !value.trim().is_empty())
+            .map(str::to_owned)
+            .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)
     };
-    let value = object.get("value").and_then(Value::as_f64)
-        .filter(|value| value.is_finite()).ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+    let value = object
+        .get("value")
+        .and_then(Value::as_f64)
+        .filter(|value| value.is_finite())
+        .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
     let unit_code = required_string("unit_code")?;
-    let metadata = object.get("metadata").and_then(Value::as_object)
-        .cloned().ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+    let metadata = object
+        .get("metadata")
+        .and_then(Value::as_object)
+        .cloned()
+        .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
     let spatial_resolution_m = match object.get("spatial_resolution_m") {
         Some(Value::Null) | None => None,
-        Some(value) => Some(value.as_f64().filter(|value| value.is_finite() && *value >= 0.0)
-            .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?),
+        Some(value) => Some(
+            value
+                .as_f64()
+                .filter(|value| value.is_finite() && *value >= 0.0)
+                .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?,
+        ),
     };
     let optional_string = |key: &str| -> Result<Option<String>, SupabaseEnvironmentalReadError> {
         match object.get(key) {
             Some(Value::Null) | None => Ok(None),
-            Some(value) => value.as_str().map(str::to_owned)
-                .ok_or(SupabaseEnvironmentalReadError::InvalidResponse).map(Some),
+            Some(value) => value
+                .as_str()
+                .map(str::to_owned)
+                .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)
+                .map(Some),
         }
     };
     Ok(SupabaseEnvironmentalObservationRow {
@@ -212,9 +256,14 @@ fn timestamp_to_utc(timestamp: i64) -> String {
 
 fn date_from_days(days_since_epoch: i64) -> String {
     let shifted_days = days_since_epoch + 719_468;
-    let era = if shifted_days >= 0 { shifted_days / 146_097 } else { (shifted_days - 146_096) / 146_097 };
+    let era = if shifted_days >= 0 {
+        shifted_days / 146_097
+    } else {
+        (shifted_days - 146_096) / 146_097
+    };
     let day_of_era = shifted_days - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
     let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
     let month_part = (5 * day_of_year + 2) / 153;
@@ -230,12 +279,19 @@ fn parse_utc_timestamp(value: &str) -> Option<i64> {
     let year = date_parts.next()?.parse::<i64>().ok()?;
     let month = date_parts.next()?.parse::<i64>().ok()?;
     let day = date_parts.next()?.parse::<i64>().ok()?;
-    if date_parts.next().is_some() || !(1..=12).contains(&month) { return None; }
+    if date_parts.next().is_some() || !(1..=12).contains(&month) {
+        return None;
+    }
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
     let month_days = match month {
-        2 if leap => 29, 2 => 28, 4 | 6 | 9 | 11 => 30, _ => 31,
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
     };
-    if !(1..=month_days).contains(&day) { return None; }
+    if !(1..=month_days).contains(&day) {
+        return None;
+    }
     let year_adjusted = year - i64::from(month <= 2);
     let era = year_adjusted.div_euclid(400);
     let year_of_era = year_adjusted - era * 400;
@@ -244,24 +300,38 @@ fn parse_utc_timestamp(value: &str) -> Option<i64> {
     let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     let days = era * 146_097 + day_of_era - 719_468;
 
-    let zone_index = time_with_zone.find(['Z', '+', '-']).unwrap_or(time_with_zone.len());
+    let zone_index = time_with_zone
+        .find(['Z', '+', '-'])
+        .unwrap_or(time_with_zone.len());
     let time = &time_with_zone[..zone_index];
     let mut time_parts = time.split(':');
     let hour = time_parts.next()?.parse::<i64>().ok()?;
     let minute = time_parts.next()?.parse::<i64>().ok()?;
     let second_text = time_parts.next()?;
-    if time_parts.next().is_some() || !(0..=23).contains(&hour) || !(0..=59).contains(&minute) { return None; }
+    if time_parts.next().is_some() || !(0..=23).contains(&hour) || !(0..=59).contains(&minute) {
+        return None;
+    }
     let second = second_text.split('.').next()?.parse::<i64>().ok()?;
-    if !(0..=59).contains(&second) { return None; }
+    if !(0..=59).contains(&second) {
+        return None;
+    }
     let zone = &time_with_zone[zone_index..];
     let offset = if zone.is_empty() || zone == "Z" {
         0
     } else {
-        let sign = if zone.starts_with('+') { 1 } else if zone.starts_with('-') { -1 } else { return None; };
+        let sign = if zone.starts_with('+') {
+            1
+        } else if zone.starts_with('-') {
+            -1
+        } else {
+            return None;
+        };
         let mut parts = zone[1..].split(':');
         let hours = parts.next()?.parse::<i64>().ok()?;
         let minutes = parts.next()?.parse::<i64>().ok()?;
-        if parts.next().is_some() || hours > 23 || minutes > 59 { return None; }
+        if parts.next().is_some() || hours > 23 || minutes > 59 {
+            return None;
+        }
         sign * (hours * 3_600 + minutes * 60)
     };
     Some(days * 86_400 + hour * 3_600 + minute * 60 + second - offset)
@@ -281,7 +351,12 @@ mod tests {
 
     impl SupabaseRestTransport for FakeRestTransport {
         type Error = &'static str;
-        fn get_json(&self, url: &str, key: &str, token: &str) -> Result<(u16, String), Self::Error> {
+        fn get_json(
+            &self,
+            url: &str,
+            key: &str,
+            token: &str,
+        ) -> Result<(u16, String), Self::Error> {
             *self.request.borrow_mut() = Some((url.to_owned(), key.to_owned(), token.to_owned()));
             Ok(self.response.borrow().clone())
         }
@@ -292,7 +367,8 @@ mod tests {
             EnvironmentalLocationId::parse("field-a").unwrap(),
             1_704_067_200,
             1_704_240_000,
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     fn response_row() -> String {
@@ -318,8 +394,11 @@ mod tests {
         let transport = FakeRestTransport::default();
         *transport.response.borrow_mut() = (200, response_row());
         let reader = SupabaseEnvironmentalObservationReader::new(
-            transport, "https://project.supabase.co", "publishable"
-        ).unwrap();
+            transport,
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
         let rows = reader.read(&query(), "user-access-token").unwrap();
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].variable_code, "air_temperature_mean");
@@ -344,7 +423,10 @@ mod tests {
         let reader = SupabaseEnvironmentalObservationReader::new(
             transport, "https://project.supabase.co", "publishable"
         ).unwrap();
-        assert_eq!(reader.read(&query(), " "), Err(SupabaseEnvironmentalReadError::MissingAccessToken));
+        assert_eq!(
+            reader.read(&query(), " "),
+            Err(SupabaseEnvironmentalReadError::MissingAccessToken)
+        );
         assert!(reader.transport.request.borrow().is_none());
     }
 
@@ -355,7 +437,10 @@ mod tests {
         let reader = SupabaseEnvironmentalObservationReader::new(
             transport, "https://project.supabase.co", "publishable"
         ).unwrap();
-        assert_eq!(reader.read(&query(), "token"), Err(SupabaseEnvironmentalReadError::Forbidden));
+        assert_eq!(
+            reader.read(&query(), "token"),
+            Err(SupabaseEnvironmentalReadError::Forbidden)
+        );
     }
 
     #[test]
@@ -365,22 +450,34 @@ mod tests {
         let reader = SupabaseEnvironmentalObservationReader::new(
             transport, "https://project.supabase.co", "publishable"
         ).unwrap();
-        assert_eq!(reader.read(&query(), "token"), Err(SupabaseEnvironmentalReadError::ScopeMismatch));
+        assert_eq!(
+            reader.read(&query(), "token"),
+            Err(SupabaseEnvironmentalReadError::ScopeMismatch)
+        );
     }
 
     #[test]
     fn reader_rejects_observation_outside_half_open_period() {
         let transport = FakeRestTransport::default();
-        *transport.response.borrow_mut() = (200, response_row().replace("2024-01-01T12:00:00", "2024-01-03T12:00:00"));
+        *transport.response.borrow_mut() = (
+            200,
+            response_row().replace("2024-01-01T12:00:00", "2024-01-03T12:00:00"),
+        );
         let reader = SupabaseEnvironmentalObservationReader::new(
             transport, "https://project.supabase.co", "publishable"
         ).unwrap();
-        assert_eq!(reader.read(&query(), "token"), Err(SupabaseEnvironmentalReadError::ObservationOutsideRequestedPeriod));
+        assert_eq!(
+            reader.read(&query(), "token"),
+            Err(SupabaseEnvironmentalReadError::ObservationOutsideRequestedPeriod)
+        );
     }
 
     #[test]
     fn timestamp_parser_handles_offsets_and_rejects_invalid_dates() {
-        assert_eq!(parse_utc_timestamp("2024-01-01T13:00:00+01:00"), Some(1_704_067_200 + 12 * 3_600));
+        assert_eq!(
+            parse_utc_timestamp("2024-01-01T13:00:00+01:00"),
+            Some(1_704_067_200 + 12 * 3_600)
+        );
         assert_eq!(parse_utc_timestamp("2024-02-30T12:00:00Z"), None);
     }
 }
