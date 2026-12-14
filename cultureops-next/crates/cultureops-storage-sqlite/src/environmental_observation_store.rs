@@ -74,7 +74,8 @@ fn encode_observation(observation: &ExternalEnvironmentalObservation) -> String 
         "spatial_resolution_m": observation.spatial_resolution_m(),
         "kind": kind_code(observation.kind()),
         "quality": quality_code(observation.quality()),
-        "source_url": observation.source_url()
+        "source_url": observation.source_url(),
+        "source_metadata_json": observation.source_metadata_json()
     })
     .to_string()
 }
@@ -112,7 +113,13 @@ fn decode_observation(
         None => return Err(SqliteStorageError::InvalidStoredEnvironmentalObservation),
     };
 
-    ExternalEnvironmentalObservation::new(
+    let source_metadata_json = match value.get("source_metadata_json") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(metadata)) => Some(metadata.clone()),
+        _ => return Err(SqliteStorageError::InvalidStoredEnvironmentalObservation),
+    };
+
+    let observation = ExternalEnvironmentalObservation::new(
         EnvironmentalObservationId::parse(string("id")?)
             .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)?,
         EnvironmentalLocationId::parse(string("location_id")?)
@@ -130,7 +137,14 @@ fn decode_observation(
         parse_quality(string("quality")?)?,
         string("source_url")?,
     )
-    .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)
+    .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)?;
+
+    match source_metadata_json {
+        Some(metadata) => observation
+            .with_source_metadata_json(metadata)
+            .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation),
+        None => Ok(observation),
+    }
 }
 
 fn provider_code(provider: EnvironmentalProvider) -> &'static str {
