@@ -480,13 +480,13 @@ fn retiring_sensor_before_persisted_reading_rejects_revision_and_preserves_sqlit
     .unwrap();
     let result: Result<_, cultureops_application_adapters::EnvironmentalDeviceUpdateError<()>> =
         upsert_environmental_device_state(
-        &original_sensors,
-        &original_telemetry,
-        vec![premature_retirement],
-        Vec::new(),
-        &sites,
-        |_, _| panic!("invalid lifecycle revision must not reach SQLite persistence"),
-    );
+            &original_sensors,
+            &original_telemetry,
+            vec![premature_retirement],
+            Vec::new(),
+            &sites,
+            |_, _| panic!("invalid lifecycle revision must not reach SQLite persistence"),
+        );
 
     assert!(matches!(
         result,
