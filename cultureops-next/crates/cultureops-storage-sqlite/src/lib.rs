@@ -1391,9 +1391,8 @@ impl SqliteTransaction {
             .iter()
             .try_for_each(|(record_id, payload)| self.put_record(record_type, record_id, payload));
         if let Err(error) = result {
-            self.connection.execute_batch(
-                "ROLLBACK TO local_record_batch; RELEASE local_record_batch",
-            )?;
+            self.connection
+                .execute_batch("ROLLBACK TO local_record_batch; RELEASE local_record_batch")?;
             return Err(error);
         }
         self.connection\n            .execute_batch("RELEASE local_record_batch")?;
