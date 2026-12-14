@@ -10,6 +10,11 @@ const ROOT_ANCHORS = [
   [0.24, 0.53], [-0.34, 0.57], [-0.70, 0.19], [0.56, 0.55]
 ];
 const ROOT_LAYOUT_IDS = ["publicCore", ...UNIVERSE_IDS];
+const PORTRAIT_ROOT_ANCHORS = [
+  [0, 0],
+  [-0.34, -0.78], [0, -0.84], [0.34, -0.78], [0.39, -0.22],
+  [0.34, 0.58], [0, 0.72], [-0.34, 0.58], [-0.39, -0.22]
+];
 const hash = (value) => {
   let result = 2166136261;
   for (let i = 0; i < value.length; i += 1) result = Math.imul(result ^ value.charCodeAt(i), 16777619);
@@ -95,7 +100,7 @@ function addRelationIndex(index, id, entry) {
  * The eight scientific universes retain independent roots and Academy anchors;
  * their hub filaments are visual links, not false Notion parent relationships.
  */
-export function createPublicMycologyNetwork(sourceTree, hub) {
+export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   if (!Array.isArray(sourceTree) || sourceTree.length !== 8) {
     throw new Error("The public explorer requires exactly eight scientific universes.");
   }
@@ -141,7 +146,7 @@ export function createPublicMycologyNetwork(sourceTree, hub) {
 
   const network = createVernpixiNetwork([hubTree, ...universeTrees], {
     rootLayoutIds: ROOT_LAYOUT_IDS,
-    rootAnchors: ROOT_ANCHORS,
+    rootAnchors: options.layout === "portrait" ? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS,
     fixedRootIds: [hub.id]
   });
   const nodes = network.nodes;
