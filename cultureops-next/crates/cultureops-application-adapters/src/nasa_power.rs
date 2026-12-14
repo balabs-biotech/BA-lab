@@ -708,4 +708,90 @@ mod tests {
         assert!(requested_url.contains("longitude=3.050000&latitude=36.750000"));
         assert!(requested_url.contains("parameters=RH2M%2CT2M"));
     }
+
+    #[test]
+    fn nasa_power_provider_rejects_a_resolved_site_with_a_different_location_id() {
+        use cultureops_green_tech::{
+            EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
+            EnvironmentalSite,
+        };
+
+        struct UnusedTransport;
+        impl NasaPowerHttpTransport for UnusedTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                panic!("transport must not run for a mismatched site");
+            }
+        }
+        struct WrongSite(EnvironmentalSite);
+        impl NasaPowerSiteResolver for WrongSite {
+            fn resolve_site(
+                &self,
+                _location_id: &EnvironmentalLocationId,
+            ) -> Result<Option<EnvironmentalSite>, String> {
+                Ok(Some(self.0.clone()))
+            }
+        }
+        struct FixedClock;
+        impl NasaPowerClock for FixedClock {
+            fn unix_timestamp(&self) -> i64 { 1_800_100_000 }
+        }
+
+        let requested = EnvironmentalLocationId::parse("field-requested").unwrap();
+        let other = EnvironmentalLocationId::parse("field-other").unwrap();
+        let site = EnvironmentalSite::new(other, "Other field", 36.75, 3.05, None).unwrap();
+        let provider = NasaPowerEnvironmentalContextProvider::new(
+            NasaPowerDailyClient::new(UnusedTransport),
+            WrongSite(site),
+            FixedClock,
+            vec!["T2M".to_owned()],
+        );
+        let query = EnvironmentalContextQuery::new(requested, 1_577_836_800, 1_577_923_200).unwrap();
+
+        assert_eq!(
+            provider.fetch_observations(&query).unwrap_err(),
+            super::NasaPowerProviderError::SiteLocationMismatch
+        );
+    }
+
+    #[test]
+    fn nasa_power_provider_preserves_site_resolver_failures() {
+        use cultureops_green_tech::{
+            EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
+        };
+
+        struct UnusedTransport;
+        impl NasaPowerHttpTransport for UnusedTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                panic!("transport must not run when site resolution fails");
+            }
+        }
+        struct FailedSites;
+        impl NasaPowerSiteResolver for FailedSites {
+            fn resolve_site(
+                &self,
+                _location_id: &EnvironmentalLocationId,
+            ) -> Result<Option<cultureops_green_tech::EnvironmentalSite>, String> {
+                Err("site catalogue unavailable".to_owned())
+            }
+        }
+        struct FixedClock;
+        impl NasaPowerClock for FixedClock {
+            fn unix_timestamp(&self) -> i64 { 1_800_100_000 }
+        }
+
+        let location = EnvironmentalLocationId::parse("field-north").unwrap();
+        let provider = NasaPowerEnvironmentalContextProvider::new(
+            NasaPowerDailyClient::new(UnusedTransport),
+            FailedSites,
+            FixedClock,
+            vec!["T2M".to_owned()],
+        );
+        let query = EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
+
+        assert_eq!(
+            provider.fetch_observations(&query).unwrap_err(),
+            super::NasaPowerProviderError::SiteResolver("site catalogue unavailable".to_owned())
+        );
+    }
+
 }
