@@ -226,3 +226,25 @@ La phrase de la section 11 indiquant que les trois scénarios runtime utilisent 
 La façade Core ne peut pas être supprimée par simple retrait du codec : elle porte aussi une validation de l'existence des sujets biologiques. La composition applicative `build_validated_measurement_register` existe, mais elle n'est pas encore la preuve que tous les consommateurs de la façade ont migré. La suppression doit donc être faite en tranches, en commençant par l'adaptateur de synchronisation v1 après inventaire complet de ses usages, puis par la façade Core lorsque ses responsabilités sont entièrement reprises dans les domaines et l'application.
 
 Aucune donnée installée n'a été inspectée par cette CI. La présence ou l'absence d'opérations v1 dans des bases réelles reste inconnue. Aucun reset, purge ou migration de données n'est autorisé implicitement par cette décision.
+
+
+## 12. Inventaire du contrat d'historique local — 14 décembre 2026
+
+L'inspection du contrat applicatif et de l'adaptateur SQLite montre que le modèle Core historique reste un consommateur actif, distinct du codec de synchronisation v1 :
+
+- `cultureops-core/src/application_ports.rs` définit `MeasurementHistorySnapshot` et `MeasurementHistoryPort` avec `cultureops_core::MeasurementRecord`.
+- Le port expose `load_for_target` et `append` avec ce type ; ses tests incluent une implémentation mémoire.
+- `cultureops-storage-sqlite/src/lib.rs` implémente ce port et reconstruit les mesures depuis les tables relationnelles `measurement_histories` et `measurement_records`.
+- Le schéma SQLite actuel stocke `target_type` et `target_id`, mais aucune version de contrat du sujet. Le modèle Core historique reconstruit donc implicitement une référence de sujet de version courante/historique ; il ne peut pas représenter fidèlement toutes les références versionnées du modèle Laboratory.
+
+### Conséquence
+
+Il faut séparer le retrait du chemin de synchronisation BALM v1 de la migration du stockage d'historique local :
+
+1. Le codec/opérateur v1 et `SqliteMeasurementSyncQueue` concernent l'ancien format de synchronisation.
+2. `MeasurementHistoryPort` et ses tables constituent un contrat applicatif de persistance locale encore utilisé. Leur suppression ou leur remplacement par `cultureops_laboratory::MeasurementRecord` sans adaptation du stockage ferait perdre la version de contrat du sujet ou modifierait le comportement de l'historique.
+3. Une migration complète de l'historique vers le modèle Laboratory nécessite de décider comment persister la version du sujet. Cela implique potentiellement une évolution du schéma SQLite et une stratégie pour les lignes existantes ; aucune de ces opérations n'est incluse ou autorisée dans cette tranche.
+
+**Décision de travail :** ne pas supprimer la façade Core de mesure tant que le port d'historique et son stockage n'ont pas été migrés de manière versionnée. Maintenir BALM v2 comme seul chemin canonique des nouvelles opérations de synchronisation. L'existence d'anciennes opérations v1 dans les bases installées reste non vérifiée ; le retrait du lecteur historique attend donc une décision de migration ou de remise à zéro.
+
+**CI :** la CI générale et le workflow Rust dédié du commit `75ef046d415d710bb0660c9a3150501ca2fb3858` ont tous deux terminé avec succès. Cette validation couvre le code et la documentation de ce commit ; elle ne constitue pas une preuve sur le contenu des bases SQLite déjà installées.
