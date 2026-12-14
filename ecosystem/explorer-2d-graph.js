@@ -161,14 +161,14 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   // Preserve the Academy's local biological anastomoses. Only documented
   // cross-universe Notion/content relations are excluded from this mesh here;
   // they are re-added below with their evidence and relation metadata.
-  const edges = network.edges.filter((edge) =>
-    !edge.cross || (!edge.verified && edge.a.rootId === edge.b.rootId)
-  );
+  const edges = network.edges
+    .filter((edge) => !edge.cross || (!edge.verified && edge.a.rootId === edge.b.rootId))
+    .map((edge) => edge.cross && !edge.verified ? { ...edge, localAnastomosis: true } : edge);
   const localAnastomoses = edges.filter((edge) => edge.cross && !edge.verified).length;
   for (const edge of edges) {
     edge.generation = edge.depth ?? Math.max(edge.a.level, edge.b.level);
-    edge.fractal = true;
-    if (edge.generation === 1) edge.primaryHypha = true;
+    edge.fractal = !edge.localAnastomosis;
+    if (edge.generation === 1 && !edge.localAnastomosis) edge.primaryHypha = true;
   }
 
   // The eight universe roots are independent Notion siblings. Their connection
