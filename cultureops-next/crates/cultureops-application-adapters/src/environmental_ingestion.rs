@@ -288,7 +288,7 @@ mod tests {
         assert_eq!(measured.dataset(), "POWER");
         assert_eq!(
             measured.source_url(),
-            "https://power.larc.nasa.gov/api/temporal/daily"
+            "https://power.larc.nasa.gov/api/temporal/daily/point"
         );
     }
 }
