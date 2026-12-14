@@ -82,9 +82,17 @@ impl CultivationPlot {
         Ok(Self { id, name, area_m2 })
     }
 
-    pub fn id(&self) -> &CultivationPlotId { &self.id }
-    pub fn name(&self) -> &str { &self.name }
-    pub fn area_m2(&self) -> f64 { self.area_m2 }
+    pub fn id(&self) -> &CultivationPlotId {
+        &self.id
+    }
+
+    pub fn name(&self) -> &str {
+        &self.name
+    }
+
+    pub fn area_m2(&self) -> f64 {
+        self.area_m2
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -139,16 +147,42 @@ impl CultivationOperation {
             None if unit.is_some() => return Err(CultivationError::InvalidUnit),
             _ => {}
         }
-        let note = note.map(|value| value.trim().to_owned()).filter(|value| !value.is_empty());
-        Ok(Self { id, occurred_at, kind, quantity, unit, note })
+        let note = note
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty());
+        Ok(Self {
+            id,
+            occurred_at,
+            kind,
+            quantity,
+            unit,
+            note,
+        })
     }
 
-    pub fn id(&self) -> &CultivationOperationId { &self.id }
-    pub fn occurred_at(&self) -> i64 { self.occurred_at }
-    pub fn kind(&self) -> CultivationOperationKind { self.kind }
-    pub fn quantity(&self) -> Option<f64> { self.quantity }
-    pub fn unit(&self) -> Option<&str> { self.unit.as_deref() }
-    pub fn note(&self) -> Option<&str> { self.note.as_deref() }
+    pub fn id(&self) -> &CultivationOperationId {
+        &self.id
+    }
+
+    pub fn occurred_at(&self) -> i64 {
+        self.occurred_at
+    }
+
+    pub fn kind(&self) -> CultivationOperationKind {
+        self.kind
+    }
+
+    pub fn quantity(&self) -> Option<f64> {
+        self.quantity
+    }
+
+    pub fn unit(&self) -> Option<&str> {
+        self.unit.as_deref()
+    }
+
+    pub fn note(&self) -> Option<&str> {
+        self.note.as_deref()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -180,21 +214,53 @@ impl CropCycle {
             return Err(CultivationError::InvalidTimestamp);
         }
         Ok(Self {
-            id, plot_id, crop_code: crop_code.trim().to_owned(), planted_at,
-            expected_harvest_at, status: CropCycleStatus::Active,
-            harvested_at: None, yield_kg: None, operations: Vec::new(),
+            id,
+            plot_id,
+            crop_code: crop_code.trim().to_owned(),
+            planted_at,
+            expected_harvest_at,
+            status: CropCycleStatus::Active,
+            harvested_at: None,
+            yield_kg: None,
+            operations: Vec::new(),
         })
     }
 
-    pub fn id(&self) -> &CropCycleId { &self.id }
-    pub fn plot_id(&self) -> &CultivationPlotId { &self.plot_id }
-    pub fn crop_code(&self) -> &str { &self.crop_code }
-    pub fn planted_at(&self) -> i64 { self.planted_at }
-    pub fn expected_harvest_at(&self) -> Option<i64> { self.expected_harvest_at }
-    pub fn status(&self) -> CropCycleStatus { self.status }
-    pub fn harvested_at(&self) -> Option<i64> { self.harvested_at }
-    pub fn yield_kg(&self) -> Option<f64> { self.yield_kg }
-    pub fn operations(&self) -> &[CultivationOperation] { &self.operations }
+    pub fn id(&self) -> &CropCycleId {
+        &self.id
+    }
+
+    pub fn plot_id(&self) -> &CultivationPlotId {
+        &self.plot_id
+    }
+
+    pub fn crop_code(&self) -> &str {
+        &self.crop_code
+    }
+
+    pub fn planted_at(&self) -> i64 {
+        self.planted_at
+    }
+
+    pub fn expected_harvest_at(&self) -> Option<i64> {
+        self.expected_harvest_at
+    }
+
+    pub fn status(&self) -> CropCycleStatus {
+        self.status
+    }
+
+    pub fn harvested_at(&self) -> Option<i64> {
+        self.harvested_at
+    }
+
+    pub fn yield_kg(&self) -> Option<f64> {
+        self.yield_kg
+    }
+
+    pub fn operations(&self) -> &[CultivationOperation] {
+        &self.operations
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -204,7 +270,9 @@ pub struct CultivationRegister {
 }
 
 impl CultivationRegister {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     pub fn register_plot(&mut self, plot: CultivationPlot) -> Result<(), CultivationError> {
         if self.plots.contains_key(plot.id()) {
@@ -222,7 +290,8 @@ impl CultivationRegister {
             return Err(CultivationError::DuplicateCycle);
         }
         if self.cycles.values().any(|existing| {
-            existing.plot_id() == cycle.plot_id() && existing.status() == CropCycleStatus::Active
+            existing.plot_id() == cycle.plot_id()
+                && existing.status() == CropCycleStatus::Active
         }) {
             return Err(CultivationError::ActiveCycleAlreadyExists);
         }
@@ -236,18 +305,28 @@ impl CultivationRegister {
         operation: CultivationOperation,
     ) -> Result<(), CultivationError> {
         if self.cycles.values().any(|cycle| {
-            cycle.operations().iter().any(|existing| existing.id() == operation.id())
+            cycle
+                .operations()
+                .iter()
+                .any(|existing| existing.id() == operation.id())
         }) {
             return Err(CultivationError::DuplicateOperation);
         }
-        let cycle = self.cycles.get_mut(cycle_id).ok_or(CultivationError::CycleNotFound)?;
+        let cycle = self
+            .cycles
+            .get_mut(cycle_id)
+            .ok_or(CultivationError::CycleNotFound)?;
         if cycle.status() != CropCycleStatus::Active {
             return Err(CultivationError::CycleAlreadyClosed);
         }
         if operation.occurred_at() < cycle.planted_at() {
             return Err(CultivationError::OperationBeforePlanting);
         }
-        if cycle.operations().last().is_some_and(|last| operation.occurred_at() < last.occurred_at()) {
+        if cycle
+            .operations()
+            .last()
+            .is_some_and(|last| operation.occurred_at() < last.occurred_at())
+        {
             return Err(CultivationError::OperationOutOfOrder);
         }
         cycle.operations.push(operation);
@@ -268,20 +347,34 @@ impl CultivationRegister {
             return Err(CultivationError::InvalidQuantity);
         }
         if self.cycles.values().any(|cycle| {
-            cycle.operations().iter().any(|operation| operation.id() == &harvest_operation_id)
+            cycle
+                .operations()
+                .iter()
+                .any(|operation| operation.id() == &harvest_operation_id)
         }) {
             return Err(CultivationError::DuplicateOperation);
         }
-        let cycle = self.cycles.get_mut(cycle_id).ok_or(CultivationError::CycleNotFound)?;
+        let cycle = self
+            .cycles
+            .get_mut(cycle_id)
+            .ok_or(CultivationError::CycleNotFound)?;
         if cycle.status() != CropCycleStatus::Active {
             return Err(CultivationError::CycleAlreadyClosed);
         }
-        if cycle.operations().last().is_some_and(|last| harvested_at < last.occurred_at()) {
+        if cycle
+            .operations()
+            .last()
+            .is_some_and(|last| harvested_at < last.occurred_at())
+        {
             return Err(CultivationError::HarvestBeforeLastOperation);
         }
         let harvest = CultivationOperation::new(
-            harvest_operation_id, harvested_at, CultivationOperationKind::Harvest,
-            Some(yield_kg), Some("kg".to_owned()), None,
+            harvest_operation_id,
+            harvested_at,
+            CultivationOperationKind::Harvest,
+            Some(yield_kg),
+            Some("kg".to_owned()),
+            None,
         )?;
         cycle.operations.push(harvest);
         cycle.status = CropCycleStatus::Completed;
@@ -299,7 +392,11 @@ impl CultivationRegister {
     }
 
     pub fn cycles_for_plot(&self, plot_id: &CultivationPlotId) -> Vec<&CropCycle> {
-        let mut cycles: Vec<_> = self.cycles.values().filter(|cycle| cycle.plot_id() == plot_id).collect();
+        let mut cycles: Vec<_> = self
+            .cycles
+            .values()
+            .filter(|cycle| cycle.plot_id() == plot_id)
+            .collect();
         cycles.sort_by_key(|cycle| cycle.planted_at());
         cycles
     }
@@ -318,7 +415,8 @@ mod tests {
             CultivationPlotId::parse("plot-north").unwrap(),
             "North greenhouse",
             120.0,
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     fn cycle(id: &str) -> CropCycle {
@@ -328,11 +426,24 @@ mod tests {
             "tomato",
             1_700_000_000,
             Some(1_700_100_000),
-        ).unwrap()
+        )
+        .unwrap()
     }
 
-    fn operation(id: &str, at: i64, kind: CultivationOperationKind) -> CultivationOperation {
-        CultivationOperation::new(CultivationOperationId::parse(id).unwrap(), at, kind, None, None, None).unwrap()
+    fn operation(
+        id: &str,
+        at: i64,
+        kind: CultivationOperationKind,
+    ) -> CultivationOperation {
+        CultivationOperation::new(
+            CultivationOperationId::parse(id).unwrap(),
+            at,
+            kind,
+            None,
+            None,
+            None,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -360,22 +471,35 @@ mod tests {
         let mut register = CultivationRegister::new();
         register.register_plot(plot()).unwrap();
         register.start_cycle(cycle("cycle-1")).unwrap();
-        register.record_operation(
-            &CropCycleId::parse("cycle-1").unwrap(),
-            operation("irrigation-1", 1_700_010_000, CultivationOperationKind::Irrigation),
-        ).unwrap();
-        register.complete_cycle(
-            &CropCycleId::parse("cycle-1").unwrap(),
-            CultivationOperationId::parse("harvest-1").unwrap(),
-            1_700_090_000,
-            42.5,
-        ).unwrap();
+        register
+            .record_operation(
+                &CropCycleId::parse("cycle-1").unwrap(),
+                operation(
+                    "irrigation-1",
+                    1_700_010_000,
+                    CultivationOperationKind::Irrigation,
+                ),
+            )
+            .unwrap();
+        register
+            .complete_cycle(
+                &CropCycleId::parse("cycle-1").unwrap(),
+                CultivationOperationId::parse("harvest-1").unwrap(),
+                1_700_090_000,
+                42.5,
+            )
+            .unwrap();
 
-        let completed = register.cycle(&CropCycleId::parse("cycle-1").unwrap()).unwrap();
+        let completed = register
+            .cycle(&CropCycleId::parse("cycle-1").unwrap())
+            .unwrap();
         assert_eq!(completed.status(), CropCycleStatus::Completed);
         assert_eq!(completed.yield_kg(), Some(42.5));
         assert_eq!(completed.operations().len(), 2);
-        assert_eq!(completed.operations()[1].kind(), CultivationOperationKind::Harvest);
+        assert_eq!(
+            completed.operations()[1].kind(),
+            CultivationOperationKind::Harvest
+        );
     }
 
     #[test]
@@ -384,12 +508,24 @@ mod tests {
         register.register_plot(plot()).unwrap();
         register.start_cycle(cycle("cycle-1")).unwrap();
         let id = CropCycleId::parse("cycle-1").unwrap();
-        register.complete_cycle(
-            &id, CultivationOperationId::parse("harvest-1").unwrap(), 1_700_090_000, 10.0,
-        ).unwrap();
+        register
+            .complete_cycle(
+                &id,
+                CultivationOperationId::parse("harvest-1").unwrap(),
+                1_700_090_000,
+                10.0,
+            )
+            .unwrap();
 
         assert!(matches!(
-            register.record_operation(&id, operation("late-irrigation", 1_700_095_000, CultivationOperationKind::Irrigation)),
+            register.record_operation(
+                &id,
+                operation(
+                    "late-irrigation",
+                    1_700_095_000,
+                    CultivationOperationKind::Irrigation
+                )
+            ),
             Err(CultivationError::CycleAlreadyClosed)
         ));
         assert_eq!(register.cycle(&id).unwrap().operations().len(), 1);
@@ -401,12 +537,29 @@ mod tests {
         register.register_plot(plot()).unwrap();
         register.start_cycle(cycle("cycle-1")).unwrap();
         let id = CropCycleId::parse("cycle-1").unwrap();
-        register.record_operation(&id, operation("inspection-1", 1_700_080_000, CultivationOperationKind::Inspection)).unwrap();
+        register
+            .record_operation(
+                &id,
+                operation(
+                    "inspection-1",
+                    1_700_080_000,
+                    CultivationOperationKind::Inspection,
+                ),
+            )
+            .unwrap();
 
         assert!(matches!(
-            register.complete_cycle(&id, CultivationOperationId::parse("harvest-1").unwrap(), 1_700_070_000, 5.0),
+            register.complete_cycle(
+                &id,
+                CultivationOperationId::parse("harvest-1").unwrap(),
+                1_700_070_000,
+                5.0
+            ),
             Err(CultivationError::HarvestBeforeLastOperation)
         ));
-        assert_eq!(register.cycle(&id).unwrap().status(), CropCycleStatus::Active);
+        assert_eq!(
+            register.cycle(&id).unwrap().status(),
+            CropCycleStatus::Active
+        );
     }
 }
