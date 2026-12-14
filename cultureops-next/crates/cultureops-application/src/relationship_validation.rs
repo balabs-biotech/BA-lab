@@ -129,7 +129,7 @@ pub fn validate_cross_domain_link_relationship<R: CrossDomainReferenceResolver +
                 ResolvedApplicationReference::LaboratoryMaterialLot {
                     material: lot_material,
                 },
-            ) if culture_material.as_str() == lot_material.as_str() => Ok(()),
+            ) if culture_material == lot_material => Ok(()),
             _ => Err(CrossDomainLinkValidationError::RelationshipMismatch),
         },
         CrossDomainRelation::EventSampleOrigin => match (&source, &target) {
