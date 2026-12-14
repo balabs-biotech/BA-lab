@@ -141,6 +141,19 @@ where
         .collect())
 }
 
+/// Lists registered plots from the authenticated local register.
+pub fn get_cultivation_plots<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Vec<CultivationPlot>, CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let register = load_cultivation_register(sessions, credential, store)?;
+    Ok(register.plots().cloned().collect())
+}
+
 /// Reads the production indicators for one plot from the authenticated local register.
 pub fn get_cultivation_production_summary_for_plot<S>(
     sessions: &S,
@@ -841,6 +854,10 @@ mod tests {
         .unwrap();
 
         let restored = load_cultivation_register(&sessions, &credential, &store).unwrap();
+        let registered_plots = get_cultivation_plots(&sessions, &credential, &store).unwrap();
+        assert_eq!(registered_plots.len(), 1);
+        assert_eq!(registered_plots[0].id(), &plot_id);
+        assert_eq!(registered_plots[0].name(), "Expanded command plot");
         let cycle = restored.cycle(&cycle_id).unwrap();
         assert_eq!(cycle.crop_code(), "pepper");
         assert_eq!(cycle.expected_harvest_at(), Some(1_700_120_000));
