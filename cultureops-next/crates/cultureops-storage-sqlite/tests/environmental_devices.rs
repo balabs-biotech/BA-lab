@@ -3,9 +3,8 @@ use cultureops_core::{
     UserId,
 };
 use cultureops_green_tech::{
-    EnvironmentalLocationId, EnvironmentalSensor, EnvironmentalSensorRegister,
-    EnvironmentalSite, EnvironmentalSiteRegister, EnvironmentalTelemetry,
-    EnvironmentalTelemetryRegister,
+    EnvironmentalLocationId, EnvironmentalSensor, EnvironmentalSensorRegister, EnvironmentalSite,
+    EnvironmentalSiteRegister, EnvironmentalTelemetry, EnvironmentalTelemetryRegister,
 };
 use cultureops_storage_sqlite::SqliteLocalStore;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -79,7 +78,9 @@ fn sensor_inventory_and_telemetry_round_trip_through_scoped_sqlite_records() {
 
     let read = store.begin_local(&scope()).unwrap();
     let restored_sensors = read.load_environmental_sensors(&sites).unwrap();
-    let restored_telemetry = read.load_environmental_telemetry(&restored_sensors).unwrap();
+    let restored_telemetry = read
+        .load_environmental_telemetry(&restored_sensors)
+        .unwrap();
 
     assert_eq!(restored_sensors, sensors);
     assert_eq!(restored_telemetry, telemetry);
@@ -89,7 +90,6 @@ fn sensor_inventory_and_telemetry_round_trip_through_scoped_sqlite_records() {
     drop(store);
     let _ = std::fs::remove_file(path);
 }
-
 
 #[test]
 fn sensor_inventory_and_telemetry_are_isolated_between_user_organization_scopes() {
