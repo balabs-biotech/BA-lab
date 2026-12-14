@@ -293,6 +293,7 @@ pub enum SqliteStorageError {
     SyncRetryDeadlineOverflow,
     InvalidStoredMaterialLot,
     InvalidStoredStockFulfillment,
+    InvalidStoredEnvironmentalObservation,
     InvalidStockFulfillmentAppend,
 }
 
@@ -407,6 +408,9 @@ impl std::fmt::Display for SqliteStorageError {
             ),
             Self::InvalidStoredStockFulfillment => formatter.write_str(
                 "stored stock fulfillment data failed domain validation",
+            ),
+            Self::InvalidStoredEnvironmentalObservation => formatter.write_str(
+                "stored environmental observation failed domain validation",
             ),
             Self::InvalidStockFulfillmentAppend => formatter.write_str(
                 "stock fulfillment append failed domain validation",
@@ -1351,6 +1355,50 @@ impl SqliteTransaction {
             )
             .optional()
             .map_err(Into::into)
+    }
+
+    
+    /// Lists records of one type, ordered by their immutable identifier.
+    pub fn list_records(
+        &self,
+        record_type: &str,
+    ) -> Result<Vec<(String, String)>, SqliteStorageError> {
+        if record_type.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordType);
+        }
+        let mut statement = self.connection.prepare(
+            "SELECT record_id, payload FROM local_records
+             WHERE user_id = ?1 AND organization_id = ?2 AND record_type = ?3
+             ORDER BY record_id",
+        )?;
+        let rows = statement.query_map(
+            params![self.user_id, self.organization_id, record_type],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        rows.collect::<Result<Vec<_>, _>>().map_err(Into::into)
+    }
+
+    /// Inserts a batch under a savepoint so a duplicate cannot leave partial rows.
+    pub fn put_records_batch(
+        &mut self,
+        record_type: &str,
+        records: &[(String, String)],
+    ) -> Result<(), SqliteStorageError> {
+        if record_type.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordType);
+        }
+        self.connection.execute_batch("SAVEPOINT local_record_batch")?;
+        let result = records
+            .iter()
+            .try_for_each(|(record_id, payload)| self.put_record(record_type, record_id, payload));
+        if let Err(error) = result {
+            self.connection.execute_batch(
+                "ROLLBACK TO local_record_batch; RELEASE local_record_batch",
+            )?;
+            return Err(error);
+        }
+        self.connection.execute_batch("RELEASE local_record_batch")?;
+        Ok(())
     }
 }
 
