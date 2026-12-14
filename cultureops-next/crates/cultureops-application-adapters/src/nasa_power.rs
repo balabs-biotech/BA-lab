@@ -333,4 +333,57 @@ mod tests {
 
         assert!(result.is_err());
     }
+
+    #[test]
+    fn nasa_power_client_fetches_and_decodes_a_daily_response_through_injected_transport() {
+        use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSite};
+
+        struct FakeTransport {
+            response: String,
+            requested_url: std::sync::Mutex<Option<String>>,
+        }
+
+        impl NasaPowerHttpTransport for FakeTransport {
+            fn get(&self, url: &str) -> Result<String, String> {
+                *self.requested_url.lock().unwrap() = Some(url.to_owned());
+                Ok(self.response.clone())
+            }
+        }
+
+        let transport = FakeTransport {
+            response: RESPONSE.to_owned(),
+            requested_url: std::sync::Mutex::new(None),
+        };
+        let client = NasaPowerDailyClient::new(transport);
+        let location = EnvironmentalLocationId::parse("field-north").unwrap();
+        let site = EnvironmentalSite::new(
+            location.clone(),
+            "Field North",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap();
+
+        let observations = client
+            .fetch_daily(
+                &site,
+                &location,
+                "20200101",
+                "20200103",
+                &["T2M".to_owned(), "RH2M".to_owned()],
+                1_800_100_000,
+            )
+            .unwrap();
+
+        assert_eq!(observations.len(), 3);
+        assert!(transport
+            .requested_url
+            .lock()
+            .unwrap()
+            .as_ref()
+            .unwrap()
+            .starts_with("https://power.larc.nasa.gov/api/temporal/daily/point?"));
+    }
+
 }
