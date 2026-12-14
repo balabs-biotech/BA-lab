@@ -166,3 +166,39 @@ Le head courant de la PR #438 est maintenant `b1f826bb2cbdc73ef29fbbf56eb28e5422
 La validation confirme l'état actuel de la branche ; elle ne transforme pas la composition de mesures en chemin applicatif intégré. Le jalon de migration reste ouvert tant qu'un consommateur réel n'utilise pas le modèle Laboratory via la frontière de conversion documentée.
 
 **Prochaine étape autorisée sans toucher aux contrats :** inventorier les consommateurs exacts de `MeasurementRecord`, `ObservationTarget` et du payload `BALM\\0\\x01`, puis définir une stratégie additive de compatibilité. Toute conversion de comportement devra commencer par un test de régression rouge.
+
+## 12. Inventaire des consommateurs — frontière de migration des mesures
+
+Inventaire effectué sur `cultureops-next/rust-first`, head `f2cb77f1a562509d55effab9d636b48ba5bb27b2`. Cet inventaire distingue les contrats publics, les implémentations de persistance et les tests de runtime ; il ne constitue pas une autorisation de les modifier.
+
+### A. Contrats Core encore historiques
+
+- `crates/cultureops-core/src/lib.rs` : la façade `MeasurementRecord` conserve `ObservationTarget` et délègue uniquement les invariants numériques à Laboratory.
+- `crates/cultureops-core/src/application_ports.rs` : `MeasurementHistorySnapshot` et `MeasurementHistoryPort` exposent directement `ObservationTarget` et le `MeasurementRecord` historique. Les tests incluent un adaptateur mémoire qui implémente ce port.
+- `crates/cultureops-core/src/application_services.rs` et `application_context.rs` : aucun usage de ces types de mesure n'a été trouvé dans les fichiers inspectés. Ne pas supposer qu'un service applicatif de mesure existe déjà.
+- `crates/cultureops-application` : crate volontairement neutre des domaines ; aucun use case de mesure n'est actuellement exporté.
+
+### B. Persistance SQLite — consommateurs directs
+
+- `crates/cultureops-storage-sqlite/src/lib.rs` implémente `MeasurementHistoryPort<SqliteTransaction>` (autour des lignes 1841–2025) avec les types Core historiques et les colonnes `target_type` / `target_id`.
+- Le même crate implémente `SqliteSyncPayload` pour le `MeasurementRecord` Core historique. L'encodage/décodage des opérations de synchronisation appelle `canonical_measurement_v1` et `decode_measurement_v1` (autour des lignes 150–193 et 2743–2837).
+- La file spécialisée `SqliteMeasurementSyncQueue` expose `OfflineSyncQueuePort<..., MeasurementRecord>` pour ce modèle historique.
+- Les tests SQLite couvrent l'historique append-only, la révision, l'ordre d'insertion et la vue chronologique.
+
+### C. Runtime de synchronisation
+
+- `crates/cultureops-sync-runtime/src/lib.rs` contient des tests d'intégration qui construisent un `MeasurementRecord` Core, créent une opération via `measurement_sync_operation_v1`, la placent dans `SqliteMeasurementSyncQueue`, puis vérifient le claim, les retries ou l'acquittement transport.
+- Ces tests sont des consommateurs effectifs du contrat v1 ; ils ne prouvent pas qu'un parcours UI/application de mesure a été migré.
+
+### D. Conséquence sur le format v1
+
+Le codec `BALM\\0\\x01` encode le type de cible (Culture/Sample) et son identifiant texte, mais aucun champ `contract_version`. Le décodeur reconstruit des `CultureId` / `SampleId` historiques. Il est donc impossible de préserver une version de référence qui n'existe pas dans les octets v1.
+
+**Décision de compatibilité :**
+1. conserver le décodeur et l'encodeur v1 strictement inchangés pour les opérations déjà créées ;
+2. ne pas faire passer une référence versionnée à travers v1 en prétendant conserver sa version ;
+3. si une nouvelle opération doit porter la version de référence, spécifier un nouveau schéma/canonicaliseur et des vecteurs binaires distincts, avec un nouvel identifiant d'opération pour toute traduction explicite ;
+4. traiter séparément la migration du port d'historique SQLite et celle de la file d'outbox ; elles n'ont ni le même contrat ni le même cycle de vie ;
+5. commencer toute modification de comportement par un test de régression rouge couvrant le round-trip, le digest et l'identité de l'opération.
+
+**État de l'inventaire :** les consommateurs Core, SQLite et Sync Runtime sont identifiés. Aucun code ou contrat de transport/persistance n'a été modifié pendant cet inventaire. Le prochain travail de code doit commencer par un test de compatibilité sur la conversion additive, après choix explicite du modèle d'historique cible ; la façade historique reste nécessaire tant que les consommateurs ci-dessus l'utilisent.
