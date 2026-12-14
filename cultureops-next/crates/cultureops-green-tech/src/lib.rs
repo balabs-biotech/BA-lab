@@ -1505,7 +1505,10 @@ mod sensor_lifecycle_revision_tests {
         .unwrap();
 
         let after_retirement = history.upsert_batch(vec![reading("late-reading", 1_501)], &active);
-        assert_eq!(after_retirement, Err(EnvironmentalContextError::InvalidTelemetryTime));
+        assert_eq!(
+            after_retirement,
+            Err(EnvironmentalContextError::InvalidTelemetryTime)
+        );
         assert_eq!(history.readings().len(), 1);
     }
 }
