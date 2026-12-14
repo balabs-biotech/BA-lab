@@ -1,6 +1,6 @@
 # Contrat BALM v2 — payload de mesure versionné
 
-**Statut :** codec v2 implémenté et validé par CI sur la branche `cultureops-next/rust-first`. L'intégration aux consommateurs de stockage/runtime reste une tranche séparée. Ce document ne modifie ni le codec BALM v1, ni les DTO, ni le transport, ni les schémas SQLite/Supabase.
+**Statut :** BALM v2 est le format canonique cible. Le codec v2, l'adaptateur SQLite v2 et leur persistance après réouverture sont implémentés et validés par CI. Le runtime de synchronisation est générique, mais ses scénarios de mesure historiques utilisent encore v1 et doivent être basculés vers v2. La suppression de v1 dépend de la vérification de l'absence de données/outbox déployées à préserver.
 
 ## 1. Décision de compatibilité
 
@@ -181,3 +181,21 @@ Elle ne signifie pas que le worker de synchronisation Android/Web ou un
 transport serveur v2 est activé. Ces intégrations restent des étapes
 distinctes ; aucun schéma, DTO, transport, Supabase, RLS, merge ou
 déploiement n'a été modifié.
+
+## 11. Décision d'architecture — convergence v2 uniquement (14 décembre 2026)
+
+La cible de Culture Ops Next est un seul modèle de mesure canonique :
+`cultureops_laboratory::MeasurementRecord`, transporté par BALM v2.
+
+Conséquences :
+
+1. Toute nouvelle création, persistance, relecture et synchronisation de mesure utilise BALM v2. Aucun nouveau producteur v1 ne doit être ajouté.
+2. Le runtime générique doit être exercé par des scénarios v2 ; ses tests de mesure actuels qui construisent `cultureops_core::MeasurementRecord` et appellent `measurement_sync_operation_v1` sont des reliquats à migrer.
+3. `SqliteLaboratoryMeasurementSyncQueue` devient l'unique façade typée de mesure. `SqliteMeasurementSyncQueue` et l'adaptateur Core v1 sont candidats à suppression après migration de leurs tests et consommateurs.
+4. Le codec v1, son constructeur d'opération et les modèles/DTO de mesure dupliqués dans Core sont candidats à suppression si l'inventaire confirme qu'ils ne servent plus de façade publique ni de données déployées.
+5. Aucun pont v1→v2 ne doit fabriquer une version de sujet manquante. Si une base installée contient des opérations v1, elles doivent être soit converties avec une source autoritative et un nouvel identifiant d'opération, soit explicitement purgées dans une procédure de remise à zéro acceptée. Pas de conversion silencieuse.
+6. Une fois cet inventaire terminé, les tests de contrat devront prouver qu'il ne reste qu'un seul chemin canonique v2 et que les anciennes opérations v1 sont refusées ou traitées par une procédure de migration distincte.
+
+**État de l'inventaire au moment de cette décision :** le runtime contient trois scénarios de mesure utilisant le constructeur v1 et `SqliteMeasurementSyncQueue` (claim, retry et transport/ack). Le runtime lui-même est générique sur le type de payload ; ces usages sont dans ses tests. L'adaptateur SQLite v1 et le codec v1 existent encore. La présence éventuelle d'outboxes v1 dans des installations réelles n'est pas établie par le dépôt ou la CI.
+
+**Ordre d'exécution :** (a) convertir et valider les trois scénarios runtime en v2 ; (b) inventorier les autres usages de Core MeasurementRecord et du codec v1 sur la branche ; (c) retirer les façades/codec v1 devenus sans consommateur ; (d) ajouter un test de garde interdisant la réintroduction d'un producteur v1. Le retrait ne doit pas modifier le protocole de synchronisation réseau ou les schémas SQLite/Supabase sans revue séparée.
