@@ -30,6 +30,11 @@ for(const lang of languages){
  assert.ok(subpages.every(node=>node.data.parentNotionId===manifest.mycology.notionId));
 
  const roots=universeIds.map(id=>graph.byId.get(id));
+ const portraitGraph=createPublicMycologyNetwork(manifest.domains,manifest.mycology,{layout:"portrait"});
+ const portraitRoots=universeIds.map(id=>portraitGraph.byId.get(id));
+ const portraitWidth=Math.max(...portraitRoots.map(node=>node.x))-Math.min(...portraitRoots.map(node=>node.x));
+ const portraitHeight=Math.max(...portraitRoots.map(node=>node.y))-Math.min(...portraitRoots.map(node=>node.y));
+ assert.ok(portraitHeight>portraitWidth*1.15, `${lang}: mobile portrait layout must use the available vertical space instead of squeezing the Academy anchor field into a landscape`);
  assert.ok(roots.every(Boolean));
  assert.equal(graph.stats.universeCount,8);
  assert.equal(graph.stats.inoculationPoints,8);
