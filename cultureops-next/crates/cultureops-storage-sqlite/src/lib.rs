@@ -3037,7 +3037,10 @@ mod tests {
         SyncDeliveryOwnerToken, SyncEnqueueOutcome, SyncOperation, SyncOperationId,
         SyncOperationPhaseKind, SyncPayloadDigest, SyncPayloadMetadata, SyncRetryPolicy, UserId,
     };
-    use cultureops_laboratory::{Material, MaterialCategory, MaterialLot, MaterialRegister};
+    use cultureops_laboratory::{
+        Material, MaterialCategory, MaterialLot, MaterialRegister, MeasurementSubject,
+        MeasurementSubjectKind,
+    };
     use rusqlite::params;
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
@@ -7093,6 +7096,80 @@ mod tests {
             "an acknowledged operation must not be claimable again",
         );
         recovery.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sqlite_outbox_round_trips_laboratory_measurement_v2_after_reopening() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let partition = scope("measurement-v2-user", "measurement-v2-org");
+        let measurement = cultureops_laboratory::MeasurementRecord::new(
+            "measurement-v2-typed-1",
+            MeasurementSubject::from_versioned(
+                MeasurementSubjectKind::Sample,
+                "sample:β",
+                3,
+            )
+            .unwrap(),
+            "temperature",
+            24.5,
+            "Cel",
+            1_800_000_000,
+            Some("probe".to_owned()),
+            Some("sensor-v2-1".to_owned()),
+        )
+        .unwrap();
+        let canonical_bytes = cultureops_core::canonical_measurement_v2(&measurement).unwrap();
+        let operation = cultureops_core::measurement_sync_operation_v2(
+            SyncOperationId::parse("operation-v2-typed-measurement-1").unwrap(),
+            partition.clone(),
+            measurement.clone(),
+        )
+        .unwrap();
+
+        let queue = super::SqliteLaboratoryMeasurementSyncQueue::new(&store);
+        let mut write = store.begin_local(&partition).unwrap();
+        assert_eq!(
+            queue.enqueue(&mut write, &partition, operation).unwrap(),
+            SyncEnqueueOutcome::Queued
+        );
+        write.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let reopened_queue = super::SqliteLaboratoryMeasurementSyncQueue::new(&reopened);
+        let mut read = reopened.begin_local(&partition).unwrap();
+        let pending = reopened_queue.pending(&mut read, &partition, 10).unwrap();
+
+        assert_eq!(pending.len(), 1);
+        assert_eq!(pending[0].payload(), &measurement);
+        assert_eq!(
+            pending[0].payload().subject().kind(),
+            MeasurementSubjectKind::Sample
+        );
+        assert_eq!(
+            pending[0].payload().subject().reference().as_str(),
+            "sample:β"
+        );
+        assert_eq!(
+            pending[0].payload().subject().reference().contract_version(),
+            3
+        );
+        let metadata = pending[0].payload_metadata().unwrap();
+        assert_eq!(metadata.schema_version(), 2);
+        assert_eq!(
+            metadata.canonicalization(),
+            cultureops_core::MEASUREMENT_CANONICALIZATION_V2
+        );
+        assert_eq!(
+            metadata.canonical_payload_bytes(),
+            Some(canonical_bytes.as_slice())
+        );
+        assert!(metadata.canonical_bytes_verified());
+        read.commit().unwrap();
 
         drop(reopened);
         let _ = std::fs::remove_file(path);
