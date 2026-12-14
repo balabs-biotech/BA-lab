@@ -221,7 +221,8 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
             string(stored, "crop_code")?,
             integer(stored, "planted_at")?,
             optional_integer(stored, "expected_harvest_at")?,
-        ).map_err(|_| invalid())?;
+        )
+        .map_err(|_| invalid())?;
         let operations = stored
             .get("operations")
             .and_then(Value::as_array)
@@ -237,14 +238,15 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
                 CultivationOperationId::parse(string(operation, "id")?).map_err(|_| invalid())?;
             let occurred_at = integer(operation, "occurred_at")?;
             if kind == CultivationOperationKind::Harvest {
-                if harvest_details.replace((
-                    id,
-                    occurred_at,
-                    optional_number(operation, "quantity")?,
-                    optional_string(operation, "unit")?,
-                    optional_string(operation, "note")?,
-                ))
-                .is_some()
+                if harvest_details
+                    .replace((
+                        id,
+                        occurred_at,
+                        optional_number(operation, "quantity")?,
+                        optional_string(operation, "unit")?,
+                        optional_string(operation, "note")?,
+                    ))
+                    .is_some()
                 {
                     return Err(invalid());
                 }
@@ -280,7 +282,8 @@ fn decode_register(payload: &str) -> Result<CultivationRegister, SqliteStorageEr
                 number(observation, "value")?,
                 string(observation, "unit")?,
                 optional_string(observation, "note")?,
-            ).map_err(|_| invalid())?;
+            )
+            .map_err(|_| invalid())?;
             register
                 .record_observation(&cycle_id, item)
                 .map_err(|_| invalid())?;
