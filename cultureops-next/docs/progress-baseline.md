@@ -84,7 +84,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 6. Intégration, cache et validation de provenance dans les adaptateurs.
 7. Audit OSINT environnemental achevé et capacités historiques identifiées.
 
-État : **2/7**. Le crate et les contrats d'observation externe existent. Les connecteurs fournisseurs, le cycle complet des sites/capteurs et les adaptateurs ne sont pas migrés. L'audit OSINT demeure ouvert et ne peut être déclaré absent sur la seule base des fichiers inspectés.
+État : **3/7**. Le crate, les contrats d'observation externe et le registre de sites/capteurs/IoT sont implémentés. Les sites valident leurs coordonnées et leur unicité ; les capteurs référencent un site, déclarent leurs paramètres et bornent leur cycle de vie ; les relevés de télémétrie valident le capteur, le paramètre déclaré, la valeur, l'unité, l'unicité et la date d'observation dans le cycle de vie du capteur. Les connecteurs fournisseurs, les adaptateurs persistants et le flux historique NASA POWER restent à migrer. L'audit OSINT demeure ouvert et ne peut être déclaré absent sur la seule base des fichiers inspectés.
 
 ### Application — 8 jalons
 
@@ -198,7 +198,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
 | Mycology | 12 | 12/15 | 80,0 % | 9,60 |
 | Laboratory | 14 | 9/10 | 90,0 % | 12,60 |
-| Green Tech | 9 | 2/7 | 28,6 % | 2,57 |
+| Green Tech | 9 | 3/7 | 42,9 % | 3,86 |
 | Application | 10 | 7/8 | 87,5 % | 8,75 |
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
 | Synchronisation hors ligne | 10 | 3/6 | 50,0 % | 5,00 |
@@ -210,7 +210,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
 | **Global pondéré** | **100** | — | — | **51,52 %** |
 
-Le global affiché est donc **51,5 %** au dernier recalcul. Laboratory passe de 8/10 à 9/10, soit +1,40 point global ; les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **52,8 %** au dernier recalcul. Green Tech passe de 2/7 à 3/7, soit +1,29 point global ; Laboratory reste à 9/10. Les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 
@@ -387,3 +387,14 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Commit de code validé : `73eb89977844df2a754708ba444d512d56b01282`. GitHub Actions **CultureOps Rust Core**, run `48917062966`, et **CI** générale, run `48917062988`, terminés avec succès.
 - Le jalon Laboratory 9 est donc validé : **9/10 = 90,0 %**. Le jalon 10 reste ouvert : retrait des façades et règles métier transitoires de Core.
 - Global recalculé à poids constants : **51,52 %** (affichage **51,5 %**). PR #438 reste ouverte, en brouillon et non fusionnée.
+
+
+## Validation du jalon Green Tech 3 — sites, capteurs et télémétrie — 14 décembre 2026
+
+- `EnvironmentalSite` et `EnvironmentalSiteRegister` portent les sites géoréférencés, les bornes géographiques, l'altitude facultative et l'unicité des identifiants.
+- `EnvironmentalSensor` et `EnvironmentalSensorRegister` imposent le rattachement à un site connu, des paramètres uniques et non vides, ainsi qu'une chronologie d'installation/retrait cohérente.
+- `EnvironmentalTelemetry` et `EnvironmentalTelemetryRegister` ajoutent les relevés physiques : valeur finie, unité, paramètre déclaré par le capteur, référence à un capteur existant, horodatage compris dans son cycle de vie et identifiant de relevé unique.
+- Tests couvrant les coordonnées invalides, sites/capteurs inconnus, doublons, paramètres non déclarés, valeurs/unités invalides et relevés après retrait.
+- Commit validé : `61ea3850b0521dc1bc6c87ced72db5f1bdc56c08`. Workflow **CultureOps Rust Core** run `49335170866` : succès (formatage, tests du workspace et Clippy).
+- Le jalon Green Tech 3 est validé : **3/7 = 42,9 %**. Les connecteurs de données externes, la persistance et le traitement satellite restent ouverts.
+- Global recalculé à poids constants : **52,81 %** (affichage **52,8 %**). PR #438 reste ouverte, en brouillon et non fusionnée.
