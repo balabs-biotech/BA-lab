@@ -84,7 +84,11 @@ mod tests {
             EnvironmentalProvider::NasaPower,
             "POWER",
             "T2M",
-            if quality == EnvironmentalQuality::NoData { -999.0 } else { 21.5 },
+            if quality == EnvironmentalQuality::NoData {
+                -999.0
+            } else {
+                21.5
+            },
             "C",
             from,
             until,
