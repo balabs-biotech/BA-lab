@@ -476,7 +476,9 @@ mod tests {
 
         assert_eq!(result.observations().len(), 2);
         assert_eq!(current.observations().len(), 1);
-        assert_eq!(current.observations()[0].quality(), EnvironmentalQuality::Accepted);
+        assert_eq!(
+            current.observations()[0].quality(),
+            EnvironmentalQuality::Accepted
+        );
     }
-
 }
