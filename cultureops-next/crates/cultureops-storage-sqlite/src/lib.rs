@@ -1386,7 +1386,8 @@ impl SqliteTransaction {
         if record_type.trim().is_empty() {
             return Err(SqliteStorageError::InvalidRecordType);
         }
-        self.connection\n            .execute_batch("SAVEPOINT local_record_batch")?;
+        self.connection
+            .execute_batch("SAVEPOINT local_record_batch")?;
         let result = records
             .iter()
             .try_for_each(|(record_id, payload)| self.put_record(record_type, record_id, payload));
@@ -1395,7 +1396,8 @@ impl SqliteTransaction {
                 .execute_batch("ROLLBACK TO local_record_batch; RELEASE local_record_batch")?;
             return Err(error);
         }
-        self.connection\n            .execute_batch("RELEASE local_record_batch")?;
+        self.connection
+            .execute_batch("RELEASE local_record_batch")?;
         Ok(())
     }
 }
