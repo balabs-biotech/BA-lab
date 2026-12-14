@@ -910,17 +910,21 @@ mod tests {
         register.start_cycle(cycle("cycle-1")).unwrap();
 
         register
-            .update_plot(CultivationPlot::new(
-                plot_id.clone(),
-                "North greenhouse expanded",
-                180.0,
-            ).unwrap())
+            .update_plot(
+                CultivationPlot::new(plot_id.clone(), "North greenhouse expanded", 180.0).unwrap(),
+            )
             .unwrap();
 
-        assert_eq!(register.plot(&plot_id).unwrap().name(), "North greenhouse expanded");
+        assert_eq!(
+            register.plot(&plot_id).unwrap().name(),
+            "North greenhouse expanded"
+        );
         assert_eq!(register.plot(&plot_id).unwrap().area_m2(), 180.0);
         assert_eq!(
-            register.cycle(&CropCycleId::parse("cycle-1").unwrap()).unwrap().plot_id(),
+            register
+                .cycle(&CropCycleId::parse("cycle-1").unwrap())
+                .unwrap()
+                .plot_id(),
             &plot_id
         );
     }
@@ -932,7 +936,8 @@ mod tests {
             CultivationPlotId::parse("missing-plot").unwrap(),
             "Missing",
             25.0,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert!(matches!(
             register.update_plot(missing),
