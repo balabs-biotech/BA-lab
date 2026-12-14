@@ -449,7 +449,7 @@ mod tests {
                     "power-new",
                     "field-a",
                     1_500,
-                    1_800,
+                    1_600,
                     EnvironmentalQuality::Accepted,
                 ),
             ]),
