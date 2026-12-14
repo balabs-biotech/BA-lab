@@ -8,7 +8,8 @@
 //! non-finite values.
 
 use cultureops_laboratory::{
-    MeasurementRecord as LaboratoryMeasurementRecord, MeasurementSubjectKind,
+    MeasurementRecord as LaboratoryMeasurementRecord, MeasurementSubject,
+    MeasurementSubjectKind,
 };
 
 use crate::{
@@ -135,6 +136,14 @@ impl<'a> MeasurementPayloadReader<'a> {
         Ok(u32::from_be_bytes(bytes))
     }
 
+    fn u16(&mut self) -> Result<u16, MeasurementPayloadDecodeError> {
+        let bytes: [u8; 2] = self
+            .take(2)?
+            .try_into()
+            .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+        Ok(u16::from_be_bytes(bytes))
+    }
+
     fn string(&mut self) -> Result<String, MeasurementPayloadDecodeError> {
         let length = usize::try_from(self.u32()?)
             .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
@@ -222,6 +231,66 @@ pub fn canonical_measurement_v2(
     append_optional_string(&mut bytes, measurement.instrument_id())?;
 
     Ok(bytes)
+}
+
+/// Decodes one complete canonical measurement v2 payload.
+///
+/// Unlike the historical v1 decoder, this reconstructs the biological
+/// subject's explicit contract version. The v1 decoder and byte contract
+/// remain unchanged.
+pub fn decode_measurement_v2(
+    bytes: &[u8],
+) -> Result<LaboratoryMeasurementRecord, MeasurementPayloadDecodeError> {
+    let mut reader = MeasurementPayloadReader::new(bytes);
+    if reader.take(6)? != b"BALM\\0\\x02" {
+        return Err(MeasurementPayloadDecodeError::InvalidEncoding);
+    }
+
+    let id = reader.string()?;
+    let subject_kind = match reader.byte()? {
+        0 => MeasurementSubjectKind::Culture,
+        1 => MeasurementSubjectKind::Sample,
+        _ => return Err(MeasurementPayloadDecodeError::InvalidEncoding),
+    };
+    let subject_reference = reader.string()?;
+    let subject_version = reader.u16()?;
+    let subject = MeasurementSubject::from_versioned(
+        subject_kind,
+        subject_reference,
+        subject_version,
+    )
+    .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+
+    let variable_code = reader.string()?;
+    let value_bytes: [u8; 8] = reader
+        .take(8)?
+        .try_into()
+        .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+    let value = f64::from_bits(u64::from_be_bytes(value_bytes));
+    let unit_code = reader.string()?;
+    let measured_at_bytes: [u8; 8] = reader
+        .take(8)?
+        .try_into()
+        .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+    let measured_at = i64::from_be_bytes(measured_at_bytes);
+    let method_code = reader.optional_string()?;
+    let instrument_id = reader.optional_string()?;
+
+    if !reader.finished() {
+        return Err(MeasurementPayloadDecodeError::InvalidEncoding);
+    }
+
+    LaboratoryMeasurementRecord::new(
+        id,
+        subject,
+        variable_code,
+        value,
+        unit_code,
+        measured_at,
+        method_code,
+        instrument_id,
+    )
+    .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)
 }
 
 /// Encodes one validated Core compatibility measurement using the immutable v1 binary contract.
