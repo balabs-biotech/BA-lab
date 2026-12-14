@@ -7,7 +7,9 @@
 //! including the sign bit of zero. The domain constructor already rejects
 //! non-finite values.
 
-use cultureops_laboratory::{MeasurementRecord as LaboratoryMeasurementRecord, MeasurementSubjectKind};
+use cultureops_laboratory::{
+    MeasurementRecord as LaboratoryMeasurementRecord, MeasurementSubjectKind,
+};
 
 use crate::{
     CultureId, LocalStorageScope, MeasurementId, MeasurementRecord, ObservationTarget, SampleId,
