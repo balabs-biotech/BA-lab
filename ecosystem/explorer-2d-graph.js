@@ -12,8 +12,8 @@ const ROOT_ANCHORS = [
 const ROOT_LAYOUT_IDS = ["publicCore", ...UNIVERSE_IDS];
 const PORTRAIT_ROOT_ANCHORS = [
   [0, 0],
-  [-0.32, -1], [0, -0.5], [0.32, -1], [0.32, 0],
-  [0.32, 1], [0, 0.5], [-0.32, 1], [-0.32, 0]
+  [-0.38, -0.58], [0, -0.22], [0.38, -0.58], [0.38, 0],
+  [0.38, 0.58], [0, 0.22], [-0.38, 0.58], [-0.38, 0]
 ];
 const hash = (value) => {
   let result = 2166136261;
