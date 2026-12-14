@@ -145,3 +145,96 @@ fn sensor_inventory_and_telemetry_are_isolated_between_user_organization_scopes(
     drop(store);
     let _ = std::fs::remove_file(path);
 }
+
+
+#[test]
+fn sensor_and_telemetry_upserts_replace_existing_revisions_by_stable_id() {
+    let path = database_path();
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let sites = sites();
+    let original_sensors = EnvironmentalSensorRegister::new(
+        vec![EnvironmentalSensor::new(
+            "sensor-revision-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "temperature_probe",
+            vec!["air_temperature".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        &sites,
+    )
+    .unwrap();
+    let original_telemetry = EnvironmentalTelemetryRegister::new(
+        vec![EnvironmentalTelemetry::new(
+            "telemetry-revision-1",
+            "sensor-revision-1",
+            "air_temperature",
+            20.0,
+            "degC",
+            1_700_000_100,
+        )
+        .unwrap()],
+        &original_sensors,
+    )
+    .unwrap();
+
+    let mut initial_write = store.begin_local(&scope()).unwrap();
+    initial_write
+        .save_environmental_sensors(&original_sensors)
+        .unwrap();
+    initial_write
+        .save_environmental_telemetry(&original_telemetry)
+        .unwrap();
+    initial_write.commit().unwrap();
+
+    let revised_sensors = EnvironmentalSensorRegister::new(
+        vec![EnvironmentalSensor::new(
+            "sensor-revision-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "combined_temperature_humidity_probe",
+            vec!["air_temperature".to_owned(), "relative_humidity".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        &sites,
+    )
+    .unwrap();
+    let revised_telemetry = EnvironmentalTelemetryRegister::new(
+        vec![EnvironmentalTelemetry::new(
+            "telemetry-revision-1",
+            "sensor-revision-1",
+            "air_temperature",
+            23.5,
+            "degC",
+            1_700_000_200,
+        )
+        .unwrap()],
+        &revised_sensors,
+    )
+    .unwrap();
+
+    let mut revision_write = store.begin_local(&scope()).unwrap();
+    revision_write
+        .upsert_environmental_sensors(&revised_sensors)
+        .unwrap();
+    revision_write
+        .upsert_environmental_telemetry(&revised_telemetry)
+        .unwrap();
+    revision_write.commit().unwrap();
+
+    let read = store.begin_local(&scope()).unwrap();
+    let restored_sensors = read.load_environmental_sensors(&sites).unwrap();
+    let restored_telemetry = read
+        .load_environmental_telemetry(&restored_sensors)
+        .unwrap();
+
+    assert_eq!(restored_sensors, revised_sensors);
+    assert_eq!(restored_telemetry, revised_telemetry);
+    assert_eq!(restored_telemetry.readings()[0].value(), 23.5);
+
+    drop(read);
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
