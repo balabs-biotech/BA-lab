@@ -37,15 +37,15 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider,
+        NasaPowerHttpTransport,
+    };
     use cultureops_green_tech::{
         EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
         EnvironmentalObservationId, EnvironmentalObservationKind, EnvironmentalObservationRegister,
         EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite, EnvironmentalSiteRegister,
         ExternalEnvironmentalObservation,
-    };
-    use crate::{
-        NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider,
-        NasaPowerHttpTransport,
     };
 
     struct FakeProvider {
