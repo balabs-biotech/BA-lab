@@ -5,7 +5,7 @@
 
 use crate::{SqliteStorageError, SqliteTransaction};
 use cultureops_green_tech::{
-    EnvironmentalContextError, EnvironmentalLocationId, EnvironmentalObservationId,
+    EnvironmentalLocationId, EnvironmentalObservationId,
     EnvironmentalObservationKind, EnvironmentalObservationRegister, EnvironmentalProvider,
     EnvironmentalQuality, EnvironmentalSiteRegister, ExternalEnvironmentalObservation,
 };
@@ -73,7 +73,9 @@ fn encode_observation(observation: &ExternalEnvironmentalObservation) -> String 
     .to_string()
 }
 
-fn decode_observation(payload: &str) -> Result<ExternalEnvironmentalObservation, SqliteStorageError> {
+fn decode_observation(
+    payload: &str,
+) -> Result<ExternalEnvironmentalObservation, SqliteStorageError> {
     let value: Value = serde_json::from_str(payload)
         .map_err(|_| SqliteStorageError::InvalidStoredEnvironmentalObservation)?;
     let string = |key: &str| {
@@ -265,7 +267,10 @@ mod tests {
         let stored = &restored.observations()[0];
         assert_eq!(stored.provider(), EnvironmentalProvider::NasaPower);
         assert_eq!(stored.quality(), EnvironmentalQuality::Accepted);
-        assert_eq!(stored.source_url(), "https://power.larc.nasa.gov/api/temporal/daily");
+        assert_eq!(
+            stored.source_url(),
+            "https://power.larc.nasa.gov/api/temporal/daily"
+        );
 
         drop(read);
         drop(reopened);
