@@ -12,8 +12,8 @@ pub use nasa_power_edge_function::{
 #[cfg(not(target_arch = "wasm32"))]
 pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
 
-pub use nasa_power_provider::{
-    SupabaseNasaPowerEnvironmentalContextProvider, SupabaseNasaPowerProviderError,
+pub use nasa_power_gateway::{
+    SupabaseNasaPowerEnvironmentalContextGateway, SupabaseNasaPowerGatewayError,
 };
 
 pub use environmental_observation_reader::{
