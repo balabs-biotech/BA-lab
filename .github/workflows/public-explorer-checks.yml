@@ -5,6 +5,7 @@ on:
     branches: [main, rebuild/public-mycology-constellation]
     paths:
       - "ecosystem/explorer-2d.js"
+      - "ecosystem/EXPLORER-2D-ARCHITECTURE.md"
       - "ecosystem-core/explorer-2d-network.js"
       - "ecosystem-core/explorer-2d-pixi.js"
       - "ecosystem/index.html"
