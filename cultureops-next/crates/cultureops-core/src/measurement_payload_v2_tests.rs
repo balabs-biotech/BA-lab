@@ -1,8 +1,6 @@
 #[cfg(test)]
 mod tests {
-    use crate::laboratory::{
-        MeasurementRecord, MeasurementSubject, MeasurementSubjectKind,
-    };
+    use crate::laboratory::{MeasurementRecord, MeasurementSubject, MeasurementSubjectKind};
 
     fn record(contract_version: u16) -> MeasurementRecord {
         let subject = MeasurementSubject::from_versioned(
@@ -62,7 +60,13 @@ mod tests {
         let version_two = crate::canonical_measurement_v2(&record(2)).unwrap();
 
         assert_ne!(version_one, version_two);
-        assert_eq!(&version_one[6 + 4 + "measure-1".len() + 1 + 4 + "culture-α".len()..][..2], &[0, 1]);
-        assert_eq!(&version_two[6 + 4 + "measure-1".len() + 1 + 4 + "culture-α".len()..][..2], &[0, 2]);
+        assert_eq!(
+            &version_one[6 + 4 + "measure-1".len() + 1 + 4 + "culture-α".len()..][..2],
+            &[0, 1]
+        );
+        assert_eq!(
+            &version_two[6 + 4 + "measure-1".len() + 1 + 4 + "culture-α".len()..][..2],
+            &[0, 2]
+        );
     }
 }
