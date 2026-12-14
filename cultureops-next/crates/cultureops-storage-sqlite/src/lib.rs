@@ -1327,6 +1327,64 @@ impl SqliteTransaction {
         Ok(())
     }
 
+    /// Replaces one record in this transaction's exact user/organization scope.
+    /// Intended for revision-aware caches, never append-only user records.
+    pub fn upsert_record(
+        &mut self,
+        record_type: &str,
+        record_id: &str,
+        payload: &str,
+    ) -> Result<(), SqliteStorageError> {
+        if record_type.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordType);
+        }
+        if record_id.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordId);
+        }
+
+        self.connection.execute(
+            "INSERT INTO local_records
+                (user_id, organization_id, record_type, record_id, payload)
+             VALUES (?1, ?2, ?3, ?4, ?5)
+             ON CONFLICT (user_id, organization_id, record_type, record_id)
+             DO UPDATE SET payload = excluded.payload",
+            params![
+                self.user_id,
+                self.organization_id,
+                record_type,
+                record_id,
+                payload
+            ],
+        )?;
+        Ok(())
+    }
+
+    /// Applies an upsert batch under one savepoint; a failed row rolls back
+    /// every replacement and insertion made by this batch.
+    pub fn upsert_records_batch(
+        &mut self,
+        record_type: &str,
+        records: &[(String, String)],
+    ) -> Result<(), SqliteStorageError> {
+        if record_type.trim().is_empty() {
+            return Err(SqliteStorageError::InvalidRecordType);
+        }
+        self.connection
+            .execute_batch("SAVEPOINT local_record_upsert_batch")?;
+        let result = records.iter().try_for_each(|(record_id, payload)| {
+            self.upsert_record(record_type, record_id, payload)
+        });
+        if let Err(error) = result {
+            self.connection.execute_batch(
+                "ROLLBACK TO local_record_upsert_batch; RELEASE local_record_upsert_batch",
+            )?;
+            return Err(error);
+        }
+        self.connection
+            .execute_batch("RELEASE local_record_upsert_batch")?;
+        Ok(())
+    }
+
     /// Reads a record only from the transaction's bound user + organization.
     pub fn get_record(
         &self,
