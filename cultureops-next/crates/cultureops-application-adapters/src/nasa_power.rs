@@ -390,6 +390,7 @@ mod tests {
     use super::{
         nasa_power_date_from_days, NasaPowerClock, NasaPowerDailyClient,
         NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport, NasaPowerSiteResolver,
+        UreqNasaPowerHttpTransport,
     };
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
@@ -415,6 +416,69 @@ mod tests {
             "RH2M": { "units": "%" }
         }
     }"#;
+
+    #[test]
+    fn concrete_http_transport_returns_a_successful_response_body() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::thread;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let body = r#"{"status":"ok"}"#;
+        let server_body = body.to_owned();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 1024];
+            let read = stream.read(&mut request).unwrap();
+            let request = String::from_utf8_lossy(&request[..read]);
+            assert!(request.starts_with("GET /nasa-power HTTP/1.1"));
+            write!(
+                stream,
+                "HTTP/1.1 200 OK\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n{}",
+                server_body.len(),
+                server_body
+            )
+            .unwrap();
+        });
+
+        let transport = UreqNasaPowerHttpTransport::default();
+        let response = transport
+            .get(&format!("http://{address}/nasa-power"))
+            .unwrap();
+
+        server.join().unwrap();
+        assert_eq!(response, body);
+    }
+
+    #[test]
+    fn concrete_http_transport_rejects_non_success_status_codes() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+        use std::thread;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut request = [0_u8; 1024];
+            let _ = stream.read(&mut request).unwrap();
+            let body = "provider unavailable";
+            write!(
+                stream,
+                "HTTP/1.1 503 Service Unavailable\\r\\nContent-Length: {}\\r\\nConnection: close\\r\\n\\r\\n{}",
+                body.len(),
+                body
+            )
+            .unwrap();
+        });
+
+        let transport = UreqNasaPowerHttpTransport::default();
+        let result = transport.get(&format!("http://{address}/nasa-power"));
+
+        server.join().unwrap();
+        assert!(result.is_err());
+    }
 
     #[test]
     fn converts_unix_days_to_gregorian_dates_across_leap_and_year_boundaries() {
