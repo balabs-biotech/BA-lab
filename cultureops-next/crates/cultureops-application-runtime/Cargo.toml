@@ -1,0 +1,14 @@
+[package]
+name = "cultureops-application-runtime"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Authenticated application composition for CultureOps Next"
+
+[dependencies]
+cultureops-core = { path = "../cultureops-core" }
+cultureops-green-tech = { path = "../cultureops-green-tech" }
+cultureops-application-adapters = { path = "../cultureops-application-adapters" }
+cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
+cultureops-supabase-adapter = { path = "../cultureops-supabase-adapter" }
