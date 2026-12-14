@@ -18,6 +18,14 @@ for(const lang of languages){
  assert.equal(center.data.url,`https://app.notion.com/p/${manifest.mycology.notionId}`);
  const subpages=graph.nodes.filter(node=>node.rootId===center.id&&node.parent===center.id);
  assert.equal(subpages.length,3);
+ const resources=graph.byId.get("myco-resources");
+ assert.equal(resources.data.children.length,4,"The resources page must retain its four real Notion subpages");
+ assert.equal(graph.byId.get("myco-oyster").data.children.length,13,"The oyster resource page must expose all 13 child pages");
+ assert.equal(graph.byId.get("myco-other").data.children.length,10,"The other fungi page must expose all 10 child pages");
+ assert.equal(graph.byId.get("myco-interactions").data.children.length,2,"The root-associated fungi page must preserve its two category pages");
+ assert.equal(graph.byId.get("myco-mycorrhiza-arbuscular").data.children.length,8);
+ assert.equal(graph.byId.get("myco-mycorrhiza-ectomycorrhiza").data.children.length,4);
+ assert.ok(graph.stats.mycologyBranchPageCount>=40,`${lang}: the full nested mycology branch must be represented`);
  assert.ok(subpages.every(node=>node.data.parentNotionId===manifest.mycology.notionId));
 
  const roots=universeIds.map(id=>graph.byId.get(id));
