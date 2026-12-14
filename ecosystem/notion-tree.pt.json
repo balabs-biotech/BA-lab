@@ -3,6 +3,38 @@
   "source": "BA Labs public Notion universe portals",
   "language": "pt",
   "universeModel": "eight-scientific-domains",
+  "mycology": {
+    "id": "mycology-center",
+    "title": "🍄 Micologia",
+    "notionId": "40173152f171814dad1adcd7559c7823",
+    "url": "https://app.notion.com/p/40173152f171814dad1adcd7559c7823",
+    "children": [
+      {
+        "id": "myco-resources",
+        "title": "Recursos fúngicos",
+        "notionId": "40173152f171812fb8d5de62178f6aef",
+        "url": "https://app.notion.com/p/40173152f171812fb8d5de62178f6aef",
+        "parentNotionId": "40173152f171814dad1adcd7559c7823",
+        "children": []
+      },
+      {
+        "id": "myco-culture",
+        "title": "Cultura e propagação",
+        "notionId": "40173152f171811f89bddf90ecd97465",
+        "url": "https://app.notion.com/p/40173152f171811f89bddf90ecd97465",
+        "parentNotionId": "40173152f171814dad1adcd7559c7823",
+        "children": []
+      },
+      {
+        "id": "myco-applications",
+        "title": "Aplicações micológicas",
+        "notionId": "40173152f17181a99780d3ca1ee77cdb",
+        "url": "https://app.notion.com/p/40173152f17181a99780d3ca1ee77cdb",
+        "parentNotionId": "40173152f171814dad1adcd7559c7823",
+        "children": []
+      }
+    ]
+  },
   "domains": [
     {
       "id": "microbiology",
