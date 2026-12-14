@@ -258,6 +258,7 @@ try {
     assert.equal(await page.locator('#selection').innerText(), selectedRoot, 'A second Back must restore the selected universe root');
     await page.locator('#back').click();
     assert.equal(await page.locator('#selection').innerText(), '', 'A third Back must return to the overview');
+    assert.notEqual(await page.locator('.stage-title').evaluate(el => getComputedStyle(el).display), 'none', 'The global title must return when the explorer returns to its overview');
     assert.equal(await page.locator('#back').isDisabled(), true, 'Back must disable only when the full history is exhausted');
     const domainUrl = new URL(base);
     domainUrl.searchParams.set('domain', 'microbiology');
