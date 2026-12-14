@@ -1,7 +1,11 @@
 //! Authenticated PostgREST read adapter for provider-sourced weather rows.
 
 use crate::SupabaseRestTransport;
-use cultureops_green_tech::EnvironmentalContextQuery;
+use cultureops_green_tech::{
+    EnvironmentalContextQuery, EnvironmentalObservationId, EnvironmentalObservationKind,
+    EnvironmentalProvider, EnvironmentalQuality, EnvironmentalLocationId,
+    ExternalEnvironmentalObservation,
+};
 use serde_json::{Map, Value};
 use std::fmt;
 
@@ -27,6 +31,59 @@ pub struct SupabaseEnvironmentalObservationRow {
     pub quality_flag: Option<String>,
     pub source_url: Option<String>,
     pub metadata: Map<String, Value>,
+}
+
+impl SupabaseEnvironmentalObservationRow {
+    /// Converts the persisted NASA POWER row into the validated Green Tech domain record.
+    /// The complete provider metadata object is retained as opaque JSON.
+    pub fn into_domain_observation(
+        self,
+    ) -> Result<ExternalEnvironmentalObservation, SupabaseEnvironmentalReadError> {
+        if self.provider_code != PROVIDER || self.dataset_code != DATASET {
+            return Err(SupabaseEnvironmentalReadError::ScopeMismatch);
+        }
+        let observed_at = parse_utc_timestamp(&self.observed_at)
+            .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+        let observed_from = observed_at.div_euclid(86_400) * 86_400;
+        let observed_until = observed_from
+            .checked_add(86_400)
+            .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+        let retrieved_at = parse_utc_timestamp(&self.retrieved_at)
+            .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+        let quality = match self.quality_flag.as_deref() {
+            Some("suspect") => EnvironmentalQuality::Suspect,
+            Some("no_data") => EnvironmentalQuality::NoData,
+            Some("cloud_contaminated") => EnvironmentalQuality::CloudContaminated,
+            Some("accepted" | "gridded_estimate") | None => EnvironmentalQuality::Accepted,
+            _ => return Err(SupabaseEnvironmentalReadError::InvalidResponse),
+        };
+        let source_url = self
+            .source_url
+            .ok_or(SupabaseEnvironmentalReadError::InvalidResponse)?;
+        let metadata = serde_json::to_string(&self.metadata)
+            .map_err(|_| SupabaseEnvironmentalReadError::InvalidResponse)?;
+
+        ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse(self.id)
+                .map_err(|_| SupabaseEnvironmentalReadError::InvalidResponse)?,
+            EnvironmentalLocationId::parse(self.location_id)
+                .map_err(|_| SupabaseEnvironmentalReadError::InvalidResponse)?,
+            EnvironmentalProvider::NasaPower,
+            self.dataset_code,
+            self.variable_code,
+            self.value,
+            self.unit_code,
+            observed_from,
+            observed_until,
+            retrieved_at,
+            self.spatial_resolution_m,
+            EnvironmentalObservationKind::GriddedEstimate,
+            quality,
+            source_url,
+        )
+        .and_then(|observation| observation.with_source_metadata_json(metadata))
+        .map_err(|_| SupabaseEnvironmentalReadError::InvalidResponse)
+    }
 }
 
 /// Fail-closed errors while reading cached environmental observations.
