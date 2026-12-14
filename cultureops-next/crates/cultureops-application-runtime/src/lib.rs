@@ -178,8 +178,6 @@ mod tests {
     use cultureops_supabase_adapter::{
         SupabaseEdgeFunctionTransport, SupabaseRestTransport,
     };
-    use serde_json::Value;
-    use std::cell::RefCell;
     use std::sync::{
         atomic::{AtomicU64, AtomicUsize, Ordering},
         Arc,
@@ -245,7 +243,6 @@ mod tests {
 
     struct FakePost {
         calls: Arc<AtomicUsize>,
-        request: RefCell<Option<(String, String, String, Value)>>,
     }
 
     impl SupabaseEdgeFunctionTransport for FakePost {
@@ -259,12 +256,7 @@ mod tests {
             body: &str,
         ) -> Result<(u16, String), Self::Error> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            *self.request.borrow_mut() = Some((
-                url.to_owned(),
-                key.to_owned(),
-                token.to_owned(),
-                serde_json::from_str(body).unwrap(),
-            ));
+            let _ = (url, key, token, body);
             Ok((
                 200,
                 r#"{"ok":true,"cached":false,"records":1,"variables":["air_temperature_mean"]}"#
@@ -321,7 +313,6 @@ mod tests {
     ) {
         let post = FakePost {
             calls: Arc::clone(&post_calls),
-            request: RefCell::new(None),
         };
         let get = FakeGet {
             calls: Arc::clone(&get_calls),
