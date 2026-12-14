@@ -1082,7 +1082,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod source_metadata_tests {
     use super::*;
