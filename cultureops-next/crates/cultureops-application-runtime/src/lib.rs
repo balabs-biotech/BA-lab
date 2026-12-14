@@ -1,7 +1,12 @@
 //! Authenticated application composition for provider-backed environmental context.
 
 use cultureops_core::{
-    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+    ApplicationTransaction, LocalStorageScope, MeasurementHistoryPort, ObservationTarget,
+    SessionAuthenticationPort, SessionCredential,
+};
+use cultureops_laboratory::{
+    MeasurementRecord as LaboratoryMeasurementRecord,
+    MeasurementRegister as LaboratoryMeasurementRegister, MeasurementSubject,
 };
 use cultureops_green_tech::{
     CropCycle, CropCycleId, CropCycleProgress, CultivationError, CultivationOperation,
@@ -375,6 +380,110 @@ where
             harvested_at,
             yield_kg,
         } => register.complete_cycle(&cycle_id, harvest_operation_id, harvested_at, yield_kg),
+    })
+}
+
+/// Transaction stages for authenticated laboratory measurement history reads.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LaboratoryMeasurementStorageStage {
+    BeginRead,
+    LoadHistory,
+    CommitRead,
+}
+
+/// Domain conversion failures while rebuilding Laboratory's canonical register.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LaboratoryMeasurementDomainError {
+    InvalidSubject,
+    InvalidRecord,
+    DuplicateMeasurementId,
+}
+
+/// Authentication, local persistence and domain failures for Laboratory measurements.
+#[derive(Debug)]
+pub enum LaboratoryMeasurementRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Storage {
+        stage: LaboratoryMeasurementStorageStage,
+        source: SqliteStorageError,
+    },
+    Domain(LaboratoryMeasurementDomainError),
+}
+
+/// Reads one biological target's append-only measurement history from the
+/// authenticated local SQLite scope and restores Laboratory-owned records.
+/// This query is offline-capable and does not contact Supabase.
+pub fn get_laboratory_measurements_for_target<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    target: &ObservationTarget,
+) -> Result<LaboratoryMeasurementRegister, LaboratoryMeasurementRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(LaboratoryMeasurementRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(LaboratoryMeasurementRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction = store.begin_local(&scope).map_err(|source| {
+        LaboratoryMeasurementRuntimeError::Storage {
+            stage: LaboratoryMeasurementStorageStage::BeginRead,
+            source,
+        }
+    })?;
+    let snapshot = MeasurementHistoryPort::load_for_target(store, &mut transaction, &context, target)
+        .map_err(|source| LaboratoryMeasurementRuntimeError::Storage {
+            stage: LaboratoryMeasurementStorageStage::LoadHistory,
+            source,
+        })?;
+    transaction.commit().map_err(|source| {
+        LaboratoryMeasurementRuntimeError::Storage {
+            stage: LaboratoryMeasurementStorageStage::CommitRead,
+            source,
+        }
+    })?;
+
+    let subject = match target {
+        ObservationTarget::Culture(id) => MeasurementSubject::culture(id.as_str()),
+        ObservationTarget::Sample(id) => MeasurementSubject::sample(id.as_str()),
+    }
+    .map_err(|_| {
+        LaboratoryMeasurementRuntimeError::Domain(
+            LaboratoryMeasurementDomainError::InvalidSubject,
+        )
+    })?;
+
+    let records = snapshot
+        .into_iter()
+        .flat_map(|snapshot| snapshot.measurements().to_vec())
+        .map(|measurement| {
+            LaboratoryMeasurementRecord::new(
+                measurement.id().as_str(),
+                subject.clone(),
+                measurement.variable_code(),
+                measurement.value(),
+                measurement.unit_code(),
+                measurement.measured_at(),
+                measurement.method_code().map(str::to_owned),
+                measurement.instrument_id().map(str::to_owned),
+            )
+            .map_err(|_| {
+                LaboratoryMeasurementRuntimeError::Domain(
+                    LaboratoryMeasurementDomainError::InvalidRecord,
+                )
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+
+    LaboratoryMeasurementRegister::new(records).map_err(|_| {
+        LaboratoryMeasurementRuntimeError::Domain(
+            LaboratoryMeasurementDomainError::DuplicateMeasurementId,
+        )
     })
 }
 
