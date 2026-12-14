@@ -53,6 +53,36 @@ where
     Ok(register)
 }
 
+/// Fetches, validates and revision-aware upserts provider evidence before
+/// handing the complete register to the caller's durable persistence boundary.
+/// Existing IDs are replaced only within this provider-observation register.
+pub fn ingest_and_upsert_persist_environmental_context<P, Persist, PersistenceError>(
+    provider: &P,
+    query: &EnvironmentalContextQuery,
+    current: &EnvironmentalObservationRegister,
+    sites: &EnvironmentalSiteRegister,
+    persist: Persist,
+) -> Result<
+    EnvironmentalObservationRegister,
+    EnvironmentalIngestionPersistenceError<P::Error, PersistenceError>,
+>
+where
+    P: EnvironmentalContextProviderPort,
+    Persist: FnOnce(&EnvironmentalObservationRegister) -> Result<(), PersistenceError>,
+{
+    let incoming = provider
+        .fetch_observations(query)
+        .map_err(EnvironmentalIngestionPersistenceError::Provider)?;
+    query
+        .validate_results(&incoming)
+        .map_err(EnvironmentalIngestionPersistenceError::Query)?;
+    let register = current
+        .upsert_batch(incoming, sites)
+        .map_err(EnvironmentalIngestionPersistenceError::Register)?;
+    persist(&register).map_err(EnvironmentalIngestionPersistenceError::Persistence)?;
+    Ok(register)
+}
+
 /// Fetches provider evidence and returns a new validated register without
 /// performing any persistence side effect.
 pub fn ingest_environmental_context<P>(
@@ -392,4 +422,61 @@ mod tests {
             "https://power.larc.nasa.gov/api/temporal/daily/point"
         );
     }
+    #[test]
+    fn upsert_ingestion_replaces_provider_revisions_and_persists_the_full_register() {
+        let sites = site_register();
+        let current = EnvironmentalObservationRegister::new(
+            vec![observation(
+                "power-revised",
+                "field-a",
+                1_000,
+                1_500,
+                EnvironmentalQuality::Accepted,
+            )],
+            &sites,
+        )
+        .unwrap();
+        let provider = FakeProvider {
+            observations: Ok(vec![
+                observation(
+                    "power-revised",
+                    "field-a",
+                    1_000,
+                    1_500,
+                    EnvironmentalQuality::Suspect,
+                ),
+                observation(
+                    "power-new",
+                    "field-a",
+                    1_500,
+                    1_800,
+                    EnvironmentalQuality::Accepted,
+                ),
+            ]),
+        };
+
+        let result = ingest_and_upsert_persist_environmental_context(
+            &provider,
+            &query(),
+            &current,
+            &sites,
+            |register| {
+                assert_eq!(register.observations().len(), 2);
+                assert_eq!(
+                    register
+                        .observation(&EnvironmentalObservationId::parse("power-revised").unwrap())
+                        .unwrap()
+                        .quality(),
+                    EnvironmentalQuality::Suspect
+                );
+                Ok::<(), &'static str>(())
+            },
+        )
+        .unwrap();
+
+        assert_eq!(result.observations().len(), 2);
+        assert_eq!(current.observations().len(), 1);
+        assert_eq!(current.observations()[0].quality(), EnvironmentalQuality::Accepted);
+    }
+
 }
