@@ -117,10 +117,7 @@ impl<T: SupabaseEdgeFunctionTransport> NasaPowerEdgeFunctionClient<T> {
     ) -> Result<Self, NasaPowerEdgeFunctionError> {
         let project_url = project_url.into().trim_end_matches('/').to_owned();
         let publishable_key = publishable_key.into();
-        let secure_url = project_url.starts_with("https://");
-        let local_url = project_url.starts_with("http://localhost")
-            || project_url.starts_with("http://127.0.0.1");
-        if (!secure_url && !local_url) || publishable_key.trim().is_empty() {
+        if !crate::is_valid_project_url(&project_url) || publishable_key.trim().is_empty() {
             return Err(NasaPowerEdgeFunctionError::InvalidConfiguration);
         }
         Ok(Self {
