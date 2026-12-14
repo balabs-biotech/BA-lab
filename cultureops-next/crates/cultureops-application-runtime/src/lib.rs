@@ -907,6 +907,94 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_harvest_completion_persists_and_updates_plot_production_summary() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let credential = SessionCredential::new("verified-token");
+        let plot_id = CultivationPlotId::parse("harvest-plot").unwrap();
+        let cycle_id = CropCycleId::parse("harvest-cycle").unwrap();
+
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::RegisterPlot(
+                CultivationPlot::new(plot_id.clone(), "Harvest plot", 100.0).unwrap(),
+            ),
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::StartCycle(
+                CropCycle::new(
+                    cycle_id.clone(),
+                    plot_id.clone(),
+                    "tomato",
+                    1_700_000_000,
+                    Some(1_700_100_000),
+                )
+                .unwrap(),
+            ),
+        )
+        .unwrap();
+        apply_cultivation_command(
+            &sessions,
+            &credential,
+            &store,
+            CultivationCommand::CompleteCycle {
+                cycle_id: cycle_id.clone(),
+                harvest_operation_id: cultureops_green_tech::CultivationOperationId::parse(
+                    "harvest-operation",
+                )
+                .unwrap(),
+                harvested_at: 1_700_090_000,
+                yield_kg: 45.0,
+            },
+        )
+        .unwrap();
+
+        let restored = get_cultivation_cycle(&sessions, &credential, &store, &cycle_id).unwrap();
+        assert_eq!(
+            restored.status(),
+            cultureops_green_tech::CropCycleStatus::Completed
+        );
+        assert_eq!(restored.yield_kg(), Some(45.0));
+
+        let summary =
+            get_cultivation_production_summary_for_plot(&sessions, &credential, &store, &plot_id)
+                .unwrap();
+        assert_eq!(summary.active_cycles(), 0);
+        assert_eq!(summary.completed_cycles(), 1);
+        assert_eq!(summary.total_harvest_kg(), 45.0);
+        assert_eq!(summary.average_yield_kg_per_m2(), Some(0.45));
+
+        let rejected_sessions = FakeSessions {
+            context: context(),
+            reject: true,
+        };
+        assert!(matches!(
+            get_cultivation_production_summary_for_plot(
+                &rejected_sessions,
+                &credential,
+                &store,
+                &plot_id,
+            ),
+            Err(CultivationRuntimeError::Authentication(
+                "invalid or expired session"
+            ))
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn authenticated_cultivation_update_commits_domain_changes_atomically() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
