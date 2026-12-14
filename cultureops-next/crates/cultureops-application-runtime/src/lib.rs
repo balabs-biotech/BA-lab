@@ -598,7 +598,7 @@ mod tests {
     use super::*;
     use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
     use cultureops_green_tech::{
-        CropCycle, CropCycleId, CultivationOperation, CultivationOperationId,
+        CropCycle, CropCycleId, CropCycleStatus, CultivationOperation, CultivationOperationId,
         CultivationOperationKind, CultivationPlot, CultivationPlotId, CultivationRegister,
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
         EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
