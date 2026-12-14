@@ -798,10 +798,12 @@ mod tests {
             super::NasaPowerProviderError::SiteResolver("site catalogue unavailable".to_owned())
         );
     }
-}
+
     #[test]
     fn nasa_power_site_resolver_reads_the_canonical_environmental_site_register() {
-        use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSite, EnvironmentalSiteRegister};
+        use cultureops_green_tech::{
+            EnvironmentalLocationId, EnvironmentalSite, EnvironmentalSiteRegister,
+        };
 
         let site = EnvironmentalSite::new(
             EnvironmentalLocationId::parse("field-canonical").unwrap(),
@@ -830,4 +832,4 @@ mod tests {
 
         assert!(resolved.is_none());
     }
-
+}
