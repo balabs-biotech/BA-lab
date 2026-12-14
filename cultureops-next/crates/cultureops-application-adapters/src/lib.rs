@@ -39,4 +39,7 @@ pub use nasa_power::{
 };
 
 #[cfg(not(target_arch = "wasm32"))]
+pub use nasa_power::SystemNasaPowerClock;
+
+#[cfg(not(target_arch = "wasm32"))]
 pub use nasa_power::UreqNasaPowerHttpTransport;
