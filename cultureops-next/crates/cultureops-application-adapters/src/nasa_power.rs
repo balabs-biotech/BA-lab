@@ -399,7 +399,7 @@ mod tests {
 
         struct FakeTransport {
             response: String,
-            requested_url: std::sync::Mutex<Option<String>>,
+            requested_url: std::sync::Arc<std::sync::Mutex<Option<String>>>,
         }
 
         impl NasaPowerHttpTransport for FakeTransport {
@@ -411,9 +411,9 @@ mod tests {
 
         let transport = FakeTransport {
             response: RESPONSE.to_owned(),
-            requested_url: std::sync::Mutex::new(None),
+            requested_url: std::sync::Arc::new(std::sync::Mutex::new(None)),
         };
-        let requested_url = transport.requested_url.clone();
+        let requested_url = std::sync::Arc::clone(&transport.requested_url);
         let client = NasaPowerDailyClient::new(transport);
         let location = EnvironmentalLocationId::parse("field-north").unwrap();
         let site =
