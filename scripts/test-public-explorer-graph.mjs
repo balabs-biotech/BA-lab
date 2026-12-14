@@ -71,4 +71,7 @@ assert.match(explorer,/if\(n\)activateNode\(n\)/,"A single click must select a n
 assert.match(explorer,/selection-open-link/,"Every selected page must expose an explicit Notion action");
 assert.match(explorer,/mycologyChildren=data\.mycology\?\.children\|\|\[\]/,"The site must load MYCOLOGIE subpages from its language manifest");
 assert.doesNotMatch(explorer,/DOUBLE-CLICK|DOUBLE CLICK|e\.detail<2/,"Navigation must not require a double-click");
+assert.match(explorer,/function syncExplorerUrl\(/,"Selecting a Notion node must create a shareable deep link");
+assert.match(explorer,/searchParams\.set\("node",selected\.id\)/,"The selected node ID must be encoded in the URL");
+assert.match(explorer,/requestedNodeId/,"A shared deep link must restore the selected page after loading the manifest");
 console.log("✓ public single-click and manifest-driven Notion navigation contract");
