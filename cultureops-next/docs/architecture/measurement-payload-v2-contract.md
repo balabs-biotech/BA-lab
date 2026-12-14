@@ -248,3 +248,23 @@ Il faut séparer le retrait du chemin de synchronisation BALM v1 de la migration
 **Décision de travail :** ne pas supprimer la façade Core de mesure tant que le port d'historique et son stockage n'ont pas été migrés de manière versionnée. Maintenir BALM v2 comme seul chemin canonique des nouvelles opérations de synchronisation. L'existence d'anciennes opérations v1 dans les bases installées reste non vérifiée ; le retrait du lecteur historique attend donc une décision de migration ou de remise à zéro.
 
 **CI :** la CI générale et le workflow Rust dédié du commit `75ef046d415d710bb0660c9a3150501ca2fb3858` ont tous deux terminé avec succès. Cette validation couvre le code et la documentation de ce commit ; elle ne constitue pas une preuve sur le contenu des bases SQLite déjà installées.
+
+
+## 13. Contrat cible de l'historique : référence de sujet versionnée
+
+L'analyse des implémentations confirme la perte de version à deux endroits précis :
+
+- `cultureops-core::ObservationTarget` ne porte qu'un identifiant Culture ou Sample. La façade `cultureops_core::MeasurementRecord::new` le convertit en `MeasurementSubject::culture/sample`, sans version explicite.
+- `SqliteLocalStore::append` persiste seulement `target_type` et `target_id`. `load_for_target` reconstruit ensuite une mesure avec le `ObservationTarget` fourni par l'appelant. Il n'existe donc aucun champ de version du sujet à relire depuis les lignes historiques.
+
+Le problème ne se limite pas à remplacer un type Rust : le port applicatif `MeasurementHistoryPort`, son snapshot, son paramètre de chargement et sa clé de stockage sont tous construits autour de `ObservationTarget`. Une bascule vers `cultureops_laboratory::MeasurementRecord` doit faire porter la clé et le snapshot par `MeasurementSubject` (ou un type de référence versionnée équivalent), puis préserver le `contract_version` à l'aller comme au retour.
+
+### Migration nécessaire, hors tranche actuelle
+
+1. Introduire d'abord un test d'intégration rouge sur une mesure dont le sujet a une version explicite non courante (ex. version 2), persistée puis relue après réouverture SQLite.
+2. Faire évoluer le contrat du port et du snapshot vers la référence versionnée, sans conserver une deuxième façade métier parallèle.
+3. Concevoir une migration SQLite additive qui persiste la version du sujet. Définir séparément une politique explicite pour les lignes antérieures qui ne contiennent pas cette information : migration avec provenance/version autoritative, ou remise à zéro assumée. Ne pas attribuer silencieusement la version courante aux anciennes lignes.
+4. Migrer les consommateurs et tests vers `cultureops_laboratory::MeasurementRecord`, puis supprimer la façade Core devenue inutile.
+5. Retirer ensuite le producteur/lecteur de synchronisation BALM v1 si aucun autre consommateur ni donnée v1 à préserver ne subsiste.
+
+**Limite de cette tranche :** aucun test de migration n'a été ajouté, car le test doit traverser un contrat et un schéma SQLite qui ne sont pas encore autorisés à changer. Aucun changement comportemental ni de schéma n'est inclus. La prochaine modification de code devra commencer par le test d'intégration rouge décrit ci-dessus, après autorisation de la migration du schéma local.
