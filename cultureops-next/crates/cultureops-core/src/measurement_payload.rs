@@ -188,24 +188,7 @@ pub fn measurement_sync_operation_v1(
     .map_err(MeasurementSyncOperationError::SyncMetadata)
 }
 
-/// Encodes one validated measurement using the immutable v1 binary contract.
-///
-/// Layout (all integers big-endian):
-///
-/// - magic/version: `BALM 00 01`;
-/// - measurement ID: u32 byte length + UTF-8 bytes;
-/// - target: u8 tag (0 culture, 1 sample) + length-prefixed target ID;
-/// - variable code: length-prefixed UTF-8;
-/// - value: IEEE-754 binary64 bits;
-/// - unit code: length-prefixed UTF-8;
-/// - measured-at: signed i64;
-/// - method and instrument: one-byte presence tag, then a length-prefixed
-///   UTF-8 value when present.
-///
-/// The order above is normative. Optional absence (tag 0) differs from
-/// presence (tag 1). This function does not include user/organization scope;
-/// that remains part of the outer synchronization idempotency key.
-/// Encodes a canonical Laboratory measurement using the additive, version-preserving v2 contract.
+ Encodes a canonical Laboratory measurement using the additive, version-preserving v2 contract.
 ///
 /// Unlike v1, v2 stores the subject's contract version. The historical v1
 /// encoder remains unchanged so already-queued operations retain their bytes.
@@ -239,6 +222,12 @@ pub fn canonical_measurement_v2(
     Ok(bytes)
 }
 
+/// Encodes one validated Core compatibility measurement using the immutable v1 binary contract.
+///
+/// Layout (all integers big-endian): magic/version, measurement ID, target
+/// tag and ID, variable code, binary64 value, unit, timestamp, then optional
+/// method and instrument fields. The order and bytes are retained for queued
+/// historical operations. Scope remains part of the outer sync key.
 pub fn canonical_measurement_v1(
     measurement: &MeasurementRecord,
 ) -> Result<Vec<u8>, MeasurementPayloadError> {
