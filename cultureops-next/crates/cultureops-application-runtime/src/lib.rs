@@ -5,6 +5,7 @@ use cultureops_core::{
 };
 use cultureops_green_tech::{
     CropCycle, CropCycleId, CropCycleProgress, CultivationError, CultivationOperation,
+    CultivationPlotId,
     CultivationPlot, CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
     EnvironmentalContextSummary, EnvironmentalObservationRegister, EnvironmentalQueryError,
     EnvironmentalSiteRegister,
@@ -117,6 +118,28 @@ where
         .cycle(cycle_id)
         .cloned()
         .map_err(CultivationRuntimeError::Domain)
+}
+
+/// Lists a plot's crop cycles in planting order from the authenticated local register.
+/// The plot is validated even when it has no cycles; the query remains available offline.
+pub fn get_cultivation_cycles_for_plot<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    plot_id: &CultivationPlotId,
+) -> Result<Vec<CropCycle>, CultivationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let register = load_cultivation_register(sessions, credential, store)?;
+    register
+        .plot(plot_id)
+        .map_err(CultivationRuntimeError::Domain)?;
+    Ok(register
+        .cycles_for_plot(plot_id)
+        .into_iter()
+        .cloned()
+        .collect())
 }
 
 /// Saves the full cultivation register atomically in the authenticated user's
@@ -814,6 +837,10 @@ mod tests {
             get_cultivation_cycle(&sessions, &credential, &store, &cycle_id).unwrap();
         assert_eq!(queried_cycle.operations().len(), 1);
         assert_eq!(queried_cycle.observations().len(), 1);
+        let plot_cycles =
+            get_cultivation_cycles_for_plot(&sessions, &credential, &store, &plot_id).unwrap();
+        assert_eq!(plot_cycles.len(), 1);
+        assert_eq!(plot_cycles[0].id(), &cycle_id);
         assert_eq!(
             queried_cycle.observations()[0].note(),
             Some("After irrigation")
