@@ -4,7 +4,7 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    CropCycle, CropCycleId, CropCycleProgress, CropCycleStatus, CultivationError,
+    CropCycle, CropCycleId, CropCycleProgress, CultivationError,
     CultivationOperation, CultivationPlot, CultivationPlotId, CultivationProductionSummary,
     CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
     EnvironmentalContextSummary, EnvironmentalObservationRegister, EnvironmentalQueryError,
