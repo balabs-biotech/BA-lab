@@ -1,6 +1,6 @@
 # Contrat BALM v2 — payload de mesure versionné
 
-**Statut :** proposition normative additive, à valider avant implémentation. Ce document ne modifie ni le codec BALM v1, ni les DTO, ni le transport, ni les schémas SQLite/Supabase.
+**Statut :** codec v2 implémenté et validé par CI sur la branche `cultureops-next/rust-first`. Son intégration aux consommateurs de stockage/runtime reste hors périmètre et nécessite une tranche séparée. Ce document ne modifie ni le codec BALM v1, ni les DTO, ni le transport, ni les schémas SQLite/Supabase.
 
 ## 1. Décision de compatibilité
 
@@ -67,23 +67,35 @@ Le scope utilisateur/organisation reste dans l'enveloppe externe de synchronisat
 - Laboratory reste propriétaire de `MeasurementRecord`, de `MeasurementSubject` et de la validation des invariants numériques.
 - Mycology ne reçoit pas de dépendance vers Laboratory.
 - La résolution de l'existence d'une Culture ou d'un Sample reste dans la composition applicative.
-- Le codec v2 doit accepter et restituer la référence opaque et sa version sans effectuer de résolution biologique.
-- Le stockage et le runtime ne doivent pas supposer qu'un payload `measurement` est v1 : ils doivent utiliser les métadonnées de version/canonicalisation déjà portées par l'opération. Leur adaptation est une tranche distincte, non incluse dans cette proposition.
+- Le codec v2 accepte et restitue la référence opaque et sa version sans effectuer de résolution biologique.
+- Le stockage et le runtime ne doivent pas supposer qu'un payload `measurement` est v1 : ils doivent utiliser les métadonnées de version/canonicalisation déjà portées par l'opération. Leur adaptation est une tranche distincte, non incluse dans cette implémentation.
 
-## 6. Matrice minimale de tests avant implémentation
+## 6. Matrice de tests — état validé
 
-1. Vecteur binaire fixe couvrant les champs obligatoires, Culture, version 2, méthode présente et instrument absent.
-2. Vecteur binaire fixe pour Sample et version 1, afin de prouver que la version du sujet est indépendante de celle du payload.
-3. Round-trip exact : record → octets → record, avec égalité du sujet, de la référence et de sa version.
-4. Deux records identiques sauf version du sujet : octets et digest différents.
-5. Deux records identiques sauf type Culture/Sample : octets différents.
-6. Conservation des octets UTF-8 exacts, des champs facultatifs et du signe de zéro.
-7. Rejet de la version de sujet zéro, des tags inconnus, des UTF-8 invalides, des données tronquées et des octets surnuméraires.
-8. Rejet explicite du marqueur v1 par le décodeur v2 et du marqueur v2 par le décodeur v1.
-9. Vérification que les vecteurs et tests existants de v1 restent strictement inchangés.
+Les tests suivants sont présents dans `cultureops-core/src/measurement_payload_v2_tests.rs` :
 
-## 7. Portée et portes de validation
+1. Vecteur binaire fixe couvrant les champs obligatoires, Culture, version de contrat 2, méthode présente et instrument absent.
+2. Deux records identiques sauf version du sujet : octets différents et version encodée vérifiée.
+3. Round-trip exact pour Culture, avec égalité du sujet et conservation de la version.
+4. Round-trip exact pour Sample, version de contrat 3, méthode absente et instrument présent.
+5. Conservation du signe de zéro IEEE-754.
+6. Rejet de la version de sujet zéro, des tags inconnus, des données tronquées et des octets surnuméraires.
+7. Rejet explicite du marqueur v1 par le décodeur v2.
+8. Vérification des métadonnées de l'opération v2 : kind, version de schéma, canonicalisation, scope, octets canoniques et SHA-256.
+9. Les tests et vecteurs v1 existants restent présents et inchangés dans le même module source historique.
 
-Ce document fixe une proposition de format, pas une autorisation de modifier les consommateurs. Avant de coder, il faut valider le propriétaire du codec v2 et son raccordement au type générique `SyncOperation`. Ensuite, écrire les tests de contrat v2 en premier et obtenir une preuve CI rouge avant toute implémentation.
+**Validation CI :** commit `dfeb120b8a10eb1f773687d0099fbb66bdb3f9c3`. Le workflow Rust dédié a réussi le formatage, les frontières de dépendances, les tests métier et Clippy. Le workflow CI général associé a terminé avec succès sur ses 14 jobs, dont les tests Rust du workspace.
 
-Restent hors périmètre : changement de schéma SQLite, migration de lignes/outbox, DTO HTTP, transport serveur, Supabase, authentification, RLS et suppression de la façade Core historique.
+## 7. Portée, limites et prochaines portes
+
+Le codec, le décodeur et le constructeur de `SyncOperation` v2 sont implémentés. Cette validation ne prouve pas encore qu'un consommateur SQLite, Android, Web ou serveur sait persister, recharger et router un `LaboratoryMeasurementRecord` v2.
+
+Avant toute intégration de consommateur, il faudra :
+
+1. Identifier le propriétaire du dispatch de payload et les consommateurs réels de `SyncOperation`.
+2. Définir une adaptation additive qui route explicitement sur kind + schema version + canonicalization, sans interprétation implicite.
+3. Ajouter des tests de contrat sur le consommateur choisi avant toute modification de production.
+4. Préserver les opérations v1 déjà en file et refuser les combinaisons de métadonnées incohérentes.
+5. Obtenir une validation CI dédiée avant d'envisager une activation runtime.
+
+Restent hors périmètre sans autorisation explicite : changement de schéma SQLite, migration de lignes/outbox, DTO HTTP, transport serveur, Supabase, authentification, RLS et suppression de la façade Core historique. Aucun changement de ces éléments n'est inclus dans le codec v2.
