@@ -2342,7 +2342,7 @@ mod inspection_tests {
         let capabilities = SyncCapabilityDocument::new(
             1,
             vec![1],
-            vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+            vec![SyncPayloadSchemaCapability::new("measurement", vec![2]).unwrap()],
             false,
             1,
             4096,
@@ -2378,7 +2378,7 @@ mod inspection_tests {
                 let envelope = SyncTransportEnvelope::from_apply_request(
                     request,
                     SyncProtocolVersion::CURRENT,
-                    1,
+                    2,
                     None,
                 )
                 .unwrap();
@@ -2484,7 +2484,7 @@ mod inspection_tests {
             let capabilities = SyncCapabilityDocument::new(
                 1,
                 vec![1],
-                vec![SyncPayloadSchemaCapability::new("measurement", vec![1]).unwrap()],
+                vec![SyncPayloadSchemaCapability::new("measurement", vec![2]).unwrap()],
                 false,
                 1,
                 4096,
@@ -3683,11 +3683,11 @@ mod tests {
 
     #[test]
     fn runtime_claims_a_typed_measurement_without_string_conversion() {
-        use cultureops_core::{
-            ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
-            OrganizationId, RequestId, UserId,
+        use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
+        use cultureops_laboratory::{
+            MeasurementRecord, MeasurementSubject, MeasurementSubjectKind,
         };
-        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
+        use cultureops_storage_sqlite::{SqliteLaboratoryMeasurementSyncQueue, SqliteLocalStore};
         use std::sync::atomic::{AtomicU64, Ordering};
 
         static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
@@ -3704,8 +3704,13 @@ mod tests {
         );
         let partition = LocalStorageScope::from_context(&context);
         let measurement = MeasurementRecord::new(
-            MeasurementId::parse("runtime-typed-measurement").unwrap(),
-            ObservationTarget::Culture(CultureId::parse("runtime-typed-culture").unwrap()),
+            "runtime-typed-measurement",
+            MeasurementSubject::from_versioned(
+                MeasurementSubjectKind::Culture,
+                "runtime-typed-culture",
+                2,
+            )
+            .unwrap(),
             "temperature",
             24.5,
             "celsius",
@@ -3714,13 +3719,13 @@ mod tests {
             Some("sensor-runtime-typed".to_owned()),
         )
         .unwrap();
-        let operation = cultureops_core::measurement_sync_operation_v1(
+        let operation = cultureops_core::measurement_sync_operation_v2(
             SyncOperationId::parse("runtime-typed-operation").unwrap(),
             partition.clone(),
             measurement.clone(),
         )
         .unwrap();
-        let queue = SqliteMeasurementSyncQueue::new(&store);
+        let queue = SqliteLaboratoryMeasurementSyncQueue::new(&store);
         let mut enqueue = store.begin_local(&partition).unwrap();
         queue.enqueue(&mut enqueue, &partition, operation).unwrap();
         enqueue.commit().unwrap();
@@ -3748,7 +3753,11 @@ mod tests {
                 assert_eq!(operation.payload(), &measurement);
                 assert_eq!(
                     operation.payload_metadata().unwrap().canonicalization(),
-                    cultureops_core::MEASUREMENT_CANONICALIZATION_V1
+                    cultureops_core::MEASUREMENT_CANONICALIZATION_V2
+                );
+                assert_eq!(
+                    operation.payload().subject().reference().contract_version(),
+                    2
                 );
                 assert!(operation
                     .payload_metadata()
@@ -3765,13 +3774,15 @@ mod tests {
     #[test]
     fn retryable_worker_response_persists_deadline_and_prevents_early_redispatch() {
         use cultureops_core::{
-            ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
-            OrganizationId, RequestId, SyncApplyRequest, SyncCapabilityDocument,
+            ApplicationContext, OrganizationId, RequestId, SyncApplyRequest, SyncCapabilityDocument,
             SyncDigestCapability, SyncPayloadSchemaCapability, SyncProtocolVersion,
             SyncServerResponse, SyncServerRetryableFailure, SyncServerTransientCode,
             SyncTransportEnvelope, UserId,
         };
-        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
+        use cultureops_laboratory::{
+            MeasurementRecord, MeasurementSubject, MeasurementSubjectKind,
+        };
+        use cultureops_storage_sqlite::{SqliteLaboratoryMeasurementSyncQueue, SqliteLocalStore};
         use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 
         struct RetryTransport {
@@ -3811,8 +3822,13 @@ mod tests {
         );
         let partition = LocalStorageScope::from_context(&context);
         let measurement = MeasurementRecord::new(
-            MeasurementId::parse("runtime-retry-measurement").unwrap(),
-            ObservationTarget::Culture(CultureId::parse("runtime-retry-culture").unwrap()),
+            "runtime-retry-measurement",
+            MeasurementSubject::from_versioned(
+                MeasurementSubjectKind::Culture,
+                "runtime-retry-culture",
+                2,
+            )
+            .unwrap(),
             "temperature",
             24.5,
             "celsius",
@@ -3821,14 +3837,14 @@ mod tests {
             Some("sensor-runtime-retry".to_owned()),
         )
         .unwrap();
-        let operation = cultureops_core::measurement_sync_operation_v1(
+        let operation = cultureops_core::measurement_sync_operation_v2(
             SyncOperationId::parse("runtime-retry-operation").unwrap(),
             partition.clone(),
             measurement,
         )
         .unwrap();
         let digest = *operation.payload_metadata().unwrap().digest();
-        let queue = SqliteMeasurementSyncQueue::new(&store);
+        let queue = SqliteLaboratoryMeasurementSyncQueue::new(&store);
         let mut enqueue = store.begin_local(&partition).unwrap();
         queue.enqueue(&mut enqueue, &partition, operation).unwrap();
         enqueue.commit().unwrap();
@@ -3841,7 +3857,7 @@ mod tests {
             1,
             4096,
             2048,
-            vec![SyncDigestCapability::new("sha256", "bal-measurement-bin-v1").unwrap()],
+            vec![SyncDigestCapability::new("sha256", "bal-measurement-bin-v2").unwrap()],
             vec!["per-item-results".into()],
         )
         .unwrap();
@@ -3876,7 +3892,7 @@ mod tests {
                 let envelope = SyncTransportEnvelope::from_apply_request(
                     request,
                     SyncProtocolVersion::CURRENT,
-                    1,
+                    2,
                     None,
                 )
                 .unwrap();
@@ -3941,12 +3957,14 @@ mod tests {
     #[test]
     fn typed_measurement_is_transported_and_acknowledged_with_its_pinned_binary_payload() {
         use cultureops_core::{
-            ApplicationContext, CultureId, MeasurementId, MeasurementRecord, ObservationTarget,
-            OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest, SyncCapabilityDocument,
+            ApplicationContext, OrganizationId, RequestId, SyncApplyReceipt, SyncApplyRequest, SyncCapabilityDocument,
             SyncDigestCapability, SyncOperationPhaseKind, SyncPayloadSchemaCapability,
             SyncProtocolVersion, SyncServerResponse, SyncTransportEnvelope, UserId,
         };
-        use cultureops_storage_sqlite::{SqliteLocalStore, SqliteMeasurementSyncQueue};
+        use cultureops_laboratory::{
+            MeasurementRecord, MeasurementSubject, MeasurementSubjectKind,
+        };
+        use cultureops_storage_sqlite::{SqliteLaboratoryMeasurementSyncQueue, SqliteLocalStore};
         use std::sync::atomic::{AtomicU64, Ordering};
 
         struct AcceptMeasurement {
@@ -3986,8 +4004,13 @@ mod tests {
         );
         let partition = LocalStorageScope::from_context(&context);
         let measurement = MeasurementRecord::new(
-            MeasurementId::parse("runtime-e2e-measurement").unwrap(),
-            ObservationTarget::Culture(CultureId::parse("runtime-e2e-culture").unwrap()),
+            "runtime-e2e-measurement",
+            MeasurementSubject::from_versioned(
+                MeasurementSubjectKind::Culture,
+                "runtime-e2e-culture",
+                2,
+            )
+            .unwrap(),
             "temperature",
             24.5,
             "celsius",
@@ -3996,7 +4019,7 @@ mod tests {
             Some("sensor-runtime-e2e".to_owned()),
         )
         .unwrap();
-        let operation = cultureops_core::measurement_sync_operation_v1(
+        let operation = cultureops_core::measurement_sync_operation_v2(
             SyncOperationId::parse("runtime-e2e-operation").unwrap(),
             partition.clone(),
             measurement.clone(),
@@ -4010,7 +4033,7 @@ mod tests {
             .to_vec();
         let expected_digest = *operation.payload_metadata().unwrap().digest();
 
-        let queue = SqliteMeasurementSyncQueue::new(&store);
+        let queue = SqliteLaboratoryMeasurementSyncQueue::new(&store);
         let mut enqueue = store.begin_local(&partition).unwrap();
         queue.enqueue(&mut enqueue, &partition, operation).unwrap();
         enqueue.commit().unwrap();
@@ -4031,7 +4054,7 @@ mod tests {
             1,
             4096,
             2048,
-            vec![SyncDigestCapability::new("sha256", "bal-measurement-bin-v1").unwrap()],
+            vec![SyncDigestCapability::new("sha256", "bal-measurement-bin-v2").unwrap()],
             vec!["per-item-results".into()],
         )
         .unwrap();
@@ -4084,6 +4107,10 @@ mod tests {
             })
         );
         assert_eq!(*sent_bytes.lock().unwrap(), expected_bytes);
+        assert_eq!(
+            operation_metadata_canonicalization(&expected_bytes),
+            cultureops_core::MEASUREMENT_CANONICALIZATION_V2
+        );
 
         let mut verify = store.begin_local(&partition).unwrap();
         assert_eq!(
