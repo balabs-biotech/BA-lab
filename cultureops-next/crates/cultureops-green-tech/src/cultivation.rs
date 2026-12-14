@@ -941,7 +941,11 @@ mod tests {
         register
             .record_operation(
                 &id,
-                operation("reschedule-inspection", 1_700_050_000, CultivationOperationKind::Inspection),
+                operation(
+                    "reschedule-inspection",
+                    1_700_050_000,
+                    CultivationOperationKind::Inspection,
+                ),
             )
             .unwrap();
 
@@ -961,7 +965,11 @@ mod tests {
         register
             .record_operation(
                 &id,
-                operation("reschedule-irrigation", 1_700_060_000, CultivationOperationKind::Irrigation),
+                operation(
+                    "reschedule-irrigation",
+                    1_700_060_000,
+                    CultivationOperationKind::Irrigation,
+                ),
             )
             .unwrap();
 
@@ -973,7 +981,10 @@ mod tests {
             register.reschedule_cycle(&id, Some(1_700_059_999)),
             Err(CultivationError::ExpectedHarvestBeforeLastOperation)
         );
-        assert_eq!(register.cycle(&id).unwrap().expected_harvest_at(), Some(1_700_100_000));
+        assert_eq!(
+            register.cycle(&id).unwrap().expected_harvest_at(),
+            Some(1_700_100_000)
+        );
     }
 
     #[test]
@@ -982,12 +993,14 @@ mod tests {
         register.register_plot(plot()).unwrap();
         register.start_cycle(cycle("cycle-reschedule")).unwrap();
         let id = CropCycleId::parse("cycle-reschedule").unwrap();
-        register.complete_cycle(
-            &id,
-            CultivationOperationId::parse("reschedule-harvest").unwrap(),
-            1_700_090_000,
-            12.0,
-        ).unwrap();
+        register
+            .complete_cycle(
+                &id,
+                CultivationOperationId::parse("reschedule-harvest").unwrap(),
+                1_700_090_000,
+                12.0,
+            )
+            .unwrap();
 
         assert_eq!(
             register.reschedule_cycle(&id, Some(1_700_150_000)),
