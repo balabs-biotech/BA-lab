@@ -426,3 +426,82 @@ fn coordinated_device_upsert_rolls_back_sensor_write_when_telemetry_persistence_
     drop(store);
     let _ = std::fs::remove_file(path);
 }
+
+
+#[test]
+fn retiring_sensor_before_persisted_reading_rejects_revision_and_preserves_sqlite_state() {
+    let path = database_path();
+    let store = SqliteLocalStore::open(&path).unwrap();
+    let sites = sites();
+    let original_sensors = EnvironmentalSensorRegister::new(
+        vec![EnvironmentalSensor::new(
+            "sensor-retirement-1",
+            EnvironmentalLocationId::parse("field-device").unwrap(),
+            "temperature_probe",
+            vec!["air_temperature".to_owned()],
+            1_700_000_000,
+            None,
+        )
+        .unwrap()],
+        &sites,
+    )
+    .unwrap();
+    let original_telemetry = EnvironmentalTelemetryRegister::new(
+        vec![EnvironmentalTelemetry::new(
+            "reading-retirement-1",
+            "sensor-retirement-1",
+            "air_temperature",
+            18.0,
+            "degC",
+            1_700_000_100,
+        )
+        .unwrap()],
+        &original_sensors,
+    )
+    .unwrap();
+
+    let mut initial_write = store.begin_local(&scope()).unwrap();
+    initial_write.save_environmental_sensors(&original_sensors).unwrap();
+    initial_write.save_environmental_telemetry(&original_telemetry).unwrap();
+    initial_write.commit().unwrap();
+
+    let premature_retirement = EnvironmentalSensor::new(
+        "sensor-retirement-1",
+        EnvironmentalLocationId::parse("field-device").unwrap(),
+        "temperature_probe",
+        vec!["air_temperature".to_owned()],
+        1_700_000_000,
+        Some(1_700_000_050),
+    )
+    .unwrap();
+    let result = upsert_environmental_device_state(
+        &original_sensors,
+        &original_telemetry,
+        vec![premature_retirement],
+        Vec::new(),
+        &sites,
+        |_, _| panic!("invalid lifecycle revision must not reach SQLite persistence"),
+    );
+
+    assert!(matches!(
+        result,
+        Err(cultureops_application_adapters::EnvironmentalDeviceUpdateError::Telemetry(
+            cultureops_green_tech::EnvironmentalContextError::InvalidTelemetryTime
+        ))
+    ));
+
+    let read = store.begin_local(&scope()).unwrap();
+    let restored_sensors = read.load_environmental_sensors(&sites).unwrap();
+    let restored_telemetry = read.load_environmental_telemetry(&restored_sensors).unwrap();
+    assert_eq!(restored_sensors, original_sensors);
+    assert_eq!(restored_telemetry, original_telemetry);
+    assert_eq!(
+        restored_sensors.sensor("sensor-retirement-1").unwrap().retired_at(),
+        None
+    );
+    assert_eq!(restored_telemetry.readings()[0].observed_at(), 1_700_000_100);
+
+    drop(read);
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
