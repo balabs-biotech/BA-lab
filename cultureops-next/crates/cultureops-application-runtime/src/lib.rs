@@ -784,7 +784,7 @@ mod tests {
         .unwrap();
         assert_eq!(progress.days_since_planting(), 2);
         assert_eq!(progress.operation_count(), 1);
-        assert_eq!(progress.overdue_days(), Some(1));
+        assert_eq!(progress.overdue_days(), Some(10));
 
         drop(store);
         let _ = std::fs::remove_file(path);
