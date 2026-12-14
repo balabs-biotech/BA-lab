@@ -341,7 +341,8 @@ mod tests {
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
         EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
-        EnvironmentalSite, ExternalEnvironmentalObservation,
+        CultivationPlot, CultivationPlotId, CultivationRegister, EnvironmentalSite,
+        ExternalEnvironmentalObservation,
     };
     use cultureops_supabase_adapter::{SupabaseEdgeFunctionTransport, SupabaseRestTransport};
     use std::sync::{
@@ -495,6 +496,67 @@ mod tests {
             post_calls,
             get_calls,
         )
+    }
+
+    #[test]
+    fn authenticated_cultivation_register_round_trips_through_local_sqlite() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let mut register = CultivationRegister::new();
+        register
+            .register_plot(
+                CultivationPlot::new(
+                    CultivationPlotId::parse("runtime-greenhouse").unwrap(),
+                    "Runtime greenhouse",
+                    80.0,
+                )
+                .unwrap(),
+            )
+            .unwrap();
+
+        save_cultivation_register(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &store,
+            &register,
+        )
+        .unwrap();
+        let restored = load_cultivation_register(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &store,
+        )
+        .unwrap();
+
+        assert_eq!(
+            restored
+                .plot(&CultivationPlotId::parse("runtime-greenhouse").unwrap())
+                .unwrap()
+                .area_m2(),
+            80.0
+        );
+
+        let rejected = FakeSessions {
+            context: context(),
+            reject: true,
+        };
+        assert!(matches!(
+            load_cultivation_register(
+                &rejected,
+                &SessionCredential::new("invalid-token"),
+                &store,
+            ),
+            Err(CultivationRuntimeError::Authentication(
+                "invalid or expired session"
+            ))
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
