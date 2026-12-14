@@ -777,7 +777,8 @@ mod tests {
             CultivationCommand::RecordObservation {
                 cycle_id: cycle_id.clone(),
                 observation: cultureops_green_tech::AgronomicObservation::new(
-                    cultureops_green_tech::AgronomicObservationId::parse("command-observation").unwrap(),
+                    cultureops_green_tech::AgronomicObservationId::parse("command-observation")
+                        .unwrap(),
                     1_700_020_000,
                     cultureops_green_tech::AgronomicObservationKind::Soil,
                     "soil_moisture",
