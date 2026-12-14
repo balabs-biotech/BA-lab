@@ -200,7 +200,14 @@ mod tests {
             )]),
         };
 
-        let result = ingest_environmental_context(&provider, &query(), &current, &sites);
+        let missing_site_query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-missing").unwrap(),
+            1_000,
+            2_000,
+        )
+        .unwrap();
+        let result =
+            ingest_environmental_context(&provider, &missing_site_query, &current, &sites);
 
         assert!(matches!(
             result,
