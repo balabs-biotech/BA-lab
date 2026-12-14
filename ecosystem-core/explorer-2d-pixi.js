@@ -113,7 +113,7 @@ export async function createPixiRenderer(canvas, options = {}){
    label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0?"650":"500";
    const angle=Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
    const isSelected=selected?.id===n.id;
-   const anchorX=isSelected ? 0.5 :dx>.32?0:dx<-.32?1:.5,anchorY=isSelected?.5:dy>.48?0:dy<-.48?1:.5;
+   const anchorX=isSelected ? 0.5 :dx>.32?0:dx<-.32?1:.5,anchorY=isSelected ? 0.5 :dy>.48?0:dy<-.48?1:.5;
    const radius=n.level===0?Math.max(15,n.r*scale+10):Math.max(7,n.r*scale+5);
    const xMin=anchorX===1?label.width+5:anchorX===.5?label.width/2+5:5;
    const xMax=anchorX===0?width-label.width-5:anchorX===.5?width-label.width/2-5:width-5;
