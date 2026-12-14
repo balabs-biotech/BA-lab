@@ -535,7 +535,6 @@ impl ExternalEnvironmentalObservation {
     }
 }
 
-
 /// Validated catalogue of provider-sourced environmental observations.
 ///
 /// Every observation must reference a registered site and have a unique
