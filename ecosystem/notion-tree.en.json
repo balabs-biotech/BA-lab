@@ -3,6 +3,38 @@
   "source": "BA Labs public Notion universe portals",
   "language": "en",
   "universeModel": "eight-scientific-domains",
+  "mycology": {
+    "id": "mycology-center",
+    "title": "🍄 Mycology",
+    "notionId": "40173152f17181019838de83de8173f3",
+    "url": "https://app.notion.com/p/40173152f17181019838de83de8173f3",
+    "children": [
+      {
+        "id": "myco-resources",
+        "title": "Fungal resources",
+        "notionId": "40173152f1718111a73ced2825985454",
+        "url": "https://app.notion.com/p/40173152f1718111a73ced2825985454",
+        "parentNotionId": "40173152f17181019838de83de8173f3",
+        "children": []
+      },
+      {
+        "id": "myco-culture",
+        "title": "Culture and propagation",
+        "notionId": "40173152f17181478c7bd4091e648053",
+        "url": "https://app.notion.com/p/40173152f17181478c7bd4091e648053",
+        "parentNotionId": "40173152f17181019838de83de8173f3",
+        "children": []
+      },
+      {
+        "id": "myco-applications",
+        "title": "Mycological applications",
+        "notionId": "40173152f17181969ca9ec1b3dfe5435",
+        "url": "https://app.notion.com/p/40173152f17181969ca9ec1b3dfe5435",
+        "parentNotionId": "40173152f17181019838de83de8173f3",
+        "children": []
+      }
+    ]
+  },
   "domains": [
     {
       "id": "microbiology",
