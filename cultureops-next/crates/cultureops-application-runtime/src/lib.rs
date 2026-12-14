@@ -756,6 +756,18 @@ mod tests {
         );
         assert_eq!(restored.plot(&plot_id).unwrap().area_m2(), 95.0);
 
+        let progress = get_cultivation_cycle_progress(
+            &sessions,
+            &credential,
+            &store,
+            &cycle_id,
+            1_700_200_000,
+        )
+        .unwrap();
+        assert_eq!(progress.days_since_planting(), 2);
+        assert_eq!(progress.operation_count(), 1);
+        assert_eq!(progress.overdue_days(), Some(1));
+
         drop(store);
         let _ = std::fs::remove_file(path);
     }
