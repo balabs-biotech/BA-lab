@@ -417,6 +417,16 @@ impl CultivationRegister {
         Ok(())
     }
 
+    /// Replaces the descriptive and area data for an existing plot while preserving
+    /// its stable identifier and all crop-cycle references.
+    pub fn update_plot(&mut self, plot: CultivationPlot) -> Result<(), CultivationError> {
+        if !self.plots.contains_key(plot.id()) {
+            return Err(CultivationError::PlotNotFound);
+        }
+        self.plots.insert(plot.id.clone(), plot);
+        Ok(())
+    }
+
     pub fn start_cycle(&mut self, cycle: CropCycle) -> Result<(), CultivationError> {
         if !self.plots.contains_key(cycle.plot_id()) {
             return Err(CultivationError::PlotNotFound);
@@ -892,4 +902,43 @@ mod tests {
             CropCycleStatus::Active
         );
     }
+    #[test]
+    fn updating_plot_preserves_its_identity_and_existing_crop_cycle_links() {
+        let mut register = CultivationRegister::new();
+        let plot_id = CultivationPlotId::parse("plot-north").unwrap();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-1")).unwrap();
+
+        register
+            .update_plot(CultivationPlot::new(
+                plot_id.clone(),
+                "North greenhouse expanded",
+                180.0,
+            ).unwrap())
+            .unwrap();
+
+        assert_eq!(register.plot(&plot_id).unwrap().name(), "North greenhouse expanded");
+        assert_eq!(register.plot(&plot_id).unwrap().area_m2(), 180.0);
+        assert_eq!(
+            register.cycle(&CropCycleId::parse("cycle-1").unwrap()).unwrap().plot_id(),
+            &plot_id
+        );
+    }
+
+    #[test]
+    fn updating_a_missing_plot_is_rejected_without_registering_it() {
+        let mut register = CultivationRegister::new();
+        let missing = CultivationPlot::new(
+            CultivationPlotId::parse("missing-plot").unwrap(),
+            "Missing",
+            25.0,
+        ).unwrap();
+
+        assert!(matches!(
+            register.update_plot(missing),
+            Err(CultivationError::PlotNotFound)
+        ));
+        assert!(register.plots().next().is_none());
+    }
+
 }
