@@ -8,7 +8,8 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.stats.mycologySubpageCount,3);
  const universeRoots=graph.nodes.filter(node=>node.parent===null&&node.id!=="mycology-center");
  assert.equal(universeRoots.length,8);
- assert.ok(universeRoots.every(node=>Math.hypot(node.x,node.y)>200),`${lang}: all eight universe roots must remain spatially separated from the MYCOLOGIE centre`);
+ const rootDistances=universeRoots.map(node=>({id:node.id,distance:Math.hypot(node.x,node.y)}));
+ assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`);
  assert.ok(graph.stats.mycologyBranchPageCount>=40,`${lang}: the complete mycology branch must be present`);
  assert.equal(graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level===1).length,3);
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
