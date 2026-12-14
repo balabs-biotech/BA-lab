@@ -62,6 +62,7 @@ pub enum CultivationError {
     HarvestBeforeLastOperation,
     HarvestBeforePlanting,
     HarvestMustCompleteCycle,
+    ExpectedHarvestBeforeLastOperation,
     ObservationOutsideCycle,
 }
 
@@ -440,6 +441,35 @@ impl CultivationRegister {
             return Err(CultivationError::ActiveCycleAlreadyExists);
         }
         self.cycles.insert(cycle.id.clone(), cycle);
+        Ok(())
+    }
+
+    /// Changes the planned harvest date without altering the recorded crop history.
+    /// Passing None removes the estimate; completed cycles cannot be rescheduled.
+    pub fn reschedule_cycle(
+        &mut self,
+        cycle_id: &CropCycleId,
+        expected_harvest_at: Option<i64>,
+    ) -> Result<(), CultivationError> {
+        let cycle = self
+            .cycles
+            .get_mut(cycle_id)
+            .ok_or(CultivationError::CycleNotFound)?;
+        if cycle.status() != CropCycleStatus::Active {
+            return Err(CultivationError::CycleAlreadyClosed);
+        }
+        if expected_harvest_at.is_some_and(|date| date <= cycle.planted_at()) {
+            return Err(CultivationError::InvalidTimestamp);
+        }
+        if expected_harvest_at.is_some_and(|date| {
+            cycle
+                .operations()
+                .last()
+                .is_some_and(|last| date < last.occurred_at())
+        }) {
+            return Err(CultivationError::ExpectedHarvestBeforeLastOperation);
+        }
+        cycle.expected_harvest_at = expected_harvest_at;
         Ok(())
     }
 
@@ -902,6 +932,69 @@ mod tests {
             CropCycleStatus::Active
         );
     }
+    #[test]
+    fn rescheduling_active_cycle_updates_only_the_expected_harvest_date() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-reschedule")).unwrap();
+        let id = CropCycleId::parse("cycle-reschedule").unwrap();
+        register
+            .record_operation(
+                &id,
+                operation("reschedule-inspection", 1_700_050_000, CultivationOperationKind::Inspection),
+            )
+            .unwrap();
+
+        register.reschedule_cycle(&id, Some(1_700_120_000)).unwrap();
+        let updated = register.cycle(&id).unwrap();
+        assert_eq!(updated.expected_harvest_at(), Some(1_700_120_000));
+        assert_eq!(updated.operations().len(), 1);
+        assert_eq!(updated.operations()[0].occurred_at(), 1_700_050_000);
+    }
+
+    #[test]
+    fn rescheduling_rejects_dates_before_planting_or_recorded_operations_atomically() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-reschedule")).unwrap();
+        let id = CropCycleId::parse("cycle-reschedule").unwrap();
+        register
+            .record_operation(
+                &id,
+                operation("reschedule-irrigation", 1_700_060_000, CultivationOperationKind::Irrigation),
+            )
+            .unwrap();
+
+        assert_eq!(
+            register.reschedule_cycle(&id, Some(1_699_999_999)),
+            Err(CultivationError::InvalidTimestamp)
+        );
+        assert_eq!(
+            register.reschedule_cycle(&id, Some(1_700_059_999)),
+            Err(CultivationError::ExpectedHarvestBeforeLastOperation)
+        );
+        assert_eq!(register.cycle(&id).unwrap().expected_harvest_at(), Some(1_700_100_000));
+    }
+
+    #[test]
+    fn completed_cycle_cannot_be_rescheduled() {
+        let mut register = CultivationRegister::new();
+        register.register_plot(plot()).unwrap();
+        register.start_cycle(cycle("cycle-reschedule")).unwrap();
+        let id = CropCycleId::parse("cycle-reschedule").unwrap();
+        register.complete_cycle(
+            &id,
+            CultivationOperationId::parse("reschedule-harvest").unwrap(),
+            1_700_090_000,
+            12.0,
+        ).unwrap();
+
+        assert_eq!(
+            register.reschedule_cycle(&id, Some(1_700_150_000)),
+            Err(CultivationError::CycleAlreadyClosed)
+        );
+    }
+
     #[test]
     fn updating_plot_preserves_its_identity_and_existing_crop_cycle_links() {
         let mut register = CultivationRegister::new();
