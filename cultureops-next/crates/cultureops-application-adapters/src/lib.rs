@@ -14,6 +14,7 @@ mod measurement_composition;
 mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
+mod nasa_power_edge_function;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
 pub use composed_relationships::{
@@ -46,3 +47,11 @@ pub use nasa_power::SystemNasaPowerClock;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use nasa_power::UreqNasaPowerHttpTransport;
+
+pub use nasa_power_edge_function::{
+    NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, NasaPowerRefreshReceipt,
+    SupabaseEdgeFunctionTransport,
+};
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use nasa_power_edge_function::UreqSupabaseEdgeFunctionTransport;
