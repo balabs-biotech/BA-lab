@@ -394,6 +394,60 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_provider_implements_environmental_context_port_for_complete_utc_days() {
+        use cultureops_green_tech::{
+            EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
+            EnvironmentalSite,
+        };
+
+        struct FakeTransport;
+        impl NasaPowerHttpTransport for FakeTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                Ok(RESPONSE.to_owned())
+            }
+        }
+        struct FakeSites(EnvironmentalSite);
+        impl NasaPowerSiteResolver for FakeSites {
+            fn resolve_site(
+                &self,
+                location_id: &EnvironmentalLocationId,
+            ) -> Result<Option<EnvironmentalSite>, String> {
+                Ok((self.0.id() == location_id).then(|| self.0.clone()))
+            }
+        }
+        struct FixedClock(i64);
+        impl NasaPowerClock for FixedClock {
+            fn unix_timestamp(&self) -> i64 {
+                self.0
+            }
+        }
+
+        let location = EnvironmentalLocationId::parse("field-north").unwrap();
+        let site =
+            EnvironmentalSite::new(location.clone(), "Field North", 36.75, 3.05, None).unwrap();
+        let provider = NasaPowerEnvironmentalContextProvider::new(
+            NasaPowerDailyClient::new(FakeTransport),
+            FakeSites(site),
+            FixedClock(1_800_100_000),
+            vec!["T2M".to_owned(), "RH2M".to_owned()],
+        );
+        let query = EnvironmentalContextQuery::new(
+            location,
+            1_577_836_800,
+            1_578_009_600,
+        )
+        .unwrap();
+
+        let observations = provider.fetch_observations(&query).unwrap();
+
+        assert_eq!(observations.len(), 3);
+        assert!(observations.iter().all(|observation| {
+            observation.observed_from() >= query.observed_from()
+                && observation.observed_until() <= query.observed_until()
+        }));
+    }
+
+    #[test]
     fn nasa_power_client_fetches_and_decodes_a_daily_response_through_injected_transport() {
         use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSite};
 
