@@ -516,6 +516,24 @@ mod tests {
         assert!(result.is_err());
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn system_nasa_power_clock_returns_current_unix_seconds() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let before = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+        let timestamp = super::SystemNasaPowerClock.unix_timestamp();
+        let after = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_secs() as i64;
+
+        assert!((before..=after).contains(&timestamp));
+    }
+
     #[test]
     fn converts_unix_days_to_gregorian_dates_across_leap_and_year_boundaries() {
         assert_eq!(nasa_power_date_from_days(0), "19700101");
