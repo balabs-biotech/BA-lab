@@ -218,6 +218,41 @@ impl<T: NasaPowerHttpTransport> NasaPowerDailyClient<T> {
     }
 }
 
+/// Native blocking HTTP transport backed by ureq and Rustls.
+///
+/// Requests have a bounded 30-second timeout. Callers on mobile must execute
+/// this adapter off the UI thread. WebAssembly uses a separate browser-fetch
+/// transport and does not compile this native implementation.
+#[cfg(not(target_arch = "wasm32"))]
+pub struct UreqNasaPowerHttpTransport {
+    agent: ureq::Agent,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for UreqNasaPowerHttpTransport {
+    fn default() -> Self {
+        Self {
+            agent: ureq::AgentBuilder::new()
+                .timeout(std::time::Duration::from_secs(30))
+                .build(),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl NasaPowerHttpTransport for UreqNasaPowerHttpTransport {
+    fn get(&self, url: &str) -> Result<String, String> {
+        let response = self
+            .agent
+            .get(url)
+            .call()
+            .map_err(|error| error.to_string())?;
+        response
+            .into_string()
+            .map_err(|error| error.to_string())
+    }
+}
+
 /// Resolves a Green Tech location identifier to its georeferenced site record.
 pub trait NasaPowerSiteResolver {
     fn resolve_site(
@@ -390,8 +425,9 @@ mod tests {
     use super::{
         nasa_power_date_from_days, NasaPowerClock, NasaPowerDailyClient,
         NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport, NasaPowerSiteResolver,
-        UreqNasaPowerHttpTransport,
     };
+    #[cfg(not(target_arch = "wasm32"))]
+    use super::UreqNasaPowerHttpTransport;
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
         EnvironmentalQuality,
@@ -417,6 +453,7 @@ mod tests {
         }
     }"#;
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn concrete_http_transport_returns_a_successful_response_body() {
         use std::io::{Read, Write};
@@ -451,6 +488,7 @@ mod tests {
         assert_eq!(response, body);
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
     #[test]
     fn concrete_http_transport_rejects_non_success_status_codes() {
         use std::io::{Read, Write};
