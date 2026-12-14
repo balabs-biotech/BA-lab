@@ -4,10 +4,11 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    CropCycle, CropCycleId, CropCycleProgress, CropCycleStatus, CultivationError, CultivationOperation,
-    CultivationPlot, CultivationPlotId, CultivationProductionSummary, CultivationRegister,
-    EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalContextSummary,
-    EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
+    CropCycle, CropCycleId, CropCycleProgress, CropCycleStatus, CultivationError,
+    CultivationOperation, CultivationPlot, CultivationPlotId, CultivationProductionSummary,
+    CultivationRegister, EnvironmentalContextError, EnvironmentalContextQuery,
+    EnvironmentalContextSummary, EnvironmentalObservationRegister, EnvironmentalQueryError,
+    EnvironmentalSiteRegister,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 use cultureops_supabase_adapter::{
@@ -1120,14 +1121,9 @@ mod tests {
         )
         .unwrap();
 
-        let dashboard = get_cultivation_plot_dashboard(
-            &sessions,
-            &credential,
-            &store,
-            &plot_id,
-            1_700_200_000,
-        )
-        .unwrap();
+        let dashboard =
+            get_cultivation_plot_dashboard(&sessions, &credential, &store, &plot_id, 1_700_200_000)
+                .unwrap();
 
         assert_eq!(dashboard.plot.name(), "Dashboard plot");
         assert_eq!(dashboard.cycles.len(), 2);
@@ -1142,10 +1138,7 @@ mod tests {
         assert_eq!(dashboard.production.active_cycles(), 1);
         assert_eq!(dashboard.production.completed_cycles(), 1);
         assert_eq!(dashboard.production.total_harvest_kg(), 45.0);
-        assert_eq!(
-            dashboard.production.average_yield_kg_per_m2(),
-            Some(0.45)
-        );
+        assert_eq!(dashboard.production.average_yield_kg_per_m2(), Some(0.45));
 
         drop(store);
         let _ = std::fs::remove_file(path);
