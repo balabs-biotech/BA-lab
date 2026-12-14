@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{MaterialId, MaterialRegister};
-use cultureops_kernel::{VersionedReference, VersionedReferenceError};
+use cultureops_kernel::VersionedReference;
 
 /// Stable identity for a received physical lot.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
