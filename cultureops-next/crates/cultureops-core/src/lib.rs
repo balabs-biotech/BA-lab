@@ -1725,7 +1725,8 @@ impl MaterialLotRegister {
 fn map_material_lot_error(error: cultureops_laboratory::MaterialLotRegisterError) -> DomainError {
     match error {
         cultureops_laboratory::MaterialLotRegisterError::InvalidIdentifier
-        | cultureops_laboratory::MaterialLotRegisterError::InvalidMaterialId => {
+        | cultureops_laboratory::MaterialLotRegisterError::InvalidMaterialId
+        | cultureops_laboratory::MaterialLotRegisterError::InvalidMaterialContractVersion => {
             DomainError::InvalidIdentifier
         }
         cultureops_laboratory::MaterialLotRegisterError::InvalidLotCode => {
