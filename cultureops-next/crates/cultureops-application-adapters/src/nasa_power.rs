@@ -374,8 +374,8 @@ fn parse_nasa_power_date(value: &str) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::{
-        NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider,
-        nasa_power_date_from_days, NasaPowerHttpTransport, NasaPowerSiteResolver,
+        nasa_power_date_from_days, NasaPowerClock, NasaPowerDailyClient,
+        NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport, NasaPowerSiteResolver,
     };
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
