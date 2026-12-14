@@ -1,6 +1,4 @@
-<!doctype html>
-<html lang="fr" data-theme="dark">
-<head>
+<!doctype html><html lang="fr" data-theme="dark"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#111B1D">
 <meta name="description" content="Explorer le réseau vivant BA Labs en deux dimensions.">
@@ -27,31 +25,8 @@ body{background:radial-gradient(ellipse at 50% 45%,#1c302d 0%,#142220 48%,#10171
 .accessible-nodes{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 @media(max-width:700px){.topbar{gap:7px;min-height:56px;padding:8px 10px}.brand{min-width:auto}.brand-copy small{display:none}.brand-mark{width:28px;height:28px}.crumbs{display:none}.actions{margin-left:auto}.actions .btn{min-height:33px;height:33px}.stage-title{top:14px;left:13px;max-width:calc(100% - 112px)}.stage-title p{font-size:10px}.controls{top:13px;right:12px}.controls .btn{width:34px;height:34px;min-height:34px}.hint{display:none}#selection{bottom:12px;left:12px;width:calc(100% - 24px);max-height:40%;overflow-y:auto;overscroll-behavior:contain}#selection .selection-dock{padding:12px;gap:9px;border-radius:14px}#selection .selection-title{font-size:14px;line-height:1.3;overflow-wrap:anywhere}#selection .selection-path{max-height:48px}#selection .selection-description{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}#selection{left:12px;right:12px;width:auto;max-height:22%;overflow:hidden}#selection .selection-dock{padding:9px 11px;gap:5px;border-radius:12px}#selection .selection-title{font-size:13px;line-height:1.2}#selection .selection-context,#selection .selection-description{display:none}#selection .selection-path{flex-wrap:nowrap;white-space:nowrap;max-height:24px;overflow:hidden;padding:3px 0}#selection .selection-path-link,#selection .selection-path-current{display:block;min-width:0;max-width:38%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:0 1 auto}#selection .selection-path-separator{flex:0 0 auto}.child-branches{display:flex;flex-wrap:nowrap;max-height:none;gap:6px;padding-top:5px;overflow-x:auto;overscroll-behavior-x:contain}.child-branches .btn{min-height:32px;height:auto;max-width:72%;padding:6px 9px;font-size:10px;line-height:1.2;flex:0 0 auto;text-align:start;white-space:normal;overflow-wrap:anywhere}.breadcrumb-link{min-height:34px;padding:7px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
-
-</style>
-</head>
-<body>
-<div class="explorer">
-<header class="topbar navbar" aria-label="BA Labs explorer">
- <a class="brand" href="./index.html" aria-label="Retour au site BA Labs"><span class="brand-mark">BA</span><span class="brand-copy"><strong>BALABS</strong><small>APPLIED BIOTECHNOLOGY</small></span></a>
- <nav class="crumbs breadcrumbs" aria-label="Navigation du réseau"><ul id="crumbs"><li><span>BA Labs</span></li></ul></nav>
- <div class="actions">
-  <select class="select select-sm lang-select" id="language" aria-label="Choisir la langue"><option value="fr">🇫🇷 FR</option><option value="en">🇬🇧 EN</option><option value="ar">🇩🇿 العربية</option><option value="pt">🇵🇹 PT</option></select>
-  <span class="badge badge-outline">PIXIJS · WEBGL 2D</span>
- </div>
-</header>
-<main class="stage">
- <canvas id="field" aria-label="Réseau mycélien continu et explorable des huit univers BA Labs"></canvas>
- <div class="stage-title"><div class="eyebrow" id="kicker">EXPLORATION / 2D</div><h1 id="heading">Un seul réseau vivant.</h1><p id="description">Zoome dans les ramifications et sélectionne chaque branche.</p></div>
- <div class="controls" aria-label="Contrôles de la carte"><button class="btn btn-square btn-sm" id="zoomIn" aria-label="Zoom avant">+</button><button class="btn btn-square btn-sm" id="zoomOut" aria-label="Zoom arrière">−</button><button class="btn btn-square btn-sm" id="reset" aria-label="Recentrer">⌖</button><button class="btn btn-square btn-sm" id="back" aria-label="Retour" disabled>↶</button></div>
- <section id="selection" aria-live="polite"></section>
- <div class="hint" id="hint">GLISSER · PINCER POUR ZOOMER · SÉLECTIONNER UN NŒUD</div>
- <nav class="accessible-nodes" id="accessibleNodes" aria-label="Branches visibles"></nav>
- <div class="loading" id="loading"><div class="card"><div class="card-body"><span class="loading loading-spinner loading-md"></span><p>Chargement du réseau…</p></div></div></div>
-</main>
-</div>
-<script type="importmap">
-{"imports":{"pixi.js":"https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.mjs"}}
-</script>
-<script type="module" src="./explorer-2d.js?v=academy-fractal-mesh-20261214"></script>
+</style></head><body>
+<div class="explorer"><header class="topbar navbar" aria-label="BA Labs explorer"><a class="brand" href="./index.html" aria-label="Retour au site BA Labs"><span class="brand-mark">BA</span><span class="brand-copy"><strong>BALABS</strong><small>APPLIED BIOTECHNOLOGY</small></span></a><nav class="crumbs breadcrumbs" aria-label="Navigation du réseau"><ul id="crumbs"><li><span>BA Labs</span></li></ul></nav><div class="actions"><select class="select select-sm lang-select" id="language" aria-label="Choisir la langue"><option value="fr">🇫🇷 FR</option><option value="en">🇬🇧 EN</option><option value="ar">🇩🇿 العربية</option><option value="pt">🇵🇹 PT</option></select><span class="badge badge-outline">PIXIJS · WEBGL 2D</span></div></header><main class="stage"><canvas id="field" aria-label="Réseau mycélien continu et explorable des huit univers BA Labs"></canvas><div class="stage-title"><div class="eyebrow" id="kicker">EXPLORATION / 2D</div><h1 id="heading">Un seul réseau vivant.</h1><p id="description">Zoome dans les ramifications et sélectionne chaque branche.</p></div><div class="controls" aria-label="Contrôles de la carte"><button class="btn btn-square btn-sm" id="zoomIn" aria-label="Zoom avant">+</button><button class="btn btn-square btn-sm" id="zoomOut" aria-label="Zoom arrière">−</button><button class="btn btn-square btn-sm" id="reset" aria-label="Recentrer">⌖</button><button class="btn btn-square btn-sm" id="back" aria-label="Retour" disabled>↶</button></div><section id="selection" aria-live="polite"></section><div class="hint" id="hint">GLISSER · PINCER POUR ZOOMER · SÉLECTIONNER UN NŒUD</div><nav class="accessible-nodes" id="accessibleNodes" aria-label="Branches visibles"></nav><div class="loading" id="loading"><div class="card"><div class="card-body"><span class="loading loading-spinner loading-md"></span><p>Chargement du réseau…</p></div></div></div></main></div>
+<script type="importmap">{"imports":{"pixi.js":"https://cdn.jsdelivr.net/npm/pixi.js@8.23.0/dist/pixi.min.mjs"}}</script>
+<script type="module" src="./explorer-2d.js?v=academy-fractal-mesh-20261214-clean1"></script>
 </body></html>
