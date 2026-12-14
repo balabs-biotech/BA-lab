@@ -576,6 +576,50 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_provider_reports_an_unknown_environmental_site() {
+        use cultureops_green_tech::{
+            EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
+            EnvironmentalSite,
+        };
+
+        struct UnusedTransport;
+        impl NasaPowerHttpTransport for UnusedTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                panic!("transport must not be called when the site cannot be resolved");
+            }
+        }
+        struct MissingSites;
+        impl NasaPowerSiteResolver for MissingSites {
+            fn resolve_site(
+                &self,
+                _location_id: &EnvironmentalLocationId,
+            ) -> Result<Option<EnvironmentalSite>, String> {
+                Ok(None)
+            }
+        }
+        struct FixedClock;
+        impl NasaPowerClock for FixedClock {
+            fn unix_timestamp(&self) -> i64 {
+                1_800_100_000
+            }
+        }
+
+        let location = EnvironmentalLocationId::parse("field-missing").unwrap();
+        let provider = NasaPowerEnvironmentalContextProvider::new(
+            NasaPowerDailyClient::new(UnusedTransport),
+            MissingSites,
+            FixedClock,
+            vec!["T2M".to_owned()],
+        );
+        let query =
+            EnvironmentalContextQuery::new(location, 1_577_836_800, 1_577_923_200).unwrap();
+
+        let error = provider.fetch_observations(&query).unwrap_err();
+
+        assert_eq!(error, super::NasaPowerProviderError::SiteNotFound);
+    }
+
+    #[test]
     fn nasa_power_provider_returns_empty_for_a_window_without_a_complete_utc_day() {
         use cultureops_green_tech::{
             EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
