@@ -1,5 +1,5 @@
-import { createPixiRenderer } from "./explorer-2d-pixi.js?v=lineage-thickness-20261127";
-import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=lineage-thickness-20261127";
+import { createPixiRenderer } from "./explorer-2d-pixi.js?v=academy-notion-bridge-20261214";
+import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=academy-notion-bridge-20261214";
 const LANGS=["fr","en","ar","pt"];
 const PALETTE={microbiology:"#79a991",plants:"#8fb58c",ecology:"#c19b73",bioprocesses:"#b58d73",biomaterials:"#c88773",instrumentation:"#7eaaa3",digital:"#aa9cbb",physical:"#b5b58d"};
 const COPY={
@@ -16,14 +16,14 @@ const HUB={
 };
 const $=id=>document.getElementById(id),canvas=$("field"),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let pixiRenderer=null,relationIndex=new Map();
-let lang="fr",tree=[],nodes=[],edges=[],byId=new Map(),selected=null,hovered=null,w=0,h=0,dpr=1,scale=1,targetScale=1,offset={x:0,y:0},targetOffset={x:0,y:0},pointers=new Map(),gesture=null,dragged=false,raf=0,viewHistory=[];
+let lang="fr",tree=[],mycologyChildren=[],nodes=[],edges=[],byId=new Map(),selected=null,hovered=null,w=0,h=0,dpr=1,scale=1,targetScale=1,offset={x:0,y:0},targetOffset={x:0,y:0},pointers=new Map(),gesture=null,dragged=false,raf=0,viewHistory=[];
 const t=k=>COPY[lang][k]||COPY.fr[k],clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const hash=s=>{let n=2166136261;for(let i=0;i<s.length;i++)n=Math.imul(n^s.charCodeAt(i),16777619);return n>>>0};
 function levelOpacity(level){const thresholds=[0,.10,.22,.85,1.2,1.8,2.5,3.5],t=thresholds[Math.min(level,thresholds.length-1)];return level===0?1:clamp((scale-t*.72)/(t*.42),0,1);}
 function screen(n){return{x:w/2+offset.x+n.x*scale,y:h/2+offset.y+n.y*scale}}
 function buildNetwork(){
- canvas.dataset.engine="public-mycology-constellation";
- const graph=createPublicMycologyNetwork(tree,HUB[lang]);
+ canvas.dataset.engine="public-mycology-constellation";canvas.dataset.geometryEngine="academy-shared-vern-pixi";
+ const graph=createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren});
  nodes=graph.nodes;edges=graph.edges;byId=graph.byId;relationIndex=graph.relationIndex;canvas.dataset.hubConnections=String(edges.filter(edge=>edge.hubLink).length);
  for(const [key,value] of Object.entries(graph.stats))canvas.dataset[key]=String(value);
  canvas.dataset.universeCount=String(graph.stats.universeCount);
@@ -188,6 +188,6 @@ function animate(){raf=0;if(!canAnimate())return;scale+=(targetScale-scale)*.12;
 const visibilityObserver="IntersectionObserver" in window?new IntersectionObserver(entries=>{inViewport=entries[0]?.isIntersecting??true;if(canAnimate())startAnimation();else stopAnimation();},{threshold:.01}):null;
 if(visibilityObserver)visibilityObserver.observe(canvas);
 document.addEventListener("visibilitychange",()=>{if(canAnimate())startAnimation();else stopAnimation();});
-async function loadTree(){try{const res=await fetch("./notion-tree."+lang+".json",{cache:"no-cache"});if(!res.ok)throw Error("Tree HTTP "+res.status);const data=await res.json();tree=data.domains||[];if(tree.length!==8)throw Error("Expected 8 scientific universes; received "+tree.length);const expected=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];if(expected.some(id=>!tree.some(item=>item.id===id)))throw Error("The public universe manifest does not match the approved eight-universe architecture.");viewHistory=[];buildNetwork();fitOverview();scale=targetScale;offset={...targetOffset};selected=null;syncUniverseRail(null);updateUI();updateSelection();draw();const requestedDomain=new URLSearchParams(location.search).get("domain");const requestedRoot=nodes.find(n=>n.level===0&&n.id===requestedDomain);if(requestedRoot)focusNode(requestedRoot);$("loading").hidden=true;}catch(e){console.error(e);$("loading").querySelector("p").textContent=t("error");}}
+async function loadTree(){try{const res=await fetch("./notion-tree."+lang+".json",{cache:"no-cache"});if(!res.ok)throw Error("Tree HTTP "+res.status);const data=await res.json();tree=data.domains||[];mycologyChildren=data.mycology?.children||[];if(mycologyChildren.length!==3)throw Error("Expected 3 direct MYCOLOGIE Notion subpages; received "+mycologyChildren.length);if(tree.length!==8)throw Error("Expected 8 scientific universes; received "+tree.length);const expected=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];if(expected.some(id=>!tree.some(item=>item.id===id)))throw Error("The public universe manifest does not match the approved eight-universe architecture.");viewHistory=[];buildNetwork();fitOverview();scale=targetScale;offset={...targetOffset};selected=null;syncUniverseRail(null);updateUI();updateSelection();draw();const requestedDomain=new URLSearchParams(location.search).get("domain");const requestedRoot=nodes.find(n=>n.level===0&&n.id===requestedDomain);if(requestedRoot)focusNode(requestedRoot);$("loading").hidden=true;}catch(e){console.error(e);$("loading").querySelector("p").textContent=t("error");}}
 async function init(){pixiRenderer=await createPixiRenderer(canvas);let l=new URLSearchParams(location.search).get("lang");try{if(!LANGS.includes(l))l=localStorage.getItem("balabs-language");}catch(_){}lang=LANGS.includes(l)?l:"fr";resize();await loadTree();startAnimation();}
 init().catch(error=>{console.error("PixiJS initialization failed",error);const loading=$("loading");loading.querySelector("p").textContent="Le moteur graphique WebGL n’a pas pu démarrer. Rechargez la page ou essayez un navigateur compatible.";});
