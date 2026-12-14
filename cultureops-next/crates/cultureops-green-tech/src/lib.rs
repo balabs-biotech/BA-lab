@@ -402,6 +402,7 @@ pub enum EnvironmentalContextError {
     InvalidTelemetryParameter,
     SensorNotFound,
     DuplicateTelemetry,
+    DuplicateObservation,
 }
 
 /// Immutable provider-sourced environmental evidence.
@@ -531,6 +532,60 @@ impl ExternalEnvironmentalObservation {
     }
     pub fn source_url(&self) -> &str {
         &self.source_url
+    }
+}
+
+
+/// Validated catalogue of provider-sourced environmental observations.
+///
+/// Every observation must reference a registered site and have a unique
+/// observation identifier. Batch append is immutable and all-or-nothing.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EnvironmentalObservationRegister {
+    observations: Vec<ExternalEnvironmentalObservation>,
+}
+
+impl EnvironmentalObservationRegister {
+    pub fn new(
+        observations: Vec<ExternalEnvironmentalObservation>,
+        sites: &EnvironmentalSiteRegister,
+    ) -> Result<Self, EnvironmentalContextError> {
+        for (index, observation) in observations.iter().enumerate() {
+            sites.site(observation.location_id())?;
+            if observations[..index]
+                .iter()
+                .any(|existing| existing.id() == observation.id())
+            {
+                return Err(EnvironmentalContextError::DuplicateObservation);
+            }
+        }
+
+        Ok(Self { observations })
+    }
+
+    pub fn observations(&self) -> &[ExternalEnvironmentalObservation] {
+        &self.observations
+    }
+
+    pub fn observation(
+        &self,
+        id: &EnvironmentalObservationId,
+    ) -> Option<&ExternalEnvironmentalObservation> {
+        self.observations
+            .iter()
+            .find(|observation| observation.id() == id)
+    }
+
+    /// Returns a new register only if the complete incoming batch is valid.
+    /// Existing state is never partially modified on failure.
+    pub fn append_batch(
+        &self,
+        incoming: Vec<ExternalEnvironmentalObservation>,
+        sites: &EnvironmentalSiteRegister,
+    ) -> Result<Self, EnvironmentalContextError> {
+        let mut combined = self.observations.clone();
+        combined.extend(incoming);
+        Self::new(combined, sites)
     }
 }
 
