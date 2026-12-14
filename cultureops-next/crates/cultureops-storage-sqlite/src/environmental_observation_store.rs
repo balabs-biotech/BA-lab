@@ -251,7 +251,6 @@ mod tests {
         )
         .unwrap()
     }
-
     struct StaticEnvironmentalProvider {
         observations: Vec<ExternalEnvironmentalObservation>,
     }
