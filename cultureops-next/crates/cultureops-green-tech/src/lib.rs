@@ -725,15 +725,8 @@ mod tests {
     }
 
     fn telemetry(id: &str, sensor_id: &str, parameter: &str) -> EnvironmentalTelemetry {
-        EnvironmentalTelemetry::new(
-            id,
-            sensor_id,
-            parameter,
-            22.4,
-            "celsius",
-            1_800_086_400,
-        )
-        .unwrap()
+        EnvironmentalTelemetry::new(id, sensor_id, parameter, 22.4, "celsius", 1_800_086_400)
+            .unwrap()
     }
 
     #[test]
