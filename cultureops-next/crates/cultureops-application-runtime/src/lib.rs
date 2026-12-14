@@ -4,8 +4,8 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalObservationRegister,
-    EnvironmentalQueryError, EnvironmentalSiteRegister,
+    EnvironmentalContextError, EnvironmentalContextQuery, EnvironmentalContextSummary,
+    EnvironmentalObservationRegister, EnvironmentalQueryError, EnvironmentalSiteRegister,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 use cultureops_supabase_adapter::{
@@ -162,6 +162,73 @@ where
         cached_observation_count: register.observations().len(),
         register,
     })
+}
+
+
+/// Authenticates a caller and returns a quality-aware summary of locally cached
+/// environmental evidence for one registered site and requested time window.
+/// This is the read-side counterpart to `refresh_and_cache_nasa_power`: it
+/// remains usable offline and never triggers a provider request.
+pub fn summarize_cached_environmental_context<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    query: &EnvironmentalContextQuery,
+    sites: &EnvironmentalSiteRegister,
+) -> Result<EnvironmentalContextSummary, EnvironmentalRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalRuntimeError::MissingCredential);
+    }
+
+    let context = sessions
+        .authenticate(credential)
+        .map_err(EnvironmentalRuntimeError::Authentication)?;
+    sites
+        .site(query.location_id())
+        .map_err(EnvironmentalRuntimeError::SiteNotRegistered)?;
+
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope).map_err(|source| {
+        EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+            stage: EnvironmentalRuntimeStorageStage::BeginRead,
+            source,
+        })
+    })?;
+    let register = transaction
+        .load_environmental_observations(sites)
+        .map_err(|source| {
+            EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+                stage: EnvironmentalRuntimeStorageStage::LoadCache,
+                source,
+            })
+        })?;
+    transaction.commit().map_err(|source| {
+        EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
+            stage: EnvironmentalRuntimeStorageStage::CommitRead,
+            source,
+        })
+    })?;
+
+    let matching: Vec<_> = register
+        .observations()
+        .iter()
+        .filter(|observation| {
+            observation.location_id() == query.location_id()
+                && observation.observed_from() >= query.observed_from()
+                && observation.observed_from() < query.observed_until()
+                && observation.observed_until() <= query.observed_until()
+        })
+        .cloned()
+        .collect();
+
+    query
+        .validate_results(&matching)
+        .map_err(EnvironmentalRuntimeError::Query)?;
+    EnvironmentalContextSummary::build(query, &matching)
+        .map_err(EnvironmentalRuntimeError::Query)
 }
 
 #[cfg(test)]
