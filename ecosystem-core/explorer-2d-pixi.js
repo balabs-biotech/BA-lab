@@ -36,7 +36,7 @@ export async function createPixiRenderer(canvas, options = {}){
   const bezierPoint=(a,c,b,t)=>{const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};};
   const visibleEdgeDepths=new Set();
   for(const e of edges){
-   if(e.cross&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
+   if(e.cross&&!e.localAnastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
    const depth=Math.max(e.a.level,e.b.level),alpha=alphaFor(depth);if(alpha<.015)continue;
    if(scale<1.3&&depth>maxOverviewEdgeDepth)continue;
    visibleEdgeDepths.add(depth);
@@ -45,10 +45,10 @@ export async function createPixiRenderer(canvas, options = {}){
    const bend=Math.min(58,len*.19)*side*(.62+((seed>>>5)&63)/100);
    const drift=(((seed>>>12)&255)/255-.5)*Math.min(24,len*.09);
    const cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift,cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
-   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
+   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
-   const strokeColor=hot?0xe4e7dd:e.verified?(e.basis==="notion-link"?0xb96b4d:0x7eaaa3):e.cross?0xb96b4d:color;
-   const strokeAlpha=hot?Math.max(.88,alpha):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
+   const strokeColor=hot?0xe4e7dd:e.verified?(e.basis==="notion-link"?0xb96b4d:0x7eaaa3):e.localAnastomosis?color:e.cross?0xb96b4d:color;
+   const strokeAlpha=hot?Math.max(.88,alpha):e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
    if(hot)filaments.moveTo(a.x,a.y).quadraticCurveTo(cx,cy,b.x,b.y).stroke({color:0xb96b4d,alpha:.16,width:widthBase*4.2,cap:"round"});
    if(terminalTip){
     // Taper the final hypha progressively; no terminal bead is drawn.
