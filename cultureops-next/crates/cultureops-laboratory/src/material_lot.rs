@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::{MaterialId, MaterialRegister};
+use cultureops_kernel::{VersionedReference, VersionedReferenceError};
 
 /// Stable identity for a received physical lot.
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -25,6 +26,7 @@ impl MaterialLotId {
 pub struct MaterialLot {
     id: MaterialLotId,
     material_id: MaterialId,
+    material_contract_version: u16,
     lot_code: String,
     received_at: i64,
     expires_at: Option<i64>,
@@ -42,9 +44,35 @@ impl MaterialLot {
         quantity: f64,
         unit_code: impl Into<String>,
     ) -> Result<Self, MaterialLotRegisterError> {
+        Self::from_versioned(
+            id,
+            material_id,
+            VersionedReference::CURRENT_VERSION,
+            lot_code,
+            received_at,
+            expires_at,
+            quantity,
+            unit_code,
+        )
+    }
+
+    /// Creates a lot with an explicit version of its Laboratory material reference.
+    pub fn from_versioned(
+        id: impl AsRef<str>,
+        material_id: impl AsRef<str>,
+        material_contract_version: u16,
+        lot_code: impl Into<String>,
+        received_at: i64,
+        expires_at: Option<i64>,
+        quantity: f64,
+        unit_code: impl Into<String>,
+    ) -> Result<Self, MaterialLotRegisterError> {
         let id = MaterialLotId::parse(id.as_ref())?;
         let material_id = MaterialId::parse(material_id.as_ref())
             .map_err(|_| MaterialLotRegisterError::InvalidMaterialId)?;
+        if material_contract_version == 0 {
+            return Err(MaterialLotRegisterError::InvalidMaterialContractVersion);
+        }
         let lot_code = lot_code.into();
         let unit_code = unit_code.into();
         if lot_code.trim().is_empty() {
@@ -62,6 +90,7 @@ impl MaterialLot {
         Ok(Self {
             id,
             material_id,
+            material_contract_version,
             lot_code,
             received_at,
             expires_at,
@@ -76,6 +105,10 @@ impl MaterialLot {
 
     pub fn material_id(&self) -> &MaterialId {
         &self.material_id
+    }
+
+    pub fn material_contract_version(&self) -> u16 {
+        self.material_contract_version
     }
 
     pub fn lot_code(&self) -> &str {
@@ -104,6 +137,7 @@ impl MaterialLot {
 pub enum MaterialLotRegisterError {
     InvalidIdentifier,
     InvalidMaterialId,
+    InvalidMaterialContractVersion,
     InvalidLotCode,
     InvalidQuantity,
     InvalidUnit,
