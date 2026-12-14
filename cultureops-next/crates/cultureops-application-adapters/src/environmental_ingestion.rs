@@ -37,7 +37,7 @@ where
     P: EnvironmentalContextProviderPort,
     Persist: FnOnce(&EnvironmentalObservationRegister) -> Result<(), PersistenceError>,
 {
-    let register = ingest_environmental_context(provider, query, current, sites).map_err(
+    let register = fetch_validated_register(provider, query, current, sites).map_err(
         |error| match error {
             EnvironmentalIngestionError::Provider(error) => {
                 EnvironmentalIngestionPersistenceError::Provider(error)
@@ -54,10 +54,35 @@ where
     Ok(register)
 }
 
-/// Fetches provider evidence, validates its requested scope, then returns a new
-/// register containing the complete batch. No persistence or database writes
-/// are performed by this application adapter.
+/// Fetches provider evidence and returns a new validated register without
+/// performing any persistence side effect.
 pub fn ingest_environmental_context<P>(
+    provider: &P,
+    query: &EnvironmentalContextQuery,
+    current: &EnvironmentalObservationRegister,
+    sites: &EnvironmentalSiteRegister,
+) -> Result<EnvironmentalObservationRegister, EnvironmentalIngestionError<P::Error>>
+where
+    P: EnvironmentalContextProviderPort,
+{
+    match ingest_and_persist_environmental_context(provider, query, current, sites, |_| {
+        Ok::<(), std::convert::Infallible>(())
+    }) {
+        Ok(register) => Ok(register),
+        Err(EnvironmentalIngestionPersistenceError::Provider(error)) => {
+            Err(EnvironmentalIngestionError::Provider(error))
+        }
+        Err(EnvironmentalIngestionPersistenceError::Query(error)) => {
+            Err(EnvironmentalIngestionError::Query(error))
+        }
+        Err(EnvironmentalIngestionPersistenceError::Register(error)) => {
+            Err(EnvironmentalIngestionError::Register(error))
+        }
+        Err(EnvironmentalIngestionPersistenceError::Persistence(never)) => match never {},
+    }
+}
+
+fn fetch_validated_register<P>(
     provider: &P,
     query: &EnvironmentalContextQuery,
     current: &EnvironmentalObservationRegister,
