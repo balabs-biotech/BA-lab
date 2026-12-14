@@ -1,14 +1,11 @@
 //! NASA POWER provider backed by the existing authenticated Supabase functions.
 
 use crate::{
-    NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError,
-    SupabaseEdgeFunctionTransport, SupabaseEnvironmentalObservationReader,
-    SupabaseEnvironmentalReadError, SupabaseRestTransport,
+    NasaPowerEdgeFunctionClient, NasaPowerEdgeFunctionError, SupabaseEdgeFunctionTransport,
+    SupabaseEnvironmentalObservationReader, SupabaseEnvironmentalReadError,
+    SupabaseRestTransport,
 };
-use cultureops_green_tech::{
-    EnvironmentalContextQuery,
-    ExternalEnvironmentalObservation,
-};
+use cultureops_green_tech::{EnvironmentalContextQuery, ExternalEnvironmentalObservation};
 
 /// Failure stage for the authenticated refresh-then-read provider flow.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -78,9 +75,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{
-        SupabaseEdgeFunctionTransport, SupabaseRestTransport,
-    };
+    use crate::{SupabaseEdgeFunctionTransport, SupabaseRestTransport};
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationKind, EnvironmentalProvider,
         EnvironmentalQuality,
@@ -109,7 +104,11 @@ mod tests {
                 token.to_owned(),
                 serde_json::from_str(body).unwrap(),
             ));
-            Ok((200, r#"{"ok":true,"cached":false,"records":1,"variables":["air_temperature_mean"]}"#.to_owned()))
+            Ok((
+                200,
+                r#"{"ok":true,"cached":false,"records":1,"variables":["air_temperature_mean"]}"#
+                    .to_owned(),
+            ))
         }
     }
 
@@ -153,12 +152,9 @@ mod tests {
     fn provider_refreshes_then_reads_and_preserves_domain_provenance() {
         let post = FakePost::default();
         let get = FakeGet::default();
-        let refresher = NasaPowerEdgeFunctionClient::new(
-            post,
-            "https://project.supabase.co",
-            "publishable",
-        )
-        .unwrap();
+        let refresher =
+            NasaPowerEdgeFunctionClient::new(post, "https://project.supabase.co", "publishable")
+                .unwrap();
         let reader = SupabaseEnvironmentalObservationReader::new(
             get,
             "https://project.supabase.co",
@@ -179,11 +175,14 @@ mod tests {
         )
         .unwrap();
 
-        let observations = provider.fetch_observations(&query).unwrap();
+        let observations = provider.refresh_and_read(&query).unwrap();
         assert_eq!(observations.len(), 1);
         let observation = &observations[0];
         assert_eq!(observation.provider(), EnvironmentalProvider::NasaPower);
-        assert_eq!(observation.kind(), EnvironmentalObservationKind::GriddedEstimate);
+        assert_eq!(
+            observation.kind(),
+            EnvironmentalObservationKind::GriddedEstimate
+        );
         assert_eq!(observation.quality(), EnvironmentalQuality::Accepted);
         assert_eq!(observation.observed_from(), 1_704_067_200);
         assert_eq!(observation.observed_until(), 1_704_153_600);
