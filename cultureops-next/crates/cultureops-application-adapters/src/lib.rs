@@ -35,3 +35,6 @@ pub use nasa_power::{
     NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport, NasaPowerProviderError,
     NasaPowerQueryError, NasaPowerSiteResolver,
 };
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use nasa_power::UreqNasaPowerHttpTransport;
