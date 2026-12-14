@@ -143,3 +143,14 @@ Les observations qualitatives (morphologie, couleur, odeur, contamination suspec
 - Validation du commit : workflow Rust dédié réussi et CI générale réussie (13/13 jobs). Cette validation porte sur le commit ci-dessus ; chaque modification ultérieure devra être validée sur son propre head.
 
 **Prochaine tranche technique :** introduire le chemin applicatif de validation des mesures contre les références biologiques, en laissant les invariants numériques dans Laboratoire et en préservant les façades Core pour les consommateurs historiques. Écrire d'abord un test de composition qui échoue sur la situation actuelle ; ne pas modifier les DTO, le transport, les schémas ou les signatures publiques.
+
+
+## 10. Point de reprise — composition des mesures, 14 décembre 2026
+
+Sur le head `4f24240a6e3c1b8a0c2f7ed42bd67a6d442f9381`, le crate `cultureops-application-adapters` expose désormais `build_validated_measurement_register` et `MeasurementCompositionError`. La composition vérifie l'existence des sujets Culture et Sample dans les registres Mycology, puis délègue à `MeasurementRegister::new` les invariants propres à Laboratory. Les tests couvrent les deux sujets valides, les deux références absentes et la détection des identifiants de mesure dupliqués.
+
+**Limite d'intégration constatée :** ce nouveau chemin utilise le modèle canonique `cultureops_laboratory::MeasurementRecord` avec `MeasurementSubject` versionné. La façade historique de `cultureops-core` expose encore son propre `MeasurementRecord`, associé à `ObservationTarget`, et son payload binaire v1 encode toujours ce dernier. Le crate `cultureops-application` reste volontairement neutre vis-à-vis des domaines. La fonction de composition adapter est donc testée et exportée, mais aucun consommateur applicatif existant n'a encore été migré vers elle. La présenter comme intégrée au parcours applicatif serait inexact.
+
+**Décision de migration :** ne pas faire dépendre Core de `cultureops-application-adapters`, ne pas remplacer silencieusement `ObservationTarget`, et ne pas modifier le format binaire `BALM\\0\\x01`, les DTO, le transport ou le schéma de persistance. Avant tout raccordement, définir et tester explicitement la frontière de conversion entre le modèle historique et le modèle Laboratory canonique, en préservant l'identité, le type de cible, la référence opaque et la version du contrat. Vérifier aussi les consommateurs du payload de synchronisation. La façade Core reste en place pendant cette migration.
+
+**Validation du code au moment de ce point :** workflow Rust dédié réussi sur le head ci-dessus (formatage, frontières de dépendances, tests de domaine et Clippy). La CI générale était encore en cours ; ses tests Rust et les migrations/replays Supabase avaient réussi, mais les jobs E2E et navigateurs n'étaient pas tous terminés. Ne pas déclarer la suite générale verte sur cette base.
