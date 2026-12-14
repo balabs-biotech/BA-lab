@@ -164,7 +164,6 @@ where
     })
 }
 
-
 /// Authenticates a caller and returns a quality-aware summary of locally cached
 /// environmental evidence for one registered site and requested time window.
 /// This is the read-side counterpart to `refresh_and_cache_nasa_power`: it
@@ -227,8 +226,7 @@ where
     query
         .validate_results(&matching)
         .map_err(EnvironmentalRuntimeError::Query)?;
-    EnvironmentalContextSummary::build(query, &matching)
-        .map_err(EnvironmentalRuntimeError::Query)
+    EnvironmentalContextSummary::build(query, &matching).map_err(EnvironmentalRuntimeError::Query)
 }
 
 #[cfg(test)]
