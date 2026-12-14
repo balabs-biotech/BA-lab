@@ -278,6 +278,27 @@ pub trait NasaPowerClock {
     fn unix_timestamp(&self) -> i64;
 }
 
+/// Native system clock for provider retrieval timestamps.
+///
+/// The WebAssembly host supplies its own clock adapter. A pre-epoch system
+/// clock is clamped to zero; timestamps beyond the signed Unix range are
+/// clamped to the largest representable value.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct SystemNasaPowerClock;
+
+#[cfg(not(target_arch = "wasm32"))]
+impl NasaPowerClock for SystemNasaPowerClock {
+    fn unix_timestamp(&self) -> i64 {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let elapsed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default();
+        i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX)
+    }
+}
+
 /// Errors returned while adapting NASA POWER to the Green Tech provider port.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum NasaPowerProviderError {
