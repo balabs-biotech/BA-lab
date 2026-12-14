@@ -2,8 +2,8 @@
 
 use crate::SupabaseRestTransport;
 use cultureops_green_tech::{
-    EnvironmentalContextQuery, EnvironmentalObservationId, EnvironmentalObservationKind,
-    EnvironmentalProvider, EnvironmentalQuality, EnvironmentalLocationId,
+    EnvironmentalContextQuery, EnvironmentalLocationId, EnvironmentalObservationId,
+    EnvironmentalObservationKind, EnvironmentalProvider, EnvironmentalQuality,
     ExternalEnvironmentalObservation,
 };
 use serde_json::{Map, Value};
