@@ -1227,11 +1227,9 @@ mod observation_upsert_tests {
     #[test]
     fn upsert_rejects_duplicate_ids_inside_incoming_batch_without_mutating_current() {
         let sites = sites();
-        let current = EnvironmentalObservationRegister::new(
-            vec![observation("power-1", 20.0)],
-            &sites,
-        )
-        .unwrap();
+        let current =
+            EnvironmentalObservationRegister::new(vec![observation("power-1", 20.0)], &sites)
+                .unwrap();
 
         assert_eq!(
             current.upsert_batch(
