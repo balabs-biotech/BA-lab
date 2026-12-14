@@ -5,9 +5,9 @@
 
 use crate::{SqliteStorageError, SqliteTransaction};
 use cultureops_green_tech::{
-    EnvironmentalLocationId, EnvironmentalObservationId,
-    EnvironmentalObservationKind, EnvironmentalObservationRegister, EnvironmentalProvider,
-    EnvironmentalQuality, EnvironmentalSiteRegister, ExternalEnvironmentalObservation,
+    EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
+    EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
+    EnvironmentalSiteRegister, ExternalEnvironmentalObservation,
 };
 use serde_json::{json, Value};
 
@@ -283,9 +283,11 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let owner = scope("user-a", "org-a");
         let other_user = scope("user-b", "org-a");
-        let register =
-            EnvironmentalObservationRegister::new(vec![observation("power-private", 19.0)], &sites())
-                .unwrap();
+        let register = EnvironmentalObservationRegister::new(
+            vec![observation("power-private", 19.0)],
+            &sites(),
+        )
+        .unwrap();
 
         let mut write = store.begin_local(&owner).unwrap();
         write.save_environmental_observations(&register).unwrap();
