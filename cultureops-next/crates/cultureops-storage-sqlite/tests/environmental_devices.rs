@@ -83,10 +83,7 @@ fn sensor_inventory_and_telemetry_round_trip_through_scoped_sqlite_records() {
 
     assert_eq!(restored_sensors, sensors);
     assert_eq!(restored_telemetry, telemetry);
-    assert_eq!(
-        restored_telemetry.readings()[0].value(),
-        22.5
-    );
+    assert_eq!(restored_telemetry.readings()[0].value(), 22.5);
 
     drop(read);
     drop(store);
