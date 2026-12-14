@@ -184,10 +184,8 @@ mod tests {
             Err(crate::MeasurementPayloadDecodeError::InvalidEncoding)
         );
     }
-}
 
-
-    #[test]
+#[test]
     fn measurement_sync_operation_v2_pins_versioned_payload_metadata_and_scope() {
         let measurement = record(2);
         let canonical_bytes = crate::canonical_measurement_v2(&measurement).unwrap();
@@ -219,3 +217,4 @@ mod tests {
         assert_eq!(metadata.canonical_payload_bytes(), Some(canonical_bytes.as_slice()));
         assert_eq!(metadata.digest(), &SyncPayloadDigest::sha256(&canonical_bytes));
     }
+}
