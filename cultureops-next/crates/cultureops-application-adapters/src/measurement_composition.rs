@@ -3,14 +3,14 @@
 use cultureops_laboratory::{
     MeasurementRecord, MeasurementRegister, MeasurementRegisterError, MeasurementSubjectKind,
 };
-use cultureops_mycology::{
-    CultureId, MycologyCultureRegister, MycologySampleRegister, SampleId,
-};
+use cultureops_mycology::{CultureId, MycologyCultureRegister, MycologySampleRegister, SampleId};
 
 /// Failure while validating the biological subject of a Laboratory measurement.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MeasurementCompositionError {
-    InvalidSubjectReference { measurement_id: String },
+    InvalidSubjectReference {
+        measurement_id: String,
+    },
     CultureNotFound {
         measurement_id: String,
         culture_id: String,
@@ -56,12 +56,12 @@ pub fn build_validated_measurement_register(
                         measurement_id: measurement.id().to_owned(),
                     }
                 })?;
-                samples.sample(&id).map_err(|_| {
-                    MeasurementCompositionError::SampleNotFound {
+                samples
+                    .sample(&id)
+                    .map_err(|_| MeasurementCompositionError::SampleNotFound {
                         measurement_id: measurement.id().to_owned(),
                         sample_id: value.to_owned(),
-                    }
-                })?;
+                    })?;
             }
         }
     }
@@ -73,7 +73,8 @@ pub fn build_validated_measurement_register(
 mod tests {
     use super::*;
     use cultureops_laboratory::{
-        MeasurementRecord, MeasurementSubject, MeasurementRegister as LaboratoryMeasurementRegister,
+        MeasurementRecord, MeasurementRegister as LaboratoryMeasurementRegister,
+        MeasurementSubject,
     };
     use cultureops_mycology::{
         BiologicalCatalog, CultureId, CultureRecord, MaterialReference, MycologyCultureRegister,
@@ -207,5 +208,4 @@ mod tests {
             ))
         );
     }
-
 }
