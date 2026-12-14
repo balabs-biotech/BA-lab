@@ -13,9 +13,9 @@ use cultureops_core::{
     SyncEnqueueOutcome, SyncOperation, SyncOperationId, SyncOperationPhaseKind, SyncPayloadDigest,
     SyncPayloadMetadata, SyncQueueEntry, SyncServerRejectionCode,
 };
+mod cultivation_store;
 mod environmental_device_store;
 mod environmental_observation_store;
-mod cultivation_store;
 
 use cultureops_laboratory::{
     MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister,
