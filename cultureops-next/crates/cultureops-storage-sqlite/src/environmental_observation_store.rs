@@ -544,9 +544,11 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let scope = scope("user-refresh", "org-refresh");
         let sites = sites();
-        let initial =
-            EnvironmentalObservationRegister::new(vec![observation("power-revision", 20.0)], &sites)
-                .unwrap();
+        let initial = EnvironmentalObservationRegister::new(
+            vec![observation("power-revision", 20.0)],
+            &sites,
+        )
+        .unwrap();
         let mut seed = store.begin_local(&scope).unwrap();
         seed.save_environmental_observations(&initial).unwrap();
         seed.commit().unwrap();
@@ -561,22 +563,20 @@ mod tests {
         )
         .unwrap();
 
-        let refreshed =
-            cultureops_application_adapters::ingest_and_upsert_persist_environmental_context(
-                &provider,
-                &query,
-                &initial,
-                &sites,
-                |register| {
-                    let mut transaction =
-                        store.begin_local(&scope).map_err(|_| "begin failed")?;
-                    transaction
-                        .upsert_environmental_observations(register)
-                        .map_err(|_| "upsert failed")?;
-                    transaction.commit().map_err(|_| "commit failed")
-                },
-            )
-            .unwrap();
+        let refreshed = cultureops_application_adapters::ingest_and_upsert_persist_environmental_context(
+            &provider,
+            &query,
+            &initial,
+            &sites,
+            |register| {
+                let mut transaction = store.begin_local(&scope).map_err(|_| "begin failed")?;
+                transaction
+                    .upsert_environmental_observations(register)
+                    .map_err(|_| "upsert failed")?;
+                transaction.commit().map_err(|_| "commit failed")
+            },
+        )
+        .unwrap();
 
         assert_eq!(refreshed.observations().len(), 1);
         assert_eq!(refreshed.observations()[0].value(), 26.0);
