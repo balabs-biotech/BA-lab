@@ -966,7 +966,8 @@ mod tests {
         let sites = EnvironmentalSiteRegister::new(vec![site("location-field-1")]).unwrap();
         let evidence = observation();
 
-        let register = EnvironmentalObservationRegister::new(vec![evidence.clone()], &sites).unwrap();
+        let register =
+            EnvironmentalObservationRegister::new(vec![evidence.clone()], &sites).unwrap();
 
         assert_eq!(register.observations().len(), 1);
         let stored = &register.observations()[0];
@@ -1006,5 +1007,4 @@ mod tests {
         ));
         assert_eq!(register.observations().len(), 1);
     }
-
 }
