@@ -370,7 +370,6 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn environmental_observation_record_key_must_match_payload_identity() {
         let path = database_path();
