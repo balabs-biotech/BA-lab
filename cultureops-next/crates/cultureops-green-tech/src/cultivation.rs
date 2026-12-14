@@ -647,7 +647,8 @@ mod tests {
             2.0,
             "score",
             Some("Minor chlorosis".to_owned()),
-        ).unwrap();
+        )
+        .unwrap();
         let earlier = AgronomicObservation::new(
             AgronomicObservationId::parse("obs-earlier").unwrap(),
             1_700_020_000,
@@ -672,12 +673,14 @@ mod tests {
         register.register_plot(plot()).unwrap();
         register.start_cycle(cycle("cycle-1")).unwrap();
         let cycle_id = CropCycleId::parse("cycle-1").unwrap();
-        register.complete_cycle(
-            &cycle_id,
-            CultivationOperationId::parse("harvest-1").unwrap(),
-            1_700_090_000,
-            10.0,
-        ).unwrap();
+        register
+            .complete_cycle(
+                &cycle_id,
+                CultivationOperationId::parse("harvest-1").unwrap(),
+                1_700_090_000,
+                10.0,
+            )
+            .unwrap();
 
         let observation = AgronomicObservation::new(
             AgronomicObservationId::parse("obs-after-harvest").unwrap(),
