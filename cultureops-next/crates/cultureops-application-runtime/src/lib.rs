@@ -52,6 +52,13 @@ pub struct EnvironmentalContextRefreshResult {
     pub cached_observation_count: usize,
 }
 
+/// Inputs that define one environmental-context refresh operation.
+pub struct EnvironmentalContextRefreshRequest<'a> {
+    pub query: &'a EnvironmentalContextQuery,
+    pub sites: &'a EnvironmentalSiteRegister,
+    pub force_refresh: bool,
+}
+
 /// Authenticates the supplied session, refreshes NASA POWER through the existing
 /// Edge Function, reads the RLS-protected rows, then atomically upserts the
 /// validated register into the user's local SQLite scope.
@@ -66,15 +73,19 @@ pub fn refresh_and_cache_nasa_power<S, P, R>(
     refresher: NasaPowerEdgeFunctionClient<P>,
     reader: SupabaseEnvironmentalObservationReader<R>,
     store: &SqliteLocalStore,
-    query: &EnvironmentalContextQuery,
-    sites: &EnvironmentalSiteRegister,
-    force_refresh: bool,
+    request: EnvironmentalContextRefreshRequest<'_>,
 ) -> Result<EnvironmentalContextRefreshResult, EnvironmentalRuntimeError<S::Error>>
 where
     S: SessionAuthenticationPort,
     P: SupabaseEdgeFunctionTransport,
     R: SupabaseRestTransport,
 {
+    let EnvironmentalContextRefreshRequest {
+        query,
+        sites,
+        force_refresh,
+    } = request;
+
     if credential.is_empty() {
         return Err(EnvironmentalRuntimeError::MissingCredential);
     }
@@ -87,7 +98,7 @@ where
         .map_err(EnvironmentalRuntimeError::SiteNotRegistered)?;
 
     let scope = LocalStorageScope::from_context(&context);
-    let mut read_transaction = store.begin_local(&scope).map_err(|source| {
+    let read_transaction = store.begin_local(&scope).map_err(|source| {
         EnvironmentalRuntimeError::Storage(EnvironmentalRuntimeStorageError {
             stage: EnvironmentalRuntimeStorageStage::BeginRead,
             source,
@@ -332,9 +343,11 @@ mod tests {
             refresher,
             reader,
             &store,
-            &query(),
-            &sites(),
-            false,
+            EnvironmentalContextRefreshRequest {
+                query: &query(),
+                sites: &sites(),
+                force_refresh: false,
+            },
         )
         .unwrap();
 
@@ -376,9 +389,11 @@ mod tests {
             refresher,
             reader,
             &store,
-            &query(),
-            &sites(),
-            false,
+            EnvironmentalContextRefreshRequest {
+                query: &query(),
+                sites: &sites(),
+                force_refresh: false,
+            },
         );
 
         assert!(matches!(
