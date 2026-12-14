@@ -144,6 +144,7 @@ try {
     await rootButton.focus();
     await rootButton.press('Enter');
     await page.waitForFunction(() => document.querySelector('#selection')?.textContent?.length > 0);
+    assert.equal(await page.locator('.stage-title').evaluate(el => getComputedStyle(el).display), 'none', 'The global title must leave the canvas clear while a Notion page is selected');
     assert.equal(await page.evaluate(() => window.__openedNotionUrls.length), 0, 'Selecting a universe must not automatically open Notion');
     assert.equal(await page.locator('#selection .selection-open-link').getAttribute('href'), rootExpectedUrl, 'The selected universe must expose its exact Notion destination');
     assert.equal(page.url(), initialUrl, 'Selecting a universe must preserve the explorer URL');
