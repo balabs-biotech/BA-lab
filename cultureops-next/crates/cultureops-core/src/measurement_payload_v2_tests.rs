@@ -124,12 +124,9 @@ mod tests {
 
     #[test]
     fn decode_measurement_v2_round_trips_sample_subject_and_optional_fields() {
-        let subject = MeasurementSubject::from_versioned(
-            MeasurementSubjectKind::Sample,
-            "sample-β",
-            3,
-        )
-        .unwrap();
+        let subject =
+            MeasurementSubject::from_versioned(MeasurementSubjectKind::Sample, "sample-β", 3)
+                .unwrap();
         let original = MeasurementRecord::new(
             "measure-sample",
             subject,
@@ -152,12 +149,9 @@ mod tests {
 
     #[test]
     fn decode_measurement_v2_preserves_negative_zero_bits() {
-        let subject = MeasurementSubject::from_versioned(
-            MeasurementSubjectKind::Culture,
-            "culture-zero",
-            1,
-        )
-        .unwrap();
+        let subject =
+            MeasurementSubject::from_versioned(MeasurementSubjectKind::Culture, "culture-zero", 1)
+                .unwrap();
         let original = MeasurementRecord::new(
             "measure-zero",
             subject,
