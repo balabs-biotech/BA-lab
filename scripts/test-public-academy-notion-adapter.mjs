@@ -23,4 +23,5 @@ assert.match(rendererSource,/createAcademyPixiRenderer/);
 assert.match(rendererSource,/hub: 5\.2/);
 assert.match(rendererSource,/primary: 3\.2/);
 assert.match(rendererSource,/Math\.pow\(0\.64/);
+assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
 console.log("✓ Academy engine delegation and lineage thickness contract");
