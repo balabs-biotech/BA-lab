@@ -30,6 +30,16 @@ Le centre graphique correspond à la page Notion MYCOLOGIE, avec son véritable 
 
 Ces pages sont de vrais nœuds navigables, pas de simples libellés visuels.
 
+La branche « Ressources fongiques » est elle-même développée selon Notion :
+- « Pleurotes et ressources associées » : 13 fiches enfants.
+- « Autres champignons » : 10 fiches enfants.
+- « Champignons associés aux racines » : deux familles mycorhiziennes, avec leurs 8 et 4 fiches respectives.
+- « Mycorhizes et interactions plante–champignon » : page de synthèse.
+
+La structure localisée est conservée : les identifiants et titres de chaque langue sont distincts, tandis que les identifiants internes du graphe restent stables lorsque les pages sont des traductions. Les pages qui existent déjà dans un univers complémentaire sont dédupliquées par identifiant Notion ; leur lien transversal est conservé au lieu de créer un second nœud.
+
+Le manifeste représente ainsi 45 pages canoniques dans la branche mycologique, centre compris, sans compter les pages déjà présentes dans les huit univers.
+
 ### Huit univers scientifiques
 
 Les huit univers restent exactement dans cet ordre :
