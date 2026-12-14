@@ -11,6 +11,49 @@ pub enum EnvironmentalIngestionError<E> {
     Register(EnvironmentalContextError),
 }
 
+/// Failure stages for ingestion followed by an injected durable write.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EnvironmentalIngestionPersistenceError<ProviderError, PersistenceError> {
+    Provider(ProviderError),
+    Query(EnvironmentalQueryError),
+    Register(EnvironmentalContextError),
+    Persistence(PersistenceError),
+}
+
+/// Fetches and validates a complete batch, then hands the resulting register
+/// to the caller's persistence boundary. The callback owns its transaction
+/// policy; callers should commit only after the complete batch is saved.
+pub fn ingest_and_persist_environmental_context<P, Persist, PersistenceError>(
+    provider: &P,
+    query: &EnvironmentalContextQuery,
+    current: &EnvironmentalObservationRegister,
+    sites: &EnvironmentalSiteRegister,
+    persist: Persist,
+) -> Result<
+    EnvironmentalObservationRegister,
+    EnvironmentalIngestionPersistenceError<P::Error, PersistenceError>,
+>
+where
+    P: EnvironmentalContextProviderPort,
+    Persist: FnOnce(&EnvironmentalObservationRegister) -> Result<(), PersistenceError>,
+{
+    let register = ingest_environmental_context(provider, query, current, sites).map_err(
+        |error| match error {
+            EnvironmentalIngestionError::Provider(error) => {
+                EnvironmentalIngestionPersistenceError::Provider(error)
+            }
+            EnvironmentalIngestionError::Query(error) => {
+                EnvironmentalIngestionPersistenceError::Query(error)
+            }
+            EnvironmentalIngestionError::Register(error) => {
+                EnvironmentalIngestionPersistenceError::Register(error)
+            }
+        },
+    )?;
+    persist(&register).map_err(EnvironmentalIngestionPersistenceError::Persistence)?;
+    Ok(register)
+}
+
 /// Fetches provider evidence, validates its requested scope, then returns a new
 /// register containing the complete batch. No persistence or database writes
 /// are performed by this application adapter.
