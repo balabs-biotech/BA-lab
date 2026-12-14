@@ -188,4 +188,35 @@ mod tests {
         assert_eq!(observation.observed_until(), 1_704_153_600);
         assert!(observation.source_metadata_json().unwrap().contains("T2M"));
     }
+    #[test]
+    fn gateway_skips_cached_read_when_query_contains_no_complete_utc_day() {
+        let refresher = NasaPowerEdgeFunctionClient::new(
+            FakePost::default(),
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
+        let reader = SupabaseEnvironmentalObservationReader::new(
+            FakeGet::default(),
+            "https://project.supabase.co",
+            "publishable",
+        )
+        .unwrap();
+        let gateway = SupabaseNasaPowerEnvironmentalContextGateway::new(
+            refresher,
+            reader,
+            "verified-user-token",
+            false,
+        )
+        .unwrap();
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            1_704_067_200,
+            1_704_070_800,
+        )
+        .unwrap();
+
+        assert!(gateway.refresh_and_read(&query).unwrap().is_empty());
+    }
+
 }
