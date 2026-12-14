@@ -8,8 +8,7 @@
 //! non-finite values.
 
 use cultureops_laboratory::{
-    MeasurementRecord as LaboratoryMeasurementRecord, MeasurementSubject,
-    MeasurementSubjectKind,
+    MeasurementRecord as LaboratoryMeasurementRecord, MeasurementSubject, MeasurementSubjectKind,
 };
 
 use crate::{
@@ -254,12 +253,9 @@ pub fn decode_measurement_v2(
     };
     let subject_reference = reader.string()?;
     let subject_version = reader.u16()?;
-    let subject = MeasurementSubject::from_versioned(
-        subject_kind,
-        subject_reference,
-        subject_version,
-    )
-    .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
+    let subject =
+        MeasurementSubject::from_versioned(subject_kind, subject_reference, subject_version)
+            .map_err(|_| MeasurementPayloadDecodeError::InvalidEncoding)?;
 
     let variable_code = reader.string()?;
     let value_bytes: [u8; 8] = reader
