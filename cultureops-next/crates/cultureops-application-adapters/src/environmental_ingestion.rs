@@ -206,8 +206,7 @@ mod tests {
             2_000,
         )
         .unwrap();
-        let result =
-            ingest_environmental_context(&provider, &missing_site_query, &current, &sites);
+        let result = ingest_environmental_context(&provider, &missing_site_query, &current, &sites);
 
         assert!(matches!(
             result,
