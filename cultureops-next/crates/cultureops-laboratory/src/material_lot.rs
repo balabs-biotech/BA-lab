@@ -57,6 +57,8 @@ impl MaterialLot {
     }
 
     /// Creates a lot with an explicit version of its Laboratory material reference.
+    // The constructor mirrors the lot's complete domain data; grouping these fields would obscure the API.
+    #[allow(clippy::too_many_arguments)]
     pub fn from_versioned(
         id: impl AsRef<str>,
         material_id: impl AsRef<str>,
