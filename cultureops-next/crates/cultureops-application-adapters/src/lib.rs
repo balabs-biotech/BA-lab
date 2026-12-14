@@ -30,6 +30,6 @@ pub use mycology_composition::{
 };
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
 pub use nasa_power::{
-    build_nasa_power_daily_query, decode_nasa_power_daily_response, NasaPowerDecodeError,
-    NasaPowerQueryError,
+    build_nasa_power_daily_query, decode_nasa_power_daily_response, NasaPowerClientError,
+    NasaPowerDailyClient, NasaPowerDecodeError, NasaPowerHttpTransport, NasaPowerQueryError,
 };
