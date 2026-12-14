@@ -29,4 +29,7 @@ pub use mycology_composition::{
     MycologyObservationEventLinkError, MycologyTimelineEntry,
 };
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
-pub use nasa_power::{decode_nasa_power_daily_response, NasaPowerDecodeError};
+pub use nasa_power::{
+    build_nasa_power_daily_query, decode_nasa_power_daily_response, NasaPowerDecodeError,
+    NasaPowerQueryError,
+};
