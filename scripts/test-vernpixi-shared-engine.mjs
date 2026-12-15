@@ -113,6 +113,8 @@ assert.match(publicRenderer,/publicCore: 0xc18a54/);
 assert.match(publicRenderer,/colorRootLabels: true/);
 assert.match(publicRenderer,/highlightHubSubpages: true/);
 assert.match(publicRenderer,/centerRootLabelAbove: true/);
+assert.match(publicRenderer,/organicJunctions: true/);
+assert.match(sharedRenderer,/const organicJunctions = options\.organicJunctions === true/);
 assert.match(sharedRenderer,/const colorRootLabels = options\.colorRootLabels === true/);
 assert.match(sharedRenderer,/const highlightHubSubpages = options\.highlightHubSubpages === true/);
 assert.match(sharedRenderer,/const centerRootLabelAbove = options\.centerRootLabelAbove === true/);
