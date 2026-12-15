@@ -109,7 +109,7 @@ assert.match(publicRenderer,/\.\.\/ecosystem-core\/explorer-2d-pixi\.js/);
 assert.match(sharedRenderer,/myco:0xb18fc2/,"The Academy's original palette must remain intact");
 assert.match(sharedRenderer,/options\.palette/);
 assert.match(sharedRenderer,/options\.lineWidths/);
-assert.match(publicRenderer,/publicCore: 0xb18fc2/);
+assert.match(publicRenderer,/publicCore: 0xc18a54/);
 assert.match(publicRenderer,/hub: 1\.5/);
 assert.match(publicRenderer,/primary: 1\.5/);
 assert.match(publicRenderer,/verified: 1\.2/);
