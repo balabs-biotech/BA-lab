@@ -11,6 +11,9 @@ pub use environmental_query::*;
 mod satellite_catalogue;
 pub use satellite_catalogue::*;
 
+mod satellite_indices;
+pub use satellite_indices::*;
+
 macro_rules! environmental_id {
     ($name:ident) => {
         #[derive(Clone, Debug, Eq, Hash, PartialEq)]
