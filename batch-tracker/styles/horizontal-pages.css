@@ -579,3 +579,95 @@ html body[data-domain] #plantCard .workspace-view-inspector #plantCultureList {
     max-height:320px !important;
   }
 }
+
+
+/* PASS 166 — desktop composition: stable content hierarchy and a readable inspector.
+   The operational pane remains the primary reading surface; the register/inspector
+   stays available beside it without forcing the whole page into nested scrolling. */
+html body[data-domain] .workspace-page-content {
+  gap:20px !important;
+}
+html body[data-domain] .workspace-page-content > .workspace-view-composed {
+  grid-template-columns:minmax(0,1.22fr) minmax(290px,.78fr) !important;
+  column-gap:20px !important;
+  row-gap:18px !important;
+}
+html body[data-domain] .workspace-view-main {
+  gap:16px !important;
+}
+html body[data-domain] .workspace-view-inspector {
+  position:sticky !important;
+  top:88px !important;
+  max-height:calc(100svh - 112px) !important;
+  padding:15px !important;
+  border-color:color-mix(in srgb,var(--workspace-accent) 20%,rgba(169,192,179,.16)) !important;
+  background:
+    linear-gradient(155deg,rgba(255,255,255,.04),rgba(8,16,15,.22)),
+    rgba(18,29,27,.94) !important;
+  scrollbar-width:thin !important;
+  scrollbar-color:color-mix(in srgb,var(--workspace-accent) 38%,#52645b) transparent !important;
+}
+html body[data-domain] .workspace-view-inspector::-webkit-scrollbar {
+  width:7px !important;
+}
+html body[data-domain] .workspace-view-inspector::-webkit-scrollbar-thumb {
+  border:2px solid transparent !important;
+  border-radius:20px !important;
+  background:color-mix(in srgb,var(--workspace-accent) 35%,#52645b) !important;
+  background-clip:padding-box !important;
+}
+html body[data-domain] .workspace-view-inspector > :is(h3,.overview-section-heading) {
+  position:sticky !important;
+  top:-1px !important;
+  z-index:2 !important;
+  padding:4px 0 9px !important;
+  background:linear-gradient(180deg,#172522 82%,rgba(23,37,34,0)) !important;
+}
+html body[data-domain] .workspace-view-inspector :is(.culture-catalog-heading,.batch-create-heading,.measurement-history-heading) {
+  min-width:0 !important;
+  gap:9px !important;
+}
+html body[data-domain] .workspace-view-inspector :is(p,.muted,small) {
+  line-height:1.55 !important;
+}
+html body[data-domain] .workspace-page-controls {
+  margin-top:2px !important;
+  padding-top:12px !important;
+}
+@media(max-width:980px) {
+  html body[data-domain] .workspace-page-content > .workspace-view-composed {
+    grid-template-columns:minmax(0,1.08fr) minmax(250px,.92fr) !important;
+    gap:14px !important;
+  }
+  html body[data-domain] .workspace-view-inspector {
+    top:14px !important;
+    max-height:calc(100svh - 28px) !important;
+  }
+}
+@media(max-width:760px) {
+  html body[data-domain] .workspace-page-content {
+    gap:14px !important;
+  }
+  html body[data-domain] .workspace-page-content > .workspace-view-composed {
+    grid-template-columns:minmax(0,1fr) !important;
+    gap:14px !important;
+  }
+  html body[data-domain] .workspace-view-inspector {
+    position:static !important;
+    max-height:none !important;
+    overflow:visible !important;
+    padding:13px !important;
+  }
+  html body[data-domain] .workspace-view-inspector > :is(h3,.overview-section-heading) {
+    position:static !important;
+    background:transparent !important;
+  }
+  html body[data-domain] .workspace-page-controls {
+    margin-top:0 !important;
+  }
+}
+@media(prefers-reduced-motion:reduce) {
+  html body[data-domain] .workspace-view-inspector {
+    scroll-behavior:auto !important;
+  }
+}
