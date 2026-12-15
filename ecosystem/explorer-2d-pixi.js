@@ -1,4 +1,4 @@
-import { createPixiRenderer as createAcademyPixiRenderer } from "../ecosystem-core/explorer-2d-pixi.js";
+import { createPixiRenderer as createSharedPixiRenderer } from "../ecosystem-core/explorer-2d-pixi.js";
 
 const PUBLIC_PALETTE = {
   publicCore: 0xb18fc2,
@@ -19,10 +19,10 @@ const PUBLIC_LINE_WIDTHS = {
   generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)
 };
 
-// The public site uses the Academy renderer itself. Only taxonomy colours,
-// hierarchy thickness is supplied by this adapter; the Academy's full fractal depth stays visible.
+// The public site uses the shared biological renderer with its own taxonomy,
+// filament hierarchy and overview-depth settings.
 export function createPixiRenderer(canvas) {
-  return createAcademyPixiRenderer(canvas, {
+  return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
     maxOverviewEdgeDepth: 2,
