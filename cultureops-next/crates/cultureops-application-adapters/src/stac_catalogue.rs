@@ -391,28 +391,26 @@ mod tests {
             Some(20.0),
         )
         .unwrap();
-        let body = super::build_stac_item_search_body(
-            &["sentinel-2-l2a".to_owned()],
-            &query,
-            50,
-        )
-        .unwrap();
+        let body =
+            super::build_stac_item_search_body(&["sentinel-2-l2a".to_owned()], &query, 50).unwrap();
         let json: serde_json::Value = serde_json::from_str(&body).unwrap();
 
         assert_eq!(json["collections"][0], "sentinel-2-l2a");
         assert_eq!(json["bbox"], serde_json::json!([-1.0, 35.0, 2.0, 37.0]));
-        assert_eq!(json["datetime"], "2026-01-01T10:34:21Z/2026-01-02T10:34:21Z");
+        assert_eq!(
+            json["datetime"],
+            "2026-01-01T10:34:21Z/2026-01-02T10:34:21Z"
+        );
         assert_eq!(json["query"]["eo:cloud_cover"]["lte"], 20.0);
         assert_eq!(json["limit"], 50);
     }
 
     #[test]
     fn stac_search_body_omits_unspecified_filters_and_rejects_invalid_inputs() {
-        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+        let body = super::build_stac_item_search_body(&["sentinel-2-l2a".to_owned()], &query, 100)
             .unwrap();
-        let body =
-            super::build_stac_item_search_body(&["sentinel-2-l2a".to_owned()], &query, 100)
-                .unwrap();
         let json: serde_json::Value = serde_json::from_str(&body).unwrap();
 
         assert!(json.get("bbox").is_none());
@@ -427,5 +425,4 @@ mod tests {
             Err(super::StacSearchError::InvalidLimit)
         );
     }
-
 }
