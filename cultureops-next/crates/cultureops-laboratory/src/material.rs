@@ -134,11 +134,11 @@ mod material_register_tests {
     #[test]
     fn material_definition_rejects_control_characters_in_identity_and_name() {
         assert_eq!(
-            Material::new("MAT-\\nAGAR", "Agar", MaterialCategory::CultureMedium),
+            Material::new("MAT-\nAGAR", "Agar", MaterialCategory::CultureMedium),
             Err(MaterialRegisterError::InvalidIdentifier)
         );
         assert_eq!(
-            Material::new("MAT-AGAR", "Agar\\u{007f}", MaterialCategory::CultureMedium),
+            Material::new("MAT-AGAR", "Agar\u{007f}", MaterialCategory::CultureMedium),
             Err(MaterialRegisterError::InvalidName)
         );
     }
