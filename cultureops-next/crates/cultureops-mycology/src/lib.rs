@@ -26,7 +26,7 @@ macro_rules! biological_id {
             /// Creates an opaque biological identifier, rejecting blank values.
             pub fn parse(value: impl Into<String>) -> Result<Self, MycologyIdError> {
                 let value = value.into();
-                if value.trim().is_empty() {
+                if value.trim().is_empty() || value.chars().any(char::is_control) {
                     return Err(MycologyIdError::$error);
                 }
                 Ok(Self(value))
