@@ -89,7 +89,8 @@ assert.equal(publicSpace.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).len
 assert.ok(publicSpace.stats.localAnastomoses>0,"The public graph must retain Academy biological anastomoses");
 assert.ok(publicSpace.edges.some(edge=>edge.cross&&!edge.verified&&edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain intra-universe and distinct from documented Notion links");
 assert.ok(publicSpace.edges.some(edge=>edge.fractal&&edge.generation>=1));
-assert.ok(publicSpace.nodes.filter(node=>node.level>0).every(node=>node.parent&&publicSpace.byId.has(node.parent)));
+assert.ok(publicSpace.nodes.filter(node=>node.level>0&&!node.data?.relationOnly).every(node=>node.parent&&publicSpace.byId.has(node.parent)));
+assert.ok(publicSpace.nodes.filter(node=>node.data?.relationOnly).every(node=>node.parent===null));
 for(const universe of publicManifest.domains){
  const node=publicSpace.byId.get(universe.id);
  assert.ok(node);
