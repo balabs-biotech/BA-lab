@@ -288,3 +288,100 @@ mod tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod satellite_scene_query_tests {
+    use super::*;
+
+    fn scene(
+        id: &str,
+        acquired_at: i64,
+        cloud_cover_pct: Option<f64>,
+        bbox: [f64; 4],
+    ) -> SatelliteScene {
+        SatelliteScene::new(
+            id,
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            acquired_at,
+            cloud_cover_pct,
+            bbox,
+            format!("https://example.org/scenes/{id}"),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn query_filters_by_intersecting_wgs84_bounds_and_includes_touching_edges() {
+        let catalogue = SatelliteSceneCatalogue::new(vec![
+            scene("inside", 100, Some(10.0), [1.0, 1.0, 3.0, 3.0]),
+            scene("touching", 100, Some(10.0), [3.0, 1.0, 4.0, 2.0]),
+            scene("outside", 100, Some(10.0), [4.1, 1.0, 5.0, 2.0]),
+        ])
+        .unwrap();
+        let query = SatelliteSceneQuery::new(
+            Some([2.0, 1.5, 3.0, 2.5]),
+            None,
+            None,
+            None,
+        )
+        .unwrap();
+
+        let matches = catalogue.query(&query);
+
+        assert_eq!(
+            matches.iter().map(|scene| scene.id().as_str()).collect::<Vec<_>>(),
+            vec!["inside", "touching"]
+        );
+    }
+
+    #[test]
+    fn query_filters_acquisition_window_inclusively() {
+        let catalogue = SatelliteSceneCatalogue::new(vec![
+            scene("before", 99, Some(10.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("from", 100, Some(10.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("until", 200, Some(10.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("after", 201, Some(10.0), [0.0, 0.0, 1.0, 1.0]),
+        ])
+        .unwrap();
+        let query = SatelliteSceneQuery::new(None, Some(100), Some(200), None).unwrap();
+
+        let matches = catalogue.query(&query);
+
+        assert_eq!(
+            matches.iter().map(|scene| scene.id().as_str()).collect::<Vec<_>>(),
+            vec!["from", "until"]
+        );
+    }
+
+    #[test]
+    fn cloud_threshold_excludes_unknown_cloud_cover_instead_of_assuming_clear() {
+        let catalogue = SatelliteSceneCatalogue::new(vec![
+            scene("clear", 100, Some(5.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("cloudy", 100, Some(35.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("unknown", 100, None, [0.0, 0.0, 1.0, 1.0]),
+        ])
+        .unwrap();
+        let query = SatelliteSceneQuery::new(None, None, None, Some(20.0)).unwrap();
+
+        let matches = catalogue.query(&query);
+
+        assert_eq!(
+            matches.iter().map(|scene| scene.id().as_str()).collect::<Vec<_>>(),
+            vec!["clear"]
+        );
+    }
+
+    #[test]
+    fn query_rejects_reversed_time_window_and_invalid_cloud_threshold() {
+        assert_eq!(
+            SatelliteSceneQuery::new(None, Some(200), Some(100), None).unwrap_err(),
+            SatelliteCatalogueError::InvalidQueryTimeRange
+        );
+        assert_eq!(
+            SatelliteSceneQuery::new(None, None, None, Some(101.0)).unwrap_err(),
+            SatelliteCatalogueError::InvalidQueryCloudCover
+        );
+    }
+}
