@@ -4,11 +4,6 @@ const UNIVERSE_IDS = [
   "microbiology", "plants", "ecology", "bioprocesses",
   "biomaterials", "instrumentation", "digital", "physical"
 ];
-const ROOT_ANCHORS = [
-  [0, 0],
-  [-0.62, -0.34], [-0.17, -0.62], [0.39, -0.48], [0.68, 0.08],
-  [0.24, 0.53], [-0.34, 0.57], [-0.70, 0.19], [0.56, 0.55]
-];
 const ROOT_LAYOUT_IDS = ["publicCore", ...UNIVERSE_IDS];
 const ROOT_SEED_IDS = ["myco", "lab", "bio", "soil", "products", "myco", "iot", "work", "evidence"];
 const PORTRAIT_ROOT_ANCHORS = [
@@ -146,11 +141,14 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   }));
 
   const network = createVernpixiNetwork([hubTree, ...universeTrees], {
+    layoutMode: "petri-sphere",
+    coreRootId: hub.id,
     rootLayoutIds: ROOT_LAYOUT_IDS,
     rootSeedIds: ROOT_SEED_IDS,
-    rootAnchors: options.layout === "portrait" ? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS,
-    interterritoryRootIds: universeTrees.map((universe) => universe.id),
-    rootTerritoryMass: options.layout === "portrait" ? 1 : undefined,
+    universeRadius: options.layout === "portrait" ? 220 : 340,
+    universeStep: options.layout === "portrait" ? 112 : 148,
+    coreStep: 48,
+    startAngle: -Math.PI / 2,
     fixedRootIds: [hub.id]
   });
   const nodes = network.nodes;
