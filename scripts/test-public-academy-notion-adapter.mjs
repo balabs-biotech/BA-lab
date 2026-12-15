@@ -55,7 +55,7 @@ assert.match(rendererSource,/hub: 2.1/);
 assert.match(rendererSource,/primary: 2.0/);
 assert.match(rendererSource,/verified: 1.65/);
 assert.match(rendererSource,/cross: 0.65/);
-assert.match(rendererSource,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
+assert.match(rendererSource,/generation === 1 \? 1\.9 : generation === 2 \? 1\.45 : 1\.05/);
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
