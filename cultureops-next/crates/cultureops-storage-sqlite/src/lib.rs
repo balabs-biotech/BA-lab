@@ -1632,6 +1632,29 @@ impl SqliteTransaction {
         )
     }
 
+    /// Inserts a complete evidence batch under a savepoint. If any scene
+    /// conflicts with an existing ID or fails validation, no row from this
+    /// batch remains visible, even if the caller later commits the transaction.
+    pub fn put_satellite_scene_evidence_batch(
+        &mut self,
+        evidence: &[cultureops_green_tech::SatelliteSceneEvidence],
+    ) -> Result<(), SqliteStorageError> {
+        self.connection
+            .execute_batch("SAVEPOINT satellite_scene_evidence_batch")?;
+        let result = evidence
+            .iter()
+            .try_for_each(|scene| self.put_satellite_scene_evidence(scene));
+        if let Err(error) = result {
+            self.connection.execute_batch(
+                "ROLLBACK TO satellite_scene_evidence_batch; RELEASE satellite_scene_evidence_batch",
+            )?;
+            return Err(error);
+        }
+        self.connection
+            .execute_batch("RELEASE satellite_scene_evidence_batch")?;
+        Ok(())
+    }
+
     /// Loads and revalidates durable satellite evidence in this transaction's
     /// user/organization partition. Provider asset URLs are never reconstructed.
     pub fn load_satellite_scene_evidence(
