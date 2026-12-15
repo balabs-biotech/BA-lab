@@ -200,13 +200,20 @@ fn is_same_https_origin(endpoint: &str, candidate: &str) -> bool {
 /// announced for migration before 12 January 2027. Earth Search is a
 /// best-effort public API and does not provide a production SLA.
 #[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StacProviderConfigError {
+    UnsupportedProvider,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StacProviderConfig {
     endpoint: &'static str,
     collections: Vec<String>,
 }
 
 impl StacProviderConfig {
-    pub fn for_provider(provider: EnvironmentalProvider) -> Self {
+    pub fn for_provider(
+        provider: EnvironmentalProvider,
+    ) -> Result<Self, StacProviderConfigError> {
         let (endpoint, collection) = match provider {
             EnvironmentalProvider::CopernicusSentinel2 => (
                 "https://stac.opensearch.dataspace.copernicus.eu/v1/search",
@@ -217,13 +224,13 @@ impl StacProviderConfig {
                 "sentinel-2-l2a",
             ),
             EnvironmentalProvider::NasaPower => {
-                unreachable!("NASA POWER is not a satellite image catalogue")
+                return Err(StacProviderConfigError::UnsupportedProvider);
             }
         };
-        Self {
+        Ok(Self {
             endpoint,
             collections: vec![collection.to_owned()],
-        }
+        })
     }
 
     pub fn endpoint(&self) -> &'static str {
@@ -701,7 +708,8 @@ mod tests {
     #[test]
     fn provider_defaults_use_current_official_stac_search_endpoints() {
         let copernicus =
-            super::StacProviderConfig::for_provider(EnvironmentalProvider::CopernicusSentinel2);
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::CopernicusSentinel2)
+                .unwrap();
         assert_eq!(
             copernicus.endpoint(),
             "https://stac.opensearch.dataspace.copernicus.eu/v1/search"
@@ -709,12 +717,17 @@ mod tests {
         assert_eq!(copernicus.collections(), &["sentinel-2-l2a".to_owned()]);
 
         let earth_search =
-            super::StacProviderConfig::for_provider(EnvironmentalProvider::EarthSearchAws);
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::EarthSearchAws)
+                .unwrap();
         assert_eq!(
             earth_search.endpoint(),
             "https://earth-search.aws.element84.com/v1/search"
         );
         assert_eq!(earth_search.collections(), &["sentinel-2-l2a".to_owned()]);
+        assert_eq!(
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::NasaPower),
+            Err(super::StacProviderConfigError::UnsupportedProvider)
+        );
     }
 
     #[test]
