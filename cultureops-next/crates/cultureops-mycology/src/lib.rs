@@ -464,6 +464,22 @@ mod catalog_tests {
     }
 
     #[test]
+    fn catalog_rejects_control_characters_in_scientific_names_and_strain_designations() {
+        let invalid_name =
+            BiologicalCatalog::new(vec![species("SP-1", "Trichoderma\\nharzianum")], vec![]);
+        assert_eq!(invalid_name, Err(MycologyCatalogError::InvalidScientificName));
+
+        let invalid_designation = BiologicalCatalog::new(
+            vec![species("SP-1", "Trichoderma harzianum")],
+            vec![strain("ST-1", "SP-1", "BA-\\u{007f}01")],
+        );
+        assert_eq!(
+            invalid_designation,
+            Err(MycologyCatalogError::InvalidStrainDesignation)
+        );
+    }
+
+    #[test]
     fn catalog_rejects_strains_with_unknown_species() {
         let result = BiologicalCatalog::new(vec![], vec![strain("ST-1", "SP-MISSING", "BA-01")]);
         assert_eq!(
