@@ -218,6 +218,16 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   });
   const nodes = network.nodes;
   const byId = network.byId;
+  // Species and organism records belong to one shared biological orbit,
+  // even when their Notion hierarchy places them at different depths.
+  const organismOrbitRadius = 70 + 3 * (options.coreStep ?? 48);
+  for (const node of nodes) {
+    if (node.rootId !== hub.id || node.level === 0 || node.data?.relationOnly) continue;
+    if (!/fiche d[’']organisme|fiche d[’']esp[eè]ce/i.test(node.title)) continue;
+    const angle = Number.isFinite(node.angle) ? node.angle : Math.atan2(node.y, node.x);
+    node.x = Math.cos(angle) * organismOrbitRadius;
+    node.y = Math.sin(angle) * organismOrbitRadius;
+  }
   // Reference-only pages are positioned inside their relevant territory, but
   // are detached from the canonical parent chain after layout.
   for (const node of nodes) {
