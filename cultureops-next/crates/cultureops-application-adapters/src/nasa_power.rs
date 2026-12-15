@@ -665,6 +665,25 @@ mod tests {
     }
 
     #[test]
+    fn rejects_year_zero_when_building_a_nasa_power_daily_query() {
+        use cultureops_green_tech::EnvironmentalSite;
+
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            "Field North",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            build_nasa_power_daily_query(&site, "00000101", "00000102", &["T2M".into()]),
+            Err(super::NasaPowerQueryError::InvalidDate(_))
+        ));
+    }
+
+    #[test]
     fn rejects_invalid_daily_values_instead_of_silently_coercing_them() {
         let location = EnvironmentalLocationId::parse("field-north").unwrap();
         let result = decode_nasa_power_daily_response(
