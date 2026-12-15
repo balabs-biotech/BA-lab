@@ -38,6 +38,7 @@ pub enum StacClientError {
     Decode(StacDecodeError),
     InvalidPaginationLink,
     PaginationLimitExceeded,
+    UnsupportedProvider,
 }
 
 impl From<StacSearchError> for StacClientError {
@@ -62,6 +63,22 @@ pub struct StacItemSearchClient<T> {
 }
 
 impl<T: StacHttpTransport> StacItemSearchClient<T> {
+    /// Builds a client with the maintained public endpoint and Sentinel-2 L2A
+    /// collection defaults for a supported imagery provider.
+    pub fn for_provider(
+        provider: EnvironmentalProvider,
+        transport: T,
+    ) -> Result<Self, StacClientError> {
+        let config = StacProviderConfig::for_provider(provider)
+            .map_err(|_| StacClientError::UnsupportedProvider)?;
+        Self::new(
+            config.endpoint(),
+            provider,
+            config.collections().to_vec(),
+            transport,
+        )
+    }
+
     pub fn new(
         endpoint: impl Into<String>,
         provider: EnvironmentalProvider,
