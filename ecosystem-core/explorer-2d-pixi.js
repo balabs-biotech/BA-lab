@@ -16,6 +16,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const verifiedEdgeAlpha = Number.isFinite(options.verifiedEdgeAlpha) ? clamp(options.verifiedEdgeAlpha, 0, 1) : .82;
  const anastomosisStrokeAlpha = Number.isFinite(options.anastomosisStrokeAlpha) ? clamp(options.anastomosisStrokeAlpha, 0, 1) : .52;
  const minAnastomosisAlpha = Number.isFinite(options.minAnastomosisAlpha) ? clamp(options.minAnastomosisAlpha, 0, 1) : .22;
+ const nodeRadiusScale = Number.isFinite(options.nodeRadiusScale) ? clamp(options.nodeRadiusScale, .5, 1.5) : 1;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
  const theme = {
@@ -111,7 +112,7 @@ export async function createPixiRenderer(canvas, options = {}){
   }
   for(const n of nodes){
    const alpha=alphaFor(n.level);if(alpha<.015)continue;
-   const r=Math.max(1.25,n.r),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
+   const r=Math.max(1.1,n.r*nodeRadiusScale),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
    if(n.level<=1)junctions.circle(n.x,n.y,r*3.3).fill({color,alpha:alpha*.07});
    const polygon=[];for(let k=0;k<lobes;k++){const a=k/lobes*Math.PI*2,v=.78+(((seed>>>((k%4)*5))&31)/31)*.42;polygon.push(n.x+Math.cos(a)*r*v,n.y+Math.sin(a)*r*v);}
    junctions.poly(polygon).fill({color:theme.background,alpha}).stroke({color,alpha:alpha*(n.level===0?.88:n.level===1?.68:.42),width:n.level===0?1.6:.9});
