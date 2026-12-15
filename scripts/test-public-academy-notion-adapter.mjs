@@ -94,7 +94,7 @@ assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.lev
 assert.match(rendererSource,/verifiedEdgeAlpha: 0\.12/,"Public evidence links must remain visible but subdued in the global overview");
 assert.match(rendererSource,/routeRootRelationsAlongRing: true/,"The public overview routes verified root relations along the Petri-sphere perimeter");
 assert.match(sharedRenderer,/routeCrossRelationsAlongRing&&e\.verified&&e\.cross&&e\.a\.rootId!==e\.b\.rootId/,"Verified cross-universe content links must route around the outer Petri-sphere perimeter");
-assert.match(rendererSource,/routeCrossRelationsAlongRing: true/,"The public overview routes verified cross-universe links along the Petri-sphere perimeter");
+assert.match(rendererSource,/routeCrossRelationsAlongRing: false/,"The public overview keeps verified cross-universe links direct to avoid concentric perimeter clutter");
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
