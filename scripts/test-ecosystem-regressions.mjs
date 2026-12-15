@@ -35,6 +35,8 @@ assert.ok(publicPixiJs.includes('createSharedPixiRenderer') && publicPixiJs.incl
 assert.ok(sharedPixiJs.includes('lineWidths.primary') && sharedPixiJs.includes('lineWidths.hub') && sharedPixiJs.includes('lineWidths.generation(generation)'), 'Shared biological renderer must draw distinct primary, hub and descending generation filaments');
 assert.ok(sharedPixiJs.includes('showOverviewSecondaryTendrils') && sharedPixiJs.includes('(scale>=1.3||showOverviewSecondaryTendrils)'), 'Secondary biological tendrils must be suppressible in the global overview while remaining available at detail zoom');
 assert.ok(publicPixiJs.includes('showOverviewSecondaryTendrils: false'), 'The public overview must suppress decorative secondary tendrils');
+assert.ok(sharedPixiJs.includes('straightenOverviewHierarchy&&scale<1.3&&!e.anastomosis'), 'All non-anastomosis relations must use geometric straight links in the overview');
+assert.ok(publicPixiJs.includes('routeCrossRelationsAlongRing: false'), 'The public overview must not bend cross-universe links into concentric arcs');
 assert.doesNotMatch(publicPixiJs, /drawnArms|upper-left|upper-right/, 'Public renderer must not retain legacy three-arm geometry; shared advancing branch points are part of the new biological model');
 assert.equal(publicPixiJs.includes('const count=depth===1?4:depth===2?3:2'), false, 'Public renderer must not draw synthetic branches without graph data');
 assert.ok(publicExplorerJs.includes('createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren},{layout})'), 'Public explorer must build the mycology hub, its localized Notion subpages and eight independent universes from the localized manifest');
