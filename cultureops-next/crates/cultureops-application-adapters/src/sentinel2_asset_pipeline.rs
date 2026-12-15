@@ -25,6 +25,7 @@ pub trait Sentinel2RasterDecoder {
 pub enum Sentinel2AssetPipelineError {
     SceneMismatch,
     BandIdentityMismatch,
+    MissingSpatialGrid { asset_key: &'static str },
     Decode { asset_key: &'static str, reason: String },
     Calculation(Sentinel2NdviError),
     Product(Sentinel2NdviProductError),
@@ -58,6 +59,13 @@ pub fn calculate_sentinel2_ndvi_from_assets<D: Sentinel2RasterDecoder>(
             asset_key: "B08",
             reason,
         })?;
+
+    if red.grid().is_none() {
+        return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B04" });
+    }
+    if nir.grid().is_none() {
+        return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B08" });
+    }
 
     let statistics = calculate_sentinel2_ndvi_from_bands(&red, &nir)
         .map_err(Sentinel2AssetPipelineError::Calculation)?;
@@ -143,6 +151,37 @@ mod tests {
             content_type: Some("image/tiff".into()),
             bytes: vec![1, 2, 3],
         }
+    }
+
+
+    struct UnreferencedFixtureDecoder;
+
+    impl Sentinel2RasterDecoder for UnreferencedFixtureDecoder {
+        fn decode_reflectance_band(
+            &self,
+            asset: &StacDownloadedAsset,
+        ) -> Result<Sentinel2RasterBand, String> {
+            let values = match asset.key.as_str() {
+                "B04" => vec![Some(0.2), Some(0.1)],
+                "B08" => vec![Some(0.6), Some(0.3)],
+                _ => return Err("unsupported fixture band".to_owned()),
+            };
+            Ok(Sentinel2RasterBand::new(&asset.key, 2, 1, values))
+        }
+    }
+
+    #[test]
+    fn rejects_decoded_bands_without_spatial_reference_metadata() {
+        let result = calculate_sentinel2_ndvi_from_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"),
+            &asset("asset-pipeline-scene", "B08"),
+            &UnreferencedFixtureDecoder,
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B04" })
+        );
     }
 
     #[test]
