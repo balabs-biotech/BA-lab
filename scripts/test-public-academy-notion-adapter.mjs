@@ -33,6 +33,7 @@ assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),\.22\)
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
 
 assert.match(graphSource,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
+assert.match(graphSource,/\[-0\.70, 0\.19\], \[0\.02, -0\.02\]/,"Public landscape anchors must match the Academy nine-root geometry exactly");
 assert.match(rendererSource,/createAcademyPixiRenderer/);
 assert.match(rendererSource,/hub: 5\.2/);
 assert.match(rendererSource,/primary: 3\.2/);
