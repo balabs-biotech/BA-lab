@@ -207,6 +207,19 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         Err(StacClientError::PaginationLimitExceeded)
     }
 
+    /// Searches all pages and converts the transient STAC records into
+    /// durable Green Tech evidence, discarding provider asset hrefs.
+    pub fn search_evidence(
+        &self,
+        query: &SatelliteSceneQuery,
+        limit: u32,
+    ) -> Result<Vec<cultureops_green_tech::SatelliteSceneEvidence>, StacClientError> {
+        self.search_records(query, limit)?
+            .into_iter()
+            .map(|record| record.into_evidence().map_err(StacClientError::Decode))
+            .collect()
+    }
+
     /// Retrieves and validates every page into the Green Tech domain catalogue.
     /// Asset metadata remains available through search_records.
     pub fn search_catalogue(
@@ -1235,6 +1248,47 @@ mod tests {
             evidence.assets()[0].roles(),
             &["visual".to_owned(), "data".to_owned()]
         );
+    }
+
+    #[test]
+    fn search_evidence_returns_durable_domain_records_without_asset_hrefs() {
+        let mut page: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        page["features"][0]["assets"] = serde_json::json!({
+            "visual": {
+                "href": "https://assets.example/visual.tif?token=temporary",
+                "type": "image/tiff",
+                "roles": ["visual"]
+            },
+            "thumbnail": {
+                "href": "https://assets.example/thumbnail.jpg?signature=temporary",
+                "type": "image/jpeg",
+                "roles": ["thumbnail"]
+            }
+        });
+        let transport = FakeStacTransport {
+            response: page.to_string(),
+            next_response: None,
+            post_next_response: None,
+            requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
+        };
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            transport,
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+
+        let evidence = client.search_evidence(&query, 20).unwrap();
+
+        assert_eq!(evidence.len(), 1);
+        assert_eq!(evidence[0].scene().id().as_str(), "S2A_20260101T103421");
+        assert_eq!(evidence[0].assets().len(), 2);
+        assert_eq!(evidence[0].assets()[0].key(), "visual");
+        assert_eq!(evidence[0].assets()[1].key(), "thumbnail");
     }
 
     #[test]
