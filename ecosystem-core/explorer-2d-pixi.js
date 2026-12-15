@@ -28,6 +28,7 @@ export async function createPixiRenderer(canvas, options = {}){
  await app.init({canvas,backgroundAlpha:0,antialias:true,autoDensity:true,resolution:Math.min(window.devicePixelRatio||1,1.75),powerPreference:"high-performance",preference:"webgl",clearBeforeRender:true,autoStart:false});
  app.stage.eventMode="none";
  canvas.dataset.renderer="pixijs-webgl";
+ canvas.dataset.nodeShape=organicJunctions?"organic-anastomosis":"polygonal";
  const field=new Graphics(),filaments=new Graphics(),junctions=new Graphics(),labels=new Container();
  app.stage.addChild(field,filaments,junctions,labels);
  const labelPool=new Map();
