@@ -303,6 +303,63 @@ fn next_page_url(
     Ok(next_page)
 }
 
+/// Accepts absolute HTTPS asset links with a non-empty, syntactically
+/// constrained authority. Credentials are deliberately not accepted.
+fn is_valid_asset_href(value: &str) -> bool {
+    let Some(remainder) = value.strip_prefix("https://") else {
+        return false;
+    };
+    if value.chars().any(char::is_control) || value.chars().any(char::is_whitespace) {
+        return false;
+    }
+    let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
+    let authority = &remainder[..authority_end];
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+
+    let host = if authority.starts_with('[') {
+        let Some(close) = authority.find(']') else {
+            return false;
+        };
+        let address = &authority[1..close];
+        if address.is_empty()
+            || !address
+                .chars()
+                .all(|character| character.is_ascii_hexdigit() || character == ':' || character == '.')
+        {
+            return false;
+        }
+        let suffix = &authority[close + 1..];
+        if !suffix.is_empty()
+            && !(suffix.starts_with(':')
+                && suffix[1..].parse::<u16>().is_ok())
+        {
+            return false;
+        }
+        return true;
+    } else {
+        authority.split(':').next().unwrap_or_default()
+    };
+
+    if host.is_empty()
+        || host.starts_with('.')
+        || host.ends_with('.')
+        || host.contains("..")
+        || !host
+            .chars()
+            .all(|character| character.is_ascii_alphanumeric() || character == '.' || character == '-')
+    {
+        return false;
+    }
+    if let Some((_, port)) = authority.rsplit_once(':') {
+        if port.is_empty() || port.parse::<u16>().is_err() {
+            return false;
+        }
+    }
+    true
+}
+
 /// Pagination is restricted to the configured HTTPS origin to prevent a
 /// catalogue response from redirecting the client to an unrelated host.
 fn is_same_https_origin(endpoint: &str, candidate: &str) -> bool {
@@ -605,11 +662,7 @@ pub fn decode_stac_item_records(
                     let href = asset
                         .get("href")
                         .and_then(Value::as_str)
-                        .filter(|href| {
-                            href.starts_with("https://")
-                                && !href.chars().any(char::is_control)
-                                && !href.chars().any(char::is_whitespace)
-                        })
+                        .filter(|href| is_valid_asset_href(href))
                         .ok_or(StacDecodeError::InvalidItem)?;
                     let media_type = match asset.get("type") {
                         None | Some(Value::Null) => None,
