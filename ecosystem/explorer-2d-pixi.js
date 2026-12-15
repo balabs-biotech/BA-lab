@@ -25,8 +25,8 @@ export function createPixiRenderer(canvas) {
   return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
-    maxOverviewEdgeDepth: 2,
-    maxOverviewCrossEdgeScale: 3.2,
+    maxOverviewEdgeDepth: Infinity,
+    maxOverviewCrossEdgeScale: 0,
     backgroundColor: 0x0c1424,
     fieldGlowColor: 0x17263a,
     starColor: 0xded9cc,
