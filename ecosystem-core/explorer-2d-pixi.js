@@ -116,7 +116,7 @@ export async function createPixiRenderer(canvas, options = {}){
    if(sx < -80 || sx > width+80 || sy < 45 || sy > height+45)continue;
    const threshold=n.level===0?0:n.level===1?.6:n.level===2?1.3:n.level===3?2.55:4.3;
    const isHubSubpage=n.rootId==="mycology-center"&&n.level===1;
-   const show=n.level===0||isHubSubpage||(alpha>.5&&scale>threshold)||lineage.has(n.id);
+   const show=n.level===0||(isHubSubpage&&scale>=.68)||(alpha>.5&&scale>threshold)||lineage.has(n.id);
    if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:isHubSubpage?2.5:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});
   }
   candidates.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
@@ -135,11 +135,11 @@ export async function createPixiRenderer(canvas, options = {}){
    const fontSize=n.level===0?clamp(10.2+Math.log2(Math.max(.5,scale))*.9,9,12):isHubSubpage?clamp(8.8+Math.log2(Math.max(.7,scale))*.55,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
    label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0||isHubSubpage?"650":"500";
    label.style.fill=colorRootLabels&&(n.level===0||isHubSubpage)?(palette[n.colorKey]??theme.accent):theme.text;
-   const angle=coreRoot?Math.PI:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
+   const angle=coreRoot?-Math.PI/2:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
    const isSelected=selected?.id===n.id;
-   const anchorX=isSelected ? 0.5 : coreRoot ? 1 : dx>.32 ? 0 : dx<-.32 ? 1 : 0.5;
-   const anchorY=isSelected ? 0.5 : coreRoot ? 0.5 : dy>.48 ? 0 : dy<-.48 ? 1 : 0.5;
-   const radius=n.level===0?Math.max(15,n.r*scale+10):isHubSubpage?Math.max(40,n.r*scale+36):Math.max(7,n.r*scale+5);
+   const anchorX=isSelected ? 0.5 : coreRoot ? 0.5 : dx>.32 ? 0 : dx<-.32 ? 1 : 0.5;
+   const anchorY=isSelected ? 0.5 : coreRoot ? 1 : dy>.48 ? 0 : dy<-.48 ? 1 : 0.5;
+   const radius=n.level===0?Math.max(15,n.r*scale+10):isHubSubpage?Math.max(20,n.r*scale+18):Math.max(7,n.r*scale+5);
    const xMin=anchorX===1?label.width+5:anchorX===.5?label.width/2+5:5;
    const xMax=anchorX===0?width-label.width-5:anchorX===.5?width-label.width/2-5:width-5;
    const yMin=anchorY===1?label.height+64:anchorY===.5?label.height/2+64:64;
@@ -149,7 +149,7 @@ export async function createPixiRenderer(canvas, options = {}){
    label.anchor.set(anchorX,anchorY);label.position.set(x,y);label.alpha=alpha;label.visible=true;
    const box={left:x-(anchorX===1?label.width:anchorX===.5?label.width/2:0),right:x+(anchorX===0?label.width:anchorX===.5?label.width/2:0),top:y-(anchorY===1?label.height:anchorY===.5?label.height/2:0),bottom:y+(anchorY===0?label.height:anchorY===.5?label.height/2:0)};
    const collides=occupied.some(o=>box.left<o.right+7&&box.right>o.left-7&&box.top<o.bottom+5&&box.bottom>o.top-5);
-   if(collides&&selected?.id!==n.id&&n.level!==0&&!isHubSubpage){label.visible=false;continue;}
+   if(collides&&selected?.id!==n.id&&n.level!==0){label.visible=false;continue;}
    occupied.push(box);hitBoxes[n.id]=box;live.add(n.id);drawn++;
   }
   for(const [id,label] of labelPool){if(!live.has(id))label.visible=false;}
