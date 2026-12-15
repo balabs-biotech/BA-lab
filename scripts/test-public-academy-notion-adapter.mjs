@@ -28,6 +28,10 @@ for(const lang of ["fr","en","ar","pt"]){
   assert.ok(shell.every(radius=>Math.abs(radius-shell[0])<1e-7),`${lang}: ${key} must occupy one exact concentric generation ring; ${JSON.stringify(shell)}`);
  }
  assert.ok(graph.stats.mycologyBranchPageCount>=40,`${lang}: the complete mycology branch must be present`);
+ const organismNodes=graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level>0&&/fiche d[’']organisme|fiche d[’']esp[eè]ce/i.test(node.title));
+ assert.ok(organismNodes.length>=20,`${lang}: organism and species pages must be included in the common mycology orbit`);
+ const organismRadii=organismNodes.map(node=>Math.hypot(node.x,node.y));
+ assert.ok(organismRadii.every(radius=>Math.abs(radius-organismRadii[0])<1e-7),`${lang}: all mycology organism/species pages must share one common radius; ${JSON.stringify(organismRadii)}`);
  assert.equal(graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level===1).length,3);
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
  assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
@@ -59,6 +63,9 @@ assert.match(rendererSource,/primary: 1.5/);
 assert.match(rendererSource,/verified: 1.2/);
 assert.match(rendererSource,/cross: 0.55/);
 assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)"));
+assert.match(rendererSource,/maxOverviewEdgeDepth: Infinity/,"All hierarchy generations must remain visible in the initial overview");
+assert.match(rendererSource,/maxOverviewCrossEdgeScale: 0/,"Documented cross-links must be visible without zooming");
+assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),\.12\)/,"Deep links must retain a faint but visible overview presence");
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
