@@ -527,7 +527,7 @@ fn resolve_public_asset_socket_addresses(
 fn is_public_asset_ipv6(address: std::net::Ipv6Addr) -> bool {
     let segments = address.segments();
     let global_unicast = segments[0] & 0xe000 == 0x2000;
-    !( !global_unicast
+    !(!global_unicast
         || address.is_unspecified()
         || address.is_loopback()
         || address.is_multicast()
@@ -1927,9 +1927,7 @@ mod tests {
         )
         .unwrap()
         .remove(0);
-        let changed_item = FEATURE_COLLECTION
-            .replace("S2A_20260101T103421", "S2B_20260101T103421")
-;
+        let changed_item = FEATURE_COLLECTION.replace("S2A_20260101T103421", "S2B_20260101T103421");
         let item: serde_json::Value = serde_json::from_str(&changed_item).unwrap();
         let client = super::StacItemSearchClient::new(
             "https://catalogue.example/search",
