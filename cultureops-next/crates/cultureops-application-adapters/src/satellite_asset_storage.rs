@@ -3,7 +3,8 @@
 //! The returned reference contains only a scene ID, provider asset key, SHA-256
 //! digest and byte length. It never contains a filesystem path or signed URL.
 
-use cultureops_storage_filesystem::{BlobId, BlobStoreError, FilesystemBlobStore};
+use cultureops_storage_filesystem::{BlobId, BlobMetadata, BlobStoreError, FilesystemBlobStore};
+use std::fs::File;
 use std::io::Read;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -36,6 +37,8 @@ impl StoredSatelliteAsset {
 pub enum SatelliteAssetStorageError {
     InvalidSceneId,
     InvalidAssetKey,
+    InvalidBlobReference,
+    BlobSizeMismatch,
     BlobStore(BlobStoreError),
 }
 
@@ -43,6 +46,21 @@ impl From<BlobStoreError> for SatelliteAssetStorageError {
     fn from(error: BlobStoreError) -> Self {
         Self::BlobStore(error)
     }
+}
+
+/// Opens a previously referenced blob only after rechecking its SHA-256 and size.
+pub fn open_verified_satellite_asset(
+    store: &FilesystemBlobStore,
+    sha256: &str,
+    expected_size_bytes: u64,
+) -> Result<(BlobMetadata, File), SatelliteAssetStorageError> {
+    let id = BlobId::parse(sha256)
+        .map_err(|_| SatelliteAssetStorageError::InvalidBlobReference)?;
+    let (metadata, file) = store.open_verified(&id)?;
+    if metadata.size_bytes != expected_size_bytes {
+        return Err(SatelliteAssetStorageError::BlobSizeMismatch);
+    }
+    Ok((metadata, file))
 }
 
 /// Persists bytes from a completed STAC download and returns a path-free reference.
@@ -110,6 +128,38 @@ mod tests {
         file.read_to_end(&mut contents).unwrap();
         assert_eq!(contents, b"raster tile bytes");
 
+        drop(store);
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn verified_open_checks_the_reference_size_as_well_as_digest() {
+        let (store, root) = store();
+        let stored = store_satellite_asset(
+            &store,
+            "scene-verify",
+            "B04",
+            Cursor::new(b"verified raster"),
+        ).unwrap();
+
+        let (metadata, mut file) = open_verified_satellite_asset(
+            &store,
+            stored.blob_id().as_str(),
+            stored.size_bytes(),
+        ).unwrap();
+        assert_eq!(metadata.id, *stored.blob_id());
+        let mut contents = Vec::new();
+        file.read_to_end(&mut contents).unwrap();
+        assert_eq!(contents, b"verified raster");
+
+        assert_eq!(
+            open_verified_satellite_asset(
+                &store,
+                stored.blob_id().as_str(),
+                stored.size_bytes() + 1,
+            ).err(),
+            Some(SatelliteAssetStorageError::BlobSizeMismatch)
+        );
         drop(store);
         let _ = std::fs::remove_dir_all(root);
     }
