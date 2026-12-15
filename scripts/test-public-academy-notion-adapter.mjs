@@ -15,7 +15,7 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
  assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
  assert.equal(graph.byId.get("myco-other").data.children.length,10);
- assert.ok(graph.edges.filter(edge=>edge.hubLink).every(edge=>edge.depth===0&&edge.primaryHypha));
+ assert.equal(graph.edges.filter(edge=>edge.hubLink).length,0,"The public explorer must follow the Academy no-spoke morphology");
  assert.ok(graph.nodes.filter(node=>node.level>0).every(node=>node.parent&&graph.byId.has(node.parent)));
  console.log(`✓ ${lang}: Notion parent/child adapter connected to Academy graph`);
 }
