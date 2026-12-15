@@ -1352,6 +1352,48 @@ mod tests {
     }
 
     #[test]
+    fn search_client_rejects_invalid_https_authorities_and_credentials() {
+        for endpoint in [
+            "https:///missing-host/search",
+            "https://user@catalogue.example/search",
+            "https://catalogue.example:99999/search",
+            "https://bad host.example/search",
+        ] {
+            let transport = FakeStacTransport {
+                response: FEATURE_COLLECTION.to_owned(),
+                next_response: None,
+                post_next_response: None,
+                requests: std::cell::RefCell::new(Vec::new()),
+                get_requests: std::cell::RefCell::new(Vec::new()),
+            };
+            assert!(
+                matches!(
+                    super::StacItemSearchClient::new(
+                        endpoint,
+                        EnvironmentalProvider::CopernicusSentinel2,
+                        vec!["sentinel-2-l2a".to_owned()],
+                        transport,
+                    ),
+                    Err(super::StacClientError::InvalidEndpoint)
+                ),
+                "accepted invalid STAC endpoint: {endpoint}"
+            );
+        }
+    }
+
+    #[test]
+    fn pagination_origin_compares_normalized_default_ports() {
+        assert!(super::is_same_https_origin(
+            "https://catalogue.example/search",
+            "https://catalogue.example:443/page-2"
+        ));
+        assert!(!super::is_same_https_origin(
+            "https://catalogue.example/search",
+            "https://catalogue.example:8443/page-2"
+        ));
+    }
+
+    #[test]
     fn search_client_rejects_non_https_endpoint_before_transport() {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
