@@ -1032,8 +1032,8 @@ mod tests {
             "https://earth-search.example/items/previous-scene",
         )
         .unwrap();
-        let existing = cultureops_green_tech::SatelliteSceneCatalogue::new(vec![existing_scene])
-            .unwrap();
+        let existing =
+            cultureops_green_tech::SatelliteSceneCatalogue::new(vec![existing_scene]).unwrap();
 
         let updated = client.search_and_append(&existing, &query, 25).unwrap();
 
