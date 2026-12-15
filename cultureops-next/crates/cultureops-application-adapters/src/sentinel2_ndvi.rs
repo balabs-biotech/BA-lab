@@ -1,5 +1,4 @@
 //! Sentinel-2 NDVI calculation from aligned red and near-infrared reflectance samples.
-
 /// Failure modes when deriving NDVI from a raster window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sentinel2NdviError {
@@ -36,13 +35,26 @@ impl Sentinel2RasterBand {
         height: usize,
         samples: Vec<Option<f64>>,
     ) -> Self {
-        Self { asset_key: asset_key.into(), width, height, samples }
+        Self {
+            asset_key: asset_key.into(),
+            width,
+            height,
+            samples,
+        }
     }
 
-    pub fn asset_key(&self) -> &str { &self.asset_key }
-    pub fn width(&self) -> usize { self.width }
-    pub fn height(&self) -> usize { self.height }
-    pub fn samples(&self) -> &[Option<f64>] { &self.samples }
+    pub fn asset_key(&self) -> &str {
+        &self.asset_key
+    }
+    pub fn width(&self) -> usize {
+        self.width
+    }
+    pub fn height(&self) -> usize {
+        self.height
+    }
+    pub fn samples(&self) -> &[Option<f64>] {
+        &self.samples
+    }
 }
 
 /// Validates the B04/B08 pixel grids before pairing samples by row-major index.
@@ -69,7 +81,11 @@ pub fn calculate_sentinel2_ndvi_from_bands(
         return Err(Sentinel2NdviError::MismatchedBandDimensions);
     }
 
-    let aligned = red.samples.iter().copied().zip(nir.samples.iter().copied())
+    let aligned = red
+        .samples
+        .iter()
+        .copied()
+        .zip(nir.samples.iter().copied())
         .collect::<Vec<_>>();
     calculate_sentinel2_ndvi(&aligned)
 }
@@ -183,8 +199,8 @@ pub fn calculate_sentinel2_ndvi_product(
     nir_asset_key: &str,
     samples: &[(Option<f64>, Option<f64>)],
 ) -> Result<cultureops_green_tech::SatelliteNdviProduct, Sentinel2NdviProductError> {
-    let statistics = calculate_sentinel2_ndvi(samples)
-        .map_err(Sentinel2NdviProductError::Calculation)?;
+    let statistics =
+        calculate_sentinel2_ndvi(samples).map_err(Sentinel2NdviProductError::Calculation)?;
     cultureops_green_tech::SatelliteNdviProduct::new(
         evidence,
         red_asset_key,
@@ -211,7 +227,7 @@ mod tests {
 
     #[test]
     fn raster_band_windows_require_matching_dimensions_and_pixel_counts() {
-        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2RasterBand, Sentinel2NdviError};
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand};
 
         let red = Sentinel2RasterBand::new("B04", 2, 1, vec![Some(0.2), Some(0.1)]);
         let nir = Sentinel2RasterBand::new("B08", 2, 1, vec![Some(0.6), Some(0.3)]);
@@ -234,7 +250,7 @@ mod tests {
 
     #[test]
     fn raster_band_windows_reject_wrong_band_identity_and_empty_dimensions() {
-        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2RasterBand, Sentinel2NdviError};
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand};
 
         let red = Sentinel2RasterBand::new("B08", 2, 1, vec![Some(0.2), Some(0.1)]);
         let nir = Sentinel2RasterBand::new("B04", 2, 1, vec![Some(0.6), Some(0.3)]);
@@ -316,11 +332,26 @@ mod tests {
             Some(2.0),
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/ndvi-integration-scene",
-        ).unwrap();
-        let evidence = SatelliteSceneEvidence::new(scene, vec![
-            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-        ]).unwrap();
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
         let samples = [(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))];
 
         let product = calculate_sentinel2_ndvi_product(&evidence, "B04", "B08", &samples).unwrap();
@@ -342,11 +373,16 @@ mod tests {
             None,
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/ndvi-missing-band-scene",
-        ).unwrap();
-        let evidence = SatelliteSceneEvidence::new(scene, vec![
-            SatelliteAssetDescriptor::new("B04", None, vec![]).unwrap(),
-            SatelliteAssetDescriptor::new("B08", None, vec![]).unwrap(),
-        ]).unwrap();
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new("B04", None, vec![]).unwrap(),
+                SatelliteAssetDescriptor::new("B08", None, vec![]).unwrap(),
+            ],
+        )
+        .unwrap();
         let samples = [(Some(0.2), Some(0.6))];
 
         assert_eq!(
