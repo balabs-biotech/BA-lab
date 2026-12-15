@@ -23,7 +23,6 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
     }
 }
 
-
 /// Minimal transport boundary for STAC ItemSearch POST requests.
 pub trait StacHttpTransport {
     fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
@@ -567,8 +566,8 @@ mod tests {
             transport,
         )
         .unwrap();
-        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
-            .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
         let scenes = client.search(&query, 25).unwrap();
 
         assert_eq!(scenes.len(), 1);
@@ -596,5 +595,4 @@ mod tests {
             Err(super::StacClientError::InvalidEndpoint)
         ));
     }
-
 }
