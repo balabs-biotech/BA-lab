@@ -1005,6 +1005,54 @@ mod tests {
     }
 
     #[test]
+    fn search_and_append_integrates_provider_results_into_green_tech_catalogue() {
+        let transport = FakeStacTransport {
+            response: FEATURE_COLLECTION.to_owned(),
+            next_response: None,
+            post_next_response: None,
+            requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
+        };
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            transport,
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+        let existing_scene = cultureops_green_tech::SatelliteScene::new(
+            "previous-scene",
+            EnvironmentalProvider::EarthSearchAws,
+            "sentinel-2-l2a",
+            1_767_263_660,
+            None,
+            [1.0, 35.0, 2.0, 36.0],
+            "https://earth-search.example/items/previous-scene",
+        )
+        .unwrap();
+        let existing = cultureops_green_tech::SatelliteSceneCatalogue::new(vec![existing_scene])
+            .unwrap();
+
+        let updated = client.search_and_append(&existing, &query, 25).unwrap();
+
+        assert_eq!(existing.scenes().len(), 1);
+        assert_eq!(updated.scenes().len(), 2);
+        assert_eq!(updated.scenes()[0].id().as_str(), "previous-scene");
+        assert_eq!(updated.scenes()[1].id().as_str(), "S2A_20260101T103421");
+        assert_eq!(
+            updated.scenes()[1].provider(),
+            EnvironmentalProvider::CopernicusSentinel2
+        );
+        assert_eq!(updated.scenes()[1].collection(), "sentinel-2-l2a");
+        assert_eq!(
+            updated.scenes()[1].source_url(),
+            "https://catalogue.example/items/S2A_20260101T103421"
+        );
+    }
+
+    #[test]
     fn search_client_rejects_non_https_endpoint_before_transport() {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
