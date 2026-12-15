@@ -1123,6 +1123,75 @@ mod tests {
     }
 
     #[test]
+    fn search_records_preserves_asset_metadata_across_post_pagination() {
+        let mut first_page: serde_json::Value =
+            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        first_page["features"][0]["assets"] = serde_json::json!({
+            "visual": {
+                "href": "https://assets.example/first.tif",
+                "type": "image/tiff",
+                "roles": ["overview"]
+            }
+        });
+        first_page["links"] = serde_json::json!([{
+            "rel": "next",
+            "method": "POST",
+            "href": "https://catalogue.example/search",
+            "body": {"page": 2}
+        }]);
+
+        let mut second_page: serde_json::Value = serde_json::from_str(
+            &FEATURE_COLLECTION
+                .replace("S2A_20260101T103421", "S2B_20260102T103421")
+                .replace("2026-01-01T10:34:21Z", "2026-01-02T10:34:21Z")
+                .replace(
+                    "https://catalogue.example/items/S2A_20260101T103421",
+                    "https://catalogue.example/items/S2B_20260102T103421",
+                ),
+        )
+        .unwrap();
+        second_page["features"][0]["assets"] = serde_json::json!({
+            "visual": {
+                "href": "https://assets.example/second.tif",
+                "type": "image/tiff",
+                "roles": ["data"]
+            }
+        });
+
+        let transport = FakeStacTransport {
+            response: first_page.to_string(),
+            next_response: None,
+            post_next_response: Some(second_page.to_string()),
+            requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
+        };
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            transport,
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+
+        let records = client.search_records(&query, 25).unwrap();
+
+        assert_eq!(records.len(), 2);
+        assert_eq!(
+            records[0].scene.source_url(),
+            "https://catalogue.example/items/S2A_20260101T103421"
+        );
+        assert_eq!(records[0].assets[0].href, "https://assets.example/first.tif");
+        assert_eq!(
+            records[1].scene.source_url(),
+            "https://catalogue.example/items/S2B_20260102T103421"
+        );
+        assert_eq!(records[1].assets[0].href, "https://assets.example/second.tif");
+        assert_eq!(records[1].assets[0].roles, vec!["data"]);
+    }
+
+    #[test]
     fn rejects_post_pagination_without_object_body() {
         let mut response: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         response["links"] = serde_json::json!([{
