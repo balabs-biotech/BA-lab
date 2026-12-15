@@ -18,8 +18,9 @@ mod nasa_power;
 mod sentinel2_ndvi;
 mod stac_catalogue;
 pub use sentinel2_ndvi::{
-    calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_product, Sentinel2NdviError,
-    Sentinel2NdviProductError, Sentinel2NdviStatistics,
+    calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_from_bands,
+    calculate_sentinel2_ndvi_product, Sentinel2NdviError, Sentinel2NdviProductError,
+    Sentinel2NdviStatistics, Sentinel2RasterBand,
 };
 
 pub use stac_catalogue::{
