@@ -452,7 +452,10 @@ mod satellite_scene_query_tests {
         let matches = catalogue.query(&query);
 
         assert_eq!(
-            matches.iter().map(|scene| scene.id().as_str()).collect::<Vec<_>>(),
+            matches
+                .iter()
+                .map(|scene| scene.id().as_str())
+                .collect::<Vec<_>>(),
             vec!["from", "until"]
         );
     }
@@ -470,7 +473,10 @@ mod satellite_scene_query_tests {
         let matches = catalogue.query(&query);
 
         assert_eq!(
-            matches.iter().map(|scene| scene.id().as_str()).collect::<Vec<_>>(),
+            matches
+                .iter()
+                .map(|scene| scene.id().as_str())
+                .collect::<Vec<_>>(),
             vec!["clear"]
         );
     }
