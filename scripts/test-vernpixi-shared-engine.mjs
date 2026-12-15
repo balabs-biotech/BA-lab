@@ -46,6 +46,11 @@ const petri = createVernpixiNetwork(petriTree, {
 });
 const localPetriEdges = petri.edges.filter(edge => edge.localAnastomosis === true);
 assert.ok(localPetriEdges.length >= 8, "Each universe should develop local hyphal cross-links, not only radial branches");
+for (const root of petriTree) {
+ if (root.id === "mycology-center") continue;
+ assert.ok(localPetriEdges.some(edge => edge.a.rootId === root.id),
+  "Universe " + root.id + " must contain at least one local hyphal anastomosis");
+}
 assert.equal(petri.stats.localAnastomoses, localPetriEdges.length);
 for (const edge of localPetriEdges) {
  assert.equal(edge.a.rootId, edge.b.rootId, "Local anastomoses must stay inside one universe");
