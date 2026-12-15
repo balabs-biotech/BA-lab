@@ -459,14 +459,28 @@ pub struct StoredSatelliteAssetReference {
 }
 
 impl StoredSatelliteAssetReference {
-    pub fn scene_id(&self) -> &str { &self.scene_id }
-    pub fn asset_key(&self) -> &str { &self.asset_key }
-    pub fn sha256(&self) -> &str { &self.sha256 }
-    pub fn size_bytes(&self) -> u64 { self.size_bytes }
+    pub fn scene_id(&self) -> &str {
+        &self.scene_id
+    }
+    pub fn asset_key(&self) -> &str {
+        &self.asset_key
+    }
+    pub fn sha256(&self) -> &str {
+        &self.sha256
+    }
+    pub fn size_bytes(&self) -> u64 {
+        self.size_bytes
+    }
 }
 
 fn satellite_asset_record_id(scene_id: &str, asset_key: &str) -> String {
-    format!("{}:{}{}:{}", scene_id.len(), scene_id, asset_key.len(), asset_key)
+    format!(
+        "{}:{}{}:{}",
+        scene_id.len(),
+        scene_id,
+        asset_key.len(),
+        asset_key
+    )
 }
 
 fn validate_satellite_asset_reference(
@@ -479,7 +493,9 @@ fn validate_satellite_asset_reference(
         || asset_key.trim().is_empty()
         || asset_key.chars().any(char::is_control)
         || sha256.len() != 64
-        || !sha256.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        || !sha256
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
     {
         return Err(SqliteStorageError::InvalidSatelliteAssetReference);
     }
@@ -1644,7 +1660,8 @@ impl SqliteTransaction {
             "asset_key": asset_key,
             "sha256": sha256,
             "size_bytes": size_bytes,
-        }).to_string();
+        })
+        .to_string();
         self.put_record(
             "satellite_asset_blob_reference",
             &satellite_asset_record_id(scene_id, asset_key),
@@ -1658,29 +1675,44 @@ impl SqliteTransaction {
         scene_id: &str,
         asset_key: &str,
     ) -> Result<Option<StoredSatelliteAssetReference>, SqliteStorageError> {
-        if scene_id.trim().is_empty() || scene_id.chars().any(char::is_control)
-            || asset_key.trim().is_empty() || asset_key.chars().any(char::is_control)
+        if scene_id.trim().is_empty()
+            || scene_id.chars().any(char::is_control)
+            || asset_key.trim().is_empty()
+            || asset_key.chars().any(char::is_control)
         {
             return Err(SqliteStorageError::InvalidSatelliteAssetReference);
         }
         let Some(payload) = self.get_record(
             "satellite_asset_blob_reference",
             &satellite_asset_record_id(scene_id, asset_key),
-        )? else {
+        )?
+        else {
             return Ok(None);
         };
         let value: serde_json::Value = serde_json::from_str(&payload)
             .map_err(|_| SqliteStorageError::InvalidSatelliteAssetReference)?;
-        if value.get("schema_version").and_then(serde_json::Value::as_u64) != Some(1) {
+        if value
+            .get("schema_version")
+            .and_then(serde_json::Value::as_u64)
+            != Some(1)
+        {
             return Err(SqliteStorageError::InvalidSatelliteAssetReference);
         }
-        let stored_scene = value.get("scene_id").and_then(serde_json::Value::as_str)
+        let stored_scene = value
+            .get("scene_id")
+            .and_then(serde_json::Value::as_str)
             .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
-        let stored_key = value.get("asset_key").and_then(serde_json::Value::as_str)
+        let stored_key = value
+            .get("asset_key")
+            .and_then(serde_json::Value::as_str)
             .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
-        let sha256 = value.get("sha256").and_then(serde_json::Value::as_str)
+        let sha256 = value
+            .get("sha256")
+            .and_then(serde_json::Value::as_str)
             .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
-        let size_bytes = value.get("size_bytes").and_then(serde_json::Value::as_u64)
+        let size_bytes = value
+            .get("size_bytes")
+            .and_then(serde_json::Value::as_u64)
             .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
         validate_satellite_asset_reference(stored_scene, stored_key, sha256)?;
         if stored_scene != scene_id || stored_key != asset_key {
@@ -9469,22 +9501,29 @@ mod stock_fulfillment_sqlite_port_tests {
         let store = SqliteLocalStore::open(&path).unwrap();
 
         let mut write = store.begin_local(&scope).unwrap();
-        write.put_satellite_asset_reference(
-            "sentinel-scene-42",
-            "B04",
-            "d66c913eea2a6da7ac575b61cb0710f06e2d53a2842d3dcb052d9bf6e5cfbb3b",
-            17,
-        ).unwrap();
+        write
+            .put_satellite_asset_reference(
+                "sentinel-scene-42",
+                "B04",
+                "d66c913eea2a6da7ac575b61cb0710f06e2d53a2842d3dcb052d9bf6e5cfbb3b",
+                17,
+            )
+            .unwrap();
         write.commit().unwrap();
         drop(store);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let mut read = reopened.begin_local(&scope).unwrap();
-        let reference = read.load_satellite_asset_reference("sentinel-scene-42", "B04")
-            .unwrap().unwrap();
+        let reference = read
+            .load_satellite_asset_reference("sentinel-scene-42", "B04")
+            .unwrap()
+            .unwrap();
         assert_eq!(reference.scene_id(), "sentinel-scene-42");
         assert_eq!(reference.asset_key(), "B04");
-        assert_eq!(reference.sha256(), "d66c913eea2a6da7ac575b61cb0710f06e2d53a2842d3dcb052d9bf6e5cfbb3b");
+        assert_eq!(
+            reference.sha256(),
+            "d66c913eea2a6da7ac575b61cb0710f06e2d53a2842d3dcb052d9bf6e5cfbb3b"
+        );
         assert_eq!(reference.size_bytes(), 17);
         read.commit().unwrap();
 
@@ -9495,8 +9534,10 @@ mod stock_fulfillment_sqlite_port_tests {
         );
         let other_scope = LocalStorageScope::from_context(&other_context);
         let mut isolated = reopened.begin_local(&other_scope).unwrap();
-        assert!(isolated.load_satellite_asset_reference("sentinel-scene-42", "B04")
-            .unwrap().is_none());
+        assert!(isolated
+            .load_satellite_asset_reference("sentinel-scene-42", "B04")
+            .unwrap()
+            .is_none());
         isolated.commit().unwrap();
 
         drop(reopened);
@@ -9514,12 +9555,14 @@ mod stock_fulfillment_sqlite_port_tests {
             write.put_satellite_asset_reference("scene-1", "B04", "NOT-A-DIGEST", 10),
             Err(SqliteStorageError::InvalidSatelliteAssetReference)
         ));
-        write.put_satellite_asset_reference(
-            "scene-1",
-            "B04",
-            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-            10,
-        ).unwrap();
+        write
+            .put_satellite_asset_reference(
+                "scene-1",
+                "B04",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                10,
+            )
+            .unwrap();
         assert!(matches!(
             write.put_satellite_asset_reference(
                 "scene-1",
@@ -9534,6 +9577,4 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
-
 }
