@@ -117,9 +117,10 @@ export async function createPixiRenderer(canvas, options = {}){
    if(n.level!==0&&drawn>=labelBudget)continue;
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    let label=labelPool.get(n.id);if(!label){label=new Text({text:n.title,style:style.clone()});labelPool.set(n.id,label);labels.addChild(label);}
-   const coreRoot=n.level===0&&n.shell===0;
-   const rootLabelKey=coreRoot?"mycology-center":n.colorKey;
-   const title=n.level===0&&scale<1.2?(n.shortLabel||n.data?.shortLabel||(shortRoots[lang]||shortRoots.fr)[rootLabelKey]||n.title):n.title;
+   const coreRoot=n.level===0&&(n.shell===0||n.id==="mycology-center");
+   const rootLabelMap=shortRoots[lang]||shortRoots.fr;
+   const rootLabelKey=coreRoot?"mycology-center":rootLabelMap[n.colorKey]?n.colorKey:n.rootId;
+   const title=n.level===0&&scale<1.2?(n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title):n.title;
    const fontSize=n.level===0?clamp(9+Math.log2(Math.max(.5,scale))*1.1,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
    label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0?"650":"500";
    const angle=coreRoot?Math.PI:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
