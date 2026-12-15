@@ -424,4 +424,62 @@ mod tests {
             Err(super::StacSearchError::InvalidLimit)
         );
     }
+
+    struct FakeStacTransport {
+        response: String,
+        requests: std::cell::RefCell<Vec<(String, String)>>,
+    }
+
+    impl super::StacHttpTransport for FakeStacTransport {
+        fn post_json(&self, url: &str, body: &str) -> Result<String, String> {
+            self.requests
+                .borrow_mut()
+                .push((url.to_owned(), body.to_owned()));
+            Ok(self.response.clone())
+        }
+    }
+
+    #[test]
+    fn search_client_posts_validated_filters_and_decodes_the_catalogue() {
+        let transport = FakeStacTransport {
+            response: FEATURE_COLLECTION.to_owned(),
+            requests: std::cell::RefCell::new(Vec::new()),
+        };
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            transport,
+        )
+        .unwrap();
+        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
+            .unwrap();
+        let scenes = client.search(&query, 25).unwrap();
+
+        assert_eq!(scenes.len(), 1);
+        let requests = client.transport().requests.borrow();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].0, "https://catalogue.example/search");
+        let body: serde_json::Value = serde_json::from_str(&requests[0].1).unwrap();
+        assert_eq!(body["limit"], 25);
+        assert_eq!(body["collections"][0], "sentinel-2-l2a");
+    }
+
+    #[test]
+    fn search_client_rejects_non_https_endpoint_before_transport() {
+        let transport = FakeStacTransport {
+            response: FEATURE_COLLECTION.to_owned(),
+            requests: std::cell::RefCell::new(Vec::new()),
+        };
+        assert!(matches!(
+            super::StacItemSearchClient::new(
+                "http://catalogue.example/search",
+                EnvironmentalProvider::CopernicusSentinel2,
+                vec!["sentinel-2-l2a".to_owned()],
+                transport,
+            ),
+            Err(super::StacClientError::InvalidEndpoint)
+        ));
+    }
+
 }
