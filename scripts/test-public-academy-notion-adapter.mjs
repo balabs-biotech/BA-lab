@@ -51,10 +51,10 @@ assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overv
 
 assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
 assert.match(rendererSource,/createSharedPixiRenderer/);
-assert.match(rendererSource,/hub: 1\.5/);
-assert.match(rendererSource,/primary: 1\.5/);
-assert.match(rendererSource,/verified: 1\.2/);
-assert.match(rendererSource,/cross: 0\.55/);
+assert.match(rendererSource,/hub: 2.1/);
+assert.match(rendererSource,/primary: 2.0/);
+assert.match(rendererSource,/verified: 1.65/);
+assert.match(rendererSource,/cross: 0.65/);
 assert.match(rendererSource,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
