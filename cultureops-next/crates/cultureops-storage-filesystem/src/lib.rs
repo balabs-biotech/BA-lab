@@ -333,9 +333,18 @@ mod tests {
 
     #[test]
     fn blob_ids_reject_path_traversal_and_noncanonical_hex() {
-        assert_eq!(BlobId::parse("../secret").err(), Some(BlobStoreError::InvalidBlobId));
-        assert_eq!(BlobId::parse(&"A".repeat(64)).err(), Some(BlobStoreError::InvalidBlobId));
-        assert_eq!(BlobId::parse(&"g".repeat(64)).err(), Some(BlobStoreError::InvalidBlobId));
+        assert_eq!(
+            BlobId::parse("../secret").err(),
+            Some(BlobStoreError::InvalidBlobId)
+        );
+        assert_eq!(
+            BlobId::parse(&"A".repeat(64)).err(),
+            Some(BlobStoreError::InvalidBlobId)
+        );
+        assert_eq!(
+            BlobId::parse(&"g".repeat(64)).err(),
+            Some(BlobStoreError::InvalidBlobId)
+        );
     }
 
     #[test]
