@@ -1,7 +1,8 @@
 //! Read-only STAC ItemSearch adapter for satellite scene metadata.
 
 use cultureops_green_tech::{
-    EnvironmentalProvider, SatelliteCatalogueError, SatelliteScene, SatelliteSceneCatalogue, SatelliteSceneQuery,
+    EnvironmentalProvider, SatelliteCatalogueError, SatelliteScene, SatelliteSceneCatalogue,
+    SatelliteSceneQuery,
 };
 use serde_json::Value;
 
@@ -21,7 +22,6 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
         Self::InvalidScene(error)
     }
 }
-
 
 /// Validation failures while constructing a STAC ItemSearch request.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -97,9 +97,8 @@ fn format_unix_seconds(timestamp: i64) -> String {
     let shifted = days + 719_468;
     let era = shifted.div_euclid(146_097);
     let day_of_era = shifted - era * 146_097;
-    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524
-        - day_of_era / 146_096)
-        / 365;
+    let year_of_era =
+        (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
     let mut year = year_of_era + era * 400;
     let day_of_year = day_of_era
         - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
