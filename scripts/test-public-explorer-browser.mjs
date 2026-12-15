@@ -56,7 +56,9 @@ try {
       const stage = canvas?.parentElement;
       const rect = stage?.getBoundingClientRect();
       const visibleLabels = JSON.parse(canvas?.dataset.visibleNodeLabels || "{}");
-      const expectedLabels = ["MYCOLOGIE", "MICROBIO", "PLANTES", "ÉCO", "PROCÉDÉS", "MATIÈRES", "INGÉ", "NUMÉRIQUE", "PHYSIQUE"];
+      const expectedLabels = innerWidth >= 1100
+        ? ["MYCOLOGIE", "MICROBIOLOGIE", "PLANTES", "ÉCOLOGIE", "PROCÉDÉS", "BIOMATÉRIAUX", "INSTRUMENTATION", "NUMÉRIQUE", "PHYSIQUE"]
+        : ["MYCOLOGIE", "MICROBIO", "PLANTES", "ÉCO", "PROCÉDÉS", "MATIÈRES", "INGÉ", "NUMÉRIQUE", "PHYSIQUE"];
       return {
         viewport: { width: innerWidth, height: innerHeight },
         document: {
