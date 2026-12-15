@@ -922,5 +922,4 @@ mod tests {
         assert_eq!(request.start_date(), "20240229");
         assert_eq!(request.community(), NasaPowerCommunity::Re);
     }
-
 }
