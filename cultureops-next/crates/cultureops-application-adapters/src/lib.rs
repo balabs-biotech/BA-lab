@@ -15,8 +15,8 @@ mod measurement_composition;
 mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
-mod stac_catalogue;
-pub use stac_catalogue::{
+mod stac_catalogue;\nmod satellite_asset_storage;
+pub use satellite_asset_storage::{store_satellite_asset, SatelliteAssetStorageError, StoredSatelliteAsset};\npub use stac_catalogue::{
     build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
     decode_stac_item_records, search_and_persist_satellite_evidence,
     SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
