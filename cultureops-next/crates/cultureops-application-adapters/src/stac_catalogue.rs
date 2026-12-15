@@ -228,9 +228,7 @@ pub struct StacProviderConfig {
 }
 
 impl StacProviderConfig {
-    pub fn for_provider(
-        provider: EnvironmentalProvider,
-    ) -> Result<Self, StacProviderConfigError> {
+    pub fn for_provider(provider: EnvironmentalProvider) -> Result<Self, StacProviderConfigError> {
         let (endpoint, collection) = match provider {
             EnvironmentalProvider::CopernicusSentinel2 => (
                 "https://stac.opensearch.dataspace.copernicus.eu/v1/search",
@@ -733,9 +731,7 @@ mod tests {
         );
         assert_eq!(copernicus.collections(), &["sentinel-2-l2a".to_owned()]);
 
-        let earth_search =
-            super::StacProviderConfig::for_provider(EnvironmentalProvider::EarthSearchAws)
-                .unwrap();
+        let earth_search = super::StacProviderConfig::for_provider(EnvironmentalProvider::EarthSearchAws).unwrap();
         assert_eq!(
             earth_search.endpoint(),
             "https://earth-search.aws.element84.com/v1/search"
