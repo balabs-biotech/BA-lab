@@ -115,6 +115,14 @@ try {
       }
     }
 
+    await page.locator("#indexToggle").click();
+    await page.locator("#pageSearch").fill("Microscopie");
+    await page.waitForFunction(() => document.querySelectorAll("#pageIndexResults [data-node-id]").length > 0);
+    const indexedTitle = await page.locator("#pageIndexResults [data-node-id] strong").first().textContent();
+    await page.locator("#pageIndexResults [data-node-id]").first().click();
+    await page.waitForFunction(title => document.querySelector("#selection")?.textContent?.includes(title), indexedTitle);
+    await page.waitForFunction(() => document.querySelector("#pageIndex")?.hidden === true);
+
     await page.screenshot({
       path: path.join(artifactDir, `public-explorer-${viewport.name}.png`),
       fullPage: false,
