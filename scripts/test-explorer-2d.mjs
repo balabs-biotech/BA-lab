@@ -271,7 +271,10 @@ try {
     await page.waitForFunction(() => document.querySelector('#loading')?.hidden === true, undefined, { timeout: 30000 });
     await page.waitForFunction(() => document.querySelector('#selection .selection-title')?.textContent === '🧫 Microbiologie & sciences cellulaires');
     assert.equal(await page.locator('#selection .selection-title').textContent(), '🧫 Microbiologie & sciences cellulaires', 'Direct domain URL must focus the requested universe');
-    assert.equal(page.url(), domainUrl.toString(), 'Direct domain entry must remain inside the same explorer route');
+    const focusedDomainUrl = new URL(domainUrl);
+    focusedDomainUrl.searchParams.delete('domain');
+    focusedDomainUrl.searchParams.set('node', 'microbiology');
+    assert.equal(page.url(), focusedDomainUrl.toString(), 'Direct domain entry must normalize to a shareable node deep link inside the explorer');
     await page.locator('#zoomIn').click();
     assert.ok(await page.locator('#field').isVisible(), 'Canvas remains in the same scene after zoom');
     for (const language of ['en', 'ar', 'pt', 'fr']) {
