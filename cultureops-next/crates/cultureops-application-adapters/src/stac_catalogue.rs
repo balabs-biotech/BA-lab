@@ -500,6 +500,30 @@ fn is_public_asset_ipv4(address: std::net::Ipv4Addr) -> bool {
         || in_range([203, 0, 113, 0], 24))
 }
 
+fn are_public_asset_socket_addresses(addresses: &[std::net::SocketAddr]) -> bool {
+    !addresses.is_empty()
+        && addresses.iter().all(|address| match address.ip() {
+            std::net::IpAddr::V4(ip) => is_public_asset_ipv4(ip),
+            std::net::IpAddr::V6(ip) => is_public_asset_ipv6(ip),
+        })
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn resolve_public_asset_socket_addresses(
+    address: &str,
+) -> std::io::Result<Vec<std::net::SocketAddr>> {
+    use std::net::ToSocketAddrs;
+
+    let addresses = address.to_socket_addrs()?.collect::<Vec<_>>();
+    if !are_public_asset_socket_addresses(&addresses) {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "asset host resolved to an empty or non-public address set",
+        ));
+    }
+    Ok(addresses)
+}
+
 fn is_public_asset_ipv6(address: std::net::Ipv6Addr) -> bool {
     let segments = address.segments();
     let global_unicast = segments[0] & 0xe000 == 0x2000;
@@ -1030,6 +1054,7 @@ impl Default for UreqStacAssetHttpTransport {
             agent: ureq::AgentBuilder::new()
                 .redirects(0)
                 .timeout(std::time::Duration::from_secs(60))
+                .resolver(|address: &str| resolve_public_asset_socket_addresses(address))
                 .build(),
         }
     }
