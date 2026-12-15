@@ -959,8 +959,7 @@ mod tests {
         let requests = client.transport().requests.borrow();
         assert_eq!(requests.len(), 2);
         assert_eq!(requests[1].0, "https://catalogue.example/search");
-        let pagination_body: serde_json::Value =
-            serde_json::from_str(&requests[1].1).unwrap();
+        let pagination_body: serde_json::Value = serde_json::from_str(&requests[1].1).unwrap();
         assert_eq!(pagination_body["token"], "page-2");
         assert_eq!(pagination_body["limit"], 17);
         assert!(client.transport().get_requests.borrow().is_empty());
