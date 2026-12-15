@@ -226,8 +226,8 @@ mod tests {
             },
         )
         .unwrap();
-        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
-            .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
         let database = path();
         let store = SqliteLocalStore::open(&database).unwrap();
         let scope = scope();
@@ -237,7 +237,9 @@ mod tests {
             &query,
             10,
             |batch| {
-                let mut transaction = store.begin_local(&scope).map_err(|error| error.to_string())?;
+                let mut transaction = store
+                    .begin_local(&scope)
+                    .map_err(|error| error.to_string())?;
                 transaction
                     .save_satellite_evidence(batch)
                     .map_err(|error| error.to_string())?;
