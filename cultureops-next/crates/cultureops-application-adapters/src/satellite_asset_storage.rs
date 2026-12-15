@@ -147,7 +147,7 @@ mod tests {
             stored.blob_id().as_str(),
             stored.size_bytes(),
         ).unwrap();
-        assert_eq!(metadata.id, *stored.blob_id());
+        assert_eq!(&metadata.id, stored.blob_id());
         let mut contents = Vec::new();
         file.read_to_end(&mut contents).unwrap();
         assert_eq!(contents, b"verified raster");
