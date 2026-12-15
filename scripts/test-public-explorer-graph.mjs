@@ -63,6 +63,17 @@ for(const lang of languages){
  const interterritory=graph.edges.filter(edge=>edge.interterritory===true);
  assert.equal(interterritory.length,7);
  assert.ok(interterritory.every(edge=>edge.visualOnly&&edge.anastomosis&&edge.cross),"Interterritory hyphae must remain visual-only anastomoses");
+ assert.ok(interterritory.every(edge=>!edge.verified&&!edge.fractal),"Visual bridges must not masquerade as Notion relations or hierarchy edges");
+ const parentEdgeByChild=new Map(graph.edges.filter(edge=>!edge.cross).map(edge=>[edge.b.id,edge]));
+ for(const edge of interterritory){
+  for(const [node,tangent] of [[edge.a,edge.tangentA],[edge.b,edge.tangentB]]){
+   const parent=parentEdgeByChild.get(node.id)?.a;
+   assert.ok(parent&&tangent,"Every bridge endpoint must attach to a terminal hypha");
+   const dx=node.x-parent.x,dy=node.y-parent.y,length=Math.hypot(dx,dy);
+   assert.ok((dx*tangent.x+dy*tangent.y)/length>.999,"Cubic bridge tangents must align with their terminal hyphae");
+  }
+ }
+
  const interterritoryAdjacency=new Map(universeIds.map(id=>[id,new Set()]));
  for(const edge of interterritory){
   interterritoryAdjacency.get(edge.a.rootId).add(edge.b.rootId);
