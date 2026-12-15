@@ -14,30 +14,6 @@ pub enum StacDecodeError {
     InvalidDateTime,
     InvalidCatalogue,
     InvalidScene(SatelliteCatalogueError),
-    #[test]
-    fn parses_rfc3339_fractional_seconds_and_timezone_offsets() {
-        assert_eq!(
-            super::parse_rfc3339_unix_seconds("2026-01-01T11:34:21.250+01:00"),
-            Some(1_767_263_661)
-        );
-        assert_eq!(
-            super::parse_rfc3339_unix_seconds("2026-01-01T10:34:21Z"),
-            Some(1_767_263_661)
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_calendar_dates_and_timezone_offsets() {
-        assert_eq!(
-            super::parse_rfc3339_unix_seconds("2026-02-30T10:34:21Z"),
-            None
-        );
-        assert_eq!(
-            super::parse_rfc3339_unix_seconds("2026-01-01T10:34:21+25:00"),
-            None
-        );
-    }
-
 }
 
 impl From<SatelliteCatalogueError> for StacDecodeError {
@@ -298,4 +274,28 @@ mod tests {
             StacDecodeError::InvalidCatalogue
         );
     }
+    #[test]
+    fn parses_rfc3339_fractional_seconds_and_timezone_offsets() {
+        assert_eq!(
+            super::parse_rfc3339_unix_seconds("2026-01-01T11:34:21.250+01:00"),
+            Some(1_767_263_661)
+        );
+        assert_eq!(
+            super::parse_rfc3339_unix_seconds("2026-01-01T10:34:21Z"),
+            Some(1_767_263_661)
+        );
+    }
+
+    #[test]
+    fn rejects_invalid_calendar_dates_and_timezone_offsets() {
+        assert_eq!(
+            super::parse_rfc3339_unix_seconds("2026-02-30T10:34:21Z"),
+            None
+        );
+        assert_eq!(
+            super::parse_rfc3339_unix_seconds("2026-01-01T10:34:21+25:00"),
+            None
+        );
+    }
+
 }
