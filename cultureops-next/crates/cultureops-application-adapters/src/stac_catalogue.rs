@@ -26,6 +26,7 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
 /// Minimal transport boundary for STAC ItemSearch POST requests.
 pub trait StacHttpTransport {
     fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
+    fn get_json(&self, url: &str) -> Result<String, String>;
 }
 
 /// Failures while executing a STAC ItemSearch request.
@@ -35,6 +36,8 @@ pub enum StacClientError {
     Search(StacSearchError),
     Transport(String),
     Decode(StacDecodeError),
+    InvalidPaginationLink,
+    PaginationLimitExceeded,
 }
 
 impl From<StacSearchError> for StacClientError {
@@ -95,16 +98,96 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         query: &SatelliteSceneQuery,
         limit: u32,
     ) -> Result<Vec<SatelliteScene>, StacClientError> {
+        const MAX_PAGES: usize = 100;
+
         let body = build_stac_item_search_body(&self.collections, query, limit)?;
-        let response = self
+        let mut response = self
             .transport
             .post_json(&self.endpoint, &body)
             .map_err(StacClientError::Transport)?;
-        decode_stac_item_collection(self.provider, &response).map_err(StacClientError::Decode)
+        let mut visited = std::collections::HashSet::new();
+        let mut scenes = Vec::new();
+
+        for page_index in 0..MAX_PAGES {
+            let next = next_page_url(&response, &self.endpoint)?;
+            let page_scenes = decode_stac_item_collection(self.provider, &response)?;
+            scenes.extend(page_scenes);
+
+            let Some(next_url) = next else {
+                SatelliteSceneCatalogue::new(scenes.clone())
+                    .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue))?;
+                return Ok(scenes);
+            };
+
+            if !visited.insert(next_url.clone()) {
+                return Err(StacClientError::InvalidPaginationLink);
+            }
+            if page_index + 1 == MAX_PAGES {
+                return Err(StacClientError::PaginationLimitExceeded);
+            }
+            response = self
+                .transport
+                .get_json(&next_url)
+                .map_err(StacClientError::Transport)?;
+        }
+
+        Err(StacClientError::PaginationLimitExceeded)
     }
 
     pub fn transport(&self) -> &T {
         &self.transport
+    }
+}
+
+/// Returns the sole validated STAC next-page URL, if present.
+fn next_page_url(response_json: &str, endpoint: &str) -> Result<Option<String>, StacClientError> {
+    let document: Value =
+        serde_json::from_str(response_json).map_err(|_| StacClientError::Decode(StacDecodeError::InvalidJson))?;
+    let Some(links) = document.get("links").and_then(Value::as_array) else {
+        return Ok(None);
+    };
+
+    let mut next_url = None;
+    for link in links {
+        if link.get("rel").and_then(Value::as_str) != Some("next") {
+            continue;
+        }
+        if next_url.is_some()
+            || link
+                .get("method")
+                .and_then(Value::as_str)
+                .is_some_and(|method| !method.eq_ignore_ascii_case("GET"))
+        {
+            return Err(StacClientError::InvalidPaginationLink);
+        }
+        let href = link
+            .get("href")
+            .and_then(Value::as_str)
+            .ok_or(StacClientError::InvalidPaginationLink)?;
+        if !is_same_https_origin(endpoint, href) {
+            return Err(StacClientError::InvalidPaginationLink);
+        }
+        next_url = Some(href.to_owned());
+    }
+    Ok(next_url)
+}
+
+/// Pagination is restricted to the configured HTTPS origin to prevent a
+/// catalogue response from redirecting the client to an unrelated host.
+fn is_same_https_origin(endpoint: &str, candidate: &str) -> bool {
+    fn origin(value: &str) -> Option<&str> {
+        let remainder = value.strip_prefix("https://")?;
+        let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
+        let authority = &remainder[..authority_end];
+        if authority.is_empty() || authority.contains('@') || authority.chars().any(char::is_control) {
+            return None;
+        }
+        Some(authority)
+    }
+
+    match (origin(endpoint), origin(candidate)) {
+        (Some(expected), Some(actual)) => expected.eq_ignore_ascii_case(actual),
+        _ => false,
     }
 }
 
@@ -133,6 +216,15 @@ impl StacHttpTransport for UreqStacHttpTransport {
             .post(url)
             .set("Content-Type", "application/json")
             .send_string(body)
+            .map_err(|error| error.to_string())?;
+        response.into_string().map_err(|error| error.to_string())
+    }
+
+    fn get_json(&self, url: &str) -> Result<String, String> {
+        let response = self
+            .agent
+            .get(url)
+            .call()
             .map_err(|error| error.to_string())?;
         response.into_string().map_err(|error| error.to_string())
     }
@@ -553,6 +645,13 @@ mod tests {
                 .push((url.to_owned(), body.to_owned()));
             Ok(self.response.clone())
         }
+
+        fn get_json(&self, url: &str) -> Result<String, String> {
+            self.get_requests.borrow_mut().push(url.to_owned());
+            self.next_response
+                .clone()
+                .ok_or_else(|| "unexpected pagination request".to_owned())
+        }
     }
 
     #[test]
@@ -587,7 +686,9 @@ mod tests {
     fn search_client_follows_same_origin_next_page_links_and_combines_scenes() {
         let first_page = FEATURE_COLLECTION.replace(
             "        ]\\n    }",
-            "        ],\\n        \\"links\\": [{\\"rel\\": \\"next\\", \\"href\\": \\"https://catalogue.example/search?page=2\\"}]\\n    }",
+            r#"        ],
+        "links": [{"rel": "next", "href": "https://catalogue.example/search?page=2"}]
+    }"#,
         );
         let second_page = FEATURE_COLLECTION
             .replace("S2A_20260101T103421", "S2B_20260102T103421")
