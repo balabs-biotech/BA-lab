@@ -13,6 +13,8 @@ export async function createPixiRenderer(canvas, options = {}){
  const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
  const minOverviewEdgeAlpha = Number.isFinite(options.minOverviewEdgeAlpha) ? clamp(options.minOverviewEdgeAlpha, 0, 1) : 0;
+ const verifiedEdgeAlpha = Number.isFinite(options.verifiedEdgeAlpha) ? clamp(options.verifiedEdgeAlpha, 0, 1) : .82;
+ const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const theme = {
   background: options.backgroundColor ?? 0x111b1d,
   fieldGlow: options.fieldGlowColor ?? 0x172925,
@@ -57,7 +59,19 @@ export async function createPixiRenderer(canvas, options = {}){
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
    const bend=Math.min(58,len*.19)*side*(.62+((seed>>>5)&63)/100);
    const drift=(((seed>>>12)&255)/255-.5)*Math.min(24,len*.09);
-   const cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift,cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
+   const rootRelation=routeRootRelationsAlongRing&&e.verified&&e.a.level===0&&e.b.level===0;
+   let cx,cy;
+   if(rootRelation){
+    const angleA=Math.atan2(a.y,a.x),angleB=Math.atan2(b.y,b.x);
+    let delta=angleB-angleA;
+    while(delta>Math.PI)delta-=Math.PI*2;
+    while(delta< -Math.PI)delta+=Math.PI*2;
+    const midAngle=angleA+delta/2,ringRadius=Math.max(Math.hypot(a.x,a.y),Math.hypot(b.x,b.y))*1.10;
+    cx=Math.cos(midAngle)*ringRadius;cy=Math.sin(midAngle)*ringRadius;
+   }else{
+    cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift;
+    cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
+   }
    const handle=Math.min(110,Math.max(34,len*.32));
    const c1=e.anastomosis?{x:a.x+(e.tangentA?.x||0)*handle,y:a.y+(e.tangentA?.y||0)*handle}:{x:cx,y:cy};
    const c2=e.anastomosis?{x:b.x-(e.tangentB?.x||0)*handle,y:b.y-(e.tangentB?.y||0)*handle}:{x:cx,y:cy};
@@ -69,7 +83,7 @@ export async function createPixiRenderer(canvas, options = {}){
    const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
    const strokeColor=hot?theme.text:e.verified?(e.basis==="notion-link"?theme.accent:theme.contentLink):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
-   const strokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*.52:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
+   const strokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*.52:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?verifiedEdgeAlpha:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
    if(hot)drawCurve(filaments,{color:theme.accent,alpha:.16,width:widthBase*4.2,cap:"round"});
    if(e.anastomosis)drawCurve(filaments,{color,alpha:alpha*.10,width:widthBase*2.5,cap:"round"});
    if(terminalTip){
