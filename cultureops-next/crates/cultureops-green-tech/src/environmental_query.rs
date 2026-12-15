@@ -1,7 +1,5 @@
 //! Green Tech query contracts for environmental and Earth-observation evidence.
 
-use std::collections::BTreeMap;
-
 use crate::{EnvironmentalLocationId, ExternalEnvironmentalObservation};
 
 /// A validated, location-scoped time window for external environmental context.
@@ -532,7 +530,7 @@ pub enum NasaPowerResponseError {
 pub struct NasaPowerDailyParameterSeries {
     parameter_code: String,
     unit_code: String,
-    values: BTreeMap<String, f64>,
+    values: Vec<(String, f64)>,
 }
 
 impl NasaPowerDailyParameterSeries {
@@ -548,10 +546,14 @@ impl NasaPowerDailyParameterSeries {
         Self {
             parameter_code: parameter_code.into(),
             unit_code: unit_code.into(),
-            values: values
-                .into_iter()
-                .map(|(date, value)| (date.into(), value))
-                .collect(),
+            values: {
+                let mut values = values
+                    .into_iter()
+                    .map(|(date, value)| (date.into(), value))
+                    .collect::<Vec<(String, f64)>>();
+                values.sort_by(|left, right| left.0.cmp(&right.0));
+                values
+            },
         }
     }
 }
@@ -591,7 +593,13 @@ impl NasaPowerDailyResponse {
             {
                 return Err(NasaPowerResponseError::InvalidUnit);
             }
-            for (date, value) in &series.values {
+            for (index, (date, value)) in series.values.iter().enumerate() {
+                if series.values[..index]
+                    .iter()
+                    .any(|(previous_date, _)| previous_date == date)
+                {
+                    return Err(NasaPowerResponseError::DuplicateDate);
+                }
                 if !valid_power_date(date) {
                     return Err(NasaPowerResponseError::InvalidDate);
                 }
