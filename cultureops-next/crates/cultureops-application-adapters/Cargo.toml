@@ -18,8 +18,6 @@ cultureops-green-tech = { path = "../cultureops-green-tech" }
 serde_json = "1"
 url = "=2.5.0"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-cultureops-storage-filesystem = { path = "../cultureops-storage-filesystem" }
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
 # Keep ureq's Rustls crypto dependency compatible with Rust 1.77.
 zeroize = "=1.8.1"
