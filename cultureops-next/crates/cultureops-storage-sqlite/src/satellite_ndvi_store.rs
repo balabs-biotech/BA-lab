@@ -241,6 +241,28 @@ mod tests {
     }
 
     #[test]
+    fn ndvi_product_cannot_be_saved_without_its_source_scene_evidence() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let product = SatelliteNdviProduct::new(
+            &evidence(), "B04", "B08", 1, 0, 0, 0.2, 0.2, 0.2,
+        ).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+
+        assert!(matches!(
+            write.put_satellite_ndvi_product(&product),
+            Err(crate::SqliteStorageError::InvalidStoredSatelliteNdvi)
+        ));
+        write.commit().unwrap();
+        let read = store.begin_local(&scope()).unwrap();
+        assert!(read.load_satellite_ndvi_product("ndvi-scene-1").unwrap().is_none());
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
     fn stac_search_persists_complete_evidence_through_the_canonical_scoped_store() {
         let response = r#"{
             "type":"FeatureCollection",
