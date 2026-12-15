@@ -104,6 +104,36 @@ pub fn calculate_sentinel2_ndvi(
 
 // Tests for Sentinel-2 surface-reflectance NDVI processing.
 
+/// Failures while converting aligned band samples into a provenance-bound product.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sentinel2NdviProductError {
+    Calculation(Sentinel2NdviError),
+    Product(cultureops_green_tech::SatelliteNdviError),
+}
+
+/// Calculates the index summary and binds it to the validated scene and source assets.
+pub fn calculate_sentinel2_ndvi_product(
+    evidence: &cultureops_green_tech::SatelliteSceneEvidence,
+    red_asset_key: &str,
+    nir_asset_key: &str,
+    samples: &[(Option<f64>, Option<f64>)],
+) -> Result<cultureops_green_tech::SatelliteNdviProduct, Sentinel2NdviProductError> {
+    let statistics = calculate_sentinel2_ndvi(samples)
+        .map_err(Sentinel2NdviProductError::Calculation)?;
+    cultureops_green_tech::SatelliteNdviProduct::new(
+        evidence,
+        red_asset_key,
+        nir_asset_key,
+        statistics.valid_pixels(),
+        statistics.no_data_pixels(),
+        statistics.zero_reflectance_pixels(),
+        statistics.minimum(),
+        statistics.maximum(),
+        statistics.mean(),
+    )
+    .map_err(Sentinel2NdviProductError::Product)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{
