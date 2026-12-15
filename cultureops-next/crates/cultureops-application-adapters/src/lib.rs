@@ -15,6 +15,7 @@ mod measurement_composition;
 mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
+mod stac_catalogue;
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
 pub use composed_relationships::{
