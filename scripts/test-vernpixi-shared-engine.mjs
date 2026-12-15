@@ -110,9 +110,9 @@ assert.match(sharedRenderer,/myco:0xb18fc2/,"The Academy's original palette must
 assert.match(sharedRenderer,/options\.palette/);
 assert.match(sharedRenderer,/options\.lineWidths/);
 assert.match(publicRenderer,/publicCore: 0xc18a54/);
-assert.match(publicRenderer,/hub: 1\.5/);
-assert.match(publicRenderer,/primary: 1\.5/);
-assert.match(publicRenderer,/verified: 1\.2/);
+assert.match(publicRenderer,/hub: 2.1/);
+assert.match(publicRenderer,/primary: 2.0/);
+assert.match(publicRenderer,/verified: 1.65/);
 assert.match(publicRenderer,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
 assert.match(publicGraph,/layoutMode: "petri-sphere"/,"The public adapter must opt into the Petri-sphere layout");
 assert.match(publicGraph,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
