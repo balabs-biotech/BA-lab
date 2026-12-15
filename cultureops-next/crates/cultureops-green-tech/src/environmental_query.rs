@@ -344,7 +344,6 @@ pub trait EnvironmentalContextProviderPort {
     ) -> Result<Vec<ExternalEnvironmentalObservation>, Self::Error>;
 }
 
-
 /// NASA POWER daily point-query community, kept explicit in source provenance.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NasaPowerCommunity {
@@ -451,16 +450,33 @@ impl NasaPowerDailyPointRequest {
         })
     }
 
-    pub fn latitude(&self) -> f64 { self.latitude }
-    pub fn longitude(&self) -> f64 { self.longitude }
-    pub fn start_date(&self) -> &str { &self.start_date }
-    pub fn end_date(&self) -> &str { &self.end_date }
-    pub fn community(&self) -> NasaPowerCommunity { self.community }
-    pub fn parameters(&self) -> &[NasaPowerParameter] { &self.parameters }
+    pub fn latitude(&self) -> f64 {
+        self.latitude
+    }
+    pub fn longitude(&self) -> f64 {
+        self.longitude
+    }
+    pub fn start_date(&self) -> &str {
+        &self.start_date
+    }
+    pub fn end_date(&self) -> &str {
+        &self.end_date
+    }
+    pub fn community(&self) -> NasaPowerCommunity {
+        self.community
+    }
+    pub fn parameters(&self) -> &[NasaPowerParameter] {
+        &self.parameters
+    }
 
     /// Produces the canonical HTTPS URL using only validated, allow-listed values.
     pub fn url(&self) -> String {
-        let parameters = self.parameters.iter().map(|parameter| parameter.code()).collect::<Vec<_>>().join(",");
+        let parameters = self
+            .parameters
+            .iter()
+            .map(|parameter| parameter.code())
+            .collect::<Vec<_>>()
+            .join(",");
         format!(
             "https://power.larc.nasa.gov/api/temporal/daily/point?parameters={parameters}&community={}&longitude={}&latitude={}&start={}&end={}&format=JSON",
             self.community.code(),
@@ -811,7 +827,10 @@ mod tests {
             "20260101",
             "20260131",
             NasaPowerCommunity::Ag,
-            vec![NasaPowerParameter::TemperatureAt2M, NasaPowerParameter::PrecipitationCorrected],
+            vec![
+                NasaPowerParameter::TemperatureAt2M,
+                NasaPowerParameter::PrecipitationCorrected,
+            ],
         )
         .unwrap();
 
@@ -825,14 +844,22 @@ mod tests {
     fn nasa_power_daily_request_rejects_invalid_coordinates_and_calendar_dates() {
         assert!(matches!(
             NasaPowerDailyPointRequest::new(
-                91.0, 3.0, "20260201", "20260228", NasaPowerCommunity::Ag,
+                91.0,
+                3.0,
+                "20260201",
+                "20260228",
+                NasaPowerCommunity::Ag,
                 vec![NasaPowerParameter::TemperatureAt2M]
             ),
             Err(NasaPowerRequestError::InvalidCoordinates)
         ));
         assert!(matches!(
             NasaPowerDailyPointRequest::new(
-                36.0, 3.0, "20260230", "20260301", NasaPowerCommunity::Ag,
+                36.0,
+                3.0,
+                "20260230",
+                "20260301",
+                NasaPowerCommunity::Ag,
                 vec![NasaPowerParameter::TemperatureAt2M]
             ),
             Err(NasaPowerRequestError::InvalidDate)
@@ -840,27 +867,43 @@ mod tests {
     }
 
     #[test]
-    fn nasa_power_daily_request_rejects_reversed_ranges_empty_parameters_and_duplicate_parameters() {
+    fn nasa_power_daily_request_rejects_reversed_ranges_empty_parameters_and_duplicate_parameters()
+    {
         assert!(matches!(
             NasaPowerDailyPointRequest::new(
-                36.0, 3.0, "20260202", "20260201", NasaPowerCommunity::Ag,
+                36.0,
+                3.0,
+                "20260202",
+                "20260201",
+                NasaPowerCommunity::Ag,
                 vec![NasaPowerParameter::TemperatureAt2M]
             ),
             Err(NasaPowerRequestError::InvalidDateRange)
         ));
         assert!(matches!(
             NasaPowerDailyPointRequest::new(
-                36.0, 3.0, "20260201", "20260202", NasaPowerCommunity::Ag, vec![]
+                36.0,
+                3.0,
+                "20260201",
+                "20260202",
+                NasaPowerCommunity::Ag,
+                vec![]
             ),
             Err(NasaPowerRequestError::EmptyParameters)
         ));
         assert!(matches!(
             NasaPowerDailyPointRequest::new(
-                36.0, 3.0, "20260201", "20260202", NasaPowerCommunity::Ag,
-                vec![NasaPowerParameter::TemperatureAt2M, NasaPowerParameter::TemperatureAt2M]
+                36.0,
+                3.0,
+                "20260201",
+                "20260202",
+                NasaPowerCommunity::Ag,
+                vec![
+                    NasaPowerParameter::TemperatureAt2M,
+                    NasaPowerParameter::TemperatureAt2M
+                ]
             ),
             Err(NasaPowerRequestError::DuplicateParameter)
         ));
     }
-
 }
