@@ -86,6 +86,11 @@ try {
     }
     await page.locator('[data-lang="fr"]').first().click();
     await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.querySelector('#loading')?.hidden === true, undefined, { timeout: 15000 });
+    // Opening the embedded explorer can scroll the horizontal chapter track to
+    // its network chapter. Reset to the first chapter before auditing the full
+    // editorial sequence.
+    await page.locator('body>.chapter-rail .neural-node').first().click();
+    await page.waitForFunction(() => document.querySelector('#chapter-home')?.getAttribute('aria-current') === 'page', undefined, { timeout: 15000 });
 
     // Audit real image decoding on every editorial chapter after navigation.
     const chapterImageAudits = [];
