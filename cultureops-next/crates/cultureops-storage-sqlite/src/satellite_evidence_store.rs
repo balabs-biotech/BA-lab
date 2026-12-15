@@ -136,10 +136,9 @@ fn decode_evidence(payload: &str) -> Result<SatelliteSceneEvidence, SqliteStorag
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use crate::SqliteLocalStore;
     use cultureops_core::{
-        ApplicationContext, LocalStorageScope, OrganizationId, RequestId, UserId,
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId, UserId,
     };
     use cultureops_green_tech::{
         EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
