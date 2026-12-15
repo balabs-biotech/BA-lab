@@ -10,6 +10,9 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.byId.get("mycology-center").r,12,lang+": the central anchor must match the Academy radius");
  assert.ok(universeRoots.every(node=>node.r===12),lang+": all domain anchors must match the Academy radius");
  assert.ok(graph.nodes.filter(node=>node.level===1).every(node=>node.r===6.75),lang+": first-generation page anchors must use the Academy radius");
+ assert.equal(graph.byId.get("mycology-center").r,12,lang+": the central anchor must match the Academy radius");
+ assert.ok(universeRoots.every(node=>node.r===12),lang+": all domain anchors must match the Academy radius");
+ assert.ok(graph.nodes.filter(node=>node.level===1).every(node=>node.r===6.75),lang+": first-generation page anchors must use the Academy radius");
  assert.equal(universeRoots.length,8);
  const rootDistances=universeRoots.map(node=>({id:node.id,distance:Math.hypot(node.x,node.y)}));
  assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`); const radii=rootDistances.map(root=>root.distance);
@@ -54,10 +57,10 @@ assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overv
 
 assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
 assert.match(rendererSource,/createSharedPixiRenderer/);
-assert.match(rendererSource,/hub: 2.1/);
-assert.match(rendererSource,/primary: 2.0/);
-assert.match(rendererSource,/verified: 1.65/);
-assert.match(rendererSource,/cross: 0.65/);
+assert.match(rendererSource,/hub: 1.5/);
+assert.match(rendererSource,/primary: 1.5/);
+assert.match(rendererSource,/verified: 1.2/);
+assert.match(rendererSource,/cross: 0.55/);
 assert.match(rendererSource,/generation === 1 \? 1\.9 : generation === 2 \? 1\.45 : 1\.05/);
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
