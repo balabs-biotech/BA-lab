@@ -1327,13 +1327,16 @@ fn decode_satellite_scene_evidence(
     payload: &str,
 ) -> Result<cultureops_green_tech::SatelliteSceneEvidence, SqliteStorageError> {
     use cultureops_green_tech::{
-        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
-        SatelliteSceneEvidence,
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
     };
 
     let value: serde_json::Value = serde_json::from_str(payload)
         .map_err(|_| SqliteStorageError::InvalidStoredSatelliteEvidence)?;
-    if value.get("schema_version").and_then(serde_json::Value::as_u64) != Some(1) {
+    if value
+        .get("schema_version")
+        .and_then(serde_json::Value::as_u64)
+        != Some(1)
+    {
         return Err(SqliteStorageError::InvalidStoredSatelliteEvidence);
     }
     let scene_value = value
@@ -1625,11 +1628,7 @@ impl SqliteTransaction {
             "assets": assets,
         })
         .to_string();
-        self.put_record(
-            "satellite_scene_evidence",
-            scene.id().as_str(),
-            &payload,
-        )
+        self.put_record("satellite_scene_evidence", scene.id().as_str(), &payload)
     }
 
     /// Inserts a complete evidence batch under a savepoint. If any scene
@@ -4117,18 +4116,13 @@ mod tests {
 
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let evidence = search_and_persist_satellite_evidence(
-            &client,
-            &query,
-            10,
-            |batch| {
-                let mut writer = store.begin_local(&scope("user-a", "org-a"))?;
-                for scene in batch {
-                    writer.put_satellite_scene_evidence(scene)?;
-                }
-                writer.commit()
-            },
-        )
+        let evidence = search_and_persist_satellite_evidence(&client, &query, 10, |batch| {
+            let mut writer = store.begin_local(&scope("user-a", "org-a"))?;
+            for scene in batch {
+                writer.put_satellite_scene_evidence(scene)?;
+            }
+            writer.commit()
+        })
         .unwrap();
 
         let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
@@ -4197,8 +4191,7 @@ mod tests {
     #[test]
     fn satellite_scene_evidence_survives_reopening_without_persisting_asset_hrefs() {
         use cultureops_green_tech::{
-            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
-            SatelliteSceneEvidence,
+            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
         };
 
         let path = database_path();
@@ -4251,8 +4244,7 @@ mod tests {
     #[test]
     fn satellite_scene_evidence_is_isolated_by_user_and_organization() {
         use cultureops_green_tech::{
-            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
-            SatelliteSceneEvidence,
+            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
         };
 
         let path = database_path();
@@ -4278,14 +4270,18 @@ mod tests {
 
         let reader = store.begin_local(&scope("user-b", "org-a")).unwrap();
         assert_eq!(
-            reader.load_satellite_scene_evidence("shared-scene-id").unwrap(),
+            reader
+                .load_satellite_scene_evidence("shared-scene-id")
+                .unwrap(),
             None
         );
         reader.commit().unwrap();
 
         let reader = store.begin_local(&scope("user-a", "org-b")).unwrap();
         assert_eq!(
-            reader.load_satellite_scene_evidence("shared-scene-id").unwrap(),
+            reader
+                .load_satellite_scene_evidence("shared-scene-id")
+                .unwrap(),
             None
         );
         reader.commit().unwrap();
@@ -4341,8 +4337,7 @@ mod tests {
     #[test]
     fn uncommitted_satellite_scene_evidence_is_rolled_back() {
         use cultureops_green_tech::{
-            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
-            SatelliteSceneEvidence,
+            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
         };
 
         let path = database_path();
@@ -4369,7 +4364,9 @@ mod tests {
 
         let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
         assert_eq!(
-            reader.load_satellite_scene_evidence("rolled-back-scene").unwrap(),
+            reader
+                .load_satellite_scene_evidence("rolled-back-scene")
+                .unwrap(),
             None
         );
         reader.commit().unwrap();
