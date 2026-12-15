@@ -906,4 +906,21 @@ mod tests {
             Err(NasaPowerRequestError::DuplicateParameter)
         ));
     }
+
+    #[test]
+    fn nasa_power_daily_request_accepts_valid_leap_day() {
+        let request = NasaPowerDailyPointRequest::new(
+            36.0,
+            3.0,
+            "20240229",
+            "20240301",
+            NasaPowerCommunity::Re,
+            vec![NasaPowerParameter::RelativeHumidityAt2M],
+        )
+        .unwrap();
+
+        assert_eq!(request.start_date(), "20240229");
+        assert_eq!(request.community(), NasaPowerCommunity::Re);
+    }
+
 }
