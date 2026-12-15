@@ -139,7 +139,7 @@ export async function createPixiRenderer(canvas, options = {}){
    const isSelected=selected?.id===n.id;
    const anchorX=isSelected ? 0.5 : coreRoot ? 1 : dx>.32 ? 0 : dx<-.32 ? 1 : 0.5;
    const anchorY=isSelected ? 0.5 : coreRoot ? 0.5 : dy>.48 ? 0 : dy<-.48 ? 1 : 0.5;
-   const radius=n.level===0?Math.max(15,n.r*scale+10):isHubSubpage?Math.max(26,n.r*scale+24):Math.max(7,n.r*scale+5);
+   const radius=n.level===0?Math.max(15,n.r*scale+10):isHubSubpage?Math.max(40,n.r*scale+36):Math.max(7,n.r*scale+5);
    const xMin=anchorX===1?label.width+5:anchorX===.5?label.width/2+5:5;
    const xMax=anchorX===0?width-label.width-5:anchorX===.5?width-label.width/2-5:width-5;
    const yMin=anchorY===1?label.height+64:anchorY===.5?label.height/2+64:64;
@@ -149,7 +149,7 @@ export async function createPixiRenderer(canvas, options = {}){
    label.anchor.set(anchorX,anchorY);label.position.set(x,y);label.alpha=alpha;label.visible=true;
    const box={left:x-(anchorX===1?label.width:anchorX===.5?label.width/2:0),right:x+(anchorX===0?label.width:anchorX===.5?label.width/2:0),top:y-(anchorY===1?label.height:anchorY===.5?label.height/2:0),bottom:y+(anchorY===0?label.height:anchorY===.5?label.height/2:0)};
    const collides=occupied.some(o=>box.left<o.right+7&&box.right>o.left-7&&box.top<o.bottom+5&&box.bottom>o.top-5);
-   if(collides&&selected?.id!==n.id&&n.level!==0){label.visible=false;continue;}
+   if(collides&&selected?.id!==n.id&&n.level!==0&&!isHubSubpage){label.visible=false;continue;}
    occupied.push(box);hitBoxes[n.id]=box;live.add(n.id);drawn++;
   }
   for(const [id,label] of labelPool){if(!live.has(id))label.visible=false;}
