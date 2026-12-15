@@ -76,8 +76,10 @@ assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,
 assert.match(sharedRenderer,/anastomosisStrokeAlpha/,"The shared renderer must allow public anastomosis filaments to be subdued without changing Academy defaults");
 assert.match(rendererSource,/anastomosisStrokeAlpha: 0\.14/,"The public overview must keep interterritory anastomoses subordinate to the eight-universe structure");
 assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.level===0&&e\.b\.level===0/,"Public verified universe relations must follow the outside of the Petri-sphere, not cut through its centre");
-assert.match(rendererSource,/verifiedEdgeAlpha: 0\.55/,"Public evidence links must remain visible but subordinate to primary filaments");
-assert.match(rendererSource,/routeRootRelationsAlongRing: true/,"Only the public Petri-sphere routes verified root relations around its perimeter");
+assert.match(rendererSource,/verifiedEdgeAlpha: 0\.12/,"Public evidence links must remain visible but subdued in the global overview");
+assert.match(rendererSource,/routeRootRelationsAlongRing: true/,"The public Petri-sphere routes verified root relations around its perimeter");
+assert.match(sharedRenderer,/routeCrossRelationsAlongRing&&e\.verified&&e\.cross&&e\.a\.rootId!==e\.b\.rootId/,"Verified cross-universe content links must route around the outer Petri-sphere perimeter");
+assert.match(rendererSource,/routeCrossRelationsAlongRing: true/,"The public overview routes all verified cross-universe links around the perimeter");
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
