@@ -11,6 +11,18 @@ const academy=createVernpixiNetwork(academyTree);
 assert.ok(academy.nodes.length>8);
 assert.ok(academy.edges.length>=academy.nodes.length-8);
 
+const academySeeded=createVernpixiNetwork([{id:"center",title:"MYCOLOGIE"},{id:"satellite",title:"LAB"}],{
+ rootLayoutIds:["publicCore","microbiology"],rootSeedIds:["myco","lab"],
+ rootAnchors:[[0,0],[-.62,-.34]],fixedRootIds:["center"]
+});
+const referenceSeeded=createVernpixiNetwork([{id:"center",title:"MYCOLOGIE"},{id:"satellite",title:"LAB"}],{
+ rootLayoutIds:["myco","lab"],rootAnchors:[[0,0],[-.62,-.34]],fixedRootIds:["center"]
+});
+assert.deepEqual(
+ [academySeeded.byId.get("satellite").x,academySeeded.byId.get("satellite").y],
+ [referenceSeeded.byId.get("satellite").x,referenceSeeded.byId.get("satellite").y],
+ "Public universe placement must reuse Academy positional seeds independently of public palette keys"
+);
 const publicSpace=createPublicMycologyNetwork(publicManifest.domains,publicManifest.mycology);
 assert.equal(publicSpace.stats.universeCount,8);
 assert.equal(publicSpace.stats.mycologySubpageCount,3);
