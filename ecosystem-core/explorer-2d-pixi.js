@@ -20,6 +20,7 @@ export async function createPixiRenderer(canvas, options = {}){
   text: options.textColor ?? 0xe4e7dd,
   contentLink: options.contentLinkColor ?? 0x7eaaa3
  };
+ const colorRootLabels = options.colorRootLabels === true;
  const app=new Application();
  await app.init({canvas,backgroundAlpha:0,antialias:true,autoDensity:true,resolution:Math.min(window.devicePixelRatio||1,1.75),powerPreference:"high-performance",preference:"webgl",clearBeforeRender:true,autoStart:false});
  app.stage.eventMode="none";
@@ -114,8 +115,9 @@ export async function createPixiRenderer(canvas, options = {}){
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    if(sx < -80 || sx > width+80 || sy < 45 || sy > height+45)continue;
    const threshold=n.level===0?0:n.level===1?.6:n.level===2?1.3:n.level===3?2.55:4.3;
-   const show=n.level===0||(alpha>.5&&scale>threshold)||lineage.has(n.id);
-   if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});
+   const isHubSubpage=n.rootId==="mycology-center"&&n.level===1;
+   const show=n.level===0||isHubSubpage||(alpha>.5&&scale>threshold)||lineage.has(n.id);
+   if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:isHubSubpage?2.5:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});
   }
   candidates.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
   const rootCount=candidates.filter(c=>c.n.level===0).length;
@@ -126,11 +128,13 @@ export async function createPixiRenderer(canvas, options = {}){
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    let label=labelPool.get(n.id);if(!label){label=new Text({text:n.title,style:style.clone()});labelPool.set(n.id,label);labels.addChild(label);}
    const coreRoot=n.level===0&&(n.shell===0||n.id==="mycology-center");
+   const isHubSubpage=n.rootId==="mycology-center"&&n.level===1;
    const rootLabelMap=shortRoots[lang]||shortRoots.fr;
    const rootLabelKey=coreRoot?"mycology-center":rootLabelMap[n.colorKey]?n.colorKey:n.rootId;
-   const title=n.level===0&&scale<1.2?(n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title):n.title;
-   const fontSize=n.level===0?clamp(9+Math.log2(Math.max(.5,scale))*1.1,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
-   label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0?"650":"500";
+   const title=(n.level===0&&scale<1.2)||isHubSubpage?(n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title):n.title;
+   const fontSize=n.level===0?clamp(10.2+Math.log2(Math.max(.5,scale))*.9,9,12):isHubSubpage?clamp(8.8+Math.log2(Math.max(.7,scale))*.55,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
+   label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0||isHubSubpage?"650":"500";
+   label.style.fill=colorRootLabels&&(n.level===0||isHubSubpage)?(palette[n.colorKey]??theme.accent):theme.text;
    const angle=coreRoot?Math.PI:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
    const isSelected=selected?.id===n.id;
    const anchorX=isSelected ? 0.5 : coreRoot ? 1 : dx>.32 ? 0 : dx<-.32 ? 1 : 0.5;
