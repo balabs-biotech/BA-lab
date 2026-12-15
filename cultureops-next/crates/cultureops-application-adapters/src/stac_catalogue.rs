@@ -783,6 +783,28 @@ mod tests {
     }
 
     #[test]
+    fn rejects_malformed_https_asset_authorities() {
+        for href in [
+            "https:///missing-host.tif",
+            "https://user@assets.example/private.tif",
+            "https://",
+        ] {
+            let mut response: serde_json::Value =
+                serde_json::from_str(FEATURE_COLLECTION).unwrap();
+            response["features"][0]["assets"] = serde_json::json!({
+                "visual": {"href": href}
+            });
+            assert!(matches!(
+                super::decode_stac_item_records(
+                    EnvironmentalProvider::CopernicusSentinel2,
+                    &response.to_string(),
+                ),
+                Err(super::StacDecodeError::InvalidItem)
+            ), "accepted malformed asset URL: {href}");
+        }
+    }
+
+    #[test]
     fn rejects_non_https_asset_hrefs() {
         let response = FEATURE_COLLECTION.replace(
             "\"links\": [",
