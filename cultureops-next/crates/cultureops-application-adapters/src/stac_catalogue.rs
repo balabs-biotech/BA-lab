@@ -1173,6 +1173,7 @@ mod tests {
             "https://169.254.169.254/latest/meta-data/",
             "https://[::1]/asset.tif",
             "https://[fd00::1]/asset.tif",
+            "https://[fe80::1]/asset.tif",
             "https://storage.local/asset.tif",
             "https://storage.internal/asset.tif",
         ] {
@@ -1183,6 +1184,7 @@ mod tests {
     #[test]
     fn asset_href_accepts_public_https_hosts_and_rejects_reserved_test_domains() {
         assert!(super::is_valid_asset_href("https://sentinel-assets.example.com/scene.tif"));
+        assert!(super::is_valid_asset_href("https://[2001:4860:4860::8888]/scene.tif"));
         assert!(!super::is_valid_asset_href("https://asset.example/scene.tif"));
         assert!(!super::is_valid_asset_href("https://asset.test/scene.tif"));
     }
