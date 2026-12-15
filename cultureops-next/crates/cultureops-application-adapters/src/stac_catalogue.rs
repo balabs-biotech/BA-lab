@@ -744,18 +744,25 @@ mod tests {
             },
             \"links\": [",
         );
-        let records = super::decode_stac_item_records(
-            EnvironmentalProvider::CopernicusSentinel2,
-            &response,
-        )
-        .unwrap();
+        let records =
+            super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response)
+                .unwrap();
 
         assert_eq!(records.len(), 1);
-        assert_eq!(records[0].scene.source_url(), "https://catalogue.example/items/S2A_20260101T103421");
+        assert_eq!(
+            records[0].scene.source_url(),
+            "https://catalogue.example/items/S2A_20260101T103421"
+        );
         assert_eq!(records[0].assets.len(), 1);
         assert_eq!(records[0].assets[0].key, "visual");
-        assert_eq!(records[0].assets[0].href, "https://assets.example/preview.tif");
-        assert_eq!(records[0].assets[0].media_type.as_deref(), Some("image/tiff; application=geotiff"));
+        assert_eq!(
+            records[0].assets[0].href,
+            "https://assets.example/preview.tif"
+        );
+        assert_eq!(
+            records[0].assets[0].media_type.as_deref(),
+            Some("image/tiff; application=geotiff")
+        );
         assert_eq!(records[0].assets[0].roles, vec!["overview"]);
     }
 
@@ -767,10 +774,7 @@ mod tests {
             \"links\": [",
         );
         assert_eq!(
-            super::decode_stac_item_records(
-                EnvironmentalProvider::CopernicusSentinel2,
-                &response,
-            ),
+            super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response,),
             Err(StacDecodeError::InvalidItem)
         );
     }
