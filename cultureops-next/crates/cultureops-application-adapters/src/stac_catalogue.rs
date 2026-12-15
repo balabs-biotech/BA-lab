@@ -748,6 +748,45 @@ mod tests {
     }
 
     #[test]
+    fn provider_client_uses_official_defaults_and_rejects_non_catalogue_providers() {
+        let transport = FakeStacTransport {
+            response: FEATURE_COLLECTION.to_owned(),
+            next_response: None,
+            requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
+        };
+        let client = super::StacItemSearchClient::for_provider(
+            EnvironmentalProvider::CopernicusSentinel2,
+            transport,
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+
+        client.search(&query, 10).unwrap();
+
+        let requests = client.transport().requests.borrow();
+        assert_eq!(
+            requests[0].0,
+            "https://stac.opensearch.dataspace.copernicus.eu/v1/search"
+        );
+
+        let unsupported = FakeStacTransport {
+            response: FEATURE_COLLECTION.to_owned(),
+            next_response: None,
+            requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
+        };
+        assert!(matches!(
+            super::StacItemSearchClient::for_provider(
+                EnvironmentalProvider::NasaPower,
+                unsupported,
+            ),
+            Err(super::StacClientError::UnsupportedProvider)
+        ));
+    }
+
+    #[test]
     fn search_client_posts_validated_filters_and_decodes_the_catalogue() {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
