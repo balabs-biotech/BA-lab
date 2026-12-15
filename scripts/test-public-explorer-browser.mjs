@@ -44,10 +44,10 @@ try {
         return canvas?.dataset.geometryEngine === "public-petri-sphere-vern-pixi" &&
           canvas?.dataset.universeCount === "8" &&
           canvas?.dataset.renderer === "pixijs-webgl" &&
-          canvas?.dataset.labelLiveCount === "9";
+          Number(canvas?.dataset.labelLiveCount || 0) >= 12;
       }, { timeout: 20000 });
     } catch {
-      failures.push(`${viewport.name}: the public PixiJS explorer did not render all nine overview labels`);
+      failures.push(`${viewport.name}: the public PixiJS explorer did not render the nine universe labels and three central MYCOLOGIE subpages`);
     }
 
     const metrics = await page.evaluate(() => {
@@ -55,7 +55,7 @@ try {
       const stage = canvas?.parentElement;
       const rect = stage?.getBoundingClientRect();
       const visibleLabels = JSON.parse(canvas?.dataset.visibleNodeLabels || "{}");
-      const expectedLabels = ["MYCOLOGIE", "MICROBIO", "PLANTES", "ÉCO", "PROCÉDÉS", "MATIÈRES", "INGÉ", "NUMÉRIQUE", "PHYSIQUE"];
+      const expectedLabels = ["MYCOLOGIE", "MICROBIO", "PLANTES", "ÉCO", "PROCÉDÉS", "MATIÈRES", "INGÉ", "NUMÉRIQUE", "PHYSIQUE", "RESSOURCES", "CULTURE", "APPLICATIONS"];
       return {
         viewport: { width: innerWidth, height: innerHeight },
         document: {
