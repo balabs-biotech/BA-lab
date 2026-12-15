@@ -134,12 +134,13 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         Ok(self.search_catalogue(query, limit)?.scenes().to_vec())
     }
 
-    /// Retrieves and validates every page into the Green Tech domain catalogue.
-    pub fn search_catalogue(
+    /// Retrieves scene and asset metadata from every page, preserving the
+    /// distinction between the Item self link and each downloadable asset.
+    pub fn search_records(
         &self,
         query: &SatelliteSceneQuery,
         limit: u32,
-    ) -> Result<SatelliteSceneCatalogue, StacClientError> {
+    ) -> Result<Vec<StacSceneRecord>, StacClientError> {
         const MAX_PAGES: usize = 100;
 
         let body = build_stac_item_search_body(&self.collections, query, limit)?;
@@ -148,16 +149,21 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
             .post_json(&self.endpoint, &body)
             .map_err(StacClientError::Transport)?;
         let mut visited = std::collections::HashSet::new();
-        let mut scenes = Vec::new();
+        let mut records = Vec::new();
 
         for page_index in 0..MAX_PAGES {
             let next = next_page_url(&response, &self.endpoint)?;
-            let page_scenes = decode_stac_item_collection(self.provider, &response)?;
-            scenes.extend(page_scenes);
+            let page_records = decode_stac_item_records(self.provider, &response)?;
+            records.extend(page_records);
 
             let Some(next_page) = next else {
-                return SatelliteSceneCatalogue::new(scenes)
-                    .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue));
+                let scenes = records
+                    .iter()
+                    .map(|record| record.scene.clone())
+                    .collect();
+                SatelliteSceneCatalogue::new(scenes)
+                    .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue))?;
+                return Ok(records);
             };
 
             let visit_key = format!("{}:{}", next_page.method, next_page.href);
@@ -181,6 +187,19 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         }
 
         Err(StacClientError::PaginationLimitExceeded)
+    }
+
+    /// Retrieves and validates every page into the Green Tech domain catalogue.
+    /// Asset metadata remains available through search_records.
+    pub fn search_catalogue(
+        &self,
+        query: &SatelliteSceneQuery,
+        limit: u32,
+    ) -> Result<SatelliteSceneCatalogue, StacClientError> {
+        let records = self.search_records(query, limit)?;
+        let scenes = records.into_iter().map(|record| record.scene).collect();
+        SatelliteSceneCatalogue::new(scenes)
+            .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue))
     }
 
     /// Fetches a page set and appends it atomically to an existing in-memory
