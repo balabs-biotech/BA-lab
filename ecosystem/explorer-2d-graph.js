@@ -19,6 +19,54 @@ const hash = (value) => {
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const countSubtree = (node) => 1 + (node.children || []).reduce((sum, child) => sum + countSubtree(child), 0);
 
+function addPublicLocalAnastomoses(nodes, edges) {
+  const branchParents = new Set(edges.filter((edge) => !edge.cross).map((edge) => edge.a.id));
+  const groups = new Map();
+  for (const node of nodes) {
+    if (node.level === 0 || branchParents.has(node.id)) continue;
+    const key = node.rootId + ":" + node.level;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(node);
+  }
+  const existing = new Set(edges.filter((edge) => edge.cross).map((edge) => [edge.a.id, edge.b.id].sort().join("|")));
+  let count = 0;
+  for (const group of groups.values()) {
+    if (group.length < 4) continue;
+    const candidates = [];
+    const nearestDistances = [];
+    for (let index = 0; index < group.length; index += 1) {
+      const source = group[index];
+      const nearest = group
+        .filter((target) => target.id !== source.id)
+        .map((target) => ({ a: source, b: target, distance: Math.hypot(source.x - target.x, source.y - target.y) }))
+        .sort((a, b) => a.distance - b.distance)
+        .slice(0, 3);
+      if (nearest.length) nearestDistances.push(nearest[0].distance);
+      candidates.push(...nearest);
+    }
+    nearestDistances.sort((a, b) => a - b);
+    const median = nearestDistances[Math.floor(nearestDistances.length / 2)] || 60;
+    const maxDistance = clamp(median * 2.8, 48, 175);
+    candidates.sort((a, b) => a.distance - b.distance);
+    const degree = new Map();
+    for (const pair of candidates) {
+      if (pair.distance > maxDistance) break;
+      if ((degree.get(pair.a.id) || 0) >= 1 || (degree.get(pair.b.id) || 0) >= 1) continue;
+      const key = [pair.a.id, pair.b.id].sort().join("|");
+      if (existing.has(key)) continue;
+      edges.push({
+        a: pair.a, b: pair.b, depth: pair.a.level, cross: true,
+        localAnastomosis: true, visualOnly: true, seed: hash("public-local|" + key)
+      });
+      existing.add(key);
+      degree.set(pair.a.id, 1);
+      degree.set(pair.b.id, 1);
+      count += 1;
+    }
+  }
+  return count;
+}
+
 function notionIdFromUrl(url) {
   return typeof url === "string" ? url.match(/\/p\/([a-f0-9]{32})/i)?.[1] || null : null;
 }
@@ -165,7 +213,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   const edges = network.edges
     .filter((edge) => !edge.cross || edge.interterritory || (!edge.verified && edge.a.rootId === edge.b.rootId))
     .map((edge) => edge.cross && !edge.verified && !edge.interterritory ? { ...edge, localAnastomosis: true } : edge);
-  const localAnastomoses = edges.filter((edge) => edge.cross && !edge.verified).length;
+  const localAnastomoses = addPublicLocalAnastomoses(nodes, edges);
   for (const edge of edges) {
     edge.generation = edge.depth ?? Math.max(edge.a.level, edge.b.level);
     edge.fractal = !edge.localAnastomosis && !edge.interterritory;
