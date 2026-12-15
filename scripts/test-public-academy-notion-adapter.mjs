@@ -38,6 +38,6 @@ assert.match(rendererSource,/Math\.pow\(0\.64/);
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="academy-shared-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
-assert.match(sharedRenderer,/e\\.cross&&!e\\.localAnastomosis&&!e\\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\\?\\.id!==e\\.a\\.id&&selected\\?\\.id!==e\\.b\\.id/,"Documented cross-links must stay hidden in the global view while local biological anastomoses remain visible");
+assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"Documented cross-links must stay hidden in the global view while local biological anastomoses remain visible");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
 console.log("✓ Academy engine delegation and lineage thickness contract");
