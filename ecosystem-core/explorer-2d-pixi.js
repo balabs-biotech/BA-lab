@@ -23,10 +23,12 @@ export async function createPixiRenderer(canvas, options = {}){
  const colorRootLabels = options.colorRootLabels === true;
  const highlightHubSubpages = options.highlightHubSubpages === true;
  const centerRootLabelAbove = options.centerRootLabelAbove === true;
+ const organicJunctions = options.organicJunctions === true;
  const app=new Application();
  await app.init({canvas,backgroundAlpha:0,antialias:true,autoDensity:true,resolution:Math.min(window.devicePixelRatio||1,1.75),powerPreference:"high-performance",preference:"webgl",clearBeforeRender:true,autoStart:false});
  app.stage.eventMode="none";
  canvas.dataset.renderer="pixijs-webgl";
+ canvas.dataset.nodeShape=organicJunctions?"organic-anastomosis":"polygonal";
  const field=new Graphics(),filaments=new Graphics(),junctions=new Graphics(),labels=new Container();
  app.stage.addChild(field,filaments,junctions,labels);
  const labelPool=new Map();
@@ -93,8 +95,15 @@ export async function createPixiRenderer(canvas, options = {}){
    const alpha=alphaFor(n.level);if(alpha<.015)continue;
    const r=Math.max(1.25,n.r),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
    if(n.level<=1)junctions.circle(n.x,n.y,r*3.3).fill({color,alpha:alpha*.07});
-   const polygon=[];for(let k=0;k<lobes;k++){const a=k/lobes*Math.PI*2,v=.78+(((seed>>>((k%4)*5))&31)/31)*.42;polygon.push(n.x+Math.cos(a)*r*v,n.y+Math.sin(a)*r*v);}
-   junctions.poly(polygon).fill({color:theme.background,alpha}).stroke({color,alpha:alpha*(n.level===0?.88:n.level===1?.68:.42),width:n.level===0?1.6:.9});
+   if(organicJunctions){
+    const count=n.level===0?8:n.level===1?6:4,coreRadius=r*(n.level===0?.58:.62),lobeDistance=r*(n.level===0?.68:.66),lobeRadius=r*(n.level===0?.22:.18);
+    junctions.circle(n.x,n.y,coreRadius).fill({color:theme.background,alpha}).stroke({color,alpha:alpha*(n.level===0?.9:.68),width:n.level===0?1.6:.9});
+    for(let k=0;k<count;k++){const jitter=((((seed>>>((k%4)*5))&31)/31)-.5)*.18,a=k/count*Math.PI*2+jitter,lx=n.x+Math.cos(a)*lobeDistance,ly=n.y+Math.sin(a)*lobeDistance;junctions.circle(lx,ly,lobeRadius).fill({color:theme.background,alpha}).stroke({color,alpha:alpha*(n.level===0?.88:.62),width:n.level===0?1.25:.72});}
+    junctions.circle(n.x,n.y,r*(n.level===0?.19:.14)).fill({color,alpha:alpha*.82});
+   }else{
+    const polygon=[];for(let k=0;k<lobes;k++){const a=k/lobes*Math.PI*2,v=.78+(((seed>>>((k%4)*5))&31)/31)*.42;polygon.push(n.x+Math.cos(a)*r*v,n.y+Math.sin(a)*r*v);}
+    junctions.poly(polygon).fill({color:theme.background,alpha}).stroke({color,alpha:alpha*(n.level===0?.88:n.level===1?.68:.42),width:n.level===0?1.6:.9});
+   }
    if(hovered?.id===n.id){junctions.circle(n.x,n.y,r+10/scale).fill({color,alpha:.18});junctions.circle(n.x,n.y,r+7/scale).stroke({color:theme.text,alpha:.96,width:1.35/scale});}
    if(selected?.id===n.id)junctions.circle(n.x,n.y,r+7/scale+5/scale).stroke({color:theme.text,alpha:.9,width:1/scale});
   }
@@ -116,7 +125,7 @@ export async function createPixiRenderer(canvas, options = {}){
    const alpha=alphaFor(n.level);if(alpha<.015)continue;
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    if(sx < -80 || sx > width+80 || sy < 45 || sy > height+45)continue;
-   const threshold=n.level===0?0:n.level===1?.6:n.level===2?1.3:n.level===3?2.55:4.3;
+   const threshold=n.level===0?0:n.level===1?.82:n.level===2?1.35:n.level===3?2.55:4.3;
    const isHubSubpage=highlightHubSubpages&&n.rootId==="mycology-center"&&n.level===1;
    const show=n.level===0||(isHubSubpage&&scale>=.68)||(alpha>.5&&scale>threshold)||lineage.has(n.id);
    if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:isHubSubpage?2.5:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});
