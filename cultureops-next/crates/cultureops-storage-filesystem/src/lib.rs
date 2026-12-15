@@ -82,8 +82,7 @@ impl FilesystemBlobStore {
     pub fn put(&self, mut reader: impl Read) -> Result<BlobMetadata, BlobStoreError> {
         let staging = self.root.join(".staging");
         ensure_real_directory(&staging)?;
-        let (temporary_path, mut temporary_file) = create_temporary_file(&staging)?;
-        let mut temporary = TemporaryFile::new(temporary_path);
+        let mut temporary = create_temporary_file(&staging)?;
         let mut hasher = Sha256::new();
         let mut size_bytes = 0_u64;
         let mut buffer = [0_u8; 64 * 1024];
