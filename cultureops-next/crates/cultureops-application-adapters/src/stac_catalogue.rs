@@ -147,7 +147,10 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
                 StacPaginationMethod::Get => self.transport.get_json(&next_page.href),
                 StacPaginationMethod::Post => self.transport.post_json(
                     &next_page.href,
-                    next_page.body.as_deref().ok_or(StacClientError::InvalidPaginationLink)?,
+                    next_page
+                        .body
+                        .as_deref()
+                        .ok_or(StacClientError::InvalidPaginationLink)?,
                 ),
             }
             .map_err(StacClientError::Transport)?;
@@ -184,7 +187,10 @@ struct StacNextPage {
 
 /// Returns the sole validated STAC next-page request, if present.
 /// POST bodies must be JSON objects; GET links must not carry a body.
-fn next_page_url(response_json: &str, endpoint: &str) -> Result<Option<StacNextPage>, StacClientError> {
+fn next_page_url(
+    response_json: &str,
+    endpoint: &str,
+) -> Result<Option<StacNextPage>, StacClientError> {
     let document: Value = serde_json::from_str(response_json)
         .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidJson))?;
     let Some(links) = document.get("links").and_then(Value::as_array) else {
@@ -223,7 +229,10 @@ fn next_page_url(response_json: &str, endpoint: &str) -> Result<Option<StacNextP
                     .get("body")
                     .filter(|value| value.is_object())
                     .ok_or(StacClientError::InvalidPaginationLink)?;
-                Some(serde_json::to_string(value).map_err(|_| StacClientError::InvalidPaginationLink)?)
+                Some(
+                    serde_json::to_string(value)
+                        .map_err(|_| StacClientError::InvalidPaginationLink)?,
+                )
             }
         };
         next_page = Some(StacNextPage {
