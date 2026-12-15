@@ -34,6 +34,7 @@ export function createPixiRenderer(canvas) {
     nodeRadiusScale: 0.78,
     nodeHaloScale: 1.55,
     showOverviewLocalAnastomoses: false,
+    straightenOverviewHierarchy: true,
     routeRootRelationsAlongRing: true,
     routeCrossRelationsAlongRing: true,
     backgroundColor: 0x0c1424,
