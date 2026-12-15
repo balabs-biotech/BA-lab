@@ -250,11 +250,18 @@ mod tests {
                 "collection":"sentinel-2-l2a",
                 "bbox":[1.0,35.0,2.0,36.0],
                 "properties":{"datetime":"2026-01-01T10:34:21Z","eo:cloud_cover":12.5},
-                "assets":{"B04":{
-                    "href":"https://assets.example.com/B04.tif?token=ephemeral",
-                    "type":"image/tiff",
-                    "roles":["data"]
-                }},
+                "assets":{
+                    "B04":{
+                        "href":"https://assets.example.com/B04.tif?token=ephemeral",
+                        "type":"image/tiff",
+                        "roles":["data"]
+                    },
+                    "B08":{
+                        "href":"https://assets.example.com/B08.tif?token=ephemeral",
+                        "type":"image/tiff",
+                        "roles":["data"]
+                    }
+                },
                 "links":[{"rel":"self","href":"https://catalogue.example/items/S2A_20260101T103421"}]
             }]
         }"#;
@@ -281,10 +288,30 @@ mod tests {
         ).unwrap();
 
         assert_eq!(persisted.len(), 1);
+        let samples = [(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))];
+        let ndvi = cultureops_application_adapters::calculate_sentinel2_ndvi_product(
+            &persisted[0],
+            "B04",
+            "B08",
+            &samples,
+        )
+        .unwrap();
+        let mut write_ndvi = store.begin_local(&scope).unwrap();
+        write_ndvi.put_satellite_ndvi_product(&ndvi).unwrap();
+        write_ndvi.commit().unwrap();
+
         let read = store.begin_local(&scope).unwrap();
         let restored = read.load_satellite_scene_evidence("S2A_20260101T103421").unwrap().unwrap();
         assert_eq!(restored, persisted[0]);
         assert!(!format!("{restored:?}").contains("ephemeral"));
+        let restored_ndvi = read
+            .load_satellite_ndvi_product("S2A_20260101T103421")
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored_ndvi, ndvi);
+        assert_eq!(restored_ndvi.red_asset_key(), "B04");
+        assert_eq!(restored_ndvi.nir_asset_key(), "B08");
+        assert!((restored_ndvi.mean() - 0.5).abs() < 1e-12);
         read.commit().unwrap();
 
         drop(store);
