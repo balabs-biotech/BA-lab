@@ -23,7 +23,7 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
     }
 }
 
-/// Minimal transport boundary for STAC ItemSearch and GET pagination requests.
+/// Minimal transport boundary for STAC ItemSearch and GET/POST pagination requests.
 pub trait StacHttpTransport {
     fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
     fn get_json(&self, url: &str) -> Result<String, String>;
@@ -54,7 +54,7 @@ impl From<StacDecodeError> for StacClientError {
 }
 
 /// Executes STAC ItemSearch through an injected transport and follows
-/// validated same-origin GET pagination links.
+/// validated same-origin GET and POST pagination links.
 pub struct StacItemSearchClient<T> {
     endpoint: String,
     provider: EnvironmentalProvider,
@@ -130,22 +130,27 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
             let page_scenes = decode_stac_item_collection(self.provider, &response)?;
             scenes.extend(page_scenes);
 
-            let Some(next_url) = next else {
+            let Some(next_page) = next else {
                 SatelliteSceneCatalogue::new(scenes.clone())
                     .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue))?;
                 return Ok(scenes);
             };
 
-            if !visited.insert(next_url.clone()) {
+            let visit_key = format!("{}:{}", next_page.method, next_page.href);
+            if !visited.insert(visit_key) {
                 return Err(StacClientError::InvalidPaginationLink);
             }
             if page_index + 1 == MAX_PAGES {
                 return Err(StacClientError::PaginationLimitExceeded);
             }
-            response = self
-                .transport
-                .get_json(&next_url)
-                .map_err(StacClientError::Transport)?;
+            response = match next_page.method {
+                StacPaginationMethod::Get => self.transport.get_json(&next_page.href),
+                StacPaginationMethod::Post => self.transport.post_json(
+                    &next_page.href,
+                    next_page.body.as_deref().ok_or(StacClientError::InvalidPaginationLink)?,
+                ),
+            }
+            .map_err(StacClientError::Transport)?;
         }
 
         Err(StacClientError::PaginationLimitExceeded)
@@ -156,27 +161,49 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
     }
 }
 
-/// Returns the sole validated STAC next-page URL, if present.
-fn next_page_url(response_json: &str, endpoint: &str) -> Result<Option<String>, StacClientError> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum StacPaginationMethod {
+    Get,
+    Post,
+}
+
+impl std::fmt::Display for StacPaginationMethod {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(match self {
+            Self::Get => "GET",
+            Self::Post => "POST",
+        })
+    }
+}
+
+struct StacNextPage {
+    method: StacPaginationMethod,
+    href: String,
+    body: Option<String>,
+}
+
+/// Returns the sole validated STAC next-page request, if present.
+/// POST bodies must be JSON objects; GET links must not carry a body.
+fn next_page_url(response_json: &str, endpoint: &str) -> Result<Option<StacNextPage>, StacClientError> {
     let document: Value = serde_json::from_str(response_json)
         .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidJson))?;
     let Some(links) = document.get("links").and_then(Value::as_array) else {
         return Ok(None);
     };
 
-    let mut next_url = None;
+    let mut next_page = None;
     for link in links {
         if link.get("rel").and_then(Value::as_str) != Some("next") {
             continue;
         }
-        if next_url.is_some()
-            || link
-                .get("method")
-                .and_then(Value::as_str)
-                .is_some_and(|method| !method.eq_ignore_ascii_case("GET"))
-        {
+        if next_page.is_some() {
             return Err(StacClientError::InvalidPaginationLink);
         }
+        let method = match link.get("method").and_then(Value::as_str).unwrap_or("GET") {
+            value if value.eq_ignore_ascii_case("GET") => StacPaginationMethod::Get,
+            value if value.eq_ignore_ascii_case("POST") => StacPaginationMethod::Post,
+            _ => return Err(StacClientError::InvalidPaginationLink),
+        };
         let href = link
             .get("href")
             .and_then(Value::as_str)
@@ -184,9 +211,28 @@ fn next_page_url(response_json: &str, endpoint: &str) -> Result<Option<String>, 
         if !is_same_https_origin(endpoint, href) {
             return Err(StacClientError::InvalidPaginationLink);
         }
-        next_url = Some(href.to_owned());
+        let body = match method {
+            StacPaginationMethod::Get => {
+                if link.get("body").is_some() {
+                    return Err(StacClientError::InvalidPaginationLink);
+                }
+                None
+            }
+            StacPaginationMethod::Post => {
+                let value = link
+                    .get("body")
+                    .filter(|value| value.is_object())
+                    .ok_or(StacClientError::InvalidPaginationLink)?;
+                Some(serde_json::to_string(value).map_err(|_| StacClientError::InvalidPaginationLink)?)
+            }
+        };
+        next_page = Some(StacNextPage {
+            method,
+            href: href.to_owned(),
+            body,
+        });
     }
-    Ok(next_url)
+    Ok(next_page)
 }
 
 /// Pagination is restricted to the configured HTTPS origin to prevent a
