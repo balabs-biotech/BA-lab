@@ -15,5 +15,6 @@ serde_json = "1"
 rusqlite = { version = "0.32", features = ["bundled"] }
 
 [dev-dependencies]
+cultureops-storage-filesystem = { path = "../cultureops-storage-filesystem" }
 cultureops-application-adapters = { path = "../cultureops-application-adapters" }
 cultureops-mycology = { path = "../cultureops-mycology" }
