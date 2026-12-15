@@ -18,7 +18,7 @@ mod nasa_power;
 mod stac_catalogue;
 pub use stac_catalogue::{
     build_stac_item_search_body, decode_stac_item_collection, StacClientError, StacDecodeError,
-    StacHttpTransport, StacItemSearchClient, StacSearchError,
+    StacHttpTransport, StacItemSearchClient, StacProviderConfig, StacSearchError,
 };
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
