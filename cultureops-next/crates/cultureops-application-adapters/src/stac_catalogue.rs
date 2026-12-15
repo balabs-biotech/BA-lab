@@ -658,6 +658,25 @@ mod tests {
     }
 
     #[test]
+    fn provider_defaults_use_current_official_stac_search_endpoints() {
+        let copernicus =
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::CopernicusSentinel2);
+        assert_eq!(
+            copernicus.endpoint(),
+            "https://stac.opensearch.dataspace.copernicus.eu/v1/search"
+        );
+        assert_eq!(copernicus.collections(), &["sentinel-2-l2a".to_owned()]);
+
+        let earth_search =
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::EarthSearchAws);
+        assert_eq!(
+            earth_search.endpoint(),
+            "https://earth-search.aws.element84.com/v1/search"
+        );
+        assert_eq!(earth_search.collections(), &["sentinel-2-l2a".to_owned()]);
+    }
+
+    #[test]
     fn search_client_posts_validated_filters_and_decodes_the_catalogue() {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
