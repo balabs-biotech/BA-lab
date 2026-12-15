@@ -102,12 +102,7 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         transport: T,
     ) -> Result<Self, StacClientError> {
         let endpoint = endpoint.into();
-        let host_and_path = endpoint.strip_prefix("https://");
-        if host_and_path.is_none()
-            || host_and_path.is_some_and(|value| value.is_empty() || value.starts_with('/'))
-            || endpoint.chars().any(char::is_control)
-            || endpoint.chars().any(char::is_whitespace)
-        {
+        if !is_valid_https_url(&endpoint) {
             return Err(StacClientError::InvalidEndpoint);
         }
         if collections.is_empty()
@@ -303,61 +298,20 @@ fn next_page_url(
     Ok(next_page)
 }
 
-/// Accepts absolute HTTPS asset links with a non-empty, syntactically
-/// constrained authority. Credentials are deliberately not accepted.
+/// Accepts absolute HTTPS URLs with a valid host and no embedded credentials.
+fn is_valid_https_url(value: &str) -> bool {
+    let Ok(url) = url::Url::parse(value) else {
+        return false;
+    };
+    url.scheme() == "https"
+        && url.host().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
+/// Accepts absolute HTTPS asset links with a valid authority and no credentials.
 fn is_valid_asset_href(value: &str) -> bool {
-    let Some(remainder) = value.strip_prefix("https://") else {
-        return false;
-    };
-    if value.chars().any(char::is_control) || value.chars().any(char::is_whitespace) {
-        return false;
-    }
-    let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
-    let authority = &remainder[..authority_end];
-    if authority.is_empty() || authority.contains('@') {
-        return false;
-    }
-
-    let host = if authority.starts_with('[') {
-        let Some(close) = authority.find(']') else {
-            return false;
-        };
-        let address = &authority[1..close];
-        if address.is_empty()
-            || !address
-                .chars()
-                .all(|character| character.is_ascii_hexdigit() || character == ':' || character == '.')
-        {
-            return false;
-        }
-        let suffix = &authority[close + 1..];
-        if !suffix.is_empty()
-            && !(suffix.starts_with(':')
-                && suffix[1..].parse::<u16>().is_ok())
-        {
-            return false;
-        }
-        return true;
-    } else {
-        authority.split(':').next().unwrap_or_default()
-    };
-
-    if host.is_empty()
-        || host.starts_with('.')
-        || host.ends_with('.')
-        || host.contains("..")
-        || !host
-            .chars()
-            .all(|character| character.is_ascii_alphanumeric() || character == '.' || character == '-')
-    {
-        return false;
-    }
-    if let Some((_, port)) = authority.rsplit_once(':') {
-        if port.is_empty() || port.parse::<u16>().is_err() {
-            return false;
-        }
-    }
-    true
+    is_valid_https_url(value)
 }
 
 /// Pagination is restricted to the configured HTTPS origin to prevent a
@@ -377,7 +331,17 @@ fn is_same_https_origin(endpoint: &str, candidate: &str) -> bool {
     }
 
     match (origin(endpoint), origin(candidate)) {
-        (Some(expected), Some(actual)) => expected.eq_ignore_ascii_case(actual),
+        (Some(expected), Some(actual)) => {
+            let Ok(expected_url) = url::Url::parse(expected) else {
+                return false;
+            };
+            let Ok(actual_url) = url::Url::parse(actual) else {
+                return false;
+            };
+            expected_url.scheme() == actual_url.scheme()
+                && expected_url.host() == actual_url.host()
+                && expected_url.port_or_known_default() == actual_url.port_or_known_default()
+        }
         _ => false,
     }
 }
@@ -841,6 +805,8 @@ mod tests {
             "https:///missing-host.tif",
             "https://user@assets.example/private.tif",
             "https://",
+            "https://assets.example:99999/overflow.tif",
+            "https://bad host.example/space.tif",
         ] {
             let mut response: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
             response["features"][0]["assets"] = serde_json::json!({
