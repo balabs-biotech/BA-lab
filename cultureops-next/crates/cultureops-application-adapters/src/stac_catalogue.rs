@@ -527,13 +527,13 @@ fn resolve_public_asset_socket_addresses(
 fn is_public_asset_ipv6(address: std::net::Ipv6Addr) -> bool {
     let segments = address.segments();
     let global_unicast = segments[0] & 0xe000 == 0x2000;
-    global_unicast
-        && !address.is_unspecified()
-        && !address.is_loopback()
-        && !address.is_multicast()
-        && !(segments[0] & 0xfe00 == 0xfc00)
-        && !(segments[0] & 0xffc0 == 0xfe80)
-        && !(segments[0] == 0x2001 && segments[1] == 0x0db8)
+    !( !global_unicast
+        || address.is_unspecified()
+        || address.is_loopback()
+        || address.is_multicast()
+        || segments[0] & 0xfe00 == 0xfc00
+        || segments[0] & 0xffc0 == 0xfe80
+        || (segments[0] == 0x2001 && segments[1] == 0x0db8))
 }
 
 /// Pagination is restricted to the configured HTTPS origin to prevent a
