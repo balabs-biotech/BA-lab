@@ -106,7 +106,13 @@ pub fn calculate_sentinel2_ndvi(
 
 #[cfg(test)]
 mod tests {
-    use super::{calculate_sentinel2_ndvi, Sentinel2NdviError};
+    use super::{
+        calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_product, Sentinel2NdviError,
+        Sentinel2NdviProductError,
+    };
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
 
     #[test]
     fn calculates_ndvi_statistics_from_aligned_red_and_nir_samples() {
@@ -161,5 +167,56 @@ mod tests {
             calculate_sentinel2_ndvi(&samples),
             Err(Sentinel2NdviError::NoValidPixels)
         );
+
+    #[test]
+    fn calculation_builds_a_provenance_bound_domain_product() {
+        let scene = SatelliteScene::new(
+            "ndvi-integration-scene",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(2.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/ndvi-integration-scene",
+        ).unwrap();
+        let evidence = SatelliteSceneEvidence::new(scene, vec![
+            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+        ]).unwrap();
+        let samples = [(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))];
+
+        let product = calculate_sentinel2_ndvi_product(&evidence, "B04", "B08", &samples).unwrap();
+
+        assert_eq!(product.scene_id(), "ndvi-integration-scene");
+        assert_eq!(product.red_asset_key(), "B04");
+        assert_eq!(product.nir_asset_key(), "B08");
+        assert_eq!(product.valid_pixels(), 2);
+        assert!((product.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn product_calculation_reports_unknown_source_band_asset() {
+        let scene = SatelliteScene::new(
+            "ndvi-missing-band-scene",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            None,
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/ndvi-missing-band-scene",
+        ).unwrap();
+        let evidence = SatelliteSceneEvidence::new(scene, vec![
+            SatelliteAssetDescriptor::new("B04", None, vec![]).unwrap(),
+            SatelliteAssetDescriptor::new("B08", None, vec![]).unwrap(),
+        ]).unwrap();
+        let samples = [(Some(0.2), Some(0.6))];
+
+        assert_eq!(
+            calculate_sentinel2_ndvi_product(&evidence, "B04", "B11", &samples),
+            Err(Sentinel2NdviProductError::Product(
+                cultureops_green_tech::SatelliteNdviError::UnknownBandAsset
+            ))
+        );
+    }
     }
 }
