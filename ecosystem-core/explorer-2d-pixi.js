@@ -117,12 +117,14 @@ export async function createPixiRenderer(canvas, options = {}){
    if(n.level!==0&&drawn>=labelBudget)continue;
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    let label=labelPool.get(n.id);if(!label){label=new Text({text:n.title,style:style.clone()});labelPool.set(n.id,label);labels.addChild(label);}
-   const title=n.level===0&&scale<1.2?(shortRoots[lang]||shortRoots.fr)[n.rootId]||n.title:n.title;
+   const coreRoot=n.level===0&&n.shell===0;
+   const rootLabelKey=coreRoot?"mycology-center":n.colorKey;
+   const title=n.level===0&&scale<1.2?(n.shortLabel||n.data?.shortLabel||(shortRoots[lang]||shortRoots.fr)[rootLabelKey]||n.title):n.title;
    const fontSize=n.level===0?clamp(9+Math.log2(Math.max(.5,scale))*1.1,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
    label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0?"650":"500";
-   const angle=Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
+   const angle=coreRoot?Math.PI:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
    const isSelected=selected?.id===n.id;
-   const anchorX=isSelected ? 0.5 :dx>.32?0:dx<-.32?1:.5,anchorY=isSelected ? 0.5 :dy>.48?0:dy<-.48?1:.5;
+   const anchorX=isSelected ? 0.5 :coreRoot?1:dx>.32?0:dx<-.32?1:.5,anchorY=isSelected ? 0.5 :coreRoot?.5:dy>.48?0:dy<-.48?1:.5;
    const radius=n.level===0?Math.max(15,n.r*scale+10):Math.max(7,n.r*scale+5);
    const xMin=anchorX===1?label.width+5:anchorX===.5?label.width/2+5:5;
    const xMax=anchorX===0?width-label.width-5:anchorX===.5?width-label.width/2-5:width-5;
@@ -138,6 +140,7 @@ export async function createPixiRenderer(canvas, options = {}){
   }
   for(const [id,label] of labelPool){if(!live.has(id))label.visible=false;}
   canvas.dataset.visibleNodeIds=JSON.stringify([...live]);
+  canvas.dataset.visibleNodeLabels=JSON.stringify(Object.fromEntries([...live].map(id=>[id,labelPool.get(id)?.text||""])));
   canvas.dataset.visibleNodeHitBoxes=JSON.stringify(hitBoxes);
   canvas.dataset.labelCandidateCount=String(candidates.length);
   canvas.dataset.labelLiveCount=String(live.size);
