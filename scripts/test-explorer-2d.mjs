@@ -94,7 +94,7 @@ try {
     assert.equal(await page.locator('#field').getAttribute('data-engine'), 'public-mycology-constellation',
       'The public explorer must use its dedicated mycology-centered graph');
     const hubConnections = Number(await page.locator('#field').getAttribute('data-hub-connections') || 0);
-    assert.equal(hubConnections, 8, 'The mycology hub must connect directly to all eight scientific universes');
+    assert.equal(hubConnections, 0, 'The Academy morphology must not draw artificial direct spokes from MYCOLOGIE');
     const initialUrl = page.url();
     const overviewMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));
     const overviewVisibleCount = overviewMetrics.count;
