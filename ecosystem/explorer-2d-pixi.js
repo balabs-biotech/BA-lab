@@ -33,6 +33,8 @@ export function createPixiRenderer(canvas) {
     accentColor: 0xc18a54,
     textColor: 0xe8e4d9,
     contentLinkColor: 0x89aebc,
-    colorRootLabels: true
+    colorRootLabels: true,
+    highlightHubSubpages: true,
+    centerRootLabelAbove: true
   });
 }
