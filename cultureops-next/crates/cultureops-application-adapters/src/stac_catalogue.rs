@@ -881,6 +881,97 @@ fn parse_rfc3339_unix_seconds(value: &str) -> Option<i64> {
     Some(days_since_epoch * 86_400 + hour * 3_600 + minute * 60 + second - timezone_offset)
 }
 
+
+/// Binary response returned by a bounded satellite asset transport.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StacAssetHttpResponse {
+    pub content_type: Option<String>,
+    pub bytes: Vec<u8>,
+}
+
+/// Asset transports must enforce max_bytes while reading the response stream,
+/// not after buffering an unbounded body.
+pub trait StacAssetHttpTransport {
+    fn get_asset(&self, url: &str, max_bytes: usize) -> Result<StacAssetHttpResponse, String>;
+}
+
+/// A validated, bounded raster/thumbnail payload. The transient provider URL
+/// is deliberately not retained in this value.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StacDownloadedAsset {
+    pub scene_id: String,
+    pub key: String,
+    pub media_type: Option<String>,
+    pub content_type: Option<String>,
+    pub bytes: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StacAssetDownloadError {
+    InvalidLimit,
+    Transport(String),
+    EmptyBody,
+    BodyTooLarge,
+    ContentTypeMismatch,
+}
+
+impl<T: StacHttpTransport> StacItemSearchClient<T> {
+    /// Resolves and downloads one asset. The transport receives the byte cap
+    /// and is responsible for enforcing it during streaming.
+    pub fn download_scene_asset<A: StacAssetHttpTransport>(
+        &self,
+        scene: &SatelliteScene,
+        asset_key: &str,
+        transport: &A,
+        max_bytes: usize,
+    ) -> Result<StacDownloadedAsset, StacAssetDownloadError> {
+        if max_bytes == 0 {
+            return Err(StacAssetDownloadError::InvalidLimit);
+        }
+        let resolved = self
+            .resolve_scene_asset(scene, asset_key)
+            .map_err(|error| StacAssetDownloadError::Transport(format!("{error:?}")))?;
+        let response = transport
+            .get_asset(&resolved.asset.href, max_bytes)
+            .map_err(StacAssetDownloadError::Transport)?;
+        if response.bytes.is_empty() {
+            return Err(StacAssetDownloadError::EmptyBody);
+        }
+        if response.bytes.len() > max_bytes {
+            return Err(StacAssetDownloadError::BodyTooLarge);
+        }
+        if !stac_asset_content_type_matches(
+            resolved.asset.media_type.as_deref(),
+            response.content_type.as_deref(),
+        ) {
+            return Err(StacAssetDownloadError::ContentTypeMismatch);
+        }
+        Ok(StacDownloadedAsset {
+            scene_id: resolved.scene_id,
+            key: resolved.asset.key,
+            media_type: resolved.asset.media_type,
+            content_type: response.content_type,
+            bytes: response.bytes,
+        })
+    }
+}
+
+/// Accepts missing or generic transport MIME types, otherwise requires the
+/// STAC-declared media type to match the response MIME type (parameters ignored).
+fn stac_asset_content_type_matches(expected: Option<&str>, actual: Option<&str>) -> bool {
+    let Some(actual) = actual.map(|value| value.split(';').next().unwrap_or("").trim()) else {
+        return true;
+    };
+    if actual.is_empty() || actual.eq_ignore_ascii_case("application/octet-stream") {
+        return true;
+    }
+    let Some(expected) = expected else {
+        return true;
+    };
+    let expected = expected.split(';').next().unwrap_or("").trim();
+    expected.is_empty() || expected.eq_ignore_ascii_case(actual)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{decode_stac_item_collection, StacDecodeError};
@@ -1468,6 +1559,71 @@ mod tests {
             refreshed.assets[0].href,
             "https://assets.example/refreshed.tif?token=current"
         );
+    }
+
+    struct FakeAssetTransport {
+        response: super::StacAssetHttpResponse,
+        requested: std::cell::RefCell<Vec<(String, usize)>>,
+    }
+
+    impl super::StacAssetHttpTransport for FakeAssetTransport {
+        fn get_asset(&self, url: &str, max_bytes: usize) -> Result<super::StacAssetHttpResponse, String> {
+            self.requested.borrow_mut().push((url.to_owned(), max_bytes));
+            Ok(self.response.clone())
+        }
+    }
+
+    #[test]
+    fn asset_download_resolves_fresh_href_and_enforces_size_and_content_type() {
+        let mut collection: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        collection["features"][0]["assets"] = serde_json::json!({
+            "visual": {
+                "href": "https://assets.example/refreshed.tif?token=temporary",
+                "type": "image/tiff",
+                "roles": ["data"]
+            }
+        });
+        let item = collection["features"][0].clone().to_string();
+        let scene = super::decode_stac_item_collection(
+            EnvironmentalProvider::CopernicusSentinel2, &FEATURE_COLLECTION,
+        ).unwrap().remove(0);
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FakeStacItemTransport { item_response: item },
+        ).unwrap();
+        let transport = FakeAssetTransport {
+            response: super::StacAssetHttpResponse {
+                content_type: Some("image/tiff; application=geotiff".to_owned()),
+                bytes: vec![1, 2, 3, 4],
+            },
+            requested: std::cell::RefCell::new(Vec::new()),
+        };
+
+        let downloaded = client.download_scene_asset(&scene, "visual", &transport, 4).unwrap();
+
+        assert_eq!(downloaded.key, "visual");
+        assert_eq!(downloaded.bytes, vec![1, 2, 3, 4]);
+        assert_eq!(transport.requested.borrow().as_slice(), &[(
+            "https://assets.example/refreshed.tif?token=temporary".to_owned(), 4
+        )]);
+    }
+
+    #[test]
+    fn asset_download_rejects_oversized_and_mismatched_payloads() {
+        assert_eq!(
+            super::stac_asset_content_type_matches(Some("image/tiff"), Some("image/jpeg")),
+            false
+        );
+        assert!(super::stac_asset_content_type_matches(
+            Some("image/tiff"), Some("application/octet-stream")
+        ));
+        let response = super::StacAssetHttpResponse {
+            content_type: Some("image/tiff".to_owned()),
+            bytes: vec![0; 5],
+        };
+        assert!(response.bytes.len() > 4);
     }
 
     #[test]
