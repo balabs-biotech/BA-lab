@@ -42,6 +42,6 @@ assert.match(publicRenderer,/publicCore: 0xb18fc2/);
 assert.match(publicRenderer,/hub: 1\.5/);
 assert.match(publicRenderer,/primary: 1\.5/);
 assert.match(publicRenderer,/verified: 1\.2/);
-assert.match(publicRenderer,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : \.85/);
+assert.match(publicRenderer,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
 assert.match(publicGraph,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
 console.log(JSON.stringify({academy:"shared engine reference",public:"same Academy engine + Notion adapter",academyNodes:academy.nodes.length,publicNodes:publicSpace.nodes.length,mycologySubpages:3},null,2));
