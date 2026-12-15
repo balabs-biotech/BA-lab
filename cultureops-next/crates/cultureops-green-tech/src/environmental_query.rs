@@ -519,6 +519,7 @@ fn valid_power_date(value: &str) -> bool {
 pub enum NasaPowerResponseError {
     MissingParameterSeries,
     DuplicateParameterSeries,
+    DuplicateDate,
     UnexpectedParameterSeries,
     InvalidUnit,
     InvalidDate,
@@ -1094,6 +1095,29 @@ mod tests {
         assert_eq!(normalized[1].value(), None);
         assert_eq!(normalized[2].unit_code(), "mm/day");
         assert_eq!(normalized[3].value(), Some(0.0));
+    }
+
+    #[test]
+    fn nasa_power_response_rejects_duplicate_dates_in_a_parameter_series() {
+        let request = NasaPowerDailyPointRequest::new(
+            36.75,
+            3.05,
+            "20260101",
+            "20260102",
+            NasaPowerCommunity::Ag,
+            vec![NasaPowerParameter::TemperatureAt2M],
+        )
+        .unwrap();
+        let response = NasaPowerDailyResponse::new(vec![NasaPowerDailyParameterSeries::new(
+            "T2M",
+            "C",
+            [("20260101", 18.5), ("20260101", 19.0)],
+        )]);
+
+        assert_eq!(
+            response.normalize(&request),
+            Err(NasaPowerResponseError::DuplicateDate)
+        );
     }
 
     #[test]
