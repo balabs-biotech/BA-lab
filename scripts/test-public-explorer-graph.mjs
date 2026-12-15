@@ -55,13 +55,16 @@ for(const lang of languages){
  assert.ok(gaps.every(gap=>Math.abs(gap-Math.PI/4)<1e-7),`${lang}: the public graph must use exact 45-degree universe spacing`);
 
  const manifestPages=[manifest.mycology,...collect(manifest.mycology.children),...collect(manifest.domains)]
-  .filter(page=>page.notionId&&page.kind!=="reference"&&page.kind!=="label");
+  .filter(page=>page.notionId&&page.kind!=="label");
  const expectedIds=new Set(manifestPages.map(page=>page.notionId));
  const graphPages=graph.nodes.filter(node=>node.data?.notionId);
  const actualIds=new Set(graphPages.map(node=>node.data.notionId));
  assert.deepEqual(actualIds,expectedIds,`${lang}: every canonical Notion page must be represented`);
  assert.equal(graphPages.length,actualIds.size,`${lang}: Notion pages must have exactly one spatial identity`);
  assert.ok(graphPages.every(node=>node.data.url===`https://app.notion.com/p/${node.data.notionId}`));
+ const relationOnlyPages=graphPages.filter(node=>node.data.relationOnly);
+ assert.ok(relationOnlyPages.every(node=>node.parent===null),`${lang}: linked pages absent from the canonical tree must not acquire false Notion parentage`);
+ assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
  assert.ok(graph.stats.localAnastomoses>0,"The public overview must retain the Academy engine local biological anastomoses");
@@ -70,6 +73,7 @@ for(const lang of languages){
  const interterritory=graph.edges.filter(edge=>edge.interterritory===true);
  assert.equal(interterritory.length,8);
  assert.ok(interterritory.every(edge=>edge.visualOnly&&edge.anastomosis&&edge.cross),"Interterritory hyphae must remain visual-only anastomoses");
+ assert.ok(interterritory.every(edge=>!edge.a.data?.relationOnly&&!edge.b.data?.relationOnly),"Reference-only Notion pages must not become false terminal anchors for interterritory bridges");
  assert.ok(interterritory.every(edge=>!edge.verified&&!edge.fractal),"Visual bridges must not masquerade as Notion relations or hierarchy edges");
  const parentEdgeByChild=new Map(graph.edges.filter(edge=>!edge.cross).map(edge=>[edge.b.id,edge]));
  for(const edge of interterritory){
@@ -101,6 +105,10 @@ for(const lang of languages){
 const explorer=readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8");
 assert.match(explorer,/if\(n\)activateNode\(n\)/,"A single click must select a node");
 assert.match(explorer,/selection-open-link/,"Every selected page must expose an explicit Notion action");
+assert.match(explorer,/function renderPageIndex\(/,"The public explorer must expose a visible index of every Notion page");
+assert.match(explorer,/nodes\.filter\(node=>node\.data\?\.notionId\)/,"The page index must be generated from all graph nodes, not a hand-maintained subset");
+assert.match(readFileSync(new URL("../ecosystem/explorer-2d.html",import.meta.url),"utf8"),/id="pageIndexResults"/,"The public explorer must render the searchable page index");
+assert.match(readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8"),/backgroundColor: 0x0c1424/,"The public visual theme must use BA Labs night blue");
 assert.match(explorer,/mycologyChildren=data\.mycology\?\.children\|\|\[\]/,"The site must load MYCOLOGIE subpages from its language manifest");
 assert.doesNotMatch(explorer,/DOUBLE-CLICK|DOUBLE CLICK|e\.detail<2/,"Navigation must not require a double-click");
 assert.match(explorer,/function syncExplorerUrl\(/,"Selecting a Notion node must create a shareable deep link");

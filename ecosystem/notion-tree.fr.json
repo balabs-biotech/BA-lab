@@ -363,7 +363,8 @@
             "parentNotionId": "3e273152f1718172bb0be5342cc16e0e",
             "children": []
           }
-        ]
+        ],
+        "shortLabel": "RESSOURCES"
       },
       {
         "id": "myco-culture",
@@ -371,7 +372,8 @@
         "notionId": "3e273152f171817c82bdee3cf1c68bb8",
         "url": "https://app.notion.com/p/3e273152f171817c82bdee3cf1c68bb8",
         "parentNotionId": "3e273152f1718161b154d8b8fc50f063",
-        "children": []
+        "children": [],
+        "shortLabel": "CULTURE"
       },
       {
         "id": "myco-applications",
@@ -379,7 +381,8 @@
         "notionId": "3e273152f1718144bb67d07e93c3aa2d",
         "url": "https://app.notion.com/p/3e273152f1718144bb67d07e93c3aa2d",
         "parentNotionId": "3e273152f1718161b154d8b8fc50f063",
-        "children": []
+        "children": [],
+        "shortLabel": "APPLICATIONS"
       }
     ]
   },
@@ -760,6 +763,78 @@
           "notionId": "41f73152f1718131a6dfd8c70f54958e",
           "url": "https://app.notion.com/p/41f73152f1718131a6dfd8c70f54958e",
           "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f171810aaed0e637af9deeef",
+          "title": "Microscopie : observation, résolution et interprétation des images",
+          "kind": "reference",
+          "notionId": "43673152f171810aaed0e637af9deeef",
+          "url": "https://app.notion.com/p/43673152f171810aaed0e637af9deeef",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f17181eda279f90884ac609d",
+          "title": "Observations fondées sur la culture : morphologie, contamination et limites des preuves",
+          "kind": "reference",
+          "notionId": "43673152f17181eda279f90884ac609d",
+          "url": "https://app.notion.com/p/43673152f17181eda279f90884ac609d",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f171816dab0ec36895063b02",
+          "title": "Identification microbienne : preuves, résolution et compte rendu",
+          "kind": "reference",
+          "notionId": "43673152f171816dab0ec36895063b02",
+          "url": "https://app.notion.com/p/43673152f171816dab0ec36895063b02",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f1718146ac97d3757c579c0f",
+          "title": "Méthodes moléculaires : preuves, contrôles et interprétation",
+          "kind": "reference",
+          "notionId": "43673152f1718146ac97d3757c579c0f",
+          "url": "https://app.notion.com/p/43673152f1718146ac97d3757c579c0f",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-42e73152f17181d0b4e3cca2baf56dec",
+          "title": "Parcours de lecture scientifique : de la question à la preuve",
+          "kind": "reference",
+          "notionId": "42e73152f17181d0b4e3cca2baf56dec",
+          "url": "https://app.notion.com/p/42e73152f17181d0b4e3cca2baf56dec",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f171810fa89df01a9eda4812",
+          "title": "Écologie des communautés microbiennes : interactions, assemblage et fonctions",
+          "kind": "reference",
+          "notionId": "43673152f171810fa89df01a9eda4812",
+          "url": "https://app.notion.com/p/43673152f171810fa89df01a9eda4812",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f17181af9949f893f02057fe",
+          "title": "Biofilms : architecture, dynamique et interprétation",
+          "kind": "reference",
+          "notionId": "43673152f17181af9949f893f02057fe",
+          "url": "https://app.notion.com/p/43673152f17181af9949f893f02057fe",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f17181a3ad91cbbdf8dbb881",
+          "title": "Transfert de matière : diffusion, convection et couches limites",
+          "kind": "reference",
+          "notionId": "43673152f17181a3ad91cbbdf8dbb881",
+          "url": "https://app.notion.com/p/43673152f17181a3ad91cbbdf8dbb881",
+          "children": []
+        },
+        {
+          "id": "ref-microbiology-43673152f171816296f5eb88417c3aaf",
+          "title": "Caractérisation des sols et supports de culture : propriétés et interprétation",
+          "kind": "reference",
+          "notionId": "43673152f171816296f5eb88417c3aaf",
+          "url": "https://app.notion.com/p/43673152f171816296f5eb88417c3aaf",
+          "children": []
         }
       ],
       "relations": [
@@ -968,6 +1043,54 @@
           "notionId": "41f73152f171816fa769d395d16522bf",
           "url": "https://app.notion.com/p/41f73152f171816fa769d395d16522bf",
           "children": []
+        },
+        {
+          "id": "ref-plants-42773152f17181b9a45cc92b497d6593",
+          "title": "Experimental data traceability: connecting samples, observations and conclusions",
+          "kind": "reference",
+          "notionId": "42773152f17181b9a45cc92b497d6593",
+          "url": "https://app.notion.com/p/42773152f17181b9a45cc92b497d6593",
+          "children": []
+        },
+        {
+          "id": "ref-plants-42773152f171818a9a50dfb39604ca2b",
+          "title": "Negative, inconclusive and discrepant results: preserving scientific value",
+          "kind": "reference",
+          "notionId": "42773152f171818a9a50dfb39604ca2b",
+          "url": "https://app.notion.com/p/42773152f171818a9a50dfb39604ca2b",
+          "children": []
+        },
+        {
+          "id": "ref-plants-42773152f17181988d01f492eb78ff5d",
+          "title": "Experimental design: controls, replication and bias",
+          "kind": "reference",
+          "notionId": "42773152f17181988d01f492eb78ff5d",
+          "url": "https://app.notion.com/p/42773152f17181988d01f492eb78ff5d",
+          "children": []
+        },
+        {
+          "id": "ref-plants-43673152f17181e1bab7dcbf94afc3a5",
+          "title": "Relations hydriques des plantes : potentiel, mouvement et réponse physiologique",
+          "kind": "reference",
+          "notionId": "43673152f17181e1bab7dcbf94afc3a5",
+          "url": "https://app.notion.com/p/43673152f17181e1bab7dcbf94afc3a5",
+          "children": []
+        },
+        {
+          "id": "ref-plants-43673152f17181b18cbbe1f8ab91a54f",
+          "title": "Architecture racinaire : structure, plasticité et acquisition des ressources",
+          "kind": "reference",
+          "notionId": "43673152f17181b18cbbe1f8ab91a54f",
+          "url": "https://app.notion.com/p/43673152f17181b18cbbe1f8ab91a54f",
+          "children": []
+        },
+        {
+          "id": "ref-plants-43673152f171810d8524f7207745128c",
+          "title": "Nutrition minérale des plantes : absorption, disponibilité et contexte physiologique",
+          "kind": "reference",
+          "notionId": "43673152f171810d8524f7207745128c",
+          "url": "https://app.notion.com/p/43673152f171810d8524f7207745128c",
+          "children": []
         }
       ],
       "relations": [
@@ -1134,6 +1257,38 @@
           "notionId": "41f73152f17181a999acfe33656832eb",
           "url": "https://app.notion.com/p/41f73152f17181a999acfe33656832eb",
           "children": []
+        },
+        {
+          "id": "ref-ecology-43673152f1718131a0d0d8ae373a702b",
+          "title": "Caractérisation des milieux biologiques : échantillonnage et mesures physicochimiques",
+          "kind": "reference",
+          "notionId": "43673152f1718131a0d0d8ae373a702b",
+          "url": "https://app.notion.com/p/43673152f1718131a0d0d8ae373a702b",
+          "children": []
+        },
+        {
+          "id": "ref-ecology-43673152f171811db1bbc6e56eab5603",
+          "title": "Provenance, lignage et reproductibilité des données",
+          "kind": "reference",
+          "notionId": "43673152f171811db1bbc6e56eab5603",
+          "url": "https://app.notion.com/p/43673152f171811db1bbc6e56eab5603",
+          "children": []
+        },
+        {
+          "id": "ref-ecology-43673152f171818c8770c344686bfda5",
+          "title": "Agrégation des sols : structure, stabilité et fonction",
+          "kind": "reference",
+          "notionId": "43673152f171818c8770c344686bfda5",
+          "url": "https://app.notion.com/p/43673152f171818c8770c344686bfda5",
+          "children": []
+        },
+        {
+          "id": "ref-ecology-43673152f1718172aa2bc0899bc659e2",
+          "title": "Évaluation environnementale : unités fonctionnelles, frontières et arbitrages",
+          "kind": "reference",
+          "notionId": "43673152f1718172aa2bc0899bc659e2",
+          "url": "https://app.notion.com/p/43673152f1718172aa2bc0899bc659e2",
+          "children": []
         }
       ],
       "relations": [
@@ -1261,6 +1416,14 @@
           "notionId": "41f73152f17181248d16c9e9969dc0ad",
           "url": "https://app.notion.com/p/41f73152f17181248d16c9e9969dc0ad",
           "children": []
+        },
+        {
+          "id": "ref-bioprocesses-43673152f1718158955dcb0b3ad8d584",
+          "title": "Études de bioconversion : caractérisation, bilans et rendement",
+          "kind": "reference",
+          "notionId": "43673152f1718158955dcb0b3ad8d584",
+          "url": "https://app.notion.com/p/43673152f1718158955dcb0b3ad8d584",
+          "children": []
         }
       ],
       "relations": [
@@ -1357,6 +1520,14 @@
           "title": "Mycomatériaux & composites biologiques",
           "notionId": "41f73152f17181e0a6f9e5b1258fff18",
           "url": "https://app.notion.com/p/41f73152f17181e0a6f9e5b1258fff18",
+          "children": []
+        },
+        {
+          "id": "ref-biomaterials-42773152f1718193854fca79b8d7d3ab",
+          "title": "Mechanical characterization of materials: stress, deformation and failure",
+          "kind": "reference",
+          "notionId": "42773152f1718193854fca79b8d7d3ab",
+          "url": "https://app.notion.com/p/42773152f1718193854fca79b8d7d3ab",
           "children": []
         }
       ],
@@ -1473,6 +1644,14 @@
           "notionId": "41f73152f1718119bde3defa34a46e40",
           "url": "https://app.notion.com/p/41f73152f1718119bde3defa34a46e40",
           "children": []
+        },
+        {
+          "id": "ref-instrumentation-43673152f17181058343c8cade3e431d",
+          "title": "Étalonnage, vérification et incertitude de mesure",
+          "kind": "reference",
+          "notionId": "43673152f17181058343c8cade3e431d",
+          "url": "https://app.notion.com/p/43673152f17181058343c8cade3e431d",
+          "children": []
         }
       ],
       "relations": [
@@ -1564,6 +1743,22 @@
           "notionId": "41f73152f1718100968ed254611fc02c",
           "url": "https://app.notion.com/p/41f73152f1718100968ed254611fc02c",
           "children": []
+        },
+        {
+          "id": "ref-digital-42773152f1718118bf8fce46c4d50734",
+          "title": "Scientific data visualization: encoding, selection and interpretation",
+          "kind": "reference",
+          "notionId": "42773152f1718118bf8fce46c4d50734",
+          "url": "https://app.notion.com/p/42773152f1718118bf8fce46c4d50734",
+          "children": []
+        },
+        {
+          "id": "ref-digital-43673152f171814b8eeaef6070b284d4",
+          "title": "Visualisation des données scientifiques : encodage, sélection et interprétation",
+          "kind": "reference",
+          "notionId": "43673152f171814b8eeaef6070b284d4",
+          "url": "https://app.notion.com/p/43673152f171814b8eeaef6070b284d4",
+          "children": []
         }
       ],
       "relations": [
@@ -1624,6 +1819,22 @@
           "title": "Chimie & caractérisation des milieux",
           "notionId": "41f73152f17181c688f6df43892b3e6a",
           "url": "https://app.notion.com/p/41f73152f17181c688f6df43892b3e6a",
+          "children": []
+        },
+        {
+          "id": "ref-physical-42773152f171818d8c85e00468dbc7ce",
+          "title": "Calibration, verification and measurement uncertainty",
+          "kind": "reference",
+          "notionId": "42773152f171818d8c85e00468dbc7ce",
+          "url": "https://app.notion.com/p/42773152f171818d8c85e00468dbc7ce",
+          "children": []
+        },
+        {
+          "id": "ref-physical-43673152f17181b7be2ef31923e0cfef",
+          "title": "Conception expérimentale : témoins, répétition et biais",
+          "kind": "reference",
+          "notionId": "43673152f17181b7be2ef31923e0cfef",
+          "url": "https://app.notion.com/p/43673152f17181b7be2ef31923e0cfef",
           "children": []
         }
       ],

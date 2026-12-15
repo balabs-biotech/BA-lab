@@ -31,16 +31,16 @@
 #field{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #field.dragging{cursor:grabbing}
 .inline-explorer-title{position:absolute;left:clamp(14px,2.5vw,30px);top:clamp(15px,2.5vw,28px);z-index:2;pointer-events:none;max-width:min(440px,calc(100% - 150px))}
-.inline-explorer-title .eyebrow{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#91a79a}
-.inline-explorer-title h2{font-size:clamp(17px,2vw,25px);font-weight:600;letter-spacing:-.04em;margin:5px 0;color:#e1e4d9}
-.inline-explorer-title p{font-size:11px;line-height:1.5;color:#9bada2;margin:0;max-width:390px}
+.inline-explorer-title .eyebrow{font-size:9px;letter-spacing:.2em;text-transform:uppercase;color:#c18a54}
+.inline-explorer-title h2{font-size:clamp(17px,2vw,25px);font-weight:600;letter-spacing:-.04em;margin:5px 0;color:#e8e4d9}
+.inline-explorer-title p{font-size:11px;line-height:1.5;color:#9aabbc;margin:0;max-width:390px}
 .inline-explorer:has(#selection:not(:empty)) .inline-explorer-title{display:none}
 .relation-legend{display:flex;flex-wrap:wrap;gap:7px 12px;margin-top:12px;max-width:390px;pointer-events:none}
 .relation-legend span{display:inline-flex;align-items:center;gap:6px;color:#aebbb1;font:600 8px/1.3 ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase}
 .relation-legend i{display:inline-block;width:18px;height:2px;border-radius:2px;background:#b96b4d;box-shadow:0 0 7px #b96b4d55}
 .relation-legend .content i{background:#7eaaa3;box-shadow:0 0 7px #7eaaa355}
 .relation-legend .hypha i{background:#b5c3b6;opacity:.65}
-@media(max-width:700px){.relation-legend{gap:5px 8px;margin-top:8px}.relation-legend span{font-size:7px}}
+@media(max-width:700px){.page-index{left:8px;right:8px;top:8px;bottom:8px;width:auto;padding:12px}.page-index-head h3{font-size:16px}.relation-legend{gap:5px 8px;margin-top:8px}.relation-legend span{font-size:7px}}
 .universe-rail{position:absolute;left:clamp(10px,1.6vw,22px);top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:7px;padding:8px 6px;border:1px solid #82998a26;border-radius:999px;background:#101a1ad9;backdrop-filter:blur(12px)}
 .universe-rail button{display:flex;align-items:center;gap:7px;min-width:34px;height:27px;padding:0 7px;border:0;border-radius:999px;background:transparent;color:#aebbb1;font:600 8px/1 Inter,system-ui,sans-serif;letter-spacing:.07em;cursor:pointer;transition:background .18s,color .18s,transform .18s}
 .universe-rail button i{display:block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--dot);box-shadow:0 0 9px color-mix(in srgb,var(--dot) 55%,transparent)}
@@ -48,22 +48,27 @@
 .universe-rail button:hover,.universe-rail button:focus-visible{background:#263b38;color:#f0eee3;transform:translateX(2px);outline:1px solid #b96b4d}
 @media(max-width:700px){.universe-rail{left:7px;gap:4px;padding:6px 4px}.universe-rail button{height:25px;min-width:26px;padding:0 5px;gap:5px;font-size:7px}.universe-rail button i{width:6px;height:6px;flex-basis:6px}}
 .inline-explorer-controls{position:absolute;right:clamp(12px,2.5vw,28px);top:clamp(14px,2.5vw,26px);z-index:3;display:grid;gap:6px}
-.inline-explorer-controls .btn{width:38px;height:38px;min-height:38px;padding:0;font-size:17px;border:1px solid #7d958733;background:#172522e8;color:#d1d0c5}
-.inline-explorer-controls .btn:hover{border-color:#b96b4d;background:#243630}
+.inline-explorer-controls .btn{width:38px;height:38px;min-height:38px;padding:0;font-size:17px;border:1px solid #71869b55;background:#1b2b42e8;color:#e8e4d9}
+.inline-explorer-controls .btn:hover{border-color:#c18a54;background:#26374c}
+.inline-explorer-controls .index-trigger{width:auto;min-width:56px;height:34px;min-height:34px;padding:0 10px;font-size:10px;white-space:nowrap}
+.page-index{position:absolute;z-index:6;top:12px;right:68px;bottom:12px;width:min(360px,calc(100% - 88px));display:flex;flex-direction:column;gap:11px;padding:14px;background:#111f32f2;border:1px solid #c18a5455;border-radius:11px;box-shadow:0 22px 65px #0009;backdrop-filter:blur(20px);overflow:hidden}
+.page-index[hidden]{display:none}.page-index-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.page-index-head h3{margin:4px 0 3px;color:#e8e4d9;font-size:17px;font-weight:600;letter-spacing:-.03em}.page-index-head p{margin:0;color:#9aabbc;font-size:10px}.page-index-close{flex:0 0 auto;width:32px!important;height:32px!important;min-height:32px!important;border-color:#71869b55!important;background:#1b2b42!important;color:#e8e4d9!important}.page-search{width:100%;height:38px;min-height:38px;padding:0 11px;border:1px solid #71869b66;border-radius:7px;background:#0c1729;color:#e8e4d9;font-size:12px;outline:none}.page-search:focus{border-color:#c18a54;box-shadow:0 0 0 2px #c18a5422}.page-index-results{min-height:0;overflow:auto;overscroll-behavior:contain;border-top:1px solid #71869b33}.page-index-result{display:grid;gap:3px;width:100%;padding:9px 5px;text-align:left;border:0;border-bottom:1px solid #71869b22;background:transparent;color:#e8e4d9;cursor:pointer}.page-index-result:hover,.page-index-result:focus-visible{background:#c18a5414;outline:none}.page-index-result strong{font-size:11px;font-weight:550;line-height:1.35}.page-index-result small{font-size:9px;color:#9aabbc;line-height:1.35}.page-index-empty{padding:16px 6px;color:#9aabbc;font-size:11px}
+.inline-explorer-stage:has(#pageIndex:not([hidden])) .inline-explorer-title{display:none}
+.inline-explorer-stage:has(#pageIndex:not([hidden])) #selection{display:none}
 #selection{position:absolute;left:clamp(12px,2.5vw,28px);bottom:clamp(12px,2vw,22px);z-index:4;width:min(360px,calc(100% - 24px));max-height:38%;overflow:auto}
 #selection:empty{display:none}
-#selection .card{background:#152321ed;border:1px solid #8da49442;box-shadow:0 18px 50px #0005;backdrop-filter:blur(18px)}
+#selection .card{background:#111f32ed;border:1px solid #c18a5455;box-shadow:0 18px 50px #0005;backdrop-filter:blur(18px)}
 #selection .card-body{padding:14px;gap:8px}
-#selection .card-title{font-size:15px;line-height:1.25;color:#e4e5da}
-#selection p{font-size:11px;line-height:1.5;color:#aebbb1;margin:0}
+#selection .card-title{font-size:15px;line-height:1.25;color:#e8e4d9}
+#selection p{font-size:11px;line-height:1.5;color:#9aabbc;margin:0}
 #selection .card-actions{gap:7px;flex-wrap:wrap}
 #selection .btn{min-height:33px;height:33px;font-size:10px;padding-inline:11px}
 #crumbs{display:none}
-#hint{position:absolute;right:clamp(12px,2.5vw,28px);bottom:clamp(12px,2vw,22px);z-index:2;padding:7px 10px;border:1px solid #82998a30;border-radius:999px;background:#101a1ad9;color:#8ea296;font-size:9px;letter-spacing:.05em;pointer-events:none}
-#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:10;background:#111b1df2;color:#d1d0c5}
+#hint{position:absolute;right:clamp(12px,2.5vw,28px);bottom:clamp(12px,2vw,22px);z-index:2;padding:7px 10px;border:1px solid #71869b55;border-radius:999px;background:#0c1424d9;color:#9aabbc;font-size:9px;letter-spacing:.05em;pointer-events:none}
+#loading{position:absolute;inset:0;display:grid;place-items:center;z-index:10;background:#0c1424f2;color:#e8e4d9}
 #loading[hidden]{display:none}
-#loading .card{background:#172522;border:1px solid #8da49444}
-#loading .loading-spinner{width:2rem;height:2rem;border:3px solid #526a60;border-top-color:#b96b4d;border-radius:50%;animation:bal-spin .8s linear infinite}
+#loading .card{background:#111f32;border:1px solid #71869b55}
+#loading .loading-spinner{width:2rem;height:2rem;border:3px solid #50657e;border-top-color:#c18a54;border-radius:50%;animation:bal-spin .8s linear infinite}
 @keyframes bal-spin{to{transform:rotate(360deg)}}
 .inline-explorer-accessible{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 .inline-explorer .breadcrumb-link{border:0;background:transparent;color:#b9c8bd;font:inherit;font-size:11px;cursor:pointer;padding:3px 5px;border-radius:5px}
@@ -276,7 +281,7 @@ html[dir="rtl"] body > .chapter-rail{left:auto!important;right:max(0px,env(safe-
 <div class="cluster-key" aria-label="Domain clusters"><div class="cluster-item cluster-foundations"><i aria-hidden="true"></i><span><b data-i18n="clusterBio">FONDEMENTS BIOLOGIQUES</b><small data-i18n="clusterBioSub">Biotechnologies · mycologie · TechnoSoil · R&D</small></span></div><div class="cluster-item cluster-applications"><i aria-hidden="true"></i><span><b data-i18n="clusterApply">APPLICATIONS &amp; TRANSMISSION</b><small data-i18n="clusterApplySub">Produits · ingénierie · projets · ressources</small></span></div></div><div class="inline-explorer" id="inlineExplorer" aria-label="Explorateur Vernpixi 2D BA Labs">
  <div class="inline-explorer-stage">
   <canvas id="field" aria-label="Réseau mycélien interactif des huit univers BA Labs"></canvas>
-  <div class="inline-explorer-title"><div class="eyebrow" id="kicker">EXPLORATION / 2D</div><h2 id="heading">Réseau vivant</h2><p id="description">Huit univers reliés dans un même espace vivant.</p><div class="relation-legend" id="relationLegend" aria-label="Légende des connexions"></div></div>
+  <div class="inline-explorer-title"><div class="eyebrow" id="kicker">EXPLORATION / 2D</div><h2 id="heading">Réseau vivant</h2><p id="description">Huit univers reliés dans un même espace vivant.</p><div class="relation-legend" id="relationLegend" aria-label="Légende des connexions"></div></div><aside class="page-index" id="pageIndex" hidden aria-label="Index des pages Notion"><div class="page-index-head"><div><div class="eyebrow" id="pageIndexEyebrow">CARTOGRAPHIE NOTION</div><h3 id="pageIndexTitle">Pages documentées</h3><p id="pageIndexCount">Chargement des pages…</p></div><button class="btn page-index-close" id="pageIndexClose" type="button" aria-label="Fermer l’index">×</button></div><label class="sr-only" for="pageSearch">Rechercher une page</label><input class="page-search" id="pageSearch" type="search" placeholder="Rechercher une page ou un sujet…" autocomplete="off"><div class="page-index-results" id="pageIndexResults"></div></aside>
   <nav class="universe-rail" aria-label="Accès direct aux huit univers">
    <svg class="universe-rail-filament" viewBox="0 0 64 304" preserveAspectRatio="none" aria-hidden="true">
     <path class="universe-filament-base" d="M32 16 C48 28 15 42 37 56 C55 69 14 82 24 96 C38 110 50 124 38 136 C22 149 10 163 23 176 C37 189 49 202 36 216 C21 229 15 243 27 256 C39 270 46 284 31 296"/>
@@ -292,7 +297,7 @@ html[dir="rtl"] body > .chapter-rail{left:auto!important;right:max(0px,env(safe-
    <button type="button" data-universe="digital" title="Intelligence numérique et données" aria-label="Intelligence numérique et données" onclick="window.dispatchEvent(new CustomEvent('balabs:focus-domain',{detail:{domain:'digital'}}))"><i></i><span>NUM</span></button>
    <button type="button" data-universe="physical" title="Sciences physiques, chimiques et modélisation" aria-label="Sciences physiques, chimiques et modélisation" onclick="window.dispatchEvent(new CustomEvent('balabs:focus-domain',{detail:{domain:'physical'}}))"><i></i><span>PHYS</span></button>
   </nav>
-  <div class="inline-explorer-controls" aria-label="Contrôles du réseau"><button class="btn" id="zoomIn" type="button" aria-label="Zoom avant">+</button><button class="btn" id="zoomOut" type="button" aria-label="Zoom arrière">−</button><button class="btn" id="reset" type="button" aria-label="Vue globale">⌖</button><button class="btn" id="back" type="button" aria-label="Vue précédente" disabled>↶</button></div>
+  <div class="inline-explorer-controls" aria-label="Contrôles du réseau"><button class="btn index-trigger" id="indexToggle" type="button" aria-expanded="false" aria-controls="pageIndex">⌕ Pages</button><button class="btn" id="zoomIn" type="button" aria-label="Zoom avant">+</button><button class="btn" id="zoomOut" type="button" aria-label="Zoom arrière">−</button><button class="btn" id="reset" type="button" aria-label="Vue globale">⌖</button><button class="btn" id="back" type="button" aria-label="Vue précédente" disabled>↶</button></div>
   <section id="selection" aria-live="polite"></section>
   <div id="hint">GLISSER · PINCER POUR ZOOMER · GLISSER · PINCER POUR ZOOMER · 1 CLIC : EXPLORER · LIEN : OUVRIR NOTION</div>
   <nav class="inline-explorer-accessible" id="accessibleNodes" aria-label="Branches accessibles"></nav>

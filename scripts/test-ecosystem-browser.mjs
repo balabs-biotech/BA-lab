@@ -70,6 +70,14 @@ try {
     await page.locator('#field').waitFor({ state: 'visible' });
     await page.waitForFunction(() => document.querySelector('#field')?.dataset.renderer === 'pixijs-webgl', undefined, { timeout: 20000 });
     assert.equal(await page.locator('#field').getAttribute('data-universe-count'), '8');
+    await page.locator('#indexToggle').click();
+    await page.waitForFunction(() => document.querySelector('#pageIndexCount')?.textContent?.includes('145'), undefined, { timeout: 15000 });
+    await page.locator('#pageSearch').fill('Microscopie');
+    await page.waitForFunction(() => document.querySelectorAll('#pageIndexResults [data-node-id]').length > 0, undefined, { timeout: 15000 });
+    const indexedPageTitle = await page.locator('#pageIndexResults [data-node-id] strong').first().textContent();
+    await page.locator('#pageIndexResults [data-node-id]').first().click();
+    await page.waitForFunction(title => document.querySelector('#selection')?.textContent?.includes(title), indexedPageTitle, { timeout: 15000 });
+    await page.waitForFunction(() => document.querySelector('#pageIndex')?.hidden === true, undefined, { timeout: 15000 });
     for (const language of ['fr', 'en', 'ar', 'pt']) {
       await page.locator('[data-lang="' + language + '"]').first().click();
       await page.waitForFunction((expected) => document.documentElement.lang === expected && document.querySelector('#loading')?.hidden === true, language, { timeout: 15000 });
@@ -78,6 +86,11 @@ try {
     }
     await page.locator('[data-lang="fr"]').first().click();
     await page.waitForFunction(() => document.documentElement.lang === 'fr' && document.querySelector('#loading')?.hidden === true, undefined, { timeout: 15000 });
+    // Opening the embedded explorer can scroll the horizontal chapter track to
+    // its network chapter. Reset to the first chapter before auditing the full
+    // editorial sequence.
+    await page.locator('body>.chapter-rail .neural-node').first().click();
+    await page.waitForFunction(() => document.querySelector('#chapter-home')?.getAttribute('aria-current') === 'page', undefined, { timeout: 15000 });
 
     // Audit real image decoding on every editorial chapter after navigation.
     const chapterImageAudits = [];

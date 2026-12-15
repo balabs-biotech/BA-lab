@@ -12,6 +12,17 @@ export async function createPixiRenderer(canvas, options = {}){
  };
  const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
+ const theme = {
+  background: options.backgroundColor ?? 0x111b1d,
+  fieldGlow: options.fieldGlowColor ?? 0x172925,
+  stars: options.starColor ?? 0xd1d0c5,
+  accent: options.accentColor ?? 0xb96b4d,
+  text: options.textColor ?? 0xe4e7dd,
+  contentLink: options.contentLinkColor ?? 0x7eaaa3
+ };
+ const colorRootLabels = options.colorRootLabels === true;
+ const highlightHubSubpages = options.highlightHubSubpages === true;
+ const centerRootLabelAbove = options.centerRootLabelAbove === true;
  const app=new Application();
  await app.init({canvas,backgroundAlpha:0,antialias:true,autoDensity:true,resolution:Math.min(window.devicePixelRatio||1,1.75),powerPreference:"high-performance",preference:"webgl",clearBeforeRender:true,autoStart:false});
  app.stage.eventMode="none";
@@ -19,16 +30,16 @@ export async function createPixiRenderer(canvas, options = {}){
  const field=new Graphics(),filaments=new Graphics(),junctions=new Graphics(),labels=new Container();
  app.stage.addChild(field,filaments,junctions,labels);
  const labelPool=new Map();
- const style=new TextStyle({fontFamily:"Inter, system-ui, sans-serif",fontSize:12,fill:0xe4e7dd,fontWeight:"500",stroke:{color:0x111b1d,width:3},align:"center"});
+ const style=new TextStyle({fontFamily:"Inter, system-ui, sans-serif",fontSize:12,fill:theme.text,fontWeight:"500",stroke:{color:theme.background,width:3},align:"center"});
  let lastWidth=0,lastHeight=0;
  function resize(width,height){lastWidth=width;lastHeight=height;app.renderer.resize(width,height);}
  const alphaFor=level=>{const thresholds=[0,.10,.16,.24,.4,.7,1.1],t=thresholds[Math.min(level,thresholds.length-1)];return level===0?1:clamp((cameraScale-t*.72)/(t*.42),0,1);};
  let cameraScale=1;
  function render({nodes,edges,selected,hovered=null,scale,offset,width,height,reduced,lang="fr",time=performance.now()}){
   cameraScale=scale;
-  field.clear().rect(0,0,width,height).fill({color:0x111b1d});
-  field.circle(width*.5,height*.48,Math.max(width,height)*.78).fill({color:0x172925,alpha:.35});
-  for(let i=0;i<110;i++){const x=(i*137.51)%width,y=(i*83.71)%height;field.circle(x,y,i%9===0?1.1:.6).fill({color:i%7===0?0xb96b4d:0xd1d0c5,alpha:i%5===0?.16:.055});}
+  field.clear().rect(0,0,width,height).fill({color:theme.background});
+  field.circle(width*.5,height*.48,Math.max(width,height)*.78).fill({color:theme.fieldGlow,alpha:.35});
+  for(let i=0;i<110;i++){const x=(i*137.51)%width,y=(i*83.71)%height;field.circle(x,y,i%9===0?1.1:.6).fill({color:i%7===0?theme.accent:theme.stars,alpha:i%5===0?.16:.055});}
   filaments.clear();junctions.clear();
   const point=n=>({x:n.x,y:n.y});
   const branchParents=new Set(edges.filter(e=>!e.cross).map(e=>e.a.id));
@@ -55,9 +66,9 @@ export async function createPixiRenderer(canvas, options = {}){
    };
    const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
-   const strokeColor=hot?0xe4e7dd:e.verified?(e.basis==="notion-link"?0xb96b4d:0x7eaaa3):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
+   const strokeColor=hot?theme.text:e.verified?(e.basis==="notion-link"?theme.accent:theme.contentLink):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
    const strokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*.52:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
-   if(hot)drawCurve(filaments,{color:0xb96b4d,alpha:.16,width:widthBase*4.2,cap:"round"});
+   if(hot)drawCurve(filaments,{color:theme.accent,alpha:.16,width:widthBase*4.2,cap:"round"});
    if(e.anastomosis)drawCurve(filaments,{color,alpha:alpha*.10,width:widthBase*2.5,cap:"round"});
    if(terminalTip){
     // Taper the final hypha progressively; no terminal bead is drawn.
@@ -71,7 +82,7 @@ export async function createPixiRenderer(canvas, options = {}){
     if(!e.cross&&depth<=2&&len>34)drawCurve(filaments,{color,alpha:alpha*.12,width:widthBase*3.1,cap:"round"});
     drawCurve(filaments,{color:strokeColor,alpha:strokeAlpha,width:widthBase,cap:"round"});
    }
-   if(e.verified)junctions.circle(cx,cy,Math.max(1.25,1.8/Math.sqrt(scale))).fill({color:e.basis==="notion-link"?0xb96b4d:0x7eaaa3,alpha:.9});
+   if(e.verified)junctions.circle(cx,cy,Math.max(1.25,1.8/Math.sqrt(scale))).fill({color:e.basis==="notion-link"?theme.accent:theme.contentLink,alpha:.9});
    if(!e.cross&&len>24&&depth<5){
     const count=depth===1?4:depth===2?3:2,nx=-dy/len,ny=dx/len;
     for(let i=0;i<count;i++){const u=(i+1)/(count+1),x=(1-u)*(1-u)*a.x+2*(1-u)*u*cx+u*u*b.x,y=(1-u)*(1-u)*a.y+2*(1-u)*u*cy+u*u*b.y,side=((e.seed+i)%2?1:-1),reach=Math.min(28,Math.max(7,len*(.13-depth*.012))),ex=x+dx/len*reach*.35+nx*side*reach,ey=y+dy/len*reach*.35+ny*side*reach,mx=(x+ex)/2+nx*side*reach*.2,my=(y+ey)/2+ny*side*reach*.2;filaments.moveTo(x,y).quadraticCurveTo(mx,my,ex,ey).stroke({color,alpha:alpha*.43,width:Math.max(.38,.78-depth*.08),cap:"round"});}
@@ -83,9 +94,9 @@ export async function createPixiRenderer(canvas, options = {}){
    const r=Math.max(1.25,n.r),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
    if(n.level<=1)junctions.circle(n.x,n.y,r*3.3).fill({color,alpha:alpha*.07});
    const polygon=[];for(let k=0;k<lobes;k++){const a=k/lobes*Math.PI*2,v=.78+(((seed>>>((k%4)*5))&31)/31)*.42;polygon.push(n.x+Math.cos(a)*r*v,n.y+Math.sin(a)*r*v);}
-   junctions.poly(polygon).fill({color:0x111b1d,alpha}).stroke({color,alpha:alpha*(n.level===0?.88:n.level===1?.68:.42),width:n.level===0?1.6:.9});
-   if(hovered?.id===n.id){junctions.circle(n.x,n.y,r+10/scale).fill({color,alpha:.18});junctions.circle(n.x,n.y,r+7/scale).stroke({color:0xe4e7dd,alpha:.96,width:1.35/scale});}
-   if(selected?.id===n.id)junctions.circle(n.x,n.y,r+7/scale+5/scale).stroke({color:0xe4e7dd,alpha:.9,width:1/scale});
+   junctions.poly(polygon).fill({color:theme.background,alpha}).stroke({color,alpha:alpha*(n.level===0?.88:n.level===1?.68:.42),width:n.level===0?1.6:.9});
+   if(hovered?.id===n.id){junctions.circle(n.x,n.y,r+10/scale).fill({color,alpha:.18});junctions.circle(n.x,n.y,r+7/scale).stroke({color:theme.text,alpha:.96,width:1.35/scale});}
+   if(selected?.id===n.id)junctions.circle(n.x,n.y,r+7/scale+5/scale).stroke({color:theme.text,alpha:.9,width:1/scale});
   }
   // One camera transform controls all biological geometry; labels remain screen-readable.
   filaments.position.set(width/2+offset.x,height/2+offset.y);filaments.scale.set(scale);
@@ -106,8 +117,9 @@ export async function createPixiRenderer(canvas, options = {}){
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    if(sx < -80 || sx > width+80 || sy < 45 || sy > height+45)continue;
    const threshold=n.level===0?0:n.level===1?.6:n.level===2?1.3:n.level===3?2.55:4.3;
-   const show=n.level===0||(alpha>.5&&scale>threshold)||lineage.has(n.id);
-   if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});
+   const isHubSubpage=highlightHubSubpages&&n.rootId==="mycology-center"&&n.level===1;
+   const show=n.level===0||(isHubSubpage&&scale>=.68)||(alpha>.5&&scale>threshold)||lineage.has(n.id);
+   if(show)candidates.push({n,alpha,priority:selected?.id===n.id?0:lineage.has(n.id)?1:n.level===0?2:isHubSubpage?2.5:3,distance:selected?Math.hypot(n.x-selected.x,n.y-selected.y):Math.hypot(n.x,n.y)});
   }
   candidates.sort((a,b)=>a.priority-b.priority||a.distance-b.distance);
   const rootCount=candidates.filter(c=>c.n.level===0).length;
@@ -118,16 +130,18 @@ export async function createPixiRenderer(canvas, options = {}){
    const sx=width/2+offset.x+n.x*scale,sy=height/2+offset.y+n.y*scale;
    let label=labelPool.get(n.id);if(!label){label=new Text({text:n.title,style:style.clone()});labelPool.set(n.id,label);labels.addChild(label);}
    const coreRoot=n.level===0&&(n.shell===0||n.id==="mycology-center");
+   const isHubSubpage=n.rootId==="mycology-center"&&n.level===1;
    const rootLabelMap=shortRoots[lang]||shortRoots.fr;
    const rootLabelKey=coreRoot?"mycology-center":rootLabelMap[n.colorKey]?n.colorKey:n.rootId;
-   const title=n.level===0&&scale<1.2?(n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title):n.title;
-   const fontSize=n.level===0?clamp(9+Math.log2(Math.max(.5,scale))*1.1,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
-   label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0?"650":"500";
-   const angle=coreRoot?Math.PI:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
+   const title=(n.level===0&&scale<1.2)||isHubSubpage?(n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title):n.title;
+   const fontSize=n.level===0?clamp(10.2+Math.log2(Math.max(.5,scale))*.9,9,12):isHubSubpage?clamp(8.8+Math.log2(Math.max(.7,scale))*.55,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
+   label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0||isHubSubpage?"650":"500";
+   label.style.fill=colorRootLabels&&(n.level===0||isHubSubpage)?(palette[n.colorKey]??theme.accent):theme.text;
+   const angle=coreRoot?-Math.PI/2:Number.isFinite(n.angle)?n.angle:Math.atan2(n.y,n.x),dx=Math.cos(angle),dy=Math.sin(angle);
    const isSelected=selected?.id===n.id;
-   const anchorX=isSelected ? 0.5 : coreRoot ? 1 : dx>.32 ? 0 : dx<-.32 ? 1 : 0.5;
-   const anchorY=isSelected ? 0.5 : coreRoot ? 0.5 : dy>.48 ? 0 : dy<-.48 ? 1 : 0.5;
-   const radius=n.level===0?Math.max(15,n.r*scale+10):Math.max(7,n.r*scale+5);
+   const anchorX=isSelected ? 0.5 : coreRoot ? 0.5 : dx>.32 ? 0 : dx<-.32 ? 1 : 0.5;
+   const anchorY=isSelected ? 0.5 : coreRoot ? 1 : dy>.48 ? 0 : dy<-.48 ? 1 : 0.5;
+   const radius=n.level===0?Math.max(15,n.r*scale+10):isHubSubpage?Math.max(20,n.r*scale+18):Math.max(7,n.r*scale+5);
    const xMin=anchorX===1?label.width+5:anchorX===.5?label.width/2+5:5;
    const xMax=anchorX===0?width-label.width-5:anchorX===.5?width-label.width/2-5:width-5;
    const yMin=anchorY===1?label.height+64:anchorY===.5?label.height/2+64:64;

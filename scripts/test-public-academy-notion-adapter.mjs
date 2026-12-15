@@ -6,7 +6,7 @@ for(const lang of ["fr","en","ar","pt"]){
  const manifest=JSON.parse(readFileSync(new URL(`../ecosystem/notion-tree.${lang}.json`,import.meta.url),"utf8"));
  const graph=createPublicMycologyNetwork(manifest.domains,manifest.mycology);
  assert.equal(graph.stats.mycologySubpageCount,3);
- const universeRoots=graph.nodes.filter(node=>node.parent===null&&node.id!=="mycology-center");
+ const universeRoots=graph.nodes.filter(node=>node.level===0&&node.id!=="mycology-center");
  assert.equal(universeRoots.length,8);
  const rootDistances=universeRoots.map(node=>({id:node.id,distance:Math.hypot(node.x,node.y)}));
  assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`); const radii=rootDistances.map(root=>root.distance);
@@ -29,9 +29,10 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
  assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
  assert.equal(graph.byId.get("myco-other").data.children.length,10);
- assert.equal(graph.edges.filter(edge=>edge.hubLink).length,0,"The public explorer must follow the Academy no-spoke morphology");
- assert.ok(graph.nodes.filter(node=>node.level>0).every(node=>node.parent&&graph.byId.has(node.parent)));
- console.log(`✓ ${lang}: Notion parent/child adapter connected to Academy graph`);
+ assert.equal(graph.edges.filter(edge=>edge.hubLink).length,0,"The public explorer must follow the public no-spoke morphology");
+ assert.ok(graph.nodes.filter(node=>node.level>0&&!node.data?.relationOnly).every(node=>node.parent&&graph.byId.has(node.parent)));
+ assert.ok(graph.nodes.filter(node=>node.data?.relationOnly).every(node=>node.parent===null));
+ console.log(`✓ ${lang}: Notion parent/child adapter connected to shared biological graph`);
 }
 const graphSource=readFileSync(new URL("../ecosystem/explorer-2d-graph.js",import.meta.url),"utf8");
 const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
@@ -49,15 +50,15 @@ assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),\.22\)
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
 
 assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
-assert.match(rendererSource,/createAcademyPixiRenderer/);
-assert.match(rendererSource,/hub: 1\.5/);
-assert.match(rendererSource,/primary: 1\.5/);
-assert.match(rendererSource,/verified: 1\.2/);
-assert.match(rendererSource,/cross: 0\.55/);
-assert.match(rendererSource,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
+assert.match(rendererSource,/createSharedPixiRenderer/);
+assert.match(rendererSource,/hub: 2.1/);
+assert.match(rendererSource,/primary: 2.0/);
+assert.match(rendererSource,/verified: 1.65/);
+assert.match(rendererSource,/cross: 0.65/);
+assert.match(rendererSource,/generation === 1 \? 1\.9 : generation === 2 \? 1\.45 : 1\.05/);
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
 assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"Documented cross-links must stay hidden in the global view while local biological anastomoses remain visible");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
-console.log("✓ Academy engine delegation and lineage thickness contract");
+console.log("✓ shared biological engine delegation and lineage thickness contract");

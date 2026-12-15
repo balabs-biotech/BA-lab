@@ -294,7 +294,7 @@ function addPetriRingAnastomoses(nodes, edges, rootIds) {
  const ids = [...new Set(rootIds || [])];
  if (ids.length < 2) return { count: 0, connected: false };
  const branchParents = new Set(edges.filter(edge => !edge.cross).map(edge => edge.a.id));
- const groups = new Map(ids.map(id => [id, nodes.filter(node => node.rootId === id && node.level > 0 && !branchParents.has(node.id))]));
+ const groups = new Map(ids.map(id => [id, nodes.filter(node => node.rootId === id && node.level > 0 && !branchParents.has(node.id) && !node.data?.relationOnly)]));
  if (ids.some(id => !groups.get(id).length)) return { count: 0, connected: false };
  const parentEdgeByChild = new Map(edges.filter(edge => !edge.cross).map(edge => [edge.b.id, edge]));
  const tangent = node => {

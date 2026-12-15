@@ -1,0 +1,154 @@
+import { chromium } from "playwright";
+import fs from "node:fs";
+import path from "node:path";
+
+const baseUrl = (process.env.PUBLIC_EXPLORER_BASE_URL || "http://127.0.0.1:8787").replace(/\/$/, "");
+const artifactDir = process.env.PUBLIC_EXPLORER_ARTIFACT_DIR || "artifacts/public-explorer-browser";
+fs.mkdirSync(artifactDir, { recursive: true });
+
+const viewports = [
+  { name: "desktop", width: 1440, height: 1000 },
+  { name: "tablet", width: 834, height: 1112 },
+  { name: "mobile", width: 390, height: 844 },
+  { name: "compact-mobile", width: 360, height: 800 },
+];
+const failures = [];
+const browser = await chromium.launch({
+  headless: true,
+  args: ["--enable-webgl", "--use-gl=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+try {
+  for (const viewport of viewports) {
+    const context = await browser.newContext({
+      viewport: { width: viewport.width, height: viewport.height },
+      deviceScaleFactor: 1,
+      reducedMotion: "reduce",
+      isMobile: viewport.width < 600,
+      hasTouch: viewport.width < 600,
+    });
+    const page = await context.newPage();
+    const pageErrors = [];
+    const failedRequests = [];
+    page.on("pageerror", error => pageErrors.push(error.message));
+    page.on("requestfailed", request => failedRequests.push({ url: request.url(), error: request.failure()?.errorText }));
+    const response = await page.goto(baseUrl + "/ecosystem/explorer-2d.html?lang=fr", {
+      waitUntil: "networkidle",
+      timeout: 45000,
+    });
+    if (!response?.ok()) failures.push(`${viewport.name}: page HTTP ${response?.status() ?? "no response"}`);
+
+    try {
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector("#field");
+        return canvas?.dataset.geometryEngine === "public-petri-sphere-vern-pixi" &&
+          canvas?.dataset.universeCount === "8" &&
+          canvas?.dataset.renderer === "pixijs-webgl" &&
+          Number(canvas?.dataset.labelLiveCount || 0) >= 9;
+      }, { timeout: 20000 });
+    } catch {
+      failures.push(`${viewport.name}: the public PixiJS explorer did not render the nine canonical universe labels`);
+    }
+
+    const metrics = await page.evaluate(() => {
+      const canvas = document.querySelector("#field");
+      const stage = canvas?.parentElement;
+      const rect = stage?.getBoundingClientRect();
+      const visibleLabels = JSON.parse(canvas?.dataset.visibleNodeLabels || "{}");
+      const expectedLabels = ["MYCOLOGIE", "MICROBIO", "PLANTES", "ÉCO", "PROCÉDÉS", "MATIÈRES", "INGÉ", "NUMÉRIQUE", "PHYSIQUE"];
+      return {
+        viewport: { width: innerWidth, height: innerHeight },
+        document: {
+          width: document.documentElement.scrollWidth,
+          height: document.documentElement.scrollHeight,
+          bodyHeight: document.body.getBoundingClientRect().height,
+        },
+        stage: rect ? { width: rect.width, height: rect.height, top: rect.top, bottom: rect.bottom } : null,
+        canvas: canvas ? { width: canvas.width, height: canvas.height, styleHeight: canvas.style.height } : null,
+        geometry: {
+          engine: canvas?.dataset.geometryEngine,
+          layout: canvas?.dataset.layout,
+          universes: Number(canvas?.dataset.universeCount || 0),
+          inoculationPoints: Number(canvas?.dataset.inoculationPoints || 0),
+          interterritoryAnastomoses: Number(canvas?.dataset.interterritoryAnastomoses || 0),
+          connected: canvas?.dataset.interterritoryConnected,
+          labels: Object.values(visibleLabels),
+        },
+        allOverviewLabelsVisible: expectedLabels.every(label => Object.values(visibleLabels).includes(label)),
+      };
+    });
+
+    if (!metrics.stage || metrics.stage.height < viewport.height - 120 || metrics.stage.height > viewport.height) {
+      failures.push(`${viewport.name}: explorer stage must fit the viewport instead of expanding the document ${JSON.stringify(metrics.stage)}`);
+    }
+    if (metrics.document.width > viewport.width + 1) {
+      failures.push(`${viewport.name}: horizontal page overflow ${JSON.stringify(metrics.document)}`);
+    }
+    if (metrics.document.height > viewport.height + 2) {
+      failures.push(`${viewport.name}: explorer must not create vertical page scrolling ${JSON.stringify(metrics.document)}`);
+    }
+    if (!metrics.allOverviewLabelsVisible || metrics.geometry.universes !== 8 ||
+        metrics.geometry.inoculationPoints !== 8 || metrics.geometry.interterritoryAnastomoses !== 8 ||
+        metrics.geometry.connected !== "true") {
+      failures.push(`${viewport.name}: the overview is missing part of the canonical Petri-sphere ${JSON.stringify(metrics.geometry)}`);
+    }
+
+    const clicked = await page.evaluate(() => {
+      const canvas = document.querySelector("#field");
+      const boxes = JSON.parse(canvas?.dataset.visibleNodeHitBoxes || "{}");
+      const box = boxes.microbiology;
+      if (!box) return false;
+      const rect = canvas.getBoundingClientRect();
+      return { x: rect.left + (box.left + box.right) / 2, y: rect.top + (box.top + box.bottom) / 2 };
+    });
+    if (!clicked) {
+      failures.push(`${viewport.name}: the MICROBIO universe has no clickable overview label`);
+    } else {
+      await page.mouse.click(clicked.x, clicked.y);
+      try {
+        await page.waitForFunction(() => {
+          const panel = document.querySelector("#selection");
+          return !panel?.hidden && panel?.textContent?.includes("Microbiologie");
+        }, { timeout: 5000 });
+      } catch {
+        failures.push(`${viewport.name}: clicking the MICROBIO label did not open its Notion selection panel`);
+      }
+    }
+
+    await page.locator("#indexToggle").click();
+    await page.locator("#pageSearch").fill("Microscopie");
+    await page.waitForFunction(() => document.querySelectorAll("#pageIndexResults [data-node-id]").length > 0);
+    const indexedTitle = await page.locator("#pageIndexResults [data-node-id] strong").first().textContent();
+    await page.locator("#pageIndexResults [data-node-id]").first().click();
+    await page.waitForFunction(title => document.querySelector("#selection")?.textContent?.includes(title), indexedTitle);
+    await page.waitForFunction(() => document.querySelector("#pageIndex")?.hidden === true);
+    await page.locator("#indexToggle").click();
+    await page.locator("#pageSearch").fill("Applications mycologiques");
+    await page.waitForFunction(() => document.querySelectorAll("#pageIndexResults [data-node-id]").length > 0);
+    const mycologyBranchTitle = await page.locator("#pageIndexResults [data-node-id] strong").first().textContent();
+    await page.locator("#pageIndexResults [data-node-id]").first().click();
+    await page.waitForFunction(title => document.querySelector("#selection")?.textContent?.includes(title), mycologyBranchTitle);
+    await page.waitForFunction(() => document.querySelector("#pageIndex")?.hidden === true);
+
+    await page.screenshot({
+      path: path.join(artifactDir, `public-explorer-${viewport.name}.png`),
+      fullPage: false,
+    });
+    if (pageErrors.length) failures.push(`${viewport.name}: browser errors ${JSON.stringify(pageErrors)}`);
+    if (failedRequests.some(request => request.url.startsWith(baseUrl))) {
+      failures.push(`${viewport.name}: failed same-origin requests ${JSON.stringify(failedRequests)}`);
+    }
+    console.log(`✓ ${viewport.name}: ${JSON.stringify(metrics)}`);
+    await context.close();
+  }
+} finally {
+  await browser.close();
+}
+
+if (failures.length) {
+  console.error("\nPublic explorer browser QA failed:");
+  for (const failure of failures) console.error(" - " + failure);
+  process.exitCode = 1;
+} else {
+  console.log("\nAll public explorer browser viewports passed.");
+}
