@@ -35,6 +35,7 @@ export function createPixiRenderer(canvas) {
     contentLinkColor: 0x89aebc,
     colorRootLabels: true,
     highlightHubSubpages: true,
-    centerRootLabelAbove: true
+    centerRootLabelAbove: true,
+    fullRootLabels: true
   });
 }
