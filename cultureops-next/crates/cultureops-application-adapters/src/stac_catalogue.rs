@@ -541,7 +541,9 @@ mod tests {
 
     struct FakeStacTransport {
         response: String,
+        next_response: Option<String>,
         requests: std::cell::RefCell<Vec<(String, String)>>,
+        get_requests: std::cell::RefCell<Vec<String>>,
     }
 
     impl super::StacHttpTransport for FakeStacTransport {
@@ -557,7 +559,9 @@ mod tests {
     fn search_client_posts_validated_filters_and_decodes_the_catalogue() {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
+            next_response: None,
             requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
         };
         let client = super::StacItemSearchClient::new(
             "https://catalogue.example/search",
@@ -577,6 +581,43 @@ mod tests {
         let body: serde_json::Value = serde_json::from_str(&requests[0].1).unwrap();
         assert_eq!(body["limit"], 25);
         assert_eq!(body["collections"][0], "sentinel-2-l2a");
+    }
+
+    #[test]
+    fn search_client_follows_same_origin_next_page_links_and_combines_scenes() {
+        let first_page = FEATURE_COLLECTION.replace(
+            "        ]\\n    }",
+            "        ],\\n        \\"links\\": [{\\"rel\\": \\"next\\", \\"href\\": \\"https://catalogue.example/search?page=2\\"}]\\n    }",
+        );
+        let second_page = FEATURE_COLLECTION
+            .replace("S2A_20260101T103421", "S2B_20260102T103421")
+            .replace("2026-01-01T10:34:21Z", "2026-01-02T10:34:21Z")
+            .replace("https://catalogue.example/items/S2A_20260101T103421", "https://catalogue.example/items/S2B_20260102T103421");
+        let transport = FakeStacTransport {
+            response: first_page,
+            next_response: Some(second_page),
+            requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
+        };
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            transport,
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+
+        let scenes = client.search(&query, 25).unwrap();
+
+        assert_eq!(scenes.len(), 2);
+        assert_eq!(scenes[0].id().as_str(), "S2A_20260101T103421");
+        assert_eq!(scenes[1].id().as_str(), "S2B_20260102T103421");
+        assert_eq!(
+            client.transport().get_requests.borrow().as_slice(),
+            &["https://catalogue.example/search?page=2".to_owned()]
+        );
     }
 
     #[test]
