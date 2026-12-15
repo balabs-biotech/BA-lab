@@ -4127,6 +4127,51 @@ mod tests {
     }
 
     #[test]
+    fn satellite_scene_evidence_batch_rolls_back_every_insert_when_one_scene_is_duplicate() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-satellite-batch-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = LocalStorageScope::from_context(&context());
+        let scene = |id: &str| {
+            let scene = SatelliteScene::new(
+                id,
+                EnvironmentalProvider::CopernicusSentinel2,
+                "sentinel-2-l2a",
+                1_800_000_000,
+                Some(5.0),
+                [-1.0, 35.0, 2.0, 37.0],
+                format!("https://catalogue.example/items/{id}"),
+            )
+            .unwrap();
+            SatelliteSceneEvidence::new(scene, Vec::new()).unwrap()
+        };
+        let first = scene("batch-first");
+        let duplicate = scene("batch-first");
+        let mut transaction = store.begin_local(&scope).unwrap();
+
+        assert!(transaction
+            .put_satellite_scene_evidence_batch(&[first, duplicate])
+            .is_err());
+        assert!(transaction
+            .list_records("satellite_scene_evidence")
+            .unwrap()
+            .is_empty());
+        transaction.commit().unwrap();
+
+        let mut verify = store.begin_local(&scope).unwrap();
+        assert!(verify
+            .load_satellite_scene_evidence("batch-first")
+            .unwrap()
+            .is_none());
+        verify.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn satellite_scene_evidence_survives_reopening_without_persisting_asset_hrefs() {
         use cultureops_green_tech::{
             EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
