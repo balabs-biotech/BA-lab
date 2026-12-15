@@ -32,6 +32,13 @@ pub struct StacAssetMetadata {
     pub roles: Vec<String>,
 }
 
+/// A freshly resolved asset link. The href is transient and must not be persisted.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StacResolvedAsset {
+    pub scene_id: String,
+    pub asset: StacAssetMetadata,
+}
+
 /// Scene catalogue metadata together with its separately addressable assets.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StacSceneRecord {
@@ -79,6 +86,7 @@ pub enum StacClientError {
     Transport(String),
     Decode(StacDecodeError),
     InvalidPaginationLink,
+    AssetNotFound,
     PaginationLimitExceeded,
     UnsupportedProvider,
 }
@@ -226,6 +234,28 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
             return Err(StacClientError::Decode(StacDecodeError::InvalidItem));
         }
         Ok(record)
+    }
+
+    /// Resolves one allow-listed asset key from a freshly fetched Item.
+    /// Returned hrefs are short-lived transport data, not durable evidence.
+    pub fn resolve_scene_asset(
+        &self,
+        scene: &SatelliteScene,
+        asset_key: &str,
+    ) -> Result<StacResolvedAsset, StacClientError> {
+        if asset_key.trim().is_empty() || asset_key.chars().any(char::is_control) {
+            return Err(StacClientError::AssetNotFound);
+        }
+        let record = self.refresh_scene_assets(scene)?;
+        let asset = record
+            .assets
+            .into_iter()
+            .find(|asset| asset.key == asset_key)
+            .ok_or(StacClientError::AssetNotFound)?;
+        Ok(StacResolvedAsset {
+            scene_id: scene.id().as_str().to_owned(),
+            asset,
+        })
     }
 
     /// Searches all pages and converts the transient STAC records into
