@@ -300,6 +300,7 @@ pub enum SqliteStorageError {
     InvalidStoredEnvironmentalTelemetry,
     InvalidStoredCultivationRegister,
     InvalidStockFulfillmentAppend,
+    InvalidStoredSatelliteEvidence,
 }
 
 #[test]
@@ -429,6 +430,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidStockFulfillmentAppend => formatter.write_str(
                 "stock fulfillment append failed domain validation",
             ),
+            Self::InvalidStoredSatelliteEvidence => {
+                formatter.write_str("stored satellite scene evidence failed domain validation")
+            },
         }
     }
 }
@@ -1309,6 +1313,107 @@ pub struct SqliteTransaction {
     active: bool,
 }
 
+fn decode_satellite_scene_evidence(
+    payload: &str,
+) -> Result<cultureops_green_tech::SatelliteSceneEvidence, SqliteStorageError> {
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
+        SatelliteSceneEvidence,
+    };
+
+    let value: serde_json::Value = serde_json::from_str(payload)
+        .map_err(|_| SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+    if value.get("schema_version").and_then(serde_json::Value::as_u64) != Some(1) {
+        return Err(SqliteStorageError::InvalidStoredSatelliteEvidence);
+    }
+    let scene_value = value
+        .get("scene")
+        .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+    let string_field = |object: &serde_json::Value, key: &str| {
+        object
+            .get(key)
+            .and_then(serde_json::Value::as_str)
+            .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)
+    };
+    let provider = match string_field(scene_value, "provider")? {
+        "copernicus_sentinel2" => EnvironmentalProvider::CopernicusSentinel2,
+        "earth_search_aws" => EnvironmentalProvider::EarthSearchAws,
+        _ => return Err(SqliteStorageError::InvalidStoredSatelliteEvidence),
+    };
+    let acquired_at = scene_value
+        .get("acquired_at")
+        .and_then(serde_json::Value::as_i64)
+        .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+    let cloud_cover_pct = match scene_value.get("cloud_cover_pct") {
+        Some(serde_json::Value::Null) | None => None,
+        Some(value) => Some(
+            value
+                .as_f64()
+                .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?,
+        ),
+    };
+    let bbox_values = scene_value
+        .get("bbox_wgs84")
+        .and_then(serde_json::Value::as_array)
+        .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+    if bbox_values.len() != 4 {
+        return Err(SqliteStorageError::InvalidStoredSatelliteEvidence);
+    }
+    let mut bbox = [0.0_f64; 4];
+    for (index, value) in bbox_values.iter().enumerate() {
+        bbox[index] = value
+            .as_f64()
+            .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+    }
+    let scene = SatelliteScene::new(
+        string_field(scene_value, "id")?,
+        provider,
+        string_field(scene_value, "collection")?,
+        acquired_at,
+        cloud_cover_pct,
+        bbox,
+        string_field(scene_value, "source_url")?,
+    )
+    .map_err(|_| SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+
+    let asset_values = value
+        .get("assets")
+        .and_then(serde_json::Value::as_array)
+        .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+    let mut assets = Vec::with_capacity(asset_values.len());
+    for asset in asset_values {
+        let key = string_field(asset, "key")?;
+        let media_type = match asset.get("media_type") {
+            Some(serde_json::Value::Null) | None => None,
+            Some(value) => Some(
+                value
+                    .as_str()
+                    .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?
+                    .to_owned(),
+            ),
+        };
+        let role_values = asset
+            .get("roles")
+            .and_then(serde_json::Value::as_array)
+            .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
+        let roles = role_values
+            .iter()
+            .map(|role| {
+                role.as_str()
+                    .map(str::to_owned)
+                    .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        assets.push(
+            SatelliteAssetDescriptor::new(key, media_type, roles)
+                .map_err(|_| SqliteStorageError::InvalidStoredSatelliteEvidence)?,
+        );
+    }
+
+    SatelliteSceneEvidence::new(scene, assets)
+        .map_err(|_| SqliteStorageError::InvalidStoredSatelliteEvidence)
+}
+
 impl SqliteTransaction {
     /// Inserts an opaque serialized record without overwriting an existing key.
     pub fn put_record(
@@ -1475,6 +1580,66 @@ impl SqliteTransaction {
 }
 
 impl SqliteTransaction {
+    /// Inserts durable satellite scene evidence under its provider scene ID.
+    /// Asset hrefs are intentionally absent from the persisted representation.
+    pub fn put_satellite_scene_evidence(
+        &mut self,
+        evidence: &cultureops_green_tech::SatelliteSceneEvidence,
+    ) -> Result<(), SqliteStorageError> {
+        let scene = evidence.scene();
+        let provider = match scene.provider() {
+            cultureops_green_tech::EnvironmentalProvider::CopernicusSentinel2 => {
+                "copernicus_sentinel2"
+            }
+            cultureops_green_tech::EnvironmentalProvider::EarthSearchAws => "earth_search_aws",
+            cultureops_green_tech::EnvironmentalProvider::NasaPower => {
+                return Err(SqliteStorageError::InvalidStoredSatelliteEvidence)
+            }
+        };
+        let assets: Vec<serde_json::Value> = evidence
+            .assets()
+            .iter()
+            .map(|asset| {
+                serde_json::json!({
+                    "key": asset.key(),
+                    "media_type": asset.media_type(),
+                    "roles": asset.roles(),
+                })
+            })
+            .collect();
+        let payload = serde_json::json!({
+            "schema_version": 1,
+            "scene": {
+                "id": scene.id().as_str(),
+                "provider": provider,
+                "collection": scene.collection(),
+                "acquired_at": scene.acquired_at(),
+                "cloud_cover_pct": scene.cloud_cover_pct(),
+                "bbox_wgs84": scene.bbox_wgs84(),
+                "source_url": scene.source_url(),
+            },
+            "assets": assets,
+        })
+        .to_string();
+        self.put_record(
+            "satellite_scene_evidence",
+            scene.id().as_str(),
+            &payload,
+        )
+    }
+
+    /// Loads and revalidates durable satellite evidence in this transaction's
+    /// user/organization partition. Provider asset URLs are never reconstructed.
+    pub fn load_satellite_scene_evidence(
+        &self,
+        scene_id: &str,
+    ) -> Result<Option<cultureops_green_tech::SatelliteSceneEvidence>, SqliteStorageError> {
+        let Some(payload) = self.get_record("satellite_scene_evidence", scene_id)? else {
+            return Ok(None);
+        };
+        decode_satellite_scene_evidence(&payload).map(Some)
+    }
+
     /// Persists one validated physical lot in this transaction's user/organization scope.
     /// Lot identifiers are immutable keys: a duplicate is rejected rather than overwritten.
     pub fn put_material_lot(&mut self, lot: &MaterialLot) -> Result<(), SqliteStorageError> {
