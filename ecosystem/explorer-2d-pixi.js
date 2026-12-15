@@ -38,7 +38,7 @@ export function createPixiRenderer(canvas) {
     hideOverviewVisualOnlyEdges: true,
     showOverviewSecondaryTendrils: false,
     straightenOverviewHierarchy: true,
-    routeRootRelationsAlongRing: true,
+    routeRootRelationsAlongRing: false,
     routeCrossRelationsAlongRing: false,
     backgroundColor: 0x0c1424,
     fieldGlowColor: 0x17263a,
