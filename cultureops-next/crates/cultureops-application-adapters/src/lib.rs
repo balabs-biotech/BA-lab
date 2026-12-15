@@ -17,7 +17,8 @@ mod mycology_relationships;
 mod nasa_power;
 mod stac_catalogue;
 pub use stac_catalogue::{
-    build_stac_item_search_body, decode_stac_item_collection, StacDecodeError, StacSearchError,
+    build_stac_item_search_body, decode_stac_item_collection, StacClientError, StacDecodeError,
+    StacHttpTransport, StacItemSearchClient, StacSearchError,
 };
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
@@ -55,3 +56,6 @@ pub use nasa_power::SystemNasaPowerClock;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use nasa_power::UreqNasaPowerHttpTransport;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use stac_catalogue::UreqStacHttpTransport;
