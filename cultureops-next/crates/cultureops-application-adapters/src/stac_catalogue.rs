@@ -23,6 +23,22 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
     }
 }
 
+/// A validated link to one STAC asset, kept distinct from the Item URL.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StacAssetMetadata {
+    pub key: String,
+    pub href: String,
+    pub media_type: Option<String>,
+    pub roles: Vec<String>,
+}
+
+/// Scene catalogue metadata together with its separately addressable assets.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StacSceneRecord {
+    pub scene: SatelliteScene,
+    pub assets: Vec<StacAssetMetadata>,
+}
+
 /// Minimal transport boundary for STAC ItemSearch and GET/POST pagination requests.
 pub trait StacHttpTransport {
     fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
@@ -544,6 +560,70 @@ pub fn decode_stac_item_collection(
 
     SatelliteSceneCatalogue::new(scenes.clone()).map_err(|_| StacDecodeError::InvalidCatalogue)?;
     Ok(scenes)
+}
+
+/// Decodes scene metadata and asset links without downloading or interpreting raster data.
+pub fn decode_stac_item_records(
+    provider: EnvironmentalProvider,
+    response_json: &str,
+) -> Result<Vec<StacSceneRecord>, StacDecodeError> {
+    let scenes = decode_stac_item_collection(provider, response_json)?;
+    let document: Value =
+        serde_json::from_str(response_json).map_err(|_| StacDecodeError::InvalidJson)?;
+    let features = document
+        .get("features")
+        .and_then(Value::as_array)
+        .ok_or(StacDecodeError::InvalidCollection)?;
+
+    scenes
+        .into_iter()
+        .zip(features)
+        .map(|(scene, feature)| {
+            let mut assets = Vec::new();
+            if let Some(value) = feature.get("assets") {
+                let object = value.as_object().ok_or(StacDecodeError::InvalidItem)?;
+                for (key, asset) in object {
+                    if key.trim().is_empty() {
+                        return Err(StacDecodeError::InvalidItem);
+                    }
+                    let href = asset
+                        .get("href")
+                        .and_then(Value::as_str)
+                        .filter(|href| {
+                            href.starts_with("https://")
+                                && !href.chars().any(char::is_control)
+                                && !href.chars().any(char::is_whitespace)
+                        })
+                        .ok_or(StacDecodeError::InvalidItem)?;
+                    let media_type = match asset.get("type") {
+                        None | Some(Value::Null) => None,
+                        Some(Value::String(value)) => Some(value.clone()),
+                        _ => return Err(StacDecodeError::InvalidItem),
+                    };
+                    let roles = match asset.get("roles") {
+                        None => Vec::new(),
+                        Some(Value::Array(values)) => values
+                            .iter()
+                            .map(|value| {
+                                value
+                                    .as_str()
+                                    .map(str::to_owned)
+                                    .ok_or(StacDecodeError::InvalidItem)
+                            })
+                            .collect::<Result<Vec<_>, _>>()?,
+                        _ => return Err(StacDecodeError::InvalidItem),
+                    };
+                    assets.push(StacAssetMetadata {
+                        key: key.clone(),
+                        href: href.to_owned(),
+                        media_type,
+                        roles,
+                    });
+                }
+            }
+            Ok(StacSceneRecord { scene, assets })
+        })
+        .collect()
 }
 
 /// Parses RFC3339 timestamps into Unix seconds without a platform date library.
