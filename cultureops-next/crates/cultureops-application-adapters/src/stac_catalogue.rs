@@ -652,6 +652,50 @@ mod tests {
     }"#;
 
     #[test]
+    fn decodes_asset_hrefs_separately_from_the_scene_metadata_url() {
+        let response = FEATURE_COLLECTION.replace(
+            "\"links\": [",
+            "\"assets\": {
+                \"visual\": {
+                    \"href\": \"https://assets.example/preview.tif\",
+                    \"type\": \"image/tiff; application=geotiff\",
+                    \"roles\": [\"overview\"]
+                }
+            },
+            \"links\": [",
+        );
+        let records = super::decode_stac_item_records(
+            EnvironmentalProvider::CopernicusSentinel2,
+            &response,
+        )
+        .unwrap();
+
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].scene.source_url(), "https://catalogue.example/items/S2A_20260101T103421");
+        assert_eq!(records[0].assets.len(), 1);
+        assert_eq!(records[0].assets[0].key, "visual");
+        assert_eq!(records[0].assets[0].href, "https://assets.example/preview.tif");
+        assert_eq!(records[0].assets[0].media_type.as_deref(), Some("image/tiff; application=geotiff"));
+        assert_eq!(records[0].assets[0].roles, vec!["overview"]);
+    }
+
+    #[test]
+    fn rejects_non_https_asset_hrefs() {
+        let response = FEATURE_COLLECTION.replace(
+            "\"links\": [",
+            "\"assets\": {\"visual\": {\"href\": \"s3://bucket/preview.tif\"}},
+            \"links\": [",
+        );
+        assert_eq!(
+            super::decode_stac_item_records(
+                EnvironmentalProvider::CopernicusSentinel2,
+                &response,
+            ),
+            Err(StacDecodeError::InvalidItem)
+        );
+    }
+
+    #[test]
     fn decodes_stac_item_metadata_without_interpreting_raster_assets() {
         let scenes = decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
