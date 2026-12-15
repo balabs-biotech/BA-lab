@@ -1232,10 +1232,7 @@ mod tests {
     fn asset_dns_filter_rejects_reserved_ipv4_and_ipv6_ranges() {
         use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 
-        for address in [
-            Ipv4Addr::new(240, 0, 0, 1),
-            Ipv4Addr::new(192, 88, 99, 1),
-        ] {
+        for address in [Ipv4Addr::new(240, 0, 0, 1), Ipv4Addr::new(192, 88, 99, 1)] {
             assert!(
                 !super::are_public_asset_socket_addresses(&[SocketAddr::from((address, 443))]),
                 "accepted reserved IPv4 address: {address}"
