@@ -16,9 +16,13 @@ on:
       - "scripts/test-public-explorer-graph.mjs"
       - "scripts/test-public-academy-notion-adapter.mjs"
       - "scripts/test-vernpixi-shared-engine.mjs"
+      - "scripts/test-public-academy-notion-adapter.mjs"
+      - "scripts/test-vernpixi-shared-engine.mjs"
       - ".github/workflows/public-explorer-checks.yml"
   pull_request:
     paths:
+      - "ecosystem-core/explorer-2d-network.js"
+      - "ecosystem-core/explorer-2d-pixi.js"
       - "ecosystem/explorer-2d.js"
       - "ecosystem/explorer-2d-pixi.js"
       - "ecosystem/explorer-2d-graph.js"
