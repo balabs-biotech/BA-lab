@@ -1101,6 +1101,31 @@ mod tests {
     }
 
     #[test]
+    fn asset_href_rejects_local_and_private_network_destinations() {
+        for url in [
+            "https://localhost/asset.tif",
+            "https://127.0.0.1/asset.tif",
+            "https://10.0.0.8/asset.tif",
+            "https://172.16.0.2/asset.tif",
+            "https://192.168.1.4/asset.tif",
+            "https://169.254.169.254/latest/meta-data/",
+            "https://[::1]/asset.tif",
+            "https://[fd00::1]/asset.tif",
+            "https://storage.local/asset.tif",
+            "https://storage.internal/asset.tif",
+        ] {
+            assert!(!super::is_valid_asset_href(url), "accepted unsafe URL: {url}");
+        }
+    }
+
+    #[test]
+    fn asset_href_accepts_public_https_hosts_and_rejects_reserved_test_domains() {
+        assert!(super::is_valid_asset_href("https://sentinel-assets.example.com/scene.tif"));
+        assert!(!super::is_valid_asset_href("https://asset.example/scene.tif"));
+        assert!(!super::is_valid_asset_href("https://asset.test/scene.tif"));
+    }
+
+    #[test]
     fn rejects_non_https_asset_hrefs() {
         let response = FEATURE_COLLECTION.replace(
             "\"links\": [",
