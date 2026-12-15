@@ -358,6 +358,38 @@ fn next_page_url(
     Ok(next_page)
 }
 
+/// Failure stages for searching, validating and persisting a satellite evidence batch.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SatelliteEvidenceIngestionError<PersistenceError> {
+    Search(StacClientError),
+    Persistence(PersistenceError),
+}
+
+/// Searches every STAC result page, converts the complete result into durable
+/// domain evidence, then invokes one persistence boundary for the whole batch.
+///
+/// The persistence callback owns the transaction and must commit only after
+/// every evidence record has been written successfully.
+pub fn search_and_persist_satellite_evidence<T, Persist, PersistenceError>(
+    client: &StacItemSearchClient<T>,
+    query: &SatelliteSceneQuery,
+    limit: u32,
+    persist: Persist,
+) -> Result<
+    Vec<cultureops_green_tech::SatelliteSceneEvidence>,
+    SatelliteEvidenceIngestionError<PersistenceError>,
+>
+where
+    T: StacHttpTransport,
+    Persist: FnOnce(&[cultureops_green_tech::SatelliteSceneEvidence]) -> Result<(), PersistenceError>,
+{
+    let evidence = client
+        .search_evidence(query, limit)
+        .map_err(SatelliteEvidenceIngestionError::Search)?;
+    persist(&evidence).map_err(SatelliteEvidenceIngestionError::Persistence)?;
+    Ok(evidence)
+}
+
 /// Accepts absolute HTTPS URLs with a non-empty authority and no credentials.
 fn is_valid_https_url(value: &str) -> bool {
     let Some(remainder) = value.strip_prefix("https://") else {
