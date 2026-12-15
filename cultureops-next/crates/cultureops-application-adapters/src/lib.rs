@@ -63,3 +63,6 @@ pub use nasa_power::UreqNasaPowerHttpTransport;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use stac_catalogue::UreqStacHttpTransport;
+
+#[cfg(not(target_arch = "wasm32"))]
+pub use stac_catalogue::UreqStacAssetHttpTransport;
