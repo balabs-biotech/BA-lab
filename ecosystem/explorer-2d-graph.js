@@ -164,7 +164,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   // they are re-added below with their evidence and relation metadata.
   const edges = network.edges
     .filter((edge) => !edge.cross || edge.interterritory || (!edge.verified && edge.a.rootId === edge.b.rootId))
-    .map((edge) => edge.cross && !edge.verified ? { ...edge, localAnastomosis: true } : edge);
+    .map((edge) => edge.cross && !edge.verified && !edge.interterritory ? { ...edge, localAnastomosis: true } : edge);
   const localAnastomoses = edges.filter((edge) => edge.cross && !edge.verified).length;
   for (const edge of edges) {
     edge.generation = edge.depth ?? Math.max(edge.a.level, edge.b.level);
