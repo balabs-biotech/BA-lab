@@ -85,7 +85,9 @@ impl SatelliteScene {
         if acquired_at < 0 {
             return Err(SatelliteCatalogueError::InvalidAcquisitionTime);
         }
-        if cloud_cover_pct.is_some_and(|value| !value.is_finite() || !(0.0..=100.0).contains(&value)) {
+        if cloud_cover_pct
+            .is_some_and(|value| !value.is_finite() || !(0.0..=100.0).contains(&value))
+        {
             return Err(SatelliteCatalogueError::InvalidCloudCover);
         }
 
@@ -100,9 +102,7 @@ impl SatelliteScene {
         {
             return Err(SatelliteCatalogueError::InvalidBoundingBox);
         }
-        if !source_url.starts_with("https://")
-            || source_url.chars().any(char::is_control)
-        {
+        if !source_url.starts_with("https://") || source_url.chars().any(char::is_control) {
             return Err(SatelliteCatalogueError::InvalidSourceUrl);
         }
 
