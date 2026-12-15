@@ -19,6 +19,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const nodeRadiusScale = Number.isFinite(options.nodeRadiusScale) ? clamp(options.nodeRadiusScale, .5, 1.5) : 1;
  const nodeHaloScale = Number.isFinite(options.nodeHaloScale) ? clamp(options.nodeHaloScale, 0, 3.3) : 3.3;
  const showOverviewLocalAnastomoses = options.showOverviewLocalAnastomoses !== false;
+ const showOverviewAnastomoses = options.showOverviewAnastomoses !== false;
  const straightenOverviewHierarchy = options.straightenOverviewHierarchy === true;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
@@ -59,6 +60,7 @@ export async function createPixiRenderer(canvas, options = {}){
   const visibleEdgeDepths=new Set();
   for(const e of edges){
    if(scale<1.3&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
+   if(scale<1.3&&!showOverviewAnastomoses&&e.anastomosis)continue;
    if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
    const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
    if(scale<1.3&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
