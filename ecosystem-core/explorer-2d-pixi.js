@@ -12,6 +12,7 @@ export async function createPixiRenderer(canvas, options = {}){
  };
  const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
+ const minOverviewEdgeAlpha = Number.isFinite(options.minOverviewEdgeAlpha) ? clamp(options.minOverviewEdgeAlpha, 0, 1) : 0;
  const theme = {
   background: options.backgroundColor ?? 0x111b1d,
   fieldGlow: options.fieldGlowColor ?? 0x172925,
@@ -49,7 +50,7 @@ export async function createPixiRenderer(canvas, options = {}){
   const visibleEdgeDepths=new Set();
   for(const e of edges){
    if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),.22):Math.max(alphaFor(depth),.12);if(alpha<.015)continue;
+   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),.22):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
    if(scale<1.3&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
