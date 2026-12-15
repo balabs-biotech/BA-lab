@@ -381,7 +381,9 @@ pub fn search_and_persist_satellite_evidence<T, Persist, PersistenceError>(
 >
 where
     T: StacHttpTransport,
-    Persist: FnOnce(&[cultureops_green_tech::SatelliteSceneEvidence]) -> Result<(), PersistenceError>,
+    Persist: FnOnce(
+        &[cultureops_green_tech::SatelliteSceneEvidence],
+    ) -> Result<(), PersistenceError>,
 {
     let evidence = client
         .search_evidence(query, limit)
