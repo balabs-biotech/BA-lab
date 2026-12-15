@@ -101,14 +101,33 @@ function canonicalizeNotionTree(tree) {
     }
     if (item.kind === "reference") {
       const target = canonicalByNotionId.get(item.notionId);
-      if (parent && target && target !== parent.id) {
+      if (target) {
+        if (parent && target !== parent.id) {
+          const relations = [...(parent.relations || [])];
+          if (!relations.some((relation) => relation.target === target)) {
+            relations.push({ target, label: "Notion reference", basis: "notion-link" });
+          }
+          parent.relations = relations;
+        }
+        return null;
+      }
+
+      // A linked Notion page absent from the canonical parent/child manifest
+      // still gets one navigable spatial identity. Its visual placement is
+      // not presented as a Notion parent relationship.
+      const copy = { ...item, kind: "reference-page", relationOnly: true, children: [] };
+      if (item.notionId) {
+        canonicalByNotionId.set(item.notionId, copy.id);
+        seen.add(item.notionId);
+      }
+      if (parent) {
         const relations = [...(parent.relations || [])];
-        if (!relations.some((relation) => relation.target === target)) {
-          relations.push({ target, label: "Notion reference", basis: "notion-link" });
+        if (!relations.some((relation) => relation.target === copy.id)) {
+          relations.push({ target: copy.id, label: "Notion linked page", basis: "notion-link" });
         }
         parent.relations = relations;
       }
-      return null;
+      return copy;
     }
     if (item.notionId && seen.has(item.notionId)) {
       const target = canonicalByNotionId.get(item.notionId);
@@ -200,6 +219,11 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   });
   const nodes = network.nodes;
   const byId = network.byId;
+  // Reference-only pages are positioned inside their relevant territory, but
+  // are detached from the canonical parent chain after layout.
+  for (const node of nodes) {
+    if (node.data?.relationOnly) node.parent = null;
+  }
   const center = byId.get(hub.id);
   if (!center) throw new Error("The shared biological engine did not create the MYCOLOGIE centre.");
   if (Math.abs(center.x) > 1e-8 || Math.abs(center.y) > 1e-8) {
@@ -210,6 +234,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   // cross-universe Notion/content relations are excluded from this mesh here;
   // they are re-added below with their evidence and relation metadata.
   const edges = network.edges
+    .filter((edge) => !edge.b.data?.relationOnly)
     .filter((edge) => !edge.cross || edge.interterritory || (!edge.verified && edge.a.rootId === edge.b.rootId))
     .map((edge) => edge.cross && !edge.verified && !edge.interterritory ? { ...edge, localAnastomosis: true } : edge);
   const localAnastomoses = addPublicLocalAnastomoses(nodes, edges);
@@ -233,7 +258,8 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   for (const source of nodes) {
     for (const relation of source.data?.relations || []) {
       const target = byId.get(relation.target);
-      if (!target || target.id === source.id || source.rootId === target.rootId) continue;
+      if (!target || target.id === source.id) continue;
+      if (source.rootId === target.rootId && !target.data?.relationOnly) continue;
       const key = [source.id, target.id].sort().join("|");
       if (relationPairs.has(key)) continue;
       relationPairs.add(key);
