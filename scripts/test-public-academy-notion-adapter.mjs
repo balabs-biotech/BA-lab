@@ -58,7 +58,9 @@ assert.match(graphSource,/edge\.interterritory/,"The adapter must retain visual-
 assert.match(graphSource,/interterritoryAnastomoses: network\.stats\.interterritoryAnastomoses/);
 assert.match(sharedRenderer,/e\.anastomosis\)path\.bezierCurveTo/,"Interterritory hyphae must use tangent-aligned cubic curves");
 assert.match(sharedRenderer,/e\.anastomosis\?\.78/,"Interterritory hyphae must have a distinct filament hierarchy");
-assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),\.22\)/,"Interterritory hyphae must remain visible at overview scale");
+assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),minAnastomosisAlpha\)/,"Interterritory hyphae must use a configurable overview visibility floor");
+assert.match(sharedRenderer,/minAnastomosisAlpha.*: \.22/,"The Academy keeps its original anastomosis visibility floor by default");
+assert.match(rendererSource,/minAnastomosisAlpha: 0\.06/,"The public overview suppresses biological anastomoses until zoom or selection");
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
 
 assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
