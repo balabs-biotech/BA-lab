@@ -4157,7 +4157,7 @@ mod tests {
         ));
         let _ = std::fs::remove_file(&path);
         let store = SqliteLocalStore::open(&path).unwrap();
-        let scope = LocalStorageScope::from_context(&context());
+        let scope = scope("user-a", "org-a");
         let scene = |id: &str| {
             let scene = cultureops_green_tech::SatelliteScene::new(
                 id,
