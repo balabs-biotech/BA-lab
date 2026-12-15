@@ -84,7 +84,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 6. Intégration, cache et validation de provenance dans les adaptateurs.
 7. Audit OSINT environnemental achevé et capacités historiques identifiées.
 
-État : **3/7**. Le crate, les contrats d'observation externe et le registre de sites/capteurs/IoT sont implémentés. Les sites valident leurs coordonnées et leur unicité ; les capteurs référencent un site, déclarent leurs paramètres et bornent leur cycle de vie ; les relevés de télémétrie valident le capteur, le paramètre déclaré, la valeur, l'unité, l'unicité et la date d'observation dans le cycle de vie du capteur. Les connecteurs fournisseurs, les adaptateurs persistants et le flux historique NASA POWER restent à migrer. L'audit OSINT demeure ouvert et ne peut être déclaré absent sur la seule base des fichiers inspectés.
+État : **4/7**. Le crate, les contrats d'observation externe et le registre de sites/capteurs/IoT sont implémentés. Les sites valident leurs coordonnées et leur unicité ; les capteurs référencent un site, déclarent leurs paramètres et bornent leur cycle de vie ; les relevés de télémétrie valident le capteur, le paramètre déclaré, la valeur, l'unité, l'unicité et la date d'observation dans le cycle de vie du capteur. Le jalon 4 (collecte et lecture historique NASA POWER) est désormais validé : l'adaptateur construit une requête Daily Point, utilise un transport HTTP natif `ureq` avec timeout borné, décode les séries quotidiennes et leurs unités, marque les valeurs fournisseur `-999` en `NoData`, résout les sites, exclut les jours UTC partiels et alimente le port applicatif. Le test `nasa_power_provider_ingests_and_persists_real_decoded_daily_series` vérifie le parcours provider → ingestion applicative → transaction SQLite → relecture, y compris la conservation de la qualité `NoData`. Les tests du workspace et Clippy ont réussi sur le commit `758e7637b927ce28fc02b1fe175949115f625645` (workflow Rust Core run `49652384206`; job `cultureops-rust` de la CI générale run `49652384186`). Les jalons catalogue Sentinel-2/MODIS, intégration/cache/provenance multi-adaptateurs et audit OSINT restent ouverts. L'audit OSINT demeure ouvert et ne peut être déclaré absent sur la seule base des fichiers inspectés.
 
 ### Application — 8 jalons
 
@@ -198,7 +198,7 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | Kernel Rust | 8 | 4/4 | 100,0 % | 8,00 |
 | Mycology | 12 | 12/15 | 80,0 % | 9,60 |
 | Laboratory | 14 | 9/10 | 90,0 % | 12,60 |
-| Green Tech | 9 | 3/7 | 42,9 % | 3,86 |
+| Green Tech | 9 | 4/7 | 57,1 % | 5,14 |
 | Application | 10 | 7/8 | 87,5 % | 8,75 |
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
 | Synchronisation hors ligne | 10 | 3/6 | 50,0 % | 5,00 |
@@ -208,9 +208,9 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **52,81 %** |
+| **Global pondéré** | **100** | — | — | **54,09 %** |
 
-Le global affiché est donc **52,8 %** au dernier recalcul. Green Tech passe de 2/7 à 3/7, soit +1,29 point global ; Laboratory reste à 9/10. Les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **54,1 %** au dernier recalcul (calcul non arrondi : 54,092857 %). Green Tech passe de 3/7 à 4/7, soit +1,29 point global ; Laboratory reste à 9/10. Les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 
@@ -398,3 +398,12 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Commit validé : `61ea3850b0521dc1bc6c87ced72db5f1bdc56c08`. Workflow **CultureOps Rust Core** run `49335170866` : succès (formatage, tests du workspace et Clippy).
 - Le jalon Green Tech 3 est validé : **3/7 = 42,9 %**. Les connecteurs de données externes, la persistance et le traitement satellite restent ouverts.
 - Global recalculé à poids constants : **52,81 %** (affichage **52,8 %**). PR #438 reste ouverte, en brouillon et non fusionnée.
+
+
+## Validation du jalon Green Tech 4 — NASA POWER Daily Point — 15 décembre 2026
+
+- Le connecteur NASA POWER Daily Point est intégré au port applicatif Green Tech. Le transport natif `UreqNasaPowerHttpTransport` est concret et couvert par des tests HTTP locaux (réponse réussie et rejet des statuts non-success) ; la construction de requête, le décodage des séries, les unités, les dates, les valeurs invalides et les valeurs `-999` sont testés.
+- Le test d'intégration `nasa_power_provider_ingests_and_persists_real_decoded_daily_series` dans `crates/cultureops-storage-sqlite/src/environmental_observation_store.rs` traverse le transport simulé, le client NASA POWER, le provider Green Tech, `ingest_and_persist_environmental_context`, la transaction SQLite et la relecture du registre persistant. Il vérifie trois observations et la conservation du marqueur `NoData` pour la valeur fournisseur `-999`.
+- Commit validé : `758e7637b927ce28fc02b1fe175949115f625645`. GitHub Actions **CultureOps Rust Core**, run `49652384206` : succès complet (formatage, frontières, tests workspace, Clippy). Dans la CI générale run `49652384186`, le job `cultureops-rust` a également réussi ; la CI générale complète restait en cours et le job d'audit Batch Tracker était en échec indépendant. Aucune réussite globale de CI n'est revendiquée ici.
+- Le jalon Green Tech 4/7 est coché parce que l'adaptateur concret et la persistance intégrée sont présents et validés ; cela ne valide pas le sous-système distinct « Données satellitaires et environnementales historiques », qui reste à 0/5, ni les jalons Sentinel-2/MODIS, cache multi-adaptateurs ou OSINT.
+- Nouveau calcul avec les poids fixes : Green Tech **4/7 = 57,1 %**, contribution pondérée **5,14/9** ; global **54,09 %** (54,092857 % non arrondi). Aucun schéma ou donnée Supabase modifié ; aucune fusion ni aucun déploiement.
