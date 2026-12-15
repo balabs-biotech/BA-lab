@@ -70,6 +70,14 @@ try {
     await page.locator('#field').waitFor({ state: 'visible' });
     await page.waitForFunction(() => document.querySelector('#field')?.dataset.renderer === 'pixijs-webgl', undefined, { timeout: 20000 });
     assert.equal(await page.locator('#field').getAttribute('data-universe-count'), '8');
+    if (viewport.name === 'mobile') {
+      const titleButtonOverlap = await page.evaluate(() => {
+        const title = document.querySelector('.inline-explorer-title')?.getBoundingClientRect();
+        const button = document.querySelector('#indexToggle')?.getBoundingClientRect();
+        return !!title && !!button && title.left < button.right && title.right > button.left && title.top < button.bottom && title.bottom > button.top;
+      });
+      assert.equal(titleButtonOverlap, false, 'The mobile page-index button must not overlap the explorer title');
+    }
     await page.locator('#indexToggle').click();
     await page.waitForFunction(() => document.querySelector('#pageIndexCount')?.textContent?.includes('145'), undefined, { timeout: 15000 });
     await page.locator('#pageSearch').fill('Microscopie');
