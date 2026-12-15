@@ -413,6 +413,9 @@ fn parse_nasa_power_date(value: &str) -> Option<i64> {
         return None;
     }
     let year = value[0..4].parse::<i64>().ok()?;
+    if year == 0 {
+        return None;
+    }
     let month = value[4..6].parse::<i64>().ok()?;
     let day = value[6..8].parse::<i64>().ok()?;
     if !(1..=12).contains(&month) {
