@@ -125,10 +125,7 @@ mod tests {
             store_satellite_asset(&store, "scene-1", "B04\n", Cursor::new(b"bytes")),
             Err(SatelliteAssetStorageError::InvalidAssetKey)
         );
-        assert_eq!(
-            std::fs::read_dir(root.join(".staging")).unwrap().count(),
-            0
-        );
+        assert_eq!(std::fs::read_dir(root.join(".staging")).unwrap().count(), 0);
 
         drop(store);
         let _ = std::fs::remove_dir_all(root);
@@ -136,10 +133,8 @@ mod tests {
 
     #[test]
     fn propagates_blob_size_limit_failures() {
-        let root = std::env::temp_dir().join(format!(
-            "cultureops-satellite-limit-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("cultureops-satellite-limit-{}", std::process::id()));
         let store = FilesystemBlobStore::open(&root, 2).unwrap();
         assert_eq!(
             store_satellite_asset(&store, "scene-1", "B04", Cursor::new(b"large")),
