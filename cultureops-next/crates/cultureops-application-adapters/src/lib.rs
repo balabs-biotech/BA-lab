@@ -18,11 +18,11 @@ mod nasa_power;
 mod stac_catalogue;
 pub use stac_catalogue::{
     build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
-    decode_stac_item_records,
-    StacAssetDownloadError, StacAssetHttpResponse, StacAssetHttpTransport, StacAssetMetadata,
-    StacClientError, StacDecodeError, StacDownloadedAsset, StacHttpTransport, StacItemSearchClient,
-    search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError,
-    StacProviderConfig, StacProviderConfigError, StacResolvedAsset, StacSceneRecord, StacSearchError,
+    decode_stac_item_records, search_and_persist_satellite_evidence,
+    SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
+    StacAssetHttpTransport, StacAssetMetadata, StacClientError, StacDecodeError,
+    StacDownloadedAsset, StacHttpTransport, StacItemSearchClient, StacProviderConfig,
+    StacProviderConfigError, StacResolvedAsset, StacSceneRecord, StacSearchError,
 };
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
