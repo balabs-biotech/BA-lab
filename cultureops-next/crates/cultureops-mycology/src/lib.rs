@@ -1640,7 +1640,7 @@ pub struct ObservationId(String);
 impl ObservationId {
     pub fn parse(value: impl Into<String>) -> Result<Self, MycologyObservationError> {
         let value = value.into();
-        if value.trim().is_empty() {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(MycologyObservationError::InvalidObservationId);
         }
         Ok(Self(value))
