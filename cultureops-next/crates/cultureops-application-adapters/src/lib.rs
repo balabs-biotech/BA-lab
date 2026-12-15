@@ -16,7 +16,12 @@ mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
 mod sentinel2_ndvi;
+mod sentinel2_asset_pipeline;
 mod stac_catalogue;
+pub use sentinel2_asset_pipeline::{
+    calculate_sentinel2_ndvi_from_assets, Sentinel2AssetPipelineError, Sentinel2RasterDecoder,
+};
+
 pub use sentinel2_ndvi::{
     calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_from_bands,
     calculate_sentinel2_ndvi_product, Sentinel2NdviError, Sentinel2NdviProductError,
