@@ -684,12 +684,13 @@ mod tests {
 
     #[test]
     fn search_client_follows_same_origin_next_page_links_and_combines_scenes() {
-        let first_page = FEATURE_COLLECTION.replace(
-            "        ]\\n    }",
-            r#"        ],
-        "links": [{"rel": "next", "href": "https://catalogue.example/search?page=2"}]
-    }"#,
-        );
+        let mut first_page_json: serde_json::Value =
+            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        first_page_json["links"] = serde_json::json!([{
+            "rel": "next",
+            "href": "https://catalogue.example/search?page=2"
+        }]);
+        let first_page = first_page_json.to_string();
         let second_page = FEATURE_COLLECTION
             .replace("S2A_20260101T103421", "S2B_20260102T103421")
             .replace("2026-01-01T10:34:21Z", "2026-01-02T10:34:21Z")
