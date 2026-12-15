@@ -301,6 +301,7 @@ pub enum SqliteStorageError {
     InvalidStoredCultivationRegister,
     InvalidStockFulfillmentAppend,
     InvalidStoredSatelliteEvidence,
+    InvalidSatelliteAssetReference,
 }
 
 #[test]
@@ -433,6 +434,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidStoredSatelliteEvidence => {
                 formatter.write_str("stored satellite scene evidence failed domain validation")
             },
+            Self::InvalidSatelliteAssetReference => {
+                formatter.write_str("stored satellite asset reference is invalid")
+            }
         }
     }
 }
@@ -443,6 +447,43 @@ impl From<rusqlite::Error> for SqliteStorageError {
     fn from(error: rusqlite::Error) -> Self {
         Self::Sqlite(error)
     }
+}
+
+/// A path-free reference to an immutable content-addressed satellite asset.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StoredSatelliteAssetReference {
+    scene_id: String,
+    asset_key: String,
+    sha256: String,
+    size_bytes: u64,
+}
+
+impl StoredSatelliteAssetReference {
+    pub fn scene_id(&self) -> &str { &self.scene_id }
+    pub fn asset_key(&self) -> &str { &self.asset_key }
+    pub fn sha256(&self) -> &str { &self.sha256 }
+    pub fn size_bytes(&self) -> u64 { self.size_bytes }
+}
+
+fn satellite_asset_record_id(scene_id: &str, asset_key: &str) -> String {
+    format!("{}:{}{}:{}", scene_id.len(), scene_id, asset_key.len(), asset_key)
+}
+
+fn validate_satellite_asset_reference(
+    scene_id: &str,
+    asset_key: &str,
+    sha256: &str,
+) -> Result<(), SqliteStorageError> {
+    if scene_id.trim().is_empty()
+        || scene_id.chars().any(char::is_control)
+        || asset_key.trim().is_empty()
+        || asset_key.chars().any(char::is_control)
+        || sha256.len() != 64
+        || !sha256.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(SqliteStorageError::InvalidSatelliteAssetReference);
+    }
+    Ok(())
 }
 
 /// Opens the database at a path supplied by the host platform.
@@ -1587,6 +1628,72 @@ impl SqliteTransaction {
 }
 
 impl SqliteTransaction {
+    /// Stores an immutable association between a satellite scene asset and its blob.
+    /// The digest is lowercase SHA-256; filesystem paths and signed URLs are never stored.
+    pub fn put_satellite_asset_reference(
+        &mut self,
+        scene_id: &str,
+        asset_key: &str,
+        sha256: &str,
+        size_bytes: u64,
+    ) -> Result<(), SqliteStorageError> {
+        validate_satellite_asset_reference(scene_id, asset_key, sha256)?;
+        let payload = serde_json::json!({
+            "schema_version": 1,
+            "scene_id": scene_id,
+            "asset_key": asset_key,
+            "sha256": sha256,
+            "size_bytes": size_bytes,
+        }).to_string();
+        self.put_record(
+            "satellite_asset_blob_reference",
+            &satellite_asset_record_id(scene_id, asset_key),
+            &payload,
+        )
+    }
+
+    /// Loads and validates a path-free blob reference from this transaction's scope.
+    pub fn load_satellite_asset_reference(
+        &self,
+        scene_id: &str,
+        asset_key: &str,
+    ) -> Result<Option<StoredSatelliteAssetReference>, SqliteStorageError> {
+        if scene_id.trim().is_empty() || scene_id.chars().any(char::is_control)
+            || asset_key.trim().is_empty() || asset_key.chars().any(char::is_control)
+        {
+            return Err(SqliteStorageError::InvalidSatelliteAssetReference);
+        }
+        let Some(payload) = self.get_record(
+            "satellite_asset_blob_reference",
+            &satellite_asset_record_id(scene_id, asset_key),
+        )? else {
+            return Ok(None);
+        };
+        let value: serde_json::Value = serde_json::from_str(&payload)
+            .map_err(|_| SqliteStorageError::InvalidSatelliteAssetReference)?;
+        if value.get("schema_version").and_then(serde_json::Value::as_u64) != Some(1) {
+            return Err(SqliteStorageError::InvalidSatelliteAssetReference);
+        }
+        let stored_scene = value.get("scene_id").and_then(serde_json::Value::as_str)
+            .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
+        let stored_key = value.get("asset_key").and_then(serde_json::Value::as_str)
+            .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
+        let sha256 = value.get("sha256").and_then(serde_json::Value::as_str)
+            .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
+        let size_bytes = value.get("size_bytes").and_then(serde_json::Value::as_u64)
+            .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
+        validate_satellite_asset_reference(stored_scene, stored_key, sha256)?;
+        if stored_scene != scene_id || stored_key != asset_key {
+            return Err(SqliteStorageError::InvalidSatelliteAssetReference);
+        }
+        Ok(Some(StoredSatelliteAssetReference {
+            scene_id: stored_scene.to_owned(),
+            asset_key: stored_key.to_owned(),
+            sha256: sha256.to_owned(),
+            size_bytes,
+        }))
+    }
+
     /// Inserts durable satellite scene evidence under its provider scene ID.
     /// Asset hrefs are intentionally absent from the persisted representation.
     pub fn put_satellite_scene_evidence(
