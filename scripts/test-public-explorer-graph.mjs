@@ -73,6 +73,7 @@ for(const lang of languages){
  const interterritory=graph.edges.filter(edge=>edge.interterritory===true);
  assert.equal(interterritory.length,8);
  assert.ok(interterritory.every(edge=>edge.visualOnly&&edge.anastomosis&&edge.cross),"Interterritory hyphae must remain visual-only anastomoses");
+ assert.ok(interterritory.every(edge=>!edge.a.data?.relationOnly&&!edge.b.data?.relationOnly),"Reference-only Notion pages must not become false terminal anchors for interterritory bridges");
  assert.ok(interterritory.every(edge=>!edge.verified&&!edge.fractal),"Visual bridges must not masquerade as Notion relations or hierarchy edges");
  const parentEdgeByChild=new Map(graph.edges.filter(edge=>!edge.cross).map(edge=>[edge.b.id,edge]));
  for(const edge of interterritory){
