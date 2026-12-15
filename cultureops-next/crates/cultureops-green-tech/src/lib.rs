@@ -8,6 +8,9 @@ pub use cultivation::*;
 mod environmental_query;
 pub use environmental_query::*;
 
+mod satellite_catalogue;
+pub use satellite_catalogue::*;
+
 macro_rules! environmental_id {
     ($name:ident) => {
         #[derive(Clone, Debug, Eq, Hash, PartialEq)]
