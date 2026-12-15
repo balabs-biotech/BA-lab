@@ -1612,18 +1612,52 @@ mod tests {
 
     #[test]
     fn asset_download_rejects_oversized_and_mismatched_payloads() {
-        assert_eq!(
-            super::stac_asset_content_type_matches(Some("image/tiff"), Some("image/jpeg")),
-            false
-        );
-        assert!(super::stac_asset_content_type_matches(
-            Some("image/tiff"), Some("application/octet-stream")
-        ));
-        let response = super::StacAssetHttpResponse {
-            content_type: Some("image/tiff".to_owned()),
-            bytes: vec![0; 5],
+        let mut collection: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        collection["features"][0]["assets"] = serde_json::json!({
+            "visual": {
+                "href": "https://assets.example/refreshed.tif?token=temporary",
+                "type": "image/tiff",
+                "roles": ["data"]
+            }
+        });
+        let item = collection["features"][0].clone().to_string();
+        let scene = super::decode_stac_item_collection(
+            EnvironmentalProvider::CopernicusSentinel2, &FEATURE_COLLECTION,
+        ).unwrap().remove(0);
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FakeStacItemTransport { item_response: item },
+        ).unwrap();
+
+        let oversized = FakeAssetTransport {
+            response: super::StacAssetHttpResponse {
+                content_type: Some("image/tiff".to_owned()),
+                bytes: vec![0; 5],
+            },
+            requested: std::cell::RefCell::new(Vec::new()),
         };
-        assert!(response.bytes.len() > 4);
+        assert_eq!(
+            client.download_scene_asset(&scene, "visual", &oversized, 4),
+            Err(super::StacAssetDownloadError::BodyTooLarge)
+        );
+
+        let wrong_type = FakeAssetTransport {
+            response: super::StacAssetHttpResponse {
+                content_type: Some("image/jpeg".to_owned()),
+                bytes: vec![1, 2, 3],
+            },
+            requested: std::cell::RefCell::new(Vec::new()),
+        };
+        assert_eq!(
+            client.download_scene_asset(&scene, "visual", &wrong_type, 4),
+            Err(super::StacAssetDownloadError::ContentTypeMismatch)
+        );
+        assert_eq!(
+            client.download_scene_asset(&scene, "visual", &wrong_type, 0),
+            Err(super::StacAssetDownloadError::InvalidLimit)
+        );
     }
 
     #[test]
