@@ -110,7 +110,7 @@ impl FilesystemBlobStore {
         let shard = self.shard_directory(&id)?;
         let destination = shard.join(&id.0[2..]);
 
-        match fs::hard_link(temporary.path(), &destination) {
+        match fs::hard_link(temporary.path(), destination) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
                 let (existing, _) = self.open_verified(&id)?;
