@@ -88,17 +88,39 @@ impl SatelliteNdviProduct {
         })
     }
 
-    pub fn scene_id(&self) -> &str { &self.scene_id }
-    pub fn acquired_at(&self) -> i64 { self.acquired_at }
-    pub fn red_asset_key(&self) -> &str { &self.red_asset_key }
-    pub fn nir_asset_key(&self) -> &str { &self.nir_asset_key }
-    pub fn valid_pixels(&self) -> usize { self.valid_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
-    pub fn zero_reflectance_pixels(&self) -> usize { self.zero_reflectance_pixels }
-    pub fn minimum(&self) -> f64 { self.minimum }
-    pub fn maximum(&self) -> f64 { self.maximum }
-    pub fn mean(&self) -> f64 { self.mean }
-    pub fn algorithm_version(&self) -> &'static str { self.algorithm_version }
+    pub fn scene_id(&self) -> &str {
+        &self.scene_id
+    }
+    pub fn acquired_at(&self) -> i64 {
+        self.acquired_at
+    }
+    pub fn red_asset_key(&self) -> &str {
+        &self.red_asset_key
+    }
+    pub fn nir_asset_key(&self) -> &str {
+        &self.nir_asset_key
+    }
+    pub fn valid_pixels(&self) -> usize {
+        self.valid_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
+    pub fn zero_reflectance_pixels(&self) -> usize {
+        self.zero_reflectance_pixels
+    }
+    pub fn minimum(&self) -> f64 {
+        self.minimum
+    }
+    pub fn maximum(&self) -> f64 {
+        self.maximum
+    }
+    pub fn mean(&self) -> f64 {
+        self.mean
+    }
+    pub fn algorithm_version(&self) -> &'static str {
+        self.algorithm_version
+    }
 }
 
 // Tests for durable Sentinel-2 vegetation-index products.
@@ -124,8 +146,18 @@ mod tests {
         SatelliteSceneEvidence::new(
             scene,
             vec![
-                SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-                SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
             ],
         )
         .unwrap()
@@ -133,9 +165,9 @@ mod tests {
 
     #[test]
     fn product_keeps_scene_and_red_nir_asset_provenance_with_valid_statistics() {
-        let product = SatelliteNdviProduct::new(
-            &evidence(), "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35,
-        ).unwrap();
+        let product =
+            SatelliteNdviProduct::new(&evidence(), "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35)
+                .unwrap();
 
         assert_eq!(product.scene_id(), "scene-ndvi-1");
         assert_eq!(product.acquired_at(), 1_800_000_000);
