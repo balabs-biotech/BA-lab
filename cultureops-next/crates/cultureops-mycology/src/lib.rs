@@ -1290,7 +1290,7 @@ pub struct SampleId(String);
 impl SampleId {
     pub fn parse(value: impl Into<String>) -> Result<Self, MycologyIdError> {
         let value = value.into();
-        if value.trim().is_empty() {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(MycologyIdError::InvalidSampleId);
         }
         Ok(Self(value))
