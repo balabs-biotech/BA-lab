@@ -19,7 +19,7 @@ macro_rules! environmental_id {
         impl $name {
             pub fn parse(value: impl Into<String>) -> Result<Self, EnvironmentalContextError> {
                 let value = value.into();
-                if value.trim().is_empty() {
+                if value.trim().is_empty() || value.chars().any(char::is_control) {
                     return Err(EnvironmentalContextError::InvalidIdentifier);
                 }
                 Ok(Self(value))
