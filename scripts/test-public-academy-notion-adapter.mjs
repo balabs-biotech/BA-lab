@@ -69,6 +69,6 @@ assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),\.12\)/,"Deep links mu
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
-assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"Documented cross-links must stay hidden in the global view while local biological anastomoses remain visible");
+assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"The shared renderer retains a configurable cross-link zoom gate; the public adapter disables that gate for its initial overview");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
 console.log("✓ shared biological engine delegation and lineage thickness contract");
