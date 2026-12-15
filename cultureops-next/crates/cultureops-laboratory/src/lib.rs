@@ -474,3 +474,44 @@ pub use stock::{
     StockReservationEventId, StockReservationEventKind, StockReservationId,
     StockReservationRegister,
 };
+
+
+#[cfg(test)]
+mod identifier_control_character_tests {
+    use super::*;
+
+    #[test]
+    fn measurement_identifiers_and_codes_reject_control_characters() {
+        assert_eq!(
+            MeasurementId::parse("measurement\\nforged"),
+            Err(MeasurementRecordError::InvalidIdentifier)
+        );
+        let subject = MeasurementSubject::culture("culture-1").unwrap();
+        assert_eq!(
+            MeasurementRecord::new(
+                "measurement-1",
+                subject.clone(),
+                "temperature\\rforged",
+                20.0,
+                "Cel",
+                1,
+                None,
+                None
+            ),
+            Err(MeasurementRecordError::InvalidVariableCode)
+        );
+        assert_eq!(
+            MeasurementRecord::new(
+                "measurement-1",
+                subject,
+                "temperature",
+                20.0,
+                "C\\u{0000}el",
+                1,
+                None,
+                None
+            ),
+            Err(MeasurementRecordError::InvalidUnitCode)
+        );
+    }
+}
