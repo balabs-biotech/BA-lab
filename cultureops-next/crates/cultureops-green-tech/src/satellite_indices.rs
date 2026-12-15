@@ -101,7 +101,7 @@ impl SatelliteNdviProduct {
     pub fn algorithm_version(&self) -> &'static str { self.algorithm_version }
 }
 
-//! Tests for durable Sentinel-2 vegetation-index products.
+// Tests for durable Sentinel-2 vegetation-index products.
 
 #[cfg(test)]
 mod tests {
