@@ -3662,6 +3662,20 @@ mod tests {
     use std::sync::atomic::{AtomicU64, Ordering};
     use std::time::Duration;
 
+    struct OnePageStacTransport {
+        response: String,
+    }
+
+    impl cultureops_application_adapters::StacHttpTransport for OnePageStacTransport {
+        fn post_json(&self, _url: &str, _body: &str) -> Result<String, String> {
+            Ok(self.response.clone())
+        }
+
+        fn get_json(&self, _url: &str) -> Result<String, String> {
+            Err("unexpected pagination request".to_owned())
+        }
+    }
+
     type LegacySyncPayloadMetadataRow = (
         Option<String>,
         Option<i64>,
@@ -4030,6 +4044,73 @@ mod tests {
             reader.load_material_lots(&empty_materials),
             Err(SqliteStorageError::InvalidStoredMaterialLot)
         ));
+        reader.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn stac_search_evidence_flows_into_scoped_sqlite_storage() {
+        use cultureops_application_adapters::StacItemSearchClient;
+        use cultureops_green_tech::{EnvironmentalProvider, SatelliteSceneQuery};
+
+        let response = r#"{
+            "type": "FeatureCollection",
+            "features": [{
+                "type": "Feature",
+                "id": "integrated-scene-1",
+                "collection": "sentinel-2-l2a",
+                "bbox": [-1.0, 35.0, 2.0, 37.0],
+                "properties": {
+                    "datetime": "2026-12-01T10:30:00Z",
+                    "eo:cloud_cover": 6.0
+                },
+                "assets": {
+                    "visual": {
+                        "href": "https://assets.example/visual.tif?token=temporary",
+                        "type": "image/tiff",
+                        "roles": ["visual"]
+                    }
+                },
+                "links": [{
+                    "rel": "self",
+                    "href": "https://catalogue.example/items/integrated-scene-1"
+                }]
+            }]
+        }"#;
+        let client = StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            OnePageStacTransport {
+                response: response.to_owned(),
+            },
+        )
+        .unwrap();
+        let query = SatelliteSceneQuery::new(None, None, None, None).unwrap();
+        let evidence = client.search_evidence(&query, 10).unwrap();
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        for scene in &evidence {
+            writer.put_satellite_scene_evidence(scene).unwrap();
+        }
+        writer.commit().unwrap();
+
+        let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        let loaded = reader
+            .load_satellite_scene_evidence("integrated-scene-1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(loaded, evidence[0]);
+        let raw = reader
+            .get_record("satellite_scene_evidence", "integrated-scene-1")
+            .unwrap()
+            .unwrap();
+        assert!(!raw.contains("assets.example"));
+        assert!(!raw.contains("temporary"));
         reader.commit().unwrap();
 
         drop(store);
