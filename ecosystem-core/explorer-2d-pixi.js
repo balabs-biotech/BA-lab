@@ -36,20 +36,29 @@ export async function createPixiRenderer(canvas, options = {}){
   const bezierPoint=(a,c,b,t)=>{const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};};
   const visibleEdgeDepths=new Set();
   for(const e of edges){
-   if(e.cross&&!e.localAnastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=alphaFor(depth);if(alpha<.015)continue;
-   if(scale<1.3&&depth>maxOverviewEdgeDepth)continue;
+   if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
+   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),.22):alphaFor(depth);if(alpha<.015)continue;
+   if(scale<1.3&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
    const bend=Math.min(58,len*.19)*side*(.62+((seed>>>5)&63)/100);
    const drift=(((seed>>>12)&255)/255-.5)*Math.min(24,len*.09);
    const cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift,cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
-   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
+   const handle=Math.min(110,Math.max(34,len*.32));
+   const c1=e.anastomosis?{x:a.x+(e.tangentA?.x||0)*handle,y:a.y+(e.tangentA?.y||0)*handle}:{x:cx,y:cy};
+   const c2=e.anastomosis?{x:b.x-(e.tangentB?.x||0)*handle,y:b.y-(e.tangentB?.y||0)*handle}:{x:cx,y:cy};
+   const drawCurve=(graphics,style)=>{
+    const path=graphics.moveTo(a.x,a.y);
+    if(e.anastomosis)path.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,b.x,b.y).stroke(style);
+    else path.quadraticCurveTo(cx,cy,b.x,b.y).stroke(style);
+   };
+   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
-   const strokeColor=hot?0xe4e7dd:e.verified?(e.basis==="notion-link"?0xb96b4d:0x7eaaa3):e.localAnastomosis?color:e.cross?0xb96b4d:color;
-   const strokeAlpha=hot?Math.max(.88,alpha):e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
-   if(hot)filaments.moveTo(a.x,a.y).quadraticCurveTo(cx,cy,b.x,b.y).stroke({color:0xb96b4d,alpha:.16,width:widthBase*4.2,cap:"round"});
+   const strokeColor=hot?0xe4e7dd:e.verified?(e.basis==="notion-link"?0xb96b4d:0x7eaaa3):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
+   const strokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*.52:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
+   if(hot)drawCurve(filaments,{color:0xb96b4d,alpha:.16,width:widthBase*4.2,cap:"round"});
+   if(e.anastomosis)drawCurve(filaments,{color,alpha:alpha*.10,width:widthBase*2.5,cap:"round"});
    if(terminalTip){
     // Taper the final hypha progressively; no terminal bead is drawn.
     const cuts=[0,.48,.72,.88,1],widths=[widthBase,widthBase*.82,widthBase*.58,widthBase*.30,.06];
@@ -59,8 +68,8 @@ export async function createPixiRenderer(canvas, options = {}){
      filaments.moveTo(p0.x,p0.y).quadraticCurveTo(mid.x,mid.y,p1.x,p1.y).stroke({color:strokeColor,alpha:strokeAlpha*(s===3?.72:1),width:widths[s],cap:"round"});
     }
    }else{
-    if(!e.cross&&depth<=2&&len>34)filaments.moveTo(a.x,a.y).quadraticCurveTo(cx,cy,b.x,b.y).stroke({color,alpha:alpha*.12,width:widthBase*3.1,cap:"round"});
-    filaments.moveTo(a.x,a.y).quadraticCurveTo(cx,cy,b.x,b.y).stroke({color:strokeColor,alpha:strokeAlpha,width:widthBase,cap:"round"});
+    if(!e.cross&&depth<=2&&len>34)drawCurve(filaments,{color,alpha:alpha*.12,width:widthBase*3.1,cap:"round"});
+    drawCurve(filaments,{color:strokeColor,alpha:strokeAlpha,width:widthBase,cap:"round"});
    }
    if(e.verified)junctions.circle(cx,cy,Math.max(1.25,1.8/Math.sqrt(scale))).fill({color:e.basis==="notion-link"?0xb96b4d:0x7eaaa3,alpha:.9});
    if(!e.cross&&len>24&&depth<5){

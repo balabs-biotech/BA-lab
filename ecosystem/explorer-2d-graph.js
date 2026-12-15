@@ -147,6 +147,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   const network = createVernpixiNetwork([hubTree, ...universeTrees], {
     rootLayoutIds: ROOT_LAYOUT_IDS,
     rootAnchors: options.layout === "portrait" ? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS,
+    interterritoryRootIds: universeTrees.map((universe) => universe.id),
     rootTerritoryMass: options.layout === "portrait" ? 1 : undefined,
     fixedRootIds: [hub.id]
   });
@@ -162,30 +163,20 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   // cross-universe Notion/content relations are excluded from this mesh here;
   // they are re-added below with their evidence and relation metadata.
   const edges = network.edges
-    .filter((edge) => !edge.cross || (!edge.verified && edge.a.rootId === edge.b.rootId))
-    .map((edge) => edge.cross && !edge.verified ? { ...edge, localAnastomosis: true } : edge);
+    .filter((edge) => !edge.cross || edge.interterritory || (!edge.verified && edge.a.rootId === edge.b.rootId))
+    .map((edge) => edge.cross && !edge.verified && !edge.interterritory ? { ...edge, localAnastomosis: true } : edge);
   const localAnastomoses = edges.filter((edge) => edge.cross && !edge.verified).length;
   for (const edge of edges) {
     edge.generation = edge.depth ?? Math.max(edge.a.level, edge.b.level);
-    edge.fractal = !edge.localAnastomosis;
+    edge.fractal = !edge.localAnastomosis && !edge.interterritory;
     if (edge.generation === 1 && !edge.localAnastomosis) edge.primaryHypha = true;
   }
 
-  // The eight universe roots are independent Notion siblings. Their connection
-  // to MYCOLOGIE is a biological hub filament, never a fabricated page parent.
-  universes.forEach((universe, index) => {
-    const target = byId.get(universe.id);
-    if (!target) throw new Error("Missing canonical universe node: " + universe.id);
-    edges.push({
-      a: center,
-      b: target,
-      depth: 0,
-      generation: 1,
-      hubLink: true,
-      primaryHypha: true,
-      inoculationIndex: index,
-      seed: hash("mycology|" + universe.id)
-    });
+  // Keep the eight universe roots as independent Notion siblings.
+  // The Academy morphology deliberately has no artificial MYCOLOGIE spokes:
+  // the peripheral territories are joined by terminal hyphal anastomoses.
+  universes.forEach((universe) => {
+    if (!byId.has(universe.id)) throw new Error("Missing canonical universe node: " + universe.id);
   });
 
   const relationIndex = new Map();
@@ -232,6 +223,8 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     contentRelations,
     crossUniverseConnections: relationPairs.size,
     localAnastomoses,
+    interterritoryAnastomoses: network.stats.interterritoryAnastomoses,
+    interterritoryConnected: network.stats.interterritoryConnected,
     canonicalNotionPageCount: nodes.filter((node) => node.data?.notionId).length
   };
   return { nodes, edges, byId, relationIndex, stats };

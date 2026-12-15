@@ -41,7 +41,7 @@ for(const lang of languages){
  assert.equal(graph.stats.universeCount,8);
  assert.equal(graph.stats.inoculationPoints,8);
  assert.ok(roots.every(root=>root.parent===null),"The eight universe pages must remain Notion siblings, not children of MYCOLOGIE");
- assert.equal(graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,8);
+ assert.equal(graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,0,"MYCOLOGIE must not draw eight artificial radial spokes");
 
  const angles=roots.map(root=>Math.atan2(root.y,root.x)).sort((a,b)=>a-b);
  const gaps=angles.map((angle,index)=>(angles[(index+1)%angles.length]-angle+Math.PI*2)%(Math.PI*2));
@@ -58,7 +58,32 @@ for(const lang of languages){
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
  assert.ok(graph.stats.localAnastomoses>0,"The public overview must retain the Academy engine local biological anastomoses");
- assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe");
+ assert.equal(graph.stats.interterritoryAnastomoses,7,"The eight scientific universes must be joined by seven visual-only Academy hyphae");
+ assert.equal(graph.stats.interterritoryConnected,true,"The eight universe territories must form one connected mycelial network");
+ const interterritory=graph.edges.filter(edge=>edge.interterritory===true);
+ assert.equal(interterritory.length,7);
+ assert.ok(interterritory.every(edge=>edge.visualOnly&&edge.anastomosis&&edge.cross),"Interterritory hyphae must remain visual-only anastomoses");
+ assert.ok(interterritory.every(edge=>!edge.verified&&!edge.fractal),"Visual bridges must not masquerade as Notion relations or hierarchy edges");
+ const parentEdgeByChild=new Map(graph.edges.filter(edge=>!edge.cross).map(edge=>[edge.b.id,edge]));
+ for(const edge of interterritory){
+  for(const [node,tangent] of [[edge.a,edge.tangentA],[edge.b,edge.tangentB]]){
+   const parent=parentEdgeByChild.get(node.id)?.a;
+   assert.ok(parent&&tangent,"Every bridge endpoint must attach to a terminal hypha");
+   const dx=node.x-parent.x,dy=node.y-parent.y,length=Math.hypot(dx,dy);
+   assert.ok((dx*tangent.x+dy*tangent.y)/length>.999,"Cubic bridge tangents must align with their terminal hyphae");
+  }
+ }
+
+ const interterritoryAdjacency=new Map(universeIds.map(id=>[id,new Set()]));
+ for(const edge of interterritory){
+  interterritoryAdjacency.get(edge.a.rootId).add(edge.b.rootId);
+  interterritoryAdjacency.get(edge.b.rootId).add(edge.a.rootId);
+ }
+ const connected=new Set(),queue=[universeIds[0]];
+ while(queue.length){const id=queue.shift();if(connected.has(id))continue;connected.add(id);queue.push(...interterritoryAdjacency.get(id));}
+ assert.equal(connected.size,8,"Seven bridges must connect all eight peripheral universes");
+
+ assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified&&!edge.interterritory).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe");
  assert.equal(graph.stats.nodeCount,graph.nodes.length);
  assert.equal(graph.stats.edgeCount,graph.edges.length);
  const repeat=createPublicMycologyNetwork(manifest.domains,manifest.mycology);

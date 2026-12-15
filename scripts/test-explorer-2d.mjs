@@ -94,7 +94,7 @@ try {
     assert.equal(await page.locator('#field').getAttribute('data-engine'), 'public-mycology-constellation',
       'The public explorer must use its dedicated mycology-centered graph');
     const hubConnections = Number(await page.locator('#field').getAttribute('data-hub-connections') || 0);
-    assert.equal(hubConnections, 8, 'The mycology hub must connect directly to all eight scientific universes');
+    assert.equal(hubConnections, 0, 'The Academy morphology must not draw artificial direct spokes from MYCOLOGIE');
     const initialUrl = page.url();
     const overviewMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));
     const overviewVisibleCount = overviewMetrics.count;
@@ -147,7 +147,9 @@ try {
     assert.equal(await page.locator('.stage-title').evaluate(el => getComputedStyle(el).display), 'none', 'The global title must leave the canvas clear while a Notion page is selected');
     assert.equal(await page.evaluate(() => window.__openedNotionUrls.length), 0, 'Selecting a universe must not automatically open Notion');
     assert.equal(await page.locator('#selection .selection-open-link').getAttribute('href'), rootExpectedUrl, 'The selected universe must expose its exact Notion destination');
-    assert.equal(page.url(), initialUrl, 'Selecting a universe must preserve the explorer URL');
+    const selectedRootUrl = new URL(initialUrl);
+    selectedRootUrl.searchParams.set('node', rootNodeId);
+    assert.equal(page.url(), selectedRootUrl.toString(), 'Selecting a universe must encode its shareable deep link without leaving the explorer');
     const selectedRoot = await page.locator('#selection').innerText();
     assert.ok(await page.locator('#selection .child-branches button').count() > 0, 'Selecting a node must expose direct child navigation controls');
     assert.equal(await page.locator('#field').getAttribute('data-engine'), 'public-mycology-constellation',
@@ -249,7 +251,9 @@ try {
     assert.equal(await page.evaluate(() => window.__openedNotionUrls.length), 0, 'A pointer selection must not automatically open Notion');
     assert.equal(await page.locator('#selection .selection-open-link').getAttribute('href'), leafFixture.url, 'The selected leaf must expose its exact Notion destination');
     await page.waitForFunction(title => document.querySelector('#selection .selection-title')?.textContent === title, leafFixture.title);
-    assert.equal(page.url(), initialUrl, 'Opening a child Notion page must stay inside the explorer scene');
+    const selectedLeafUrl = new URL(initialUrl);
+    selectedLeafUrl.searchParams.set('node', leafFixture.id);
+    assert.equal(page.url(), selectedLeafUrl.toString(), 'Selecting a child page must update the in-explorer deep link');
     assert.ok(await page.locator('#crumbs button').count() >= 2, 'Breadcrumbs must expose the current hierarchy');
     await page.locator('#back').click();
     assert.equal(await page.locator('#selection .selection-title').textContent(), leafFixture.parentTitle, 'Back must restore the visible parent branch of the selected leaf as well as the camera');
@@ -267,7 +271,10 @@ try {
     await page.waitForFunction(() => document.querySelector('#loading')?.hidden === true, undefined, { timeout: 30000 });
     await page.waitForFunction(() => document.querySelector('#selection .selection-title')?.textContent === '🧫 Microbiologie & sciences cellulaires');
     assert.equal(await page.locator('#selection .selection-title').textContent(), '🧫 Microbiologie & sciences cellulaires', 'Direct domain URL must focus the requested universe');
-    assert.equal(page.url(), domainUrl.toString(), 'Direct domain entry must remain inside the same explorer route');
+    const focusedDomainUrl = new URL(domainUrl);
+    focusedDomainUrl.searchParams.delete('domain');
+    focusedDomainUrl.searchParams.set('node', 'microbiology');
+    assert.equal(page.url(), focusedDomainUrl.toString(), 'Direct domain entry must normalize to a shareable node deep link inside the explorer');
     await page.locator('#zoomIn').click();
     assert.ok(await page.locator('#field').isVisible(), 'Canvas remains in the same scene after zoom');
     for (const language of ['en', 'ar', 'pt', 'fr']) {
