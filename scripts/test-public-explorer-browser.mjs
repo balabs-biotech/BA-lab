@@ -50,6 +50,7 @@ try {
       failures.push(`${viewport.name}: the public PixiJS explorer did not render the nine canonical universe labels`);
     }
 
+    await page.screenshot({ path: path.join(artifactDir, `public-explorer-${viewport.name}-overview.png`), fullPage: false });
     const metrics = await page.evaluate(() => {
       const canvas = document.querySelector("#field");
       const stage = canvas?.parentElement;
