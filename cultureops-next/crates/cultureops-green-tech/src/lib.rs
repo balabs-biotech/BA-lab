@@ -555,7 +555,7 @@ impl ExternalEnvironmentalObservation {
         if metadata.trim().is_empty()
             || metadata
                 .chars()
-                .any(|character| character.is_control() && !matches!(character, '\\n' | '\\r' | '\\t'))
+                .any(|character| character.is_control() && !matches!(character, '\n' | '\r' | '\t'))
         {
             return Err(EnvironmentalContextError::InvalidProvenance);
         }
