@@ -1,5 +1,5 @@
-import { createPixiRenderer } from "./explorer-2d-pixi.js?v=academy-fractal-mesh-20261214";
-import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=academy-fractal-mesh-20261214";
+import { createPixiRenderer } from "./explorer-2d-pixi.js?v=public-petri-sphere-20261215";
+import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=public-petri-sphere-20261215";
 const LANGS=["fr","en","ar","pt"];
 const PALETTE={microbiology:"#79a991",plants:"#8fb58c",ecology:"#c19b73",bioprocesses:"#b58d73",biomaterials:"#c88773",instrumentation:"#7eaaa3",digital:"#aa9cbb",physical:"#b5b58d"};
 const COPY={
@@ -22,7 +22,7 @@ const hash=s=>{let n=2166136261;for(let i=0;i<s.length;i++)n=Math.imul(n^s.charC
 function levelOpacity(level){const thresholds=[0,.10,.22,.85,1.2,1.8,2.5,3.5],t=thresholds[Math.min(level,thresholds.length-1)];return level===0?1:clamp((scale-t*.72)/(t*.42),0,1);}
 function screen(n){return{x:w/2+offset.x+n.x*scale,y:h/2+offset.y+n.y*scale}}
 function buildNetwork(){
- canvas.dataset.engine="public-mycology-constellation";canvas.dataset.geometryEngine="academy-shared-vern-pixi";
+ canvas.dataset.engine="public-mycology-constellation";canvas.dataset.geometryEngine="public-petri-sphere-vern-pixi";
  const layout=w<600?"portrait":"landscape";canvas.dataset.layout=layout;
  const graph=createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren},{layout});
  nodes=graph.nodes;edges=graph.edges;byId=graph.byId;relationIndex=graph.relationIndex;canvas.dataset.hubConnections=String(edges.filter(edge=>edge.hubLink).length);

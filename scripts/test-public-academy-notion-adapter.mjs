@@ -9,7 +9,21 @@ for(const lang of ["fr","en","ar","pt"]){
  const universeRoots=graph.nodes.filter(node=>node.parent===null&&node.id!=="mycology-center");
  assert.equal(universeRoots.length,8);
  const rootDistances=universeRoots.map(node=>({id:node.id,distance:Math.hypot(node.x,node.y)}));
- assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`);
+ assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`); const radii=rootDistances.map(root=>root.distance);
+ const referenceRadius=radii[0];
+ assert.ok(radii.every(radius=>Math.abs(radius-referenceRadius)<1e-7),`${lang}: all eight public universes must lie on one exact circle; ${JSON.stringify(rootDistances)}`);
+ const angles=rootDistances.map(root=>((Math.atan2(graph.byId.get(root.id).y,graph.byId.get(root.id).x)+Math.PI*2)%(Math.PI*2))).sort((a,b)=>a-b);
+ const angularGaps=angles.map((angle,index)=>((angles[(index+1)%angles.length]??angles[0]+Math.PI*2)-angle+Math.PI*2)%(Math.PI*2));
+ assert.ok(angularGaps.every(gap=>Math.abs(gap-Math.PI/4)<1e-7),`${lang}: the eight public universes must be separated by exact 45-degree intervals; ${JSON.stringify(angularGaps)}`);
+ const shells=new Map();
+ for(const node of graph.nodes.filter(node=>node.level>0)){
+  const key=node.rootId+":"+node.level;
+  if(!shells.has(key))shells.set(key,[]);
+  shells.get(key).push(Math.hypot(node.x,node.y));
+ }
+ for(const [key,shell] of shells){
+  assert.ok(shell.every(radius=>Math.abs(radius-shell[0])<1e-7),`${lang}: ${key} must occupy one exact concentric generation ring; ${JSON.stringify(shell)}`);
+ }
  assert.ok(graph.stats.mycologyBranchPageCount>=40,`${lang}: the complete mycology branch must be present`);
  assert.equal(graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level===1).length,3);
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
@@ -24,7 +38,9 @@ const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",imp
 const explorerSource=readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8");
 const sharedRenderer=readFileSync(new URL("../ecosystem-core/explorer-2d-pixi.js",import.meta.url),"utf8");
 assert.match(graphSource,/createVernpixiNetwork/);
-assert.match(graphSource,/interterritoryRootIds: universeTrees\.map/,"The public Notion adapter must ask the shared engine for the Academy's seven interterritory hyphae");
+assert.match(graphSource,/layoutMode: "petri-sphere"/,"The public website must explicitly activate exact Petri-sphere geometry");
+assert.match(graphSource,/coreRootId: hub\.id/);
+assert.match(graphSource,/startAngle: -Math\.PI \/ 2/);
 assert.match(graphSource,/edge\.interterritory/,"The adapter must retain visual-only interterritory edges");
 assert.match(graphSource,/interterritoryAnastomoses: network\.stats\.interterritoryAnastomoses/);
 assert.match(sharedRenderer,/e\.anastomosis\)path\.bezierCurveTo/,"Interterritory hyphae must use tangent-aligned cubic curves");
@@ -32,14 +48,14 @@ assert.match(sharedRenderer,/e\.anastomosis\?\.78/,"Interterritory hyphae must h
 assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),\.22\)/,"Interterritory hyphae must remain visible at overview scale");
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
 
-assert.match(graphSource,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
+assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
 assert.match(rendererSource,/createAcademyPixiRenderer/);
 assert.match(rendererSource,/hub: 1\.5/);
 assert.match(rendererSource,/primary: 1\.5/);
 assert.match(rendererSource,/verified: 1\.2/);
 assert.match(rendererSource,/cross: 0\.55/);
 assert.match(rendererSource,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
-assert.match(explorerSource,/canvas\.dataset\.geometryEngine="academy-shared-vern-pixi"/);
+assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
 assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"Documented cross-links must stay hidden in the global view while local biological anastomoses remain visible");
