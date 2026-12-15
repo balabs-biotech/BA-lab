@@ -1043,6 +1043,104 @@ mod tests {
         );
     }
 
+    fn test_stac_client(response: &str) -> super::StacItemSearchClient<FakeStacTransport> {
+        super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FakeStacTransport {
+                response: response.to_owned(),
+                next_response: None,
+                post_next_response: None,
+                requests: std::cell::RefCell::new(Vec::new()),
+                get_requests: std::cell::RefCell::new(Vec::new()),
+            },
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn search_and_persist_satellite_evidence_persists_only_a_complete_validated_batch() {
+        let response = FEATURE_COLLECTION.replace(
+            "\"links\": [",
+            "\"assets\": {
+                \"visual\": {
+                    \"href\": \"https://assets.example/image.tif?token=temporary\",
+                    \"type\": \"image/tiff\",
+                    \"roles\": [\"visual\"]
+                }
+            },
+            \"links\": [",
+        );
+        let client = test_stac_client(&response);
+        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
+            .unwrap();
+        let mut persisted = Vec::new();
+
+        let result = super::search_and_persist_satellite_evidence(
+            &client,
+            &query,
+            10,
+            |batch| {
+                persisted = batch.to_vec();
+                Ok::<(), &'static str>(())
+            },
+        )
+        .unwrap();
+
+        assert_eq!(result, persisted);
+        assert_eq!(persisted.len(), 1);
+        assert_eq!(persisted[0].scene().id().as_str(), "S2A_20260101T103421");
+        assert_eq!(persisted[0].assets()[0].key(), "visual");
+    }
+
+    #[test]
+    fn search_and_persist_satellite_evidence_does_not_persist_when_search_fails() {
+        let client = test_stac_client("{invalid-json");
+        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
+            .unwrap();
+        let mut persist_called = false;
+
+        let result = super::search_and_persist_satellite_evidence(
+            &client,
+            &query,
+            10,
+            |_| {
+                persist_called = true;
+                Ok::<(), &'static str>(())
+            },
+        );
+
+        assert!(matches!(
+            result,
+            Err(super::SatelliteEvidenceIngestionError::Search(
+                super::StacClientError::Decode(super::StacDecodeError::InvalidJson)
+            ))
+        ));
+        assert!(!persist_called);
+    }
+
+    #[test]
+    fn search_and_persist_satellite_evidence_reports_persistence_failure() {
+        let client = test_stac_client(FEATURE_COLLECTION);
+        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
+            .unwrap();
+
+        let result = super::search_and_persist_satellite_evidence(
+            &client,
+            &query,
+            10,
+            |_| Err::<(), _>("disk-full"),
+        );
+
+        assert_eq!(
+            result,
+            Err(super::SatelliteEvidenceIngestionError::Persistence(
+                "disk-full"
+            ))
+        );
+    }
+
     struct FakeStacTransport {
         response: String,
         next_response: Option<String>,
