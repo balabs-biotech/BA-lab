@@ -15,6 +15,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const minOverviewEdgeAlpha = Number.isFinite(options.minOverviewEdgeAlpha) ? clamp(options.minOverviewEdgeAlpha, 0, 1) : 0;
  const verifiedEdgeAlpha = Number.isFinite(options.verifiedEdgeAlpha) ? clamp(options.verifiedEdgeAlpha, 0, 1) : .82;
  const anastomosisStrokeAlpha = Number.isFinite(options.anastomosisStrokeAlpha) ? clamp(options.anastomosisStrokeAlpha, 0, 1) : .52;
+ const minAnastomosisAlpha = Number.isFinite(options.minAnastomosisAlpha) ? clamp(options.minAnastomosisAlpha, 0, 1) : .22;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
  const theme = {
@@ -54,7 +55,7 @@ export async function createPixiRenderer(canvas, options = {}){
   const visibleEdgeDepths=new Set();
   for(const e of edges){
    if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),.22):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
+   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
    if(scale<1.3&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
