@@ -157,10 +157,7 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
             records.extend(page_records);
 
             let Some(next_page) = next else {
-                let scenes = records
-                    .iter()
-                    .map(|record| record.scene.clone())
-                    .collect();
+                let scenes = records.iter().map(|record| record.scene.clone()).collect();
                 SatelliteSceneCatalogue::new(scenes)
                     .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue))?;
                 return Ok(records);
