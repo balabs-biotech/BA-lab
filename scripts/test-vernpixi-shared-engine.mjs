@@ -15,7 +15,7 @@ const publicSpace=createPublicMycologyNetwork(publicManifest.domains,publicManif
 assert.equal(publicSpace.stats.universeCount,8);
 assert.equal(publicSpace.stats.mycologySubpageCount,3);
 assert.deepEqual([publicSpace.byId.get("mycology-center").x,publicSpace.byId.get("mycology-center").y],[0,0]);
-assert.equal(publicSpace.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,8);
+assert.equal(publicSpace.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,0,"The public graph must not fabricate eight MYCO-to-universe spokes");
 assert.ok(publicSpace.stats.localAnastomoses>0,"The public graph must retain Academy biological anastomoses");
 assert.ok(publicSpace.edges.some(edge=>edge.cross&&!edge.verified&&edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain intra-universe and distinct from documented Notion links");
 assert.ok(publicSpace.edges.some(edge=>edge.fractal&&edge.generation>=1));
