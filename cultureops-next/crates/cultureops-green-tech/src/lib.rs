@@ -552,7 +552,11 @@ impl ExternalEnvironmentalObservation {
         metadata: impl Into<String>,
     ) -> Result<Self, EnvironmentalContextError> {
         let metadata = metadata.into();
-        if metadata.trim().is_empty() || metadata.chars().any(char::is_control) {
+        if metadata.trim().is_empty()
+            || metadata
+                .chars()
+                .any(|character| character.is_control() && !matches!(character, '\\n' | '\\r' | '\\t'))
+        {
             return Err(EnvironmentalContextError::InvalidProvenance);
         }
         self.source_metadata_json = Some(metadata);
