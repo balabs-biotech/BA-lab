@@ -746,16 +746,24 @@ mod tests {
     struct FakeStacTransport {
         response: String,
         next_response: Option<String>,
+        post_next_response: Option<String>,
         requests: std::cell::RefCell<Vec<(String, String)>>,
         get_requests: std::cell::RefCell<Vec<String>>,
     }
 
     impl super::StacHttpTransport for FakeStacTransport {
         fn post_json(&self, url: &str, body: &str) -> Result<String, String> {
+            let is_pagination = !self.requests.borrow().is_empty();
             self.requests
                 .borrow_mut()
                 .push((url.to_owned(), body.to_owned()));
-            Ok(self.response.clone())
+            if is_pagination {
+                self.post_next_response
+                    .clone()
+                    .ok_or_else(|| "unexpected POST pagination request".to_owned())
+            } else {
+                Ok(self.response.clone())
+            }
         }
 
         fn get_json(&self, url: &str) -> Result<String, String> {
@@ -795,6 +803,7 @@ mod tests {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
             next_response: None,
+            post_next_response: None,
             requests: std::cell::RefCell::new(Vec::new()),
             get_requests: std::cell::RefCell::new(Vec::new()),
         };
@@ -876,6 +885,7 @@ mod tests {
         let transport = FakeStacTransport {
             response: first_page,
             next_response: Some(second_page),
+            post_next_response: None,
             requests: std::cell::RefCell::new(Vec::new()),
             get_requests: std::cell::RefCell::new(Vec::new()),
         };
@@ -898,6 +908,68 @@ mod tests {
             client.transport().get_requests.borrow().as_slice(),
             &["https://catalogue.example/search?page=2".to_owned()]
         );
+    }
+
+    #[test]
+    fn search_client_follows_same_origin_post_pagination_with_the_link_body() {
+        let mut first_page_json: serde_json::Value =
+            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        first_page_json["links"] = serde_json::json!([{
+            "rel": "next",
+            "method": "POST",
+            "href": "https://catalogue.example/search",
+            "body": {"token": "page-2", "limit": 17}
+        }]);
+        let second_page = FEATURE_COLLECTION
+            .replace("S2A_20260101T103421", "S2B_20260102T103421")
+            .replace("2026-01-01T10:34:21Z", "2026-01-02T10:34:21Z")
+            .replace(
+                "https://catalogue.example/items/S2A_20260101T103421",
+                "https://catalogue.example/items/S2B_20260102T103421",
+            );
+        let transport = FakeStacTransport {
+            response: first_page_json.to_string(),
+            next_response: None,
+            post_next_response: Some(second_page),
+            requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
+        };
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            transport,
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+
+        let scenes = client.search(&query, 25).unwrap();
+
+        assert_eq!(scenes.len(), 2);
+        let requests = client.transport().requests.borrow();
+        assert_eq!(requests.len(), 2);
+        assert_eq!(requests[1].0, "https://catalogue.example/search");
+        let pagination_body: serde_json::Value =
+            serde_json::from_str(&requests[1].1).unwrap();
+        assert_eq!(pagination_body["token"], "page-2");
+        assert_eq!(pagination_body["limit"], 17);
+        assert!(client.transport().get_requests.borrow().is_empty());
+    }
+
+    #[test]
+    fn rejects_post_pagination_without_object_body() {
+        let mut response: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        response["links"] = serde_json::json!([{
+            "rel": "next",
+            "method": "POST",
+            "href": "https://catalogue.example/search",
+            "body": "not-an-object"
+        }]);
+        assert!(matches!(
+            super::next_page_url(&response.to_string(), "https://catalogue.example/search"),
+            Err(super::StacClientError::InvalidPaginationLink)
+        ));
     }
 
     #[test]
