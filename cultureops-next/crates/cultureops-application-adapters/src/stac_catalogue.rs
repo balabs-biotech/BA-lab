@@ -35,7 +35,7 @@ mod tests {
         assert_eq!(scenes.len(), 1);
         assert_eq!(scenes[0].id().as_str(), "S2A_20260101T103421");
         assert_eq!(scenes[0].collection(), "sentinel-2-l2a");
-        assert_eq!(scenes[0].acquired_at(), 1_767_276_861);
+        assert_eq!(scenes[0].acquired_at(), 1_767_263_661);
         assert_eq!(scenes[0].cloud_cover_pct(), Some(12.5));
         assert_eq!(scenes[0].bbox_wgs84(), [1.0, 35.0, 2.0, 36.0]);
         assert_eq!(
@@ -65,7 +65,7 @@ mod tests {
         assert_eq!(
             decode_stac_item_collection(
                 EnvironmentalProvider::CopernicusSentinel2,
-                r#"{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\"}]}"#,
+                r#"{"type":"FeatureCollection","features":[{"type":"Feature"}]}"#,
             )
             .unwrap_err(),
             StacDecodeError::InvalidItem
@@ -82,11 +82,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_scene_ids_in_one_response() {
-        let response = FEATURE_COLLECTION.replace(
-            r#"\"features\": ["#,
-            r#"\"features\": ["#,
-        );
-        let duplicate = response.replace(
+        let duplicate = FEATURE_COLLECTION.replace(
             "        ]\n    }",
             "            ,\n            {\n                \"type\": \"Feature\",\n                \"id\": \"S2A_20260101T103421\",\n                \"collection\": \"sentinel-2-l2a\",\n                \"bbox\": [1.0, 35.0, 2.0, 36.0],\n                \"properties\": {\"datetime\": \"2026-01-01T10:34:21Z\"},\n                \"links\": [{\"rel\": \"self\", \"href\": \"https://catalogue.example/items/duplicate\"}]\n            }\n        ]\n    }",
         );
