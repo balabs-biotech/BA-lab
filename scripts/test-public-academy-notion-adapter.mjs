@@ -10,9 +10,6 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.byId.get("mycology-center").r,12,lang+": the central anchor must match the Academy radius");
  assert.ok(universeRoots.every(node=>node.r===12),lang+": all domain anchors must match the Academy radius");
  assert.ok(graph.nodes.filter(node=>node.level===1).every(node=>node.r===6.75),lang+": first-generation page anchors must use the Academy radius");
- assert.equal(graph.byId.get("mycology-center").r,12,lang+": the central anchor must match the Academy radius");
- assert.ok(universeRoots.every(node=>node.r===12),lang+": all domain anchors must match the Academy radius");
- assert.ok(graph.nodes.filter(node=>node.level===1).every(node=>node.r===6.75),lang+": first-generation page anchors must use the Academy radius");
  assert.equal(universeRoots.length,8);
  const rootDistances=universeRoots.map(node=>({id:node.id,distance:Math.hypot(node.x,node.y)}));
  assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`); const radii=rootDistances.map(root=>root.distance);
