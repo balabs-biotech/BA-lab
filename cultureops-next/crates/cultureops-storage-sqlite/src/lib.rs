@@ -9517,7 +9517,7 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(store);
 
         let reopened = SqliteLocalStore::open(&path).unwrap();
-        let mut read = reopened.begin_local(&scope).unwrap();
+        let read = reopened.begin_local(&scope).unwrap();
         let reference = read
             .load_satellite_asset_reference("sentinel-scene-42", "B04")
             .unwrap()
@@ -9537,7 +9537,7 @@ mod stock_fulfillment_sqlite_port_tests {
             RequestId::parse("another-request").unwrap(),
         );
         let other_scope = LocalStorageScope::from_context(&other_context);
-        let mut isolated = reopened.begin_local(&other_scope).unwrap();
+        let isolated = reopened.begin_local(&other_scope).unwrap();
         assert!(isolated
             .load_satellite_asset_reference("sentinel-scene-42", "B04")
             .unwrap()
@@ -9585,7 +9585,7 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(blob_store);
 
         let reopened_sqlite = SqliteLocalStore::open(&database).unwrap();
-        let mut read = reopened_sqlite.begin_local(&scope).unwrap();
+        let read = reopened_sqlite.begin_local(&scope).unwrap();
         let reference = read
             .load_satellite_asset_reference("sentinel-scene-roundtrip", "B08")
             .unwrap()
