@@ -1471,6 +1471,56 @@ mod tests {
     }
 
     #[test]
+    fn resolve_scene_asset_returns_only_the_requested_fresh_asset_key() {
+        let mut collection: serde_json::Value =
+            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        collection["features"][0]["assets"] = serde_json::json!({
+            "visual": {
+                "href": "https://assets.example/refreshed.tif?token=short-lived",
+                "type": "image/tiff",
+                "roles": ["visual", "data"]
+            },
+            "thumbnail": {
+                "href": "https://assets.example/thumbnail.jpg",
+                "type": "image/jpeg",
+                "roles": ["thumbnail"]
+            }
+        });
+        let item = collection["features"][0].clone().to_string();
+        let scene = super::decode_stac_item_collection(
+            EnvironmentalProvider::CopernicusSentinel2,
+            &FEATURE_COLLECTION,
+        )
+        .unwrap()
+        .remove(0);
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FakeStacItemTransport { item_response: item },
+        )
+        .unwrap();
+
+        let resolved = client.resolve_scene_asset(&scene, "visual").unwrap();
+
+        assert_eq!(resolved.scene_id, scene.id().as_str());
+        assert_eq!(resolved.asset.key, "visual");
+        assert_eq!(
+            resolved.asset.href,
+            "https://assets.example/refreshed.tif?token=short-lived"
+        );
+        assert_eq!(resolved.asset.roles, vec!["visual", "data"]);
+        assert_eq!(
+            client.resolve_scene_asset(&scene, "missing"),
+            Err(super::StacClientError::AssetNotFound)
+        );
+        assert_eq!(
+            client.resolve_scene_asset(&scene, "  "),
+            Err(super::StacClientError::AssetNotFound)
+        );
+    }
+
+    #[test]
     fn refresh_scene_assets_rejects_changed_scene_identity() {
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
