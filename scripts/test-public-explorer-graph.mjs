@@ -41,7 +41,7 @@ for(const lang of languages){
  assert.equal(graph.stats.universeCount,8);
  assert.equal(graph.stats.inoculationPoints,8);
  assert.ok(roots.every(root=>root.parent===null),"The eight universe pages must remain Notion siblings, not children of MYCOLOGIE");
- assert.equal(graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,8);
+ assert.equal(graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,0,"MYCOLOGIE must not draw eight artificial radial spokes");
 
  const angles=roots.map(root=>Math.atan2(root.y,root.x)).sort((a,b)=>a-b);
  const gaps=angles.map((angle,index)=>(angles[(index+1)%angles.length]-angle+Math.PI*2)%(Math.PI*2));
