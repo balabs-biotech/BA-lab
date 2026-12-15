@@ -141,8 +141,8 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
 
 /// Returns the sole validated STAC next-page URL, if present.
 fn next_page_url(response_json: &str, endpoint: &str) -> Result<Option<String>, StacClientError> {
-    let document: Value =
-        serde_json::from_str(response_json).map_err(|_| StacClientError::Decode(StacDecodeError::InvalidJson))?;
+    let document: Value = serde_json::from_str(response_json)
+        .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidJson))?;
     let Some(links) = document.get("links").and_then(Value::as_array) else {
         return Ok(None);
     };
@@ -179,7 +179,10 @@ fn is_same_https_origin(endpoint: &str, candidate: &str) -> bool {
         let remainder = value.strip_prefix("https://")?;
         let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
         let authority = &remainder[..authority_end];
-        if authority.is_empty() || authority.contains('@') || authority.chars().any(char::is_control) {
+        if authority.is_empty()
+            || authority.contains('@')
+            || authority.chars().any(char::is_control)
+        {
             return None;
         }
         Some(authority)
@@ -694,7 +697,10 @@ mod tests {
         let second_page = FEATURE_COLLECTION
             .replace("S2A_20260101T103421", "S2B_20260102T103421")
             .replace("2026-01-01T10:34:21Z", "2026-01-02T10:34:21Z")
-            .replace("https://catalogue.example/items/S2A_20260101T103421", "https://catalogue.example/items/S2B_20260102T103421");
+            .replace(
+                "https://catalogue.example/items/S2A_20260101T103421",
+                "https://catalogue.example/items/S2B_20260102T103421",
+            );
         let transport = FakeStacTransport {
             response: first_page,
             next_response: Some(second_page),
