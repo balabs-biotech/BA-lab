@@ -41,6 +41,9 @@ pub enum SatelliteCatalogueError {
     InvalidBoundingBox,
     InvalidSourceUrl,
     DuplicateScene,
+    InvalidQueryBoundingBox,
+    InvalidQueryTimeRange,
+    InvalidQueryCloudCover,
 }
 
 /// Validated scene metadata in WGS84 longitude/latitude order.
@@ -140,6 +143,74 @@ impl SatelliteScene {
     }
 }
 
+/// Optional, validated filters for querying satellite scene metadata.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteSceneQuery {
+    bbox_wgs84: Option<[f64; 4]>,
+    acquired_from: Option<i64>,
+    acquired_until: Option<i64>,
+    max_cloud_cover_pct: Option<f64>,
+}
+
+impl SatelliteSceneQuery {
+    pub fn new(
+        bbox_wgs84: Option<[f64; 4]>,
+        acquired_from: Option<i64>,
+        acquired_until: Option<i64>,
+        max_cloud_cover_pct: Option<f64>,
+    ) -> Result<Self, SatelliteCatalogueError> {
+        if bbox_wgs84.is_some_and(|bbox| !valid_bbox(bbox)) {
+            return Err(SatelliteCatalogueError::InvalidQueryBoundingBox);
+        }
+        if acquired_from.is_some_and(|value| value < 0)
+            || acquired_until.is_some_and(|value| value < 0)
+            || matches!((acquired_from, acquired_until), (Some(from), Some(until)) if from > until)
+        {
+            return Err(SatelliteCatalogueError::InvalidQueryTimeRange);
+        }
+        if max_cloud_cover_pct
+            .is_some_and(|value| !value.is_finite() || !(0.0..=100.0).contains(&value))
+        {
+            return Err(SatelliteCatalogueError::InvalidQueryCloudCover);
+        }
+
+        Ok(Self {
+            bbox_wgs84,
+            acquired_from,
+            acquired_until,
+            max_cloud_cover_pct,
+        })
+    }
+
+    pub fn bbox_wgs84(&self) -> Option<[f64; 4]> {
+        self.bbox_wgs84
+    }
+
+    pub fn acquired_from(&self) -> Option<i64> {
+        self.acquired_from
+    }
+
+    pub fn acquired_until(&self) -> Option<i64> {
+        self.acquired_until
+    }
+
+    pub fn max_cloud_cover_pct(&self) -> Option<f64> {
+        self.max_cloud_cover_pct
+    }
+}
+
+fn valid_bbox([west, south, east, north]: [f64; 4]) -> bool {
+    [west, south, east, north]
+        .iter()
+        .all(|value| value.is_finite())
+        && (-180.0..=180.0).contains(&west)
+        && (-180.0..=180.0).contains(&east)
+        && (-90.0..=90.0).contains(&south)
+        && (-90.0..=90.0).contains(&north)
+        && west < east
+        && south < north
+}
+
 /// Validated scene catalogue with immutable, append-only batch semantics.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SatelliteSceneCatalogue {
@@ -176,6 +247,43 @@ impl SatelliteSceneCatalogue {
     pub fn scene(&self, id: &SatelliteSceneId) -> Option<&SatelliteScene> {
         self.scenes.iter().find(|scene| scene.id() == id)
     }
+
+    pub fn query<'a>(&'a self, query: &SatelliteSceneQuery) -> Vec<&'a SatelliteScene> {
+        self.scenes
+            .iter()
+            .filter(|scene| {
+                if let Some([west, south, east, north]) = query.bbox_wgs84 {
+                    let [scene_west, scene_south, scene_east, scene_north] =
+                        scene.bbox_wgs84();
+                    if scene_east < west
+                        || scene_west > east
+                        || scene_north < south
+                        || scene_south > north
+                    {
+                        return false;
+                    }
+                }
+                if query
+                    .acquired_from
+                    .is_some_and(|from| scene.acquired_at() < from)
+                    || query
+                        .acquired_until
+                        .is_some_and(|until| scene.acquired_at() > until)
+                {
+                    return false;
+                }
+                if query.max_cloud_cover_pct.is_some_and(|maximum| {
+                    scene
+                        .cloud_cover_pct()
+                        .is_none_or(|cloud_cover| cloud_cover > maximum)
+                }) {
+                    return false;
+                }
+                true
+            })
+            .collect()
+    }
+
 }
 
 #[cfg(test)]
