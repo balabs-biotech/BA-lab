@@ -100,11 +100,11 @@ impl FilesystemBlobStore {
                 return Err(BlobStoreError::BlobTooLarge);
             }
             hasher.update(&buffer[..read]);
-            temporary_file.write_all(&buffer[..read])?;
+            temporary.write_all(&buffer[..read])?;
         }
 
-        temporary_file.sync_all()?;
-        drop(temporary_file);
+        temporary.sync_all()?;
+        temporary.close();
 
         let digest = format!("{:x}", hasher.finalize());
         let id = BlobId::parse(&digest)?;
@@ -181,19 +181,37 @@ impl FilesystemBlobStore {
 
 struct TemporaryFile {
     path: PathBuf,
+    file: Option<File>,
     exists: bool,
 }
 
 impl TemporaryFile {
-    fn new(path: PathBuf) -> Self {
-        Self { path, exists: true }
-    }
-
     fn path(&self) -> &Path {
         &self.path
     }
 
+    fn write_all(&mut self, bytes: &[u8]) -> Result<(), BlobStoreError> {
+        self.file
+            .as_mut()
+            .ok_or_else(|| BlobStoreError::Io("staging file is closed".to_owned()))?
+            .write_all(bytes)?;
+        Ok(())
+    }
+
+    fn sync_all(&self) -> Result<(), BlobStoreError> {
+        self.file
+            .as_ref()
+            .ok_or_else(|| BlobStoreError::Io("staging file is closed".to_owned()))?
+            .sync_all()?;
+        Ok(())
+    }
+
+    fn close(&mut self) {
+        self.file.take();
+    }
+
     fn remove_now(&mut self) -> Result<(), BlobStoreError> {
+        self.close();
         if self.exists {
             fs::remove_file(&self.path)?;
             self.exists = false;
@@ -204,18 +222,25 @@ impl TemporaryFile {
 
 impl Drop for TemporaryFile {
     fn drop(&mut self) {
+        self.close();
         if self.exists {
             let _ = fs::remove_file(&self.path);
         }
     }
 }
 
-fn create_temporary_file(directory: &Path) -> Result<(PathBuf, File), BlobStoreError> {
+fn create_temporary_file(directory: &Path) -> Result<TemporaryFile, BlobStoreError> {
     for _ in 0..32 {
         let id = NEXT_TEMP_ID.fetch_add(1, Ordering::Relaxed);
         let path = directory.join(format!(".blob-{}-{id}.tmp", std::process::id()));
         match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(file) => return Ok((path, file)),
+            Ok(file) => {
+                return Ok(TemporaryFile {
+                    path,
+                    file: Some(file),
+                    exists: true,
+                });
+            }
             Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(error) => return Err(error.into()),
         }
