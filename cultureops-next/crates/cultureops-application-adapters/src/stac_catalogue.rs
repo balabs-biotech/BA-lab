@@ -1,7 +1,7 @@
 //! Read-only STAC ItemSearch adapter for satellite scene metadata.
 
 use cultureops_green_tech::{
-    EnvironmentalProvider, SatelliteCatalogueError, SatelliteScene, SatelliteSceneCatalogue,
+    EnvironmentalProvider, SatelliteCatalogueError, SatelliteScene, SatelliteSceneCatalogue, SatelliteSceneQuery,
 };
 use serde_json::Value;
 
@@ -20,6 +20,97 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
     fn from(error: SatelliteCatalogueError) -> Self {
         Self::InvalidScene(error)
     }
+}
+
+
+/// Validation failures while constructing a STAC ItemSearch request.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StacSearchError {
+    EmptyCollections,
+    InvalidCollection,
+    DuplicateCollection(String),
+    InvalidLimit,
+}
+
+/// Builds a deterministic STAC ItemSearch JSON body from domain-level filters.
+/// The endpoint URL and HTTP transport remain outside this pure request builder.
+pub fn build_stac_item_search_body(
+    collections: &[String],
+    query: &SatelliteSceneQuery,
+    limit: u32,
+) -> Result<String, StacSearchError> {
+    if collections.is_empty() {
+        return Err(StacSearchError::EmptyCollections);
+    }
+    if !(1..=1_000).contains(&limit) {
+        return Err(StacSearchError::InvalidLimit);
+    }
+
+    let mut normalized = collections.to_vec();
+    for collection in &normalized {
+        if collection.trim().is_empty() || collection.chars().any(char::is_control) {
+            return Err(StacSearchError::InvalidCollection);
+        }
+    }
+    normalized.sort();
+    for pair in normalized.windows(2) {
+        if pair[0] == pair[1] {
+            return Err(StacSearchError::DuplicateCollection(pair[0].clone()));
+        }
+    }
+
+    let mut body = serde_json::Map::new();
+    body.insert("collections".to_owned(), serde_json::json!(normalized));
+    body.insert("limit".to_owned(), serde_json::json!(limit));
+    if let Some(bbox) = query.bbox_wgs84() {
+        body.insert("bbox".to_owned(), serde_json::json!(bbox));
+    }
+    if query.acquired_from().is_some() || query.acquired_until().is_some() {
+        let start = query
+            .acquired_from()
+            .map(format_unix_seconds)
+            .unwrap_or_else(|| "..".to_owned());
+        let end = query
+            .acquired_until()
+            .map(format_unix_seconds)
+            .unwrap_or_else(|| "..".to_owned());
+        body.insert(
+            "datetime".to_owned(),
+            serde_json::json!(format!("{start}/{end}")),
+        );
+    }
+    if let Some(maximum) = query.max_cloud_cover_pct() {
+        body.insert(
+            "query".to_owned(),
+            serde_json::json!({"eo:cloud_cover": {"lte": maximum}}),
+        );
+    }
+
+    serde_json::to_string(&serde_json::Value::Object(body))
+        .map_err(|_| StacSearchError::InvalidCollection)
+}
+
+/// Formats Unix seconds as a UTC RFC3339 timestamp with whole-second precision.
+fn format_unix_seconds(timestamp: i64) -> String {
+    let days = timestamp.div_euclid(86_400);
+    let seconds = timestamp.rem_euclid(86_400);
+    let shifted = days + 719_468;
+    let era = shifted.div_euclid(146_097);
+    let day_of_era = shifted - era * 146_097;
+    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524
+        - day_of_era / 146_096)
+        / 365;
+    let mut year = year_of_era + era * 400;
+    let day_of_year = day_of_era
+        - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_prime = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_prime + 2) / 5 + 1;
+    let month = month_prime + if month_prime < 10 { 3 } else { -9 };
+    year += i64::from(month <= 2);
+    let hour = seconds / 3_600;
+    let minute = (seconds % 3_600) / 60;
+    let second = seconds % 60;
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
 }
 
 /// Decodes STAC FeatureCollection metadata only; asset URLs and raster content
