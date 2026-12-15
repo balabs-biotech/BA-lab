@@ -9724,3 +9724,4 @@ mod stock_fulfillment_sqlite_port_tests {
         let _ = std::fs::remove_file(path);
     }
 }
+
