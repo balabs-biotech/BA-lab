@@ -7,8 +7,8 @@
 use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 
 use crate::{
-    calculate_sentinel2_ndvi_from_bands, calculate_sentinel2_ndvi_product,
-    Sentinel2NdviError, Sentinel2NdviProductError, Sentinel2RasterBand, StacDownloadedAsset,
+    calculate_sentinel2_ndvi_from_bands, calculate_sentinel2_ndvi_product, Sentinel2NdviError,
+    Sentinel2NdviProductError, Sentinel2RasterBand, StacDownloadedAsset,
 };
 
 /// Platform raster decoders must apply scale/offset and nodata before returning
@@ -115,8 +115,18 @@ mod tests {
         SatelliteSceneEvidence::new(
             scene,
             vec![
-                SatelliteAssetDescriptor::new("B04", Some("image/tiff".into()), vec!["data".into()]).unwrap(),
-                SatelliteAssetDescriptor::new("B08", Some("image/tiff".into()), vec!["data".into()]).unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".into()),
+                    vec!["data".into()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".into()),
+                    vec!["data".into()],
+                )
+                .unwrap(),
             ],
         )
         .unwrap()
@@ -168,6 +178,9 @@ mod tests {
             &asset("asset-pipeline-scene", "B04"),
             &FixtureDecoder,
         );
-        assert_eq!(result, Err(Sentinel2AssetPipelineError::BandIdentityMismatch));
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::BandIdentityMismatch)
+        );
     }
 }
