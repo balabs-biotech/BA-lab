@@ -41,5 +41,6 @@ assert.match(sharedRenderer,/options\.lineWidths/);
 assert.match(publicRenderer,/publicCore: 0xb96b4d/);
 assert.match(publicRenderer,/hub: 5\.2/);
 assert.match(publicRenderer,/Math\.pow\(0\.64/);
+assert.doesNotMatch(publicRenderer,/maxOverviewEdgeDepth\s*:/,"The public adapter must expose the Academy fractal depth at overview scale");
 assert.match(publicGraph,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
 console.log(JSON.stringify({academy:"shared engine reference",public:"same Academy engine + Notion adapter",academyNodes:academy.nodes.length,publicNodes:publicSpace.nodes.length,mycologySubpages:3},null,2));
