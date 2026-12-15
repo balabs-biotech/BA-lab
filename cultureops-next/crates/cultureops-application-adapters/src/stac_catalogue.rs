@@ -2093,7 +2093,7 @@ mod tests {
         }]);
 
         let mut second_page: serde_json::Value = serde_json::from_str(
-            FEATURE_COLLECTION
+            &FEATURE_COLLECTION
                 .replace("S2A_20260101T103421", "S2B_20260102T103421")
                 .replace("2026-01-01T10:34:21Z", "2026-01-02T10:34:21Z")
                 .replace(
