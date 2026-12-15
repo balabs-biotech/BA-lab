@@ -2046,3 +2046,22 @@ mod observation_register_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod identifier_control_character_tests {
+    use super::*;
+
+    #[test]
+    fn biological_identifiers_reject_control_characters() {
+        assert_eq!(SpeciesId::parse("species\\nforged"), Err(MycologyIdError::InvalidSpeciesId));
+        assert_eq!(StrainId::parse("strain\\rforged"), Err(MycologyIdError::InvalidStrainId));
+        assert_eq!(CultureId::parse("culture\\u{001b}forged"), Err(MycologyIdError::InvalidCultureId));
+        assert_eq!(EventId::parse("event\\u{007f}forged"), Err(MycologyIdError::InvalidEventId));
+        assert_eq!(SampleId::parse("sample\\nforged"), Err(MycologyIdError::InvalidSampleId));
+        assert_eq!(
+            ObservationId::parse("observation\\rforged"),
+            Err(MycologyObservationError::InvalidObservationId)
+        );
+    }
+}
