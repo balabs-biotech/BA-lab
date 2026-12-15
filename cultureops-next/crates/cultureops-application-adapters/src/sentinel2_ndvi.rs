@@ -90,7 +90,7 @@ pub fn calculate_sentinel2_ndvi(
     })
 }
 
-//! Tests for Sentinel-2 surface-reflectance NDVI processing.
+// Tests for Sentinel-2 surface-reflectance NDVI processing.
 
 #[cfg(test)]
 mod tests {
