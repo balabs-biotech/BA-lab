@@ -7,7 +7,7 @@ pub struct MaterialId(String);
 impl MaterialId {
     pub fn parse(value: impl Into<String>) -> Result<Self, MaterialRegisterError> {
         let value = value.into();
-        if value.trim().is_empty() {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(MaterialRegisterError::InvalidIdentifier);
         }
         Ok(Self(value))
@@ -45,7 +45,7 @@ impl Material {
     ) -> Result<Self, MaterialRegisterError> {
         let id = MaterialId::parse(id)?;
         let name = name.into();
-        if name.trim().is_empty() {
+        if name.trim().is_empty() || name.chars().any(char::is_control) {
             return Err(MaterialRegisterError::InvalidName);
         }
         Ok(Self { id, name, category })
