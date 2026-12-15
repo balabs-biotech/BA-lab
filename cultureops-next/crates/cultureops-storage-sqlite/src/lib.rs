@@ -8368,7 +8368,7 @@ mod application_unit_of_work_tests {
             RequestId::parse("application-uow-request").unwrap(),
         )
     }
-    
+
     fn satellite_evidence(
         scene_id: &str,
         asset_keys: &[&str],
