@@ -23,6 +23,64 @@ assert.deepEqual(
  [referenceSeeded.byId.get("satellite").x,referenceSeeded.byId.get("satellite").y],
  "Public universe placement must reuse Academy positional seeds independently of public palette keys"
 );
+const petriTree = [
+ { id: "mycology-center", title: "MYCOLOGIE", children: Array.from({ length: 6 }, (_, index) => ({ id: "core-" + index, title: "Core " + index })) },
+ ...Array.from({ length: 8 }, (_, rootIndex) => ({
+  id: "universe-" + rootIndex,
+  title: "Universe " + rootIndex,
+  children: Array.from({ length: 3 }, (_, branchIndex) => ({
+   id: "u" + rootIndex + "-b" + branchIndex,
+   title: "Branch " + branchIndex,
+   children: Array.from({ length: 3 }, (_, leafIndex) => ({
+    id: "u" + rootIndex + "-b" + branchIndex + "-l" + leafIndex,
+    title: "Leaf " + leafIndex
+   }))
+  }))
+ }))
+];
+const petri = createVernpixiNetwork(petriTree, {
+ layoutMode: "petri-sphere",
+ petriLocalAnastomoses: true,
+ coreRootId: "mycology-center",
+ rootLayoutIds: petriTree.map(root => root.id),
+ rootSeedIds: petriTree.map(root => root.id)
+});
+const petriWithoutLocal = createVernpixiNetwork(petriTree, {
+ layoutMode: "petri-sphere",
+ coreRootId: "mycology-center",
+ rootLayoutIds: petriTree.map(root => root.id),
+ rootSeedIds: petriTree.map(root => root.id)
+});
+assert.equal(petriWithoutLocal.stats.localAnastomoses, 0,
+ "Petri-local hyphae must remain opt-in for consumers with their own local-link policy");
+const localPetriEdges = petri.edges.filter(edge => edge.localAnastomosis === true);
+assert.ok(localPetriEdges.length >= 8, "Each universe should develop local hyphal cross-links, not only radial branches");
+for (const root of petriTree) {
+ if (root.id === "mycology-center") continue;
+ assert.ok(localPetriEdges.some(edge => edge.a.rootId === root.id),
+  "Universe " + root.id + " must contain at least one local hyphal anastomosis");
+}
+assert.equal(petri.stats.localAnastomoses, localPetriEdges.length);
+for (const edge of localPetriEdges) {
+ assert.equal(edge.a.rootId, edge.b.rootId, "Local anastomoses must stay inside one universe");
+ assert.equal(edge.a.parent, edge.b.parent, "Local anastomoses must connect siblings in the same parent sector");
+ assert.equal(edge.parentId, edge.a.parent);
+ assert.ok(edge.visualOnly && edge.anastomosis && edge.cross);
+ const parent = petri.byId.get(edge.parentId);
+ assert.ok(parent, "Every local anastomosis must retain its parent sector");
+ assert.ok(edge.a.sector.start >= parent.sector.start - 1e-10);
+ assert.ok(edge.a.sector.end <= parent.sector.end + 1e-10);
+ assert.ok(edge.b.sector.start >= parent.sector.start - 1e-10);
+ assert.ok(edge.b.sector.end <= parent.sector.end + 1e-10);
+ const midpoint = { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 };
+ const towardParent = { x: parent.x - midpoint.x, y: parent.y - midpoint.y };
+ assert.ok(edge.tangentA.x * towardParent.x + edge.tangentA.y * towardParent.y > 0,
+  "local hyphal bridges must curve inward into their parent sector");
+ assert.ok(Math.abs(edge.tangentA.x + edge.tangentB.x) < 1e-10);
+ assert.ok(Math.abs(edge.tangentA.y + edge.tangentB.y) < 1e-10);
+}
+assert.equal(petri.stats.interterritoryAnastomoses, 8, "The outer Petri ring must keep its eight inter-universe bridges");
+
 const publicSpace=createPublicMycologyNetwork(publicManifest.domains,publicManifest.mycology);
 assert.equal(publicSpace.stats.universeCount,8);
 assert.equal(publicSpace.stats.mycologySubpageCount,3);
