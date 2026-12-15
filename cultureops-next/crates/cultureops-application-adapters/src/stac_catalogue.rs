@@ -23,7 +23,7 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
     }
 }
 
-/// Minimal transport boundary for STAC ItemSearch POST requests.
+/// Minimal transport boundary for STAC ItemSearch and GET pagination requests.
 pub trait StacHttpTransport {
     fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
     fn get_json(&self, url: &str) -> Result<String, String>;
@@ -52,8 +52,8 @@ impl From<StacDecodeError> for StacClientError {
     }
 }
 
-/// Executes STAC ItemSearch through an injected transport. Pagination is not
-/// silently implied: this client returns exactly the first requested page.
+/// Executes STAC ItemSearch through an injected transport and follows
+/// validated same-origin GET pagination links.
 pub struct StacItemSearchClient<T> {
     endpoint: String,
     provider: EnvironmentalProvider,
@@ -191,6 +191,47 @@ fn is_same_https_origin(endpoint: &str, candidate: &str) -> bool {
     match (origin(endpoint), origin(candidate)) {
         (Some(expected), Some(actual)) => expected.eq_ignore_ascii_case(actual),
         _ => false,
+    }
+}
+
+/// Official public STAC search configuration for supported satellite providers.
+///
+/// The Copernicus endpoint points to the replacement OpenSearch catalogue
+/// announced for migration before 12 January 2027. Earth Search is a
+/// best-effort public API and does not provide a production SLA.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct StacProviderConfig {
+    endpoint: &'static str,
+    collections: Vec<String>,
+}
+
+impl StacProviderConfig {
+    pub fn for_provider(provider: EnvironmentalProvider) -> Self {
+        let (endpoint, collection) = match provider {
+            EnvironmentalProvider::CopernicusSentinel2 => (
+                "https://stac.opensearch.dataspace.copernicus.eu/v1/search",
+                "sentinel-2-l2a",
+            ),
+            EnvironmentalProvider::EarthSearchAws => (
+                "https://earth-search.aws.element84.com/v1/search",
+                "sentinel-2-l2a",
+            ),
+            EnvironmentalProvider::NasaPower => {
+                unreachable!("NASA POWER is not a satellite image catalogue")
+            }
+        };
+        Self {
+            endpoint,
+            collections: vec![collection.to_owned()],
+        }
+    }
+
+    pub fn endpoint(&self) -> &'static str {
+        self.endpoint
+    }
+
+    pub fn collections(&self) -> &[String] {
+        &self.collections
     }
 }
 
