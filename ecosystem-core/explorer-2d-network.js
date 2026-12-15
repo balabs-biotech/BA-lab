@@ -404,7 +404,9 @@ export function createVernpixiNetwork(tree,options={}){
   // while avoiding long chords and the visual regularity of a grid.
   let localAnastomoses=0;
   if (sphericalMode) {
-   localAnastomoses = addPetriLocalAnastomoses(nodes, edges).count;
+   if (options.petriLocalAnastomoses === true) {
+    localAnastomoses = addPetriLocalAnastomoses(nodes, edges).count;
+   }
   } else {
   const levels=new Map();
   nodes.filter(n=>n.level>0).forEach(n=>{const k=n.rootId+":"+n.level;if(!levels.has(k))levels.set(k,[]);levels.get(k).push(n)});
