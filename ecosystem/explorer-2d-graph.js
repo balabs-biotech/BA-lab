@@ -223,7 +223,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   const organismOrbitRadius = 70 + 3 * (options.coreStep ?? 48);
   for (const node of nodes) {
     if (node.rootId !== hub.id || node.level === 0 || node.data?.relationOnly) continue;
-    if (!/fiche d[’']organisme|fiche d[’']esp[eè]ce/i.test(node.title)) continue;
+    if (!/fiche d[’']organisme|fiche d[’']esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i.test(node.title)) continue;
     const angle = Number.isFinite(node.angle) ? node.angle : Math.atan2(node.y, node.x);
     node.x = Math.cos(angle) * organismOrbitRadius;
     node.y = Math.sin(angle) * organismOrbitRadius;
