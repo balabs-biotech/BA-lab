@@ -1059,8 +1059,7 @@ mod tests {
 
     #[test]
     fn rejects_unsafe_or_malformed_pagination_links() {
-        let mut cross_origin: serde_json::Value =
-            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        let mut cross_origin: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         cross_origin["links"] = serde_json::json!([{
             "rel": "next",
             "method": "POST",
@@ -1068,7 +1067,10 @@ mod tests {
             "body": {"page": 2}
         }]);
         assert!(matches!(
-            super::next_page_url(&cross_origin.to_string(), "https://catalogue.example/search"),
+            super::next_page_url(
+                &cross_origin.to_string(),
+                "https://catalogue.example/search"
+            ),
             Err(super::StacClientError::InvalidPaginationLink)
         ));
 
@@ -1080,7 +1082,10 @@ mod tests {
             "href": "https://catalogue.example/search"
         }]);
         assert!(matches!(
-            super::next_page_url(&invalid_method.to_string(), "https://catalogue.example/search"),
+            super::next_page_url(
+                &invalid_method.to_string(),
+                "https://catalogue.example/search"
+            ),
             Err(super::StacClientError::InvalidPaginationLink)
         ));
     }
