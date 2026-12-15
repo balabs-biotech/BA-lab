@@ -9495,7 +9495,11 @@ mod stock_fulfillment_sqlite_port_tests {
     }
     #[test]
     fn satellite_blob_references_survive_reopen_and_remain_scope_partitioned() {
-        let path = database_path();
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-satellite-reference-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
         let context = context();
         let scope = LocalStorageScope::from_context(&context);
         let store = SqliteLocalStore::open(&path).unwrap();
@@ -9548,7 +9552,11 @@ mod stock_fulfillment_sqlite_port_tests {
     fn satellite_blob_and_sqlite_reference_round_trip_together() {
         use std::io::{Cursor, Read};
 
-        let database = database_path();
+        let database = std::env::temp_dir().join(format!(
+            "cultureops-satellite-roundtrip-db-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&database);
         let blob_root = std::env::temp_dir().join(format!(
             "cultureops-satellite-roundtrip-{}",
             std::process::id()
@@ -9557,7 +9565,9 @@ mod stock_fulfillment_sqlite_port_tests {
 
         let blob_store =
             cultureops_storage_filesystem::FilesystemBlobStore::open(&blob_root, 1024).unwrap();
-        let stored = blob_store.put(Cursor::new(b"real satellite bytes")).unwrap();
+        let stored = blob_store
+            .put(Cursor::new(b"real satellite bytes"))
+            .unwrap();
 
         let scope = LocalStorageScope::from_context(&context());
         let sqlite = SqliteLocalStore::open(&database).unwrap();
@@ -9584,8 +9594,7 @@ mod stock_fulfillment_sqlite_port_tests {
 
         let reopened_blobs =
             cultureops_storage_filesystem::FilesystemBlobStore::open(&blob_root, 1024).unwrap();
-        let blob_id =
-            cultureops_storage_filesystem::BlobId::parse(reference.sha256()).unwrap();
+        let blob_id = cultureops_storage_filesystem::BlobId::parse(reference.sha256()).unwrap();
         let (metadata, mut file) = reopened_blobs.open_verified(&blob_id).unwrap();
         assert_eq!(metadata.size_bytes, reference.size_bytes());
         let mut bytes = Vec::new();
@@ -9600,7 +9609,11 @@ mod stock_fulfillment_sqlite_port_tests {
 
     #[test]
     fn satellite_blob_reference_rejects_invalid_digest_and_duplicate_identity() {
-        let path = database_path();
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-satellite-invalid-reference-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
         let store = SqliteLocalStore::open(&path).unwrap();
         let scope = LocalStorageScope::from_context(&context());
         let mut write = store.begin_local(&scope).unwrap();
