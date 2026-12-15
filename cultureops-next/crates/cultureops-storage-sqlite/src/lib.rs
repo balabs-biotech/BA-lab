@@ -9748,24 +9748,37 @@ mod stock_fulfillment_sqlite_port_tests {
         let scope = LocalStorageScope::from_context(&context);
         let mut write = store.begin_local(&scope).unwrap();
         write
-            .put_satellite_scene_evidence(&satellite_evidence(
-                "scene-list",
-                &["B02", "B04", "B08"],
-            ))
+            .put_satellite_scene_evidence(&satellite_evidence("scene-list", &["B02", "B04", "B08"]))
             .unwrap();
         write
             .put_satellite_scene_evidence(&satellite_evidence("scene-other", &["B11"]))
             .unwrap();
 
         for (key, digest) in [
-            ("B08", "8888888888888888888888888888888888888888888888888888888888888888"),
-            ("B02", "2222222222222222222222222222222222222222222222222222222222222222"),
-            ("B04", "4444444444444444444444444444444444444444444444444444444444444444"),
-            ("B11", "1111111111111111111111111111111111111111111111111111111111111111"),
+            (
+                "B08",
+                "8888888888888888888888888888888888888888888888888888888888888888",
+            ),
+            (
+                "B02",
+                "2222222222222222222222222222222222222222222222222222222222222222",
+            ),
+            (
+                "B04",
+                "4444444444444444444444444444444444444444444444444444444444444444",
+            ),
+            (
+                "B11",
+                "1111111111111111111111111111111111111111111111111111111111111111",
+            ),
         ] {
             write
                 .put_satellite_asset_reference(
-                    if key == "B11" { "scene-other" } else { "scene-list" },
+                    if key == "B11" {
+                        "scene-other"
+                    } else {
+                        "scene-list"
+                    },
                     key,
                     digest,
                     10,
