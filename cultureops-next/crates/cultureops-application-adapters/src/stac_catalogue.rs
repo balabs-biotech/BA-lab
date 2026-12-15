@@ -115,6 +115,15 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         query: &SatelliteSceneQuery,
         limit: u32,
     ) -> Result<Vec<SatelliteScene>, StacClientError> {
+        Ok(self.search_catalogue(query, limit)?.scenes().to_vec())
+    }
+
+    /// Retrieves and validates every page into the Green Tech domain catalogue.
+    pub fn search_catalogue(
+        &self,
+        query: &SatelliteSceneQuery,
+        limit: u32,
+    ) -> Result<SatelliteSceneCatalogue, StacClientError> {
         const MAX_PAGES: usize = 100;
 
         let body = build_stac_item_search_body(&self.collections, query, limit)?;
@@ -131,9 +140,8 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
             scenes.extend(page_scenes);
 
             let Some(next_page) = next else {
-                SatelliteSceneCatalogue::new(scenes.clone())
-                    .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue))?;
-                return Ok(scenes);
+                return SatelliteSceneCatalogue::new(scenes)
+                    .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue));
             };
 
             let visit_key = format!("{}:{}", next_page.method, next_page.href);
@@ -157,6 +165,20 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         }
 
         Err(StacClientError::PaginationLimitExceeded)
+    }
+
+    /// Fetches a page set and appends it atomically to an existing in-memory
+    /// catalogue. Duplicate scene IDs reject the complete append operation.
+    pub fn search_and_append(
+        &self,
+        catalogue: &SatelliteSceneCatalogue,
+        query: &SatelliteSceneQuery,
+        limit: u32,
+    ) -> Result<SatelliteSceneCatalogue, StacClientError> {
+        let incoming = self.search_catalogue(query, limit)?;
+        catalogue
+            .append_batch(incoming.scenes().to_vec())
+            .map_err(|_| StacClientError::Decode(StacDecodeError::InvalidCatalogue))
     }
 
     pub fn transport(&self) -> &T {
