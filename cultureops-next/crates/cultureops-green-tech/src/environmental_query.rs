@@ -922,4 +922,69 @@ mod tests {
         assert_eq!(request.start_date(), "20240229");
         assert_eq!(request.community(), NasaPowerCommunity::Re);
     }
+
+    #[test]
+    fn nasa_power_response_normalizes_daily_series_and_maps_fill_value_to_missing() {
+        let request = NasaPowerDailyPointRequest::new(
+            36.75,
+            3.05,
+            "20260101",
+            "20260102",
+            NasaPowerCommunity::Ag,
+            vec![
+                NasaPowerParameter::TemperatureAt2M,
+                NasaPowerParameter::PrecipitationCorrected,
+            ],
+        )
+        .unwrap();
+        let response = NasaPowerDailyResponse::new(vec![
+            NasaPowerDailyParameterSeries::new(
+                "T2M",
+                "C",
+                [("20260101", 18.5), ("20260102", -999.0)],
+            ),
+            NasaPowerDailyParameterSeries::new(
+                "PRECTOTCORR",
+                "mm/day",
+                [("20260101", 2.4), ("20260102", 0.0)],
+            ),
+        ]);
+
+        let normalized = response.normalize(&request).unwrap();
+
+        assert_eq!(normalized.len(), 4);
+        assert_eq!(normalized[0].date(), "20260101");
+        assert_eq!(normalized[0].parameter_code(), "T2M");
+        assert_eq!(normalized[0].value(), Some(18.5));
+        assert_eq!(normalized[1].value(), None);
+        assert_eq!(normalized[2].unit_code(), "mm/day");
+        assert_eq!(normalized[3].value(), Some(0.0));
+    }
+
+    #[test]
+    fn nasa_power_response_rejects_missing_parameter_series_and_out_of_range_dates() {
+        let request = NasaPowerDailyPointRequest::new(
+            36.75,
+            3.05,
+            "20260101",
+            "20260102",
+            NasaPowerCommunity::Ag,
+            vec![NasaPowerParameter::TemperatureAt2M],
+        )
+        .unwrap();
+        let missing = NasaPowerDailyResponse::new(vec![]);
+        assert_eq!(
+            missing.normalize(&request),
+            Err(NasaPowerResponseError::MissingParameterSeries)
+        );
+
+        let outside = NasaPowerDailyResponse::new(vec![
+            NasaPowerDailyParameterSeries::new("T2M", "C", [("20251231", 18.5)]),
+        ]);
+        assert_eq!(
+            outside.normalize(&request),
+            Err(NasaPowerResponseError::DateOutsideRequestedRange)
+        );
+    }
+
 }
