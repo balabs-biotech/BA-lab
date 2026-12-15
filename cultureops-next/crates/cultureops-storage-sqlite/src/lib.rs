@@ -9557,23 +9557,17 @@ mod stock_fulfillment_sqlite_port_tests {
 
         let blob_store =
             cultureops_storage_filesystem::FilesystemBlobStore::open(&blob_root, 1024).unwrap();
-        let stored = cultureops_application_adapters::store_satellite_asset(
-            &blob_store,
-            "sentinel-scene-roundtrip",
-            "B08",
-            Cursor::new(b"real satellite bytes"),
-        )
-        .unwrap();
+        let stored = blob_store.put(Cursor::new(b"real satellite bytes")).unwrap();
 
         let scope = LocalStorageScope::from_context(&context());
         let sqlite = SqliteLocalStore::open(&database).unwrap();
         let mut write = sqlite.begin_local(&scope).unwrap();
         write
             .put_satellite_asset_reference(
-                stored.scene_id(),
-                stored.asset_key(),
-                stored.blob_id().as_str(),
-                stored.size_bytes(),
+                "sentinel-scene-roundtrip",
+                "B08",
+                stored.id.as_str(),
+                stored.size_bytes,
             )
             .unwrap();
         write.commit().unwrap();
@@ -9590,13 +9584,10 @@ mod stock_fulfillment_sqlite_port_tests {
 
         let reopened_blobs =
             cultureops_storage_filesystem::FilesystemBlobStore::open(&blob_root, 1024).unwrap();
-        let (_, mut file) =
-            cultureops_application_adapters::open_verified_satellite_asset(
-                &reopened_blobs,
-                reference.sha256(),
-                reference.size_bytes(),
-            )
-            .unwrap();
+        let blob_id =
+            cultureops_storage_filesystem::BlobId::parse(reference.sha256()).unwrap();
+        let (metadata, mut file) = reopened_blobs.open_verified(&blob_id).unwrap();
+        assert_eq!(metadata.size_bytes, reference.size_bytes());
         let mut bytes = Vec::new();
         file.read_to_end(&mut bytes).unwrap();
         assert_eq!(bytes, b"real satellite bytes");
