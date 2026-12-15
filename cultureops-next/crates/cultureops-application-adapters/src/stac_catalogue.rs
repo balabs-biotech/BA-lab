@@ -731,7 +731,8 @@ mod tests {
         );
         assert_eq!(copernicus.collections(), &["sentinel-2-l2a".to_owned()]);
 
-        let earth_search = super::StacProviderConfig::for_provider(EnvironmentalProvider::EarthSearchAws).unwrap();
+        let earth_search =
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::EarthSearchAws).unwrap();
         assert_eq!(
             earth_search.endpoint(),
             "https://earth-search.aws.element84.com/v1/search"
