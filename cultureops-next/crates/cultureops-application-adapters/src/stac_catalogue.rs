@@ -1970,8 +1970,8 @@ mod tests {
         assert_eq!(evidence.len(), 1);
         assert_eq!(evidence[0].scene().id().as_str(), "S2A_20260101T103421");
         assert_eq!(evidence[0].assets().len(), 2);
-        assert_eq!(evidence[0].assets()[0].key(), "visual");
-        assert_eq!(evidence[0].assets()[1].key(), "thumbnail");
+        assert_eq!(evidence[0].assets()[0].key(), "thumbnail");
+        assert_eq!(evidence[0].assets()[1].key(), "visual");
     }
 
     #[test]
