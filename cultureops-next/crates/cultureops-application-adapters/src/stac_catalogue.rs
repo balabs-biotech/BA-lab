@@ -1143,8 +1143,7 @@ mod tests {
 
     #[test]
     fn search_records_preserves_asset_metadata_across_post_pagination() {
-        let mut first_page: serde_json::Value =
-            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        let mut first_page: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         first_page["features"][0]["assets"] = serde_json::json!({
             "visual": {
                 "href": "https://assets.example/first.tif",
@@ -1201,12 +1200,18 @@ mod tests {
             records[0].scene.source_url(),
             "https://catalogue.example/items/S2A_20260101T103421"
         );
-        assert_eq!(records[0].assets[0].href, "https://assets.example/first.tif");
+        assert_eq!(
+            records[0].assets[0].href,
+            "https://assets.example/first.tif"
+        );
         assert_eq!(
             records[1].scene.source_url(),
             "https://catalogue.example/items/S2B_20260102T103421"
         );
-        assert_eq!(records[1].assets[0].href, "https://assets.example/second.tif");
+        assert_eq!(
+            records[1].assets[0].href,
+            "https://assets.example/second.tif"
+        );
         assert_eq!(records[1].assets[0].roles, vec!["data"]);
     }
 
