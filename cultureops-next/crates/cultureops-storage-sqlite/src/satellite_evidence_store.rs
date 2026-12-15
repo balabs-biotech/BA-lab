@@ -20,12 +20,7 @@ impl SqliteTransaction {
     ) -> Result<(), SqliteStorageError> {
         let records = evidence
             .iter()
-            .map(|item| {
-                (
-                    item.scene().id().as_str().to_owned(),
-                    encode_evidence(item),
-                )
-            })
+            .map(|item| (item.scene().id().as_str().to_owned(), encode_evidence(item)))
             .collect::<Vec<_>>();
         self.put_records_batch(RECORD_TYPE, &records)
     }
@@ -118,7 +113,10 @@ fn decode_evidence(payload: &str) -> Result<SatelliteSceneEvidence, SqliteStorag
     let assets = stored_assets
         .iter()
         .map(|asset| {
-            let key = asset.get("key").and_then(Value::as_str).ok_or_else(invalid)?;
+            let key = asset
+                .get("key")
+                .and_then(Value::as_str)
+                .ok_or_else(invalid)?;
             let media_type = match asset.get("media_type") {
                 Some(Value::Null) | None => None,
                 Some(value) => Some(value.as_str().ok_or_else(invalid)?.to_owned()),
@@ -176,13 +174,16 @@ mod tests {
                 Some(8.5),
                 [2.0, 35.0, 3.0, 36.0],
                 "https://catalogue.example/items/scene-1",
-            ).unwrap(),
+            )
+            .unwrap(),
             vec![SatelliteAssetDescriptor::new(
                 "visual",
                 Some("image/tiff".to_owned()),
                 vec!["visual".to_owned(), "data".to_owned()],
-            ).unwrap()],
-        ).unwrap()
+            )
+            .unwrap()],
+        )
+        .unwrap()
     }
 
     #[test]
@@ -217,7 +218,9 @@ mod tests {
         ));
 
         let mut write = store.begin_local(&owner).unwrap();
-        write.save_satellite_evidence(&[evidence("scene-private")]).unwrap();
+        write
+            .save_satellite_evidence(&[evidence("scene-private")])
+            .unwrap();
         write.commit().unwrap();
 
         let read = store.begin_local(&other).unwrap();
