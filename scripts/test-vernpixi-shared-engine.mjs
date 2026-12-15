@@ -113,7 +113,7 @@ assert.match(publicRenderer,/publicCore: 0xc18a54/);
 assert.match(publicRenderer,/hub: 2.1/);
 assert.match(publicRenderer,/primary: 2.0/);
 assert.match(publicRenderer,/verified: 1.65/);
-assert.match(publicRenderer,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
+assert.match(publicRenderer,/generation === 1 \? 1\.9 : generation === 2 \? 1\.45 : 1\.05/);
 assert.match(publicGraph,/layoutMode: "petri-sphere"/,"The public adapter must opt into the Petri-sphere layout");
 assert.match(publicGraph,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
 assert.match(publicGraph,/rootSeedIds: ROOT_SEED_IDS/,"Public root identities must remain stable across all languages and viewports");
