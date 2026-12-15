@@ -16,6 +16,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const verifiedEdgeAlpha = Number.isFinite(options.verifiedEdgeAlpha) ? clamp(options.verifiedEdgeAlpha, 0, 1) : .82;
  const anastomosisStrokeAlpha = Number.isFinite(options.anastomosisStrokeAlpha) ? clamp(options.anastomosisStrokeAlpha, 0, 1) : .52;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
+ const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
  const theme = {
   background: options.backgroundColor ?? 0x111b1d,
   fieldGlow: options.fieldGlowColor ?? 0x172925,
@@ -61,13 +62,14 @@ export async function createPixiRenderer(canvas, options = {}){
    const bend=Math.min(58,len*.19)*side*(.62+((seed>>>5)&63)/100);
    const drift=(((seed>>>12)&255)/255-.5)*Math.min(24,len*.09);
    const rootRelation=routeRootRelationsAlongRing&&e.verified&&e.a.level===0&&e.b.level===0;
+   const crossRelation=routeCrossRelationsAlongRing&&e.verified&&e.cross&&e.a.rootId!==e.b.rootId;
    let cx,cy;
-   if(rootRelation){
+   if(rootRelation||crossRelation){
     const angleA=Math.atan2(a.y,a.x),angleB=Math.atan2(b.y,b.x);
     let delta=angleB-angleA;
     while(delta>Math.PI)delta-=Math.PI*2;
     while(delta< -Math.PI)delta+=Math.PI*2;
-    const midAngle=angleA+delta/2,ringRadius=Math.max(Math.hypot(a.x,a.y),Math.hypot(b.x,b.y))*1.10;
+    const midAngle=angleA+delta/2,ringRadius=Math.max(Math.hypot(a.x,a.y),Math.hypot(b.x,b.y))*(crossRelation?1.16:1.10)+ (crossRelation?36:0);
     cx=Math.cos(midAngle)*ringRadius;cy=Math.sin(midAngle)*ringRadius;
    }else{
     cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift;
