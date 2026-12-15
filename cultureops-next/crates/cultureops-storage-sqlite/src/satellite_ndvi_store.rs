@@ -1,5 +1,4 @@
 //! Typed SQLite persistence for derived Sentinel-2 NDVI products.
-
 use crate::{SqliteStorageError, SqliteTransaction};
 use cultureops_green_tech::SatelliteNdviProduct;
 use serde_json::{json, Value};
@@ -88,17 +87,11 @@ impl SqliteTransaction {
             .and_then(Value::as_str)
             .ok_or_else(invalid)?;
         let count = |key: &str| -> Result<usize, SqliteStorageError> {
-            let value = value
-                .get(key)
-                .and_then(Value::as_u64)
-                .ok_or_else(invalid)?;
+            let value = value.get(key).and_then(Value::as_u64).ok_or_else(invalid)?;
             usize::try_from(value).map_err(|_| invalid())
         };
         let number = |key: &str| -> Result<f64, SqliteStorageError> {
-            value
-                .get(key)
-                .and_then(Value::as_f64)
-                .ok_or_else(invalid)
+            value.get(key).and_then(Value::as_f64).ok_or_else(invalid)
         };
         let algorithm_version = value
             .get("algorithm_version")
@@ -116,8 +109,7 @@ impl SqliteTransaction {
             number("mean")?,
         )
         .map_err(|_| invalid())?;
-        if product.acquired_at() != acquired_at
-            || product.algorithm_version() != algorithm_version
+        if product.acquired_at() != acquired_at || product.algorithm_version() != algorithm_version
         {
             return Err(invalid());
         }
@@ -167,11 +159,26 @@ mod tests {
             Some(4.0),
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/ndvi-scene-1",
-        ).unwrap();
-        SatelliteSceneEvidence::new(scene, vec![
-            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-        ]).unwrap()
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap()
     }
 
 
@@ -195,9 +202,8 @@ mod tests {
         let store = SqliteLocalStore::open(&database).unwrap();
         let scope = scope();
         let evidence = evidence();
-        let product = SatelliteNdviProduct::new(
-            &evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35,
-        ).unwrap();
+        let product =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35).unwrap();
 
         let mut write = store.begin_local(&scope).unwrap();
         write.put_satellite_scene_evidence(&evidence).unwrap();
@@ -205,7 +211,10 @@ mod tests {
         write.commit().unwrap();
 
         let read = store.begin_local(&scope).unwrap();
-        let restored = read.load_satellite_ndvi_product("ndvi-scene-1").unwrap().unwrap();
+        let restored = read
+            .load_satellite_ndvi_product("ndvi-scene-1")
+            .unwrap()
+            .unwrap();
         assert_eq!(restored, product);
         read.commit().unwrap();
 
@@ -219,9 +228,8 @@ mod tests {
         let store = SqliteLocalStore::open(&database).unwrap();
         let owner = scope();
         let evidence = evidence();
-        let product = SatelliteNdviProduct::new(
-            &evidence, "B04", "B08", 1, 0, 0, 0.2, 0.2, 0.2,
-        ).unwrap();
+        let product =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 1, 0, 0, 0.2, 0.2, 0.2).unwrap();
         let mut write = store.begin_local(&owner).unwrap();
         write.put_satellite_scene_evidence(&evidence).unwrap();
         write.put_satellite_ndvi_product(&product).unwrap();
@@ -233,7 +241,10 @@ mod tests {
             RequestId::parse("other-ndvi-test").unwrap(),
         ));
         let read = store.begin_local(&other).unwrap();
-        assert!(read.load_satellite_ndvi_product("ndvi-scene-1").unwrap().is_none());
+        assert!(read
+            .load_satellite_ndvi_product("ndvi-scene-1")
+            .unwrap()
+            .is_none());
         read.commit().unwrap();
 
         drop(store);
@@ -244,9 +255,8 @@ mod tests {
     fn ndvi_product_cannot_be_saved_without_its_source_scene_evidence() {
         let database = path();
         let store = SqliteLocalStore::open(&database).unwrap();
-        let product = SatelliteNdviProduct::new(
-            &evidence(), "B04", "B08", 1, 0, 0, 0.2, 0.2, 0.2,
-        ).unwrap();
+        let product =
+            SatelliteNdviProduct::new(&evidence(), "B04", "B08", 1, 0, 0, 0.2, 0.2, 0.2).unwrap();
         let mut write = store.begin_local(&scope()).unwrap();
 
         assert!(matches!(
@@ -255,7 +265,10 @@ mod tests {
         ));
         write.commit().unwrap();
         let read = store.begin_local(&scope()).unwrap();
-        assert!(read.load_satellite_ndvi_product("ndvi-scene-1").unwrap().is_none());
+        assert!(read
+            .load_satellite_ndvi_product("ndvi-scene-1")
+            .unwrap()
+            .is_none());
         read.commit().unwrap();
 
         drop(store);
@@ -291,9 +304,13 @@ mod tests {
             "https://catalogue.example/search",
             EnvironmentalProvider::CopernicusSentinel2,
             vec!["sentinel-2-l2a".to_owned()],
-            FixtureStacTransport { response: response.to_owned() },
-        ).unwrap();
-        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+            FixtureStacTransport {
+                response: response.to_owned(),
+            },
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
         let database = path();
         let store = SqliteLocalStore::open(&database).unwrap();
         let scope = scope();
@@ -303,11 +320,16 @@ mod tests {
             &query,
             10,
             |batch| {
-                let mut transaction = store.begin_local(&scope).map_err(|error| error.to_string())?;
-                transaction.put_satellite_scene_evidence_batch(batch).map_err(|error| error.to_string())?;
+                let mut transaction = store
+                    .begin_local(&scope)
+                    .map_err(|error| error.to_string())?;
+                transaction
+                    .put_satellite_scene_evidence_batch(batch)
+                    .map_err(|error| error.to_string())?;
                 transaction.commit().map_err(|error| error.to_string())
             },
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(persisted.len(), 1);
         let samples = [(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))];
@@ -323,7 +345,10 @@ mod tests {
         write_ndvi.commit().unwrap();
 
         let read = store.begin_local(&scope).unwrap();
-        let restored = read.load_satellite_scene_evidence("S2A_20260101T103421").unwrap().unwrap();
+        let restored = read
+            .load_satellite_scene_evidence("S2A_20260101T103421")
+            .unwrap()
+            .unwrap();
         assert_eq!(restored, persisted[0]);
         assert!(!format!("{restored:?}").contains("ephemeral"));
         let restored_ndvi = read
