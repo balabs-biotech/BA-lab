@@ -39,6 +39,32 @@ pub struct StacSceneRecord {
     pub assets: Vec<StacAssetMetadata>,
 }
 
+impl StacSceneRecord {
+    /// Converts transient STAC search output into durable domain evidence.
+    ///
+    /// Asset hrefs remain transient and are intentionally discarded; callers
+    /// must resolve them again from the provider when an asset is requested.
+    pub fn into_evidence(
+        self,
+    ) -> Result<cultureops_green_tech::SatelliteSceneEvidence, StacDecodeError> {
+        let assets = self
+            .assets
+            .into_iter()
+            .map(|asset| {
+                cultureops_green_tech::SatelliteAssetDescriptor::new(
+                    asset.key,
+                    asset.media_type,
+                    asset.roles,
+                )
+                .map_err(StacDecodeError::InvalidScene)
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+
+        cultureops_green_tech::SatelliteSceneEvidence::new(self.scene, assets)
+            .map_err(StacDecodeError::InvalidScene)
+    }
+}
+
 /// Minimal transport boundary for STAC ItemSearch and GET/POST pagination requests.
 pub trait StacHttpTransport {
     fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
@@ -1176,6 +1202,39 @@ mod tests {
         assert_eq!(pagination_body["token"], "page-2");
         assert_eq!(pagination_body["limit"], 17);
         assert!(client.transport().get_requests.borrow().is_empty());
+    }
+
+    #[test]
+    fn stac_record_conversion_keeps_stable_asset_metadata_and_discards_hrefs() {
+        let response = FEATURE_COLLECTION.replace(
+            "\"links\": [",
+            "\"assets\": {
+                \"visual\": {
+                    \"href\": \"https://assets.example/temporary.tif?token=secret\",
+                    \"type\": \"image/tiff\",
+                    \"roles\": [\"visual\", \"data\"]
+                }
+            },
+            \"links\": [",
+        );
+        let record = super::decode_stac_item_records(
+            EnvironmentalProvider::CopernicusSentinel2,
+            &response,
+        )
+        .unwrap()
+        .into_iter()
+        .next()
+        .unwrap();
+
+        let evidence = record.into_evidence().unwrap();
+        assert_eq!(evidence.scene().id().as_str(), "S2A_20260101T103421");
+        assert_eq!(evidence.assets().len(), 1);
+        assert_eq!(evidence.assets()[0].key(), "visual");
+        assert_eq!(evidence.assets()[0].media_type(), Some("image/tiff"));
+        assert_eq!(
+            evidence.assets()[0].roles(),
+            &["visual".to_owned(), "data".to_owned()]
+        );
     }
 
     #[test]
