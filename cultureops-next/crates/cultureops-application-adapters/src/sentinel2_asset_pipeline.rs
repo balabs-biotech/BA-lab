@@ -8,11 +8,11 @@ use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 
 use crate::{
     calculate_sentinel2_ndvi_from_bands, calculate_sentinel2_ndvi_product, Sentinel2NdviError,
-    Sentinel2NdviProductError, Sentinel2RasterBand, StacDownloadedAsset,
+    Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid, StacDownloadedAsset,
 };
 
 /// Platform raster decoders must apply scale/offset and nodata before returning
-/// reflectance samples in row-major order.
+/// reflectance samples in row-major order, with CRS and affine grid metadata.
 pub trait Sentinel2RasterDecoder {
     fn decode_reflectance_band(
         &self,
@@ -97,7 +97,10 @@ mod tests {
                 "B08" => ("B08", vec![Some(0.6), Some(0.3)]),
                 _ => return Err("unsupported fixture band".to_owned()),
             };
-            Ok(Sentinel2RasterBand::new(key, 2, 1, values))
+            Ok(Sentinel2RasterBand::new_georeferenced(
+                key, 2, 1, values,
+                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+            ))
         }
     }
 
