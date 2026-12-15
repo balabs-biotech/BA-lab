@@ -161,8 +161,7 @@ impl BiologicalCatalog {
 
         let mut strain_positions = HashMap::with_capacity(strains.len());
         for (position, item) in strains.iter().enumerate() {
-            if item.designation.trim().is_empty()
-                || item.designation.chars().any(char::is_control)
+            if item.designation.trim().is_empty() || item.designation.chars().any(char::is_control)
             {
                 return Err(MycologyCatalogError::InvalidStrainDesignation);
             }
@@ -470,12 +469,15 @@ mod catalog_tests {
     #[test]
     fn catalog_rejects_control_characters_in_scientific_names_and_strain_designations() {
         let invalid_name =
-            BiologicalCatalog::new(vec![species("SP-1", "Trichoderma\\nharzianum")], vec![]);
-        assert_eq!(invalid_name, Err(MycologyCatalogError::InvalidScientificName));
+            BiologicalCatalog::new(vec![species("SP-1", "Trichoderma\nharzianum")], vec![]);
+        assert_eq!(
+            invalid_name,
+            Err(MycologyCatalogError::InvalidScientificName)
+        );
 
         let invalid_designation = BiologicalCatalog::new(
             vec![species("SP-1", "Trichoderma harzianum")],
-            vec![strain("ST-1", "SP-1", "BA-\\u{007f}01")],
+            vec![strain("ST-1", "SP-1", "BA-\u{007f}01")],
         );
         assert_eq!(
             invalid_designation,
