@@ -1,15 +1,15 @@
 import { createPixiRenderer as createSharedPixiRenderer } from "../ecosystem-core/explorer-2d-pixi.js";
 
 const PUBLIC_PALETTE = {
-  publicCore: 0xb18fc2,
-  microbiology: 0x79a991,
-  plants: 0x86a96f,
-  ecology: 0x9da77b,
-  bioprocesses: 0xc88773,
-  biomaterials: 0xb18fc2,
-  instrumentation: 0x80aeb8,
-  digital: 0x7e9db5,
-  physical: 0xb5b58d
+  publicCore: 0xc18a54,
+  microbiology: 0x789fbb,
+  plants: 0xb39a67,
+  ecology: 0x719a91,
+  bioprocesses: 0xb87958,
+  biomaterials: 0xc5b89d,
+  instrumentation: 0x8da9bd,
+  digital: 0x9b91b7,
+  physical: 0xd0b57d
 };
 const PUBLIC_LINE_WIDTHS = {
   hub: 1.5,
@@ -26,6 +26,12 @@ export function createPixiRenderer(canvas) {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
     maxOverviewEdgeDepth: 2,
-    maxOverviewCrossEdgeScale: 3.2
+    maxOverviewCrossEdgeScale: 3.2,
+    backgroundColor: 0x0c1424,
+    fieldGlowColor: 0x17263a,
+    starColor: 0xded9cc,
+    accentColor: 0xc18a54,
+    textColor: 0xe8e4d9,
+    contentLinkColor: 0x89aebc
   });
 }
