@@ -351,9 +351,7 @@ mod tests {
         struct FixtureTransport;
         impl NasaPowerHttpTransport for FixtureTransport {
             fn get(&self, url: &str) -> Result<String, String> {
-                assert!(url.starts_with(
-                    "https://power.larc.nasa.gov/api/temporal/daily/point?"
-                ));
+                assert!(url.starts_with("https://power.larc.nasa.gov/api/temporal/daily/point?"));
                 Ok(r#"{
                     "properties":{"parameter":{
                         "T2M":{"20200101":1.36,"20200102":-999.0},
@@ -363,7 +361,8 @@ mod tests {
                         "T2M":{"units":"C"},
                         "RH2M":{"units":"%"}
                     }
-                }"#.to_owned())
+                }"#
+                .to_owned())
             }
         }
 
