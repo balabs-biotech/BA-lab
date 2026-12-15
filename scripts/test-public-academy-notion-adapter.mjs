@@ -18,7 +18,7 @@ for(const lang of ["fr","en","ar","pt"]){
  const angles=rootDistances.map(root=>((Math.atan2(graph.byId.get(root.id).y,graph.byId.get(root.id).x)+Math.PI*2)%(Math.PI*2))).sort((a,b)=>a-b);
  const angularGaps=angles.map((angle,index)=>((angles[(index+1)%angles.length]??angles[0]+Math.PI*2)-angle+Math.PI*2)%(Math.PI*2));
  assert.ok(angularGaps.every(gap=>Math.abs(gap-Math.PI/4)<1e-7),`${lang}: the eight public universes must be separated by exact 45-degree intervals; ${JSON.stringify(angularGaps)}`);
- const organismNodes=graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level>0&&/fiche d[’']organisme|fiche d[’']esp[eè]ce/i.test(node.title));
+ const organismNodes=graph.nodes.filter(node=>node.rootId==="mycology-center"&&node.level>0&&/fiche d[’']organisme|fiche d[’']esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i.test(node.title));
  const shells=new Map();
  for(const node of graph.nodes.filter(node=>node.level>0&&!organismNodes.includes(node))){
   const key=node.rootId+":"+node.level;
