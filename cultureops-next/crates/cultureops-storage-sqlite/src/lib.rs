@@ -1736,6 +1736,50 @@ impl SqliteTransaction {
         }))
     }
 
+    /// Lists validated asset blob references for one scene in asset-key order.
+    /// Results are restricted to this transaction's user/organization partition.
+    pub fn list_satellite_asset_references(
+        &self,
+        scene_id: &str,
+    ) -> Result<Vec<StoredSatelliteAssetReference>, SqliteStorageError> {
+        if scene_id.trim().is_empty() || scene_id.chars().any(char::is_control) {
+            return Err(SqliteStorageError::InvalidSatelliteAssetReference);
+        }
+
+        let records = self.list_records("satellite_asset_blob_reference")?;
+        let mut references = Vec::new();
+        for (record_id, payload) in records {
+            let value: serde_json::Value = serde_json::from_str(&payload)
+                .map_err(|_| SqliteStorageError::InvalidSatelliteAssetReference)?;
+            if value
+                .get("schema_version")
+                .and_then(serde_json::Value::as_u64)
+                != Some(1)
+            {
+                return Err(SqliteStorageError::InvalidSatelliteAssetReference);
+            }
+            let stored_scene = value
+                .get("scene_id")
+                .and_then(serde_json::Value::as_str)
+                .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
+            let stored_key = value
+                .get("asset_key")
+                .and_then(serde_json::Value::as_str)
+                .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
+            if record_id != satellite_asset_record_id(stored_scene, stored_key) {
+                return Err(SqliteStorageError::InvalidSatelliteAssetReference);
+            }
+            if stored_scene == scene_id {
+                let reference = self
+                    .load_satellite_asset_reference(stored_scene, stored_key)?
+                    .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
+                references.push(reference);
+            }
+        }
+        references.sort_by(|left, right| left.asset_key().cmp(right.asset_key()));
+        Ok(references)
+    }
+
     /// Inserts durable satellite scene evidence under its provider scene ID.
     /// Asset hrefs are intentionally absent from the persisted representation.
     pub fn put_satellite_scene_evidence(
