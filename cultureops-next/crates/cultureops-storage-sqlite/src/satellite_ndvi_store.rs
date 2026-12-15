@@ -238,6 +238,7 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(database);
+    }
 
     #[test]
     fn stac_search_persists_complete_evidence_through_the_canonical_scoped_store() {
@@ -288,6 +289,5 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(database);
-    }
     }
 }
