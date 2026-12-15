@@ -44,6 +44,9 @@ pub enum SatelliteCatalogueError {
     InvalidQueryBoundingBox,
     InvalidQueryTimeRange,
     InvalidQueryCloudCover,
+    InvalidAssetKey,
+    InvalidAssetMetadata,
+    DuplicateAssetKey,
 }
 
 /// Validated scene metadata in WGS84 longitude/latitude order.
@@ -141,6 +144,71 @@ impl SatelliteScene {
     pub fn source_url(&self) -> &str {
         &self.source_url
     }
+}
+
+/// Stable descriptor for a provider asset. The href is deliberately excluded:
+/// STAC asset links can be temporary or signed and must be re-resolved on demand.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SatelliteAssetDescriptor {
+    key: String,
+    media_type: Option<String>,
+    roles: Vec<String>,
+}
+
+impl SatelliteAssetDescriptor {
+    pub fn new(
+        key: impl Into<String>,
+        media_type: Option<String>,
+        roles: Vec<String>,
+    ) -> Result<Self, SatelliteCatalogueError> {
+        let key = key.into();
+        if key.trim().is_empty() || key.chars().any(char::is_control) {
+            return Err(SatelliteCatalogueError::InvalidAssetKey);
+        }
+        if media_type.as_ref().is_some_and(|value| {
+            value.trim().is_empty() || value.chars().any(char::is_control)
+        }) || roles.iter().any(|role| {
+            role.trim().is_empty() || role.chars().any(char::is_control)
+        }) {
+            return Err(SatelliteCatalogueError::InvalidAssetMetadata);
+        }
+        for (index, role) in roles.iter().enumerate() {
+            if roles[..index].iter().any(|existing| existing == role) {
+                return Err(SatelliteCatalogueError::InvalidAssetMetadata);
+            }
+        }
+        Ok(Self { key, media_type, roles })
+    }
+
+    pub fn key(&self) -> &str { &self.key }
+    pub fn media_type(&self) -> Option<&str> { self.media_type.as_deref() }
+    pub fn roles(&self) -> &[String] { &self.roles }
+}
+
+/// Durable scene evidence: validated scene provenance plus stable asset
+/// descriptors. Provider hrefs, signed query parameters and raster bytes are
+/// intentionally not retained in this domain record.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteSceneEvidence {
+    scene: SatelliteScene,
+    assets: Vec<SatelliteAssetDescriptor>,
+}
+
+impl SatelliteSceneEvidence {
+    pub fn new(
+        scene: SatelliteScene,
+        assets: Vec<SatelliteAssetDescriptor>,
+    ) -> Result<Self, SatelliteCatalogueError> {
+        for (index, asset) in assets.iter().enumerate() {
+            if assets[..index].iter().any(|existing| existing.key() == asset.key()) {
+                return Err(SatelliteCatalogueError::DuplicateAssetKey);
+            }
+        }
+        Ok(Self { scene, assets })
+    }
+
+    pub fn scene(&self) -> &SatelliteScene { &self.scene }
+    pub fn assets(&self) -> &[SatelliteAssetDescriptor] { &self.assets }
 }
 
 /// Optional, validated filters for querying satellite scene metadata.
@@ -299,6 +367,46 @@ mod tests {
             "https://stac.dataspace.copernicus.eu/v1/collections/sentinel-2-l2a/items/scene-1",
         )
         .unwrap()
+    }
+
+    #[test]
+    fn evidence_keeps_stable_asset_descriptors_without_provider_hrefs() {
+        let evidence = SatelliteSceneEvidence::new(
+            scene("scene-evidence", Some(8.0)),
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "visual",
+                    Some("image/tiff; application=geotiff".to_owned()),
+                    vec!["visual".to_owned(), "data".to_owned()],
+                ).unwrap(),
+            ],
+        ).unwrap();
+
+        assert_eq!(evidence.scene().id().as_str(), "scene-evidence");
+        assert_eq!(evidence.assets()[0].key(), "visual");
+        assert_eq!(evidence.assets()[0].media_type(), Some("image/tiff; application=geotiff"));
+        assert_eq!(evidence.assets()[0].roles(), &["visual".to_owned(), "data".to_owned()]);
+    }
+
+    #[test]
+    fn evidence_rejects_duplicate_asset_keys_and_invalid_descriptors() {
+        let duplicate = SatelliteSceneEvidence::new(
+            scene("scene-duplicate-assets", None),
+            vec![
+                SatelliteAssetDescriptor::new("visual", None, vec![]).unwrap(),
+                SatelliteAssetDescriptor::new("visual", None, vec![]).unwrap(),
+            ],
+        );
+        assert_eq!(duplicate.unwrap_err(), SatelliteCatalogueError::DuplicateAssetKey);
+
+        assert_eq!(
+            SatelliteAssetDescriptor::new("  ", None, vec![]).unwrap_err(),
+            SatelliteCatalogueError::InvalidAssetKey
+        );
+        assert_eq!(
+            SatelliteAssetDescriptor::new("visual", None, vec![" ".to_owned()]).unwrap_err(),
+            SatelliteCatalogueError::InvalidAssetMetadata
+        );
     }
 
     #[test]
