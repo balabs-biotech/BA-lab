@@ -21,7 +21,7 @@ pub use stac_catalogue::{
     decode_stac_item_records,
     StacAssetMetadata, StacClientError, StacDecodeError, StacHttpTransport, StacItemSearchClient,
     search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError,
-    StacProviderConfig, StacProviderConfigError, StacSceneRecord, StacSearchError,
+    StacProviderConfig, StacProviderConfigError, StacResolvedAsset, StacSceneRecord, StacSearchError,
 };
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
