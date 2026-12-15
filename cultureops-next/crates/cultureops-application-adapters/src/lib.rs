@@ -16,6 +16,7 @@ mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
 mod stac_catalogue;
+pub use stac_catalogue::{decode_stac_item_collection, StacDecodeError};
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
 pub use composed_relationships::{
