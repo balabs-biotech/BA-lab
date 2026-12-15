@@ -842,18 +842,20 @@ mod tests {
             "https://user@assets.example/private.tif",
             "https://",
         ] {
-            let mut response: serde_json::Value =
-                serde_json::from_str(FEATURE_COLLECTION).unwrap();
+            let mut response: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
             response["features"][0]["assets"] = serde_json::json!({
                 "visual": {"href": href}
             });
-            assert!(matches!(
-                super::decode_stac_item_records(
-                    EnvironmentalProvider::CopernicusSentinel2,
-                    &response.to_string(),
+            assert!(
+                matches!(
+                    super::decode_stac_item_records(
+                        EnvironmentalProvider::CopernicusSentinel2,
+                        &response.to_string(),
+                    ),
+                    Err(super::StacDecodeError::InvalidItem)
                 ),
-                Err(super::StacDecodeError::InvalidItem)
-            ), "accepted malformed asset URL: {href}");
+                "accepted malformed asset URL: {href}"
+            );
         }
     }
 
