@@ -246,6 +246,50 @@ function createPetriSphereLayout(tree, options = {}) {
  return { nodes, edges, byId, satelliteRootIds: satellites.map(root => root.id) };
 }
 
+function addPetriLocalAnastomoses(nodes, edges) {
+ const byId = new Map(nodes.map(node => [node.id, node]));
+ const childrenByParent = new Map();
+ for (const node of nodes) {
+  if (node.level === 0 || !node.parent) continue;
+  if (!childrenByParent.has(node.parent)) childrenByParent.set(node.parent, []);
+  childrenByParent.get(node.parent).push(node);
+ }
+ const existing = new Set(edges.filter(edge => edge.cross).map(edge => [edge.a.id, edge.b.id].sort().join("|")));
+ let count = 0;
+ for (const [parentId, children] of [...childrenByParent.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+  const parent = byId.get(parentId);
+  if (!parent || parent.level > 1 || children.length < 3) continue;
+  let best = null;
+  for (let i = 0; i < children.length; i++) {
+   for (let j = i + 1; j < children.length; j++) {
+    const a = children[i], b = children[j];
+    if (a.rootId !== b.rootId || a.level !== b.level) continue;
+    const key = [a.id, b.id].sort().join("|");
+    if (existing.has(key)) continue;
+    const distance = Math.hypot(a.x - b.x, a.y - b.y);
+    if (distance < 22 || distance > 150) continue;
+    if (!best || distance < best.distance) best = { a, b, distance, key };
+   }
+  }
+  if (!best) continue;
+  const dx = best.b.x - best.a.x, dy = best.b.y - best.a.y;
+  const length = Math.hypot(dx, dy) || 1;
+  let nx = -dy / length, ny = dx / length;
+  const midpoint = { x: (best.a.x + best.b.x) / 2, y: (best.a.y + best.b.y) / 2 };
+  const towardParent = { x: parent.x - midpoint.x, y: parent.y - midpoint.y };
+  if (nx * towardParent.x + ny * towardParent.y < 0) { nx = -nx; ny = -ny; }
+  edges.push({
+   a: best.a, b: best.b, depth: best.a.level,
+   tangentA: { x: nx, y: ny }, tangentB: { x: -nx, y: -ny },
+   cross: true, visualOnly: true, anastomosis: true, localAnastomosis: true,
+   parentId, seed: hash("petri-local|" + best.key)
+  });
+  existing.add(best.key);
+  count++;
+ }
+ return { count };
+}
+
 function addPetriRingAnastomoses(nodes, edges, rootIds) {
  const ids = [...new Set(rootIds || [])];
  if (ids.length < 2) return { count: 0, connected: false };
@@ -359,7 +403,9 @@ export function createVernpixiNetwork(tree,options={}){
   // form one restrained side-connection at its depth, creating irregular meshes
   // while avoiding long chords and the visual regularity of a grid.
   let localAnastomoses=0;
-  if (!sphericalMode) {
+  if (sphericalMode) {
+   localAnastomoses = addPetriLocalAnastomoses(nodes, edges).count;
+  } else {
   const levels=new Map();
   nodes.filter(n=>n.level>0).forEach(n=>{const k=n.rootId+":"+n.level;if(!levels.has(k))levels.set(k,[]);levels.get(k).push(n)});
   levels.forEach(group=>{
