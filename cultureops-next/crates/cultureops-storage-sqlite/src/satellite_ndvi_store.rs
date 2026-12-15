@@ -1,3 +1,130 @@
+//! Typed SQLite persistence for derived Sentinel-2 NDVI products.
+
+use crate::{SqliteStorageError, SqliteTransaction};
+use cultureops_green_tech::SatelliteNdviProduct;
+use serde_json::{json, Value};
+
+const RECORD_TYPE: &str = "green-tech.satellite-ndvi.v1";
+
+impl SqliteTransaction {
+    /// Persists an NDVI summary only when its referenced scene evidence exists
+    /// in the same user/organization scope and both band assets belong to it.
+    pub fn put_satellite_ndvi_product(
+        &mut self,
+        product: &SatelliteNdviProduct,
+    ) -> Result<(), SqliteStorageError> {
+        let evidence = self
+            .load_satellite_scene_evidence(product.scene_id())?
+            .ok_or(SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        let validated = SatelliteNdviProduct::new(
+            &evidence,
+            product.red_asset_key(),
+            product.nir_asset_key(),
+            product.valid_pixels(),
+            product.no_data_pixels(),
+            product.zero_reflectance_pixels(),
+            product.minimum(),
+            product.maximum(),
+            product.mean(),
+        )
+        .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        if validated.acquired_at() != product.acquired_at()
+            || validated.algorithm_version() != product.algorithm_version()
+        {
+            return Err(SqliteStorageError::InvalidStoredSatelliteNdvi);
+        }
+        let payload = json!({
+            "schema_version": 1,
+            "scene_id": validated.scene_id(),
+            "acquired_at": validated.acquired_at(),
+            "red_asset_key": validated.red_asset_key(),
+            "nir_asset_key": validated.nir_asset_key(),
+            "valid_pixels": validated.valid_pixels(),
+            "no_data_pixels": validated.no_data_pixels(),
+            "zero_reflectance_pixels": validated.zero_reflectance_pixels(),
+            "minimum": validated.minimum(),
+            "maximum": validated.maximum(),
+            "mean": validated.mean(),
+            "algorithm_version": validated.algorithm_version(),
+        })
+        .to_string();
+        self.put_record(RECORD_TYPE, validated.scene_id(), &payload)
+    }
+
+    /// Loads and revalidates an NDVI summary against its durable scene evidence.
+    pub fn load_satellite_ndvi_product(
+        &self,
+        scene_id: &str,
+    ) -> Result<Option<SatelliteNdviProduct>, SqliteStorageError> {
+        let Some(payload) = self.get_record(RECORD_TYPE, scene_id)? else {
+            return Ok(None);
+        };
+        let value: Value = serde_json::from_str(&payload)
+            .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
+        if value.get("schema_version").and_then(Value::as_u64) != Some(1) {
+            return Err(invalid());
+        }
+        let stored_scene_id = value
+            .get("scene_id")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        if stored_scene_id != scene_id {
+            return Err(invalid());
+        }
+        let evidence = self
+            .load_satellite_scene_evidence(scene_id)?
+            .ok_or_else(invalid)?;
+        let acquired_at = value
+            .get("acquired_at")
+            .and_then(Value::as_i64)
+            .ok_or_else(invalid)?;
+        let red_asset_key = value
+            .get("red_asset_key")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let nir_asset_key = value
+            .get("nir_asset_key")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let count = |key: &str| -> Result<usize, SqliteStorageError> {
+            let value = value
+                .get(key)
+                .and_then(Value::as_u64)
+                .ok_or_else(invalid)?;
+            usize::try_from(value).map_err(|_| invalid())
+        };
+        let number = |key: &str| -> Result<f64, SqliteStorageError> {
+            value
+                .get(key)
+                .and_then(Value::as_f64)
+                .ok_or_else(invalid)
+        };
+        let algorithm_version = value
+            .get("algorithm_version")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let product = SatelliteNdviProduct::new(
+            &evidence,
+            red_asset_key,
+            nir_asset_key,
+            count("valid_pixels")?,
+            count("no_data_pixels")?,
+            count("zero_reflectance_pixels")?,
+            number("minimum")?,
+            number("maximum")?,
+            number("mean")?,
+        )
+        .map_err(|_| invalid())?;
+        if product.acquired_at() != acquired_at
+            || product.algorithm_version() != algorithm_version
+        {
+            return Err(invalid());
+        }
+        Ok(Some(product))
+    }
+}
+
 //! Tests for scoped persistence of derived Sentinel-2 NDVI products.
 
 #[cfg(test)]
