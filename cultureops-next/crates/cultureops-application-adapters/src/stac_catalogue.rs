@@ -207,6 +207,27 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         Err(StacClientError::PaginationLimitExceeded)
     }
 
+    /// Re-fetches a known Item to resolve current asset links on demand.
+    /// The item must remain on the configured provider origin and its validated
+    /// scene metadata must still match the durable record.
+    pub fn refresh_scene_assets(
+        &self,
+        scene: &SatelliteScene,
+    ) -> Result<StacSceneRecord, StacClientError> {
+        if !is_same_https_origin(scene.source_url(), &self.endpoint) {
+            return Err(StacClientError::InvalidPaginationLink);
+        }
+        let response = self
+            .transport
+            .get_json(scene.source_url())
+            .map_err(StacClientError::Transport)?;
+        let record = decode_stac_item_record(self.provider, &response)?;
+        if record.scene != *scene {
+            return Err(StacClientError::Decode(StacDecodeError::InvalidItem));
+        }
+        Ok(record)
+    }
+
     /// Searches all pages and converts the transient STAC records into
     /// durable Green Tech evidence, discarding provider asset hrefs.
     pub fn search_evidence(
@@ -693,6 +714,26 @@ pub fn decode_stac_item_records(
             Ok(StacSceneRecord { scene, assets })
         })
         .collect()
+}
+
+/// Decodes one STAC Item and its current asset links.
+pub fn decode_stac_item_record(
+    provider: EnvironmentalProvider,
+    response_json: &str,
+) -> Result<StacSceneRecord, StacDecodeError> {
+    let item: Value =
+        serde_json::from_str(response_json).map_err(|_| StacDecodeError::InvalidJson)?;
+    if item.get("type").and_then(Value::as_str) != Some("Feature") {
+        return Err(StacDecodeError::InvalidItem);
+    }
+    let collection = serde_json::json!({
+        "type": "FeatureCollection",
+        "features": [item],
+    });
+    decode_stac_item_records(provider, &collection.to_string())?
+        .into_iter()
+        .next()
+        .ok_or(StacDecodeError::InvalidItem)
 }
 
 /// Parses RFC3339 timestamps into Unix seconds without a platform date library.
@@ -1215,6 +1256,80 @@ mod tests {
         assert_eq!(pagination_body["token"], "page-2");
         assert_eq!(pagination_body["limit"], 17);
         assert!(client.transport().get_requests.borrow().is_empty());
+    }
+
+    struct FakeStacItemTransport {
+        item_response: String,
+    }
+
+    impl super::StacHttpTransport for FakeStacItemTransport {
+        fn post_json(&self, _url: &str, _body: &str) -> Result<String, String> {
+            Err("unexpected ItemSearch request".to_owned())
+        }
+
+        fn get_json(&self, _url: &str) -> Result<String, String> {
+            Ok(self.item_response.clone())
+        }
+    }
+
+    #[test]
+    fn refresh_scene_assets_reloads_current_hrefs_for_the_known_scene() {
+        let mut collection: serde_json::Value =
+            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        collection["features"][0]["assets"] = serde_json::json!({
+            "visual": {
+                "href": "https://assets.example/refreshed.tif?token=current",
+                "type": "image/tiff",
+                "roles": ["visual"]
+            }
+        });
+        let item = collection["features"][0].clone().to_string();
+        let scene = super::decode_stac_item_collection(
+            EnvironmentalProvider::CopernicusSentinel2,
+            &FEATURE_COLLECTION,
+        )
+        .unwrap()
+        .remove(0);
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FakeStacItemTransport { item_response: item },
+        )
+        .unwrap();
+
+        let refreshed = client.refresh_scene_assets(&scene).unwrap();
+
+        assert_eq!(refreshed.scene, scene);
+        assert_eq!(refreshed.assets.len(), 1);
+        assert_eq!(
+            refreshed.assets[0].href,
+            "https://assets.example/refreshed.tif?token=current"
+        );
+    }
+
+    #[test]
+    fn refresh_scene_assets_rejects_an_item_from_another_origin() {
+        let scene = super::decode_stac_item_collection(
+            EnvironmentalProvider::CopernicusSentinel2,
+            &FEATURE_COLLECTION,
+        )
+        .unwrap()
+        .remove(0);
+        let client = super::StacItemSearchClient::new(
+            "https://other-catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FakeStacItemTransport {
+                item_response: "{}".to_owned(),
+            },
+        )
+        .unwrap();
+
+        assert_eq!(
+            client.refresh_scene_assets(&scene).unwrap_err(),
+            super::StacClientError::InvalidPaginationLink
+        );
     }
 
     #[test]
