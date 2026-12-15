@@ -230,11 +230,8 @@ mod tests {
     #[test]
     fn keeps_missing_cloud_cover_as_unknown() {
         let response = FEATURE_COLLECTION.replace(", \"eo:cloud_cover\": 12.5", "");
-        let scenes = decode_stac_item_collection(
-            EnvironmentalProvider::EarthSearchAws,
-            &response,
-        )
-        .unwrap();
+        let scenes =
+            decode_stac_item_collection(EnvironmentalProvider::EarthSearchAws, &response).unwrap();
 
         assert_eq!(scenes[0].cloud_cover_pct(), None);
         assert_eq!(scenes[0].provider(), EnvironmentalProvider::EarthSearchAws);
@@ -292,5 +289,4 @@ mod tests {
             None
         );
     }
-
 }
