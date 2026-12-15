@@ -31,7 +31,12 @@ fn observation(
 #[test]
 fn environmental_observation_rejects_control_characters_in_dataset() {
     assert!(matches!(
-        observation("POWER\nforged", "humidity", "%", "https://example.org/source"),
+        observation(
+            "POWER\nforged",
+            "humidity",
+            "%",
+            "https://example.org/source",
+        ),
         Err(EnvironmentalContextError::InvalidProvenance)
     ));
 }
@@ -39,7 +44,12 @@ fn environmental_observation_rejects_control_characters_in_dataset() {
 #[test]
 fn environmental_observation_rejects_control_characters_in_parameter_code() {
     assert!(matches!(
-        observation("POWER", "humidity\tforged", "%", "https://example.org/source"),
+        observation(
+            "POWER",
+            "humidity\tforged",
+            "%",
+            "https://example.org/source",
+        ),
         Err(EnvironmentalContextError::InvalidProvenance)
     ));
 }
@@ -47,7 +57,12 @@ fn environmental_observation_rejects_control_characters_in_parameter_code() {
 #[test]
 fn environmental_observation_rejects_control_characters_in_unit_code() {
     assert!(matches!(
-        observation("POWER", "humidity", "%\rforged", "https://example.org/source"),
+        observation(
+            "POWER",
+            "humidity",
+            "%\rforged",
+            "https://example.org/source",
+        ),
         Err(EnvironmentalContextError::InvalidProvenance)
     ));
 }
@@ -55,7 +70,12 @@ fn environmental_observation_rejects_control_characters_in_unit_code() {
 #[test]
 fn environmental_observation_rejects_control_characters_in_source_url() {
     assert!(matches!(
-        observation("POWER", "humidity", "%", "https://example.org/source\nforged"),
+        observation(
+            "POWER",
+            "humidity",
+            "%",
+            "https://example.org/source\nforged",
+        ),
         Err(EnvironmentalContextError::InvalidProvenance)
     ));
 }
