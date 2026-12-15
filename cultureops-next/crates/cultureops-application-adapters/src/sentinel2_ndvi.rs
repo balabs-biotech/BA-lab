@@ -145,6 +145,48 @@ mod tests {
     };
 
     #[test]
+    fn raster_band_windows_require_matching_dimensions_and_pixel_counts() {
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2RasterBand, Sentinel2NdviError};
+
+        let red = Sentinel2RasterBand::new("B04", 2, 1, vec![Some(0.2), Some(0.1)]);
+        let nir = Sentinel2RasterBand::new("B08", 2, 1, vec![Some(0.6), Some(0.3)]);
+        let result = calculate_sentinel2_ndvi_from_bands(&red, &nir).unwrap();
+        assert_eq!(result.valid_pixels(), 2);
+        assert!((result.mean() - 0.5).abs() < 1e-12);
+
+        let wrong_width = Sentinel2RasterBand::new("B08", 1, 2, vec![Some(0.6), Some(0.3)]);
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&red, &wrong_width),
+            Err(Sentinel2NdviError::MismatchedBandDimensions)
+        );
+
+        let wrong_count = Sentinel2RasterBand::new("B08", 2, 1, vec![Some(0.6)]);
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&red, &wrong_count),
+            Err(Sentinel2NdviError::InvalidRasterWindow)
+        );
+    }
+
+    #[test]
+    fn raster_band_windows_reject_wrong_band_identity_and_empty_dimensions() {
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2RasterBand, Sentinel2NdviError};
+
+        let red = Sentinel2RasterBand::new("B08", 2, 1, vec![Some(0.2), Some(0.1)]);
+        let nir = Sentinel2RasterBand::new("B04", 2, 1, vec![Some(0.6), Some(0.3)]);
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&red, &nir),
+            Err(Sentinel2NdviError::UnexpectedBandIdentity)
+        );
+
+        let empty = Sentinel2RasterBand::new("B04", 0, 1, vec![]);
+        let valid_nir = Sentinel2RasterBand::new("B08", 0, 1, vec![]);
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&empty, &valid_nir),
+            Err(Sentinel2NdviError::InvalidRasterWindow)
+        );
+    }
+
+    #[test]
     fn calculates_ndvi_statistics_from_aligned_red_and_nir_samples() {
         let samples = [
             (Some(0.2), Some(0.6)),
