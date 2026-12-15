@@ -1218,6 +1218,32 @@ mod tests {
     }
 
     #[test]
+    fn asset_dns_filter_rejects_reserved_ipv4_and_ipv6_ranges() {
+        use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+
+        for address in [
+            Ipv4Addr::new(240, 0, 0, 1),
+            Ipv4Addr::new(192, 88, 99, 1),
+        ] {
+            assert!(
+                !super::are_public_asset_socket_addresses(&[SocketAddr::from((address, 443))]),
+                "accepted reserved IPv4 address: {address}"
+            );
+        }
+
+        for address in [
+            "2001:20::1".parse::<Ipv6Addr>().unwrap(),
+            "2002:0808:0808::1".parse::<Ipv6Addr>().unwrap(),
+            "3fff::1".parse::<Ipv6Addr>().unwrap(),
+        ] {
+            assert!(
+                !super::are_public_asset_socket_addresses(&[SocketAddr::from((address, 443))]),
+                "accepted reserved IPv6 address: {address}"
+            );
+        }
+    }
+
+    #[test]
     fn asset_href_rejects_local_and_private_network_destinations() {
         for url in [
             "https://localhost/asset.tif",
