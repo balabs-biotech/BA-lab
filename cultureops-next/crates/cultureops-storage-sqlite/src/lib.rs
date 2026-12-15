@@ -9687,6 +9687,7 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+
     #[test]
     fn satellite_blob_reference_requires_a_known_scene_and_asset_key() {
         let path = std::env::temp_dir().join(format!(
@@ -9718,5 +9719,4 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
