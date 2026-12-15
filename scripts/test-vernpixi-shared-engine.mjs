@@ -40,6 +40,7 @@ const petriTree = [
 ];
 const petri = createVernpixiNetwork(petriTree, {
  layoutMode: "petri-sphere",
+ petriLocalAnastomoses: true,
  coreRootId: "mycology-center",
  rootLayoutIds: petriTree.map(root => root.id),
  rootSeedIds: petriTree.map(root => root.id)
