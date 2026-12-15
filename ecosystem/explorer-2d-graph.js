@@ -7,7 +7,7 @@ const UNIVERSE_IDS = [
 const ROOT_ANCHORS = [
   [0, 0],
   [-0.62, -0.34], [-0.17, -0.62], [0.39, -0.48], [0.68, 0.08],
-  [0.24, 0.53], [-0.34, 0.57], [-0.70, 0.19], [0.56, 0.55]
+  [0.24, 0.53], [-0.34, 0.57], [-0.70, 0.19], [0.02, -0.02]
 ];
 const ROOT_LAYOUT_IDS = ["publicCore", ...UNIVERSE_IDS];
 const PORTRAIT_ROOT_ANCHORS = [
