@@ -624,7 +624,9 @@ mod tests {
     fn search_client_rejects_non_https_endpoint_before_transport() {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
+            next_response: None,
             requests: std::cell::RefCell::new(Vec::new()),
+            get_requests: std::cell::RefCell::new(Vec::new()),
         };
         assert!(matches!(
             super::StacItemSearchClient::new(
