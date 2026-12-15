@@ -4159,9 +4159,9 @@ mod tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let scope = LocalStorageScope::from_context(&context());
         let scene = |id: &str| {
-            let scene = SatelliteScene::new(
+            let scene = cultureops_green_tech::SatelliteScene::new(
                 id,
-                EnvironmentalProvider::CopernicusSentinel2,
+                cultureops_green_tech::EnvironmentalProvider::CopernicusSentinel2,
                 "sentinel-2-l2a",
                 1_800_000_000,
                 Some(5.0),
@@ -4169,7 +4169,7 @@ mod tests {
                 format!("https://catalogue.example/items/{id}"),
             )
             .unwrap();
-            SatelliteSceneEvidence::new(scene, Vec::new()).unwrap()
+            cultureops_green_tech::SatelliteSceneEvidence::new(scene, Vec::new()).unwrap()
         };
         let first = scene("batch-first");
         let duplicate = scene("batch-first");
