@@ -211,7 +211,7 @@ function createPetriSphereLayout(tree, options = {}) {
   const walk = (data, parent, depth, parentSector, coreTerritory = false) => {
    const children = data.children || [];
    if (!children.length) return;
-   const sectors = allocateAngularSectors(children, parentSector.start, parentSector.end, nestedGap, coreTerritory && depth === 0);
+   const sectors = allocateAngularSectors(children, parentSector.start, parentSector.end, nestedGap, coreTerritory && parent.level === 0);
    for (const item of sectors) {
     const child = item.node;
     const childSeed = hash(child.id);
