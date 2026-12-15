@@ -4052,7 +4052,9 @@ mod tests {
 
     #[test]
     fn stac_search_evidence_flows_into_scoped_sqlite_storage() {
-        use cultureops_application_adapters::StacItemSearchClient;
+        use cultureops_application_adapters::{
+            search_and_persist_satellite_evidence, StacItemSearchClient,
+        };
         use cultureops_green_tech::{EnvironmentalProvider, SatelliteSceneQuery};
 
         let response = r#"{
@@ -4089,15 +4091,22 @@ mod tests {
         )
         .unwrap();
         let query = SatelliteSceneQuery::new(None, None, None, None).unwrap();
-        let evidence = client.search_evidence(&query, 10).unwrap();
 
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
-        for scene in &evidence {
-            writer.put_satellite_scene_evidence(scene).unwrap();
-        }
-        writer.commit().unwrap();
+        let evidence = search_and_persist_satellite_evidence(
+            &client,
+            &query,
+            10,
+            |batch| {
+                let mut writer = store.begin_local(&scope("user-a", "org-a"))?;
+                for scene in batch {
+                    writer.put_satellite_scene_evidence(scene)?;
+                }
+                writer.commit()
+            },
+        )
+        .unwrap();
 
         let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
         let loaded = reader
