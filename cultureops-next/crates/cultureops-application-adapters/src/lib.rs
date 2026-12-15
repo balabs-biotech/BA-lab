@@ -25,7 +25,7 @@ pub use sentinel2_asset_pipeline::{
 pub use sentinel2_ndvi::{
     calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_from_bands,
     calculate_sentinel2_ndvi_product, Sentinel2NdviError, Sentinel2NdviProductError,
-    Sentinel2NdviStatistics, Sentinel2RasterBand,
+    Sentinel2NdviStatistics, Sentinel2RasterBand, Sentinel2RasterGrid,
 };
 
 pub use stac_catalogue::{
