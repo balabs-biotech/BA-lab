@@ -20,6 +20,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const nodeHaloScale = Number.isFinite(options.nodeHaloScale) ? clamp(options.nodeHaloScale, 0, 3.3) : 3.3;
  const showOverviewLocalAnastomoses = options.showOverviewLocalAnastomoses !== false;
  const showOverviewAnastomoses = options.showOverviewAnastomoses !== false;
+ const hideOverviewVisualOnlyEdges = options.hideOverviewVisualOnlyEdges === true;
  const straightenOverviewHierarchy = options.straightenOverviewHierarchy === true;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
@@ -59,6 +60,7 @@ export async function createPixiRenderer(canvas, options = {}){
   const bezierPoint=(a,c,b,t)=>{const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};};
   const visibleEdgeDepths=new Set();
   for(const e of edges){
+   if(scale<1.3&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
    if(scale<1.3&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
    if(scale<1.3&&!showOverviewAnastomoses&&e.anastomosis)continue;
    if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
