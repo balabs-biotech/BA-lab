@@ -9461,4 +9461,79 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(verify_store);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn satellite_blob_references_survive_reopen_and_remain_scope_partitioned() {
+        let path = database_path();
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let store = SqliteLocalStore::open(&path).unwrap();
+
+        let mut write = store.begin_local(&scope).unwrap();
+        write.put_satellite_asset_reference(
+            "sentinel-scene-42",
+            "B04",
+            "d66c913eea2a6da7ac575b61cb0710f06e2d53a2842d3dcb052d9bf6e5cfbb3b",
+            17,
+        ).unwrap();
+        write.commit().unwrap();
+        drop(store);
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let mut read = reopened.begin_local(&scope).unwrap();
+        let reference = read.load_satellite_asset_reference("sentinel-scene-42", "B04")
+            .unwrap().unwrap();
+        assert_eq!(reference.scene_id(), "sentinel-scene-42");
+        assert_eq!(reference.asset_key(), "B04");
+        assert_eq!(reference.sha256(), "d66c913eea2a6da7ac575b61cb0710f06e2d53a2842d3dcb052d9bf6e5cfbb3b");
+        assert_eq!(reference.size_bytes(), 17);
+        read.commit().unwrap();
+
+        let other_context = ApplicationContext::new(
+            UserId::parse("another-user").unwrap(),
+            OrganizationId::parse("another-org").unwrap(),
+            RequestId::parse("another-request").unwrap(),
+        );
+        let other_scope = LocalStorageScope::from_context(&other_context);
+        let mut isolated = reopened.begin_local(&other_scope).unwrap();
+        assert!(isolated.load_satellite_asset_reference("sentinel-scene-42", "B04")
+            .unwrap().is_none());
+        isolated.commit().unwrap();
+
+        drop(reopened);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn satellite_blob_reference_rejects_invalid_digest_and_duplicate_identity() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = LocalStorageScope::from_context(&context());
+        let mut write = store.begin_local(&scope).unwrap();
+
+        assert!(matches!(
+            write.put_satellite_asset_reference("scene-1", "B04", "NOT-A-DIGEST", 10),
+            Err(SqliteStorageError::InvalidSatelliteAssetReference)
+        ));
+        write.put_satellite_asset_reference(
+            "scene-1",
+            "B04",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            10,
+        ).unwrap();
+        assert!(matches!(
+            write.put_satellite_asset_reference(
+                "scene-1",
+                "B04",
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                11,
+            ),
+            Err(SqliteStorageError::Sqlite(_))
+        ));
+        write.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+
 }
