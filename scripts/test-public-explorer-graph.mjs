@@ -58,6 +58,20 @@ for(const lang of languages){
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
  assert.ok(graph.stats.localAnastomoses>0,"The public overview must retain the Academy engine local biological anastomoses");
+ assert.equal(graph.stats.interterritoryAnastomoses,7,"The eight scientific universes must be joined by seven visual-only Academy hyphae");
+ assert.equal(graph.stats.interterritoryConnected,true,"The eight universe territories must form one connected mycelial network");
+ const interterritory=graph.edges.filter(edge=>edge.interterritory===true);
+ assert.equal(interterritory.length,7);
+ assert.ok(interterritory.every(edge=>edge.visualOnly&&edge.anastomosis&&edge.cross),"Interterritory hyphae must remain visual-only anastomoses");
+ const interterritoryAdjacency=new Map(universeIds.map(id=>[id,new Set()]));
+ for(const edge of interterritory){
+  interterritoryAdjacency.get(edge.a.rootId).add(edge.b.rootId);
+  interterritoryAdjacency.get(edge.b.rootId).add(edge.a.rootId);
+ }
+ const connected=new Set(),queue=[universeIds[0]];
+ while(queue.length){const id=queue.shift();if(connected.has(id))continue;connected.add(id);queue.push(...interterritoryAdjacency.get(id));}
+ assert.equal(connected.size,8,"Seven bridges must connect all eight peripheral universes");
+
  assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe");
  assert.equal(graph.stats.nodeCount,graph.nodes.length);
  assert.equal(graph.stats.edgeCount,graph.edges.length);
