@@ -1,3 +1,95 @@
+//! Sentinel-2 NDVI calculation from aligned red and near-infrared reflectance samples.
+
+/// Failure modes when deriving NDVI from a raster window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sentinel2NdviError {
+    /// Reflectance must be finite and non-negative.
+    InvalidReflectance,
+    /// No pixel in the input window can produce an NDVI value.
+    NoValidPixels,
+}
+
+/// Summary statistics and quality counts for one aligned raster window.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sentinel2NdviStatistics {
+    valid_pixels: usize,
+    no_data_pixels: usize,
+    zero_reflectance_pixels: usize,
+    minimum: f64,
+    maximum: f64,
+    mean: f64,
+}
+
+impl Sentinel2NdviStatistics {
+    pub fn valid_pixels(&self) -> usize { self.valid_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn zero_reflectance_pixels(&self) -> usize { self.zero_reflectance_pixels }
+    pub fn minimum(&self) -> f64 { self.minimum }
+    pub fn maximum(&self) -> f64 { self.maximum }
+    pub fn mean(&self) -> f64 { self.mean }
+}
+
+/// Calculates NDVI = (NIR - red) / (NIR + red) for aligned pixels.
+///
+/// Missing band samples are counted as no-data. Pixels whose two bands sum to
+/// zero are counted separately and excluded. Reflectance values are validated
+/// before calculation; scaling both bands by their maximum avoids overflow in
+/// the sum while preserving the NDVI ratio.
+pub fn calculate_sentinel2_ndvi(
+    samples: &[(Option<f64>, Option<f64>)],
+) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError> {
+    let mut valid_pixels = 0usize;
+    let mut no_data_pixels = 0usize;
+    let mut zero_reflectance_pixels = 0usize;
+    let mut minimum = f64::INFINITY;
+    let mut maximum = f64::NEG_INFINITY;
+    let mut sum = 0.0f64;
+
+    for (red, nir) in samples {
+        for value in [red, nir].into_iter().flatten() {
+            if !value.is_finite() || *value < 0.0 {
+                return Err(Sentinel2NdviError::InvalidReflectance);
+            }
+        }
+
+        let (Some(red), Some(nir)) = (red, nir) else {
+            no_data_pixels += 1;
+            continue;
+        };
+
+        let scale = red.max(*nir);
+        if scale == 0.0 {
+            zero_reflectance_pixels += 1;
+            continue;
+        }
+
+        let scaled_red = red / scale;
+        let scaled_nir = nir / scale;
+        let ndvi = (scaled_nir - scaled_red) / (scaled_nir + scaled_red);
+        if !ndvi.is_finite() {
+            return Err(Sentinel2NdviError::InvalidReflectance);
+        }
+
+        valid_pixels += 1;
+        minimum = minimum.min(ndvi);
+        maximum = maximum.max(ndvi);
+        sum += ndvi;
+    }
+
+    if valid_pixels == 0 {
+        return Err(Sentinel2NdviError::NoValidPixels);
+    }
+
+    Ok(Sentinel2NdviStatistics {
+        valid_pixels,
+        no_data_pixels,
+        zero_reflectance_pixels,
+        minimum,
+        maximum,
+        mean: sum / valid_pixels as f64,
+    })
+}
+
 //! Tests for Sentinel-2 surface-reflectance NDVI processing.
 
 #[cfg(test)]
