@@ -501,9 +501,13 @@ impl ExternalEnvironmentalObservation {
         let source_url = source_url.into();
 
         if dataset.trim().is_empty()
+            || dataset.chars().any(char::is_control)
             || parameter_code.trim().is_empty()
+            || parameter_code.chars().any(char::is_control)
             || unit_code.trim().is_empty()
+            || unit_code.chars().any(char::is_control)
             || !source_url.starts_with("https://")
+            || source_url.chars().any(char::is_control)
         {
             return Err(EnvironmentalContextError::InvalidProvenance);
         }
