@@ -3902,7 +3902,6 @@ mod tests {
         ))
     }
 
-
     fn satellite_evidence(
         scene_id: &str,
         asset_keys: &[&str],
