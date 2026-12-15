@@ -36,6 +36,7 @@ export function createPixiRenderer(canvas) {
     showOverviewLocalAnastomoses: false,
     showOverviewAnastomoses: false,
     hideOverviewVisualOnlyEdges: true,
+    showOverviewSecondaryTendrils: false,
     straightenOverviewHierarchy: true,
     routeRootRelationsAlongRing: true,
     routeCrossRelationsAlongRing: true,
