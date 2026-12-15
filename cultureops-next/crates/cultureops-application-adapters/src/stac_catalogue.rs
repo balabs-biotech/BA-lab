@@ -1,5 +1,184 @@
 //! Read-only STAC ItemSearch adapter for satellite scene metadata.
 
+use cultureops_green_tech::{
+    EnvironmentalProvider, SatelliteCatalogueError, SatelliteScene, SatelliteSceneCatalogue,
+};
+use serde_json::Value;
+
+/// Failures while decoding a STAC ItemCollection into validated scene metadata.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StacDecodeError {
+    InvalidJson,
+    InvalidCollection,
+    InvalidItem,
+    InvalidDateTime,
+    InvalidCatalogue,
+    InvalidScene(SatelliteCatalogueError),
+}
+
+impl From<SatelliteCatalogueError> for StacDecodeError {
+    fn from(error: SatelliteCatalogueError) -> Self {
+        Self::InvalidScene(error)
+    }
+}
+
+/// Decodes STAC FeatureCollection metadata only; asset URLs and raster content
+/// are deliberately not fetched or interpreted.
+pub fn decode_stac_item_collection(
+    provider: EnvironmentalProvider,
+    response_json: &str,
+) -> Result<Vec<SatelliteScene>, StacDecodeError> {
+    let document: Value =
+        serde_json::from_str(response_json).map_err(|_| StacDecodeError::InvalidJson)?;
+    if document.get("type").and_then(Value::as_str) != Some("FeatureCollection") {
+        return Err(StacDecodeError::InvalidCollection);
+    }
+    let features = document
+        .get("features")
+        .and_then(Value::as_array)
+        .ok_or(StacDecodeError::InvalidCollection)?;
+
+    let mut scenes = Vec::with_capacity(features.len());
+    for feature in features {
+        if feature.get("type").and_then(Value::as_str) != Some("Feature") {
+            return Err(StacDecodeError::InvalidItem);
+        }
+        let id = feature
+            .get("id")
+            .and_then(Value::as_str)
+            .ok_or(StacDecodeError::InvalidItem)?;
+        let collection = feature
+            .get("collection")
+            .and_then(Value::as_str)
+            .ok_or(StacDecodeError::InvalidItem)?;
+        let bbox_values = feature
+            .get("bbox")
+            .and_then(Value::as_array)
+            .filter(|values| values.len() == 4)
+            .ok_or(StacDecodeError::InvalidItem)?;
+        let mut bbox = [0.0; 4];
+        for (index, value) in bbox_values.iter().enumerate() {
+            bbox[index] = value.as_f64().ok_or(StacDecodeError::InvalidItem)?;
+        }
+
+        let properties = feature
+            .get("properties")
+            .and_then(Value::as_object)
+            .ok_or(StacDecodeError::InvalidItem)?;
+        let datetime = properties
+            .get("datetime")
+            .and_then(Value::as_str)
+            .ok_or(StacDecodeError::InvalidItem)?;
+        let acquired_at =
+            parse_rfc3339_unix_seconds(datetime).ok_or(StacDecodeError::InvalidDateTime)?;
+        let cloud_cover_pct = match properties.get("eo:cloud_cover") {
+            None | Some(Value::Null) => None,
+            Some(value) => Some(value.as_f64().ok_or(StacDecodeError::InvalidItem)?),
+        };
+        let source_url = feature
+            .get("links")
+            .and_then(Value::as_array)
+            .and_then(|links| {
+                links.iter().find(|link| {
+                    link.get("rel").and_then(Value::as_str) == Some("self")
+                })
+            })
+            .and_then(|link| link.get("href"))
+            .and_then(Value::as_str)
+            .ok_or(StacDecodeError::InvalidItem)?;
+
+        scenes.push(SatelliteScene::new(
+            id,
+            provider,
+            collection,
+            acquired_at,
+            cloud_cover_pct,
+            bbox,
+            source_url,
+        )?);
+    }
+
+    SatelliteSceneCatalogue::new(scenes.clone())
+        .map_err(|_| StacDecodeError::InvalidCatalogue)?;
+    Ok(scenes)
+}
+
+/// Parses RFC3339 timestamps into Unix seconds without a platform date library.
+fn parse_rfc3339_unix_seconds(value: &str) -> Option<i64> {
+    let bytes = value.as_bytes();
+    if bytes.len() < 20
+        || bytes.get(4) != Some(&b'-')
+        || bytes.get(7) != Some(&b'-')
+        || bytes.get(10) != Some(&b'T')
+        || bytes.get(13) != Some(&b':')
+        || bytes.get(16) != Some(&b':')
+    {
+        return None;
+    }
+
+    let year = value.get(0..4)?.parse::<i64>().ok()?;
+    let month = value.get(5..7)?.parse::<i64>().ok()?;
+    let day = value.get(8..10)?.parse::<i64>().ok()?;
+    let hour = value.get(11..13)?.parse::<i64>().ok()?;
+    let minute = value.get(14..16)?.parse::<i64>().ok()?;
+    let second = value.get(17..19)?.parse::<i64>().ok()?;
+    if !(1..=12).contains(&month) || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&minute) || !(0..=59).contains(&second)
+    {
+        return None;
+    }
+
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        2 if leap_year => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if !(1..=days_in_month).contains(&day) {
+        return None;
+    }
+
+    let mut offset = 19;
+    if bytes.get(offset) == Some(&b'.') {
+        offset += 1;
+        let fraction_start = offset;
+        while bytes.get(offset).is_some_and(u8::is_ascii_digit) {
+            offset += 1;
+        }
+        if offset == fraction_start {
+            return None;
+        }
+    }
+
+    let timezone_offset = match bytes.get(offset)? {
+        b'Z' if offset + 1 == bytes.len() => 0_i64,
+        sign @ (b'+' | b'-') if offset + 6 == bytes.len()
+            && bytes.get(offset + 3) == Some(&b':') =>
+        {
+            let hours = value.get(offset + 1..offset + 3)?.parse::<i64>().ok()?;
+            let minutes = value.get(offset + 4..offset + 6)?.parse::<i64>().ok()?;
+            if hours > 23 || minutes > 59 {
+                return None;
+            }
+            let magnitude = hours * 3_600 + minutes * 60;
+            if *sign == b'+' { magnitude } else { -magnitude }
+        }
+        _ => return None,
+    };
+
+    let adjusted_year = year - i64::from(month <= 2);
+    let era = adjusted_year.div_euclid(400);
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era =
+        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let days_since_epoch = era * 146_097 + day_of_era - 719_468;
+
+    Some(days_since_epoch * 86_400 + hour * 3_600 + minute * 60 + second - timezone_offset)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{decode_stac_item_collection, StacDecodeError};
