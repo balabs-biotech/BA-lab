@@ -13,6 +13,8 @@ use serde_json::Value;
 pub enum NasaPowerDecodeError {
     InvalidJson,
     MissingParameterData,
+    MissingParameterSeries(String),
+    UnexpectedParameterSeries(String),
     MissingParameterUnits(String),
     InvalidDate(String),
     InvalidValue { parameter: String, date: String },
@@ -160,6 +162,41 @@ pub fn build_nasa_power_daily_query(
     ))
 }
 
+
+/// Ensures the provider returned exactly the parameter series requested by the client.
+fn validate_nasa_power_parameter_series(
+    response_json: &str,
+    requested_parameters: &[String],
+) -> Result<(), NasaPowerDecodeError> {
+    let document: Value =
+        serde_json::from_str(response_json).map_err(|_| NasaPowerDecodeError::InvalidJson)?;
+    let parameter_data = document
+        .pointer("/properties/parameter")
+        .and_then(Value::as_object)
+        .ok_or(NasaPowerDecodeError::MissingParameterData)?;
+
+    for requested in requested_parameters {
+        if !parameter_data.contains_key(requested) {
+            return Err(NasaPowerDecodeError::MissingParameterSeries(
+                requested.clone(),
+            ));
+        }
+    }
+
+    for returned in parameter_data.keys() {
+        if !requested_parameters
+            .iter()
+            .any(|requested| requested == returned)
+        {
+            return Err(NasaPowerDecodeError::UnexpectedParameterSeries(
+                returned.clone(),
+            ));
+        }
+    }
+
+    Ok(())
+}
+
 /// Narrow HTTP boundary used by the NASA POWER adapter.
 pub trait NasaPowerHttpTransport {
     fn get(&self, url: &str) -> Result<String, String>;
@@ -213,6 +250,8 @@ impl<T: NasaPowerHttpTransport> NasaPowerDailyClient<T> {
             .transport
             .get(&url)
             .map_err(NasaPowerClientError::Transport)?;
+        validate_nasa_power_parameter_series(&response, parameters)
+            .map_err(NasaPowerClientError::Decode)?;
         decode_nasa_power_daily_response(location_id, &response, retrieved_at)
             .map_err(NasaPowerClientError::Decode)
     }
