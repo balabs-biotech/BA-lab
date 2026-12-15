@@ -956,6 +956,49 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
     }
 }
 
+
+/// Native bounded asset transport. Redirects are disabled so a provider asset
+/// URL cannot silently redirect this client to an unreviewed destination.
+#[cfg(not(target_arch = "wasm32"))]
+pub struct UreqStacAssetHttpTransport {
+    agent: ureq::Agent,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for UreqStacAssetHttpTransport {
+    fn default() -> Self {
+        Self {
+            agent: ureq::AgentBuilder::new()
+                .redirects(0)
+                .timeout(std::time::Duration::from_secs(60))
+                .build(),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl StacAssetHttpTransport for UreqStacAssetHttpTransport {
+    fn get_asset(&self, url: &str, max_bytes: usize) -> Result<StacAssetHttpResponse, String> {
+        use std::io::Read;
+
+        if !is_valid_asset_href(url) || max_bytes == 0 {
+            return Err("invalid asset URL or byte limit".to_owned());
+        }
+        let response = self.agent.get(url).call().map_err(|error| error.to_string())?;
+        let content_type = response.header("Content-Type").map(str::to_owned);
+        let mut bytes = Vec::new();
+        response
+            .into_reader()
+            .take(max_bytes.saturating_add(1) as u64)
+            .read_to_end(&mut bytes)
+            .map_err(|error| error.to_string())?;
+        if bytes.len() > max_bytes {
+            return Err("asset response exceeds configured byte limit".to_owned());
+        }
+        Ok(StacAssetHttpResponse { content_type, bytes })
+    }
+}
+
 /// Accepts missing or generic transport MIME types, otherwise requires the
 /// STAC-declared media type to match the response MIME type (parameters ignored).
 fn stac_asset_content_type_matches(expected: Option<&str>, actual: Option<&str>) -> bool {
