@@ -1326,7 +1326,9 @@ fn satellite_json_string_field<'a>(
 fn decode_satellite_scene_evidence(
     payload: &str,
 ) -> Result<cultureops_green_tech::SatelliteSceneEvidence, SqliteStorageError> {
-    use cultureops_green_tech::{EnvironmentalProvider, SatelliteScene, SatelliteSceneEvidence};
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
 
     let value: serde_json::Value = serde_json::from_str(payload)
         .map_err(|_| SqliteStorageError::InvalidStoredSatelliteEvidence)?;
