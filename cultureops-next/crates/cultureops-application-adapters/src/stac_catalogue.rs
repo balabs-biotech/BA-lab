@@ -1721,7 +1721,7 @@ mod tests {
         let item = collection["features"][0].clone().to_string();
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
-            &FEATURE_COLLECTION,
+            FEATURE_COLLECTION,
         )
         .unwrap()
         .remove(0);
@@ -1776,7 +1776,7 @@ mod tests {
         let item = collection["features"][0].clone().to_string();
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
-            &FEATURE_COLLECTION,
+            FEATURE_COLLECTION,
         )
         .unwrap()
         .remove(0);
@@ -1825,7 +1825,7 @@ mod tests {
         let item = collection["features"][0].clone().to_string();
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
-            &FEATURE_COLLECTION,
+            FEATURE_COLLECTION,
         )
         .unwrap()
         .remove(0);
@@ -1886,7 +1886,7 @@ mod tests {
         let item = collection["features"][0].clone().to_string();
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
-            &FEATURE_COLLECTION,
+            FEATURE_COLLECTION,
         )
         .unwrap()
         .remove(0);
@@ -1923,16 +1923,13 @@ mod tests {
     fn refresh_scene_assets_rejects_changed_scene_identity() {
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
-            &FEATURE_COLLECTION,
+            FEATURE_COLLECTION,
         )
         .unwrap()
         .remove(0);
         let changed_item = FEATURE_COLLECTION
             .replace("S2A_20260101T103421", "S2B_20260101T103421")
-            .replace(
-                "https://catalogue.example/items/S2A_20260101T103421",
-                "https://catalogue.example/items/S2A_20260101T103421",
-            );
+;
         let item: serde_json::Value = serde_json::from_str(&changed_item).unwrap();
         let client = super::StacItemSearchClient::new(
             "https://catalogue.example/search",
@@ -1954,7 +1951,7 @@ mod tests {
     fn refresh_scene_assets_rejects_an_item_from_another_origin() {
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
-            &FEATURE_COLLECTION,
+            FEATURE_COLLECTION,
         )
         .unwrap()
         .remove(0);
@@ -2064,7 +2061,7 @@ mod tests {
         }]);
 
         let mut second_page: serde_json::Value = serde_json::from_str(
-            &FEATURE_COLLECTION
+            FEATURE_COLLECTION
                 .replace("S2A_20260101T103421", "S2B_20260102T103421")
                 .replace("2026-01-01T10:34:21Z", "2026-01-02T10:34:21Z")
                 .replace(
