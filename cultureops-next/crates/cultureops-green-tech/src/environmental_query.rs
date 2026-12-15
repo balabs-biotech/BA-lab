@@ -344,6 +344,158 @@ pub trait EnvironmentalContextProviderPort {
     ) -> Result<Vec<ExternalEnvironmentalObservation>, Self::Error>;
 }
 
+
+/// NASA POWER daily point-query community, kept explicit in source provenance.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NasaPowerCommunity {
+    Ag,
+    Re,
+}
+
+impl NasaPowerCommunity {
+    fn code(self) -> &'static str {
+        match self {
+            Self::Ag => "AG",
+            Self::Re => "RE",
+        }
+    }
+}
+
+/// Allow-listed NASA POWER daily parameters. Codes are the provider's API identifiers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NasaPowerParameter {
+    TemperatureAt2M,
+    TemperatureMinimumAt2M,
+    TemperatureMaximumAt2M,
+    PrecipitationCorrected,
+    RelativeHumidityAt2M,
+    WindSpeedAt10M,
+}
+
+impl NasaPowerParameter {
+    fn code(self) -> &'static str {
+        match self {
+            Self::TemperatureAt2M => "T2M",
+            Self::TemperatureMinimumAt2M => "T2M_MIN",
+            Self::TemperatureMaximumAt2M => "T2M_MAX",
+            Self::PrecipitationCorrected => "PRECTOTCORR",
+            Self::RelativeHumidityAt2M => "RH2M",
+            Self::WindSpeedAt10M => "WS10M",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NasaPowerRequestError {
+    InvalidCoordinates,
+    InvalidDate,
+    InvalidDateRange,
+    EmptyParameters,
+    DuplicateParameter,
+}
+
+/// Deterministic, validated request for NASA POWER's daily point endpoint.
+///
+/// This is a transport-neutral request contract; executing HTTP and normalizing
+/// the provider response belong to an infrastructure adapter.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NasaPowerDailyPointRequest {
+    latitude: f64,
+    longitude: f64,
+    start_date: String,
+    end_date: String,
+    community: NasaPowerCommunity,
+    parameters: Vec<NasaPowerParameter>,
+}
+
+impl NasaPowerDailyPointRequest {
+    pub fn new(
+        latitude: f64,
+        longitude: f64,
+        start_date: impl Into<String>,
+        end_date: impl Into<String>,
+        community: NasaPowerCommunity,
+        parameters: Vec<NasaPowerParameter>,
+    ) -> Result<Self, NasaPowerRequestError> {
+        if !latitude.is_finite()
+            || !longitude.is_finite()
+            || !(-90.0..=90.0).contains(&latitude)
+            || !(-180.0..=180.0).contains(&longitude)
+        {
+            return Err(NasaPowerRequestError::InvalidCoordinates);
+        }
+        let start_date = start_date.into();
+        let end_date = end_date.into();
+        if !valid_power_date(&start_date) || !valid_power_date(&end_date) {
+            return Err(NasaPowerRequestError::InvalidDate);
+        }
+        if start_date > end_date {
+            return Err(NasaPowerRequestError::InvalidDateRange);
+        }
+        if parameters.is_empty() {
+            return Err(NasaPowerRequestError::EmptyParameters);
+        }
+        for (index, parameter) in parameters.iter().enumerate() {
+            if parameters[..index].contains(parameter) {
+                return Err(NasaPowerRequestError::DuplicateParameter);
+            }
+        }
+
+        Ok(Self {
+            latitude,
+            longitude,
+            start_date,
+            end_date,
+            community,
+            parameters,
+        })
+    }
+
+    pub fn latitude(&self) -> f64 { self.latitude }
+    pub fn longitude(&self) -> f64 { self.longitude }
+    pub fn start_date(&self) -> &str { &self.start_date }
+    pub fn end_date(&self) -> &str { &self.end_date }
+    pub fn community(&self) -> NasaPowerCommunity { self.community }
+    pub fn parameters(&self) -> &[NasaPowerParameter] { &self.parameters }
+
+    /// Produces the canonical HTTPS URL using only validated, allow-listed values.
+    pub fn url(&self) -> String {
+        let parameters = self.parameters.iter().map(|parameter| parameter.code()).collect::<Vec<_>>().join(",");
+        format!(
+            "https://power.larc.nasa.gov/api/temporal/daily/point?parameters={parameters}&community={}&longitude={}&latitude={}&start={}&end={}&format=JSON",
+            self.community.code(),
+            self.longitude,
+            self.latitude,
+            self.start_date,
+            self.end_date,
+        )
+    }
+}
+
+fn valid_power_date(value: &str) -> bool {
+    if value.len() != 8 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return false;
+    }
+    let year = value[0..4].parse::<u32>().ok();
+    let month = value[4..6].parse::<u32>().ok();
+    let day = value[6..8].parse::<u32>().ok();
+    let (Some(year), Some(month), Some(day)) = (year, month, day) else {
+        return false;
+    };
+    if year == 0 || !(1..=12).contains(&month) {
+        return false;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days).contains(&day)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
