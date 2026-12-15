@@ -3,10 +3,10 @@ import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=public-pet
 const LANGS=["fr","en","ar","pt"];
 const PALETTE={microbiology:"#79a991",plants:"#8fb58c",ecology:"#c19b73",bioprocesses:"#b58d73",biomaterials:"#c88773",instrumentation:"#7eaaa3",digital:"#aa9cbb",physical:"#b5b58d"};
 const COPY={
-fr:{title:"Réseau vivant",desc:"La mycologie au cœur de BA Labs, reliée à huit univers scientifiques autonomes.",hint:"GLISSER · PINCER POUR ZOOMER · CLIQUER POUR EXPLORER",root:"UNIVERS",branch:"BRANCHE",leaf:"RESSOURCE",open:"Ouvrir la ressource ↗",children:"ramifications",home:"Vue globale",loading:"Déploiement du réseau…",error:"Impossible de charger le réseau.",focus:"Centrer",back:"Vue précédente",count:"éléments",relations:"Connexions documentées"},
-en:{title:"Living network",desc:"Mycology at the heart of BA Labs, connected to eight independent scientific universes.",hint:"DRAG · PINCH TO ZOOM · CLICK TO EXPLORE",root:"UNIVERSE",branch:"BRANCH",leaf:"RESOURCE",open:"Open resource ↗",children:"branches",home:"Overview",loading:"Growing the network…",error:"Could not load the network.",focus:"Focus",back:"Previous view",count:"items",relations:"Documented connections"},
-ar:{title:"الشبكة الحية",desc:"علم الفطريات في قلب BA Labs، مرتبط بثمانية عوالم علمية مستقلة.",hint:"اسحب · كبّر بإصبعين · انقر للاستكشاف",root:"العالم",branch:"فرع",leaf:"مورد",open:"افتح المورد ↗",children:"تفرعات",home:"نظرة عامة",loading:"جارٍ بناء الشبكة…",error:"تعذّر تحميل الشبكة.",focus:"تركيز",back:"المنظور السابق",count:"عنصر",relations:"روابط موثقة"},
-pt:{title:"Rede viva",desc:"A micologia no centro da BA Labs, ligada a oito universos científicos autónomos.",hint:"ARRASTAR · PINÇA PARA ZOOM · CLIQUE PARA EXPLORAR",root:"UNIVERSO",branch:"RAMO",leaf:"RECURSO",open:"Abrir recurso ↗",children:"ramificações",home:"Visão geral",loading:"A expandir a rede…",error:"Não foi possível carregar a rede.",focus:"Focar",back:"Vista anterior",count:"itens",relations:"Ligações documentadas"}};
+fr:{title:"Réseau vivant",desc:"La mycologie au cœur de BA Labs, reliée à huit univers scientifiques autonomes.",hint:"GLISSER · PINCER POUR ZOOMER · CLIQUER POUR EXPLORER",root:"UNIVERS",branch:"BRANCHE",leaf:"RESSOURCE",open:"Ouvrir la ressource ↗",children:"ramifications",home:"Vue globale",loading:"Déploiement du réseau…",error:"Impossible de charger le réseau.",focus:"Centrer",back:"Vue précédente",count:"éléments",relations:"Connexions documentées",index:"Pages",indexTitle:"Pages documentées",indexEyebrow:"CARTOGRAPHIE NOTION",indexSearch:"Rechercher une page ou un sujet…",indexEmpty:"Aucune page correspondante."},
+en:{title:"Living network",desc:"Mycology at the heart of BA Labs, connected to eight independent scientific universes.",hint:"DRAG · PINCH TO ZOOM · CLICK TO EXPLORE",root:"UNIVERSE",branch:"BRANCH",leaf:"RESOURCE",open:"Open resource ↗",children:"branches",home:"Overview",loading:"Growing the network…",error:"Could not load the network.",focus:"Focus",back:"Previous view",count:"items",relations:"Documented connections",index:"Pages",indexTitle:"Documented pages",indexEyebrow:"NOTION MAP",indexSearch:"Search a page or topic…",indexEmpty:"No matching pages."},
+ar:{title:"الشبكة الحية",desc:"علم الفطريات في قلب BA Labs، مرتبط بثمانية عوالم علمية مستقلة.",hint:"اسحب · كبّر بإصبعين · انقر للاستكشاف",root:"العالم",branch:"فرع",leaf:"مورد",open:"افتح المورد ↗",children:"تفرعات",home:"نظرة عامة",loading:"جارٍ بناء الشبكة…",error:"تعذّر تحميل الشبكة.",focus:"تركيز",back:"المنظور السابق",count:"عنصر",relations:"روابط موثقة",index:"الصفحات",indexTitle:"الصفحات الموثقة",indexEyebrow:"خريطة NOTION",indexSearch:"ابحث عن صفحة أو موضوع…",indexEmpty:"لا توجد صفحات مطابقة."},
+pt:{title:"Rede viva",desc:"A micologia no centro da BA Labs, ligada a oito universos científicos autónomos.",hint:"ARRASTAR · PINÇA PARA ZOOM · CLIQUE PARA EXPLORAR",root:"UNIVERSO",branch:"RAMO",leaf:"RECURSO",open:"Abrir recurso ↗",children:"ramificações",home:"Visão geral",loading:"A expandir a rede…",error:"Não foi possível carregar a rede.",focus:"Focar",back:"Vista anterior",count:"itens",relations:"Ligações documentadas",index:"Páginas",indexTitle:"Páginas documentadas",indexEyebrow:"MAPA NOTION",indexSearch:"Pesquisar página ou tema…",indexEmpty:"Nenhuma página correspondente."}};
 
 const HUB={
  fr:{id:"mycology-center",title:"🍄 Mycologie",description:"Le cœur identitaire et opérationnel de BA Labs : diversité fongique, physiologie, taxonomie, cultures, multiplication, substrats, interactions, applications, production et contrôle qualité.",url:"https://app.notion.com/p/3e273152f1718161b154d8b8fc50f063"},
@@ -101,6 +101,39 @@ function updateBreadcrumbs(){
  if(!path.length){const li=el("li","", "BA Labs");nav.append(li);return;}
  path.forEach((node,index)=>{const li=el("li",""),button=el("button","breadcrumb-link",node.title);button.type="button";button.setAttribute("aria-current",index===path.length-1?"page":"false");button.onclick=()=>focusNode(node);li.append(button);nav.append(li);});
 }
+function renderPageIndex(query=""){
+ const panel=$("pageIndexResults"),count=$("pageIndexCount");
+ if(!panel||!count)return;
+ const needle=String(query||"").trim().toLocaleLowerCase(lang);
+ const pages=nodes.filter(node=>node.data?.notionId);
+ const filtered=pages.filter(node=>{
+  const root=byId.get(node.rootId);
+  const haystack=[node.title,node.data?.description,root?.title].filter(Boolean).join(" ").toLocaleLowerCase(lang);
+  return !needle||haystack.includes(needle);
+ }).sort((a,b)=>a.level-b.level||a.title.localeCompare(b.title,lang));
+ count.textContent=filtered.length+" "+t("count");
+ panel.replaceChildren();
+ if(!filtered.length){panel.append(el("p","page-index-empty",t("indexEmpty")));return;}
+ const fragment=document.createDocumentFragment();
+ for(const node of filtered){
+  const root=byId.get(node.rootId);
+  const button=el("button","page-index-result");
+  button.type="button";
+  button.dataset.nodeId=node.id;
+  button.append(el("strong","",node.title));
+  button.append(el("small","",((root&&root.id!==node.id)?root.title:t("root"))+" · "+(node.level===0?t("root"):node.level===1?t("branch"):t("leaf"))));
+  button.onclick=()=>{setPageIndex(false);focusNode(node);};
+  fragment.append(button);
+ }
+ panel.append(fragment);
+}
+function setPageIndex(open){
+ const panel=$("pageIndex"),button=$("indexToggle");
+ if(!panel||!button)return;
+ panel.hidden=!open;
+ button.setAttribute("aria-expanded",String(open));
+ if(open){renderPageIndex($("pageSearch").value);$("pageSearch").focus();}
+}
 function updateSelection(){
  const box=$("selection");updateBreadcrumbs();
  $("back").disabled=!viewHistory.length;
@@ -151,6 +184,11 @@ function renderAccessible(){const nav=$("accessibleNodes");nav.replaceChildren()
 function updateUI(){
  document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";canvas.dataset.lang=lang;
  $("heading").textContent=t("title");$("description").textContent=t("desc");$("hint").textContent=t("hint");$("kicker").textContent=t("home");$("language").value=lang;
+ const indexToggle=$("indexToggle");if(indexToggle)indexToggle.textContent="⌕ "+t("index");
+ const indexTitle=$("pageIndexTitle");if(indexTitle)indexTitle.textContent=t("indexTitle");
+ const indexEyebrow=$("pageIndexEyebrow");if(indexEyebrow)indexEyebrow.textContent=t("indexEyebrow");
+ const pageSearch=$("pageSearch");if(pageSearch)pageSearch.placeholder=t("indexSearch");
+ if($("pageIndex")&&!$("pageIndex").hidden)renderPageIndex(pageSearch?.value||"");
  const legend=$("relationLegend");
  if(legend){
   const labels={fr:["Lien Notion","Lien de contenu","Ramification"],en:["Notion link","Content relation","Hyphal branch"],ar:["رابط Notion","صلة في المحتوى","تفرّع خيطي"],pt:["Ligação Notion","Relação no conteúdo","Ramificação"]}[lang]||["Notion link","Content relation","Hyphal branch"];
@@ -177,6 +215,10 @@ canvas.addEventListener("pointerdown",pointerDown);canvas.addEventListener("poin
 
 
 canvas.addEventListener("wheel",e=>{e.preventDefault();const r=canvas.getBoundingClientRect();zoom(e.deltaY<0?1.16:.86,e.clientX-r.left,e.clientY-r.top);},{passive:false});
+$("indexToggle").onclick=()=>setPageIndex($("pageIndex").hidden);
+$("pageIndexClose").onclick=()=>setPageIndex(false);
+$("pageSearch").oninput=e=>renderPageIndex(e.target.value);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!$("pageIndex").hidden)setPageIndex(false);});
 $("zoomIn").onclick=()=>zoom(1.25);$("zoomOut").onclick=()=>zoom(.8);$("reset").onclick=()=>{fitOverview();selected=null;viewHistory=[];syncUniverseRail(null);syncExplorerUrl();updateSelection();if(reduced){scale=targetScale;offset={...targetOffset};}draw();};$("back").onclick=()=>{if(viewHistory.length){const previous=viewHistory.pop();selected=previous.selected||null;syncUniverseRail(selected);syncExplorerUrl();targetScale=previous.scale;targetOffset={...previous.offset};if(reduced){scale=targetScale;offset={...targetOffset};draw();}updateSelection();}else{$("reset").click();}};
 $("language").onchange=e=>{const l=e.target.value;if(!LANGS.includes(l))return;lang=l;$("loading").hidden=false;try{localStorage.setItem("balabs-language",l);}catch(_){}loadTree();};
 window.addEventListener("balabs:focus-domain",event=>{const target=event.detail?.domain;const root=nodes.find(n=>n.level===0&&n.id===target);if(root)focusNode(root);});
@@ -190,6 +232,6 @@ function animate(){raf=0;if(!canAnimate())return;scale+=(targetScale-scale)*.12;
 const visibilityObserver="IntersectionObserver" in window?new IntersectionObserver(entries=>{inViewport=entries[0]?.isIntersecting??true;if(canAnimate())startAnimation();else stopAnimation();},{threshold:.01}):null;
 if(visibilityObserver)visibilityObserver.observe(canvas);
 document.addEventListener("visibilitychange",()=>{if(canAnimate())startAnimation();else stopAnimation();});
-async function loadTree(){try{const res=await fetch("./notion-tree."+lang+".json",{cache:"no-cache"});if(!res.ok)throw Error("Tree HTTP "+res.status);const data=await res.json();tree=data.domains||[];mycologyChildren=data.mycology?.children||[];if(mycologyChildren.length!==3)throw Error("Expected 3 direct MYCOLOGIE Notion subpages; received "+mycologyChildren.length);if(tree.length!==8)throw Error("Expected 8 scientific universes; received "+tree.length);const expected=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];if(expected.some(id=>!tree.some(item=>item.id===id)))throw Error("The public universe manifest does not match the approved eight-universe architecture.");viewHistory=[];buildNetwork();fitOverview();scale=targetScale;offset={...targetOffset};selected=null;syncUniverseRail(null);updateUI();updateSelection();draw();const params=new URLSearchParams(location.search);const requestedNodeId=params.get("node");const requestedDomain=params.get("domain");const requestedNode=byId.get(requestedNodeId);const requestedRoot=nodes.find(n=>n.level===0&&n.id===requestedDomain);if(requestedNode)focusNode(requestedNode);else if(requestedRoot)focusNode(requestedRoot);else syncExplorerUrl();$("loading").hidden=true;}catch(e){console.error(e);$("loading").querySelector("p").textContent=t("error");}}
+async function loadTree(){try{const res=await fetch("./notion-tree."+lang+".json",{cache:"no-cache"});if(!res.ok)throw Error("Tree HTTP "+res.status);const data=await res.json();tree=data.domains||[];mycologyChildren=data.mycology?.children||[];if(mycologyChildren.length!==3)throw Error("Expected 3 direct MYCOLOGIE Notion subpages; received "+mycologyChildren.length);if(tree.length!==8)throw Error("Expected 8 scientific universes; received "+tree.length);const expected=["microbiology","plants","ecology","bioprocesses","biomaterials","instrumentation","digital","physical"];if(expected.some(id=>!tree.some(item=>item.id===id)))throw Error("The public universe manifest does not match the approved eight-universe architecture.");viewHistory=[];buildNetwork();fitOverview();scale=targetScale;offset={...targetOffset};selected=null;syncUniverseRail(null);updateUI();updateSelection();if(!$("pageIndex").hidden)renderPageIndex($("pageSearch").value);draw();const params=new URLSearchParams(location.search);const requestedNodeId=params.get("node");const requestedDomain=params.get("domain");const requestedNode=byId.get(requestedNodeId);const requestedRoot=nodes.find(n=>n.level===0&&n.id===requestedDomain);if(requestedNode)focusNode(requestedNode);else if(requestedRoot)focusNode(requestedRoot);else syncExplorerUrl();$("loading").hidden=true;}catch(e){console.error(e);$("loading").querySelector("p").textContent=t("error");}}
 async function init(){pixiRenderer=await createPixiRenderer(canvas);let l=new URLSearchParams(location.search).get("lang");try{if(!LANGS.includes(l))l=localStorage.getItem("balabs-language");}catch(_){}lang=LANGS.includes(l)?l:"fr";resize();await loadTree();startAnimation();}
 init().catch(error=>{console.error("PixiJS initialization failed",error);const loading=$("loading");loading.querySelector("p").textContent="Le moteur graphique WebGL n’a pas pu démarrer. Rechargez la page ou essayez un navigateur compatible.";});
