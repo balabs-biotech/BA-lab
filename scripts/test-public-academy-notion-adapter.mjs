@@ -6,7 +6,7 @@ for(const lang of ["fr","en","ar","pt"]){
  const manifest=JSON.parse(readFileSync(new URL(`../ecosystem/notion-tree.${lang}.json`,import.meta.url),"utf8"));
  const graph=createPublicMycologyNetwork(manifest.domains,manifest.mycology);
  assert.equal(graph.stats.mycologySubpageCount,3);
- const universeRoots=graph.nodes.filter(node=>node.parent===null&&node.id!=="mycology-center");
+ const universeRoots=graph.nodes.filter(node=>node.level===0&&node.id!=="mycology-center");
  assert.equal(universeRoots.length,8);
  const rootDistances=universeRoots.map(node=>({id:node.id,distance:Math.hypot(node.x,node.y)}));
  assert.ok(rootDistances.every(root=>root.distance>150),`${lang}: universe roots must remain outside the central MYCOLOGIE territory; ${JSON.stringify(rootDistances)}`); const radii=rootDistances.map(root=>root.distance);
