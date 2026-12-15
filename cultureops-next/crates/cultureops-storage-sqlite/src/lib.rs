@@ -8362,6 +8362,34 @@ mod application_unit_of_work_tests {
             RequestId::parse("application-uow-request").unwrap(),
         )
     }
+    
+    fn satellite_evidence(
+        scene_id: &str,
+        asset_keys: &[&str],
+    ) -> cultureops_green_tech::SatelliteSceneEvidence {
+        let scene = cultureops_green_tech::SatelliteScene::new(
+            scene_id,
+            cultureops_green_tech::EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1,
+            None,
+            [-1.0, -1.0, 1.0, 1.0],
+            format!("https://example.com/stac/items/{scene_id}"),
+        )
+        .unwrap();
+        let assets = asset_keys
+            .iter()
+            .map(|key| {
+                cultureops_green_tech::SatelliteAssetDescriptor::new(
+                    *key,
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap()
+            })
+            .collect();
+        cultureops_green_tech::SatelliteSceneEvidence::new(scene, assets).unwrap()
+    }
 
     #[test]
     fn application_unit_of_work_commits_sqlite_writes_durably() {
@@ -9506,6 +9534,9 @@ mod stock_fulfillment_sqlite_port_tests {
 
         let mut write = store.begin_local(&scope).unwrap();
         write
+            .put_satellite_scene_evidence(&satellite_evidence("sentinel-scene-42", &["B04"]))
+            .unwrap();
+        write
             .put_satellite_asset_reference(
                 "sentinel-scene-42",
                 "B04",
@@ -9573,6 +9604,9 @@ mod stock_fulfillment_sqlite_port_tests {
         let sqlite = SqliteLocalStore::open(&database).unwrap();
         let mut write = sqlite.begin_local(&scope).unwrap();
         write
+            .put_satellite_scene_evidence(&satellite_evidence("sentinel-scene-roundtrip", &["B08"]))
+            .unwrap();
+        write
             .put_satellite_asset_reference(
                 "sentinel-scene-roundtrip",
                 "B08",
@@ -9617,6 +9651,9 @@ mod stock_fulfillment_sqlite_port_tests {
         let store = SqliteLocalStore::open(&path).unwrap();
         let scope = LocalStorageScope::from_context(&context());
         let mut write = store.begin_local(&scope).unwrap();
+        write
+            .put_satellite_scene_evidence(&satellite_evidence("scene-1", &["B04"]))
+            .unwrap();
 
         assert!(matches!(
             write.put_satellite_asset_reference("scene-1", "B04", "NOT-A-DIGEST", 10),
@@ -9644,4 +9681,36 @@ mod stock_fulfillment_sqlite_port_tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn satellite_blob_reference_requires_a_known_scene_and_asset_key() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-satellite-unknown-reference-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = LocalStorageScope::from_context(&context());
+        let mut write = store.begin_local(&scope).unwrap();
+        write
+            .put_satellite_scene_evidence(&satellite_evidence("known-scene", &["B04"]))
+            .unwrap();
+
+        let digest = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        assert!(matches!(
+            write.put_satellite_asset_reference("missing-scene", "B04", digest, 10),
+            Err(SqliteStorageError::InvalidSatelliteAssetReference)
+        ));
+        assert!(matches!(
+            write.put_satellite_asset_reference("known-scene", "B08", digest, 10),
+            Err(SqliteStorageError::InvalidSatelliteAssetReference)
+        ));
+        write
+            .put_satellite_asset_reference("known-scene", "B04", digest, 10)
+            .unwrap();
+        write.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
