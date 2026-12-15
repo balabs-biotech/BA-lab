@@ -1,3 +1,106 @@
+//! Validated derived products calculated from satellite scene assets.
+
+use crate::SatelliteSceneEvidence;
+
+/// Validation failures for a derived satellite NDVI product.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SatelliteNdviError {
+    UnknownBandAsset,
+    DuplicateBandAsset,
+    NoValidPixels,
+    PixelCountOverflow,
+    InvalidStatistics,
+}
+
+/// Stable processing identifier for the current NDVI calculation contract.
+pub const SATELLITE_NDVI_ALGORITHM_VERSION: &str = "ndvi-v1";
+
+/// NDVI summary tied to the exact scene and source-band assets used to derive it.
+/// Raster bytes remain in the blob store; this record stores reproducible provenance
+/// and summary statistics only.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdviProduct {
+    scene_id: String,
+    acquired_at: i64,
+    red_asset_key: String,
+    nir_asset_key: String,
+    valid_pixels: usize,
+    no_data_pixels: usize,
+    zero_reflectance_pixels: usize,
+    minimum: f64,
+    maximum: f64,
+    mean: f64,
+    algorithm_version: &'static str,
+}
+
+impl SatelliteNdviProduct {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        evidence: &SatelliteSceneEvidence,
+        red_asset_key: impl Into<String>,
+        nir_asset_key: impl Into<String>,
+        valid_pixels: usize,
+        no_data_pixels: usize,
+        zero_reflectance_pixels: usize,
+        minimum: f64,
+        maximum: f64,
+        mean: f64,
+    ) -> Result<Self, SatelliteNdviError> {
+        let red_asset_key = red_asset_key.into();
+        let nir_asset_key = nir_asset_key.into();
+        if red_asset_key == nir_asset_key {
+            return Err(SatelliteNdviError::DuplicateBandAsset);
+        }
+        let has_asset = |key: &str| evidence.assets().iter().any(|asset| asset.key() == key);
+        if !has_asset(&red_asset_key) || !has_asset(&nir_asset_key) {
+            return Err(SatelliteNdviError::UnknownBandAsset);
+        }
+        if valid_pixels == 0 {
+            return Err(SatelliteNdviError::NoValidPixels);
+        }
+        valid_pixels
+            .checked_add(no_data_pixels)
+            .and_then(|count| count.checked_add(zero_reflectance_pixels))
+            .ok_or(SatelliteNdviError::PixelCountOverflow)?;
+        if !minimum.is_finite()
+            || !maximum.is_finite()
+            || !mean.is_finite()
+            || minimum < -1.0
+            || maximum > 1.0
+            || minimum > mean
+            || mean > maximum
+        {
+            return Err(SatelliteNdviError::InvalidStatistics);
+        }
+
+        Ok(Self {
+            scene_id: evidence.scene().id().as_str().to_owned(),
+            acquired_at: evidence.scene().acquired_at(),
+            red_asset_key,
+            nir_asset_key,
+            valid_pixels,
+            no_data_pixels,
+            zero_reflectance_pixels,
+            minimum,
+            maximum,
+            mean,
+            algorithm_version: SATELLITE_NDVI_ALGORITHM_VERSION,
+        })
+    }
+
+    pub fn scene_id(&self) -> &str { &self.scene_id }
+    pub fn acquired_at(&self) -> i64 { self.acquired_at }
+    pub fn red_asset_key(&self) -> &str { &self.red_asset_key }
+    pub fn nir_asset_key(&self) -> &str { &self.nir_asset_key }
+    pub fn valid_pixels(&self) -> usize { self.valid_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn zero_reflectance_pixels(&self) -> usize { self.zero_reflectance_pixels }
+    pub fn minimum(&self) -> f64 { self.minimum }
+    pub fn maximum(&self) -> f64 { self.maximum }
+    pub fn mean(&self) -> f64 { self.mean }
+    pub fn algorithm_version(&self) -> &'static str { self.algorithm_version }
+}
+
 //! Tests for durable Sentinel-2 vegetation-index products.
 
 #[cfg(test)]
