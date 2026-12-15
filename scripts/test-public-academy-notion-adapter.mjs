@@ -29,9 +29,9 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.byId.get("myco-resources").data.children.length,4);
  assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
  assert.equal(graph.byId.get("myco-other").data.children.length,10);
- assert.equal(graph.edges.filter(edge=>edge.hubLink).length,0,"The public explorer must follow the Academy no-spoke morphology");
+ assert.equal(graph.edges.filter(edge=>edge.hubLink).length,0,"The public explorer must follow the public no-spoke morphology");
  assert.ok(graph.nodes.filter(node=>node.level>0).every(node=>node.parent&&graph.byId.has(node.parent)));
- console.log(`✓ ${lang}: Notion parent/child adapter connected to Academy graph`);
+ console.log(`✓ ${lang}: Notion parent/child adapter connected to shared biological graph`);
 }
 const graphSource=readFileSync(new URL("../ecosystem/explorer-2d-graph.js",import.meta.url),"utf8");
 const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
@@ -49,7 +49,7 @@ assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),\.22\)
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
 
 assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
-assert.match(rendererSource,/createAcademyPixiRenderer/);
+assert.match(rendererSource,/createSharedPixiRenderer/);
 assert.match(rendererSource,/hub: 1\.5/);
 assert.match(rendererSource,/primary: 1\.5/);
 assert.match(rendererSource,/verified: 1\.2/);
@@ -60,4 +60,4 @@ assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
 assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"Documented cross-links must stay hidden in the global view while local biological anastomoses remain visible");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
-console.log("✓ Academy engine delegation and lineage thickness contract");
+console.log("✓ shared biological engine delegation and lineage thickness contract");
