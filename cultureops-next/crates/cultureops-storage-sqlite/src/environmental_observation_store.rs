@@ -342,6 +342,89 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_provider_ingests_and_persists_real_decoded_daily_series() {
+        use cultureops_application_adapters::{
+            NasaPowerClock, NasaPowerDailyClient, NasaPowerEnvironmentalContextProvider,
+            NasaPowerHttpTransport,
+        };
+
+        struct FixtureTransport;
+        impl NasaPowerHttpTransport for FixtureTransport {
+            fn get(&self, url: &str) -> Result<String, String> {
+                assert!(url.starts_with(
+                    "https://power.larc.nasa.gov/api/temporal/daily/point?"
+                ));
+                Ok(r#"{
+                    "properties":{"parameter":{
+                        "T2M":{"20200101":1.36,"20200102":-999.0},
+                        "RH2M":{"20200101":65.0}
+                    }},
+                    "parameters":{
+                        "T2M":{"units":"C"},
+                        "RH2M":{"units":"%"}
+                    }
+                }"#.to_owned())
+            }
+        }
+
+        struct FixedClock;
+        impl NasaPowerClock for FixedClock {
+            fn unix_timestamp(&self) -> i64 {
+                1_800_100_000
+            }
+        }
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scope = scope("user-nasa-integration", "org-nasa-integration");
+        let sites = sites();
+        let current = EnvironmentalObservationRegister::default();
+        let provider = NasaPowerEnvironmentalContextProvider::new(
+            NasaPowerDailyClient::new(FixtureTransport),
+            sites.clone(),
+            FixedClock,
+            vec!["T2M".to_owned(), "RH2M".to_owned()],
+        );
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("field-a").unwrap(),
+            1_577_836_800,
+            1_578_009_600,
+        )
+        .unwrap();
+
+        let ingested = cultureops_application_adapters::ingest_and_persist_environmental_context(
+            &provider,
+            &query,
+            &current,
+            &sites,
+            |register| {
+                let mut transaction = store.begin_local(&scope).map_err(|_| "begin failed")?;
+                transaction
+                    .save_environmental_observations(register)
+                    .map_err(|_| "save failed")?;
+                transaction.commit().map_err(|_| "commit failed")
+            },
+        )
+        .unwrap();
+
+        assert_eq!(ingested.observations().len(), 3);
+        assert!(ingested.observations().iter().any(|observation| {
+            observation.parameter_code() == "T2M"
+                && observation.quality() == EnvironmentalQuality::NoData
+                && observation.value() == -999.0
+        }));
+
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read.load_environmental_observations(&sites).unwrap();
+        assert_eq!(restored, ingested);
+        assert_eq!(restored.observations().len(), 3);
+
+        drop(read);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn environmental_observations_survive_sqlite_reopen_with_provenance_and_quality() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
