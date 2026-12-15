@@ -92,12 +92,12 @@ assert.match(sharedRenderer,/anastomosisStrokeAlpha/,"The shared renderer must a
 assert.match(rendererSource,/anastomosisStrokeAlpha: 0\.14/,"The public overview must keep interterritory anastomoses subordinate to the eight-universe structure");
 assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.level===0&&e\.b\.level===0/,"Public verified universe relations must follow the outside of the Petri-sphere, not cut through its centre");
 assert.match(rendererSource,/verifiedEdgeAlpha: 0\.12/,"Public evidence links must remain visible but subdued in the global overview");
-assert.match(rendererSource,/routeRootRelationsAlongRing: false/,"The public overview keeps verified root relations direct instead of creating perimeter arcs");
+assert.match(rendererSource,/routeRootRelationsAlongRing: true/,"The public overview routes verified root relations along the Petri-sphere perimeter");
 assert.match(sharedRenderer,/routeCrossRelationsAlongRing&&e\.verified&&e\.cross&&e\.a\.rootId!==e\.b\.rootId/,"Verified cross-universe content links must route around the outer Petri-sphere perimeter");
-assert.match(rendererSource,/routeCrossRelationsAlongRing: false/,"The public overview keeps verified cross-universe links direct instead of drawing perimeter arcs");
+assert.match(rendererSource,/routeCrossRelationsAlongRing: true/,"The public overview routes verified cross-universe links along the Petri-sphere perimeter");
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
-assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"The shared renderer retains a configurable cross-link zoom gate; the public adapter disables that gate for its initial overview");
+assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"The shared renderer retains a configurable cross-link zoom gate; the public adapter keeps documented cross-links visible in its initial overview");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8"),/canvas\.dataset\.lang=lang/);
 console.log("✓ shared biological engine delegation and lineage thickness contract");
