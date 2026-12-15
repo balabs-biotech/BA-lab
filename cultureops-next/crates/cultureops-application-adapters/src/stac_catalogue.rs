@@ -448,7 +448,69 @@ fn is_valid_https_url(value: &str) -> bool {
 
 /// Accepts absolute HTTPS asset links with a valid authority and no credentials.
 fn is_valid_asset_href(value: &str) -> bool {
-    is_valid_https_url(value)
+    if !is_valid_https_url(value) {
+        return false;
+    }
+    let Ok(url) = url::Url::parse(value) else {
+        return false;
+    };
+    let Some(host) = url.host() else {
+        return false;
+    };
+    match host {
+        url::Host::Domain(domain) => {
+            let domain = domain.trim_end_matches('.').to_ascii_lowercase();
+            domain.contains('.')
+                && ![
+                    ".localhost",
+                    ".local",
+                    ".internal",
+                    ".home.arpa",
+                    ".example",
+                    ".test",
+                    ".invalid",
+                ]
+                .iter()
+                .any(|suffix| domain.ends_with(suffix))
+                && domain != "localhost"
+        }
+        url::Host::Ipv4(address) => is_public_asset_ipv4(address),
+        url::Host::Ipv6(address) => is_public_asset_ipv6(address),
+    }
+}
+
+fn is_public_asset_ipv4(address: std::net::Ipv4Addr) -> bool {
+    let octets = address.octets();
+    let in_range = |network: [u8; 4], prefix: u8| {
+        let mask = u32::MAX.checked_shl((32 - prefix) as u32).unwrap_or(0);
+        (u32::from(address) & mask) == (u32::from(std::net::Ipv4Addr::from(network)) & mask)
+    };
+
+    !(address.is_unspecified()
+        || address.is_loopback()
+        || address.is_private()
+        || address.is_link_local()
+        || address.is_broadcast()
+        || address.is_multicast()
+        || octets[0] == 0
+        || in_range([100, 64, 0, 0], 10)
+        || in_range([192, 0, 0, 0], 24)
+        || in_range([192, 0, 2, 0], 24)
+        || in_range([198, 18, 0, 0], 15)
+        || in_range([198, 51, 100, 0], 24)
+        || in_range([203, 0, 113, 0], 24))
+}
+
+fn is_public_asset_ipv6(address: std::net::Ipv6Addr) -> bool {
+    let segments = address.segments();
+    let global_unicast = segments[0] & 0xe000 == 0x2000;
+    global_unicast
+        && !address.is_unspecified()
+        && !address.is_loopback()
+        && !address.is_multicast()
+        && !address.is_unique_local()
+        && !address.is_unicast_link_local()
+        && !(segments[0] == 0x2001 && segments[1] == 0x0db8)
 }
 
 /// Pagination is restricted to the configured HTTPS origin to prevent a
@@ -1045,7 +1107,7 @@ mod tests {
             "\"links\": [",
             "\"assets\": {
                 \"visual\": {
-                    \"href\": \"https://assets.example/preview.tif\",
+                    \"href\": \"https://assets.example.com/preview.tif\",
                     \"type\": \"image/tiff; application=geotiff\",
                     \"roles\": [\"overview\"]
                 }
@@ -1065,7 +1127,7 @@ mod tests {
         assert_eq!(records[0].assets[0].key, "visual");
         assert_eq!(
             records[0].assets[0].href,
-            "https://assets.example/preview.tif"
+            "https://assets.example.com/preview.tif"
         );
         assert_eq!(
             records[0].assets[0].media_type.as_deref(),
@@ -1288,7 +1350,7 @@ mod tests {
             "\"links\": [",
             "\"assets\": {
                 \"visual\": {
-                    \"href\": \"https://assets.example/image.tif?token=temporary\",
+                    \"href\": \"https://assets.example.com/image.tif?token=temporary\",
                     \"type\": \"image/tiff\",
                     \"roles\": [\"visual\"]
                 }
@@ -1599,7 +1661,7 @@ mod tests {
             serde_json::from_str(FEATURE_COLLECTION).unwrap();
         collection["features"][0]["assets"] = serde_json::json!({
             "visual": {
-                "href": "https://assets.example/refreshed.tif?token=current",
+                "href": "https://assets.example.com/refreshed.tif?token=current",
                 "type": "image/tiff",
                 "roles": ["visual"]
             }
@@ -1625,7 +1687,7 @@ mod tests {
         assert_eq!(refreshed.assets.len(), 1);
         assert_eq!(
             refreshed.assets[0].href,
-            "https://assets.example/refreshed.tif?token=current"
+            "https://assets.example.com/refreshed.tif?token=current"
         );
     }
 
@@ -1646,7 +1708,7 @@ mod tests {
         let mut collection: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         collection["features"][0]["assets"] = serde_json::json!({
             "visual": {
-                "href": "https://assets.example/refreshed.tif?token=temporary",
+                "href": "https://assets.example.com/refreshed.tif?token=temporary",
                 "type": "image/tiff",
                 "roles": ["data"]
             }
@@ -1674,7 +1736,7 @@ mod tests {
         assert_eq!(downloaded.key, "visual");
         assert_eq!(downloaded.bytes, vec![1, 2, 3, 4]);
         assert_eq!(transport.requested.borrow().as_slice(), &[(
-            "https://assets.example/refreshed.tif?token=temporary".to_owned(), 4
+            "https://assets.example.com/refreshed.tif?token=temporary".to_owned(), 4
         )]);
     }
 
@@ -1683,7 +1745,7 @@ mod tests {
         let mut collection: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         collection["features"][0]["assets"] = serde_json::json!({
             "visual": {
-                "href": "https://assets.example/refreshed.tif?token=temporary",
+                "href": "https://assets.example.com/refreshed.tif?token=temporary",
                 "type": "image/tiff",
                 "roles": ["data"]
             }
@@ -1734,12 +1796,12 @@ mod tests {
             serde_json::from_str(FEATURE_COLLECTION).unwrap();
         collection["features"][0]["assets"] = serde_json::json!({
             "visual": {
-                "href": "https://assets.example/refreshed.tif?token=short-lived",
+                "href": "https://assets.example.com/refreshed.tif?token=short-lived",
                 "type": "image/tiff",
                 "roles": ["visual", "data"]
             },
             "thumbnail": {
-                "href": "https://assets.example/thumbnail.jpg",
+                "href": "https://assets.example.com/thumbnail.jpg",
                 "type": "image/jpeg",
                 "roles": ["thumbnail"]
             }
@@ -1765,7 +1827,7 @@ mod tests {
         assert_eq!(resolved.asset.key, "visual");
         assert_eq!(
             resolved.asset.href,
-            "https://assets.example/refreshed.tif?token=short-lived"
+            "https://assets.example.com/refreshed.tif?token=short-lived"
         );
         assert_eq!(resolved.asset.roles, vec!["visual", "data"]);
         assert_eq!(
@@ -1842,7 +1904,7 @@ mod tests {
             "\"links\": [",
             "\"assets\": {
                 \"visual\": {
-                    \"href\": \"https://assets.example/temporary.tif?token=secret\",
+                    \"href\": \"https://assets.example.com/temporary.tif?token=secret\",
                     \"type\": \"image/tiff\",
                     \"roles\": [\"visual\", \"data\"]
                 }
@@ -1874,12 +1936,12 @@ mod tests {
         let mut page: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         page["features"][0]["assets"] = serde_json::json!({
             "visual": {
-                "href": "https://assets.example/visual.tif?token=temporary",
+                "href": "https://assets.example.com/visual.tif?token=temporary",
                 "type": "image/tiff",
                 "roles": ["visual"]
             },
             "thumbnail": {
-                "href": "https://assets.example/thumbnail.jpg?signature=temporary",
+                "href": "https://assets.example.com/thumbnail.jpg?signature=temporary",
                 "type": "image/jpeg",
                 "roles": ["thumbnail"]
             }
@@ -1915,7 +1977,7 @@ mod tests {
         let mut first_page: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         first_page["features"][0]["assets"] = serde_json::json!({
             "visual": {
-                "href": "https://assets.example/first.tif",
+                "href": "https://assets.example.com/first.tif",
                 "type": "image/tiff",
                 "roles": ["overview"]
             }
@@ -1939,7 +2001,7 @@ mod tests {
         .unwrap();
         second_page["features"][0]["assets"] = serde_json::json!({
             "visual": {
-                "href": "https://assets.example/second.tif",
+                "href": "https://assets.example.com/second.tif",
                 "type": "image/tiff",
                 "roles": ["data"]
             }
@@ -1971,7 +2033,7 @@ mod tests {
         );
         assert_eq!(
             records[0].assets[0].href,
-            "https://assets.example/first.tif"
+            "https://assets.example.com/first.tif"
         );
         assert_eq!(
             records[1].scene.source_url(),
@@ -1979,7 +2041,7 @@ mod tests {
         );
         assert_eq!(
             records[1].assets[0].href,
-            "https://assets.example/second.tif"
+            "https://assets.example.com/second.tif"
         );
         assert_eq!(records[1].assets[0].roles, vec!["data"]);
     }
