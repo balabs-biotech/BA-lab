@@ -35,6 +35,7 @@ export function createPixiRenderer(canvas) {
     nodeHaloScale: 1.55,
     showOverviewLocalAnastomoses: false,
     showOverviewAnastomoses: false,
+    hideOverviewVisualOnlyEdges: true,
     straightenOverviewHierarchy: true,
     routeRootRelationsAlongRing: true,
     routeCrossRelationsAlongRing: true,
