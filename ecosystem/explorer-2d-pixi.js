@@ -32,6 +32,8 @@ export function createPixiRenderer(canvas) {
     anastomosisStrokeAlpha: 0.14,
     minAnastomosisAlpha: 0.06,
     nodeRadiusScale: 0.78,
+    nodeHaloScale: 1.55,
+    showOverviewLocalAnastomoses: false,
     routeRootRelationsAlongRing: true,
     routeCrossRelationsAlongRing: true,
     backgroundColor: 0x0c1424,
