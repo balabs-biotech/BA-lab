@@ -991,7 +991,7 @@ pub struct EventId(String);
 impl EventId {
     pub fn parse(value: impl Into<String>) -> Result<Self, MycologyIdError> {
         let value = value.into();
-        if value.trim().is_empty() {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(MycologyIdError::InvalidEventId);
         }
         Ok(Self(value))
