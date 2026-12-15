@@ -10,6 +10,7 @@ const ROOT_ANCHORS = [
   [0.24, 0.53], [-0.34, 0.57], [-0.70, 0.19], [0.56, 0.55]
 ];
 const ROOT_LAYOUT_IDS = ["publicCore", ...UNIVERSE_IDS];
+const ROOT_SEED_IDS = ["myco", "lab", "bio", "soil", "products", "myco", "iot", "work", "evidence"];
 const PORTRAIT_ROOT_ANCHORS = [
   [0, 0],
   [-0.30, -0.58], [0, -0.22], [0.30, -0.58], [0.30, 0],
@@ -146,6 +147,7 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
 
   const network = createVernpixiNetwork([hubTree, ...universeTrees], {
     rootLayoutIds: ROOT_LAYOUT_IDS,
+    rootSeedIds: ROOT_SEED_IDS,
     rootAnchors: options.layout === "portrait" ? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS,
     interterritoryRootIds: universeTrees.map((universe) => universe.id),
     rootTerritoryMass: options.layout === "portrait" ? 1 : undefined,

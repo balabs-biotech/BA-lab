@@ -152,12 +152,13 @@ export function createVernpixiNetwork(tree,options={}){
   nodes=[];edges=[];byId.clear();
   const roots=tree.length;
   const rootLayoutIds=options.rootLayoutIds||tree.map(root=>root.id);
+  const rootSeedIds=options.rootSeedIds||rootLayoutIds;
   // Uneven biological field anchors: deliberately not an eight-spoke radial layout.
   // Stable per-universe jitter keeps positions deterministic across reloads.
   const anchors=options.rootAnchors||[[-.62,-.34],[-.17,-.62],[.39,-.48],[.68,.08],[.24,.53],[-.34,.57],[-.70,.19],[.02,-.02]];
   const fixedRootIds=new Set(options.fixedRootIds||[]);
   tree.forEach((root,i)=>{
-   const anchor=anchors[i%anchors.length],layoutId=rootLayoutIds[i%rootLayoutIds.length],seed=hash(layoutId),fixed=fixedRootIds.has(root.id);
+   const anchor=anchors[i%anchors.length],layoutId=rootLayoutIds[i%rootLayoutIds.length],seed=hash(rootSeedIds[i%rootSeedIds.length]),fixed=fixedRootIds.has(root.id);
    const rx=anchor[0]*510+(fixed?0:((seed&255)/255-.5)*58);
    const ry=anchor[1]*430+(fixed?0:(((seed>>>8)&255)/255-.5)*54);
    const angle=fixed?0:Math.atan2(ry,rx)+(((seed>>>16)&255)/255-.5)*.34;
