@@ -1657,7 +1657,11 @@ impl SqliteTransaction {
         let evidence = self
             .load_satellite_scene_evidence(scene_id)?
             .ok_or(SqliteStorageError::InvalidSatelliteAssetReference)?;
-        if !evidence.assets().iter().any(|asset| asset.key() == asset_key) {
+        if !evidence
+            .assets()
+            .iter()
+            .any(|asset| asset.key() == asset_key)
+        {
             return Err(SqliteStorageError::InvalidSatelliteAssetReference);
         }
         let payload = serde_json::json!({
