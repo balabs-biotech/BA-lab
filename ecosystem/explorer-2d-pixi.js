@@ -30,6 +30,7 @@ export function createPixiRenderer(canvas) {
     minOverviewEdgeAlpha: 0.12,
     verifiedEdgeAlpha: 0.12,
     anastomosisStrokeAlpha: 0.14,
+    minAnastomosisAlpha: 0.06,
     routeRootRelationsAlongRing: true,
     routeCrossRelationsAlongRing: true,
     backgroundColor: 0x0c1424,
