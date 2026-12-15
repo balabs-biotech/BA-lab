@@ -1064,6 +1064,30 @@
           "notionId": "42773152f17181988d01f492eb78ff5d",
           "url": "https://app.notion.com/p/42773152f17181988d01f492eb78ff5d",
           "children": []
+        },
+        {
+          "id": "ref-plants-43673152f17181e1bab7dcbf94afc3a5",
+          "title": "Relations hydriques des plantes : potentiel, mouvement et réponse physiologique",
+          "kind": "reference",
+          "notionId": "43673152f17181e1bab7dcbf94afc3a5",
+          "url": "https://app.notion.com/p/43673152f17181e1bab7dcbf94afc3a5",
+          "children": []
+        },
+        {
+          "id": "ref-plants-43673152f17181b18cbbe1f8ab91a54f",
+          "title": "Architecture racinaire : structure, plasticité et acquisition des ressources",
+          "kind": "reference",
+          "notionId": "43673152f17181b18cbbe1f8ab91a54f",
+          "url": "https://app.notion.com/p/43673152f17181b18cbbe1f8ab91a54f",
+          "children": []
+        },
+        {
+          "id": "ref-plants-43673152f171810d8524f7207745128c",
+          "title": "Nutrition minérale des plantes : absorption, disponibilité et contexte physiologique",
+          "kind": "reference",
+          "notionId": "43673152f171810d8524f7207745128c",
+          "url": "https://app.notion.com/p/43673152f171810d8524f7207745128c",
+          "children": []
         }
       ],
       "relations": [
@@ -1245,6 +1269,22 @@
           "kind": "reference",
           "notionId": "43673152f171811db1bbc6e56eab5603",
           "url": "https://app.notion.com/p/43673152f171811db1bbc6e56eab5603",
+          "children": []
+        },
+        {
+          "id": "ref-ecology-43673152f171818c8770c344686bfda5",
+          "title": "Agrégation des sols : structure, stabilité et fonction",
+          "kind": "reference",
+          "notionId": "43673152f171818c8770c344686bfda5",
+          "url": "https://app.notion.com/p/43673152f171818c8770c344686bfda5",
+          "children": []
+        },
+        {
+          "id": "ref-ecology-43673152f1718172aa2bc0899bc659e2",
+          "title": "Évaluation environnementale : unités fonctionnelles, frontières et arbitrages",
+          "kind": "reference",
+          "notionId": "43673152f1718172aa2bc0899bc659e2",
+          "url": "https://app.notion.com/p/43673152f1718172aa2bc0899bc659e2",
           "children": []
         }
       ],
