@@ -835,6 +835,7 @@ mod tests {
         let unsupported = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
             next_response: None,
+            post_next_response: None,
             requests: std::cell::RefCell::new(Vec::new()),
             get_requests: std::cell::RefCell::new(Vec::new()),
         };
@@ -852,6 +853,7 @@ mod tests {
         let transport = FakeStacTransport {
             response: FEATURE_COLLECTION.to_owned(),
             next_response: None,
+            post_next_response: None,
             requests: std::cell::RefCell::new(Vec::new()),
             get_requests: std::cell::RefCell::new(Vec::new()),
         };
