@@ -44,6 +44,7 @@ try {
         return canvas?.dataset.geometryEngine === "public-petri-sphere-vern-pixi" &&
           canvas?.dataset.universeCount === "8" &&
           canvas?.dataset.renderer === "pixijs-webgl" &&
+          canvas?.dataset.nodeShape === "organic-anastomosis" &&
           Number(canvas?.dataset.labelLiveCount || 0) >= 9;
       }, { timeout: 20000 });
     } catch {
