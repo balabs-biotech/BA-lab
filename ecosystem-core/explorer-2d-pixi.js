@@ -23,6 +23,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const colorRootLabels = options.colorRootLabels === true;
  const highlightHubSubpages = options.highlightHubSubpages === true;
  const centerRootLabelAbove = options.centerRootLabelAbove === true;
+ const fullRootLabels = options.fullRootLabels === true;
  const app=new Application();
  await app.init({canvas,backgroundAlpha:0,antialias:true,autoDensity:true,resolution:Math.min(window.devicePixelRatio||1,1.75),powerPreference:"high-performance",preference:"webgl",clearBeforeRender:true,autoStart:false});
  app.stage.eventMode="none";
@@ -108,6 +109,12 @@ export async function createPixiRenderer(canvas, options = {}){
    ar:{bio:"حيوية",myco:"فطريات", "mycology-center":"الفطريات",soil:"تربة",lab:"مختبر",products:"منتجات",iot:"إنترنت",work:"مشاريع",evidence:"الأدلة",microbiology:"أحياء دقيقة",plants:"نباتات",ecology:"بيئة",bioprocesses:"عمليات حيوية",biomaterials:"مواد حيوية",instrumentation:"هندسة",digital:"رقمي",physical:"فيزياء"},
    pt:{bio:"BIOTECH",myco:"MICO", "mycology-center":"MICOLOGIA",soil:"TECHNOSOIL",lab:"LAB",products:"PRODUTOS",iot:"IOT",work:"PROJETOS",evidence:"EVIDÊNCIAS",microbiology:"MICROBIO",plants:"PLANTAS",ecology:"ECOLOGIA",bioprocesses:"BIOPROCESSOS",biomaterials:"BIOMATERIAIS",instrumentation:"ENGENHARIA",digital:"DIGITAL",physical:"FÍSICA"}
   };
+  const fullRoots={
+   fr:{"mycology-center":"MYCOLOGIE",microbiology:"MICROBIOLOGIE",plants:"PLANTES",ecology:"ÉCOLOGIE",bioprocesses:"PROCÉDÉS",biomaterials:"BIOMATÉRIAUX",instrumentation:"INSTRUMENTATION",digital:"NUMÉRIQUE",physical:"PHYSIQUE"},
+   en:{"mycology-center":"MYCOLOGY",microbiology:"MICROBIOLOGY",plants:"PLANTS",ecology:"ECOLOGY",bioprocesses:"BIOPROCESSES",biomaterials:"BIOMATERIALS",instrumentation:"INSTRUMENTATION",digital:"DIGITAL",physical:"PHYSICS"},
+   ar:{"mycology-center":"علم الفطريات",microbiology:"علم الأحياء الدقيقة",plants:"علوم النبات",ecology:"علم البيئة",bioprocesses:"المعالجة الحيوية",biomaterials:"المواد الحيوية",instrumentation:"الأجهزة والهندسة",digital:"العلوم الرقمية",physical:"العلوم الفيزيائية"},
+   pt:{"mycology-center":"MICOLOGIA",microbiology:"MICROBIOLOGIA",plants:"PLANTAS",ecology:"ECOLOGIA",bioprocesses:"BIOPROCESSOS",biomaterials:"BIOMATERIAIS",instrumentation:"INSTRUMENTAÇÃO",digital:"DIGITAL",physical:"FÍSICA"}
+  };
   const candidates=[];
   const byId=new Map(nodes.map(n=>[n.id,n]));
   const lineage=new Set();let ancestor=selected;
@@ -133,7 +140,9 @@ export async function createPixiRenderer(canvas, options = {}){
    const isHubSubpage=n.rootId==="mycology-center"&&n.level===1;
    const rootLabelMap=shortRoots[lang]||shortRoots.fr;
    const rootLabelKey=coreRoot?"mycology-center":rootLabelMap[n.colorKey]?n.colorKey:n.rootId;
-   const title=(n.level===0&&scale<1.2)||isHubSubpage?(n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title):n.title;
+   const title=(n.level===0&&scale<1.2)||isHubSubpage
+    ?(n.level===0&&fullRootLabels&&width>=1100?(fullRoots[lang]?.[rootLabelKey]||rootLabelMap[rootLabelKey]||n.title):n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title)
+    :n.title;
    const fontSize=n.level===0?clamp(10.2+Math.log2(Math.max(.5,scale))*.9,9,12):isHubSubpage?clamp(8.8+Math.log2(Math.max(.7,scale))*.55,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
    label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0||isHubSubpage?"650":"500";
    label.style.fill=colorRootLabels&&(n.level===0||isHubSubpage)?(palette[n.colorKey]??theme.accent):theme.text;

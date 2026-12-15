@@ -108,7 +108,9 @@ assert.match(explorer,/selection-open-link/,"Every selected page must expose an 
 assert.match(explorer,/function renderPageIndex\(/,"The public explorer must expose a visible index of every Notion page");
 assert.match(explorer,/nodes\.filter\(node=>node\.data\?\.notionId\)/,"The page index must be generated from all graph nodes, not a hand-maintained subset");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.html",import.meta.url),"utf8"),/id="pageIndexResults"/,"The public explorer must render the searchable page index");
-assert.match(readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8"),/backgroundColor: 0x0c1424/,"The public visual theme must use BA Labs night blue");
+const publicRenderer=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
+assert.match(publicRenderer,/backgroundColor: 0x0c1424/,"The public visual theme must use BA Labs night blue");
+assert.match(publicRenderer,/fullRootLabels: true/,"The desktop overview must show complete scientific universe names");
 assert.match(explorer,/mycologyChildren=data\.mycology\?\.children\|\|\[\]/,"The site must load MYCOLOGIE subpages from its language manifest");
 assert.doesNotMatch(explorer,/DOUBLE-CLICK|DOUBLE CLICK|e\.detail<2/,"Navigation must not require a double-click");
 assert.match(explorer,/function syncExplorerUrl\(/,"Selecting a Notion node must create a shareable deep link");
