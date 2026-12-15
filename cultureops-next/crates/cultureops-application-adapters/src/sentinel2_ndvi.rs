@@ -21,12 +21,24 @@ pub struct Sentinel2NdviStatistics {
 }
 
 impl Sentinel2NdviStatistics {
-    pub fn valid_pixels(&self) -> usize { self.valid_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
-    pub fn zero_reflectance_pixels(&self) -> usize { self.zero_reflectance_pixels }
-    pub fn minimum(&self) -> f64 { self.minimum }
-    pub fn maximum(&self) -> f64 { self.maximum }
-    pub fn mean(&self) -> f64 { self.mean }
+    pub fn valid_pixels(&self) -> usize {
+        self.valid_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
+    pub fn zero_reflectance_pixels(&self) -> usize {
+        self.zero_reflectance_pixels
+    }
+    pub fn minimum(&self) -> f64 {
+        self.minimum
+    }
+    pub fn maximum(&self) -> f64 {
+        self.maximum
+    }
+    pub fn mean(&self) -> f64 {
+        self.mean
+    }
 }
 
 /// Calculates NDVI = (NIR - red) / (NIR + red) for aligned pixels.
