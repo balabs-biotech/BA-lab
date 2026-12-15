@@ -197,6 +197,7 @@ mod tests {
             calculate_sentinel2_ndvi(&samples),
             Err(Sentinel2NdviError::NoValidPixels)
         );
+    }
 
     #[test]
     fn calculation_builds_a_provenance_bound_domain_product() {
@@ -247,6 +248,5 @@ mod tests {
                 cultureops_green_tech::SatelliteNdviError::UnknownBandAsset
             ))
         );
-    }
     }
 }
