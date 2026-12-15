@@ -174,6 +174,21 @@ mod tests {
         ]).unwrap()
     }
 
+
+    struct FixtureStacTransport {
+        response: String,
+    }
+
+    impl cultureops_application_adapters::StacHttpTransport for FixtureStacTransport {
+        fn post_json(&self, _url: &str, _body: &str) -> Result<String, String> {
+            Ok(self.response.clone())
+        }
+
+        fn get_json(&self, _url: &str) -> Result<String, String> {
+            Err("unexpected GET".to_owned())
+        }
+    }
+
     #[test]
     fn ndvi_product_round_trips_with_scene_provenance_in_scoped_sqlite() {
         let database = path();
@@ -223,5 +238,56 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(database);
+
+    #[test]
+    fn stac_search_persists_complete_evidence_through_the_canonical_scoped_store() {
+        let response = r#"{
+            "type":"FeatureCollection",
+            "features":[{
+                "type":"Feature",
+                "id":"S2A_20260101T103421",
+                "collection":"sentinel-2-l2a",
+                "bbox":[1.0,35.0,2.0,36.0],
+                "properties":{"datetime":"2026-01-01T10:34:21Z","eo:cloud_cover":12.5},
+                "assets":{"B04":{
+                    "href":"https://assets.example.com/B04.tif?token=ephemeral",
+                    "type":"image/tiff",
+                    "roles":["data"]
+                }},
+                "links":[{"rel":"self","href":"https://catalogue.example/items/S2A_20260101T103421"}]
+            }]
+        }"#;
+        let client = cultureops_application_adapters::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FixtureStacTransport { response: response.to_owned() },
+        ).unwrap();
+        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let scope = scope();
+
+        let persisted = cultureops_application_adapters::search_and_persist_satellite_evidence(
+            &client,
+            &query,
+            10,
+            |batch| {
+                let mut transaction = store.begin_local(&scope).map_err(|error| error.to_string())?;
+                transaction.put_satellite_scene_evidence_batch(batch).map_err(|error| error.to_string())?;
+                transaction.commit().map_err(|error| error.to_string())
+            },
+        ).unwrap();
+
+        assert_eq!(persisted.len(), 1);
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read.load_satellite_scene_evidence("S2A_20260101T103421").unwrap().unwrap();
+        assert_eq!(restored, persisted[0]);
+        assert!(!format!("{restored:?}").contains("ephemeral"));
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
     }
 }
