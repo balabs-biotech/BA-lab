@@ -14,6 +14,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
  const minOverviewEdgeAlpha = Number.isFinite(options.minOverviewEdgeAlpha) ? clamp(options.minOverviewEdgeAlpha, 0, 1) : 0;
  const verifiedEdgeAlpha = Number.isFinite(options.verifiedEdgeAlpha) ? clamp(options.verifiedEdgeAlpha, 0, 1) : .82;
+ const anastomosisStrokeAlpha = Number.isFinite(options.anastomosisStrokeAlpha) ? clamp(options.anastomosisStrokeAlpha, 0, 1) : .52;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const theme = {
   background: options.backgroundColor ?? 0x111b1d,
@@ -83,7 +84,7 @@ export async function createPixiRenderer(canvas, options = {}){
    const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
    const strokeColor=hot?theme.text:e.verified?(e.basis==="notion-link"?theme.accent:theme.contentLink):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
-   const strokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*.52:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?verifiedEdgeAlpha:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
+   const strokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*anastomosisStrokeAlpha:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?verifiedEdgeAlpha:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
    if(hot)drawCurve(filaments,{color:theme.accent,alpha:.16,width:widthBase*4.2,cap:"round"});
    if(e.anastomosis)drawCurve(filaments,{color,alpha:alpha*.10,width:widthBase*2.5,cap:"round"});
    if(terminalTip){
