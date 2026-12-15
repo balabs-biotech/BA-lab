@@ -37,8 +37,8 @@ export async function createPixiRenderer(canvas, options = {}){
   const visibleEdgeDepths=new Set();
   for(const e of edges){
    if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=alphaFor(depth);if(alpha<.015)continue;
-   if(scale<1.3&&depth>maxOverviewEdgeDepth)continue;
+   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),.22):alphaFor(depth);if(alpha<.015)continue;
+   if(scale<1.3&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
