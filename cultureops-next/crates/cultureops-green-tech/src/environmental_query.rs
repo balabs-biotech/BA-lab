@@ -514,7 +514,6 @@ fn valid_power_date(value: &str) -> bool {
     (1..=days).contains(&day)
 }
 
-
 /// Error returned while validating and normalizing a NASA POWER daily response.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NasaPowerResponseError {
@@ -536,7 +535,11 @@ pub struct NasaPowerDailyParameterSeries {
 }
 
 impl NasaPowerDailyParameterSeries {
-    pub fn new<I, K>(parameter_code: impl Into<String>, unit_code: impl Into<String>, values: I) -> Self
+    pub fn new<I, K>(
+        parameter_code: impl Into<String>,
+        unit_code: impl Into<String>,
+        values: I,
+    ) -> Self
     where
         I: IntoIterator<Item = (K, f64)>,
         K: Into<String>,
@@ -544,7 +547,10 @@ impl NasaPowerDailyParameterSeries {
         Self {
             parameter_code: parameter_code.into(),
             unit_code: unit_code.into(),
-            values: values.into_iter().map(|(date, value)| (date.into(), value)).collect(),
+            values: values
+                .into_iter()
+                .map(|(date, value)| (date.into(), value))
+                .collect(),
         }
     }
 }
@@ -573,11 +579,14 @@ impl NasaPowerDailyResponse {
             {
                 return Err(NasaPowerResponseError::DuplicateParameterSeries);
             }
-            if !request.parameters.iter().any(|parameter| parameter.code() == series.parameter_code) {
+            if !request
+                .parameters
+                .iter()
+                .any(|parameter| parameter.code() == series.parameter_code)
+            {
                 return Err(NasaPowerResponseError::UnexpectedParameterSeries);
             }
-            if series.unit_code.trim().is_empty()
-                || series.unit_code.chars().any(char::is_control)
+            if series.unit_code.trim().is_empty() || series.unit_code.chars().any(char::is_control)
             {
                 return Err(NasaPowerResponseError::InvalidUnit);
             }
@@ -624,10 +633,18 @@ pub struct NasaPowerDailyValue {
 }
 
 impl NasaPowerDailyValue {
-    pub fn date(&self) -> &str { &self.date }
-    pub fn parameter_code(&self) -> &str { &self.parameter_code }
-    pub fn unit_code(&self) -> &str { &self.unit_code }
-    pub fn value(&self) -> Option<f64> { self.value }
+    pub fn date(&self) -> &str {
+        &self.date
+    }
+    pub fn parameter_code(&self) -> &str {
+        &self.parameter_code
+    }
+    pub fn unit_code(&self) -> &str {
+        &self.unit_code
+    }
+    pub fn value(&self) -> Option<f64> {
+        self.value
+    }
 }
 
 #[cfg(test)]
@@ -1096,13 +1113,14 @@ mod tests {
             Err(NasaPowerResponseError::MissingParameterSeries)
         );
 
-        let outside = NasaPowerDailyResponse::new(vec![
-            NasaPowerDailyParameterSeries::new("T2M", "C", [("20251231", 18.5)]),
-        ]);
+        let outside = NasaPowerDailyResponse::new(vec![NasaPowerDailyParameterSeries::new(
+            "T2M",
+            "C",
+            [("20251231", 18.5)],
+        )]);
         assert_eq!(
             outside.normalize(&request),
             Err(NasaPowerResponseError::DateOutsideRequestedRange)
         );
     }
-
 }
