@@ -16,6 +16,7 @@ use cultureops_core::{
 mod cultivation_store;
 mod environmental_device_store;
 mod environmental_observation_store;
+mod satellite_evidence_store;
 
 use cultureops_laboratory::{
     MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister,
