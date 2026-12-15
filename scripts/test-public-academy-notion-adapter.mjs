@@ -55,7 +55,7 @@ assert.match(rendererSource,/primary: 1\.5/);
 assert.match(rendererSource,/verified: 1\.2/);
 assert.match(rendererSource,/cross: 0\.55/);
 assert.match(rendererSource,/generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85/);
-assert.match(explorerSource,/canvas\.dataset\.geometryEngine="academy-shared-vern-pixi"/);
+assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
 assert.match(sharedRenderer,/e\.cross&&!e\.localAnastomosis&&!e\.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected\?\.id!==e\.a\.id&&selected\?\.id!==e\.b\.id/,"Documented cross-links must stay hidden in the global view while local biological anastomoses remain visible");
