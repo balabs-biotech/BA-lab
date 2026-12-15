@@ -219,8 +219,8 @@ function createPetriSphereLayout(tree, options = {}) {
     const jitter = width > 0.012 ? (((childSeed & 65535) / 65535) - 0.5) * width * 0.18 : 0;
     const angle = Math.max(item.start + width * 0.08, Math.min(item.end - width * 0.08, item.center + jitter));
     const radialBase = coreTerritory ? 70 + depth * coreStep : universeRadius + depth * universeStep;
-    const radialJitter = ((((childSeed >>> 16) & 255) / 255) - 0.5) * (coreTerritory ? 9 : universeStep * 0.075);
-    const radial = Math.max(24, radialBase + radialJitter);
+    // Exact generation shells: all nodes at a given depth share one radius.
+    const radial = Math.max(24, radialBase);
     const node = {
      id: child.id, title: child.title, x: Math.cos(angle) * radial, y: Math.sin(angle) * radial,
      r: Math.max(2.1, 8 - depth * 1.25), level: depth, data: child, rootId: root.id,
