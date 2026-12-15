@@ -4337,7 +4337,7 @@ mod tests {
     #[test]
     fn uncommitted_satellite_scene_evidence_is_rolled_back() {
         use cultureops_green_tech::{
-            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+            EnvironmentalProvider, SatelliteScene, SatelliteSceneEvidence,
         };
 
         let path = database_path();
