@@ -1222,6 +1222,12 @@ mod tests {
         assert!(!super::are_public_asset_socket_addresses(&mixed));
     }
 
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn asset_dns_resolver_rejects_localhost_before_connecting() {
+        assert!(super::resolve_public_asset_socket_addresses("localhost:443").is_err());
+    }
+
     #[test]
     fn asset_dns_filter_rejects_reserved_ipv4_and_ipv6_ranges() {
         use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
