@@ -147,10 +147,149 @@ function addInterterritoryAnastomoses(nodes, edges, rootIds) {
  return {count,connected:count===ids.length-1};
 }
 
+
+function subtreeWeight(node, cache = new Map()) {
+ if (cache.has(node)) return cache.get(node);
+ const children = node.children || [];
+ const weight = children.length ? children.reduce((sum, child) => sum + subtreeWeight(child, cache), 0) : 1;
+ cache.set(node, weight);
+ return weight;
+}
+
+function allocateAngularSectors(children, start, end, minimumGap, circular = false) {
+ if (!children.length) return [];
+ if (children.length === 1) return [{ node: children[0], start, end, center: (start + end) / 2, gapAfter: 0 }];
+ const span = Math.max(0, end - start);
+ const gapCount = circular ? children.length : children.length - 1;
+ const gap = Math.min(minimumGap, span / (children.length * 2.5));
+ const usable = Math.max(0, span - gap * gapCount);
+ const weights = children.map(child => subtreeWeight(child));
+ const totalWeight = weights.reduce((sum, value) => sum + value, 0) || children.length;
+ let cursor = start;
+ return children.map((node, index) => {
+  const width = usable * weights[index] / totalWeight;
+  const sector = { node, start: cursor, end: cursor + width, center: cursor + width / 2, gapAfter: gap };
+  cursor += width + gap;
+  return sector;
+ });
+}
+
+function createPetriSphereLayout(tree, options = {}) {
+ const coreId = options.coreRootId || options.fixedRootIds?.[0]
+  || tree.find(root => /MYC|MYCOLOG/i.test(String(root.id) + " " + String(root.title)))?.id
+  || tree[0]?.id;
+ const core = tree.find(root => root.id === coreId);
+ if (!core) throw new Error("Petri-sphere geometry requires a central MYCOLOGIE root.");
+ const satellites = tree.filter(root => root.id !== coreId);
+ if (satellites.length !== 8) throw new Error("Petri-sphere geometry requires exactly eight satellite universes.");
+ const rootLayoutIds = options.rootLayoutIds || tree.map(root => root.id);
+ const rootSeedIds = options.rootSeedIds || rootLayoutIds;
+ const fixedRootIds = new Set(options.fixedRootIds || [coreId]);
+ const universeRadius = Number.isFinite(options.universeRadius) ? options.universeRadius : 340;
+ const universeStep = Number.isFinite(options.universeStep) ? options.universeStep : 148;
+ const coreStep = Number.isFinite(options.coreStep) ? options.coreStep : 48;
+ const outerGap = Number.isFinite(options.outerAngularGap) ? options.outerAngularGap : 0.075;
+ const nestedGap = Number.isFinite(options.minimumAngularGap) ? options.minimumAngularGap : 0.045;
+ const startAngle = Number.isFinite(options.startAngle) ? options.startAngle : -Math.PI / 2;
+ const nodes = [], edges = [], byId = new Map();
+ const weightCache = new Map();
+ const addRoot = (root, index, isCore, sector) => {
+  const layoutIndex = tree.indexOf(root);
+  const layoutId = rootLayoutIds[layoutIndex] || root.id;
+  const seedId = rootSeedIds[layoutIndex] || layoutId;
+  const seed = hash(seedId);
+  const angle = isCore ? 0 : sector.center;
+  const radius = isCore ? 0 : universeRadius;
+  const rootRadius = Number.isFinite(root.data?.r) ? Math.max(12, root.data.r) : Number.isFinite(root.r) ? Math.max(12, root.r) : 12;
+  const rootNode = {
+   id: root.id, title: root.title, x: Math.cos(angle) * radius, y: Math.sin(angle) * radius,
+   r: rootRadius, level: 0, data: root, rootId: root.id, colorKey: layoutId,
+   parent: null, angle, sector: isCore ? { start: -Math.PI, end: Math.PI, center: 0, gapAfter: 0 } : sector,
+   shell: isCore ? 0 : 1, seed
+  };
+  nodes.push(rootNode); byId.set(root.id, rootNode);
+  const walk = (data, parent, depth, parentSector, coreTerritory = false) => {
+   const children = data.children || [];
+   if (!children.length) return;
+   const sectors = allocateAngularSectors(children, parentSector.start, parentSector.end, nestedGap, coreTerritory && parent.level === 0);
+   for (const item of sectors) {
+    const child = item.node;
+    const childSeed = hash(child.id);
+    const width = item.end - item.start;
+    const jitter = width > 0.012 ? (((childSeed & 65535) / 65535) - 0.5) * width * 0.18 : 0;
+    const angle = Math.max(item.start + width * 0.08, Math.min(item.end - width * 0.08, item.center + jitter));
+    const radialBase = coreTerritory ? 70 + depth * coreStep : universeRadius + depth * universeStep;
+    const radialJitter = ((((childSeed >>> 16) & 255) / 255) - 0.5) * (coreTerritory ? 9 : universeStep * 0.075);
+    const radial = Math.max(24, radialBase + radialJitter);
+    const node = {
+     id: child.id, title: child.title, x: Math.cos(angle) * radial, y: Math.sin(angle) * radial,
+     r: Math.max(2.1, 8 - depth * 1.25), level: depth, data: child, rootId: root.id,
+     colorKey: layoutId, parent: parent.id, angle,
+     sector: { start: item.start, end: item.end, center: item.center, gapAfter: item.gapAfter },
+     shell: coreTerritory ? depth : depth + 1, seed: childSeed
+    };
+    nodes.push(node); byId.set(node.id, node);
+    edges.push({ a: parent, b: node, depth, seed: childSeed, sector: node.sector });
+    walk(child, node, depth + 1, node.sector, coreTerritory);
+   }
+  };
+  const rootSector = isCore ? { start: -Math.PI, end: Math.PI, center: 0 } : sector;
+  walk(root, rootNode, 1, rootSector, isCore);
+ };
+ addRoot(core, 0, true, { start: -Math.PI, end: Math.PI, center: 0 });
+ const step = Math.PI * 2 / satellites.length;
+ satellites.forEach((root, index) => {
+  const center = startAngle + index * step;
+  const sector = { start: center - (step - outerGap) / 2, end: center + (step - outerGap) / 2, center, gapAfter: outerGap };
+  addRoot(root, index + 1, false, sector);
+ });
+ return { nodes, edges, byId, satelliteRootIds: satellites.map(root => root.id) };
+}
+
+function addPetriRingAnastomoses(nodes, edges, rootIds) {
+ const ids = [...new Set(rootIds || [])];
+ if (ids.length < 2) return { count: 0, connected: false };
+ const branchParents = new Set(edges.filter(edge => !edge.cross).map(edge => edge.a.id));
+ const groups = new Map(ids.map(id => [id, nodes.filter(node => node.rootId === id && node.level > 0 && !branchParents.has(node.id))]));
+ if (ids.some(id => !groups.get(id).length)) return { count: 0, connected: false };
+ const parentEdgeByChild = new Map(edges.filter(edge => !edge.cross).map(edge => [edge.b.id, edge]));
+ const tangent = node => {
+  const edge = parentEdgeByChild.get(node.id);
+  if (!edge) return { x: 1, y: 0 };
+  const dx = node.x - edge.a.x, dy = node.y - edge.a.y, length = Math.hypot(dx, dy) || 1;
+  return { x: dx / length, y: dy / length };
+ };
+ let count = 0;
+ for (let index = 0; index < ids.length; index++) {
+  const aId = ids[index], bId = ids[(index + 1) % ids.length];
+  let best = null;
+  for (const a of groups.get(aId)) for (const b of groups.get(bId)) {
+   const distance = Math.hypot(a.x - b.x, a.y - b.y);
+   if (!best || distance < best.distance) best = { a, b, distance };
+  }
+  if (!best) continue;
+  const key = [best.a.id, best.b.id].sort().join("|");
+  edges.push({
+   a: best.a, b: best.b, depth: Math.max(best.a.level, best.b.level),
+   tangentA: tangent(best.a), tangentB: tangent(best.b), cross: true,
+   visualOnly: true, anastomosis: true, interterritory: true, seed: hash("petri-ring|" + key)
+  });
+  count++;
+ }
+ return { count, connected: count === ids.length };
+}
+
 export function createVernpixiNetwork(tree,options={}){
  let nodes=[],edges=[],byId=new Map(),relationIndex=new Map();
   nodes=[];edges=[];byId.clear();
   const roots=tree.length;
+  const sphericalMode = options.layoutMode === "petri-sphere";
+  let sphericalRootIds = [];
+  if (sphericalMode) {
+   const layout = createPetriSphereLayout(tree, options);
+   nodes = layout.nodes; edges = layout.edges; byId = layout.byId;
+   sphericalRootIds = layout.satelliteRootIds;
+  } else {
   const rootLayoutIds=options.rootLayoutIds||tree.map(root=>root.id);
   const rootSeedIds=options.rootSeedIds||rootLayoutIds;
   // Uneven biological field anchors: deliberately not an eight-spoke radial layout.
@@ -194,6 +333,8 @@ export function createVernpixiNetwork(tree,options={}){
   // in the topology but receive a stronger minimum separation in visual space.
   packRootTerritories(nodes,tree,options);
   relaxBiologicalMorphology(nodes,edges);
+
+  }
   // Cross-universe connections come only from the Notion relation manifest.
   // page-content links are explicitly distinguished from direct Notion hyperlinks.
   relationIndex=new Map();const relationPairs=new Set();
@@ -217,9 +358,10 @@ export function createVernpixiNetwork(tree,options={}){
   // Local anastomoses follow spatial proximity, not array order. Each hypha can
   // form one restrained side-connection at its depth, creating irregular meshes
   // while avoiding long chords and the visual regularity of a grid.
+  let localAnastomoses=0;
+  if (!sphericalMode) {
   const levels=new Map();
   nodes.filter(n=>n.level>0).forEach(n=>{const k=n.rootId+":"+n.level;if(!levels.has(k))levels.set(k,[]);levels.get(k).push(n)});
-  let localAnastomoses=0;
   levels.forEach(group=>{
    if(group.length<4)return;
    const candidates=[];
@@ -246,6 +388,10 @@ export function createVernpixiNetwork(tree,options={}){
     existing.add(key);degree.set(pair.a.id,1);degree.set(pair.b.id,1);localAnastomoses++;
    }
   });
- const interterritory=addInterterritoryAnastomoses(nodes,edges,options.interterritoryRootIds);
+
+  }
+ const interterritory = sphericalMode
+  ? addPetriRingAnastomoses(nodes, edges, sphericalRootIds)
+  : addInterterritoryAnastomoses(nodes, edges, options.interterritoryRootIds);
  return {nodes,edges,byId,relationIndex,stats:{universeCount:roots,nodeCount:nodes.length,edgeCount:edges.length,verifiedRelations:verifiedRelationCount,explicitRelations:explicitRelationCount,contentRelations:contentRelationCount,crossUniverseConnections,localAnastomoses,interterritoryAnastomoses:interterritory.count,interterritoryConnected:interterritory.connected}};
 }
