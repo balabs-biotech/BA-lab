@@ -411,9 +411,8 @@ pub fn search_and_persist_satellite_evidence<T, Persist, PersistenceError>(
 >
 where
     T: StacHttpTransport,
-    Persist: FnOnce(
-        &[cultureops_green_tech::SatelliteSceneEvidence],
-    ) -> Result<(), PersistenceError>,
+    Persist:
+        FnOnce(&[cultureops_green_tech::SatelliteSceneEvidence]) -> Result<(), PersistenceError>,
 {
     let evidence = client
         .search_evidence(query, limit)
@@ -943,7 +942,6 @@ fn parse_rfc3339_unix_seconds(value: &str) -> Option<i64> {
     Some(days_since_epoch * 86_400 + hour * 3_600 + minute * 60 + second - timezone_offset)
 }
 
-
 /// Binary response returned by a bounded satellite asset transport.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct StacAssetHttpResponse {
@@ -1018,7 +1016,6 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
     }
 }
 
-
 /// Native bounded asset transport. Redirects are disabled so a provider asset
 /// URL cannot silently redirect this client to an unreviewed destination.
 #[cfg(not(target_arch = "wasm32"))]
@@ -1046,7 +1043,11 @@ impl StacAssetHttpTransport for UreqStacAssetHttpTransport {
         if !is_valid_asset_href(url) || max_bytes == 0 {
             return Err("invalid asset URL or byte limit".to_owned());
         }
-        let response = self.agent.get(url).call().map_err(|error| error.to_string())?;
+        let response = self
+            .agent
+            .get(url)
+            .call()
+            .map_err(|error| error.to_string())?;
         let content_type = response.header("Content-Type").map(str::to_owned);
         let mut bytes = Vec::new();
         response
@@ -1057,7 +1058,10 @@ impl StacAssetHttpTransport for UreqStacAssetHttpTransport {
         if bytes.len() > max_bytes {
             return Err("asset response exceeds configured byte limit".to_owned());
         }
-        Ok(StacAssetHttpResponse { content_type, bytes })
+        Ok(StacAssetHttpResponse {
+            content_type,
+            bytes,
+        })
     }
 }
 
@@ -1177,15 +1181,24 @@ mod tests {
             "https://storage.local/asset.tif",
             "https://storage.internal/asset.tif",
         ] {
-            assert!(!super::is_valid_asset_href(url), "accepted unsafe URL: {url}");
+            assert!(
+                !super::is_valid_asset_href(url),
+                "accepted unsafe URL: {url}"
+            );
         }
     }
 
     #[test]
     fn asset_href_accepts_public_https_hosts_and_rejects_reserved_test_domains() {
-        assert!(super::is_valid_asset_href("https://sentinel-assets.example.com/scene.tif"));
-        assert!(super::is_valid_asset_href("https://[2001:4860:4860::8888]/scene.tif"));
-        assert!(!super::is_valid_asset_href("https://asset.example/scene.tif"));
+        assert!(super::is_valid_asset_href(
+            "https://sentinel-assets.example.com/scene.tif"
+        ));
+        assert!(super::is_valid_asset_href(
+            "https://[2001:4860:4860::8888]/scene.tif"
+        ));
+        assert!(!super::is_valid_asset_href(
+            "https://asset.example/scene.tif"
+        ));
         assert!(!super::is_valid_asset_href("https://asset.test/scene.tif"));
     }
 
@@ -1360,19 +1373,14 @@ mod tests {
             \"links\": [",
         );
         let client = test_stac_client(&response);
-        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
-            .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
         let mut persisted = Vec::new();
 
-        let result = super::search_and_persist_satellite_evidence(
-            &client,
-            &query,
-            10,
-            |batch| {
-                persisted = batch.to_vec();
-                Ok::<(), &'static str>(())
-            },
-        )
+        let result = super::search_and_persist_satellite_evidence(&client, &query, 10, |batch| {
+            persisted = batch.to_vec();
+            Ok::<(), &'static str>(())
+        })
         .unwrap();
 
         assert_eq!(result, persisted);
@@ -1384,19 +1392,14 @@ mod tests {
     #[test]
     fn search_and_persist_satellite_evidence_does_not_persist_when_search_fails() {
         let client = test_stac_client("{invalid-json");
-        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
-            .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
         let mut persist_called = false;
 
-        let result = super::search_and_persist_satellite_evidence(
-            &client,
-            &query,
-            10,
-            |_| {
-                persist_called = true;
-                Ok::<(), &'static str>(())
-            },
-        );
+        let result = super::search_and_persist_satellite_evidence(&client, &query, 10, |_| {
+            persist_called = true;
+            Ok::<(), &'static str>(())
+        });
 
         assert!(matches!(
             result,
@@ -1410,15 +1413,12 @@ mod tests {
     #[test]
     fn search_and_persist_satellite_evidence_reports_persistence_failure() {
         let client = test_stac_client(FEATURE_COLLECTION);
-        let query = cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None)
-            .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
 
-        let result = super::search_and_persist_satellite_evidence(
-            &client,
-            &query,
-            10,
-            |_| Err::<(), _>("disk-full"),
-        );
+        let result = super::search_and_persist_satellite_evidence(&client, &query, 10, |_| {
+            Err::<(), _>("disk-full")
+        });
 
         assert_eq!(
             result,
@@ -1659,8 +1659,7 @@ mod tests {
 
     #[test]
     fn refresh_scene_assets_reloads_current_hrefs_for_the_known_scene() {
-        let mut collection: serde_json::Value =
-            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        let mut collection: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         collection["features"][0]["assets"] = serde_json::json!({
             "visual": {
                 "href": "https://assets.example.com/refreshed.tif?token=current",
@@ -1679,7 +1678,9 @@ mod tests {
             "https://catalogue.example/search",
             EnvironmentalProvider::CopernicusSentinel2,
             vec!["sentinel-2-l2a".to_owned()],
-            FakeStacItemTransport { item_response: item },
+            FakeStacItemTransport {
+                item_response: item,
+            },
         )
         .unwrap();
 
@@ -1699,8 +1700,14 @@ mod tests {
     }
 
     impl super::StacAssetHttpTransport for FakeAssetTransport {
-        fn get_asset(&self, url: &str, max_bytes: usize) -> Result<super::StacAssetHttpResponse, String> {
-            self.requested.borrow_mut().push((url.to_owned(), max_bytes));
+        fn get_asset(
+            &self,
+            url: &str,
+            max_bytes: usize,
+        ) -> Result<super::StacAssetHttpResponse, String> {
+            self.requested
+                .borrow_mut()
+                .push((url.to_owned(), max_bytes));
             Ok(self.response.clone())
         }
     }
@@ -1717,14 +1724,20 @@ mod tests {
         });
         let item = collection["features"][0].clone().to_string();
         let scene = super::decode_stac_item_collection(
-            EnvironmentalProvider::CopernicusSentinel2, &FEATURE_COLLECTION,
-        ).unwrap().remove(0);
+            EnvironmentalProvider::CopernicusSentinel2,
+            &FEATURE_COLLECTION,
+        )
+        .unwrap()
+        .remove(0);
         let client = super::StacItemSearchClient::new(
             "https://catalogue.example/search",
             EnvironmentalProvider::CopernicusSentinel2,
             vec!["sentinel-2-l2a".to_owned()],
-            FakeStacItemTransport { item_response: item },
-        ).unwrap();
+            FakeStacItemTransport {
+                item_response: item,
+            },
+        )
+        .unwrap();
         let transport = FakeAssetTransport {
             response: super::StacAssetHttpResponse {
                 content_type: Some("image/tiff; application=geotiff".to_owned()),
@@ -1733,13 +1746,19 @@ mod tests {
             requested: std::cell::RefCell::new(Vec::new()),
         };
 
-        let downloaded = client.download_scene_asset(&scene, "visual", &transport, 4).unwrap();
+        let downloaded = client
+            .download_scene_asset(&scene, "visual", &transport, 4)
+            .unwrap();
 
         assert_eq!(downloaded.key, "visual");
         assert_eq!(downloaded.bytes, vec![1, 2, 3, 4]);
-        assert_eq!(transport.requested.borrow().as_slice(), &[(
-            "https://assets.example.com/refreshed.tif?token=temporary".to_owned(), 4
-        )]);
+        assert_eq!(
+            transport.requested.borrow().as_slice(),
+            &[(
+                "https://assets.example.com/refreshed.tif?token=temporary".to_owned(),
+                4
+            )]
+        );
     }
 
     #[test]
@@ -1754,14 +1773,20 @@ mod tests {
         });
         let item = collection["features"][0].clone().to_string();
         let scene = super::decode_stac_item_collection(
-            EnvironmentalProvider::CopernicusSentinel2, &FEATURE_COLLECTION,
-        ).unwrap().remove(0);
+            EnvironmentalProvider::CopernicusSentinel2,
+            &FEATURE_COLLECTION,
+        )
+        .unwrap()
+        .remove(0);
         let client = super::StacItemSearchClient::new(
             "https://catalogue.example/search",
             EnvironmentalProvider::CopernicusSentinel2,
             vec!["sentinel-2-l2a".to_owned()],
-            FakeStacItemTransport { item_response: item },
-        ).unwrap();
+            FakeStacItemTransport {
+                item_response: item,
+            },
+        )
+        .unwrap();
 
         let oversized = FakeAssetTransport {
             response: super::StacAssetHttpResponse {
@@ -1794,8 +1819,7 @@ mod tests {
 
     #[test]
     fn resolve_scene_asset_returns_only_the_requested_fresh_asset_key() {
-        let mut collection: serde_json::Value =
-            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        let mut collection: serde_json::Value = serde_json::from_str(FEATURE_COLLECTION).unwrap();
         collection["features"][0]["assets"] = serde_json::json!({
             "visual": {
                 "href": "https://assets.example.com/refreshed.tif?token=short-lived",
@@ -1819,7 +1843,9 @@ mod tests {
             "https://catalogue.example/search",
             EnvironmentalProvider::CopernicusSentinel2,
             vec!["sentinel-2-l2a".to_owned()],
-            FakeStacItemTransport { item_response: item },
+            FakeStacItemTransport {
+                item_response: item,
+            },
         )
         .unwrap();
 
@@ -1851,10 +1877,7 @@ mod tests {
         .unwrap()
         .remove(0);
         let changed_item = FEATURE_COLLECTION
-            .replace(
-                "S2A_20260101T103421",
-                "S2B_20260101T103421",
-            )
+            .replace("S2A_20260101T103421", "S2B_20260101T103421")
             .replace(
                 "https://catalogue.example/items/S2A_20260101T103421",
                 "https://catalogue.example/items/S2A_20260101T103421",
@@ -1913,14 +1936,12 @@ mod tests {
             },
             \"links\": [",
         );
-        let record = super::decode_stac_item_records(
-            EnvironmentalProvider::CopernicusSentinel2,
-            &response,
-        )
-        .unwrap()
-        .into_iter()
-        .next()
-        .unwrap();
+        let record =
+            super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response)
+                .unwrap()
+                .into_iter()
+                .next()
+                .unwrap();
 
         let evidence = record.into_evidence().unwrap();
         assert_eq!(evidence.scene().id().as_str(), "S2A_20260101T103421");
