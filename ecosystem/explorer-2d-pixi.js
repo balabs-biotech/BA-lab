@@ -12,11 +12,11 @@ const PUBLIC_PALETTE = {
   physical: 0xd0b57d
 };
 const PUBLIC_LINE_WIDTHS = {
-  hub: 2.1,
-  primary: 2.0,
-  verified: 1.65,
-  cross: 0.65,
-  generation: (generation) => Math.max(0.55, generation === 1 ? 1.9 : generation === 2 ? 1.45 : 1.05)
+  hub: 1.5,
+  primary: 1.5,
+  verified: 1.2,
+  cross: 0.55,
+  generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)
 };
 
 // The public site uses the shared biological renderer with its own taxonomy,
