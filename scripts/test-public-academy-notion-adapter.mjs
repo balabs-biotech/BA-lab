@@ -64,6 +64,10 @@ assert.match(rendererSource,/minAnastomosisAlpha: 0\.06/,"The public overview su
 assert.match(sharedRenderer,/n\.r\*nodeRadiusScale/,"Node anchors must support a renderer-level radius scale");
 assert.match(sharedRenderer,/nodeRadiusScale.*: 1/,"The Academy keeps its original node radius by default");
 assert.match(rendererSource,/nodeRadiusScale: 0\.78/,"The public explorer uses smaller anchor points");
+assert.match(sharedRenderer,/nodeHaloScale/,"The shared renderer must expose a configurable halo scale");
+assert.match(sharedRenderer,/showOverviewLocalAnastomoses/,"The shared renderer must allow overview-only local mesh suppression");
+assert.match(rendererSource,/nodeHaloScale: 1\.55/,"The public explorer must reduce anchor halos");
+assert.match(rendererSource,/showOverviewLocalAnastomoses: false/,"The public overview must suppress local anastomosis mesh until zoom");
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
 
 assert.match(graphSource,/universeRadius: options\.layout === "portrait" \? 220 : 340/);
