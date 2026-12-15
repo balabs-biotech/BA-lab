@@ -3864,6 +3864,146 @@ mod tests {
     }
 
     #[test]
+    fn satellite_scene_evidence_survives_reopening_without_persisting_asset_hrefs() {
+        use cultureops_green_tech::{
+            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
+            SatelliteSceneEvidence,
+        };
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let scene = SatelliteScene::new(
+            "sentinel-scene-1",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(4.5),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/sentinel-scene-1",
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![SatelliteAssetDescriptor::new(
+                "visual",
+                Some("image/tiff".to_owned()),
+                vec!["visual".to_owned()],
+            )
+            .unwrap()],
+        )
+        .unwrap();
+
+        let mut transaction = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        transaction.put_satellite_scene_evidence(&evidence).unwrap();
+        transaction.commit().unwrap();
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let read = reopened.begin_local(&scope("user-a", "org-a")).unwrap();
+        let loaded = read
+            .load_satellite_scene_evidence("sentinel-scene-1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(loaded, evidence);
+        let raw = read
+            .get_record("satellite_scene_evidence", "sentinel-scene-1")
+            .unwrap()
+            .unwrap();
+        assert!(!raw.contains("href"));
+        assert!(!raw.contains("signature"));
+        read.commit().unwrap();
+
+        drop(reopened);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn satellite_scene_evidence_is_isolated_by_user_and_organization() {
+        use cultureops_green_tech::{
+            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
+            SatelliteSceneEvidence,
+        };
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            SatelliteScene::new(
+                "shared-scene-id",
+                EnvironmentalProvider::EarthSearchAws,
+                "sentinel-2-l2a",
+                1_800_000_000,
+                None,
+                [-1.0, 35.0, 2.0, 37.0],
+                "https://earth-search.example/items/shared-scene-id",
+            )
+            .unwrap(),
+            vec![SatelliteAssetDescriptor::new("thumbnail", None, vec![]).unwrap()],
+        )
+        .unwrap();
+
+        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        writer.put_satellite_scene_evidence(&evidence).unwrap();
+        writer.commit().unwrap();
+
+        let reader = store.begin_local(&scope("user-b", "org-a")).unwrap();
+        assert_eq!(
+            reader.load_satellite_scene_evidence("shared-scene-id").unwrap(),
+            None
+        );
+        reader.commit().unwrap();
+
+        let reader = store.begin_local(&scope("user-a", "org-b")).unwrap();
+        assert_eq!(
+            reader.load_satellite_scene_evidence("shared-scene-id").unwrap(),
+            None
+        );
+        reader.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn uncommitted_satellite_scene_evidence_is_rolled_back() {
+        use cultureops_green_tech::{
+            EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
+            SatelliteSceneEvidence,
+        };
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            SatelliteScene::new(
+                "rolled-back-scene",
+                EnvironmentalProvider::CopernicusSentinel2,
+                "sentinel-2-l2a",
+                1_800_000_000,
+                None,
+                [-1.0, 35.0, 2.0, 37.0],
+                "https://catalogue.example/items/rolled-back-scene",
+            )
+            .unwrap(),
+            vec![],
+        )
+        .unwrap();
+
+        {
+            let mut transaction = store.begin_local(&scope("user-a", "org-a")).unwrap();
+            transaction.put_satellite_scene_evidence(&evidence).unwrap();
+        }
+
+        let reader = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        assert_eq!(
+            reader.load_satellite_scene_evidence("rolled-back-scene").unwrap(),
+            None
+        );
+        reader.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn committed_records_survive_reopening_the_local_store() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
