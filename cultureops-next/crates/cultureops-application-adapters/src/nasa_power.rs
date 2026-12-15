@@ -162,7 +162,6 @@ pub fn build_nasa_power_daily_query(
     ))
 }
 
-
 /// Ensures the provider returned exactly the parameter series requested by the client.
 fn validate_nasa_power_parameter_series(
     response_json: &str,
