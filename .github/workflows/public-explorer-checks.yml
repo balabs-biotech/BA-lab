@@ -15,6 +15,7 @@ on:
       - "ecosystem/notion-tree.*.json"
       - "scripts/test-public-explorer-graph.mjs"
       - "scripts/test-public-academy-notion-adapter.mjs"
+      - "scripts/test-public-academy-notion-adapter.mjs"
       - "scripts/test-vernpixi-shared-engine.mjs"
       - "scripts/test-public-academy-notion-adapter.mjs"
       - "scripts/test-vernpixi-shared-engine.mjs"
