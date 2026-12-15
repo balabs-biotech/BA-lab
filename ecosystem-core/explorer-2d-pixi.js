@@ -21,6 +21,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const showOverviewLocalAnastomoses = options.showOverviewLocalAnastomoses !== false;
  const showOverviewAnastomoses = options.showOverviewAnastomoses !== false;
  const hideOverviewVisualOnlyEdges = options.hideOverviewVisualOnlyEdges === true;
+ const showOverviewSecondaryTendrils = options.showOverviewSecondaryTendrils !== false;
  const straightenOverviewHierarchy = options.straightenOverviewHierarchy === true;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
@@ -114,7 +115,7 @@ export async function createPixiRenderer(canvas, options = {}){
     drawCurve(filaments,{color:strokeColor,alpha:strokeAlpha,width:widthBase,cap:"round"});
    }
    if(e.verified)junctions.circle(cx,cy,Math.max(1.25,1.8/Math.sqrt(scale))).fill({color:e.basis==="notion-link"?theme.accent:theme.contentLink,alpha:.9});
-   if(!e.cross&&len>24&&depth<5){
+   if((scale>=1.3||showOverviewSecondaryTendrils)&&!e.cross&&len>24&&depth<5){
     const count=depth===1?4:depth===2?3:2,nx=-dy/len,ny=dx/len;
     for(let i=0;i<count;i++){const u=(i+1)/(count+1),x=(1-u)*(1-u)*a.x+2*(1-u)*u*cx+u*u*b.x,y=(1-u)*(1-u)*a.y+2*(1-u)*u*cy+u*u*b.y,side=((e.seed+i)%2?1:-1),reach=Math.min(28,Math.max(7,len*(.13-depth*.012))),ex=x+dx/len*reach*.35+nx*side*reach,ey=y+dy/len*reach*.35+ny*side*reach,mx=(x+ex)/2+nx*side*reach*.2,my=(y+ey)/2+ny*side*reach*.2;filaments.moveTo(x,y).quadraticCurveTo(mx,my,ex,ey).stroke({color,alpha:alpha*.43,width:Math.max(.38,.78-depth*.08),cap:"round"});}
    }
