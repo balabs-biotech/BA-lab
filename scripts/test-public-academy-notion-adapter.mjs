@@ -73,6 +73,8 @@ assert.match(rendererSource,/maxOverviewCrossEdgeScale: 0/,"Documented cross-lin
 assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),minOverviewEdgeAlpha\)/,"The shared renderer must support a configurable minimum overview edge alpha");
 assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.12/,"Only the public overview opts into the minimum deep-link alpha");
 assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,"The Academy renderer must retain its original default when the public override is absent");
+assert.match(sharedRenderer,/minOverviewAnastomosisAlpha/,"The shared renderer must allow the public overview to keep biological anastomoses faint without changing Academy defaults");
+assert.match(rendererSource,/minOverviewAnastomosisAlpha: 0\.08/,"The public overview must keep interterritory anastomoses subordinate to the eight-universe structure");
 assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.level===0&&e\.b\.level===0/,"Public verified universe relations must follow the outside of the Petri-sphere, not cut through its centre");
 assert.match(rendererSource,/verifiedEdgeAlpha: 0\.55/,"Public evidence links must remain visible but subordinate to primary filaments");
 assert.match(rendererSource,/routeRootRelationsAlongRing: true/,"Only the public Petri-sphere routes verified root relations around its perimeter");
