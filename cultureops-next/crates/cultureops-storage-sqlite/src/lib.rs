@@ -4137,6 +4137,50 @@ mod tests {
     }
 
     #[test]
+    fn satellite_scene_evidence_insert_does_not_overwrite_existing_provenance() {
+        use cultureops_green_tech::{
+            EnvironmentalProvider, SatelliteScene, SatelliteSceneEvidence,
+        };
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let make_evidence = |cloud_cover_pct| {
+            SatelliteSceneEvidence::new(
+                SatelliteScene::new(
+                    "immutable-scene",
+                    EnvironmentalProvider::CopernicusSentinel2,
+                    "sentinel-2-l2a",
+                    1_800_000_000,
+                    cloud_cover_pct,
+                    [-1.0, 35.0, 2.0, 37.0],
+                    "https://catalogue.example/items/immutable-scene",
+                )
+                .unwrap(),
+                vec![],
+            )
+            .unwrap()
+        };
+
+        let original = make_evidence(Some(5.0));
+        let replacement = make_evidence(Some(75.0));
+        let mut transaction = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        transaction.put_satellite_scene_evidence(&original).unwrap();
+        assert!(transaction
+            .put_satellite_scene_evidence(&replacement)
+            .is_err());
+        assert_eq!(
+            transaction
+                .load_satellite_scene_evidence("immutable-scene")
+                .unwrap(),
+            Some(original)
+        );
+        transaction.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn uncommitted_satellite_scene_evidence_is_rolled_back() {
         use cultureops_green_tech::{
             EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
