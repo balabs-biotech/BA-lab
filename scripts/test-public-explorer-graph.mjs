@@ -30,6 +30,11 @@ for(const lang of languages){
  assert.ok(subpages.every(node=>node.data.parentNotionId===manifest.mycology.notionId));
 
  const roots=universeIds.map(id=>graph.byId.get(id));
+ assert.equal(center.r,12,"The public MYCOLOGIE anchor must use the same restrained radius as the Academy core");
+ assert.ok(roots.every(root=>root.r===12),"All eight public domain anchors must match the Academy's 12px anchor radius");
+ assert.ok(graph.nodes.filter(node=>node.level>0).every(node=>node.r<=6.75),"Page anchors must stay smaller than domain anchors and shrink by generation");
+ assert.ok(graph.nodes.filter(node=>node.level===1).every(node=>node.r===6.75),"First-generation page anchors must use the Academy radius");
+
  const portraitGraph=createPublicMycologyNetwork(manifest.domains,manifest.mycology,{layout:"portrait"});
  const portraitRoots=universeIds.map(id=>portraitGraph.byId.get(id));
  const portraitWidth=Math.max(...portraitRoots.map(node=>node.x))-Math.min(...portraitRoots.map(node=>node.x));
@@ -111,6 +116,9 @@ assert.match(readFileSync(new URL("../ecosystem/explorer-2d.html",import.meta.ur
 const publicRenderer=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
 assert.match(publicRenderer,/backgroundColor: 0x0c1424/,"The public visual theme must use BA Labs night blue");
 assert.match(publicRenderer,/fullRootLabels: true/,"The desktop overview must show complete scientific universe names");
+assert.match(publicRenderer,/hub: 1\.5/,"Public hub filaments must use the Academy stroke weight");
+assert.match(publicRenderer,/primary: 1\.5/,"Public primary filaments must use the Academy stroke weight");
+assert.match(publicRenderer,/generation: \(generation\) => Math\.max\(0\.45, generation === 1 \? 1\.5 : generation === 2 \? 1\.15 : 0\.85\)/,"Public generation filaments must use Academy-scale widths");
 assert.match(explorer,/mycologyChildren=data\.mycology\?\.children\|\|\[\]/,"The site must load MYCOLOGIE subpages from its language manifest");
 assert.doesNotMatch(explorer,/DOUBLE-CLICK|DOUBLE CLICK|e\.detail<2/,"Navigation must not require a double-click");
 assert.match(explorer,/function syncExplorerUrl\(/,"Selecting a Notion node must create a shareable deep link");
