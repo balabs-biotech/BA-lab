@@ -229,7 +229,8 @@ mod tests {
 
     #[test]
     fn keeps_missing_cloud_cover_as_unknown() {
-        let response = FEATURE_COLLECTION.replace(",\n                    \"eo:cloud_cover\": 12.5", "");
+        let response =
+            FEATURE_COLLECTION.replace(",\n                    \"eo:cloud_cover\": 12.5", "");
         let scenes =
             decode_stac_item_collection(EnvironmentalProvider::EarthSearchAws, &response).unwrap();
 
