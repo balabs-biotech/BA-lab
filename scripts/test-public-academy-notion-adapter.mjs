@@ -24,6 +24,12 @@ const rendererSource=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",imp
 const explorerSource=readFileSync(new URL("../ecosystem/explorer-2d.js",import.meta.url),"utf8");
 const sharedRenderer=readFileSync(new URL("../ecosystem-core/explorer-2d-pixi.js",import.meta.url),"utf8");
 assert.match(graphSource,/createVernpixiNetwork/);
+assert.match(graphSource,/interterritoryRootIds: universeTrees\.map/,"The public Notion adapter must ask the shared engine for the Academy's seven interterritory hyphae");
+assert.match(graphSource,/edge\.interterritory/,"The adapter must retain visual-only interterritory edges");
+assert.match(graphSource,/interterritoryAnastomoses: network\.stats\.interterritoryAnastomoses/);
+assert.match(sharedRenderer,/e\.anastomosis\)path\.bezierCurveTo/,"Interterritory hyphae must use tangent-aligned cubic curves");
+assert.match(sharedRenderer,/e\.anastomosis\?\.78/,"Interterritory hyphae must have a distinct filament hierarchy");
+
 assert.match(graphSource,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
 assert.match(rendererSource,/createAcademyPixiRenderer/);
 assert.match(rendererSource,/hub: 5\.2/);
