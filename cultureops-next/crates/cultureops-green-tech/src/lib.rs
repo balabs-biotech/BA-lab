@@ -1535,3 +1535,29 @@ mod sensor_lifecycle_revision_tests {
         assert_eq!(history.readings().len(), 1);
     }
 }
+
+
+#[cfg(test)]
+mod environmental_identifier_validation_tests {
+    use super::*;
+
+    #[test]
+    fn environmental_identifiers_reject_control_characters() {
+        assert_eq!(
+            EnvironmentalObservationId::parse("observation\\nforged"),
+            Err(EnvironmentalContextError::InvalidIdentifier)
+        );
+        assert_eq!(
+            EnvironmentalLocationId::parse("site\\u{007f}forged"),
+            Err(EnvironmentalContextError::InvalidIdentifier)
+        );
+        assert_eq!(
+            EnvironmentalSensorId::parse("sensor\\u{001b}forged"),
+            Err(EnvironmentalContextError::InvalidIdentifier)
+        );
+        assert_eq!(
+            EnvironmentalTelemetryId::parse("reading\\rforged"),
+            Err(EnvironmentalContextError::InvalidIdentifier)
+        );
+    }
+}
