@@ -227,9 +227,14 @@ fn next_page_url(
         if next_page.is_some() {
             return Err(StacClientError::InvalidPaginationLink);
         }
-        let method = match link.get("method").and_then(Value::as_str).unwrap_or("GET") {
-            value if value.eq_ignore_ascii_case("GET") => StacPaginationMethod::Get,
-            value if value.eq_ignore_ascii_case("POST") => StacPaginationMethod::Post,
+        let method = match link.get("method") {
+            None => StacPaginationMethod::Get,
+            Some(Value::String(value)) if value.eq_ignore_ascii_case("GET") => {
+                StacPaginationMethod::Get
+            }
+            Some(Value::String(value)) if value.eq_ignore_ascii_case("POST") => {
+                StacPaginationMethod::Post
+            }
             _ => return Err(StacClientError::InvalidPaginationLink),
         };
         let href = link
@@ -1050,6 +1055,34 @@ mod tests {
             updated.scenes()[1].source_url(),
             "https://catalogue.example/items/S2A_20260101T103421"
         );
+    }
+
+    #[test]
+    fn rejects_unsafe_or_malformed_pagination_links() {
+        let mut cross_origin: serde_json::Value =
+            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        cross_origin["links"] = serde_json::json!([{
+            "rel": "next",
+            "method": "POST",
+            "href": "https://attacker.example/search",
+            "body": {"page": 2}
+        }]);
+        assert!(matches!(
+            super::next_page_url(&cross_origin.to_string(), "https://catalogue.example/search"),
+            Err(super::StacClientError::InvalidPaginationLink)
+        ));
+
+        let mut invalid_method: serde_json::Value =
+            serde_json::from_str(FEATURE_COLLECTION).unwrap();
+        invalid_method["links"] = serde_json::json!([{
+            "rel": "next",
+            "method": 42,
+            "href": "https://catalogue.example/search"
+        }]);
+        assert!(matches!(
+            super::next_page_url(&invalid_method.to_string(), "https://catalogue.example/search"),
+            Err(super::StacClientError::InvalidPaginationLink)
+        ));
     }
 
     #[test]
