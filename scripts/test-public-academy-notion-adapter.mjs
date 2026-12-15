@@ -66,8 +66,10 @@ assert.match(sharedRenderer,/nodeRadiusScale.*: 1/,"The Academy keeps its origin
 assert.match(rendererSource,/nodeRadiusScale: 0\.78/,"The public explorer uses smaller anchor points");
 assert.match(sharedRenderer,/nodeHaloScale/,"The shared renderer must expose a configurable halo scale");
 assert.match(sharedRenderer,/showOverviewLocalAnastomoses/,"The shared renderer must allow overview-only local mesh suppression");
+assert.match(sharedRenderer,/showOverviewAnastomoses/,"The shared renderer must allow overview-only biological anastomosis suppression");
 assert.match(rendererSource,/nodeHaloScale: 1\.55/,"The public explorer must reduce anchor halos");
 assert.match(rendererSource,/showOverviewLocalAnastomoses: false/,"The public overview must suppress local anastomosis mesh until zoom");
+assert.match(rendererSource,/showOverviewAnastomoses: false/,"The public overview must suppress decorative biological anastomosis curves until zoom while retaining documented Notion links");
 assert.match(sharedRenderer,/straightenOverviewHierarchy/,"The shared renderer must support radial hierarchy edges in overview");
 assert.match(rendererSource,/straightenOverviewHierarchy: true/,"The public overview must keep hierarchy edges radial");
 assert.match(sharedRenderer,/depth>maxOverviewEdgeDepth&&!e\.anastomosis/,"Overview depth filtering must not suppress interterritory hyphae");
