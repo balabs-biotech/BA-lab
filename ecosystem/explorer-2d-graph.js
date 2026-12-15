@@ -172,21 +172,11 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     if (edge.generation === 1 && !edge.localAnastomosis) edge.primaryHypha = true;
   }
 
-  // The eight universe roots are independent Notion siblings. Their connection
-  // to MYCOLOGIE is a biological hub filament, never a fabricated page parent.
-  universes.forEach((universe, index) => {
-    const target = byId.get(universe.id);
-    if (!target) throw new Error("Missing canonical universe node: " + universe.id);
-    edges.push({
-      a: center,
-      b: target,
-      depth: 0,
-      generation: 1,
-      hubLink: true,
-      primaryHypha: true,
-      inoculationIndex: index,
-      seed: hash("mycology|" + universe.id)
-    });
+  // Keep the eight universe roots as independent Notion siblings.
+  // The Academy morphology deliberately has no artificial MYCOLOGIE spokes:
+  // the peripheral territories are joined by terminal hyphal anastomoses.
+  universes.forEach((universe) => {
+    if (!byId.has(universe.id)) throw new Error("Missing canonical universe node: " + universe.id);
   });
 
   const relationIndex = new Map();
