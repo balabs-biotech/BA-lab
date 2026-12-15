@@ -34,18 +34,25 @@ for(const lang of languages){
  const portraitRoots=universeIds.map(id=>portraitGraph.byId.get(id));
  const portraitWidth=Math.max(...portraitRoots.map(node=>node.x))-Math.min(...portraitRoots.map(node=>node.x));
  const portraitHeight=Math.max(...portraitRoots.map(node=>node.y))-Math.min(...portraitRoots.map(node=>node.y));
- assert.ok(portraitHeight>portraitWidth*1.15, `${lang}: portrait geometry ratio failed (width=${portraitWidth.toFixed(1)}, height=${portraitHeight.toFixed(1)}, ratio=${(portraitHeight/portraitWidth).toFixed(3)})`);
- assert.ok(portraitWidth<560, `${lang}: portrait universe anchors must be horizontally compact enough to increase mobile overview scale (width=${portraitWidth})`);
- assert.ok(portraitHeight<650, `${lang}: portrait universe anchors must avoid excessive vertical spread that shrinks the mobile overview (height=${portraitHeight})`);
+ const portraitRadii=portraitRoots.map(node=>Math.hypot(node.x,node.y));
+ assert.ok(portraitRadii.every(radius=>Math.abs(radius-portraitRadii[0])<1e-7), `${lang}: portrait universes must remain on one exact circle`);
+ const portraitAngles=portraitRoots.map(node=>((Math.atan2(node.y,node.x)+Math.PI*2)%(Math.PI*2))).sort((a,b)=>a-b);
+ const portraitGaps=portraitAngles.map((angle,index)=>(portraitAngles[(index+1)%portraitAngles.length]-angle+Math.PI*2)%(Math.PI*2));
+ assert.ok(portraitGaps.every(gap=>Math.abs(gap-Math.PI/4)<1e-7), `${lang}: portrait universes must keep exact 45-degree intervals`);
+ assert.ok(Math.abs(portraitHeight-portraitWidth)<1e-7, `${lang}: portrait universe geometry must remain circular, not compressed into an ellipse`);
+ assert.ok(portraitWidth<560, `${lang}: portrait universe circle must remain compact enough for the mobile overview (width=${portraitWidth})`);
+ assert.ok(portraitHeight<650, `${lang}: portrait universe circle must fit the mobile overview (height=${portraitHeight})`);
  assert.ok(roots.every(Boolean));
  assert.equal(graph.stats.universeCount,8);
  assert.equal(graph.stats.inoculationPoints,8);
  assert.ok(roots.every(root=>root.parent===null),"The eight universe pages must remain Notion siblings, not children of MYCOLOGIE");
  assert.equal(graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,0,"MYCOLOGIE must not draw eight artificial radial spokes");
 
- const angles=roots.map(root=>Math.atan2(root.y,root.x)).sort((a,b)=>a-b);
+ const rootRadii=roots.map(root=>Math.hypot(root.x,root.y));
+ assert.ok(rootRadii.every(radius=>Math.abs(radius-rootRadii[0])<1e-7),`${lang}: all eight public universes must share one exact radius`);
+ const angles=roots.map(root=>((Math.atan2(root.y,root.x)+Math.PI*2)%(Math.PI*2))).sort((a,b)=>a-b);
  const gaps=angles.map((angle,index)=>(angles[(index+1)%angles.length]-angle+Math.PI*2)%(Math.PI*2));
- assert.ok(Math.max(...gaps)-Math.min(...gaps)>.12,`${lang}: the public graph must use the Academy's asymmetric biological anchors`);
+ assert.ok(gaps.every(gap=>Math.abs(gap-Math.PI/4)<1e-7),`${lang}: the public graph must use exact 45-degree universe spacing`);
 
  const manifestPages=[manifest.mycology,...collect(manifest.mycology.children),...collect(manifest.domains)]
   .filter(page=>page.notionId&&page.kind!=="reference"&&page.kind!=="label");
@@ -58,10 +65,10 @@ for(const lang of languages){
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
  assert.ok(graph.stats.localAnastomoses>0,"The public overview must retain the Academy engine local biological anastomoses");
- assert.equal(graph.stats.interterritoryAnastomoses,7,"The eight scientific universes must be joined by seven visual-only Academy hyphae");
+ assert.equal(graph.stats.interterritoryAnastomoses,8,"The eight scientific universes must be joined by seven visual-only Academy hyphae");
  assert.equal(graph.stats.interterritoryConnected,true,"The eight universe territories must form one connected mycelial network");
  const interterritory=graph.edges.filter(edge=>edge.interterritory===true);
- assert.equal(interterritory.length,7);
+ assert.equal(interterritory.length,8);
  assert.ok(interterritory.every(edge=>edge.visualOnly&&edge.anastomosis&&edge.cross),"Interterritory hyphae must remain visual-only anastomoses");
  assert.ok(interterritory.every(edge=>!edge.verified&&!edge.fractal),"Visual bridges must not masquerade as Notion relations or hierarchy edges");
  const parentEdgeByChild=new Map(graph.edges.filter(edge=>!edge.cross).map(edge=>[edge.b.id,edge]));
@@ -81,7 +88,7 @@ for(const lang of languages){
  }
  const connected=new Set(),queue=[universeIds[0]];
  while(queue.length){const id=queue.shift();if(connected.has(id))continue;connected.add(id);queue.push(...interterritoryAdjacency.get(id));}
- assert.equal(connected.size,8,"Seven bridges must connect all eight peripheral universes");
+ assert.equal(connected.size,8,"Eight ring bridges must connect all eight peripheral universes");
 
  assert.ok(graph.edges.filter(edge=>edge.cross&&!edge.verified&&!edge.interterritory).every(edge=>edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain inside their own Notion universe");
  assert.equal(graph.stats.nodeCount,graph.nodes.length);
