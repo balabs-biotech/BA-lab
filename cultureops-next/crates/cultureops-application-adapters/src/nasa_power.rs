@@ -1007,4 +1007,74 @@ mod tests {
 
         assert!(resolved.is_none());
     }
+
+    #[test]
+    fn nasa_power_client_rejects_a_response_missing_a_requested_parameter_series() {
+        use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSite};
+
+        struct MissingSeriesTransport;
+        impl NasaPowerHttpTransport for MissingSeriesTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                Ok(r#"{"properties":{"parameter":{"RH2M":{"20200101":65.0}}},"parameters":{"RH2M":{"units":"%"}}}"#.to_owned())
+            }
+        }
+
+        let location = EnvironmentalLocationId::parse("field-north").unwrap();
+        let site =
+            EnvironmentalSite::new(location.clone(), "Field North", 36.75, 3.05, None).unwrap();
+        let client = NasaPowerDailyClient::new(MissingSeriesTransport);
+
+        let error = client
+            .fetch_daily(
+                &site,
+                &location,
+                "20200101",
+                "20200101",
+                &["T2M".to_owned(), "RH2M".to_owned()],
+                1_800_100_000,
+            )
+            .unwrap_err();
+
+        assert_eq!(
+            error,
+            super::NasaPowerClientError::Decode(
+                super::NasaPowerDecodeError::MissingParameterSeries("T2M".to_owned())
+            )
+        );
+    }
+
+    #[test]
+    fn nasa_power_client_rejects_an_unrequested_parameter_series() {
+        use cultureops_green_tech::{EnvironmentalLocationId, EnvironmentalSite};
+
+        struct UnexpectedSeriesTransport;
+        impl NasaPowerHttpTransport for UnexpectedSeriesTransport {
+            fn get(&self, _url: &str) -> Result<String, String> {
+                Ok(r#"{"properties":{"parameter":{"T2M":{"20200101":1.0},"RH2M":{"20200101":65.0},"WS10M":{"20200101":2.0}}},"parameters":{"T2M":{"units":"C"},"RH2M":{"units":"%"},"WS10M":{"units":"m/s"}}}"#.to_owned())
+            }
+        }
+
+        let location = EnvironmentalLocationId::parse("field-north").unwrap();
+        let site =
+            EnvironmentalSite::new(location.clone(), "Field North", 36.75, 3.05, None).unwrap();
+        let client = NasaPowerDailyClient::new(UnexpectedSeriesTransport);
+
+        let error = client
+            .fetch_daily(
+                &site,
+                &location,
+                "20200101",
+                "20200101",
+                &["T2M".to_owned(), "RH2M".to_owned()],
+                1_800_100_000,
+            )
+            .unwrap_err();
+
+        assert_eq!(
+            error,
+            super::NasaPowerClientError::Decode(
+                super::NasaPowerDecodeError::UnexpectedParameterSeries("WS10M".to_owned())
+            )
+        );
+    }
 }
