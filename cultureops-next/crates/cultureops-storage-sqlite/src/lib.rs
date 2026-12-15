@@ -3902,6 +3902,35 @@ mod tests {
         ))
     }
 
+
+    fn satellite_evidence(
+        scene_id: &str,
+        asset_keys: &[&str],
+    ) -> cultureops_green_tech::SatelliteSceneEvidence {
+        let scene = cultureops_green_tech::SatelliteScene::new(
+            scene_id,
+            cultureops_green_tech::EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1,
+            None,
+            [-1.0, -1.0, 1.0, 1.0],
+            format!("https://example.com/stac/items/{scene_id}"),
+        )
+        .unwrap();
+        let assets = asset_keys
+            .iter()
+            .map(|key| {
+                cultureops_green_tech::SatelliteAssetDescriptor::new(
+                    *key,
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap()
+            })
+            .collect();
+        cultureops_green_tech::SatelliteSceneEvidence::new(scene, assets).unwrap()
+    }
+
     #[test]
     fn sqlite_v9_migration_preserves_material_lots_when_upgrading_to_current_schema() {
         let path = database_path();
@@ -8371,34 +8400,6 @@ mod application_unit_of_work_tests {
             OrganizationId::parse("application-uow-org").unwrap(),
             RequestId::parse("application-uow-request").unwrap(),
         )
-    }
-
-    fn satellite_evidence(
-        scene_id: &str,
-        asset_keys: &[&str],
-    ) -> cultureops_green_tech::SatelliteSceneEvidence {
-        let scene = cultureops_green_tech::SatelliteScene::new(
-            scene_id,
-            cultureops_green_tech::EnvironmentalProvider::CopernicusSentinel2,
-            "sentinel-2-l2a",
-            1,
-            None,
-            [-1.0, -1.0, 1.0, 1.0],
-            format!("https://example.com/stac/items/{scene_id}"),
-        )
-        .unwrap();
-        let assets = asset_keys
-            .iter()
-            .map(|key| {
-                cultureops_green_tech::SatelliteAssetDescriptor::new(
-                    *key,
-                    Some("image/tiff".to_owned()),
-                    vec!["data".to_owned()],
-                )
-                .unwrap()
-            })
-            .collect();
-        cultureops_green_tech::SatelliteSceneEvidence::new(scene, assets).unwrap()
     }
 
     #[test]
