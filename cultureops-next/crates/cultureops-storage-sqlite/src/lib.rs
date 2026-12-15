@@ -1313,6 +1313,16 @@ pub struct SqliteTransaction {
     active: bool,
 }
 
+fn satellite_json_string_field<'a>(
+    object: &'a serde_json::Value,
+    key: &str,
+) -> Result<&'a str, SqliteStorageError> {
+    object
+        .get(key)
+        .and_then(serde_json::Value::as_str)
+        .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)
+}
+
 fn decode_satellite_scene_evidence(
     payload: &str,
 ) -> Result<cultureops_green_tech::SatelliteSceneEvidence, SqliteStorageError> {
@@ -1329,13 +1339,7 @@ fn decode_satellite_scene_evidence(
     let scene_value = value
         .get("scene")
         .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
-    let string_field = |object: &serde_json::Value, key: &str| {
-        object
-            .get(key)
-            .and_then(serde_json::Value::as_str)
-            .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)
-    };
-    let provider = match string_field(scene_value, "provider")? {
+    let provider = match satellite_json_satellite_json_string_field(scene_value, "provider")? {
         "copernicus_sentinel2" => EnvironmentalProvider::CopernicusSentinel2,
         "earth_search_aws" => EnvironmentalProvider::EarthSearchAws,
         _ => return Err(SqliteStorageError::InvalidStoredSatelliteEvidence),
@@ -1366,13 +1370,13 @@ fn decode_satellite_scene_evidence(
             .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
     }
     let scene = SatelliteScene::new(
-        string_field(scene_value, "id")?,
+        satellite_json_string_field(scene_value, "id")?,
         provider,
-        string_field(scene_value, "collection")?,
+        satellite_json_string_field(scene_value, "collection")?,
         acquired_at,
         cloud_cover_pct,
         bbox,
-        string_field(scene_value, "source_url")?,
+        satellite_json_string_field(scene_value, "source_url")?,
     )
     .map_err(|_| SqliteStorageError::InvalidStoredSatelliteEvidence)?;
 
@@ -1382,7 +1386,7 @@ fn decode_satellite_scene_evidence(
         .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
     let mut assets = Vec::with_capacity(asset_values.len());
     for asset in asset_values {
-        let key = string_field(asset, "key")?;
+        let key = satellite_json_string_field(asset, "key")?;
         let media_type = match asset.get("media_type") {
             Some(serde_json::Value::Null) | None => None,
             Some(value) => Some(
@@ -1637,7 +1641,11 @@ impl SqliteTransaction {
         let Some(payload) = self.get_record("satellite_scene_evidence", scene_id)? else {
             return Ok(None);
         };
-        decode_satellite_scene_evidence(&payload).map(Some)
+        let evidence = decode_satellite_scene_evidence(&payload)?;
+        if evidence.scene().id().as_str() != scene_id {
+            return Err(SqliteStorageError::InvalidStoredSatelliteEvidence);
+        }
+        Ok(Some(evidence))
     }
 
     /// Persists one validated physical lot in this transaction's user/organization scope.
