@@ -1339,7 +1339,7 @@ fn decode_satellite_scene_evidence(
     let scene_value = value
         .get("scene")
         .ok_or(SqliteStorageError::InvalidStoredSatelliteEvidence)?;
-    let provider = match satellite_json_satellite_json_string_field(scene_value, "provider")? {
+    let provider = match satellite_json_string_field(scene_value, "provider")? {
         "copernicus_sentinel2" => EnvironmentalProvider::CopernicusSentinel2,
         "earth_search_aws" => EnvironmentalProvider::EarthSearchAws,
         _ => return Err(SqliteStorageError::InvalidStoredSatelliteEvidence),
