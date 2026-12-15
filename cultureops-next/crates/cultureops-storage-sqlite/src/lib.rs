@@ -9788,9 +9788,7 @@ mod stock_fulfillment_sqlite_port_tests {
         write.commit().unwrap();
 
         let read = store.begin_local(&scope).unwrap();
-        let references = read
-            .list_satellite_asset_references("scene-list")
-            .unwrap();
+        let references = read.list_satellite_asset_references("scene-list").unwrap();
         assert_eq!(
             references
                 .iter()
