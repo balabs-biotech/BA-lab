@@ -30,7 +30,7 @@ assert.match(graphSource,/interterritoryAnastomoses: network\.stats\.interterrit
 assert.match(sharedRenderer,/e\.anastomosis\)path\.bezierCurveTo/,"Interterritory hyphae must use tangent-aligned cubic curves");
 assert.match(sharedRenderer,/e\.anastomosis\?\.78/,"Interterritory hyphae must have a distinct filament hierarchy");
 assert.match(sharedRenderer,/e\.anastomosis\?Math\.max\(alphaFor\(depth\),\.22\)/,"Interterritory hyphae must remain visible at overview scale");
-assert.doesNotMatch(rendererSource,/maxOverviewEdgeDepth\s*:/,"The public overview must not truncate the Academy fractal depth");
+assert.match(rendererSource,/maxOverviewEdgeDepth:\s*2/,"The public overview must preserve the Academy fitted first-page depth envelope");
 
 assert.match(graphSource,/rootAnchors: options\.layout === "portrait" \? PORTRAIT_ROOT_ANCHORS : ROOT_ANCHORS/);
 assert.match(rendererSource,/createAcademyPixiRenderer/);
