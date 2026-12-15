@@ -17,9 +17,9 @@ mod mycology_relationships;
 mod nasa_power;
 mod stac_catalogue;
 pub use stac_catalogue::{
-    build_stac_item_search_body, decode_stac_item_collection, StacClientError, StacDecodeError,
-    StacHttpTransport, StacItemSearchClient, StacProviderConfig, StacProviderConfigError,
-    StacSearchError,
+    build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_records,
+    StacAssetMetadata, StacClientError, StacDecodeError, StacHttpTransport, StacItemSearchClient,
+    StacProviderConfig, StacProviderConfigError, StacSceneRecord, StacSearchError,
 };
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
