@@ -45,6 +45,14 @@ const petri = createVernpixiNetwork(petriTree, {
  rootLayoutIds: petriTree.map(root => root.id),
  rootSeedIds: petriTree.map(root => root.id)
 });
+const petriWithoutLocal = createVernpixiNetwork(petriTree, {
+ layoutMode: "petri-sphere",
+ coreRootId: "mycology-center",
+ rootLayoutIds: petriTree.map(root => root.id),
+ rootSeedIds: petriTree.map(root => root.id)
+});
+assert.equal(petriWithoutLocal.stats.localAnastomoses, 0,
+ "Petri-local hyphae must remain opt-in for consumers with their own local-link policy");
 const localPetriEdges = petri.edges.filter(edge => edge.localAnastomosis === true);
 assert.ok(localPetriEdges.length >= 8, "Each universe should develop local hyphal cross-links, not only radial branches");
 for (const root of petriTree) {
