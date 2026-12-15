@@ -8760,7 +8760,6 @@ mod stock_fulfillment_sqlite_port_tests {
         cultureops_green_tech::SatelliteSceneEvidence::new(scene, assets).unwrap()
     }
 
-
     fn context() -> ApplicationContext {
         ApplicationContext::new(
             UserId::parse("stock-port-user").unwrap(),
