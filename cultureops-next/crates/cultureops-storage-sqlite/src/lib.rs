@@ -4092,7 +4092,7 @@ mod tests {
                 },
                 "assets": {
                     "visual": {
-                        "href": "https://assets.example/visual.tif?token=temporary",
+                        "href": "https://assets.example.com/visual.tif?token=temporary",
                         "type": "image/tiff",
                         "roles": ["visual"]
                     }
