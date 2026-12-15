@@ -100,6 +100,53 @@ function relaxBiologicalMorphology(nodes,edges){
  }
 }
 
+
+function addInterterritoryAnastomoses(nodes, edges, rootIds) {
+ const ids=[...new Set(rootIds||[])];
+ if(ids.length<2)return {count:0,connected:ids.length<=1};
+ const branchParents=new Set(edges.filter(e=>!e.cross).map(e=>e.a.id));
+ const groups=new Map(ids.map(id=>[id,[]]));
+ for(const node of nodes){
+  if(groups.has(node.rootId)&&node.level>0&&!branchParents.has(node.id))groups.get(node.rootId).push(node);
+ }
+ if(ids.some(id=>groups.get(id).length===0))return {count:0,connected:false};
+ const parentEdgeByChild=new Map(edges.filter(edge=>!edge.cross).map(edge=>[edge.b.id,edge]));
+ const outwardTangent=node=>{
+  const parentEdge=parentEdgeByChild.get(node.id);
+  if(!parentEdge)return {x:1,y:0};
+  const dx=node.x-parentEdge.a.x,dy=node.y-parentEdge.a.y,length=Math.hypot(dx,dy)||1;
+  return {x:dx/length,y:dy/length};
+ };
+ const candidates=[];
+ for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
+  let best=null;
+  for(const a of groups.get(ids[i]))for(const b of groups.get(ids[j])){
+   const distance=Math.hypot(a.x-b.x,a.y-b.y);
+   if(!best||distance<best.distance)best={a,b,distance};
+  }
+  if(best)candidates.push({...best,roots:[ids[i],ids[j]]});
+ }
+ candidates.sort((a,b)=>a.distance-b.distance||a.a.id.localeCompare(b.a.id)||a.b.id.localeCompare(b.b.id));
+ const parent=new Map(ids.map(id=>[id,id]));
+ const find=id=>{while(parent.get(id)!==id)id=parent.get(id);return id;};
+ let count=0;
+ for(const pair of candidates){
+  const a=find(pair.roots[0]),b=find(pair.roots[1]);
+  if(a===b)continue;
+  parent.set(a,b);
+  const key=[pair.a.id,pair.b.id].sort().join("|");
+  edges.push({
+   a:pair.a,b:pair.b,depth:Math.max(pair.a.level,pair.b.level),
+   tangentA:outwardTangent(pair.a),tangentB:outwardTangent(pair.b),
+   cross:true,visualOnly:true,anastomosis:true,interterritory:true,
+   seed:hash("interterritory|"+key)
+  });
+  count++;
+  if(count===ids.length-1)break;
+ }
+ return {count,connected:count===ids.length-1};
+}
+
 export function createVernpixiNetwork(tree,options={}){
  let nodes=[],edges=[],byId=new Map(),relationIndex=new Map();
   nodes=[];edges=[];byId.clear();
@@ -198,5 +245,6 @@ export function createVernpixiNetwork(tree,options={}){
     existing.add(key);degree.set(pair.a.id,1);degree.set(pair.b.id,1);localAnastomoses++;
    }
   });
- return {nodes,edges,byId,relationIndex,stats:{universeCount:roots,nodeCount:nodes.length,edgeCount:edges.length,verifiedRelations:verifiedRelationCount,explicitRelations:explicitRelationCount,contentRelations:contentRelationCount,crossUniverseConnections,localAnastomoses}};
+ const interterritory=addInterterritoryAnastomoses(nodes,edges,options.interterritoryRootIds);
+ return {nodes,edges,byId,relationIndex,stats:{universeCount:roots,nodeCount:nodes.length,edgeCount:edges.length,verifiedRelations:verifiedRelationCount,explicitRelations:explicitRelationCount,contentRelations:contentRelationCount,crossUniverseConnections,localAnastomoses,interterritoryAnastomoses:interterritory.count,interterritoryConnected:interterritory.connected}};
 }
