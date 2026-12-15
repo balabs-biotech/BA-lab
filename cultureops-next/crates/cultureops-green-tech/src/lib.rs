@@ -1536,7 +1536,6 @@ mod sensor_lifecycle_revision_tests {
     }
 }
 
-
 #[cfg(test)]
 mod environmental_identifier_validation_tests {
     use super::*;
