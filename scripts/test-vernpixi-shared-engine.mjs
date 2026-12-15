@@ -110,6 +110,12 @@ assert.match(sharedRenderer,/myco:0xb18fc2/,"The Academy's original palette must
 assert.match(sharedRenderer,/options\.palette/);
 assert.match(sharedRenderer,/options\.lineWidths/);
 assert.match(publicRenderer,/publicCore: 0xc18a54/);
+assert.match(publicRenderer,/colorRootLabels: true/);
+assert.match(publicRenderer,/highlightHubSubpages: true/);
+assert.match(publicRenderer,/centerRootLabelAbove: true/);
+assert.match(sharedRenderer,/const colorRootLabels = options\.colorRootLabels === true/);
+assert.match(sharedRenderer,/const highlightHubSubpages = options\.highlightHubSubpages === true/);
+assert.match(sharedRenderer,/const centerRootLabelAbove = options\.centerRootLabelAbove === true/);
 assert.match(publicRenderer,/hub: 2.1/);
 assert.match(publicRenderer,/primary: 2.0/);
 assert.match(publicRenderer,/verified: 1.65/);
