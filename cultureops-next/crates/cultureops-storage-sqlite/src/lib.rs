@@ -303,6 +303,7 @@ pub enum SqliteStorageError {
     InvalidStoredCultivationRegister,
     InvalidStockFulfillmentAppend,
     InvalidStoredSatelliteEvidence,
+    InvalidStoredSatelliteNdvi,
     InvalidSatelliteAssetReference,
 }
 
@@ -435,6 +436,9 @@ impl std::fmt::Display for SqliteStorageError {
             ),
             Self::InvalidStoredSatelliteEvidence => {
                 formatter.write_str("stored satellite scene evidence failed domain validation")
+            },
+            Self::InvalidStoredSatelliteNdvi => {
+                formatter.write_str("stored satellite NDVI product failed domain validation")
             },
             Self::InvalidSatelliteAssetReference => {
                 formatter.write_str("stored satellite asset reference is invalid")
