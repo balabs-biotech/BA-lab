@@ -9693,6 +9693,81 @@ mod stock_fulfillment_sqlite_port_tests {
     }
 
     #[test]
+    fn satellite_blob_references_list_by_scene_in_asset_key_order_and_scope() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-satellite-list-reference-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = context();
+        let scope = LocalStorageScope::from_context(&context);
+        let mut write = store.begin_local(&scope).unwrap();
+        write
+            .put_satellite_scene_evidence(&satellite_evidence(
+                "scene-list",
+                &["B02", "B04", "B08"],
+            ))
+            .unwrap();
+        write
+            .put_satellite_scene_evidence(&satellite_evidence("scene-other", &["B11"]))
+            .unwrap();
+
+        for (key, digest) in [
+            ("B08", "8888888888888888888888888888888888888888888888888888888888888888"),
+            ("B02", "2222222222222222222222222222222222222222222222222222222222222222"),
+            ("B04", "4444444444444444444444444444444444444444444444444444444444444444"),
+            ("B11", "1111111111111111111111111111111111111111111111111111111111111111"),
+        ] {
+            write
+                .put_satellite_asset_reference(
+                    if key == "B11" { "scene-other" } else { "scene-list" },
+                    key,
+                    digest,
+                    10,
+                )
+                .unwrap();
+        }
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        let references = read
+            .list_satellite_asset_references("scene-list")
+            .unwrap();
+        assert_eq!(
+            references
+                .iter()
+                .map(StoredSatelliteAssetReference::asset_key)
+                .collect::<Vec<_>>(),
+            vec!["B02", "B04", "B08"]
+        );
+        assert!(references
+            .iter()
+            .all(|reference| reference.scene_id() == "scene-list"));
+        assert!(read
+            .list_satellite_asset_references("scene-with-no-assets")
+            .unwrap()
+            .is_empty());
+        read.commit().unwrap();
+
+        let other_context = ApplicationContext::new(
+            UserId::parse("another-satellite-user").unwrap(),
+            OrganizationId::parse("another-satellite-org").unwrap(),
+            RequestId::parse("another-satellite-request").unwrap(),
+        );
+        let other_scope = LocalStorageScope::from_context(&other_context);
+        let isolated = store.begin_local(&other_scope).unwrap();
+        assert!(isolated
+            .list_satellite_asset_references("scene-list")
+            .unwrap()
+            .is_empty());
+        isolated.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn satellite_blob_reference_requires_a_known_scene_and_asset_key() {
         let path = std::env::temp_dir().join(format!(
             "cultureops-satellite-unknown-reference-{}.sqlite",
