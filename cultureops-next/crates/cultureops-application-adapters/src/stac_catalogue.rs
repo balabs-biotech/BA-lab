@@ -492,9 +492,11 @@ fn is_public_asset_ipv4(address: std::net::Ipv4Addr) -> bool {
         || address.is_broadcast()
         || address.is_multicast()
         || octets[0] == 0
+        || octets[0] >= 240
         || in_range([100, 64, 0, 0], 10)
         || in_range([192, 0, 0, 0], 24)
         || in_range([192, 0, 2, 0], 24)
+        || in_range([192, 88, 99, 0], 24)
         || in_range([198, 18, 0, 0], 15)
         || in_range([198, 51, 100, 0], 24)
         || in_range([203, 0, 113, 0], 24))
@@ -533,7 +535,10 @@ fn is_public_asset_ipv6(address: std::net::Ipv6Addr) -> bool {
         || address.is_multicast()
         || segments[0] & 0xfe00 == 0xfc00
         || segments[0] & 0xffc0 == 0xfe80
-        || (segments[0] == 0x2001 && segments[1] == 0x0db8))
+        || (segments[0] == 0x2001 && segments[1] == 0x0db8)
+        || (segments[0] == 0x2001 && segments[1] & 0xfe00 == 0)
+        || segments[0] == 0x2002
+        || (segments[0] == 0x3fff && segments[1] & 0xf000 == 0))
 }
 
 /// Pagination is restricted to the configured HTTPS origin to prevent a
