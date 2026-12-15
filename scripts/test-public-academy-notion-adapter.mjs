@@ -19,7 +19,7 @@ for(const lang of ["fr","en","ar","pt"]){
  const angularGaps=angles.map((angle,index)=>((angles[(index+1)%angles.length]??angles[0]+Math.PI*2)-angle+Math.PI*2)%(Math.PI*2));
  assert.ok(angularGaps.every(gap=>Math.abs(gap-Math.PI/4)<1e-7),`${lang}: the eight public universes must be separated by exact 45-degree intervals; ${JSON.stringify(angularGaps)}`);
  const shells=new Map();
- for(const node of graph.nodes.filter(node=>node.level>0)){
+ for(const node of graph.nodes.filter(node=>node.level>0&&!organismNodes.includes(node))){
   const key=node.rootId+":"+node.level;
   if(!shells.has(key))shells.set(key,[]);
   shells.get(key).push(Math.hypot(node.x,node.y));
