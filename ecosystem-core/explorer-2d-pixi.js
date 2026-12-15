@@ -19,6 +19,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const nodeRadiusScale = Number.isFinite(options.nodeRadiusScale) ? clamp(options.nodeRadiusScale, .5, 1.5) : 1;
  const nodeHaloScale = Number.isFinite(options.nodeHaloScale) ? clamp(options.nodeHaloScale, 0, 3.3) : 3.3;
  const showOverviewLocalAnastomoses = options.showOverviewLocalAnastomoses !== false;
+ const straightenOverviewHierarchy = options.straightenOverviewHierarchy === true;
  const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
  const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
  const theme = {
@@ -76,6 +77,8 @@ export async function createPixiRenderer(canvas, options = {}){
     while(delta< -Math.PI)delta+=Math.PI*2;
     const midAngle=angleA+delta/2,ringRadius=Math.max(Math.hypot(a.x,a.y),Math.hypot(b.x,b.y))*(crossRelation?1.16:1.10)+ (crossRelation?36:0);
     cx=Math.cos(midAngle)*ringRadius;cy=Math.sin(midAngle)*ringRadius;
+   }else if(straightenOverviewHierarchy&&scale<1.3&&!e.cross){
+    cx=(a.x+b.x)/2;cy=(a.y+b.y)/2;
    }else{
     cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift;
     cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
