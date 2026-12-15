@@ -58,6 +58,12 @@ for (const edge of localPetriEdges) {
  assert.ok(edge.a.sector.end <= parent.sector.end + 1e-10);
  assert.ok(edge.b.sector.start >= parent.sector.start - 1e-10);
  assert.ok(edge.b.sector.end <= parent.sector.end + 1e-10);
+ const midpoint = { x: (edge.a.x + edge.b.x) / 2, y: (edge.a.y + edge.b.y) / 2 };
+ const towardParent = { x: parent.x - midpoint.x, y: parent.y - midpoint.y };
+ assert.ok(edge.tangentA.x * towardParent.x + edge.tangentA.y * towardParent.y > 0,
+  "local hyphal bridges must curve inward into their parent sector");
+ assert.ok(Math.abs(edge.tangentA.x + edge.tangentB.x) < 1e-10);
+ assert.ok(Math.abs(edge.tangentA.y + edge.tangentB.y) < 1e-10);
 }
 assert.equal(petri.stats.interterritoryAnastomoses, 8, "The outer Petri ring must keep its eight inter-universe bridges");
 
