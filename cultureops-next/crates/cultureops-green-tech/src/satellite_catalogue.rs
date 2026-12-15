@@ -248,13 +248,12 @@ impl SatelliteSceneCatalogue {
         self.scenes.iter().find(|scene| scene.id() == id)
     }
 
-    pub fn query<'a>(&'a self, query: &SatelliteSceneQuery) -> Vec<&'a SatelliteScene> {
+    pub fn query(&self, query: &SatelliteSceneQuery) -> Vec<&SatelliteScene> {
         self.scenes
             .iter()
             .filter(|scene| {
                 if let Some([west, south, east, north]) = query.bbox_wgs84 {
-                    let [scene_west, scene_south, scene_east, scene_north] =
-                        scene.bbox_wgs84();
+                    let [scene_west, scene_south, scene_east, scene_north] = scene.bbox_wgs84();
                     if scene_east < west
                         || scene_west > east
                         || scene_north < south
@@ -283,7 +282,6 @@ impl SatelliteSceneCatalogue {
             })
             .collect()
     }
-
 }
 
 #[cfg(test)]
@@ -397,7 +395,6 @@ mod tests {
     }
 }
 
-
 #[cfg(test)]
 mod satellite_scene_query_tests {
     use super::*;
@@ -428,18 +425,15 @@ mod satellite_scene_query_tests {
             scene("outside", 100, Some(10.0), [4.1, 1.0, 5.0, 2.0]),
         ])
         .unwrap();
-        let query = SatelliteSceneQuery::new(
-            Some([2.0, 1.5, 3.0, 2.5]),
-            None,
-            None,
-            None,
-        )
-        .unwrap();
+        let query = SatelliteSceneQuery::new(Some([2.0, 1.5, 3.0, 2.5]), None, None, None).unwrap();
 
         let matches = catalogue.query(&query);
 
         assert_eq!(
-            matches.iter().map(|scene| scene.id().as_str()).collect::<Vec<_>>(),
+            matches
+                .iter()
+                .map(|scene| scene.id().as_str())
+                .collect::<Vec<_>>(),
             vec!["inside", "touching"]
         );
     }
