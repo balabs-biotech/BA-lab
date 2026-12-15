@@ -27,6 +27,7 @@ export function createPixiRenderer(canvas) {
     lineWidths: PUBLIC_LINE_WIDTHS,
     maxOverviewEdgeDepth: Infinity,
     maxOverviewCrossEdgeScale: 0,
+    minOverviewEdgeAlpha: 0.12,
     backgroundColor: 0x0c1424,
     fieldGlowColor: 0x17263a,
     starColor: 0xded9cc,
