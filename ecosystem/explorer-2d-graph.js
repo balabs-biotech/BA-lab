@@ -20,10 +20,9 @@ const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const countSubtree = (node) => 1 + (node.children || []).reduce((sum, child) => sum + countSubtree(child), 0);
 
 function addPublicLocalAnastomoses(nodes, edges) {
-  const branchParents = new Set(edges.filter((edge) => !edge.cross).map((edge) => edge.a.id));
   const groups = new Map();
   for (const node of nodes) {
-    if (node.level === 0 || branchParents.has(node.id)) continue;
+    if (node.level === 0) continue;
     const key = node.rootId + ":" + node.level;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(node);
