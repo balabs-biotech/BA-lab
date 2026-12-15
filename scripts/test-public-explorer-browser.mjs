@@ -44,10 +44,10 @@ try {
         return canvas?.dataset.geometryEngine === "public-petri-sphere-vern-pixi" &&
           canvas?.dataset.universeCount === "8" &&
           canvas?.dataset.renderer === "pixijs-webgl" &&
-          Number(canvas?.dataset.labelLiveCount || 0) >= 12;
+          Number(canvas?.dataset.labelLiveCount || 0) >= 9;
       }, { timeout: 20000 });
     } catch {
-      failures.push(`${viewport.name}: the public PixiJS explorer did not render the nine universe labels and three central MYCOLOGIE subpages`);
+      failures.push(`${viewport.name}: the public PixiJS explorer did not render the nine canonical universe labels`);
     }
 
     const metrics = await page.evaluate(() => {
@@ -55,7 +55,7 @@ try {
       const stage = canvas?.parentElement;
       const rect = stage?.getBoundingClientRect();
       const visibleLabels = JSON.parse(canvas?.dataset.visibleNodeLabels || "{}");
-      const expectedLabels = ["MYCOLOGIE", "MICROBIO", "PLANTES", "ÉCO", "PROCÉDÉS", "MATIÈRES", "INGÉ", "NUMÉRIQUE", "PHYSIQUE", "RESSOURCES", "CULTURE", "APPLICATIONS"];
+      const expectedLabels = ["MYCOLOGIE", "MICROBIO", "PLANTES", "ÉCO", "PROCÉDÉS", "MATIÈRES", "INGÉ", "NUMÉRIQUE", "PHYSIQUE"];
       return {
         viewport: { width: innerWidth, height: innerHeight },
         document: {
@@ -121,6 +121,13 @@ try {
     const indexedTitle = await page.locator("#pageIndexResults [data-node-id] strong").first().textContent();
     await page.locator("#pageIndexResults [data-node-id]").first().click();
     await page.waitForFunction(title => document.querySelector("#selection")?.textContent?.includes(title), indexedTitle);
+    await page.waitForFunction(() => document.querySelector("#pageIndex")?.hidden === true);
+    await page.locator("#indexToggle").click();
+    await page.locator("#pageSearch").fill("Applications mycologiques");
+    await page.waitForFunction(() => document.querySelectorAll("#pageIndexResults [data-node-id]").length > 0);
+    const mycologyBranchTitle = await page.locator("#pageIndexResults [data-node-id] strong").first().textContent();
+    await page.locator("#pageIndexResults [data-node-id]").first().click();
+    await page.waitForFunction(title => document.querySelector("#selection")?.textContent?.includes(title), mycologyBranchTitle);
     await page.waitForFunction(() => document.querySelector("#pageIndex")?.hidden === true);
 
     await page.screenshot({
