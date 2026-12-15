@@ -20,5 +20,5 @@ url = "=2.5.0"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 ureq = { version = "=2.12.1", default-features = false, features = ["tls"] }
-# Keep ureq's URL and Rustls crypto dependencies compatible with Rust 1.77.
+# Keep ureq's Rustls crypto dependency compatible with Rust 1.77.
 zeroize = "=1.8.1"
