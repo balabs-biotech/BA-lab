@@ -1309,6 +1309,40 @@ mod tests {
     }
 
     #[test]
+    fn refresh_scene_assets_rejects_changed_scene_identity() {
+        let scene = super::decode_stac_item_collection(
+            EnvironmentalProvider::CopernicusSentinel2,
+            &FEATURE_COLLECTION,
+        )
+        .unwrap()
+        .remove(0);
+        let changed_item = FEATURE_COLLECTION
+            .replace(
+                "S2A_20260101T103421",
+                "S2B_20260101T103421",
+            )
+            .replace(
+                "https://catalogue.example/items/S2A_20260101T103421",
+                "https://catalogue.example/items/S2A_20260101T103421",
+            );
+        let item: serde_json::Value = serde_json::from_str(&changed_item).unwrap();
+        let client = super::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FakeStacItemTransport {
+                item_response: item["features"][0].to_string(),
+            },
+        )
+        .unwrap();
+
+        assert_eq!(
+            client.refresh_scene_assets(&scene).unwrap_err(),
+            super::StacClientError::Decode(super::StacDecodeError::InvalidItem)
+        );
+    }
+
+    #[test]
     fn refresh_scene_assets_rejects_an_item_from_another_origin() {
         let scene = super::decode_stac_item_collection(
             EnvironmentalProvider::CopernicusSentinel2,
