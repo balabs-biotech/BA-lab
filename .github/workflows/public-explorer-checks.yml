@@ -2,33 +2,33 @@ name: Public explorer checks
 
 on:
   push:
-    branches: [main, rebuild/public-mycology-constellation]
+    branches: [main]
     paths:
-      - "ecosystem/explorer-2d.js"
-      - "ecosystem/EXPLORER-2D-ARCHITECTURE.md"
-      - "ecosystem-core/explorer-2d-network.js"
-      - "ecosystem-core/explorer-2d-pixi.js"
-      - "ecosystem/index.html"
       - "ecosystem/explorer-2d.html"
+      - "ecosystem/explorer-2d.js"
       - "ecosystem/explorer-2d-pixi.js"
       - "ecosystem/explorer-2d-graph.js"
+      - "ecosystem-core/explorer-2d-network.js"
+      - "ecosystem-core/explorer-2d-pixi.js"
       - "ecosystem/notion-tree.*.json"
       - "scripts/test-public-explorer-graph.mjs"
       - "scripts/test-public-academy-notion-adapter.mjs"
-      - "scripts/test-public-academy-notion-adapter.mjs"
       - "scripts/test-vernpixi-shared-engine.mjs"
-      - "scripts/test-public-academy-notion-adapter.mjs"
-      - "scripts/test-vernpixi-shared-engine.mjs"
+      - "scripts/test-public-explorer-browser.mjs"
       - ".github/workflows/public-explorer-checks.yml"
   pull_request:
     paths:
-      - "ecosystem-core/explorer-2d-network.js"
-      - "ecosystem-core/explorer-2d-pixi.js"
+      - "ecosystem/explorer-2d.html"
       - "ecosystem/explorer-2d.js"
       - "ecosystem/explorer-2d-pixi.js"
       - "ecosystem/explorer-2d-graph.js"
+      - "ecosystem-core/explorer-2d-network.js"
+      - "ecosystem-core/explorer-2d-pixi.js"
       - "ecosystem/notion-tree.*.json"
       - "scripts/test-public-explorer-graph.mjs"
+      - "scripts/test-public-academy-notion-adapter.mjs"
+      - "scripts/test-vernpixi-shared-engine.mjs"
+      - "scripts/test-public-explorer-browser.mjs"
       - ".github/workflows/public-explorer-checks.yml"
 
 permissions:
@@ -37,6 +37,7 @@ permissions:
 jobs:
   public-explorer:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,7 +52,34 @@ jobs:
           node --check ecosystem-core/explorer-2d-pixi.js
       - name: Verify public Notion graph in all languages
         run: node scripts/test-public-explorer-graph.mjs
-      - name: Verify Academy-aligned Notion adapter and page lineage
+      - name: Verify public Petri-sphere geometry and page lineage
         run: node scripts/test-public-academy-notion-adapter.mjs
-      - name: Verify renderer separation and biological filament contract
+      - name: Verify renderer delegation and biological filament contract
         run: node --experimental-default-type=module scripts/test-vernpixi-shared-engine.mjs
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright
+      - name: Install Chromium
+        run: npx playwright install chromium
+      - name: Serve public website for browser verification
+        run: |
+          python3 -m http.server 8787 --directory . > /tmp/public-explorer-http.log 2>&1 &
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8787/ecosystem/explorer-2d.html > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/public-explorer-http.log
+          exit 1
+      - name: Verify desktop, tablet and mobile explorer in Chromium
+        run: node scripts/test-public-explorer-browser.mjs
+        env:
+          PUBLIC_EXPLORER_BASE_URL: http://127.0.0.1:8787
+      - name: Upload public explorer screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: public-explorer-browser-qa
+          path: artifacts/public-explorer-browser/
+          if-no-files-found: warn
+          retention-days: 14
