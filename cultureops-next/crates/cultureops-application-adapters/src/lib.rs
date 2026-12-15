@@ -15,9 +15,11 @@ mod measurement_composition;
 mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
-mod stac_catalogue;
 mod sentinel2_ndvi;
-pub use sentinel2_ndvi::{calculate_sentinel2_ndvi, Sentinel2NdviError, Sentinel2NdviStatistics};
+mod stac_catalogue;
+pub use sentinel2_ndvi::{
+    calculate_sentinel2_ndvi, Sentinel2NdviError, Sentinel2NdviStatistics,
+};
 
 pub use stac_catalogue::{
     build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
