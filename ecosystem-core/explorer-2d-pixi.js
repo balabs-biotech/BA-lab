@@ -82,7 +82,7 @@ export async function createPixiRenderer(canvas, options = {}){
     while(delta< -Math.PI)delta+=Math.PI*2;
     const midAngle=angleA+delta/2,ringRadius=Math.max(Math.hypot(a.x,a.y),Math.hypot(b.x,b.y))*(crossRelation?1.16:1.10)+ (crossRelation?36:0);
     cx=Math.cos(midAngle)*ringRadius;cy=Math.sin(midAngle)*ringRadius;
-   }else if(straightenOverviewHierarchy&&scale<1.3&&!e.cross){
+   }else if(straightenOverviewHierarchy&&scale<1.3&&!e.anastomosis){
     cx=(a.x+b.x)/2;cy=(a.y+b.y)/2;
    }else{
     cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift;
