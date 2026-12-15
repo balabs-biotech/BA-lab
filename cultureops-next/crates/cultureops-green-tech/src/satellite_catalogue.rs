@@ -1,4 +1,182 @@
-//! Tests specifying validated satellite catalogue metadata.
+//! Immutable catalogue metadata for Earth-observation scenes.
+//!
+//! This domain type stores catalogue evidence only. It does not download
+//! imagery, interpret raster bands, calculate indices, or infer field health.
+
+use crate::EnvironmentalProvider;
+use std::fmt;
+
+/// Stable provider-side identifier for one catalogue scene.
+#[derive(Clone, Debug, Eq, Hash, PartialEq)]
+pub struct SatelliteSceneId(String);
+
+impl SatelliteSceneId {
+    pub fn parse(value: impl Into<String>) -> Result<Self, SatelliteCatalogueError> {
+        let value = value.into();
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
+            return Err(SatelliteCatalogueError::InvalidSceneId);
+        }
+        Ok(Self(value))
+    }
+
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Display for SatelliteSceneId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+/// Validation failures for external satellite catalogue metadata.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SatelliteCatalogueError {
+    InvalidSceneId,
+    UnsupportedProvider,
+    InvalidCollection,
+    InvalidAcquisitionTime,
+    InvalidCloudCover,
+    InvalidBoundingBox,
+    InvalidSourceUrl,
+    DuplicateScene,
+}
+
+/// Validated scene metadata in WGS84 longitude/latitude order.
+///
+/// The bounding box is [west, south, east, north]. Cloud cover is optional
+/// because providers do not all publish a comparable percentage.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteScene {
+    id: SatelliteSceneId,
+    provider: EnvironmentalProvider,
+    collection: String,
+    acquired_at: i64,
+    cloud_cover_pct: Option<f64>,
+    bbox_wgs84: [f64; 4],
+    source_url: String,
+}
+
+impl SatelliteScene {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        id: impl Into<String>,
+        provider: EnvironmentalProvider,
+        collection: impl Into<String>,
+        acquired_at: i64,
+        cloud_cover_pct: Option<f64>,
+        bbox_wgs84: [f64; 4],
+        source_url: impl Into<String>,
+    ) -> Result<Self, SatelliteCatalogueError> {
+        let id = SatelliteSceneId::parse(id)?;
+        let collection = collection.into();
+        let source_url = source_url.into();
+
+        if !matches!(
+            provider,
+            EnvironmentalProvider::CopernicusSentinel2 | EnvironmentalProvider::EarthSearchAws
+        ) {
+            return Err(SatelliteCatalogueError::UnsupportedProvider);
+        }
+        if collection.trim().is_empty() || collection.chars().any(char::is_control) {
+            return Err(SatelliteCatalogueError::InvalidCollection);
+        }
+        if acquired_at < 0 {
+            return Err(SatelliteCatalogueError::InvalidAcquisitionTime);
+        }
+        if cloud_cover_pct.is_some_and(|value| !value.is_finite() || !(0.0..=100.0).contains(&value)) {
+            return Err(SatelliteCatalogueError::InvalidCloudCover);
+        }
+
+        let [west, south, east, north] = bbox_wgs84;
+        if !bbox_wgs84.iter().all(|value| value.is_finite())
+            || !(-180.0..=180.0).contains(&west)
+            || !(-180.0..=180.0).contains(&east)
+            || !(-90.0..=90.0).contains(&south)
+            || !(-90.0..=90.0).contains(&north)
+            || west >= east
+            || south >= north
+        {
+            return Err(SatelliteCatalogueError::InvalidBoundingBox);
+        }
+        if !source_url.starts_with("https://")
+            || source_url.chars().any(char::is_control)
+        {
+            return Err(SatelliteCatalogueError::InvalidSourceUrl);
+        }
+
+        Ok(Self {
+            id,
+            provider,
+            collection,
+            acquired_at,
+            cloud_cover_pct,
+            bbox_wgs84,
+            source_url,
+        })
+    }
+
+    pub fn id(&self) -> &SatelliteSceneId {
+        &self.id
+    }
+    pub fn provider(&self) -> EnvironmentalProvider {
+        self.provider
+    }
+    pub fn collection(&self) -> &str {
+        &self.collection
+    }
+    pub fn acquired_at(&self) -> i64 {
+        self.acquired_at
+    }
+    pub fn cloud_cover_pct(&self) -> Option<f64> {
+        self.cloud_cover_pct
+    }
+    pub fn bbox_wgs84(&self) -> [f64; 4] {
+        self.bbox_wgs84
+    }
+    pub fn source_url(&self) -> &str {
+        &self.source_url
+    }
+}
+
+/// Validated scene catalogue with immutable, append-only batch semantics.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SatelliteSceneCatalogue {
+    scenes: Vec<SatelliteScene>,
+}
+
+impl SatelliteSceneCatalogue {
+    pub fn new(scenes: Vec<SatelliteScene>) -> Result<Self, SatelliteCatalogueError> {
+        for (index, scene) in scenes.iter().enumerate() {
+            if scenes[..index]
+                .iter()
+                .any(|existing| existing.id() == scene.id())
+            {
+                return Err(SatelliteCatalogueError::DuplicateScene);
+            }
+        }
+        Ok(Self { scenes })
+    }
+
+    pub fn scenes(&self) -> &[SatelliteScene] {
+        &self.scenes
+    }
+
+    /// Appends a complete batch; duplicate provider IDs reject the whole batch.
+    pub fn append_batch(
+        &self,
+        incoming: Vec<SatelliteScene>,
+    ) -> Result<Self, SatelliteCatalogueError> {
+        let mut combined = self.scenes.clone();
+        combined.extend(incoming);
+        Self::new(combined)
+    }
+
+    pub fn scene(&self, id: &SatelliteSceneId) -> Option<&SatelliteScene> {
+        self.scenes.iter().find(|scene| scene.id() == id)
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -77,5 +255,36 @@ mod tests {
     fn scene_catalogue_keeps_missing_cloud_cover_explicit() {
         let scene = scene("scene-no-cloud-metadata", None);
         assert_eq!(scene.cloud_cover_pct(), None);
+    }
+
+    #[test]
+    fn scene_catalogue_rejects_weather_provider_and_non_https_source() {
+        let unsupported = SatelliteScene::new(
+            "weather-as-scene",
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            1_800_000_000,
+            None,
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://example.org/scene",
+        );
+        assert_eq!(
+            unsupported.unwrap_err(),
+            SatelliteCatalogueError::UnsupportedProvider
+        );
+
+        let insecure = SatelliteScene::new(
+            "insecure-scene",
+            EnvironmentalProvider::EarthSearchAws,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            None,
+            [-1.0, 35.0, 2.0, 37.0],
+            "http://example.org/scene",
+        );
+        assert_eq!(
+            insecure.unwrap_err(),
+            SatelliteCatalogueError::InvalidSourceUrl
+        );
     }
 }
