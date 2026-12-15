@@ -147,7 +147,9 @@ try {
     assert.equal(await page.locator('.stage-title').evaluate(el => getComputedStyle(el).display), 'none', 'The global title must leave the canvas clear while a Notion page is selected');
     assert.equal(await page.evaluate(() => window.__openedNotionUrls.length), 0, 'Selecting a universe must not automatically open Notion');
     assert.equal(await page.locator('#selection .selection-open-link').getAttribute('href'), rootExpectedUrl, 'The selected universe must expose its exact Notion destination');
-    assert.equal(page.url(), initialUrl, 'Selecting a universe must preserve the explorer URL');
+    const selectedRootUrl = new URL(initialUrl);
+    selectedRootUrl.searchParams.set('node', rootNodeId);
+    assert.equal(page.url(), selectedRootUrl.toString(), 'Selecting a universe must encode its shareable deep link without leaving the explorer');
     const selectedRoot = await page.locator('#selection').innerText();
     assert.ok(await page.locator('#selection .child-branches button').count() > 0, 'Selecting a node must expose direct child navigation controls');
     assert.equal(await page.locator('#field').getAttribute('data-engine'), 'public-mycology-constellation',
@@ -249,7 +251,9 @@ try {
     assert.equal(await page.evaluate(() => window.__openedNotionUrls.length), 0, 'A pointer selection must not automatically open Notion');
     assert.equal(await page.locator('#selection .selection-open-link').getAttribute('href'), leafFixture.url, 'The selected leaf must expose its exact Notion destination');
     await page.waitForFunction(title => document.querySelector('#selection .selection-title')?.textContent === title, leafFixture.title);
-    assert.equal(page.url(), initialUrl, 'Opening a child Notion page must stay inside the explorer scene');
+    const selectedLeafUrl = new URL(initialUrl);
+    selectedLeafUrl.searchParams.set('node', leafFixture.id);
+    assert.equal(page.url(), selectedLeafUrl.toString(), 'Selecting a child page must update the in-explorer deep link');
     assert.ok(await page.locator('#crumbs button').count() >= 2, 'Breadcrumbs must expose the current hierarchy');
     await page.locator('#back').click();
     assert.equal(await page.locator('#selection .selection-title').textContent(), leafFixture.parentTitle, 'Back must restore the visible parent branch of the selected leaf as well as the camera');
