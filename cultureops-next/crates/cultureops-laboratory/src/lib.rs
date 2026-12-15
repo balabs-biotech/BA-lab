@@ -242,7 +242,7 @@ pub struct MeasurementId(String);
 impl MeasurementId {
     pub fn parse(value: impl Into<String>) -> Result<Self, MeasurementRecordError> {
         let value = value.into();
-        if value.trim().is_empty() {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(MeasurementRecordError::InvalidIdentifier);
         }
         Ok(Self(value))
@@ -292,10 +292,10 @@ impl MeasurementRecord {
         let id = MeasurementId::parse(id)?;
         let variable_code = variable_code.into();
         let unit_code = unit_code.into();
-        if variable_code.trim().is_empty() {
+        if variable_code.trim().is_empty() || variable_code.chars().any(char::is_control) {
             return Err(MeasurementRecordError::InvalidVariableCode);
         }
-        if unit_code.trim().is_empty() {
+        if unit_code.trim().is_empty() || unit_code.chars().any(char::is_control) {
             return Err(MeasurementRecordError::InvalidUnitCode);
         }
         if !value.is_finite() {
@@ -303,13 +303,13 @@ impl MeasurementRecord {
         }
         if method_code
             .as_deref()
-            .is_some_and(|code| code.trim().is_empty())
+            .is_some_and(|code| code.trim().is_empty() || code.chars().any(char::is_control))
         {
             return Err(MeasurementRecordError::InvalidMethodCode);
         }
         if instrument_id
             .as_deref()
-            .is_some_and(|id| id.trim().is_empty())
+            .is_some_and(|id| id.trim().is_empty() || id.chars().any(char::is_control))
         {
             return Err(MeasurementRecordError::InvalidInstrumentId);
         }
