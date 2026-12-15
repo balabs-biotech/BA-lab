@@ -23,6 +23,7 @@ export async function createPixiRenderer(canvas, options = {}){
  const colorRootLabels = options.colorRootLabels === true;
  const highlightHubSubpages = options.highlightHubSubpages === true;
  const centerRootLabelAbove = options.centerRootLabelAbove === true;
+ const fullRootLabels = options.fullRootLabels === true;
  const app=new Application();
  await app.init({canvas,backgroundAlpha:0,antialias:true,autoDensity:true,resolution:Math.min(window.devicePixelRatio||1,1.75),powerPreference:"high-performance",preference:"webgl",clearBeforeRender:true,autoStart:false});
  app.stage.eventMode="none";
@@ -133,7 +134,9 @@ export async function createPixiRenderer(canvas, options = {}){
    const isHubSubpage=n.rootId==="mycology-center"&&n.level===1;
    const rootLabelMap=shortRoots[lang]||shortRoots.fr;
    const rootLabelKey=coreRoot?"mycology-center":rootLabelMap[n.colorKey]?n.colorKey:n.rootId;
-   const title=(n.level===0&&scale<1.2)||isHubSubpage?(n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title):n.title;
+   const title=(n.level===0&&scale<1.2)||isHubSubpage
+    ?(n.level===0&&fullRootLabels&&width>=1100?n.title:n.shortLabel||n.data?.shortLabel||rootLabelMap[rootLabelKey]||n.title)
+    :n.title;
    const fontSize=n.level===0?clamp(10.2+Math.log2(Math.max(.5,scale))*.9,9,12):isHubSubpage?clamp(8.8+Math.log2(Math.max(.7,scale))*.55,8,10.5):clamp(7.5+Math.log2(Math.max(.7,scale))*.65,7,9.5);
    label.text=title;label.style.fontSize=fontSize;label.style.fontWeight=n.level===0||isHubSubpage?"650":"500";
    label.style.fill=colorRootLabels&&(n.level===0||isHubSubpage)?(palette[n.colorKey]??theme.accent):theme.text;
