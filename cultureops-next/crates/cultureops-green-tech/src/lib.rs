@@ -1215,6 +1215,32 @@ mod source_metadata_tests {
     }
 
     #[test]
+    fn external_observation_rejects_non_json_control_characters_in_provider_metadata() {
+        let record = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("metadata-control").unwrap(),
+            EnvironmentalLocationId::parse("metadata-field").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "air_temperature_mean",
+            18.5,
+            "degC",
+            1_704_067_200,
+            1_704_153_600,
+            1_704_240_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily/point",
+        )
+        .unwrap();
+
+        assert_eq!(
+            record.with_source_metadata_json("{\"source\":\"POWER\",\"value\":\"bad\u{0000}\"}"),
+            Err(EnvironmentalContextError::InvalidProvenance)
+        );
+    }
+
+    #[test]
     fn external_observation_rejects_blank_provider_metadata() {
         let record = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("metadata-blank").unwrap(),
