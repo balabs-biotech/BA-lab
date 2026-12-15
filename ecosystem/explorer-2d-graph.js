@@ -17,7 +17,6 @@ const hash = (value) => {
   return result >>> 0;
 };
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
-const countSubtree = (node) => 1 + (node.children || []).reduce((sum, child) => sum + countSubtree(child), 0);
 
 function addPublicLocalAnastomoses(nodes, edges) {
   const groups = new Map();
@@ -198,12 +197,12 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     ...hub,
     notionId: hubNotionId,
     url: `https://app.notion.com/p/${hubNotionId}`,
-    r: 28,
+    r: 12,
     children: mycologyChildren
   };
   const universeTrees = universes.map((universe) => ({
     ...universe,
-    r: clamp(13 + Math.sqrt(Math.max(1, countSubtree(universe) - 1)) * 0.72, 15, 25)
+    r: 12
   }));
 
   const network = createVernpixiNetwork([hubTree, ...universeTrees], {
