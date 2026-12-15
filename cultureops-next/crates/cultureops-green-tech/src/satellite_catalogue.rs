@@ -165,11 +165,13 @@ impl SatelliteAssetDescriptor {
         if key.trim().is_empty() || key.chars().any(char::is_control) {
             return Err(SatelliteCatalogueError::InvalidAssetKey);
         }
-        if media_type.as_ref().is_some_and(|value| {
-            value.trim().is_empty() || value.chars().any(char::is_control)
-        }) || roles.iter().any(|role| {
-            role.trim().is_empty() || role.chars().any(char::is_control)
-        }) {
+        if media_type
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty() || value.chars().any(char::is_control))
+            || roles
+                .iter()
+                .any(|role| role.trim().is_empty() || role.chars().any(char::is_control))
+        {
             return Err(SatelliteCatalogueError::InvalidAssetMetadata);
         }
         for (index, role) in roles.iter().enumerate() {
@@ -212,7 +214,10 @@ impl SatelliteSceneEvidence {
         assets: Vec<SatelliteAssetDescriptor>,
     ) -> Result<Self, SatelliteCatalogueError> {
         for (index, asset) in assets.iter().enumerate() {
-            if assets[..index].iter().any(|existing| existing.key() == asset.key()) {
+            if assets[..index]
+                .iter()
+                .any(|existing| existing.key() == asset.key())
+            {
                 return Err(SatelliteCatalogueError::DuplicateAssetKey);
             }
         }
@@ -390,19 +395,25 @@ mod tests {
     fn evidence_keeps_stable_asset_descriptors_without_provider_hrefs() {
         let evidence = SatelliteSceneEvidence::new(
             scene("scene-evidence", Some(8.0)),
-            vec![
-                SatelliteAssetDescriptor::new(
-                    "visual",
-                    Some("image/tiff; application=geotiff".to_owned()),
-                    vec!["visual".to_owned(), "data".to_owned()],
-                ).unwrap(),
-            ],
-        ).unwrap();
+            vec![SatelliteAssetDescriptor::new(
+                "visual",
+                Some("image/tiff; application=geotiff".to_owned()),
+                vec!["visual".to_owned(), "data".to_owned()],
+            )
+            .unwrap()],
+        )
+        .unwrap();
 
         assert_eq!(evidence.scene().id().as_str(), "scene-evidence");
         assert_eq!(evidence.assets()[0].key(), "visual");
-        assert_eq!(evidence.assets()[0].media_type(), Some("image/tiff; application=geotiff"));
-        assert_eq!(evidence.assets()[0].roles(), &["visual".to_owned(), "data".to_owned()]);
+        assert_eq!(
+            evidence.assets()[0].media_type(),
+            Some("image/tiff; application=geotiff")
+        );
+        assert_eq!(
+            evidence.assets()[0].roles(),
+            &["visual".to_owned(), "data".to_owned()]
+        );
     }
 
     #[test]
@@ -414,7 +425,10 @@ mod tests {
                 SatelliteAssetDescriptor::new("visual", None, vec![]).unwrap(),
             ],
         );
-        assert_eq!(duplicate.unwrap_err(), SatelliteCatalogueError::DuplicateAssetKey);
+        assert_eq!(
+            duplicate.unwrap_err(),
+            SatelliteCatalogueError::DuplicateAssetKey
+        );
 
         assert_eq!(
             SatelliteAssetDescriptor::new("  ", None, vec![]).unwrap_err(),
