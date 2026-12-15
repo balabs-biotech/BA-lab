@@ -1194,6 +1194,7 @@ mod tests {
     #[test]
     fn asset_dns_resolution_rejects_private_or_mixed_destinations() {
         use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+        use std::str::FromStr;
 
         let public = [
             SocketAddr::from((Ipv4Addr::new(93, 184, 216, 34), 443)),
