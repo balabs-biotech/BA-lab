@@ -79,9 +79,9 @@ pub fn decode_stac_item_collection(
             .get("links")
             .and_then(Value::as_array)
             .and_then(|links| {
-                links.iter().find(|link| {
-                    link.get("rel").and_then(Value::as_str) == Some("self")
-                })
+                links
+                    .iter()
+                    .find(|link| link.get("rel").and_then(Value::as_str) == Some("self"))
             })
             .and_then(|link| link.get("href"))
             .and_then(Value::as_str)
@@ -98,8 +98,7 @@ pub fn decode_stac_item_collection(
         )?);
     }
 
-    SatelliteSceneCatalogue::new(scenes.clone())
-        .map_err(|_| StacDecodeError::InvalidCatalogue)?;
+    SatelliteSceneCatalogue::new(scenes.clone()).map_err(|_| StacDecodeError::InvalidCatalogue)?;
     Ok(scenes)
 }
 
@@ -122,8 +121,10 @@ fn parse_rfc3339_unix_seconds(value: &str) -> Option<i64> {
     let hour = value.get(11..13)?.parse::<i64>().ok()?;
     let minute = value.get(14..16)?.parse::<i64>().ok()?;
     let second = value.get(17..19)?.parse::<i64>().ok()?;
-    if !(1..=12).contains(&month) || !(0..=23).contains(&hour)
-        || !(0..=59).contains(&minute) || !(0..=59).contains(&second)
+    if !(1..=12).contains(&month)
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&minute)
+        || !(0..=59).contains(&second)
     {
         return None;
     }
@@ -153,8 +154,8 @@ fn parse_rfc3339_unix_seconds(value: &str) -> Option<i64> {
 
     let timezone_offset = match bytes.get(offset)? {
         b'Z' if offset + 1 == bytes.len() => 0_i64,
-        sign @ (b'+' | b'-') if offset + 6 == bytes.len()
-            && bytes.get(offset + 3) == Some(&b':') =>
+        sign @ (b'+' | b'-')
+            if offset + 6 == bytes.len() && bytes.get(offset + 3) == Some(&b':') =>
         {
             let hours = value.get(offset + 1..offset + 3)?.parse::<i64>().ok()?;
             let minutes = value.get(offset + 4..offset + 6)?.parse::<i64>().ok()?;
@@ -162,7 +163,11 @@ fn parse_rfc3339_unix_seconds(value: &str) -> Option<i64> {
                 return None;
             }
             let magnitude = hours * 3_600 + minutes * 60;
-            if *sign == b'+' { magnitude } else { -magnitude }
+            if *sign == b'+' {
+                magnitude
+            } else {
+                -magnitude
+            }
         }
         _ => return None,
     };
@@ -172,8 +177,7 @@ fn parse_rfc3339_unix_seconds(value: &str) -> Option<i64> {
     let year_of_era = adjusted_year - era * 400;
     let adjusted_month = month + if month > 2 { -3 } else { 9 };
     let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
-    let day_of_era =
-        year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
     let days_since_epoch = era * 146_097 + day_of_era - 719_468;
 
     Some(days_since_epoch * 86_400 + hour * 3_600 + minute * 60 + second - timezone_offset)
@@ -225,10 +229,7 @@ mod tests {
 
     #[test]
     fn keeps_missing_cloud_cover_as_unknown() {
-        let response = FEATURE_COLLECTION.replace(
-            ", \"eo:cloud_cover\": 12.5",
-            "",
-        );
+        let response = FEATURE_COLLECTION.replace(", \"eo:cloud_cover\": 12.5", "");
         let scenes = decode_stac_item_collection(
             EnvironmentalProvider::EarthSearchAws,
             &response,
@@ -250,11 +251,8 @@ mod tests {
             StacDecodeError::InvalidItem
         );
         assert_eq!(
-            decode_stac_item_collection(
-                EnvironmentalProvider::CopernicusSentinel2,
-                "{",
-            )
-            .unwrap_err(),
+            decode_stac_item_collection(EnvironmentalProvider::CopernicusSentinel2, "{",)
+                .unwrap_err(),
             StacDecodeError::InvalidJson
         );
     }
@@ -266,11 +264,8 @@ mod tests {
             "            ,\n            {\n                \"type\": \"Feature\",\n                \"id\": \"S2A_20260101T103421\",\n                \"collection\": \"sentinel-2-l2a\",\n                \"bbox\": [1.0, 35.0, 2.0, 36.0],\n                \"properties\": {\"datetime\": \"2026-01-01T10:34:21Z\"},\n                \"links\": [{\"rel\": \"self\", \"href\": \"https://catalogue.example/items/duplicate\"}]\n            }\n        ]\n    }",
         );
         assert_eq!(
-            decode_stac_item_collection(
-                EnvironmentalProvider::CopernicusSentinel2,
-                &duplicate,
-            )
-            .unwrap_err(),
+            decode_stac_item_collection(EnvironmentalProvider::CopernicusSentinel2, &duplicate,)
+                .unwrap_err(),
             StacDecodeError::InvalidCatalogue
         );
     }
