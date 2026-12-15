@@ -7,6 +7,71 @@ pub enum Sentinel2NdviError {
     InvalidReflectance,
     /// No pixel in the input window can produce an NDVI value.
     NoValidPixels,
+    /// The supplied red and near-infrared bands are not B04 and B08.
+    UnexpectedBandIdentity,
+    /// The two raster bands do not describe the same pixel grid.
+    MismatchedBandDimensions,
+    /// A raster window has zero dimensions or an inconsistent sample count.
+    InvalidRasterWindow,
+}
+
+
+/// A decoded, row-major raster window for one Sentinel-2 spectral band.
+///
+/// Samples are surface-reflectance values after scale/offset conversion and
+/// nodata masking by the platform-specific raster decoder. This portable
+/// type deliberately does not claim to decode GeoTIFF/JP2 bytes itself.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sentinel2RasterBand {
+    asset_key: String,
+    width: usize,
+    height: usize,
+    samples: Vec<Option<f64>>,
+}
+
+impl Sentinel2RasterBand {
+    pub fn new(
+        asset_key: impl Into<String>,
+        width: usize,
+        height: usize,
+        samples: Vec<Option<f64>>,
+    ) -> Self {
+        Self { asset_key: asset_key.into(), width, height, samples }
+    }
+
+    pub fn asset_key(&self) -> &str { &self.asset_key }
+    pub fn width(&self) -> usize { self.width }
+    pub fn height(&self) -> usize { self.height }
+    pub fn samples(&self) -> &[Option<f64>] { &self.samples }
+}
+
+/// Validates the B04/B08 pixel grids before pairing samples by row-major index.
+pub fn calculate_sentinel2_ndvi_from_bands(
+    red: &Sentinel2RasterBand,
+    nir: &Sentinel2RasterBand,
+) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError> {
+    if red.asset_key != "B04" || nir.asset_key != "B08" {
+        return Err(Sentinel2NdviError::UnexpectedBandIdentity);
+    }
+    if red.width == 0 || red.height == 0 || nir.width == 0 || nir.height == 0 {
+        return Err(Sentinel2NdviError::InvalidRasterWindow);
+    }
+    let Some(red_count) = red.width.checked_mul(red.height) else {
+        return Err(Sentinel2NdviError::InvalidRasterWindow);
+    };
+    let Some(nir_count) = nir.width.checked_mul(nir.height) else {
+        return Err(Sentinel2NdviError::InvalidRasterWindow);
+    };
+    if red.samples.len() != red_count || nir.samples.len() != nir_count {
+        return Err(Sentinel2NdviError::InvalidRasterWindow);
+    }
+    if red.width != nir.width || red.height != nir.height {
+        return Err(Sentinel2NdviError::MismatchedBandDimensions);
+    }
+
+    let aligned = red.samples.iter().copied().zip(nir.samples.iter().copied())
+        .collect::<Vec<_>>();
+    calculate_sentinel2_ndvi(&aligned)
 }
 
 /// Summary statistics and quality counts for one aligned raster window.
