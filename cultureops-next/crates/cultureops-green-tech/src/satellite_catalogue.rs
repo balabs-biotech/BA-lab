@@ -177,12 +177,24 @@ impl SatelliteAssetDescriptor {
                 return Err(SatelliteCatalogueError::InvalidAssetMetadata);
             }
         }
-        Ok(Self { key, media_type, roles })
+        Ok(Self {
+            key,
+            media_type,
+            roles,
+        })
     }
 
-    pub fn key(&self) -> &str { &self.key }
-    pub fn media_type(&self) -> Option<&str> { self.media_type.as_deref() }
-    pub fn roles(&self) -> &[String] { &self.roles }
+    pub fn key(&self) -> &str {
+        &self.key
+    }
+
+    pub fn media_type(&self) -> Option<&str> {
+        self.media_type.as_deref()
+    }
+
+    pub fn roles(&self) -> &[String] {
+        &self.roles
+    }
 }
 
 /// Durable scene evidence: validated scene provenance plus stable asset
@@ -207,8 +219,13 @@ impl SatelliteSceneEvidence {
         Ok(Self { scene, assets })
     }
 
-    pub fn scene(&self) -> &SatelliteScene { &self.scene }
-    pub fn assets(&self) -> &[SatelliteAssetDescriptor] { &self.assets }
+    pub fn scene(&self) -> &SatelliteScene {
+        &self.scene
+    }
+
+    pub fn assets(&self) -> &[SatelliteAssetDescriptor] {
+        &self.assets
+    }
 }
 
 /// Optional, validated filters for querying satellite scene metadata.
