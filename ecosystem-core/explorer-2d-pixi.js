@@ -139,7 +139,7 @@ export async function createPixiRenderer(canvas, options = {}){
    const isSelected=selected?.id===n.id;
    const anchorX=isSelected ? 0.5 : coreRoot ? 1 : dx>.32 ? 0 : dx<-.32 ? 1 : 0.5;
    const anchorY=isSelected ? 0.5 : coreRoot ? 0.5 : dy>.48 ? 0 : dy<-.48 ? 1 : 0.5;
-   const radius=n.level===0?Math.max(15,n.r*scale+10):Math.max(7,n.r*scale+5);
+   const radius=n.level===0?Math.max(15,n.r*scale+10):isHubSubpage?Math.max(26,n.r*scale+24):Math.max(7,n.r*scale+5);
    const xMin=anchorX===1?label.width+5:anchorX===.5?label.width/2+5:5;
    const xMax=anchorX===0?width-label.width-5:anchorX===.5?width-label.width/2-5:width-5;
    const yMin=anchorY===1?label.height+64:anchorY===.5?label.height/2+64:64;
