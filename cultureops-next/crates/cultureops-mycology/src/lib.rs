@@ -146,7 +146,9 @@ impl BiologicalCatalog {
     pub fn new(species: Vec<Species>, strains: Vec<Strain>) -> Result<Self, MycologyCatalogError> {
         let mut species_positions = HashMap::with_capacity(species.len());
         for (position, item) in species.iter().enumerate() {
-            if item.scientific_name.trim().is_empty() {
+            if item.scientific_name.trim().is_empty()
+                || item.scientific_name.chars().any(char::is_control)
+            {
                 return Err(MycologyCatalogError::InvalidScientificName);
             }
             if species_positions
@@ -159,7 +161,9 @@ impl BiologicalCatalog {
 
         let mut strain_positions = HashMap::with_capacity(strains.len());
         for (position, item) in strains.iter().enumerate() {
-            if item.designation.trim().is_empty() {
+            if item.designation.trim().is_empty()
+                || item.designation.chars().any(char::is_control)
+            {
                 return Err(MycologyCatalogError::InvalidStrainDesignation);
             }
             if !species_positions.contains_key(&item.species_id) {
