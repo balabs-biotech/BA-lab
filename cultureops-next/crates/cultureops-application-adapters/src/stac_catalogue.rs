@@ -298,8 +298,21 @@ fn next_page_url(
     Ok(next_page)
 }
 
-/// Accepts absolute HTTPS URLs with a valid host and no embedded credentials.
+/// Accepts absolute HTTPS URLs with a non-empty authority and no credentials.
 fn is_valid_https_url(value: &str) -> bool {
+    let Some(remainder) = value.strip_prefix("https://") else {
+        return false;
+    };
+    let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
+    let authority = &remainder[..authority_end];
+    if authority.is_empty()
+        || authority.contains('@')
+        || authority.contains('\\')
+        || value.chars().any(char::is_control)
+        || value.chars().any(char::is_whitespace)
+    {
+        return false;
+    }
     let Ok(url) = url::Url::parse(value) else {
         return false;
     };
@@ -317,33 +330,17 @@ fn is_valid_asset_href(value: &str) -> bool {
 /// Pagination is restricted to the configured HTTPS origin to prevent a
 /// catalogue response from redirecting the client to an unrelated host.
 fn is_same_https_origin(endpoint: &str, candidate: &str) -> bool {
-    fn origin(value: &str) -> Option<&str> {
-        let remainder = value.strip_prefix("https://")?;
-        let authority_end = remainder.find(['/', '?', '#']).unwrap_or(remainder.len());
-        let authority = &remainder[..authority_end];
-        if authority.is_empty()
-            || authority.contains('@')
-            || authority.chars().any(char::is_control)
-        {
-            return None;
-        }
-        Some(authority)
+    if !is_valid_https_url(endpoint) || !is_valid_https_url(candidate) {
+        return false;
     }
-
-    match (origin(endpoint), origin(candidate)) {
-        (Some(expected), Some(actual)) => {
-            let Ok(expected_url) = url::Url::parse(expected) else {
-                return false;
-            };
-            let Ok(actual_url) = url::Url::parse(actual) else {
-                return false;
-            };
-            expected_url.scheme() == actual_url.scheme()
-                && expected_url.host() == actual_url.host()
-                && expected_url.port_or_known_default() == actual_url.port_or_known_default()
-        }
-        _ => false,
-    }
+    let Ok(expected) = url::Url::parse(endpoint) else {
+        return false;
+    };
+    let Ok(actual) = url::Url::parse(candidate) else {
+        return false;
+    };
+    expected.host() == actual.host()
+        && expected.port_or_known_default() == actual.port_or_known_default()
 }
 
 /// Official public STAC search configuration for supported satellite providers.
