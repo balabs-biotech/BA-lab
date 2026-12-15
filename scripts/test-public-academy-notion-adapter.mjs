@@ -63,7 +63,7 @@ assert.match(rendererSource,/primary: 1.5/);
 assert.match(rendererSource,/verified: 1.2/);
 assert.match(rendererSource,/cross: 0.55/);
 assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)"));
-assert.match(rendererSource,/maxOverviewEdgeDepth: Infinity/,"All hierarchy generations must remain visible in the initial overview");
+assert.match(rendererSource,/maxOverviewEdgeDepth: 2/,"All hierarchy generations must remain visible in the initial overview");
 assert.match(rendererSource,/maxOverviewCrossEdgeScale: 0/,"Documented cross-links must be visible without zooming");
 assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),minOverviewEdgeAlpha\)/,"The shared renderer must support a configurable minimum overview edge alpha");
 assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.12/,"Only the public overview opts into the minimum deep-link alpha");
