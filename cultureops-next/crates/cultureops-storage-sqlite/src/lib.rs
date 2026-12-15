@@ -1327,7 +1327,7 @@ fn decode_satellite_scene_evidence(
     payload: &str,
 ) -> Result<cultureops_green_tech::SatelliteSceneEvidence, SqliteStorageError> {
     use cultureops_green_tech::{
-        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+        EnvironmentalProvider, SatelliteScene, SatelliteSceneEvidence,
     };
 
     let value: serde_json::Value = serde_json::from_str(payload)
@@ -4178,7 +4178,7 @@ mod tests {
             .is_empty());
         transaction.commit().unwrap();
 
-        let mut verify = store.begin_local(&scope).unwrap();
+        let verify = store.begin_local(&scope).unwrap();
         assert!(verify
             .load_satellite_scene_evidence("batch-first")
             .unwrap()
