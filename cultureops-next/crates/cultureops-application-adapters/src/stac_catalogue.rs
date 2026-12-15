@@ -23,6 +23,122 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
     }
 }
 
+
+/// Minimal transport boundary for STAC ItemSearch POST requests.
+pub trait StacHttpTransport {
+    fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
+}
+
+/// Failures while executing a STAC ItemSearch request.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum StacClientError {
+    InvalidEndpoint,
+    Search(StacSearchError),
+    Transport(String),
+    Decode(StacDecodeError),
+}
+
+impl From<StacSearchError> for StacClientError {
+    fn from(error: StacSearchError) -> Self {
+        Self::Search(error)
+    }
+}
+
+impl From<StacDecodeError> for StacClientError {
+    fn from(error: StacDecodeError) -> Self {
+        Self::Decode(error)
+    }
+}
+
+/// Executes STAC ItemSearch through an injected transport. Pagination is not
+/// silently implied: this client returns exactly the first requested page.
+pub struct StacItemSearchClient<T> {
+    endpoint: String,
+    provider: EnvironmentalProvider,
+    collections: Vec<String>,
+    transport: T,
+}
+
+impl<T: StacHttpTransport> StacItemSearchClient<T> {
+    pub fn new(
+        endpoint: impl Into<String>,
+        provider: EnvironmentalProvider,
+        collections: Vec<String>,
+        transport: T,
+    ) -> Result<Self, StacClientError> {
+        let endpoint = endpoint.into();
+        let host_and_path = endpoint.strip_prefix("https://");
+        if host_and_path.is_none()
+            || host_and_path.is_some_and(|value| value.is_empty() || value.starts_with('/'))
+            || endpoint.chars().any(char::is_control)
+            || endpoint.chars().any(char::is_whitespace)
+        {
+            return Err(StacClientError::InvalidEndpoint);
+        }
+        if collections.is_empty()
+            || collections
+                .iter()
+                .any(|collection| collection.trim().is_empty())
+        {
+            return Err(StacClientError::Search(StacSearchError::EmptyCollections));
+        }
+
+        Ok(Self {
+            endpoint,
+            provider,
+            collections,
+            transport,
+        })
+    }
+
+    pub fn search(
+        &self,
+        query: &SatelliteSceneQuery,
+        limit: u32,
+    ) -> Result<Vec<SatelliteScene>, StacClientError> {
+        let body = build_stac_item_search_body(&self.collections, query, limit)?;
+        let response = self
+            .transport
+            .post_json(&self.endpoint, &body)
+            .map_err(StacClientError::Transport)?;
+        decode_stac_item_collection(self.provider, &response).map_err(StacClientError::Decode)
+    }
+
+    pub fn transport(&self) -> &T {
+        &self.transport
+    }
+}
+
+/// Native blocking STAC transport backed by ureq and Rustls.
+#[cfg(not(target_arch = "wasm32"))]
+pub struct UreqStacHttpTransport {
+    agent: ureq::Agent,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for UreqStacHttpTransport {
+    fn default() -> Self {
+        Self {
+            agent: ureq::AgentBuilder::new()
+                .timeout(std::time::Duration::from_secs(30))
+                .build(),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl StacHttpTransport for UreqStacHttpTransport {
+    fn post_json(&self, url: &str, body: &str) -> Result<String, String> {
+        let response = self
+            .agent
+            .post(url)
+            .set("Content-Type", "application/json")
+            .send_string(body)
+            .map_err(|error| error.to_string())?;
+        response.into_string().map_err(|error| error.to_string())
+    }
+}
+
 /// Validation failures while constructing a STAC ItemSearch request.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StacSearchError {
