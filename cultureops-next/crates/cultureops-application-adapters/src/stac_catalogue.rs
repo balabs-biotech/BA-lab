@@ -508,8 +508,8 @@ fn is_public_asset_ipv6(address: std::net::Ipv6Addr) -> bool {
         && !address.is_unspecified()
         && !address.is_loopback()
         && !address.is_multicast()
-        && !address.is_unique_local()
-        && !address.is_unicast_link_local()
+        && !(segments[0] & 0xfe00 == 0xfc00)
+        && !(segments[0] & 0xffc0 == 0xfe80)
         && !(segments[0] == 0x2001 && segments[1] == 0x0db8)
 }
 
