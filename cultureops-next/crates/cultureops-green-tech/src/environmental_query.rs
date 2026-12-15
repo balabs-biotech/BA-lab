@@ -1,5 +1,7 @@
 //! Green Tech query contracts for environmental and Earth-observation evidence.
 
+use std::collections::BTreeMap;
+
 use crate::{EnvironmentalLocationId, ExternalEnvironmentalObservation};
 
 /// A validated, location-scoped time window for external environmental context.
@@ -510,6 +512,122 @@ fn valid_power_date(value: &str) -> bool {
         _ => return false,
     };
     (1..=days).contains(&day)
+}
+
+
+/// Error returned while validating and normalizing a NASA POWER daily response.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NasaPowerResponseError {
+    MissingParameterSeries,
+    DuplicateParameterSeries,
+    UnexpectedParameterSeries,
+    InvalidUnit,
+    InvalidDate,
+    DateOutsideRequestedRange,
+    InvalidValue,
+}
+
+/// One provider parameter and its date-indexed daily values, after JSON decoding.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NasaPowerDailyParameterSeries {
+    parameter_code: String,
+    unit_code: String,
+    values: BTreeMap<String, f64>,
+}
+
+impl NasaPowerDailyParameterSeries {
+    pub fn new<I, K>(parameter_code: impl Into<String>, unit_code: impl Into<String>, values: I) -> Self
+    where
+        I: IntoIterator<Item = (K, f64)>,
+        K: Into<String>,
+    {
+        Self {
+            parameter_code: parameter_code.into(),
+            unit_code: unit_code.into(),
+            values: values.into_iter().map(|(date, value)| (date.into(), value)).collect(),
+        }
+    }
+}
+
+/// Decoded subset of the NASA POWER daily response parameter maps.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NasaPowerDailyResponse {
+    series: Vec<NasaPowerDailyParameterSeries>,
+}
+
+impl NasaPowerDailyResponse {
+    pub fn new(series: Vec<NasaPowerDailyParameterSeries>) -> Self {
+        Self { series }
+    }
+
+    /// Validates provider metadata and flattens series in request-parameter/date order.
+    /// NASA POWER's documented -999 fill value is represented as None, never zero.
+    pub fn normalize(
+        &self,
+        request: &NasaPowerDailyPointRequest,
+    ) -> Result<Vec<NasaPowerDailyValue>, NasaPowerResponseError> {
+        for (index, series) in self.series.iter().enumerate() {
+            if self.series[..index]
+                .iter()
+                .any(|previous| previous.parameter_code == series.parameter_code)
+            {
+                return Err(NasaPowerResponseError::DuplicateParameterSeries);
+            }
+            if !request.parameters.iter().any(|parameter| parameter.code() == series.parameter_code) {
+                return Err(NasaPowerResponseError::UnexpectedParameterSeries);
+            }
+            if series.unit_code.trim().is_empty()
+                || series.unit_code.chars().any(char::is_control)
+            {
+                return Err(NasaPowerResponseError::InvalidUnit);
+            }
+            for (date, value) in &series.values {
+                if !valid_power_date(date) {
+                    return Err(NasaPowerResponseError::InvalidDate);
+                }
+                if date < &request.start_date || date > &request.end_date {
+                    return Err(NasaPowerResponseError::DateOutsideRequestedRange);
+                }
+                if !value.is_finite() && *value != -999.0 {
+                    return Err(NasaPowerResponseError::InvalidValue);
+                }
+            }
+        }
+
+        let mut normalized = Vec::new();
+        for parameter in &request.parameters {
+            let series = self
+                .series
+                .iter()
+                .find(|series| series.parameter_code == parameter.code())
+                .ok_or(NasaPowerResponseError::MissingParameterSeries)?;
+            for (date, value) in &series.values {
+                normalized.push(NasaPowerDailyValue {
+                    date: date.clone(),
+                    parameter_code: series.parameter_code.clone(),
+                    unit_code: series.unit_code.clone(),
+                    value: (*value != -999.0).then_some(*value),
+                });
+            }
+        }
+        Ok(normalized)
+    }
+}
+
+/// One normalized daily measurement; None means the provider's fill value was returned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NasaPowerDailyValue {
+    date: String,
+    parameter_code: String,
+    unit_code: String,
+    value: Option<f64>,
+}
+
+impl NasaPowerDailyValue {
+    pub fn date(&self) -> &str { &self.date }
+    pub fn parameter_code(&self) -> &str { &self.parameter_code }
+    pub fn unit_code(&self) -> &str { &self.unit_code }
+    pub fn value(&self) -> Option<f64> { self.value }
 }
 
 #[cfg(test)]
