@@ -1167,6 +1167,31 @@ mod tests {
     }
 
     #[test]
+    fn asset_dns_resolution_rejects_private_or_mixed_destinations() {
+        use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+
+        let public = [
+            SocketAddr::from((Ipv4Addr::new(93, 184, 216, 34), 443)),
+            SocketAddr::from((Ipv6Addr::LOCALHOST, 443)),
+        ];
+        assert!(!super::are_public_asset_socket_addresses(&public));
+
+        let global_v6 = Ipv6Addr::from_str("2001:4860:4860::8888").unwrap();
+        let public = [
+            SocketAddr::from((Ipv4Addr::new(93, 184, 216, 34), 443)),
+            SocketAddr::from((global_v6, 443)),
+        ];
+        assert!(super::are_public_asset_socket_addresses(&public));
+        assert!(!super::are_public_asset_socket_addresses(&[]));
+
+        let mixed = [
+            SocketAddr::from((Ipv4Addr::new(93, 184, 216, 34), 443)),
+            SocketAddr::from((Ipv4Addr::new(10, 0, 0, 8), 443)),
+        ];
+        assert!(!super::are_public_asset_socket_addresses(&mixed));
+    }
+
+    #[test]
     fn asset_href_rejects_local_and_private_network_destinations() {
         for url in [
             "https://localhost/asset.tif",
