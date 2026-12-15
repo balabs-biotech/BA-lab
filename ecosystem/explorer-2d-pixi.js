@@ -26,7 +26,7 @@ export function createPixiRenderer(canvas) {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
     maxOverviewEdgeDepth: 2,
-    maxOverviewCrossEdgeScale: 0,
+    maxOverviewCrossEdgeScale: 1.3,
     minOverviewEdgeAlpha: 0.12,
     verifiedEdgeAlpha: 0.12,
     anastomosisStrokeAlpha: 0.14,
