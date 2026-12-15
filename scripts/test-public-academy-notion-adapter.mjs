@@ -58,7 +58,7 @@ assert.match(rendererSource,/hub: 1.5/);
 assert.match(rendererSource,/primary: 1.5/);
 assert.match(rendererSource,/verified: 1.2/);
 assert.match(rendererSource,/cross: 0.55/);
-assert.match(rendererSource,/generation === 1 \\? 1.5 : generation === 2 \\? 1.15 : 0.85/);
+assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)"));
 assert.match(explorerSource,/canvas\.dataset\.geometryEngine="public-petri-sphere-vern-pixi"/);
 assert.match(explorerSource,/canvas\.dataset\.lang=lang/);
 assert.match(sharedRenderer,/"mycology-center":"MYCOLOGIE"/);
