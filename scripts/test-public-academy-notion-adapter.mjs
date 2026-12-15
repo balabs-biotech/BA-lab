@@ -30,7 +30,8 @@ for(const lang of ["fr","en","ar","pt"]){
  assert.equal(graph.byId.get("myco-oyster").data.children.length,13);
  assert.equal(graph.byId.get("myco-other").data.children.length,10);
  assert.equal(graph.edges.filter(edge=>edge.hubLink).length,0,"The public explorer must follow the public no-spoke morphology");
- assert.ok(graph.nodes.filter(node=>node.level>0).every(node=>node.parent&&graph.byId.has(node.parent)));
+ assert.ok(graph.nodes.filter(node=>node.level>0&&!node.data?.relationOnly).every(node=>node.parent&&graph.byId.has(node.parent)));
+ assert.ok(graph.nodes.filter(node=>node.data?.relationOnly).every(node=>node.parent===null));
  console.log(`✓ ${lang}: Notion parent/child adapter connected to shared biological graph`);
 }
 const graphSource=readFileSync(new URL("../ecosystem/explorer-2d-graph.js",import.meta.url),"utf8");
