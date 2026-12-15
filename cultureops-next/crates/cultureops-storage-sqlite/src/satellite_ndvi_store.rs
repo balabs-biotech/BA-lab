@@ -125,7 +125,7 @@ impl SqliteTransaction {
     }
 }
 
-//! Tests for scoped persistence of derived Sentinel-2 NDVI products.
+// Tests for scoped persistence of derived Sentinel-2 NDVI products.
 
 #[cfg(test)]
 mod tests {
