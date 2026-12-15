@@ -10,6 +10,8 @@ pub enum Sentinel2NdviError {
     UnexpectedBandIdentity,
     /// The two raster bands do not describe the same pixel grid.
     MismatchedBandDimensions,
+    /// The two bands have incompatible CRS or affine georeferencing.
+    MismatchedBandGrid,
     /// A raster window has zero dimensions or an inconsistent sample count.
     InvalidRasterWindow,
 }
@@ -26,7 +28,26 @@ pub struct Sentinel2RasterBand {
     width: usize,
     height: usize,
     samples: Vec<Option<f64>>,
+    grid: Option<Sentinel2RasterGrid>,
 }
+
+/// Spatial identity of a decoded raster window. The affine transform maps
+/// pixel coordinates (column, row) to CRS coordinates.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sentinel2RasterGrid {
+    crs: String,
+    transform: [f64; 6],
+}
+
+impl Sentinel2RasterGrid {
+    pub fn new(crs: impl Into<String>, transform: [f64; 6]) -> Self {
+        Self { crs: crs.into(), transform }
+    }
+
+    pub fn crs(&self) -> &str { &self.crs }
+    pub fn transform(&self) -> &[f64; 6] { &self.transform }
+}
+
 
 impl Sentinel2RasterBand {
     pub fn new(
@@ -40,8 +61,22 @@ impl Sentinel2RasterBand {
             width,
             height,
             samples,
+            grid: None,
         }
     }
+
+    /// Constructs a raster window with explicit CRS and affine georeferencing.
+    pub fn new_georeferenced(
+        asset_key: impl Into<String>,
+        width: usize,
+        height: usize,
+        samples: Vec<Option<f64>>,
+        grid: Sentinel2RasterGrid,
+    ) -> Self {
+        Self { asset_key: asset_key.into(), width, height, samples, grid: Some(grid) }
+    }
+
+    pub fn grid(&self) -> Option<&Sentinel2RasterGrid> { self.grid.as_ref() }
 
     pub fn asset_key(&self) -> &str {
         &self.asset_key
@@ -79,6 +114,17 @@ pub fn calculate_sentinel2_ndvi_from_bands(
     }
     if red.width != nir.width || red.height != nir.height {
         return Err(Sentinel2NdviError::MismatchedBandDimensions);
+    }
+    match (&red.grid, &nir.grid) {
+        (Some(red_grid), Some(nir_grid)) => {
+            let same_transform = red_grid.transform.iter().zip(nir_grid.transform.iter())
+                .all(|(left, right)| (left - right).abs() <= 1e-9);
+            if red_grid.crs != nir_grid.crs || !same_transform {
+                return Err(Sentinel2NdviError::MismatchedBandGrid);
+            }
+        }
+        (None, None) => {}
+        _ => return Err(Sentinel2NdviError::MismatchedBandGrid),
     }
 
     let aligned = red
@@ -224,6 +270,26 @@ mod tests {
     use cultureops_green_tech::{
         EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
     };
+
+
+    #[test]
+    fn raster_band_windows_reject_same_size_bands_with_different_spatial_grids() {
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let red_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let shifted_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let red = Sentinel2RasterBand::new_georeferenced("B04", 2, 1, vec![Some(0.2), Some(0.1)], red_grid);
+        let nir = Sentinel2RasterBand::new_georeferenced("B08", 2, 1, vec![Some(0.6), Some(0.3)], shifted_grid);
+        assert_eq!(calculate_sentinel2_ndvi_from_bands(&red, &nir), Err(Sentinel2NdviError::MismatchedBandGrid));
+    }
+
+    #[test]
+    fn raster_band_windows_reject_different_coordinate_reference_systems() {
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let transform = [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0];
+        let red = Sentinel2RasterBand::new_georeferenced("B04", 1, 1, vec![Some(0.2)], Sentinel2RasterGrid::new("EPSG:32631", transform));
+        let nir = Sentinel2RasterBand::new_georeferenced("B08", 1, 1, vec![Some(0.6)], Sentinel2RasterGrid::new("EPSG:4326", transform));
+        assert_eq!(calculate_sentinel2_ndvi_from_bands(&red, &nir), Err(Sentinel2NdviError::MismatchedBandGrid));
+    }
 
     #[test]
     fn raster_band_windows_require_matching_dimensions_and_pixel_counts() {
