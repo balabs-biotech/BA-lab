@@ -20,6 +20,7 @@ pub use stac_catalogue::{
     build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
     decode_stac_item_records,
     StacAssetMetadata, StacClientError, StacDecodeError, StacHttpTransport, StacItemSearchClient,
+    search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError,
     StacProviderConfig, StacProviderConfigError, StacSceneRecord, StacSearchError,
 };
 
