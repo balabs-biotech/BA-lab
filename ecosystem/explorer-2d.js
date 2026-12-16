@@ -53,7 +53,10 @@ function fitOverview(){
  // Increase occupancy modestly while keeping the tighter portrait safety margin.
  const overviewScaleBoost=mobile?1.18:1.26;
  targetScale=clamp(Math.min(scaleX,scaleY)*overviewScaleBoost,.08,1.02);
- targetOffset={x:-origin.x*targetScale,y:-origin.y*targetScale};
+ // On portrait tablets the title spans the canvas; reserve a top-safe band
+ // by shifting the centred biological field down without changing its geometry.
+ const tabletTopSafeOffset=w>=600&&w<1000?46:0;
+ targetOffset={x:-origin.x*targetScale,y:-origin.y*targetScale+tabletTopSafeOffset};
 }
 function resize(){const r=canvas.parentElement.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);if(pixiRenderer)pixiRenderer.resize(w,h);if(nodes.length){const layout=w<600?"portrait":"landscape";if(canvas.dataset.layout!==layout){buildNetwork();selected=null;viewHistory=[];updateSelection();}fitOverview();scale=targetScale;offset={...targetOffset};draw();}}
 function draw(){if(!pixiRenderer)return;canvas.dataset.scale=String(scale);canvas.dataset.targetScale=String(targetScale);canvas.dataset.viewportWidth=String(w);canvas.dataset.viewportHeight=String(h);canvas.dataset.targetFocusY=String(selected?h/2+targetOffset.y+selected.y*targetScale:h/2);pixiRenderer.render({nodes,edges,selected,hovered,scale,offset,width:w,height:h,reduced,lang,time:performance.now()});}
