@@ -84,7 +84,7 @@ assert.match(rendererSource,/verified: 1.2/);
 assert.match(rendererSource,/cross: 1.05/,"Cross-universe filaments must remain legible at overview scale");
 assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)"));
 assert.match(rendererSource,/maxOverviewEdgeDepth: 3/,"All hierarchy generations must remain visible in the initial overview");
-assert.match(rendererSource,/maxOverviewCrossEdgeScale: 1\.3/,"Cross-universe links must stay out of the global overview and appear after detail zoom");
+assert.match(rendererSource,/maxOverviewCrossEdgeScale: 0/,"Documented cross-universe links must be present in the initial global overview");
 assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),minOverviewEdgeAlpha\)/,"The shared renderer must support a configurable minimum overview edge alpha");
 assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.34/,"Only the public overview opts into the minimum deep-link alpha");
 assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,"The Academy renderer must retain its original default when the public override is absent");
