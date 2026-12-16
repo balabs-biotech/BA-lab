@@ -31,8 +31,13 @@ assert.ok(publicExplorerJs.includes('createPixiRenderer') && publicExplorerJs.in
 assert.ok(html.includes('id="indexToggle"') && html.includes('id="pageIndexResults"'), 'Embedded public explorer must expose the searchable Notion page index');
 assert.ok(publicExplorerJs.includes('if(indexToggle)indexToggle.onclick') && publicExplorerJs.includes('if(pageSearch)pageSearch.oninput'), 'The page index must remain optional for other explorer embeds without those controls');
 assert.ok(publicExplorerJs.includes('./explorer-2d-pixi.js') && publicExplorerJs.includes('./explorer-2d-graph.js'), 'Public explorer must use its shared Pixi renderer adapter and Notion-specific mycology graph adapter');
-assert.ok(publicPixiJs.includes('createSharedPixiRenderer') && publicPixiJs.includes('lineWidths: PUBLIC_LINE_WIDTHS') && publicPixiJs.includes('maxOverviewEdgeDepth: 2'), 'Public renderer adapter must configure the shared renderer with public hierarchy widths and overview depth');
+assert.ok(publicPixiJs.includes('createSharedPixiRenderer') && publicPixiJs.includes('lineWidths: PUBLIC_LINE_WIDTHS') && publicPixiJs.includes('maxOverviewEdgeDepth: 3'), 'Public renderer adapter must configure the shared renderer with public hierarchy widths and overview depth');
 assert.ok(sharedPixiJs.includes('lineWidths.primary') && sharedPixiJs.includes('lineWidths.hub') && sharedPixiJs.includes('lineWidths.generation(generation)'), 'Shared biological renderer must draw distinct primary, hub and descending generation filaments');
+assert.ok(sharedPixiJs.includes('showOverviewSecondaryTendrils') && sharedPixiJs.includes('(scale>=1.3||showOverviewSecondaryTendrils)'), 'Secondary biological tendrils must be suppressible in the global overview while remaining available at detail zoom');
+assert.ok(publicPixiJs.includes('showOverviewSecondaryTendrils: false'), 'The public overview must suppress decorative secondary tendrils');
+assert.ok(sharedPixiJs.includes('straightenOverviewHierarchy&&scale<1.3&&!e.anastomosis'), 'All non-anastomosis relations must use geometric straight links in the overview');
+assert.ok(publicPixiJs.includes('routeCrossRelationsAlongRing: false'), 'The public overview must not bend cross-universe links into concentric arcs');
+assert.ok(publicPixiJs.includes('routeRootRelationsAlongRing: false'), 'The public overview must not route root-to-root links around the perimeter');
 assert.doesNotMatch(publicPixiJs, /drawnArms|upper-left|upper-right/, 'Public renderer must not retain legacy three-arm geometry; shared advancing branch points are part of the new biological model');
 assert.equal(publicPixiJs.includes('const count=depth===1?4:depth===2?3:2'), false, 'Public renderer must not draw synthetic branches without graph data');
 assert.ok(publicExplorerJs.includes('createPublicMycologyNetwork(tree,{...HUB[lang],children:mycologyChildren},{layout})'), 'Public explorer must build the mycology hub, its localized Notion subpages and eight independent universes from the localized manifest');
@@ -106,3 +111,13 @@ assert.match(html, /explorer-2d\.js\?v=[^"']+/, 'Homepage must invalidate cached
 assert.ok(publicExplorerJs.includes('hovered=null') && publicExplorerJs.includes('canvas.addEventListener("pointerleave",pointerLeave)'), 'The embedded explorer must expose a lightweight pointer-hover state and clear it when the pointer leaves');
 assert.ok(sharedPixiJs.includes('hovered=null') && sharedPixiJs.includes('hovered?.id===n.id'), 'The PixiJS renderer must visibly highlight the hovered biological node');
 assert.ok(publicExplorerJs.includes('IntersectionObserver') && publicExplorerJs.includes('document.hidden') && publicExplorerJs.includes('function startAnimation()'), 'The animated explorer must pause rendering when off-screen or when the browser tab is hidden');
+
+assert.ok(publicExplorerJs.includes('const labelSafeEnvelope=mobile?88:280;'), 'The overview camera must reserve enough horizontal space for labels on narrow portrait screens');
+assert.ok(publicExplorerJs.includes('nodes.filter(n=>n.level<=3&&Number.isFinite(n.x)&&Number.isFinite(n.y))'), 'The initial overview camera must include the deepest Notion hierarchy generation so its links are visible from the start');
+
+assert.ok(publicExplorerJs.includes('const overviewScaleBoost=mobile?1.18:1.26;') && publicExplorerJs.includes('Math.min(scaleX,scaleY)*overviewScaleBoost'), 'The public overview must use a measured viewport-specific scale boost to make the full network occupy more of the available field');
+assert.ok(publicExplorerJs.includes('const tabletTopSafeOffset=w>=600&&w<1000?46:0;') && publicExplorerJs.includes('y:-origin.y*targetScale+tabletTopSafeOffset'), 'Portrait tablet overview must reserve a top-safe band for the full-width title');
+
+assert.ok(publicExplorerJs.includes('targetScale=next;startAnimation();'), 'Every zoom action must explicitly resume the camera animation after the observer pauses it');
+assert.ok(publicPixiJs.includes('minOverviewEdgeAlpha: 0.34'), 'Public hierarchy links must have enough overview opacity to remain visibly connected');
+assert.ok(publicPixiJs.includes('verifiedEdgeAlpha: 0.72'), 'Documented Notion and content links must remain clearly visible in the overview');

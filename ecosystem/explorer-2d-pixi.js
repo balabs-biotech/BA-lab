@@ -15,7 +15,7 @@ const PUBLIC_LINE_WIDTHS = {
   hub: 1.5,
   primary: 1.5,
   verified: 1.2,
-  cross: 0.55,
+  cross: 1.05,
   generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)
 };
 
@@ -25,8 +25,22 @@ export function createPixiRenderer(canvas) {
   return createSharedPixiRenderer(canvas, {
     palette: PUBLIC_PALETTE,
     lineWidths: PUBLIC_LINE_WIDTHS,
-    maxOverviewEdgeDepth: 2,
-    maxOverviewCrossEdgeScale: 3.2,
+    maxOverviewEdgeDepth: 3,
+    maxOverviewCrossEdgeScale: 0,
+    minOverviewEdgeAlpha: 0.34,
+    verifiedEdgeAlpha: 0.72,
+    overviewLineAlphaScale: 1.8,
+    anastomosisStrokeAlpha: 0.14,
+    minAnastomosisAlpha: 0.06,
+    nodeRadiusScale: 0.78,
+    nodeHaloScale: 1.55,
+    showOverviewLocalAnastomoses: false,
+    showOverviewAnastomoses: false,
+    hideOverviewVisualOnlyEdges: true,
+    showOverviewSecondaryTendrils: false,
+    straightenOverviewHierarchy: true,
+    routeRootRelationsAlongRing: false,
+    routeCrossRelationsAlongRing: false,
     backgroundColor: 0x0c1424,
     fieldGlowColor: 0x17263a,
     starColor: 0xded9cc,

@@ -12,6 +12,20 @@ export async function createPixiRenderer(canvas, options = {}){
  };
  const maxOverviewEdgeDepth = Number.isFinite(options.maxOverviewEdgeDepth) ? options.maxOverviewEdgeDepth : Infinity;
  const maxOverviewCrossEdgeScale = Number.isFinite(options.maxOverviewCrossEdgeScale) ? options.maxOverviewCrossEdgeScale : Infinity;
+ const minOverviewEdgeAlpha = Number.isFinite(options.minOverviewEdgeAlpha) ? clamp(options.minOverviewEdgeAlpha, 0, 1) : 0;
+ const verifiedEdgeAlpha = Number.isFinite(options.verifiedEdgeAlpha) ? clamp(options.verifiedEdgeAlpha, 0, 1) : .82;
+ const overviewLineAlphaScale = Number.isFinite(options.overviewLineAlphaScale) ? clamp(options.overviewLineAlphaScale, 1, 2.5) : 1;
+ const anastomosisStrokeAlpha = Number.isFinite(options.anastomosisStrokeAlpha) ? clamp(options.anastomosisStrokeAlpha, 0, 1) : .52;
+ const minAnastomosisAlpha = Number.isFinite(options.minAnastomosisAlpha) ? clamp(options.minAnastomosisAlpha, 0, 1) : .22;
+ const nodeRadiusScale = Number.isFinite(options.nodeRadiusScale) ? clamp(options.nodeRadiusScale, .5, 1.5) : 1;
+ const nodeHaloScale = Number.isFinite(options.nodeHaloScale) ? clamp(options.nodeHaloScale, 0, 3.3) : 3.3;
+ const showOverviewLocalAnastomoses = options.showOverviewLocalAnastomoses !== false;
+ const showOverviewAnastomoses = options.showOverviewAnastomoses !== false;
+ const hideOverviewVisualOnlyEdges = options.hideOverviewVisualOnlyEdges === true;
+ const showOverviewSecondaryTendrils = options.showOverviewSecondaryTendrils !== false;
+ const straightenOverviewHierarchy = options.straightenOverviewHierarchy === true;
+ const routeRootRelationsAlongRing = options.routeRootRelationsAlongRing === true;
+ const routeCrossRelationsAlongRing = options.routeCrossRelationsAlongRing === true;
  const theme = {
   background: options.backgroundColor ?? 0x111b1d,
   fieldGlow: options.fieldGlowColor ?? 0x172925,
@@ -48,15 +62,33 @@ export async function createPixiRenderer(canvas, options = {}){
   const bezierPoint=(a,c,b,t)=>{const u=1-t;return{x:u*u*a.x+2*u*t*c.x+t*t*b.x,y:u*u*a.y+2*u*t*c.y+t*t*b.y};};
   const visibleEdgeDepths=new Set();
   for(const e of edges){
+   if(scale<1.3&&hideOverviewVisualOnlyEdges&&e.visualOnly)continue;
+   if(scale<1.3&&!showOverviewLocalAnastomoses&&e.localAnastomosis)continue;
+   if(scale<1.3&&!showOverviewAnastomoses&&e.anastomosis)continue;
    if(e.cross&&!e.localAnastomosis&&!e.anastomosis&&scale<maxOverviewCrossEdgeScale&&selected?.id!==e.a.id&&selected?.id!==e.b.id)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),.22):alphaFor(depth);if(alpha<.015)continue;
+   const depth=Math.max(e.a.level,e.b.level),alpha=e.anastomosis?Math.max(alphaFor(depth),minAnastomosisAlpha):Math.max(alphaFor(depth),minOverviewEdgeAlpha);if(alpha<.015)continue;
    if(scale<1.3&&depth>maxOverviewEdgeDepth&&!e.anastomosis)continue;
    visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
    const bend=Math.min(58,len*.19)*side*(.62+((seed>>>5)&63)/100);
    const drift=(((seed>>>12)&255)/255-.5)*Math.min(24,len*.09);
-   const cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift,cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
+   const rootRelation=routeRootRelationsAlongRing&&e.verified&&e.a.level===0&&e.b.level===0;
+   const crossRelation=routeCrossRelationsAlongRing&&e.verified&&e.cross&&e.a.rootId!==e.b.rootId;
+   let cx,cy;
+   if(rootRelation||crossRelation){
+    const angleA=Math.atan2(a.y,a.x),angleB=Math.atan2(b.y,b.x);
+    let delta=angleB-angleA;
+    while(delta>Math.PI)delta-=Math.PI*2;
+    while(delta< -Math.PI)delta+=Math.PI*2;
+    const midAngle=angleA+delta/2,ringRadius=Math.max(Math.hypot(a.x,a.y),Math.hypot(b.x,b.y))*(crossRelation?1.16:1.10)+ (crossRelation?36:0);
+    cx=Math.cos(midAngle)*ringRadius;cy=Math.sin(midAngle)*ringRadius;
+   }else if(straightenOverviewHierarchy&&scale<1.3&&!e.anastomosis){
+    cx=(a.x+b.x)/2;cy=(a.y+b.y)/2;
+   }else{
+    cx=(a.x+b.x)/2-dy/len*bend+dx/len*drift;
+    cy=(a.y+b.y)/2+dx/len*bend+dy/len*drift;
+   }
    const handle=Math.min(110,Math.max(34,len*.32));
    const c1=e.anastomosis?{x:a.x+(e.tangentA?.x||0)*handle,y:a.y+(e.tangentA?.y||0)*handle}:{x:cx,y:cy};
    const c2=e.anastomosis?{x:b.x-(e.tangentB?.x||0)*handle,y:b.y-(e.tangentB?.y||0)*handle}:{x:cx,y:cy};
@@ -65,10 +97,10 @@ export async function createPixiRenderer(canvas, options = {}){
     if(e.anastomosis)path.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,b.x,b.y).stroke(style);
     else path.quadraticCurveTo(cx,cy,b.x,b.y).stroke(style);
    };
-   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
+   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1)*(scale<1.3?Math.max(1,1.15/scale):1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
    const strokeColor=hot?theme.text:e.verified?(e.basis==="notion-link"?theme.accent:theme.contentLink):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
-   const strokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*.52:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?.82:e.cross?.34:depth>=3?.42:depth===2?.62:.78);
+   const baseStrokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*anastomosisStrokeAlpha:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?verifiedEdgeAlpha:e.cross?.52:depth>=3?.62:depth===2?.78:.92);const strokeAlpha=scale<1.3?Math.min(1,baseStrokeAlpha*overviewLineAlphaScale):baseStrokeAlpha;
    if(hot)drawCurve(filaments,{color:theme.accent,alpha:.16,width:widthBase*4.2,cap:"round"});
    if(e.anastomosis)drawCurve(filaments,{color,alpha:alpha*.10,width:widthBase*2.5,cap:"round"});
    if(terminalTip){
@@ -84,7 +116,7 @@ export async function createPixiRenderer(canvas, options = {}){
     drawCurve(filaments,{color:strokeColor,alpha:strokeAlpha,width:widthBase,cap:"round"});
    }
    if(e.verified)junctions.circle(cx,cy,Math.max(1.25,1.8/Math.sqrt(scale))).fill({color:e.basis==="notion-link"?theme.accent:theme.contentLink,alpha:.9});
-   if(!e.cross&&len>24&&depth<5){
+   if((scale>=1.3||showOverviewSecondaryTendrils)&&!e.cross&&len>24&&depth<5){
     const count=depth===1?4:depth===2?3:2,nx=-dy/len,ny=dx/len;
     for(let i=0;i<count;i++){const u=(i+1)/(count+1),x=(1-u)*(1-u)*a.x+2*(1-u)*u*cx+u*u*b.x,y=(1-u)*(1-u)*a.y+2*(1-u)*u*cy+u*u*b.y,side=((e.seed+i)%2?1:-1),reach=Math.min(28,Math.max(7,len*(.13-depth*.012))),ex=x+dx/len*reach*.35+nx*side*reach,ey=y+dy/len*reach*.35+ny*side*reach,mx=(x+ex)/2+nx*side*reach*.2,my=(y+ey)/2+ny*side*reach*.2;filaments.moveTo(x,y).quadraticCurveTo(mx,my,ex,ey).stroke({color,alpha:alpha*.43,width:Math.max(.38,.78-depth*.08),cap:"round"});}
    }
@@ -92,8 +124,8 @@ export async function createPixiRenderer(canvas, options = {}){
   }
   for(const n of nodes){
    const alpha=alphaFor(n.level);if(alpha<.015)continue;
-   const r=Math.max(1.25,n.r),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
-   if(n.level<=1)junctions.circle(n.x,n.y,r*3.3).fill({color,alpha:alpha*.07});
+   const r=Math.max(1.1,n.r*nodeRadiusScale),color=PALETTE[n.colorKey||n.rootId]||0xd1d0c5,seed=hash(n.id),lobes=n.level===0?11:n.level===1?7:5;
+   if(n.level<=1&&nodeHaloScale>0)junctions.circle(n.x,n.y,r*nodeHaloScale).fill({color,alpha:alpha*.07});
    const polygon=[];for(let k=0;k<lobes;k++){const a=k/lobes*Math.PI*2,v=.78+(((seed>>>((k%4)*5))&31)/31)*.42;polygon.push(n.x+Math.cos(a)*r*v,n.y+Math.sin(a)*r*v);}
    junctions.poly(polygon).fill({color:theme.background,alpha}).stroke({color,alpha:alpha*(n.level===0?.88:n.level===1?.68:.42),width:n.level===0?1.6:.9});
    if(hovered?.id===n.id){junctions.circle(n.x,n.y,r+10/scale).fill({color,alpha:.18});junctions.circle(n.x,n.y,r+7/scale).stroke({color:theme.text,alpha:.96,width:1.35/scale});}

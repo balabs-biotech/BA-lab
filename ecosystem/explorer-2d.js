@@ -36,22 +36,27 @@ function buildNetwork(){
  canvas.dataset.localAnastomoses=String(graph.stats.localAnastomoses);
 }
 function fitOverview(){
- const bounds=nodes.filter(n=>n.level<=2&&Number.isFinite(n.x)&&Number.isFinite(n.y));
+ const bounds=nodes.filter(n=>n.level<=3&&Number.isFinite(n.x)&&Number.isFinite(n.y));
  if(!bounds.length){targetScale=.5;targetOffset={x:0,y:0};return;}
- // The overview fits the mycology core, eight inoculation points and their
- // first real Notion pages. Deeper generations are intentionally revealed by
- // zoom: letting the deepest territory dictate the global camera would shrink
- // the seven shallower universes into the centre of an otherwise empty field.
+ // The overview fits the mycology core, all eight universe anchors and every
+ // real Notion hierarchy generation. Deep pages stay discoverable at first
+ // glance; the subdued edge alpha preserves hierarchy without hiding links.
  const origin=nodes.find(n=>n.id==="mycology-center")||{x:0,y:0};
  const extentX=Math.max(...bounds.map(n=>Math.abs(n.x-origin.x)));
  const extentY=Math.max(...bounds.map(n=>Math.abs(n.y-origin.y)));
  const mobile=w<600;
  const pad=mobile?18:Math.min(88,Math.max(28,Math.min(w,h)*.075));
- const labelSafeEnvelope=mobile?32:280;
+ const labelSafeEnvelope=mobile?88:280;
  const scaleX=(w-pad*2)/(extentX*2+labelSafeEnvelope);
  const scaleY=(h-pad*2)/(extentY*2+labelSafeEnvelope);
- targetScale=clamp(Math.min(scaleX,scaleY)*1.12,.08,1.02);
- targetOffset={x:-origin.x*targetScale,y:-origin.y*targetScale};
+ // The previous fit left the biological network undersized in wide desktop fields.
+ // Increase occupancy modestly while keeping the tighter portrait safety margin.
+ const overviewScaleBoost=mobile?1.18:1.26;
+ targetScale=clamp(Math.min(scaleX,scaleY)*overviewScaleBoost,.08,1.02);
+ // On portrait tablets the title spans the canvas; reserve a top-safe band
+ // by shifting the centred biological field down without changing its geometry.
+ const tabletTopSafeOffset=w>=600&&w<1000?46:0;
+ targetOffset={x:-origin.x*targetScale,y:-origin.y*targetScale+tabletTopSafeOffset};
 }
 function resize(){const r=canvas.parentElement.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);if(pixiRenderer)pixiRenderer.resize(w,h);if(nodes.length){const layout=w<600?"portrait":"landscape";if(canvas.dataset.layout!==layout){buildNetwork();selected=null;viewHistory=[];updateSelection();}fitOverview();scale=targetScale;offset={...targetOffset};draw();}}
 function draw(){if(!pixiRenderer)return;canvas.dataset.scale=String(scale);canvas.dataset.targetScale=String(targetScale);canvas.dataset.viewportWidth=String(w);canvas.dataset.viewportHeight=String(h);canvas.dataset.targetFocusY=String(selected?h/2+targetOffset.y+selected.y*targetScale:h/2);pixiRenderer.render({nodes,edges,selected,hovered,scale,offset,width:w,height:h,reduced,lang,time:performance.now()});}
@@ -197,7 +202,7 @@ function updateUI(){
  if(!document.getElementById("inlineExplorer"))document.title="BA Labs — "+t("title");
 
 }
-function zoom(f,x=w/2,y=h/2){const next=clamp(targetScale*f,.26,selected?12:3.2),ratio=next/targetScale;targetOffset.x=(x-w/2)-(x-w/2-targetOffset.x)*ratio;targetOffset.y=(y-h/2)-(y-h/2-targetOffset.y)*ratio;targetScale=next;if(reduced){scale=targetScale;offset={...targetOffset};draw();renderAccessible();}}
+function zoom(f,x=w/2,y=h/2){const next=clamp(targetScale*f,.26,selected?12:3.2),ratio=next/targetScale;targetOffset.x=(x-w/2)-(x-w/2-targetOffset.x)*ratio;targetOffset.y=(y-h/2)-(y-h/2-targetOffset.y)*ratio;targetScale=next;startAnimation();if(reduced){scale=targetScale;offset={...targetOffset};draw();renderAccessible();}}
 function pointerDown(e){hovered=null;canvas.style.cursor="grabbing";canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});dragged=false;gesture={x:e.clientX,y:e.clientY,ox:targetOffset.x,oy:targetOffset.y};canvas.classList.add("dragging");}
 function pointerMove(e){
  if(!pointers.has(e.pointerId)){
