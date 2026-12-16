@@ -167,6 +167,14 @@ fn parse_epsg_code(value: &str) -> Option<u32> {
     None
 }
 
+/// Compares CRS identifiers semantically when both expose an EPSG code.
+fn same_crs_identifier(left: &str, right: &str) -> bool {
+    match (parse_epsg_code(left), parse_epsg_code(right)) {
+        (Some(left), Some(right)) => left == right,
+        _ => left.trim().eq_ignore_ascii_case(right.trim()),
+    }
+}
+
 /// Detects CRS disagreements when both STAC and the decoder expose
 /// directly comparable identifiers. Arbitrary WKT equivalence is deliberately
 /// not inferred without a CRS library.
@@ -220,7 +228,7 @@ fn validate_stac_raster_metadata(
         let Some(decoded_grid) = band.grid() else {
             return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
         };
-        let same_crs = stac_grid.crs().trim().eq_ignore_ascii_case(decoded_grid.crs().trim());
+        let same_crs = same_crs_identifier(stac_grid.crs(), decoded_grid.crs());
         let same_transform = stac_grid.transform().iter().zip(decoded_grid.transform())
             .all(|(expected, actual)| {
                 let tolerance = 1e-9_f64.max(expected.abs().max(actual.abs()) * 1e-12);
