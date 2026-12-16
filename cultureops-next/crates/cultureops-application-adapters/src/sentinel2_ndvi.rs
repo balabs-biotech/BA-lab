@@ -272,6 +272,34 @@ mod tests {
     };
 
 
+
+    #[test]
+    fn rejects_geospatial_grids_with_empty_crs_or_non_invertible_transform() {
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let samples = vec![Some(0.2)];
+        let empty_crs = Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 1, samples.clone(),
+            Sentinel2RasterGrid::new("  ", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+        );
+        let valid = Sentinel2RasterBand::new_georeferenced(
+            "B08", 1, 1, vec![Some(0.6)],
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+        );
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&empty_crs, &valid),
+            Err(Sentinel2NdviError::InvalidSpatialGrid)
+        );
+
+        let singular = Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 1, samples,
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 20.0, 500000.0, 5.0, 10.0, 4100000.0]),
+        );
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&singular, &valid),
+            Err(Sentinel2NdviError::InvalidSpatialGrid)
+        );
+    }
+
     #[test]
     fn raster_band_windows_reject_same_size_bands_with_different_spatial_grids() {
         use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
