@@ -48,6 +48,35 @@ pub struct StacRasterBandMetadata {
     pub unit: Option<String>,
 }
 
+impl StacRasterBandMetadata {
+    /// Converts one raw raster sample into physical reflectance using the
+    /// STAC Raster Extension calibration. NoData is tested before scaling;
+    /// non-finite input or output samples are returned as absent.
+    ///
+    /// A decoder must call this only when the raster's own tags have not
+    /// already applied an equivalent calibration.
+    pub fn calibrate_sample(&self, raw: f64) -> Option<f64> {
+        if self.nodata.is_some_and(|nodata| {
+            if nodata.is_nan() { raw.is_nan() } else { raw == nodata }
+        }) {
+            return None;
+        }
+        if !raw.is_finite()
+            || self.scale.is_some_and(|scale| !scale.is_finite())
+            || self.offset.is_some_and(|offset| !offset.is_finite())
+        {
+            return None;
+        }
+        let calibrated = raw * self.scale.unwrap_or(1.0) + self.offset.unwrap_or(0.0);
+        calibrated.is_finite().then_some(calibrated)
+    }
+
+    /// Applies the same NoData and scale/offset rules to a row-major sample slice.
+    pub fn calibrate_samples(&self, raw: &[f64]) -> Vec<Option<f64>> {
+        raw.iter().map(|sample| self.calibrate_sample(*sample)).collect()
+    }
+}
+
 /// Spatial metadata advertised by the STAC Projection Extension.
 /// Shape is [rows, columns]; transform accepts affine (6) or matrix (9) form.
 #[derive(Clone, Debug, PartialEq)]
@@ -2635,4 +2664,41 @@ mod tests {
             Err(super::StacClientError::InvalidEndpoint)
         ));
     }
+    #[test]
+    fn raster_band_calibration_applies_nodata_before_scale_and_offset() {
+        let metadata = super::StacRasterBandMetadata {
+            data_type: Some("uint16".to_owned()),
+            nodata: Some(0.0),
+            scale: Some(0.0001),
+            offset: Some(-0.1),
+            unit: Some("reflectance".to_owned()),
+        };
+
+        assert_eq!(
+            metadata.calibrate_samples(&[0.0, 1000.0, 2000.0]),
+            vec![None, Some(0.0), Some(0.1)]
+        );
+    }
+
+    #[test]
+    fn raster_band_calibration_handles_nan_nodata_and_rejects_non_finite_results() {
+        let nan_nodata = super::StacRasterBandMetadata {
+            data_type: None,
+            nodata: Some(f64::NAN),
+            scale: None,
+            offset: None,
+            unit: None,
+        };
+        assert_eq!(nan_nodata.calibrate_samples(&[f64::NAN, 0.25]), vec![None, Some(0.25)]);
+
+        let overflow = super::StacRasterBandMetadata {
+            data_type: None,
+            nodata: None,
+            scale: Some(f64::MAX),
+            offset: None,
+            unit: None,
+        };
+        assert_eq!(overflow.calibrate_sample(2.0), None);
+    }
+
 }
