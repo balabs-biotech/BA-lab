@@ -19,6 +19,20 @@ pub trait Sentinel2RasterDecoder {
         &self,
         asset: &StacDownloadedAsset,
     ) -> Result<Sentinel2RasterBand, String>;
+
+    /// Decodes an asset with its catalogue calibration metadata available.
+    ///
+    /// Implementations should use embedded raster calibration when present and
+    /// use STAC raster-band values as the fallback, applying scale/offset and
+    /// nodata exactly once. The default preserves compatibility with existing
+    /// decoders, which may rely entirely on calibration embedded in the file.
+    fn decode_reflectance_band_with_metadata(
+        &self,
+        asset: &StacDownloadedAsset,
+        _metadata: Option<&StacAssetMetadata>,
+    ) -> Result<Sentinel2RasterBand, String> {
+        self.decode_reflectance_band(asset)
+    }
 }
 
 /// Failures while turning two downloaded source assets into a durable NDVI product.
@@ -67,13 +81,13 @@ pub fn calculate_sentinel2_ndvi_from_assets_with_stac_metadata<D: Sentinel2Raste
     }
 
     let red = decoder
-        .decode_reflectance_band(red_asset)
+        .decode_reflectance_band_with_metadata(red_asset, red_metadata)
         .map_err(|reason| Sentinel2AssetPipelineError::Decode {
             asset_key: "B04",
             reason,
         })?;
     let nir = decoder
-        .decode_reflectance_band(nir_asset)
+        .decode_reflectance_band_with_metadata(nir_asset, nir_metadata)
         .map_err(|reason| Sentinel2AssetPipelineError::Decode {
             asset_key: "B08",
             reason,
@@ -320,6 +334,88 @@ mod tests {
             result,
             Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B04" })
         );
+    }
+
+    struct MetadataAwareFixtureDecoder;
+
+    impl Sentinel2RasterDecoder for MetadataAwareFixtureDecoder {
+        fn decode_reflectance_band(
+            &self,
+            asset: &StacDownloadedAsset,
+        ) -> Result<Sentinel2RasterBand, String> {
+            FixtureDecoder.decode_reflectance_band(asset)
+        }
+
+        fn decode_reflectance_band_with_metadata(
+            &self,
+            asset: &StacDownloadedAsset,
+            metadata: Option<&StacAssetMetadata>,
+        ) -> Result<Sentinel2RasterBand, String> {
+            let calibration = metadata
+                .and_then(|asset| asset.raster_bands.as_ref())
+                .and_then(|bands| bands.first())
+                .ok_or_else(|| "missing STAC raster-band calibration".to_owned())?;
+            let (key, raw_values) = match asset.key.as_str() {
+                "B04" => ("B04", [0.2, 0.1]),
+                "B08" => ("B08", [0.6, 0.3]),
+                _ => return Err("unsupported fixture band".to_owned()),
+            };
+            let scale = calibration.scale.unwrap_or(1.0);
+            let offset = calibration.offset.unwrap_or(0.0);
+            let values = raw_values
+                .into_iter()
+                .map(|value| {
+                    if calibration.nodata == Some(value) {
+                        None
+                    } else {
+                        Some(value * scale + offset)
+                    }
+                })
+                .collect();
+            Ok(Sentinel2RasterBand::new_georeferenced(
+                key, 2, 1, values,
+                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+            ))
+        }
+    }
+
+    #[test]
+    fn downloaded_stac_calibration_is_available_to_raster_decoder() {
+        let metadata = |key: &str, scale: f64, offset: f64| StacAssetMetadata {
+            key: key.to_owned(),
+            href: format!("https://catalogue.example/{key}.tif"),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: Some(vec![crate::StacRasterBandMetadata {
+                data_type: Some("uint16".to_owned()),
+                nodata: Some(0.0),
+                scale: Some(scale),
+                offset: Some(offset),
+                unit: Some("reflectance".to_owned()),
+            }]),
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2]),
+                transform: Some(vec![10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let red = StacDownloadedAssetWithMetadata {
+            downloaded: asset("asset-pipeline-scene", "B04"),
+            metadata: metadata("B04", 1.0, 0.0),
+        };
+        let nir = StacDownloadedAssetWithMetadata {
+            downloaded: asset("asset-pipeline-scene", "B08"),
+            metadata: metadata("B08", 0.5, 0.0),
+        };
+
+        let product = calculate_sentinel2_ndvi_from_downloaded_assets(
+            &evidence(), &red, &nir, &MetadataAwareFixtureDecoder,
+        ).unwrap();
+
+        // STAC scale is applied to B08 before NDVI: (0.3 - 0.2) / (0.3 + 0.2).
+        assert!((product.mean() - 0.2).abs() < 1e-12);
     }
 
     #[test]
