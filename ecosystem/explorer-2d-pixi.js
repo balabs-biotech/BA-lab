@@ -15,7 +15,7 @@ const PUBLIC_LINE_WIDTHS = {
   hub: 1.5,
   primary: 1.5,
   verified: 1.2,
-  cross: 0.55,
+  cross: 1.05,
   generation: (generation) => Math.max(0.45, generation === 1 ? 1.5 : generation === 2 ? 1.15 : 0.85)
 };
 
