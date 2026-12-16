@@ -86,12 +86,12 @@ assert.ok(rendererSource.includes("generation: (generation) => Math.max(0.45, ge
 assert.match(rendererSource,/maxOverviewEdgeDepth: 3/,"All hierarchy generations must remain visible in the initial overview");
 assert.match(rendererSource,/maxOverviewCrossEdgeScale: 1\.3/,"Cross-universe links must stay out of the global overview and appear after detail zoom");
 assert.match(sharedRenderer,/Math\.max\(alphaFor\(depth\),minOverviewEdgeAlpha\)/,"The shared renderer must support a configurable minimum overview edge alpha");
-assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.12/,"Only the public overview opts into the minimum deep-link alpha");
+assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.34/,"Only the public overview opts into the minimum deep-link alpha");
 assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,"The Academy renderer must retain its original default when the public override is absent");
 assert.match(sharedRenderer,/anastomosisStrokeAlpha/,"The shared renderer must allow public anastomosis filaments to be subdued without changing Academy defaults");
 assert.match(rendererSource,/anastomosisStrokeAlpha: 0\.14/,"The public overview must keep interterritory anastomoses subordinate to the eight-universe structure");
 assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.level===0&&e\.b\.level===0/,"Public verified universe relations must follow the outside of the Petri-sphere, not cut through its centre");
-assert.match(rendererSource,/verifiedEdgeAlpha: 0\.12/,"Public evidence links must remain visible but subdued in the global overview");
+assert.match(rendererSource,/verifiedEdgeAlpha: 0\.72/,"Public evidence links must remain visible but subdued in the global overview");
 assert.match(rendererSource,/routeRootRelationsAlongRing: false/,"The public overview keeps root relations direct instead of drawing perimeter arcs");
 assert.match(sharedRenderer,/routeCrossRelationsAlongRing&&e\.verified&&e\.cross&&e\.a\.rootId!==e\.b\.rootId/,"Verified cross-universe content links must route around the outer Petri-sphere perimeter");
 assert.match(rendererSource,/routeCrossRelationsAlongRing: false/,"The public overview keeps verified cross-universe links direct to avoid concentric perimeter clutter");
