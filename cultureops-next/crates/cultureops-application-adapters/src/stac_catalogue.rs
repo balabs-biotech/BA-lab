@@ -15,6 +15,7 @@ pub enum StacDecodeError {
     InvalidDateTime,
     InvalidCatalogue,
     InvalidAssetRasterMetadata,
+    InvalidAssetProjectionMetadata,
     InvalidScene(SatelliteCatalogueError),
 }
 
@@ -33,6 +34,8 @@ pub struct StacAssetMetadata {
     pub roles: Vec<String>,
     /// Optional STAC Raster Extension metadata, one entry per raster band.
     pub raster_bands: Option<Vec<StacRasterBandMetadata>>,
+    /// Optional STAC Projection Extension metadata for the asset grid.
+    pub projection: Option<StacAssetProjectionMetadata>,
 }
 
 /// Calibration and storage metadata for one STAC raster band.
@@ -43,6 +46,17 @@ pub struct StacRasterBandMetadata {
     pub scale: Option<f64>,
     pub offset: Option<f64>,
     pub unit: Option<String>,
+}
+
+/// Spatial metadata advertised by the STAC Projection Extension.
+/// Shape is [rows, columns]; transform accepts affine (6) or matrix (9) form.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StacAssetProjectionMetadata {
+    pub shape: Option<[u32; 2]>,
+    pub transform: Option<Vec<f64>>,
+    pub epsg: Option<u32>,
+    pub code: Option<String>,
+    pub wkt2: Option<String>,
 }
 
 /// A freshly resolved asset link. The href is transient and must not be persisted.
@@ -826,6 +840,86 @@ pub fn decode_stac_item_collection(
 /// Decodes scene metadata and asset links without downloading or interpreting raster data.
 pub /// Decodes optional STAC Raster Extension metadata without accepting
 /// malformed types or non-finite calibration values.
+/// Decodes optional STAC Projection Extension fields from an asset.
+fn decode_stac_asset_projection(
+    asset: &Value,
+) -> Result<Option<StacAssetProjectionMetadata>, StacDecodeError> {
+    let has_projection = [
+        "proj:shape",
+        "proj:transform",
+        "proj:epsg",
+        "proj:code",
+        "proj:wkt2",
+    ]
+    .iter()
+    .any(|key| asset.get(*key).is_some_and(|value| !value.is_null()));
+    if !has_projection {
+        return Ok(None);
+    }
+
+    let shape = match asset.get("proj:shape") {
+        None | Some(Value::Null) => None,
+        Some(value) => {
+            let dimensions = value
+                .as_array()
+                .filter(|dimensions| dimensions.len() == 2)
+                .ok_or(StacDecodeError::InvalidAssetProjectionMetadata)?;
+            let rows = dimensions[0]
+                .as_u64()
+                .filter(|value| *value > 0 && *value <= u32::MAX as u64)
+                .ok_or(StacDecodeError::InvalidAssetProjectionMetadata)?;
+            let columns = dimensions[1]
+                .as_u64()
+                .filter(|value| *value > 0 && *value <= u32::MAX as u64)
+                .ok_or(StacDecodeError::InvalidAssetProjectionMetadata)?;
+            Some([rows as u32, columns as u32])
+        }
+    };
+    let transform = match asset.get("proj:transform") {
+        None | Some(Value::Null) => None,
+        Some(value) => {
+            let values = value
+                .as_array()
+                .filter(|values| values.len() == 6 || values.len() == 9)
+                .ok_or(StacDecodeError::InvalidAssetProjectionMetadata)?;
+            let values = values
+                .iter()
+                .map(|value| {
+                    value
+                        .as_f64()
+                        .filter(|number| number.is_finite())
+                        .ok_or(StacDecodeError::InvalidAssetProjectionMetadata)
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            Some(values)
+        }
+    };
+    let epsg = match asset.get("proj:epsg") {
+        None | Some(Value::Null) => None,
+        Some(value) => Some(
+            value
+                .as_u64()
+                .filter(|code| *code > 0 && *code <= u32::MAX as u64)
+                .ok_or(StacDecodeError::InvalidAssetProjectionMetadata)? as u32,
+        ),
+    };
+    let optional_crs_text = |key: &str| -> Result<Option<String>, StacDecodeError> {
+        match asset.get(key) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::String(value)) if !value.trim().is_empty() => Ok(Some(value.clone())),
+            _ => Err(StacDecodeError::InvalidAssetProjectionMetadata),
+        }
+    };
+
+    Ok(Some(StacAssetProjectionMetadata {
+        shape,
+        transform,
+        epsg,
+        code: optional_crs_text("proj:code")?,
+        wkt2: optional_crs_text("proj:wkt2")?,
+    }))
+}
+
 fn decode_stac_raster_bands(
     asset: &Value,
 ) -> Result<Option<Vec<StacRasterBandMetadata>>, StacDecodeError> {
@@ -922,12 +1016,14 @@ fn decode_stac_item_records(
                         _ => return Err(StacDecodeError::InvalidItem),
                     };
                     let raster_bands = decode_stac_raster_bands(asset)?;
+                    let projection = decode_stac_asset_projection(asset)?;
                     assets.push(StacAssetMetadata {
                         key: key.clone(),
                         href: href.to_owned(),
                         media_type,
                         roles,
                         raster_bands,
+                        projection,
                     });
                 }
             }
