@@ -85,6 +85,19 @@ const publicSpace=createPublicMycologyNetwork(publicManifest.domains,publicManif
 assert.equal(publicSpace.stats.universeCount,8);
 assert.equal(publicSpace.stats.mycologySubpageCount,3);
 assert.deepEqual([publicSpace.byId.get("mycology-center").x,publicSpace.byId.get("mycology-center").y],[0,0]);
+const publicUniverseRoots=publicManifest.domains.map(universe=>publicSpace.byId.get(universe.id));
+const universeRadii=publicUniverseRoots.map(node=>Math.hypot(node.x,node.y));
+assert.ok(universeRadii.every(radius=>Math.abs(radius-universeRadii[0])<1e-6),"All eight public universes must occupy one common circle around MYCOLOGIE");
+const universeAngles=publicUniverseRoots.map(node=>(Math.atan2(node.y,node.x)+Math.PI*2)%(Math.PI*2)).sort((a,b)=>a-b);
+for(let index=0;index<universeAngles.length;index++){
+ const next=universeAngles[(index+1)%universeAngles.length]+(index===universeAngles.length-1?Math.PI*2:0);
+ assert.ok(Math.abs((next-universeAngles[index])-Math.PI/4)<1e-6,"The eight universe anchors must be spaced at exact 45-degree intervals");
+}
+const organismPattern=/fiche d[’']organisme|fiche d[’']esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i;
+const organismNodes=publicSpace.nodes.filter(node=>node.rootId==="mycology-center"&&node.level>0&&!node.data?.relationOnly&&organismPattern.test(node.title));
+assert.ok(organismNodes.length>=20,"The mycology orbit must include the complete set of organism and species pages");
+const organismRadii=organismNodes.map(node=>Math.hypot(node.x,node.y));
+assert.ok(organismRadii.every(radius=>Math.abs(radius-organismRadii[0])<1e-6),"Every mycology organism/species page must share one common orbit regardless of Notion depth");
 assert.equal(publicSpace.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,0,"The public graph must not fabricate eight MYCO-to-universe spokes");
 assert.ok(publicSpace.stats.localAnastomoses>0,"The public graph must retain Academy biological anastomoses");
 assert.ok(publicSpace.edges.some(edge=>edge.cross&&!edge.verified&&edge.localAnastomosis&&edge.a.rootId===edge.b.rootId),"Local anastomoses must remain intra-universe and distinct from documented Notion links");
