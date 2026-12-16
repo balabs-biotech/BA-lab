@@ -1375,6 +1375,35 @@ mod tests {
     }
 
     #[test]
+    fn converts_six_coefficient_stac_projection_to_ndvi_grid() {
+        let projection = super::StacAssetProjectionMetadata {
+            shape: Some([10980, 10980]),
+            transform: Some(vec![10.0, 0.0, 600000.0, 0.0, -10.0, 5100000.0]),
+            epsg: Some(32631),
+            code: None,
+            wkt2: None,
+        };
+        let grid = projection.to_sentinel2_raster_grid().unwrap();
+        assert_eq!(grid.crs(), "EPSG:32631");
+        assert_eq!(
+            grid.transform(),
+            &[10.0, 0.0, 600000.0, 0.0, -10.0, 5100000.0]
+        );
+    }
+
+    #[test]
+    fn does_not_guess_affine_grid_from_nine_coefficient_projection() {
+        let projection = super::StacAssetProjectionMetadata {
+            shape: Some([10980, 10980]),
+            transform: Some(vec![1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0]),
+            epsg: Some(32631),
+            code: None,
+            wkt2: None,
+        };
+        assert!(projection.to_sentinel2_raster_grid().is_none());
+    }
+
+    #[test]
     fn rejects_invalid_stac_projection_dimensions() {
         let response = FEATURE_COLLECTION.replace(
             "\"links\": [",
