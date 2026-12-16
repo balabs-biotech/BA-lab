@@ -174,7 +174,7 @@ impl Sentinel2RasterEncoding {
         scale: f64,
         offset: f64,
     ) -> Result<Self, Sentinel2RasterEncodingError> {
-        if !scale.is_finite() || scale == 0.0 || !offset.is_finite() {
+        if !scale.is_finite() || scale <= 0.0 || !offset.is_finite() {
             return Err(Sentinel2RasterEncodingError::InvalidScaleOrOffset);
         }
         Ok(Self { nodata, scale, offset })
