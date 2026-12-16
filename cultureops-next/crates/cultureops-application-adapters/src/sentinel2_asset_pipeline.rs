@@ -8,7 +8,8 @@ use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 
 use crate::{
     build_sentinel2_ndvi_product_from_statistics, calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError,
-    Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid, StacDownloadedAsset,
+    Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid, StacAssetMetadata,
+    StacDownloadedAsset,
 };
 
 /// Platform raster decoders must apply scale/offset and nodata before returning
@@ -26,6 +27,7 @@ pub enum Sentinel2AssetPipelineError {
     SceneMismatch,
     BandIdentityMismatch,
     MissingSpatialGrid { asset_key: &'static str },
+    StacRasterMetadataMismatch { asset_key: &'static str },
     Decode { asset_key: &'static str, reason: String },
     Calculation(Sentinel2NdviError),
     Product(Sentinel2NdviProductError),
@@ -37,6 +39,23 @@ pub fn calculate_sentinel2_ndvi_from_assets<D: Sentinel2RasterDecoder>(
     evidence: &SatelliteSceneEvidence,
     red_asset: &StacDownloadedAsset,
     nir_asset: &StacDownloadedAsset,
+    decoder: &D,
+) -> Result<SatelliteNdviProduct, Sentinel2AssetPipelineError> {
+    calculate_sentinel2_ndvi_from_assets_with_stac_metadata(
+        evidence, red_asset, None, nir_asset, None, decoder,
+    )
+}
+
+/// Like `calculate_sentinel2_ndvi_from_assets`, but also cross-checks any
+/// dimensions and six-coefficient georeferencing advertised by the STAC assets.
+/// Missing optional STAC fields are tolerated; decoded raster georeferencing
+/// remains authoritative for the actual pixels.
+pub fn calculate_sentinel2_ndvi_from_assets_with_stac_metadata<D: Sentinel2RasterDecoder>(
+    evidence: &SatelliteSceneEvidence,
+    red_asset: &StacDownloadedAsset,
+    red_metadata: Option<&StacAssetMetadata>,
+    nir_asset: &StacDownloadedAsset,
+    nir_metadata: Option<&StacAssetMetadata>,
     decoder: &D,
 ) -> Result<SatelliteNdviProduct, Sentinel2AssetPipelineError> {
     let scene_id = evidence.scene().id().as_str();
@@ -67,6 +86,9 @@ pub fn calculate_sentinel2_ndvi_from_assets<D: Sentinel2RasterDecoder>(
         return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B08" });
     }
 
+    validate_stac_raster_metadata(red_metadata, &red, "B04")?;
+    validate_stac_raster_metadata(nir_metadata, &nir, "B08")?;
+
     let statistics = calculate_sentinel2_ndvi_from_bands(&red, &nir)
         .map_err(Sentinel2AssetPipelineError::Calculation)?;
 
@@ -82,6 +104,45 @@ pub fn calculate_sentinel2_ndvi_from_assets<D: Sentinel2RasterDecoder>(
 
     debug_assert_eq!(product.valid_pixels(), statistics.valid_pixels());
     Ok(product)
+}
+
+
+/// Checks STAC's optional asset shape and affine/CRS metadata against the
+/// georeferencing decoded from the downloaded raster. It never substitutes
+/// catalogue metadata for missing georeferencing in the raster itself.
+fn validate_stac_raster_metadata(
+    metadata: Option<&StacAssetMetadata>,
+    band: &Sentinel2RasterBand,
+    asset_key: &'static str,
+) -> Result<(), Sentinel2AssetPipelineError> {
+    let Some(projection) = metadata.and_then(|asset| asset.projection.as_ref()) else {
+        return Ok(());
+    };
+
+    if let Some([rows, columns]) = projection.shape {
+        if usize::try_from(columns).ok() != Some(band.width())
+            || usize::try_from(rows).ok() != Some(band.height())
+        {
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
+        }
+    }
+
+    if let Some(stac_grid) = projection.to_sentinel2_raster_grid() {
+        let Some(decoded_grid) = band.grid() else {
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
+        };
+        let same_crs = stac_grid.crs().trim().eq_ignore_ascii_case(decoded_grid.crs().trim());
+        let same_transform = stac_grid.transform().iter().zip(decoded_grid.transform())
+            .all(|(expected, actual)| {
+                let tolerance = 1e-9_f64.max(expected.abs().max(actual.abs()) * 1e-12);
+                (expected - actual).abs() <= tolerance
+            });
+        if !same_crs || !same_transform {
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
+        }
+    }
+
+    Ok(())
 }
 
 #[cfg(test)]
@@ -166,6 +227,66 @@ mod tests {
             };
             Ok(Sentinel2RasterBand::new(&asset.key, 2, 1, values))
         }
+    }
+
+    #[test]
+    fn rejects_decoded_raster_dimensions_that_conflict_with_stac_projection_shape() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([2, 3]),
+                transform: None,
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let result = calculate_sentinel2_ndvi_from_assets_with_stac_metadata(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata),
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &FixtureDecoder,
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04" })
+        );
+    }
+
+    #[test]
+    fn rejects_decoded_grid_that_conflicts_with_stac_affine_metadata() {
+        let metadata = StacAssetMetadata {
+            key: "B08".to_owned(),
+            href: "https://catalogue.example/B08.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2]),
+                transform: Some(vec![10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let result = calculate_sentinel2_ndvi_from_assets_with_stac_metadata(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            Some(&metadata),
+            &FixtureDecoder,
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B08" })
+        );
     }
 
     #[test]
