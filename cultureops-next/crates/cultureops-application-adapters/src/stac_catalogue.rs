@@ -1241,7 +1241,7 @@ mod tests {
             "\\"assets\\": {
                 \\"B04\\": {
                     \\"href\\": \\"https://assets.example.com/B04.tif\\",
-                    \\"raster:bands\\": [{\\"scale\\": 1e999}]
+                    \\"raster:bands\\": [{\\"scale\\": "not-a-number"}]
                 }
             },
             \\"links\\": [",
