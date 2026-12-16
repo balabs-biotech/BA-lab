@@ -446,6 +446,30 @@ mod tests {
     }
 
     #[test]
+    fn rejects_spatial_grids_whose_window_extent_overflows_coordinates() {
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let red = Sentinel2RasterBand::new_georeferenced(
+            "B04",
+            2,
+            1,
+            vec![Some(0.2), Some(0.1)],
+            Sentinel2RasterGrid::new("EPSG:32631", [1.0e308, 0.0, 0.0, 0.0, 1.0e-308, 0.0]),
+        );
+        let nir = Sentinel2RasterBand::new_georeferenced(
+            "B08",
+            2,
+            1,
+            vec![Some(0.6), Some(0.3)],
+            Sentinel2RasterGrid::new("EPSG:32631", [1.0e308, 0.0, 0.0, 0.0, 1.0e-308, 0.0]),
+        );
+
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&red, &nir),
+            Err(Sentinel2NdviError::InvalidSpatialGrid)
+        );
+    }
+
+    #[test]
     fn raster_band_windows_reject_same_size_bands_with_different_spatial_grids() {
         use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
         let red_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
