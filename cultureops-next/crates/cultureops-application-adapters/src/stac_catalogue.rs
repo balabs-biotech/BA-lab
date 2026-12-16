@@ -2681,6 +2681,22 @@ mod tests {
     }
 
     #[test]
+    fn raster_band_calibration_accepts_jpeg2000_f32_component_samples_without_8_bit_quantization() {
+        let metadata = super::StacRasterBandMetadata {
+            data_type: Some("uint16".to_owned()),
+            nodata: Some(0.0),
+            scale: Some(0.0001),
+            offset: Some(0.0),
+            unit: Some("reflectance".to_owned()),
+        };
+
+        assert_eq!(
+            metadata.calibrate_f32_samples(&[0.0, 1.0, 32768.0, 65535.0, f32::NAN]),
+            vec![None, Some(0.0001), Some(3.2768), Some(6.5535), None]
+        );
+    }
+
+    #[test]
     fn raster_band_calibration_handles_nan_nodata_and_rejects_non_finite_results() {
         let nan_nodata = super::StacRasterBandMetadata {
             data_type: None,
