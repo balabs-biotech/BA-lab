@@ -432,7 +432,7 @@ mod tests {
             &self,
             asset: &StacDownloadedAsset,
         ) -> Result<Sentinel2RasterBand, String> {
-            let mut band = FixtureDecoder.decode_reflectance_band(asset)?;
+            let band = FixtureDecoder.decode_reflectance_band(asset)?;
             let values = band.samples().to_vec();
             Ok(Sentinel2RasterBand::new_georeferenced(
                 asset.key.clone(),
