@@ -417,6 +417,55 @@ mod tests {
         );
     }
 
+    struct EquivalentCrsFixtureDecoder;
+
+    impl Sentinel2RasterDecoder for EquivalentCrsFixtureDecoder {
+        fn decode_reflectance_band(
+            &self,
+            asset: &StacDownloadedAsset,
+        ) -> Result<Sentinel2RasterBand, String> {
+            let mut band = FixtureDecoder.decode_reflectance_band(asset)?;
+            let values = band.samples().to_vec();
+            Ok(Sentinel2RasterBand::new_georeferenced(
+                asset.key.clone(),
+                band.width(),
+                band.height(),
+                values,
+                Sentinel2RasterGrid::new(
+                    "https://www.opengis.net/def/crs/EPSG/0/32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                ),
+            ))
+        }
+    }
+
+    #[test]
+    fn accepts_equivalent_epsg_forms_between_stac_projection_and_decoded_grid() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2]),
+                transform: Some(vec![10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let result = calculate_sentinel2_ndvi_from_assets_with_stac_metadata(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata),
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &EquivalentCrsFixtureDecoder,
+        );
+        assert!(result.is_ok());
+    }
+
     #[test]
     fn rejects_decoded_grid_that_conflicts_with_stac_affine_metadata() {
         let metadata = StacAssetMetadata {
