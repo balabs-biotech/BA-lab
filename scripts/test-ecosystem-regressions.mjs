@@ -113,3 +113,4 @@ assert.ok(sharedPixiJs.includes('hovered=null') && sharedPixiJs.includes('hovere
 assert.ok(publicExplorerJs.includes('IntersectionObserver') && publicExplorerJs.includes('document.hidden') && publicExplorerJs.includes('function startAnimation()'), 'The animated explorer must pause rendering when off-screen or when the browser tab is hidden');
 
 assert.ok(publicExplorerJs.includes('const labelSafeEnvelope=mobile?88:280;'), 'The overview camera must reserve enough horizontal space for labels on narrow portrait screens');
+assert.ok(publicExplorerJs.includes('nodes.filter(n=>n.level<=3&&Number.isFinite(n.x)&&Number.isFinite(n.y))'), 'The initial overview camera must include the deepest Notion hierarchy generation so its links are visible from the start');
