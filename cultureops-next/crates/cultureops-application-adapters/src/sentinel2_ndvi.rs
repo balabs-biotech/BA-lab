@@ -361,6 +361,19 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn raster_encoding_masks_nan_nodata_and_applies_nonzero_offset() {
+        use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding};
+        let encoding =
+            Sentinel2RasterEncoding::new(Some(f64::NAN), 0.0001, 0.01).unwrap();
+        let decoded =
+            decode_sentinel2_reflectance_samples(&[Some(f64::NAN), Some(1000.0)], &encoding)
+                .unwrap();
+        assert_eq!(decoded[0], None);
+        assert_eq!(decoded[1], Some(0.11));
+    }
+
     #[test]
     fn raster_encoding_rejects_non_finite_scale_and_negative_reflectance() {
         use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding, Sentinel2RasterEncodingError};
