@@ -323,6 +323,40 @@ mod tests {
     }
 
     #[test]
+    fn metadata_bearing_downloads_flow_into_ndvi_validation() {
+        let metadata = |key: &str| StacAssetMetadata {
+            key: key.to_owned(),
+            href: format!("https://catalogue.example/{key}.tif"),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2]),
+                transform: Some(vec![10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let red = StacDownloadedAssetWithMetadata {
+            downloaded: asset("asset-pipeline-scene", "B04"),
+            metadata: metadata("B04"),
+        };
+        let nir = StacDownloadedAssetWithMetadata {
+            downloaded: asset("asset-pipeline-scene", "B08"),
+            metadata: metadata("B08"),
+        };
+
+        let product = calculate_sentinel2_ndvi_from_downloaded_assets(
+            &evidence(), &red, &nir, &FixtureDecoder,
+        ).unwrap();
+
+        assert_eq!(product.scene_id(), "asset-pipeline-scene");
+        assert_eq!(product.valid_pixels(), 2);
+        assert!((product.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
     fn decoded_assets_produce_scene_and_band_bound_ndvi_product() {
         let product = calculate_sentinel2_ndvi_from_assets(
             &evidence(),
