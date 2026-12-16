@@ -206,6 +206,9 @@ impl Sentinel2RasterEncoding {
         if !scale.is_finite() || scale <= 0.0 || !offset.is_finite() {
             return Err(Sentinel2RasterEncodingError::InvalidScaleOrOffset);
         }
+        if nodata.is_some_and(|value| value.is_infinite()) {
+            return Err(Sentinel2RasterEncodingError::InvalidNoDataValue);
+        }
         Ok(Self { nodata, scale, offset })
     }
 }
