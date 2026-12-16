@@ -537,6 +537,26 @@ mod tests {
     }
 
     #[test]
+    fn raster_band_windows_accept_equivalent_epsg_crs_identifiers() {
+        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let transform = [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0];
+        let red = Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 1, vec![Some(0.2)],
+            Sentinel2RasterGrid::new("EPSG:32631", transform),
+        );
+        let nir = Sentinel2RasterBand::new_georeferenced(
+            "B08", 1, 1, vec![Some(0.6)],
+            Sentinel2RasterGrid::new(
+                "https://www.opengis.net/def/crs/EPSG/0/32631",
+                transform,
+            ),
+        );
+        let result = calculate_sentinel2_ndvi_from_bands(&red, &nir).unwrap();
+        assert_eq!(result.valid_pixels(), 1);
+        assert!((result.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
     fn raster_band_windows_reject_different_coordinate_reference_systems() {
         use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
         let transform = [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0];
