@@ -360,18 +360,7 @@ mod tests {
                 "B08" => ("B08", [0.6, 0.3]),
                 _ => return Err("unsupported fixture band".to_owned()),
             };
-            let scale = calibration.scale.unwrap_or(1.0);
-            let offset = calibration.offset.unwrap_or(0.0);
-            let values = raw_values
-                .into_iter()
-                .map(|value| {
-                    if calibration.nodata == Some(value) {
-                        None
-                    } else {
-                        Some(value * scale + offset)
-                    }
-                })
-                .collect();
+            let values = calibration.calibrate_samples(&raw_values);
             Ok(Sentinel2RasterBand::new_georeferenced(
                 key, 2, 1, values,
                 Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
