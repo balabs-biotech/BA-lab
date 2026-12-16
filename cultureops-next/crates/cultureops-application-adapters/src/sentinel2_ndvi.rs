@@ -152,6 +152,62 @@ pub fn calculate_sentinel2_ndvi_from_bands(
     calculate_sentinel2_ndvi(&aligned)
 }
 
+
+/// Errors while converting stored raster samples into surface reflectance.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sentinel2RasterEncodingError {
+    InvalidScaleOrOffset,
+    InvalidReflectance,
+}
+
+/// Per-band raster encoding metadata from the source product.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Sentinel2RasterEncoding {
+    nodata: Option<f64>,
+    scale: f64,
+    offset: f64,
+}
+
+impl Sentinel2RasterEncoding {
+    pub fn new(
+        nodata: Option<f64>,
+        scale: f64,
+        offset: f64,
+    ) -> Result<Self, Sentinel2RasterEncodingError> {
+        if !scale.is_finite() || scale == 0.0 || !offset.is_finite() {
+            return Err(Sentinel2RasterEncodingError::InvalidScaleOrOffset);
+        }
+        Ok(Self { nodata, scale, offset })
+    }
+}
+
+/// Applies the raster band's scale/offset and masks nodata before NDVI.
+/// Input and output preserve row-major order; missing and nodata samples stay
+/// missing, while invalid or negative reflectance is rejected.
+pub fn decode_sentinel2_reflectance_samples(
+    raw_samples: &[Option<f64>],
+    encoding: &Sentinel2RasterEncoding,
+) -> Result<Vec<Option<f64>>, Sentinel2RasterEncodingError> {
+    raw_samples
+        .iter()
+        .map(|sample| {
+            let Some(raw) = sample else {
+                return Ok(None);
+            };
+            if encoding.nodata.is_some_and(|nodata| {
+                if nodata.is_nan() { raw.is_nan() } else { *raw == nodata }
+            }) {
+                return Ok(None);
+            }
+            let reflectance = raw * encoding.scale + encoding.offset;
+            if !reflectance.is_finite() || reflectance < 0.0 {
+                return Err(Sentinel2RasterEncodingError::InvalidReflectance);
+            }
+            Ok(Some(reflectance))
+        })
+        .collect()
+}
+
 /// Summary statistics and quality counts for one aligned raster window.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Sentinel2NdviStatistics {
