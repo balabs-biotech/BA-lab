@@ -59,6 +59,25 @@ pub struct StacAssetProjectionMetadata {
     pub wkt2: Option<String>,
 }
 
+impl StacAssetProjectionMetadata {
+    /// Converts only an unambiguous six-coefficient affine transform into the
+    /// NDVI grid contract. Nine-coefficient matrices require a dedicated
+    /// matrix-to-affine interpretation and are deliberately not guessed.
+    pub fn to_sentinel2_raster_grid(&self) -> Option<super::Sentinel2RasterGrid> {
+        let transform = self.transform.as_ref()?;
+        if transform.len() != 6 || transform.iter().any(|value| !value.is_finite()) {
+            return None;
+        }
+        let crs = self
+            .epsg
+            .map(|code| format!("EPSG:{code}"))
+            .or_else(|| self.code.as_ref().filter(|value| !value.trim().is_empty()).cloned())
+            .or_else(|| self.wkt2.as_ref().filter(|value| !value.trim().is_empty()).cloned())?;
+        let transform: [f64; 6] = transform.as_slice().try_into().ok()?;
+        Some(super::Sentinel2RasterGrid::new(crs, transform))
+    }
+}
+
 /// A freshly resolved asset link. The href is transient and must not be persisted.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StacResolvedAsset {
