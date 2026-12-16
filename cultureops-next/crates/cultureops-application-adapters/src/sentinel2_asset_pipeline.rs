@@ -140,6 +140,35 @@ pub fn calculate_sentinel2_ndvi_from_downloaded_assets<D: Sentinel2RasterDecoder
     )
 }
 
+/// Detects CRS disagreements when both STAC and the decoder expose the
+/// same directly comparable identifier form. It deliberately does not try to
+/// equate EPSG identifiers with arbitrary WKT strings without a CRS library.
+fn stac_projection_crs_conflicts(
+    projection: &crate::StacAssetProjectionMetadata,
+    decoded_crs: &str,
+) -> bool {
+    let decoded = decoded_crs.trim();
+    if let Some(expected_epsg) = projection.epsg {
+        let Some(actual_epsg) = decoded
+            .strip_prefix("EPSG:")
+            .or_else(|| decoded.strip_prefix("epsg:"))
+            .and_then(|value| value.parse::<u32>().ok())
+        else {
+            return false;
+        };
+        return actual_epsg != expected_epsg;
+    }
+
+    let expected_text = projection.code.as_deref().or(projection.wkt2.as_deref());
+    let Some(expected_text) = expected_text else {
+        return false;
+    };
+    if decoded.starts_with("EPSG:") || decoded.starts_with("epsg:") {
+        return false;
+    }
+    !decoded.eq_ignore_ascii_case(expected_text.trim())
+}
+
 /// Checks STAC's optional asset shape and affine/CRS metadata against the
 /// georeferencing decoded from the downloaded raster. It never substitutes
 /// catalogue metadata for missing georeferencing in the raster itself.
@@ -156,6 +185,12 @@ fn validate_stac_raster_metadata(
         if usize::try_from(columns).ok() != Some(band.width())
             || usize::try_from(rows).ok() != Some(band.height())
         {
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
+        }
+    }
+
+    if let Some(decoded_grid) = band.grid() {
+        if stac_projection_crs_conflicts(projection, decoded_grid.crs()) {
             return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
         }
     }
