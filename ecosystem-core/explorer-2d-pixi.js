@@ -97,7 +97,7 @@ export async function createPixiRenderer(canvas, options = {}){
     if(e.anastomosis)path.bezierCurveTo(c1.x,c1.y,c2.x,c2.y,b.x,b.y).stroke(style);
     else path.quadraticCurveTo(cx,cy,b.x,b.y).stroke(style);
    };
-   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1);
+   const generation=e.generation??e.depth??Math.max(e.a.level,e.b.level),color=palette[e.a.colorKey||e.a.rootId]||0x91a99b,hot=!!hovered&&(e.a.id===hovered.id||e.b.id===hovered.id),widthBase=(e.localAnastomosis?lineWidths.generation(generation):e.anastomosis?.78:e.hubLink?lineWidths.hub:e.primaryHypha?lineWidths.primary:e.verified?lineWidths.verified:e.cross?lineWidths.cross:lineWidths.generation(generation))*(hot?1.55:1)*(scale<1.3?Math.max(1,1.15/scale):1);
    const terminalTip=!e.cross&&terminalIds.has(e.b.id);
    const strokeColor=hot?theme.text:e.verified?(e.basis==="notion-link"?theme.accent:theme.contentLink):e.anastomosis?color:e.localAnastomosis?color:e.cross?0xb96b4d:color;
    const baseStrokeAlpha=hot?Math.max(.88,alpha):e.anastomosis?alpha*anastomosisStrokeAlpha:e.localAnastomosis?alpha*(depth>=3?.42:depth===2?.62:.78):alpha*(e.verified?verifiedEdgeAlpha:e.cross?.52:depth>=3?.62:depth===2?.78:.92);const strokeAlpha=scale<1.3?Math.min(1,baseStrokeAlpha*overviewLineAlphaScale):baseStrokeAlpha;
