@@ -12,6 +12,8 @@ pub enum Sentinel2NdviError {
     MismatchedBandDimensions,
     /// The two bands have incompatible CRS or affine georeferencing.
     MismatchedBandGrid,
+    /// A raster grid has an empty CRS or invalid affine transform.
+    InvalidSpatialGrid,
     /// A raster window has zero dimensions or an inconsistent sample count.
     InvalidRasterWindow,
 }
@@ -92,6 +94,17 @@ impl Sentinel2RasterBand {
     }
 }
 
+
+fn is_valid_spatial_grid(grid: &Sentinel2RasterGrid) -> bool {
+    if grid.crs.trim().is_empty() || grid.transform.iter().any(|value| !value.is_finite()) {
+        return false;
+    }
+    // The 2x2 linear part of the affine transform must be invertible.
+    let determinant =
+        grid.transform[0] * grid.transform[4] - grid.transform[1] * grid.transform[3];
+    determinant.is_finite() && determinant.abs() > f64::EPSILON
+}
+
 /// Validates the B04/B08 pixel grids before pairing samples by row-major index.
 pub fn calculate_sentinel2_ndvi_from_bands(
     red: &Sentinel2RasterBand,
@@ -117,6 +130,9 @@ pub fn calculate_sentinel2_ndvi_from_bands(
     }
     match (&red.grid, &nir.grid) {
         (Some(red_grid), Some(nir_grid)) => {
+            if !is_valid_spatial_grid(red_grid) || !is_valid_spatial_grid(nir_grid) {
+                return Err(Sentinel2NdviError::InvalidSpatialGrid);
+            }
             let same_transform = red_grid.transform.iter().zip(nir_grid.transform.iter())
                 .all(|(left, right)| (left - right).abs() <= 1e-9);
             if red_grid.crs != nir_grid.crs || !same_transform {
