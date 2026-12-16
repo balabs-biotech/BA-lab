@@ -1136,6 +1136,57 @@ mod tests {
     }"#;
 
     #[test]
+    fn decodes_raster_band_calibration_metadata_from_stac_assets() {
+        let response = FEATURE_COLLECTION.replace(
+            "\\"links\\": [",
+            "\\"assets\\": {
+                \\"B04\\": {
+                    \\"href\\": \\"https://assets.example.com/B04.tif\\",
+                    \\"type\\": \\"image/tiff; application=geotiff\\",
+                    \\"roles\\": [\\"data\\"],
+                    \\"raster:bands\\": [{
+                        \\"data_type\\": \\"uint16\\",
+                        \\"nodata\\": 0,
+                        \\"scale\\": 0.0001,
+                        \\"offset\\": 0.0,
+                        \\"unit\\": \\"reflectance\\"
+                    }]
+                }
+            },
+            \\"links\\": [",
+        );
+        let records =
+            super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response)
+                .unwrap();
+
+        let bands = records[0].assets[0].raster_bands.as_ref().unwrap();
+        assert_eq!(bands.len(), 1);
+        assert_eq!(bands[0].data_type.as_deref(), Some("uint16"));
+        assert_eq!(bands[0].nodata, Some(0.0));
+        assert_eq!(bands[0].scale, Some(0.0001));
+        assert_eq!(bands[0].offset, Some(0.0));
+        assert_eq!(bands[0].unit.as_deref(), Some("reflectance"));
+    }
+
+    #[test]
+    fn rejects_non_finite_stac_raster_calibration_metadata() {
+        let response = FEATURE_COLLECTION.replace(
+            "\\"links\\": [",
+            "\\"assets\\": {
+                \\"B04\\": {
+                    \\"href\\": \\"https://assets.example.com/B04.tif\\",
+                    \\"raster:bands\\": [{\\"scale\\": 1e999}]
+                }
+            },
+            \\"links\\": [",
+        );
+        assert_eq!(
+            super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response),
+            Err(StacDecodeError::InvalidAssetRasterMetadata)
+        );
+    }
+
+    #[test]
     fn decodes_asset_hrefs_separately_from_the_scene_metadata_url() {
         let response = FEATURE_COLLECTION.replace(
             "\"links\": [",
