@@ -36,12 +36,11 @@ function buildNetwork(){
  canvas.dataset.localAnastomoses=String(graph.stats.localAnastomoses);
 }
 function fitOverview(){
- const bounds=nodes.filter(n=>n.level<=2&&Number.isFinite(n.x)&&Number.isFinite(n.y));
+ const bounds=nodes.filter(n=>n.level<=3&&Number.isFinite(n.x)&&Number.isFinite(n.y));
  if(!bounds.length){targetScale=.5;targetOffset={x:0,y:0};return;}
- // The overview fits the mycology core, eight inoculation points and their
- // first real Notion pages. Deeper generations are intentionally revealed by
- // zoom: letting the deepest territory dictate the global camera would shrink
- // the seven shallower universes into the centre of an otherwise empty field.
+ // The overview fits the mycology core, all eight universe anchors and every
+ // real Notion hierarchy generation. Deep pages stay discoverable at first
+ // glance; the subdued edge alpha preserves hierarchy without hiding links.
  const origin=nodes.find(n=>n.id==="mycology-center")||{x:0,y:0};
  const extentX=Math.max(...bounds.map(n=>Math.abs(n.x-origin.x)));
  const extentY=Math.max(...bounds.map(n=>Math.abs(n.y-origin.y)));
