@@ -577,6 +577,31 @@ mod tests {
     }
 
     #[test]
+    fn calculates_ndvi_statistics_from_a_stream_of_aligned_band_samples() {
+        use super::{calculate_sentinel2_ndvi_from_pairs, Sentinel2NdviError};
+
+        let samples = [
+            (Some(0.2), Some(0.6)),
+            (None, Some(0.4)),
+            (Some(0.0), Some(0.0)),
+            (Some(0.1), None),
+        ];
+
+        let result = calculate_sentinel2_ndvi_from_pairs(samples.into_iter()).unwrap();
+
+        assert_eq!(result.valid_pixels(), 1);
+        assert_eq!(result.no_data_pixels(), 2);
+        assert_eq!(result.zero_reflectance_pixels(), 1);
+        assert!((result.mean() - 0.5).abs() < 1e-12);
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_pairs(
+                [(Some(-0.1), Some(0.4))].into_iter()
+            ),
+            Err(Sentinel2NdviError::InvalidReflectance)
+        );
+    }
+
+    #[test]
     fn calculates_ndvi_statistics_from_aligned_red_and_nir_samples() {
         let samples = [
             (Some(0.2), Some(0.6)),
