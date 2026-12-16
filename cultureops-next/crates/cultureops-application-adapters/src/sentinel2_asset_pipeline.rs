@@ -9,7 +9,7 @@ use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 use crate::{
     build_sentinel2_ndvi_product_from_statistics, calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError,
     Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid, StacAssetMetadata,
-    StacDownloadedAsset,
+    StacDownloadedAsset, StacDownloadedAssetWithMetadata,
 };
 
 /// Platform raster decoders must apply scale/offset and nodata before returning
@@ -106,6 +106,25 @@ pub fn calculate_sentinel2_ndvi_from_assets_with_stac_metadata<D: Sentinel2Raste
     Ok(product)
 }
 
+
+/// End-to-end entry point for assets downloaded through
+/// `download_scene_asset_with_metadata`: metadata follows the bytes into the
+/// NDVI validation stage without callers having to detach or reconstruct it.
+pub fn calculate_sentinel2_ndvi_from_downloaded_assets<D: Sentinel2RasterDecoder>(
+    evidence: &SatelliteSceneEvidence,
+    red_asset: &StacDownloadedAssetWithMetadata,
+    nir_asset: &StacDownloadedAssetWithMetadata,
+    decoder: &D,
+) -> Result<SatelliteNdviProduct, Sentinel2AssetPipelineError> {
+    calculate_sentinel2_ndvi_from_assets_with_stac_metadata(
+        evidence,
+        &red_asset.downloaded,
+        Some(&red_asset.metadata),
+        &nir_asset.downloaded,
+        Some(&nir_asset.metadata),
+        decoder,
+    )
+}
 
 /// Checks STAC's optional asset shape and affine/CRS metadata against the
 /// georeferencing decoded from the downloaded raster. It never substitutes
