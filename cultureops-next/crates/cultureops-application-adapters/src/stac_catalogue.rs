@@ -1176,6 +1176,14 @@ pub struct StacDownloadedAsset {
     pub bytes: Vec<u8>,
 }
 
+/// A downloaded asset paired with the exact STAC metadata used to resolve it.
+/// The metadata is retained in memory for validation, never as durable evidence.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StacDownloadedAssetWithMetadata {
+    pub downloaded: StacDownloadedAsset,
+    pub metadata: StacAssetMetadata,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StacAssetDownloadError {
     InvalidLimit,
@@ -1195,6 +1203,19 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         transport: &A,
         max_bytes: usize,
     ) -> Result<StacDownloadedAsset, StacAssetDownloadError> {
+        self.download_scene_asset_with_metadata(scene, asset_key, transport, max_bytes)
+            .map(|asset| asset.downloaded)
+    }
+
+    /// Downloads an asset while preserving its freshly resolved STAC projection
+    /// and calibration metadata alongside the bytes for downstream validation.
+    pub fn download_scene_asset_with_metadata<A: StacAssetHttpTransport>(
+        &self,
+        scene: &SatelliteScene,
+        asset_key: &str,
+        transport: &A,
+        max_bytes: usize,
+    ) -> Result<StacDownloadedAssetWithMetadata, StacAssetDownloadError> {
         if max_bytes == 0 {
             return Err(StacAssetDownloadError::InvalidLimit);
         }
@@ -1216,12 +1237,15 @@ impl<T: StacHttpTransport> StacItemSearchClient<T> {
         ) {
             return Err(StacAssetDownloadError::ContentTypeMismatch);
         }
-        Ok(StacDownloadedAsset {
-            scene_id: resolved.scene_id,
-            key: resolved.asset.key,
-            media_type: resolved.asset.media_type,
-            content_type: response.content_type,
-            bytes: response.bytes,
+        Ok(StacDownloadedAssetWithMetadata {
+            downloaded: StacDownloadedAsset {
+                scene_id: resolved.scene_id,
+                key: resolved.asset.key.clone(),
+                media_type: resolved.asset.media_type.clone(),
+                content_type: response.content_type,
+                bytes: response.bytes,
+            },
+            metadata: resolved.asset,
         })
     }
 }
