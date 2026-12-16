@@ -36,6 +36,7 @@ pub use stac_catalogue::{
     SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
     StacAssetHttpTransport, StacAssetMetadata, StacClientError, StacDecodeError,
     StacDownloadedAsset, StacHttpTransport, StacItemSearchClient, StacProviderConfig,
+    StacRasterBandMetadata,
     StacProviderConfigError, StacResolvedAsset, StacSceneRecord, StacSearchError,
 };
 
