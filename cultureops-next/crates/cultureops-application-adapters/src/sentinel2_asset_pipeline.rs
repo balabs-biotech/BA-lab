@@ -140,33 +140,54 @@ pub fn calculate_sentinel2_ndvi_from_downloaded_assets<D: Sentinel2RasterDecoder
     )
 }
 
-/// Detects CRS disagreements when both STAC and the decoder expose the
-/// same directly comparable identifier form. It deliberately does not try to
-/// equate EPSG identifiers with arbitrary WKT strings without a CRS library.
+/// Parses the common textual forms used for an EPSG CRS identifier.
+fn parse_epsg_code(value: &str) -> Option<u32> {
+    let value = value.trim();
+    if let Some(code) = value
+        .strip_prefix("EPSG:")
+        .or_else(|| value.strip_prefix("epsg:"))
+    {
+        return code.parse::<u32>().ok();
+    }
+
+    let lower = value.to_ascii_lowercase();
+    if lower.starts_with("urn:ogc:def:crs:epsg:") {
+        return value.rsplit(':').next()?.parse::<u32>().ok();
+    }
+
+    for prefix in [
+        "http://www.opengis.net/def/crs/epsg/0/",
+        "https://www.opengis.net/def/crs/epsg/0/",
+    ] {
+        if lower.starts_with(prefix) {
+            return value[prefix.len()..].parse::<u32>().ok();
+        }
+    }
+
+    None
+}
+
+/// Detects CRS disagreements when both STAC and the decoder expose
+/// directly comparable identifiers. Arbitrary WKT equivalence is deliberately
+/// not inferred without a CRS library.
 fn stac_projection_crs_conflicts(
     projection: &crate::StacAssetProjectionMetadata,
     decoded_crs: &str,
 ) -> bool {
-    let decoded = decoded_crs.trim();
     if let Some(expected_epsg) = projection.epsg {
-        let Some(actual_epsg) = decoded
-            .strip_prefix("EPSG:")
-            .or_else(|| decoded.strip_prefix("epsg:"))
-            .and_then(|value| value.parse::<u32>().ok())
-        else {
-            return false;
-        };
-        return actual_epsg != expected_epsg;
+        return parse_epsg_code(decoded_crs)
+            .map(|actual_epsg| actual_epsg != expected_epsg)
+            .unwrap_or(false);
     }
 
     let expected_text = projection.code.as_deref().or(projection.wkt2.as_deref());
     let Some(expected_text) = expected_text else {
         return false;
     };
-    if decoded.starts_with("EPSG:") || decoded.starts_with("epsg:") {
+    if parse_epsg_code(decoded_crs).is_some() {
         return false;
     }
-    !decoded.eq_ignore_ascii_case(expected_text.trim())
+    !decoded_crs.trim().eq_ignore_ascii_case(expected_text.trim())
 }
 
 /// Checks STAC's optional asset shape and affine/CRS metadata against the
@@ -295,6 +316,45 @@ mod tests {
             };
             Ok(Sentinel2RasterBand::new(&asset.key, 2, 1, values))
         }
+    }
+
+    #[test]
+    fn parses_supported_epsg_identifier_forms() {
+        assert_eq!(parse_epsg_code("EPSG:32631"), Some(32631));
+        assert_eq!(parse_epsg_code("epsg:32632"), Some(32632));
+        assert_eq!(parse_epsg_code("urn:ogc:def:crs:EPSG::32633"), Some(32633));
+        assert_eq!(
+            parse_epsg_code("https://www.opengis.net/def/crs/EPSG/0/32634"),
+            Some(32634)
+        );
+        assert_eq!(
+            parse_epsg_code("http://www.opengis.net/def/crs/EPSG/0/32635"),
+            Some(32635)
+        );
+        assert_eq!(parse_epsg_code("not-a-crs-32631"), None);
+    }
+
+    #[test]
+    fn rejects_stac_epsg_mismatch_for_ogc_urn_and_definition_uri() {
+        let projection = crate::StacAssetProjectionMetadata {
+            shape: None,
+            transform: None,
+            epsg: Some(32631),
+            code: None,
+            wkt2: None,
+        };
+        assert!(stac_projection_crs_conflicts(
+            &projection,
+            "urn:ogc:def:crs:EPSG::32632"
+        ));
+        assert!(stac_projection_crs_conflicts(
+            &projection,
+            "https://www.opengis.net/def/crs/EPSG/0/32632"
+        ));
+        assert!(!stac_projection_crs_conflicts(
+            &projection,
+            "https://www.opengis.net/def/crs/EPSG/0/32631"
+        ));
     }
 
     #[test]
