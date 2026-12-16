@@ -1204,22 +1204,22 @@ mod tests {
     #[test]
     fn decodes_raster_band_calibration_metadata_from_stac_assets() {
         let response = FEATURE_COLLECTION.replace(
-            "\\"links\\": [",
-            "\\"assets\\": {
-                \\"B04\\": {
-                    \\"href\\": \\"https://assets.example.com/B04.tif\\",
-                    \\"type\\": \\"image/tiff; application=geotiff\\",
-                    \\"roles\\": [\\"data\\"],
-                    \\"raster:bands\\": [{
-                        \\"data_type\\": \\"uint16\\",
-                        \\"nodata\\": 0,
-                        \\"scale\\": 0.0001,
-                        \\"offset\\": 0.0,
-                        \\"unit\\": \\"reflectance\\"
+            "\"links\": [",
+            "\"assets\": {
+                \"B04\": {
+                    \"href\": \"https://assets.example.com/B04.tif\",
+                    \"type\": \"image/tiff\",
+                    \"roles\": [\"data\"],
+                    \"raster:bands\": [{
+                        \"data_type\": \"uint16\",
+                        \"nodata\": 0,
+                        \"scale\": 0.0001,
+                        \"offset\": 0.0,
+                        \"unit\": \"reflectance\"
                     }]
                 }
             },
-            \\"links\\": [",
+            \"links\": [",
         );
         let records =
             super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response)
@@ -1237,14 +1237,14 @@ mod tests {
     #[test]
     fn rejects_malformed_stac_raster_calibration_metadata() {
         let response = FEATURE_COLLECTION.replace(
-            "\\"links\\": [",
-            "\\"assets\\": {
-                \\"B04\\": {
-                    \\"href\\": \\"https://assets.example.com/B04.tif\\",
-                    \\"raster:bands\\": [{\\"scale\\": "not-a-number"}]
+            "\"links\": [",
+            "\"assets\": {
+                \"B04\": {
+                    \"href\": \"https://assets.example.com/B04.tif\",
+                    \"raster:bands\": [{\"scale\": \"not-a-number\"}]
                 }
             },
-            \\"links\\": [",
+            \"links\": [",
         );
         assert_eq!(
             super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response),
