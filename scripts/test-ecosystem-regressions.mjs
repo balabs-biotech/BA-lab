@@ -111,3 +111,5 @@ assert.match(html, /explorer-2d\.js\?v=[^"']+/, 'Homepage must invalidate cached
 assert.ok(publicExplorerJs.includes('hovered=null') && publicExplorerJs.includes('canvas.addEventListener("pointerleave",pointerLeave)'), 'The embedded explorer must expose a lightweight pointer-hover state and clear it when the pointer leaves');
 assert.ok(sharedPixiJs.includes('hovered=null') && sharedPixiJs.includes('hovered?.id===n.id'), 'The PixiJS renderer must visibly highlight the hovered biological node');
 assert.ok(publicExplorerJs.includes('IntersectionObserver') && publicExplorerJs.includes('document.hidden') && publicExplorerJs.includes('function startAnimation()'), 'The animated explorer must pause rendering when off-screen or when the browser tab is hidden');
+
+assert.ok(publicExplorerJs.includes('const labelSafeEnvelope=mobile?88:280;'), 'The overview camera must reserve enough horizontal space for labels on narrow portrait screens');
