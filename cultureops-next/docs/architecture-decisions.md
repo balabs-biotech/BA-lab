@@ -266,3 +266,33 @@ Le kernel expose `VersionedReference`, primitive neutre contenant uniquement une
 **État**
 
 `VersionedReference` et ses tests résident dans `cultureops-kernel`. La prochaine migration pourra remplacer les références spécifiques redondantes et introduire des champs de référence biologique dans les contrats Laboratoire, sans créer de dépendance Laboratoire → Mycology. Aucun schéma, donnée ou RLS Supabase n'est modifié par cette décision.
+
+## ADR-011 — Décodage raster Sentinel-2 : séparation GeoTIFF / JPEG 2000
+
+**Décision**
+
+Le pipeline applicatif reste indépendant des bibliothèques de décodage. Les implémentations concrètes doivent produire des échantillons de réflectance row-major, le masque NoData et une grille CRS + affine vérifiée. Le traitement B04/B08 ne doit jamais apparier les pixels sur la seule base de leurs dimensions.
+
+Les deux familles de fichiers suivent des chemins distincts :
+
+- **GeoTIFF / COG** : lecteur TIFF/GeoTIFF capable de lire les bandes de stockage typées, les GeoKeys, l'EPSG, la transformation affine et les fenêtres. Les valeurs brutes doivent rester disponibles avant calibration.
+- **JP2 / JPEG 2000** : décodeur de composantes numériques, sans passage par une image de visualisation 8 bits. La précision native des composantes, leur profondeur, leur signe, leurs dimensions et leur ordre doivent être conservés ou explicitement convertis sans perte pertinente avant calibration.
+
+**Évaluation initiale des candidats**
+
+- `geotiff-reader 0.8.1` expose les lectures de bandes typées, les fenêtres et les métadonnées géospatiales. Son arbre de dépendances doit toutefois être vérifié avant adoption : le couple `tiff-reader 0.8.1` / `ruzstd 0.8.1` est associé à l'avis RustSec RUSTSEC-2026-0344 si le chemin de décompression Zstandard vulnérable est activé. Cet avis décrit un risque de déni de service par allocation mémoire excessive et fixe le correctif de `ruzstd` à partir de 0.9.1. Aucun contournement par simple configuration n'est présumé sans vérification du graphe Cargo effectif.
+- `hayro-jpeg2000 0.4.1` sait décoder JP2 et codestreams JPEG 2000. Son chemin de sortie bitmap 8 bits ne convient pas à la réflectance scientifique. Seul un chemin par composantes numériques peut être retenu, après validation de l'API exacte, de la précision et de fixtures Sentinel-2 réelles.
+- La compatibilité Rust 1.77, Android et WebAssembly n'est pas encore établie pour ces candidats. Aucun de ces paquets n'est donc ajouté au workspace dans cette décision.
+
+**Garde-fous avant intégration**
+
+1. Vérifier le MSRV de chaque dépendance directe et transitive, ainsi que les features réellement activées.
+2. Refuser les versions vulnérables et les codecs non nécessaires ; borner la mémoire décodée et les dimensions avant allocation.
+3. Tester des fichiers B04/B08 JP2 réels avec valeurs 16 bits, NoData, dimensions, CRS et transformations connues.
+4. Tester des GeoTIFF de stockage typé, bandes, compression et métadonnées géospatiales.
+5. Vérifier explicitement que la calibration scale/offset n'est appliquée qu'une fois.
+6. Exécuter les tests sur Rust 1.77, Android et WebAssembly avant de déclarer l'adaptateur prêt.
+
+**État**
+
+Le contrat d'entrée f32 du chemin de calibration STAC est préparé dans `StacRasterBandMetadata::calibrate_f32_samples`, avec test des valeurs représentant la plage 16 bits. Le décodeur de fichiers lui-même reste à intégrer. Aucun jalon GreenTech ou télédétection n'est gagné par cette étape.
