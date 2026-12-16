@@ -7,7 +7,7 @@
 use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 
 use crate::{
-    calculate_sentinel2_ndvi_from_bands, calculate_sentinel2_ndvi_product, Sentinel2NdviError,
+    build_sentinel2_ndvi_product_from_statistics, calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError,
     Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid, StacDownloadedAsset,
 };
 
@@ -70,17 +70,15 @@ pub fn calculate_sentinel2_ndvi_from_assets<D: Sentinel2RasterDecoder>(
     let statistics = calculate_sentinel2_ndvi_from_bands(&red, &nir)
         .map_err(Sentinel2AssetPipelineError::Calculation)?;
 
-    let samples = red
-        .samples()
-        .iter()
-        .copied()
-        .zip(nir.samples().iter().copied())
-        .collect::<Vec<_>>();
-    // Reuse the domain product constructor to ensure scene/asset provenance
-    // is validated in one place. The already-validated samples are cheap to
-    // calculate again and keep the public constructor boundary unchanged.
-    let product = calculate_sentinel2_ndvi_product(evidence, "B04", "B08", &samples)
-        .map_err(Sentinel2AssetPipelineError::Product)?;
+    // Reuse the domain product constructor without allocating a second
+    // paired-sample buffer or recalculating the same raster window.
+    let product = build_sentinel2_ndvi_product_from_statistics(
+        evidence,
+        "B04",
+        "B08",
+        &statistics,
+    )
+    .map_err(Sentinel2AssetPipelineError::Product)?;
 
     debug_assert_eq!(product.valid_pixels(), statistics.valid_pixels());
     Ok(product)
