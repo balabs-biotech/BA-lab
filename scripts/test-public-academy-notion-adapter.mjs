@@ -90,8 +90,11 @@ assert.match(rendererSource,/minOverviewEdgeAlpha: 0\.34/,"Only the public overv
 assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,"The Academy renderer must retain its original default when the public override is absent");
 assert.match(sharedRenderer,/anastomosisStrokeAlpha/,"The shared renderer must allow public anastomosis filaments to be subdued without changing Academy defaults");
 assert.match(rendererSource,/anastomosisStrokeAlpha: 0\.14/,"The public overview must keep interterritory anastomoses subordinate to the eight-universe structure");
+assert.match(sharedRenderer,/overviewLineAlphaScale/,"The shared renderer must support an opt-in line contrast scale without changing Academy defaults");
 assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.level===0&&e\.b\.level===0/,"Public verified universe relations must follow the outside of the Petri-sphere, not cut through its centre");
 assert.match(rendererSource,/verifiedEdgeAlpha: 0\.72/,"Public evidence links must remain visible but subdued in the global overview");
+assert.match(rendererSource,/maxOverviewCrossEdgeScale: 0/,"The public overview must show documented cross-universe links immediately, without requiring zoom");
+assert.match(rendererSource,/overviewLineAlphaScale: 1\.8/,"The public overview must boost filament contrast on first impression");
 assert.match(rendererSource,/routeRootRelationsAlongRing: false/,"The public overview keeps root relations direct instead of drawing perimeter arcs");
 assert.match(sharedRenderer,/routeCrossRelationsAlongRing&&e\.verified&&e\.cross&&e\.a\.rootId!==e\.b\.rootId/,"Verified cross-universe content links must route around the outer Petri-sphere perimeter");
 assert.match(rendererSource,/routeCrossRelationsAlongRing: false/,"The public overview keeps verified cross-universe links direct to avoid concentric perimeter clutter");
