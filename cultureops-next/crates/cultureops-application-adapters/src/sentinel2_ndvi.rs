@@ -186,6 +186,7 @@ pub fn calculate_sentinel2_ndvi_from_bands(
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sentinel2RasterEncodingError {
     InvalidScaleOrOffset,
+    InvalidNoDataValue,
     InvalidReflectance,
 }
 
