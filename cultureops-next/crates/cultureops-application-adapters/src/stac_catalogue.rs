@@ -1235,7 +1235,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_non_finite_stac_raster_calibration_metadata() {
+    fn rejects_malformed_stac_raster_calibration_metadata() {
         let response = FEATURE_COLLECTION.replace(
             "\\"links\\": [",
             "\\"assets\\": {
