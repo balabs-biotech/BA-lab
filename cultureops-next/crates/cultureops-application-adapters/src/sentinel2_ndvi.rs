@@ -362,6 +362,20 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn raster_encoding_rejects_zero_or_negative_scale_factors() {
+        use super::{Sentinel2RasterEncoding, Sentinel2RasterEncodingError};
+        assert_eq!(
+            Sentinel2RasterEncoding::new(None, 0.0, 0.0),
+            Err(Sentinel2RasterEncodingError::InvalidScaleOrOffset)
+        );
+        assert_eq!(
+            Sentinel2RasterEncoding::new(None, -0.0001, 0.0),
+            Err(Sentinel2RasterEncodingError::InvalidScaleOrOffset)
+        );
+    }
+
     #[test]
     fn raster_encoding_masks_nan_nodata_and_applies_nonzero_offset() {
         use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding};
