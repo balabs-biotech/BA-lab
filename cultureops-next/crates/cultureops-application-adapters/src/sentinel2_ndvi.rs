@@ -95,6 +95,37 @@ impl Sentinel2RasterBand {
 }
 
 
+/// Parses the EPSG forms commonly emitted by STAC and raster libraries.
+fn parse_epsg_code(value: &str) -> Option<u32> {
+    let value = value.trim();
+    let lower = value.to_ascii_lowercase();
+
+    if lower.starts_with("epsg:") {
+        return value.get(5..)?.parse().ok();
+    }
+    if lower.starts_with("urn:ogc:def:crs:epsg:") {
+        return value.rsplit(':').next()?.parse().ok();
+    }
+    for prefix in [
+        "http://www.opengis.net/def/crs/epsg/0/",
+        "https://www.opengis.net/def/crs/epsg/0/",
+    ] {
+        if lower.starts_with(prefix) {
+            return value.get(prefix.len()..)?.parse().ok();
+        }
+    }
+    None
+}
+
+/// Compares EPSG identifiers semantically when both forms are recognized;
+/// otherwise it only accepts an exact, case-insensitive textual match.
+fn same_coordinate_reference_system(left: &str, right: &str) -> bool {
+    match (parse_epsg_code(left), parse_epsg_code(right)) {
+        (Some(left), Some(right)) => left == right,
+        _ => left.trim().eq_ignore_ascii_case(right.trim()),
+    }
+}
+
 fn is_valid_spatial_grid(
     grid: &Sentinel2RasterGrid,
     width: usize,
@@ -164,7 +195,7 @@ pub fn calculate_sentinel2_ndvi_from_bands(
             }
             let same_transform = red_grid.transform.iter().zip(nir_grid.transform.iter())
                 .all(|(left, right)| (left - right).abs() <= 1e-9);
-            if red_grid.crs != nir_grid.crs || !same_transform {
+            if !same_coordinate_reference_system(&red_grid.crs, &nir_grid.crs) || !same_transform {
                 return Err(Sentinel2NdviError::MismatchedBandGrid);
             }
         }
