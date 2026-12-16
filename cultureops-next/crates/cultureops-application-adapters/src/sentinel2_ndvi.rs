@@ -319,6 +319,22 @@ pub fn calculate_sentinel2_ndvi_product(
 ) -> Result<cultureops_green_tech::SatelliteNdviProduct, Sentinel2NdviProductError> {
     let statistics =
         calculate_sentinel2_ndvi(samples).map_err(Sentinel2NdviProductError::Calculation)?;
+    build_sentinel2_ndvi_product_from_statistics(
+        evidence,
+        red_asset_key,
+        nir_asset_key,
+        &statistics,
+    )
+}
+
+/// Builds the provenance-bound product from statistics already calculated
+/// after the asset pipeline has validated and aligned the decoded raster grids.
+pub(crate) fn build_sentinel2_ndvi_product_from_statistics(
+    evidence: &cultureops_green_tech::SatelliteSceneEvidence,
+    red_asset_key: &str,
+    nir_asset_key: &str,
+    statistics: &Sentinel2NdviStatistics,
+) -> Result<cultureops_green_tech::SatelliteNdviProduct, Sentinel2NdviProductError> {
     cultureops_green_tech::SatelliteNdviProduct::new(
         evidence,
         red_asset_key,
