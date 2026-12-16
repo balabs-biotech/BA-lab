@@ -409,6 +409,19 @@ mod tests {
 
 
     #[test]
+    fn raster_encoding_rejects_infinite_nodata_metadata() {
+        use super::{Sentinel2RasterEncoding, Sentinel2RasterEncodingError};
+        assert_eq!(
+            Sentinel2RasterEncoding::new(Some(f64::INFINITY), 0.0001, 0.0),
+            Err(Sentinel2RasterEncodingError::InvalidNoDataValue)
+        );
+        assert_eq!(
+            Sentinel2RasterEncoding::new(Some(f64::NEG_INFINITY), 0.0001, 0.0),
+            Err(Sentinel2RasterEncodingError::InvalidNoDataValue)
+        );
+    }
+
+    #[test]
     fn raster_encoding_rejects_zero_or_negative_scale_factors() {
         use super::{Sentinel2RasterEncoding, Sentinel2RasterEncodingError};
         assert_eq!(
