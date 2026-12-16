@@ -289,6 +289,36 @@ mod tests {
 
 
 
+
+    #[test]
+    fn raster_encoding_applies_scale_and_offset_and_masks_nodata_before_ndvi() {
+        use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding};
+        let encoding = Sentinel2RasterEncoding::new(Some(0.0), 0.0001, 0.0).unwrap();
+        let decoded = decode_sentinel2_reflectance_samples(
+            &[Some(2000.0), Some(6000.0), Some(0.0), None],
+            &encoding,
+        )
+        .unwrap();
+        assert_eq!(
+            decoded,
+            vec![Some(0.2), Some(0.6), None, None]
+        );
+    }
+
+    #[test]
+    fn raster_encoding_rejects_non_finite_scale_and_negative_reflectance() {
+        use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding, Sentinel2RasterEncodingError};
+        assert_eq!(
+            Sentinel2RasterEncoding::new(None, f64::NAN, 0.0),
+            Err(Sentinel2RasterEncodingError::InvalidScaleOrOffset)
+        );
+        let encoding = Sentinel2RasterEncoding::new(None, 0.0001, 0.0).unwrap();
+        assert_eq!(
+            decode_sentinel2_reflectance_samples(&[Some(-100.0)], &encoding),
+            Err(Sentinel2RasterEncodingError::InvalidReflectance)
+        );
+    }
+
     #[test]
     fn rejects_geospatial_grids_with_empty_crs_or_non_invertible_transform() {
         use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
