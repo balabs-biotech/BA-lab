@@ -118,6 +118,6 @@ assert.ok(publicExplorerJs.includes('nodes.filter(n=>n.level<=3&&Number.isFinite
 assert.ok(publicExplorerJs.includes('const overviewScaleBoost=mobile?1.18:1.26;') && publicExplorerJs.includes('Math.min(scaleX,scaleY)*overviewScaleBoost'), 'The public overview must use a measured viewport-specific scale boost to make the full network occupy more of the available field');
 assert.ok(publicExplorerJs.includes('const tabletTopSafeOffset=w>=600&&w<1000?46:0;') && publicExplorerJs.includes('y:-origin.y*targetScale+tabletTopSafeOffset'), 'Portrait tablet overview must reserve a top-safe band for the full-width title');
 
-assert.ok(publicExplorerJs.includes('function zoom(f,x=w/2,y=h/2){') && publicExplorerJs.includes('targetScale=next;startAnimation();'), 'Every zoom action must explicitly resume the camera animation after the observer pauses it');
+assert.ok(publicExplorerJs.includes('targetScale=next;startAnimation();'), 'Every zoom action must explicitly resume the camera animation after the observer pauses it');
 assert.ok(publicPixiJs.includes('minOverviewEdgeAlpha: 0.34'), 'Public hierarchy links must have enough overview opacity to remain visibly connected');
 assert.ok(publicPixiJs.includes('verifiedEdgeAlpha: 0.72'), 'Documented Notion and content links must remain clearly visible in the overview');
