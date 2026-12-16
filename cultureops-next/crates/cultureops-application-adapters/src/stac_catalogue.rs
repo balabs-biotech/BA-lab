@@ -1253,6 +1253,50 @@ mod tests {
     }
 
     #[test]
+    fn decodes_asset_projection_shape_transform_and_epsg() {
+        let response = FEATURE_COLLECTION.replace(
+            "\"links\": [",
+            "\"assets\": {
+                \"B04\": {
+                    \"href\": \"https://assets.example.com/B04.tif\",
+                    \"proj:shape\": [10980, 10980],
+                    \"proj:transform\": [10.0, 0.0, 600000.0, 0.0, -10.0, 5100000.0],
+                    \"proj:epsg\": 32631
+                }
+            },
+            \"links\": [",
+        );
+        let records =
+            super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response)
+                .unwrap();
+        let projection = records[0].assets[0].projection.as_ref().unwrap();
+        assert_eq!(projection.shape, Some([10980, 10980]));
+        assert_eq!(
+            projection.transform.as_deref(),
+            Some([10.0, 0.0, 600000.0, 0.0, -10.0, 5100000.0].as_slice())
+        );
+        assert_eq!(projection.epsg, Some(32631));
+    }
+
+    #[test]
+    fn rejects_invalid_stac_projection_dimensions() {
+        let response = FEATURE_COLLECTION.replace(
+            "\"links\": [",
+            "\"assets\": {
+                \"B04\": {
+                    \"href\": \"https://assets.example.com/B04.tif\",
+                    \"proj:shape\": [10980, 0]
+                }
+            },
+            \"links\": [",
+        );
+        assert_eq!(
+            super::decode_stac_item_records(EnvironmentalProvider::CopernicusSentinel2, &response),
+            Err(StacDecodeError::InvalidAssetProjectionMetadata)
+        );
+    }
+
+    #[test]
     fn decodes_asset_hrefs_separately_from_the_scene_metadata_url() {
         let response = FEATURE_COLLECTION.replace(
             "\"links\": [",
