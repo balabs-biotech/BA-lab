@@ -91,6 +91,7 @@ assert.match(sharedRenderer,/Number\.isFinite\(options\.minOverviewEdgeAlpha\)/,
 assert.match(sharedRenderer,/anastomosisStrokeAlpha/,"The shared renderer must allow public anastomosis filaments to be subdued without changing Academy defaults");
 assert.match(rendererSource,/anastomosisStrokeAlpha: 0\.14/,"The public overview must keep interterritory anastomoses subordinate to the eight-universe structure");
 assert.match(sharedRenderer,/overviewLineAlphaScale/,"The shared renderer must support an opt-in line contrast scale without changing Academy defaults");
+assert.match(sharedRenderer,/Math\.max\(1,1\.15\/scale\)/,"Overview filament widths must compensate for camera fit so links retain readable screen thickness");
 assert.match(sharedRenderer,/routeRootRelationsAlongRing&&e\.verified&&e\.a\.level===0&&e\.b\.level===0/,"Public verified universe relations must follow the outside of the Petri-sphere, not cut through its centre");
 assert.match(rendererSource,/verifiedEdgeAlpha: 0\.72/,"Public evidence links must remain visible but subdued in the global overview");
 assert.match(rendererSource,/maxOverviewCrossEdgeScale: 0/,"The public overview must show documented cross-universe links immediately, without requiring zoom");
