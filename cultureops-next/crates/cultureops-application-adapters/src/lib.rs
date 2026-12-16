@@ -20,6 +20,7 @@ mod sentinel2_asset_pipeline;
 mod stac_catalogue;
 pub use sentinel2_asset_pipeline::{
     calculate_sentinel2_ndvi_from_assets, calculate_sentinel2_ndvi_from_assets_with_stac_metadata,
+    calculate_sentinel2_ndvi_from_downloaded_assets,
     Sentinel2AssetPipelineError, Sentinel2RasterDecoder,
 };
 
@@ -36,7 +37,7 @@ pub use stac_catalogue::{
     decode_stac_item_records, search_and_persist_satellite_evidence,
     SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
     StacAssetHttpTransport, StacAssetMetadata, StacClientError, StacDecodeError,
-    StacDownloadedAsset, StacHttpTransport, StacItemSearchClient, StacProviderConfig,
+    StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacHttpTransport, StacItemSearchClient, StacProviderConfig,
     StacAssetProjectionMetadata, StacRasterBandMetadata,
     StacProviderConfigError, StacResolvedAsset, StacSceneRecord, StacSearchError,
 };
