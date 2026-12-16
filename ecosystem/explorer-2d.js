@@ -49,7 +49,10 @@ function fitOverview(){
  const labelSafeEnvelope=mobile?88:280;
  const scaleX=(w-pad*2)/(extentX*2+labelSafeEnvelope);
  const scaleY=(h-pad*2)/(extentY*2+labelSafeEnvelope);
- targetScale=clamp(Math.min(scaleX,scaleY)*1.12,.08,1.02);
+ // The previous fit left the biological network undersized in wide desktop fields.
+ // Increase occupancy modestly while keeping the tighter portrait safety margin.
+ const overviewScaleBoost=mobile?1.18:1.26;
+ targetScale=clamp(Math.min(scaleX,scaleY)*overviewScaleBoost,.08,1.02);
  targetOffset={x:-origin.x*targetScale,y:-origin.y*targetScale};
 }
 function resize(){const r=canvas.parentElement.getBoundingClientRect();w=r.width;h=r.height;dpr=Math.min(devicePixelRatio||1,2);if(pixiRenderer)pixiRenderer.resize(w,h);if(nodes.length){const layout=w<600?"portrait":"landscape";if(canvas.dataset.layout!==layout){buildNetwork();selected=null;viewHistory=[];updateSelection();}fitOverview();scale=targetScale;offset={...targetOffset};draw();}}
