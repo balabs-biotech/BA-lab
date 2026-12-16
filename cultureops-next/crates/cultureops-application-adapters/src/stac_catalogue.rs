@@ -25,7 +25,7 @@ impl From<SatelliteCatalogueError> for StacDecodeError {
 }
 
 /// A validated link to one STAC asset, kept distinct from the Item URL.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StacAssetMetadata {
     pub key: String,
     pub href: String,
@@ -46,7 +46,7 @@ pub struct StacRasterBandMetadata {
 }
 
 /// A freshly resolved asset link. The href is transient and must not be persisted.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StacResolvedAsset {
     pub scene_id: String,
     pub asset: StacAssetMetadata,
