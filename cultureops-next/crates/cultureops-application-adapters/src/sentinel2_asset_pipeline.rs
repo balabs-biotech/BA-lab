@@ -293,6 +293,36 @@ mod tests {
     }
 
     #[test]
+    fn rejects_decoded_grid_that_conflicts_with_stac_epsg_even_without_transform() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2]),
+                transform: None,
+                epsg: Some(32632),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let result = calculate_sentinel2_ndvi_from_assets_with_stac_metadata(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata),
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &FixtureDecoder,
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04" })
+        );
+    }
+
+    #[test]
     fn rejects_decoded_grid_that_conflicts_with_stac_affine_metadata() {
         let metadata = StacAssetMetadata {
             key: "B08".to_owned(),
