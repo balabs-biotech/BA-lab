@@ -157,7 +157,9 @@ pub fn calculate_sentinel2_ndvi_from_bands(
     }
     match (&red.grid, &nir.grid) {
         (Some(red_grid), Some(nir_grid)) => {
-            if !is_valid_spatial_grid(red_grid, red.width, red.height)\n                || !is_valid_spatial_grid(nir_grid, nir.width, nir.height)\n            {
+            if !is_valid_spatial_grid(red_grid, red.width, red.height)
+                || !is_valid_spatial_grid(nir_grid, nir.width, nir.height)
+            {
                 return Err(Sentinel2NdviError::InvalidSpatialGrid);
             }
             let same_transform = red_grid.transform.iter().zip(nir_grid.transform.iter())
