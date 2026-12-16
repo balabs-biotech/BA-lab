@@ -14,6 +14,7 @@ pub enum StacDecodeError {
     InvalidItem,
     InvalidDateTime,
     InvalidCatalogue,
+    InvalidAssetRasterMetadata,
     InvalidScene(SatelliteCatalogueError),
 }
 
@@ -30,6 +31,18 @@ pub struct StacAssetMetadata {
     pub href: String,
     pub media_type: Option<String>,
     pub roles: Vec<String>,
+    /// Optional STAC Raster Extension metadata, one entry per raster band.
+    pub raster_bands: Option<Vec<StacRasterBandMetadata>>,
+}
+
+/// Calibration and storage metadata for one STAC raster band.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StacRasterBandMetadata {
+    pub data_type: Option<String>,
+    pub nodata: Option<f64>,
+    pub scale: Option<f64>,
+    pub offset: Option<f64>,
+    pub unit: Option<String>,
 }
 
 /// A freshly resolved asset link. The href is transient and must not be persisted.
@@ -811,7 +824,58 @@ pub fn decode_stac_item_collection(
 }
 
 /// Decodes scene metadata and asset links without downloading or interpreting raster data.
-pub fn decode_stac_item_records(
+pub /// Decodes optional STAC Raster Extension metadata without accepting
+/// malformed types or non-finite calibration values.
+fn decode_stac_raster_bands(
+    asset: &Value,
+) -> Result<Option<Vec<StacRasterBandMetadata>>, StacDecodeError> {
+    let Some(value) = asset.get("raster:bands") else {
+        return Ok(None);
+    };
+    let bands = value
+        .as_array()
+        .filter(|bands| !bands.is_empty())
+        .ok_or(StacDecodeError::InvalidAssetRasterMetadata)?;
+
+    bands
+        .iter()
+        .map(|band| {
+            if !band.is_object() {
+                return Err(StacDecodeError::InvalidAssetRasterMetadata);
+            }
+            let optional_string = |key: &str| -> Result<Option<String>, StacDecodeError> {
+                match band.get(key) {
+                    None | Some(Value::Null) => Ok(None),
+                    Some(Value::String(value)) if !value.trim().is_empty() => {
+                        Ok(Some(value.clone()))
+                    }
+                    _ => Err(StacDecodeError::InvalidAssetRasterMetadata),
+                }
+            };
+            let optional_number = |key: &str| -> Result<Option<f64>, StacDecodeError> {
+                match band.get(key) {
+                    None | Some(Value::Null) => Ok(None),
+                    Some(value) => value
+                        .as_f64()
+                        .filter(|number| number.is_finite())
+                        .map(Some)
+                        .ok_or(StacDecodeError::InvalidAssetRasterMetadata),
+                }
+            };
+
+            Ok(StacRasterBandMetadata {
+                data_type: optional_string("data_type")?,
+                nodata: optional_number("nodata")?,
+                scale: optional_number("scale")?,
+                offset: optional_number("offset")?,
+                unit: optional_string("unit")?,
+            })
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+}
+
+fn decode_stac_item_records(
     provider: EnvironmentalProvider,
     response_json: &str,
 ) -> Result<Vec<StacSceneRecord>, StacDecodeError> {
@@ -857,11 +921,13 @@ pub fn decode_stac_item_records(
                             .collect::<Result<Vec<_>, _>>()?,
                         _ => return Err(StacDecodeError::InvalidItem),
                     };
+                    let raster_bands = decode_stac_raster_bands(asset)?;
                     assets.push(StacAssetMetadata {
                         key: key.clone(),
                         href: href.to_owned(),
                         media_type,
                         roles,
+                        raster_bands,
                     });
                 }
             }
