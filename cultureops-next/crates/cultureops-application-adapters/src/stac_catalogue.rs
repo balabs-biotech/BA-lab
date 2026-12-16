@@ -71,6 +71,17 @@ impl StacRasterBandMetadata {
         calibrated.is_finite().then_some(calibrated)
     }
 
+    /// Applies the same NoData and scale/offset rules to row-major f32 samples.
+    ///
+    /// JPEG 2000 decoders commonly expose component planes as f32. Converting
+    /// each sample to f64 before calibration avoids an unnecessary 8-bit
+    /// display-image conversion and keeps the decoder's component precision.
+    pub fn calibrate_f32_samples(&self, raw: &[f32]) -> Vec<Option<f64>> {
+        raw.iter()
+            .map(|sample| self.calibrate_sample(f64::from(*sample)))
+            .collect()
+    }
+
     /// Applies the same NoData and scale/offset rules to a row-major sample slice.
     pub fn calibrate_samples(&self, raw: &[f64]) -> Vec<Option<f64>> {
         raw.iter().map(|sample| self.calibrate_sample(*sample)).collect()
