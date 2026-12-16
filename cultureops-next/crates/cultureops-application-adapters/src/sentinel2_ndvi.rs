@@ -172,13 +172,12 @@ pub fn calculate_sentinel2_ndvi_from_bands(
         _ => return Err(Sentinel2NdviError::MismatchedBandGrid),
     }
 
-    let aligned = red
-        .samples
-        .iter()
-        .copied()
-        .zip(nir.samples.iter().copied())
-        .collect::<Vec<_>>();
-    calculate_sentinel2_ndvi(&aligned)
+    calculate_sentinel2_ndvi_from_pairs(
+        red.samples
+            .iter()
+            .copied()
+            .zip(nir.samples.iter().copied()),
+    )
 }
 
 
@@ -282,6 +281,18 @@ impl Sentinel2NdviStatistics {
 pub fn calculate_sentinel2_ndvi(
     samples: &[(Option<f64>, Option<f64>)],
 ) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError> {
+    calculate_sentinel2_ndvi_from_pairs(samples.iter().copied())
+}
+
+/// Accumulates aligned samples from any iterator without materializing a paired
+/// pixel buffer. This keeps full-scene processing bounded to the decoded bands
+/// and the running statistics.
+fn calculate_sentinel2_ndvi_from_pairs<I>(
+    samples: I,
+) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError>
+where
+    I: IntoIterator<Item = (Option<f64>, Option<f64>)>,
+{
     let mut valid_pixels = 0usize;
     let mut no_data_pixels = 0usize;
     let mut zero_reflectance_pixels = 0usize;
@@ -291,7 +302,7 @@ pub fn calculate_sentinel2_ndvi(
 
     for (red, nir) in samples {
         for value in [red, nir].into_iter().flatten() {
-            if !value.is_finite() || *value < 0.0 {
+            if !value.is_finite() || value < 0.0 {
                 return Err(Sentinel2NdviError::InvalidReflectance);
             }
         }
@@ -301,7 +312,7 @@ pub fn calculate_sentinel2_ndvi(
             continue;
         };
 
-        let scale = red.max(*nir);
+        let scale = red.max(nir);
         if scale == 0.0 {
             zero_reflectance_pixels += 1;
             continue;
