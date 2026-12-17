@@ -83,7 +83,7 @@ pub fn compare_sentinel2_ndvi_rasters(
     later: &Sentinel2NdviRaster,
     stable_threshold: f64,
 ) -> Result<Sentinel2NdviChangeMap, Sentinel2TemporalChangeError> {
-    if !stable_threshold.is_finite() || stable_threshold < 0.0 {
+    if !stable_threshold.is_finite() || !(0.0..=2.0).contains(&stable_threshold) {
         return Err(Sentinel2TemporalChangeError::InvalidThreshold);
     }
     if earlier.width != later.width || earlier.height != later.height {
