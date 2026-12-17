@@ -536,6 +536,60 @@ mod tests {
 
 
     #[test]
+    fn accumulator_consumes_aligned_raster_windows_and_merges_their_statistics() {
+        use super::{Sentinel2NdviAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+
+        let grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+        );
+        let red_first = Sentinel2RasterBand::new_georeferenced(
+            "B04", 2, 1, vec![Some(0.2), None], grid.clone(),
+        );
+        let nir_first = Sentinel2RasterBand::new_georeferenced(
+            "B08", 2, 1, vec![Some(0.6), Some(0.4)], grid.clone(),
+        );
+        let red_second = Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 1, vec![Some(0.1)], grid.clone(),
+        );
+        let nir_second = Sentinel2RasterBand::new_georeferenced(
+            "B08", 1, 1, vec![Some(0.3)], grid,
+        );
+
+        let mut accumulator = Sentinel2NdviAccumulator::new();
+        accumulator.push_window(&red_first, &nir_first).unwrap();
+        accumulator.push_window(&red_second, &nir_second).unwrap();
+        let result = accumulator.finish().unwrap();
+
+        assert_eq!(result.valid_pixels(), 2);
+        assert_eq!(result.no_data_pixels(), 1);
+        assert_eq!(result.minimum(), 0.5);
+        assert_eq!(result.maximum(), 0.5);
+        assert!((result.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn accumulator_rejects_misaligned_window_before_adding_any_pixels() {
+        use super::{Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+
+        let red = Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 1, vec![Some(0.2)],
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+        );
+        let nir = Sentinel2RasterBand::new_georeferenced(
+            "B08", 1, 1, vec![Some(0.6)],
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]),
+        );
+
+        let mut accumulator = Sentinel2NdviAccumulator::new();
+        assert_eq!(
+            accumulator.push_window(&red, &nir),
+            Err(Sentinel2NdviError::MismatchedBandGrid)
+        );
+        assert_eq!(accumulator.finish(), Err(Sentinel2NdviError::NoValidPixels));
+    }
+
+    #[test]
     fn streaming_accumulator_accepts_samples_incrementally_and_finishes_once() {
         use super::{Sentinel2NdviAccumulator, Sentinel2NdviError};
 
