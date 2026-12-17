@@ -12,6 +12,141 @@ use crate::{
     StacDownloadedAsset, StacDownloadedAssetWithMetadata,
 };
 
+
+/// Pixel budget for each paired raster window. Unlike the legacy full-band
+/// decoder limit, this does not cap the total dimensions of a scene.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Sentinel2RasterWindowDecodeLimits {
+    max_window_pixels: usize,
+}
+
+impl Sentinel2RasterWindowDecodeLimits {
+    pub const DEFAULT_MAX_WINDOW_PIXELS: usize = 512 * 512;
+
+    pub fn new(max_window_pixels: usize) -> Option<Self> {
+        (max_window_pixels > 0).then_some(Self { max_window_pixels })
+    }
+
+    pub fn max_window_pixels(self) -> usize { self.max_window_pixels }
+}
+
+impl Default for Sentinel2RasterWindowDecodeLimits {
+    fn default() -> Self {
+        Self { max_window_pixels: Self::DEFAULT_MAX_WINDOW_PIXELS }
+    }
+}
+
+/// A platform decoder that yields aligned B04/B08 windows incrementally.
+/// The iterator must cover the complete scene exactly once, without gaps or
+/// overlaps, and must release each decoded window before yielding the next.
+pub trait Sentinel2RasterWindowDecoder {
+    type Windows: Iterator<Item = Result<(Sentinel2RasterBand, Sentinel2RasterBand), String>>;
+
+    fn decode_aligned_windows(
+        &self,
+        red_asset: &StacDownloadedAsset,
+        red_metadata: Option<&StacAssetMetadata>,
+        nir_asset: &StacDownloadedAsset,
+        nir_metadata: Option<&StacAssetMetadata>,
+        limits: Sentinel2RasterWindowDecodeLimits,
+    ) -> Result<Self::Windows, String>;
+}
+
+/// Calculates scene NDVI from a streaming decoder. Memory is bounded by the
+/// decoder's current paired window rather than the full raster dimensions.
+pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDecoder>(
+    evidence: &SatelliteSceneEvidence,
+    red_asset: &StacDownloadedAsset,
+    red_metadata: Option<&StacAssetMetadata>,
+    nir_asset: &StacDownloadedAsset,
+    nir_metadata: Option<&StacAssetMetadata>,
+    decoder: &D,
+    limits: Sentinel2RasterWindowDecodeLimits,
+) -> Result<SatelliteNdviProduct, Sentinel2AssetPipelineError> {
+    let scene_id = evidence.scene().id().as_str();
+    if red_asset.scene_id != scene_id || nir_asset.scene_id != scene_id {
+        return Err(Sentinel2AssetPipelineError::SceneMismatch);
+    }
+    if red_asset.key != "B04" || nir_asset.key != "B08" {
+        return Err(Sentinel2AssetPipelineError::BandIdentityMismatch);
+    }
+    validate_matching_scene_shapes(red_metadata, nir_metadata)?;
+
+    let windows = decoder.decode_aligned_windows(
+        red_asset, red_metadata, nir_asset, nir_metadata, limits,
+    ).map_err(|reason| Sentinel2AssetPipelineError::Decode {
+        asset_key: "B04/B08 windows",
+        reason,
+    })?;
+
+    let mut accumulator = crate::Sentinel2NdviAccumulator::new();
+    for window in windows {
+        let (red, nir) = window.map_err(|reason| Sentinel2AssetPipelineError::Decode {
+            asset_key: "B04/B08 window",
+            reason,
+        })?;
+        validate_window_pixel_budget(&red, limits)?;
+        validate_window_pixel_budget(&nir, limits)?;
+        if red.grid().is_none() {
+            return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B04" });
+        }
+        if nir.grid().is_none() {
+            return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B08" });
+        }
+        validate_window_stac_crs(red_metadata, &red, "B04")?;
+        validate_window_stac_crs(nir_metadata, &nir, "B08")?;
+        accumulator.push_window(&red, &nir)
+            .map_err(Sentinel2AssetPipelineError::Calculation)?;
+    }
+
+    let statistics = accumulator.finish()
+        .map_err(Sentinel2AssetPipelineError::Calculation)?;
+    build_sentinel2_ndvi_product_from_statistics(evidence, "B04", "B08", &statistics)
+        .map_err(Sentinel2AssetPipelineError::Product)
+}
+
+fn validate_matching_scene_shapes(
+    red_metadata: Option<&StacAssetMetadata>,
+    nir_metadata: Option<&StacAssetMetadata>,
+) -> Result<(), Sentinel2AssetPipelineError> {
+    let shape = |metadata: Option<&StacAssetMetadata>| {
+        metadata.and_then(|asset| asset.projection.as_ref()).and_then(|p| p.shape)
+    };
+    if let (Some(red), Some(nir)) = (shape(red_metadata), shape(nir_metadata)) {
+        if red != nir || red[0] == 0 || red[1] == 0 {
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04/B08" });
+        }
+    }
+    Ok(())
+}
+
+fn validate_window_pixel_budget(
+    band: &Sentinel2RasterBand,
+    limits: Sentinel2RasterWindowDecodeLimits,
+) -> Result<(), Sentinel2AssetPipelineError> {
+    if band.width().checked_mul(band.height())
+        .map_or(true, |pixels| pixels > limits.max_window_pixels()) {
+        return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: band.asset_key() });
+    }
+    Ok(())
+}
+
+fn validate_window_stac_crs(
+    metadata: Option<&StacAssetMetadata>,
+    band: &Sentinel2RasterBand,
+    asset_key: &'static str,
+) -> Result<(), Sentinel2AssetPipelineError> {
+    let Some(projection) = metadata.and_then(|asset| asset.projection.as_ref()) else {
+        return Ok(());
+    };
+    if let Some(grid) = band.grid() {
+        if stac_projection_crs_conflicts(projection, grid.crs()) {
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
+        }
+    }
+    Ok(())
+}
+
 /// Hard limits passed to raster decoders before they allocate decoded sample buffers.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Sentinel2RasterDecodeLimits {
