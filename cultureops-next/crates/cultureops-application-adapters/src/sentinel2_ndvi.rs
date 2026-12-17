@@ -21,6 +21,102 @@ pub enum Sentinel2NdviError {
 }
 
 
+
+/// Errors while validating or comparing already-derived NDVI rasters.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Sentinel2TemporalChangeError {
+    InvalidDimensions,
+    InvalidNdviSample,
+    InvalidThreshold,
+    MismatchedDimensions,
+    MismatchedGrid,
+}
+
+/// A row-major NDVI raster with explicit spatial identity.
+/// Missing samples remain missing and are never interpreted as zero.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sentinel2NdviRaster {
+    width: usize,
+    height: usize,
+    samples: Vec<Option<f64>>,
+    grid: Sentinel2RasterGrid,
+}
+
+impl Sentinel2NdviRaster {
+    pub fn new(width: usize, height: usize, samples: Vec<Option<f64>>, grid: Sentinel2RasterGrid)
+        -> Result<Self, Sentinel2TemporalChangeError> {
+        let count = width.checked_mul(height).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+        if width == 0 || height == 0 || samples.len() != count
+            || !is_valid_spatial_grid(&grid, width, height) {
+            return Err(Sentinel2TemporalChangeError::InvalidDimensions);
+        }
+        if samples.iter().flatten().any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value)) {
+            return Err(Sentinel2TemporalChangeError::InvalidNdviSample);
+        }
+        Ok(Self { width, height, samples, grid })
+    }
+}
+
+/// Pixel-level changes between two acquisitions already reprojected onto
+/// the same grid. Positive deltas mean higher NDVI in the later acquisition.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Sentinel2NdviChangeMap {
+    deltas: Vec<Option<f64>>,
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+impl Sentinel2NdviChangeMap {
+    pub fn deltas(&self) -> &[Option<f64>] { &self.deltas }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+}
+
+/// Compares two NDVI rasters only when dimensions, CRS and affine transform
+/// match. stable_threshold is an absolute NDVI delta, not a percentage.
+pub fn compare_sentinel2_ndvi_rasters(
+    earlier: &Sentinel2NdviRaster,
+    later: &Sentinel2NdviRaster,
+    stable_threshold: f64,
+) -> Result<Sentinel2NdviChangeMap, Sentinel2TemporalChangeError> {
+    if !stable_threshold.is_finite() || stable_threshold < 0.0 {
+        return Err(Sentinel2TemporalChangeError::InvalidThreshold);
+    }
+    if earlier.width != later.width || earlier.height != later.height {
+        return Err(Sentinel2TemporalChangeError::MismatchedDimensions);
+    }
+    let same_transform = earlier.grid.transform.iter().zip(later.grid.transform.iter())
+        .all(|(left, right)| (left - right).abs() <= 1e-9);
+    if !same_coordinate_reference_system(&earlier.grid.crs, &later.grid.crs) || !same_transform {
+        return Err(Sentinel2TemporalChangeError::MismatchedGrid);
+    }
+    let mut result = Sentinel2NdviChangeMap {
+        deltas: Vec::with_capacity(earlier.samples.len()),
+        improved_pixels: 0, degraded_pixels: 0, stable_pixels: 0, no_data_pixels: 0,
+    };
+    for (before, after) in earlier.samples.iter().zip(&later.samples) {
+        let Some((before, after)) = before.zip(*after) else {
+            result.deltas.push(None);
+            result.no_data_pixels += 1;
+            continue;
+        };
+        let delta = after - before;
+        result.deltas.push(Some(delta));
+        if delta > stable_threshold {
+            result.improved_pixels += 1;
+        } else if delta < -stable_threshold {
+            result.degraded_pixels += 1;
+        } else {
+            result.stable_pixels += 1;
+        }
+    }
+    Ok(result)
+}
+
 /// A decoded, row-major raster window for one Sentinel-2 spectral band.
 ///
 /// Samples are surface-reflectance values after scale/offset conversion and
