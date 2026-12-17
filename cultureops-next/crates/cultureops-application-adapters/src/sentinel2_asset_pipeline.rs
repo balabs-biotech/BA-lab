@@ -143,14 +143,10 @@ pub fn calculate_sentinel2_ndvi_from_downloaded_assets<D: Sentinel2RasterDecoder
 /// Parses the common textual forms used for an EPSG CRS identifier.
 fn parse_epsg_code(value: &str) -> Option<u32> {
     let value = value.trim();
-    if let Some(code) = value
-        .strip_prefix("EPSG:")
-        .or_else(|| value.strip_prefix("epsg:"))
-    {
-        return code.parse::<u32>().ok();
-    }
-
     let lower = value.to_ascii_lowercase();
+    if lower.starts_with("epsg:") {
+        return value.get(5..)?.parse::<u32>().ok();
+    }
     if lower.starts_with("urn:ogc:def:crs:epsg:") {
         return value.rsplit(':').next()?.parse::<u32>().ok();
     }
