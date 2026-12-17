@@ -18,21 +18,41 @@ use crate::{
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Sentinel2RasterWindowDecodeLimits {
     max_window_pixels: usize,
+    max_window_count: usize,
 }
 
 impl Sentinel2RasterWindowDecodeLimits {
     pub const DEFAULT_MAX_WINDOW_PIXELS: usize = 512 * 512;
+    pub const DEFAULT_MAX_WINDOW_COUNT: usize = 4096;
 
     pub fn new(max_window_pixels: usize) -> Option<Self> {
-        (max_window_pixels > 0).then_some(Self { max_window_pixels })
+        (max_window_pixels > 0).then_some(Self {
+            max_window_pixels,
+            max_window_count: Self::DEFAULT_MAX_WINDOW_COUNT,
+        })
+    }
+
+    /// Returns a copy of these limits with a caller-selected scene window cap.
+    /// Zero is rejected because it would make every non-empty scene impossible.
+    pub fn with_max_window_count(mut self, max_window_count: usize) -> Option<Self> {
+        if max_window_count == 0 {
+            return None;
+        }
+        self.max_window_count = max_window_count;
+        Some(self)
     }
 
     pub fn max_window_pixels(self) -> usize { self.max_window_pixels }
+
+    pub fn max_window_count(self) -> usize { self.max_window_count }
 }
 
 impl Default for Sentinel2RasterWindowDecodeLimits {
     fn default() -> Self {
-        Self { max_window_pixels: Self::DEFAULT_MAX_WINDOW_PIXELS }
+        Self {
+            max_window_pixels: Self::DEFAULT_MAX_WINDOW_PIXELS,
+            max_window_count: Self::DEFAULT_MAX_WINDOW_COUNT,
+        }
     }
 }
 
@@ -94,7 +114,7 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
     decoder.decode_aligned_windows(
         red_asset, red_metadata, nir_asset, nir_metadata, limits,
         |red, nir| {
-            if decoded_windows >= MAX_SENTINEL2_RASTER_WINDOWS {
+            if decoded_windows >= limits.max_window_count() {
                 return Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded);
             }
             decoded_windows += 1;
@@ -109,7 +129,7 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
             validate_window_stac_crs(red_metadata, &red, "B04")?;
             validate_window_stac_crs(nir_metadata, &nir, "B08")?;
             if let Some(coverage) = coverage.as_mut() {
-                coverage.record(&red)?;
+                coverage.record_with_limit(&red, limits.max_window_count())?;
             }
             accumulator.push_window(&red, &nir)
                 .map_err(Sentinel2AssetPipelineError::Calculation)?;
@@ -163,7 +183,7 @@ fn validate_matching_scene_shapes(
 
 /// Tracks rectangular decoded windows against the scene's STAC pixel grid.
 /// Storage grows with the number of windows, not with the number of raster pixels.
-const MAX_SENTINEL2_RASTER_WINDOWS: usize = 4096;
+const MAX_SENTINEL2_RASTER_WINDOWS: usize = Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT;
 
 struct WindowCoverage {
     scene_grid: Sentinel2RasterGrid,
@@ -207,9 +227,17 @@ impl WindowCoverage {
     }
 
     fn record(&mut self, band: &Sentinel2RasterBand) -> Result<(), Sentinel2AssetPipelineError> {
+        self.record_with_limit(band, MAX_SENTINEL2_RASTER_WINDOWS)
+    }
+
+    fn record_with_limit(
+        &mut self,
+        band: &Sentinel2RasterBand,
+        max_window_count: usize,
+    ) -> Result<(), Sentinel2AssetPipelineError> {
         // Rectangle overlap detection is linear in the number of prior windows.
         // Bound both retained coverage state and worst-case validation work.
-        if self.rectangles.len() >= MAX_SENTINEL2_RASTER_WINDOWS {
+        if self.rectangles.len() >= max_window_count {
             return Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded);
         }
         let Some(grid) = band.grid() else {
