@@ -330,6 +330,7 @@ mod tests {
     fn parses_supported_epsg_identifier_forms() {
         assert_eq!(parse_epsg_code("EPSG:32631"), Some(32631));
         assert_eq!(parse_epsg_code("epsg:32632"), Some(32632));
+        assert_eq!(parse_epsg_code("EpSg:32636"), Some(32636));
         assert_eq!(parse_epsg_code("urn:ogc:def:crs:EPSG::32633"), Some(32633));
         assert_eq!(
             parse_epsg_code("https://www.opengis.net/def/crs/EPSG/0/32634"),
