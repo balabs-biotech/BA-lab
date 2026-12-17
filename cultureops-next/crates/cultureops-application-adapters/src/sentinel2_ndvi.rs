@@ -29,6 +29,7 @@ pub enum Sentinel2TemporalChangeError {
     InvalidNdviSample,
     InvalidThreshold,
     InvalidGrid,
+    TileLimitExceeded,
     NonChronologicalAcquisitions,
     MismatchedDimensions,
     MismatchedGrid,
@@ -63,6 +64,31 @@ impl Sentinel2NdviRaster {
 
 /// Bounded-memory aggregate of pixel changes across paired NDVI windows.
 /// It stores counters only; decoded samples are released after each window.
+/// Per-window change statistics with the affine grid needed to place the
+/// tile in the source CRS. Pixel deltas are deliberately not retained.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviChangeTileSummary {
+    width: usize,
+    height: usize,
+    grid: Sentinel2RasterGrid,
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+impl Sentinel2NdviChangeTileSummary {
+    pub fn width(&self) -> usize { self.width }
+    pub fn height(&self) -> usize { self.height }
+    pub fn grid(&self) -> &Sentinel2RasterGrid { &self.grid }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+}
+
+/// Aggregate change statistics plus georeferenced tile summaries. The tile
+/// list is capped to prevent metadata growth from becoming unbounded.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sentinel2NdviChangeSummary {
     earlier_acquired_at: i64,
@@ -71,6 +97,7 @@ pub struct Sentinel2NdviChangeSummary {
     degraded_pixels: usize,
     stable_pixels: usize,
     no_data_pixels: usize,
+    tiles: Vec<Sentinel2NdviChangeTileSummary>,
 }
 
 impl Sentinel2NdviChangeSummary {
@@ -80,6 +107,7 @@ impl Sentinel2NdviChangeSummary {
     pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
     pub fn stable_pixels(&self) -> usize { self.stable_pixels }
     pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn tiles(&self) -> &[Sentinel2NdviChangeTileSummary] { &self.tiles }
     pub fn total_pixels(&self) -> usize {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
@@ -116,6 +144,7 @@ impl Sentinel2NdviChangeAccumulator {
                 degraded_pixels: 0,
                 stable_pixels: 0,
                 no_data_pixels: 0,
+                tiles: Vec::new(),
             },
         })
     }
@@ -157,19 +186,37 @@ impl Sentinel2NdviChangeAccumulator {
             return Err(Sentinel2TemporalChangeError::MismatchedGrid);
         }
 
+        if self.summary.tiles.len() >= 4096 {
+            return Err(Sentinel2TemporalChangeError::TileLimitExceeded);
+        }
         let mut next = self.summary.clone();
+        let mut tile = Sentinel2NdviChangeTileSummary {
+            width: earlier.width,
+            height: earlier.height,
+            grid: earlier_grid.clone(),
+            improved_pixels: 0,
+            degraded_pixels: 0,
+            stable_pixels: 0,
+            no_data_pixels: 0,
+        };
         for (before, after) in earlier.samples.iter().zip(&later.samples) {
-            let counter = match (*before, *after) {
+            let (global, local) = match (*before, *after) {
                 (Some(before), Some(after)) => {
                     let delta = after - before;
-                    if delta > self.stable_threshold { &mut next.improved_pixels }
-                    else if delta < -self.stable_threshold { &mut next.degraded_pixels }
-                    else { &mut next.stable_pixels }
+                    if delta > self.stable_threshold {
+                        (&mut next.improved_pixels, &mut tile.improved_pixels)
+                    } else if delta < -self.stable_threshold {
+                        (&mut next.degraded_pixels, &mut tile.degraded_pixels)
+                    } else {
+                        (&mut next.stable_pixels, &mut tile.stable_pixels)
+                    }
                 }
-                _ => &mut next.no_data_pixels,
+                _ => (&mut next.no_data_pixels, &mut tile.no_data_pixels),
             };
-            *counter = counter.checked_add(1).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            *global = global.checked_add(1).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            *local = local.checked_add(1).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
         }
+        next.tiles.push(tile);
         self.summary = next;
         Ok(())
     }
