@@ -983,6 +983,66 @@ mod tests {
         assert_eq!(result, Err(Sentinel2AssetPipelineError::SceneMismatch));
     }
 
+
+    struct StreamingWindowFixtureDecoder;
+
+    impl Sentinel2RasterWindowDecoder for StreamingWindowFixtureDecoder {
+        type Windows = std::vec::IntoIter<Result<(Sentinel2RasterBand, Sentinel2RasterBand), String>>;
+        fn decode_aligned_windows(
+            &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
+            _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
+            limits: Sentinel2RasterWindowDecodeLimits,
+        ) -> Result<Self::Windows, String> {
+            assert_eq!(limits.max_window_pixels(), 1);
+            let window = |key: &str, value: f64, x: f64| Sentinel2RasterBand::new_georeferenced(
+                key, 1, 1, vec![Some(value)],
+                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4100000.0]),
+            );
+            Ok(vec![
+                Ok((window("B04", 0.2, 500000.0), window("B08", 0.6, 500000.0))),
+                Ok((window("B04", 0.1, 500010.0), window("B08", 0.3, 500010.0))),
+            ].into_iter())
+        }
+    }
+
+    #[test]
+    fn windowed_pipeline_processes_scene_larger_than_single_window_budget() {
+        let product = calculate_sentinel2_ndvi_from_windowed_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"), None,
+            &asset("asset-pipeline-scene", "B08"), None,
+            &StreamingWindowFixtureDecoder, Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
+        ).unwrap();
+        assert_eq!(product.valid_pixels(), 2);
+        assert!((product.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn windowed_pipeline_rejects_a_window_over_the_memory_budget() {
+        struct OversizedWindowDecoder;
+        impl Sentinel2RasterWindowDecoder for OversizedWindowDecoder {
+            type Windows = std::vec::IntoIter<Result<(Sentinel2RasterBand, Sentinel2RasterBand), String>>;
+            fn decode_aligned_windows(
+                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+            ) -> Result<Self::Windows, String> {
+                let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+                Ok(vec![Ok((
+                    Sentinel2RasterBand::new_georeferenced("B04", 2, 1, vec![Some(0.2); 2], grid.clone()),
+                    Sentinel2RasterBand::new_georeferenced("B08", 2, 1, vec![Some(0.6); 2], grid),
+                ))].into_iter())
+            }
+        }
+        let result = calculate_sentinel2_ndvi_from_windowed_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"), None,
+            &asset("asset-pipeline-scene", "B08"), None,
+            &OversizedWindowDecoder, Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
+        );
+        assert_eq!(result, Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" }));
+    }
+
     #[test]
     fn rejects_reversed_or_unexpected_band_assets() {
         let result = calculate_sentinel2_ndvi_from_assets(
