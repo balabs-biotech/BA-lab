@@ -9,7 +9,7 @@ use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 use crate::{
     build_sentinel2_ndvi_product_from_statistics, calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError,
     Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid, StacAssetMetadata,
-    StacDownloadedAsset, StacDownloadedAssetWithMetadata,
+    StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacAssetProjectionMetadata,
 };
 
 
@@ -129,6 +129,23 @@ fn validate_window_pixel_budget(
         return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: band.asset_key() });
     }
     Ok(())
+}
+
+fn stac_projection_crs_conflicts(
+    projection: &StacAssetProjectionMetadata,
+    decoded_crs: &str,
+) -> bool {
+    let decoded = decoded_crs.trim();
+    if let Some(epsg) = projection.epsg {
+        let expected = format!("EPSG:{epsg}");
+        return !decoded.eq_ignore_ascii_case(&expected);
+    }
+    if let Some(code) = projection.code.as_deref().filter(|value| !value.trim().is_empty()) {
+        return !decoded.eq_ignore_ascii_case(code.trim());
+    }
+    // WKT may be semantically equivalent despite formatting differences.
+    // Do not reject a decoded grid on textual WKT inequality alone.
+    false
 }
 
 fn validate_window_stac_crs(
