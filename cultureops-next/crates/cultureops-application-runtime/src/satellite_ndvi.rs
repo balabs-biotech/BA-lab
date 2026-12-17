@@ -1,5 +1,78 @@
 //! Authenticated runtime access to locally persisted satellite NDVI products.
 
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
+use cultureops_green_tech::SatelliteNdviProduct;
+use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
+
+/// Failure stages for authenticated local satellite-index access.
+#[derive(Debug)]
+pub enum SatelliteNdviRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Storage(SqliteStorageError),
+}
+
+/// Saves a validated NDVI product in the authenticated user's local SQLite scope.
+/// Source scene evidence must already exist in that same scope.
+pub fn save_satellite_ndvi_product<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    product: &SatelliteNdviProduct,
+) -> Result<(), SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .put_satellite_ndvi_product(product)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)
+}
+
+/// Loads and revalidates one NDVI product in the authenticated user's local scope.
+/// Returns None when the scene has no calculated product in that scope.
+pub fn load_satellite_ndvi_product<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    scene_id: &str,
+) -> Result<Option<SatelliteNdviProduct>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let product = transaction
+        .load_satellite_ndvi_product(scene_id)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(product)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
