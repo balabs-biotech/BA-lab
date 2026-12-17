@@ -132,6 +132,21 @@ fn validate_matching_scene_shapes(
             return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04/B08" });
         }
     }
+
+    let scene_grid = |metadata: Option<&StacAssetMetadata>| {
+        metadata.and_then(|asset| asset.projection.as_ref())
+            .and_then(StacAssetProjectionMetadata::to_sentinel2_raster_grid)
+    };
+    if let (Some(red), Some(nir)) = (scene_grid(red_metadata), scene_grid(nir_metadata)) {
+        let same_crs = same_crs_identifier(red.crs(), nir.crs());
+        let same_transform = red.transform().iter().zip(nir.transform()).all(|(left, right)| {
+            let tolerance = 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12);
+            (left - right).abs() <= tolerance
+        });
+        if !same_crs || !same_transform {
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04/B08" });
+        }
+    }
     Ok(())
 }
 
