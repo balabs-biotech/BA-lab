@@ -245,14 +245,18 @@ impl WindowCoverage {
         };
         let expected = self.scene_grid.transform();
         let actual = grid.transform();
-        let close = |left: f64, right: f64| {
+        // Affine coefficients are map-unit values and need a scale-aware
+        // comparison. Pixel coordinates, however, must use an absolute
+        // tolerance: a relative tolerance grows with scene position and can
+        // accept a fractional-pixel shift near the far edge of a huge raster.
+        let close_transform = |left: f64, right: f64| {
             let tolerance = 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12);
             (left - right).abs() <= tolerance
         };
-        if !close(expected[1], actual[1])
-            || !close(expected[2], actual[2])
-            || !close(expected[4], actual[4])
-            || !close(expected[5], actual[5])
+        if !close_transform(expected[1], actual[1])
+            || !close_transform(expected[2], actual[2])
+            || !close_transform(expected[4], actual[4])
+            || !close_transform(expected[5], actual[5])
             || !same_crs_identifier(self.scene_grid.crs(), grid.crs())
         {
             return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
@@ -268,7 +272,7 @@ impl WindowCoverage {
         let row = (expected[1] * dy - dx * expected[4]) / determinant;
         let rounded_column = column.round();
         let rounded_row = row.round();
-        if !close(column, rounded_column) || !close(row, rounded_row)
+        if (column - rounded_column).abs() > 1e-6 || (row - rounded_row).abs() > 1e-6
             || rounded_column < 0.0 || rounded_row < 0.0
         {
             return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
