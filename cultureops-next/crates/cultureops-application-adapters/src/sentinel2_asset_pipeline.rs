@@ -286,11 +286,12 @@ fn window_stac_projection_crs_conflicts(
 ) -> bool {
     let decoded = decoded_crs.trim();
     if let Some(epsg) = projection.epsg {
-        let expected = format!("EPSG:{epsg}");
-        return !decoded.eq_ignore_ascii_case(&expected);
+        return parse_epsg_code(decoded)
+            .map(|actual_epsg| actual_epsg != epsg)
+            .unwrap_or(false);
     }
     if let Some(code) = projection.code.as_deref().filter(|value| !value.trim().is_empty()) {
-        return !decoded.eq_ignore_ascii_case(code.trim());
+        return !same_crs_identifier(code, decoded);
     }
     // WKT may be semantically equivalent despite formatting differences.
     // Do not reject a decoded grid on textual WKT inequality alone.
