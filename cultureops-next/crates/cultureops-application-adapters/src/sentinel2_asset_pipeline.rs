@@ -1397,6 +1397,70 @@ mod tests {
     }
 
     #[test]
+    fn window_coverage_rejects_fractional_pixel_origin_offsets() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 1]),
+                transform: Some(vec![10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        let shifted = Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 1, vec![Some(0.2)],
+            Sentinel2RasterGrid::new(
+                "EPSG:32631",
+                [10.0, 0.0, 500002.5, 0.0, -10.0, 4100000.0],
+            ),
+        );
+        assert_eq!(
+            coverage.record(&shifted),
+            Err(Sentinel2AssetPipelineError::InvalidWindowCoverage)
+        );
+    }
+
+    #[test]
+    fn window_coverage_stops_after_maximum_window_count() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 4097]),
+                transform: Some(vec![10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        for column in 0..4097 {
+            let band = Sentinel2RasterBand::new_georeferenced(
+                "B04", 1, 1, vec![Some(0.2)],
+                Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0 + column as f64 * 10.0, 0.0, -10.0, 4100000.0],
+                ),
+            );
+            let result = coverage.record(&band);
+            if column == 4096 {
+                assert_eq!(result, Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded));
+            } else {
+                assert_eq!(result, Ok(()));
+            }
+        }
+    }
+
+    #[test]
     fn window_coverage_maps_rotated_and_sheared_affine_windows_to_scene_pixels() {
         let metadata = StacAssetMetadata {
             key: "B04".to_owned(),
