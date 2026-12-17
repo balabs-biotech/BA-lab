@@ -1412,6 +1412,16 @@ mod tests {
     }
 
     #[test]
+    fn window_decode_limits_allow_a_configurable_nonzero_window_count() {
+        let defaults = Sentinel2RasterWindowDecodeLimits::default();
+        assert_eq!(defaults.max_window_count(), 4096);
+        assert_eq!(defaults.with_max_window_count(0), None);
+        let expanded = defaults.with_max_window_count(8192).unwrap();
+        assert_eq!(expanded.max_window_count(), 8192);
+        assert_eq!(expanded.max_window_pixels(), defaults.max_window_pixels());
+    }
+
+    #[test]
     fn windowed_pipeline_limits_window_count_without_stac_coverage_metadata() {
         struct ManyWindows;
         impl Sentinel2RasterWindowDecoder for ManyWindows {
