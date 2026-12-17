@@ -372,20 +372,36 @@ where
 /// Accumulates aligned samples from any iterator without materializing a paired
 /// pixel buffer. This keeps full-scene processing bounded to the decoded bands
 /// and the running statistics.
-fn calculate_sentinel2_ndvi_from_pairs<I>(
-    samples: I,
-) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError>
-where
-    I: IntoIterator<Item = (Option<f64>, Option<f64>)>,
-{
-    let mut valid_pixels = 0usize;
-    let mut no_data_pixels = 0usize;
-    let mut zero_reflectance_pixels = 0usize;
-    let mut minimum = f64::INFINITY;
-    let mut maximum = f64::NEG_INFINITY;
-    let mut sum = 0.0f64;
+/// Incremental NDVI statistics collector for raster decoders that emit pixels
+/// or windows progressively. It retains counters and aggregate values only.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviAccumulator {
+    valid_pixels: usize,
+    no_data_pixels: usize,
+    zero_reflectance_pixels: usize,
+    minimum: f64,
+    maximum: f64,
+    sum: f64,
+}
 
-    for (red, nir) in samples {
+impl Sentinel2NdviAccumulator {
+    pub fn new() -> Self {
+        Self {
+            valid_pixels: 0,
+            no_data_pixels: 0,
+            zero_reflectance_pixels: 0,
+            minimum: f64::INFINITY,
+            maximum: f64::NEG_INFINITY,
+            sum: 0.0,
+        }
+    }
+
+    /// Adds one aligned B04/B08 sample pair without retaining the samples.
+    pub fn push(
+        &mut self,
+        red: Option<f64>,
+        nir: Option<f64>,
+    ) -> Result<(), Sentinel2NdviError> {
         for value in [red, nir].into_iter().flatten() {
             if !value.is_finite() || value < 0.0 {
                 return Err(Sentinel2NdviError::InvalidReflectance);
@@ -393,14 +409,16 @@ where
         }
 
         let (Some(red), Some(nir)) = (red, nir) else {
-            no_data_pixels += 1;
-            continue;
+            self.no_data_pixels = self.no_data_pixels.checked_add(1)
+                .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
+            return Ok(());
         };
 
         let scale = red.max(nir);
         if scale == 0.0 {
-            zero_reflectance_pixels += 1;
-            continue;
+            self.zero_reflectance_pixels = self.zero_reflectance_pixels.checked_add(1)
+                .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
+            return Ok(());
         }
 
         let scaled_red = red / scale;
@@ -410,24 +428,50 @@ where
             return Err(Sentinel2NdviError::InvalidReflectance);
         }
 
-        valid_pixels += 1;
-        minimum = minimum.min(ndvi);
-        maximum = maximum.max(ndvi);
-        sum += ndvi;
+        let valid_pixels = self.valid_pixels.checked_add(1)
+            .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
+        let sum = self.sum + ndvi;
+        if !sum.is_finite() {
+            return Err(Sentinel2NdviError::StatisticsOverflow);
+        }
+
+        self.valid_pixels = valid_pixels;
+        self.minimum = self.minimum.min(ndvi);
+        self.maximum = self.maximum.max(ndvi);
+        self.sum = sum;
+        Ok(())
     }
 
-    if valid_pixels == 0 {
-        return Err(Sentinel2NdviError::NoValidPixels);
+    pub fn finish(self) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError> {
+        if self.valid_pixels == 0 {
+            return Err(Sentinel2NdviError::NoValidPixels);
+        }
+        Ok(Sentinel2NdviStatistics {
+            valid_pixels: self.valid_pixels,
+            no_data_pixels: self.no_data_pixels,
+            zero_reflectance_pixels: self.zero_reflectance_pixels,
+            minimum: self.minimum,
+            maximum: self.maximum,
+            mean: self.sum / self.valid_pixels as f64,
+        })
     }
+}
 
-    Ok(Sentinel2NdviStatistics {
-        valid_pixels,
-        no_data_pixels,
-        zero_reflectance_pixels,
-        minimum,
-        maximum,
-        mean: sum / valid_pixels as f64,
-    })
+impl Default for Sentinel2NdviAccumulator {
+    fn default() -> Self { Self::new() }
+}
+
+fn calculate_sentinel2_ndvi_from_pairs<I>(
+    samples: I,
+) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError>
+where
+    I: IntoIterator<Item = (Option<f64>, Option<f64>)>,
+{
+    let mut accumulator = Sentinel2NdviAccumulator::new();
+    for (red, nir) in samples {
+        accumulator.push(red, nir)?;
+    }
+    accumulator.finish()
 }
 
 // Tests for Sentinel-2 surface-reflectance NDVI processing.
