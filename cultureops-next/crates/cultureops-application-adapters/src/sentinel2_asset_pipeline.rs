@@ -1393,8 +1393,8 @@ mod tests {
             Sentinel2RasterGrid::new("EPSG:32631", scene),
         )).unwrap();
         let shifted = [
-            scene[0], scene[1], scene[2] + scene[1],
-            scene[3], scene[4], scene[5] + scene[4],
+            scene[0], scene[1], scene[2] + scene[0],
+            scene[3], scene[4], scene[5] + scene[3],
         ];
         coverage.record(&Sentinel2RasterBand::new_georeferenced(
             "B04", 1, 2, vec![Some(0.2); 2],
