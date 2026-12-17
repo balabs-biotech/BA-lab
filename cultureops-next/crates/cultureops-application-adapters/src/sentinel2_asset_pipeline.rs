@@ -139,7 +139,7 @@ fn validate_window_pixel_budget(
     Ok(())
 }
 
-fn stac_projection_crs_conflicts(
+fn window_stac_projection_crs_conflicts(
     projection: &StacAssetProjectionMetadata,
     decoded_crs: &str,
 ) -> bool {
@@ -165,7 +165,7 @@ fn validate_window_stac_crs(
         return Ok(());
     };
     if let Some(grid) = band.grid() {
-        if stac_projection_crs_conflicts(projection, grid.crs()) {
+        if window_stac_projection_crs_conflicts(projection, grid.crs()) {
             return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
         }
     }
