@@ -12,26 +12,42 @@ use crate::{
     StacDownloadedAsset, StacDownloadedAssetWithMetadata,
 };
 
-/// Platform raster decoders must apply scale/offset and nodata before returning
-/// reflectance samples in row-major order, with CRS and affine grid metadata.
+/// Hard limits passed to raster decoders before they allocate decoded sample buffers.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Sentinel2RasterDecodeLimits {
+    max_pixels: usize,
+}
+
+impl Sentinel2RasterDecodeLimits {
+    pub const DEFAULT_MAX_PIXELS: usize = 12_000_000;
+
+    pub fn new(max_pixels: usize) -> Option<Self> {
+        (max_pixels > 0).then_some(Self { max_pixels })
+    }
+
+    pub fn max_pixels(self) -> usize { self.max_pixels }
+}
+
+impl Default for Sentinel2RasterDecodeLimits {
+    fn default() -> Self { Self { max_pixels: Self::DEFAULT_MAX_PIXELS } }
+}
+
+/// Platform raster decoders must enforce the supplied pixel limit before
+/// allocating decoded sample buffers, then apply scale/offset and NoData.
 pub trait Sentinel2RasterDecoder {
     fn decode_reflectance_band(
         &self,
         asset: &StacDownloadedAsset,
+        limits: Sentinel2RasterDecodeLimits,
     ) -> Result<Sentinel2RasterBand, String>;
 
-    /// Decodes an asset with its catalogue calibration metadata available.
-    ///
-    /// Implementations should use embedded raster calibration when present and
-    /// use STAC raster-band values as the fallback, applying scale/offset and
-    /// nodata exactly once. The default preserves compatibility with existing
-    /// decoders, which may rely entirely on calibration embedded in the file.
     fn decode_reflectance_band_with_metadata(
         &self,
         asset: &StacDownloadedAsset,
         _metadata: Option<&StacAssetMetadata>,
+        limits: Sentinel2RasterDecodeLimits,
     ) -> Result<Sentinel2RasterBand, String> {
-        self.decode_reflectance_band(asset)
+        self.decode_reflectance_band(asset, limits)
     }
 }
 
@@ -42,6 +58,7 @@ pub enum Sentinel2AssetPipelineError {
     BandIdentityMismatch,
     MissingSpatialGrid { asset_key: &'static str },
     StacRasterMetadataMismatch { asset_key: &'static str },
+    RasterTooLarge { asset_key: &'static str },
     Decode { asset_key: &'static str, reason: String },
     Calculation(Sentinel2NdviError),
     Product(Sentinel2NdviProductError),
@@ -72,6 +89,21 @@ pub fn calculate_sentinel2_ndvi_from_assets_with_stac_metadata<D: Sentinel2Raste
     nir_metadata: Option<&StacAssetMetadata>,
     decoder: &D,
 ) -> Result<SatelliteNdviProduct, Sentinel2AssetPipelineError> {
+    calculate_sentinel2_ndvi_from_assets_with_limits(
+        evidence, red_asset, red_metadata, nir_asset, nir_metadata, decoder,
+        Sentinel2RasterDecodeLimits::default(),
+    )
+}
+
+pub fn calculate_sentinel2_ndvi_from_assets_with_limits<D: Sentinel2RasterDecoder>(
+    evidence: &SatelliteSceneEvidence,
+    red_asset: &StacDownloadedAsset,
+    red_metadata: Option<&StacAssetMetadata>,
+    nir_asset: &StacDownloadedAsset,
+    nir_metadata: Option<&StacAssetMetadata>,
+    decoder: &D,
+    limits: Sentinel2RasterDecodeLimits,
+) -> Result<SatelliteNdviProduct, Sentinel2AssetPipelineError> {
     let scene_id = evidence.scene().id().as_str();
     if red_asset.scene_id != scene_id || nir_asset.scene_id != scene_id {
         return Err(Sentinel2AssetPipelineError::SceneMismatch);
@@ -80,18 +112,24 @@ pub fn calculate_sentinel2_ndvi_from_assets_with_stac_metadata<D: Sentinel2Raste
         return Err(Sentinel2AssetPipelineError::BandIdentityMismatch);
     }
 
+    validate_raster_decode_budget(red_metadata, "B04", limits)?;
+    validate_raster_decode_budget(nir_metadata, "B08", limits)?;
+
     let red = decoder
-        .decode_reflectance_band_with_metadata(red_asset, red_metadata)
+        .decode_reflectance_band_with_metadata(red_asset, red_metadata, limits)
         .map_err(|reason| Sentinel2AssetPipelineError::Decode {
             asset_key: "B04",
             reason,
         })?;
     let nir = decoder
-        .decode_reflectance_band_with_metadata(nir_asset, nir_metadata)
+        .decode_reflectance_band_with_metadata(nir_asset, nir_metadata, limits)
         .map_err(|reason| Sentinel2AssetPipelineError::Decode {
             asset_key: "B08",
             reason,
         })?;
+
+    validate_decoded_pixel_budget(&red, "B04", limits)?;
+    validate_decoded_pixel_budget(&nir, "B08", limits)?;
 
     if red.grid().is_none() {
         return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B04" });
@@ -138,6 +176,35 @@ pub fn calculate_sentinel2_ndvi_from_downloaded_assets<D: Sentinel2RasterDecoder
         Some(&nir_asset.metadata),
         decoder,
     )
+}
+
+fn validate_raster_decode_budget(
+    metadata: Option<&StacAssetMetadata>,
+    asset_key: &'static str,
+    limits: Sentinel2RasterDecodeLimits,
+) -> Result<(), Sentinel2AssetPipelineError> {
+    let shape = metadata.and_then(|asset| asset.projection.as_ref()).and_then(|p| p.shape);
+    if let Some([rows, columns]) = shape {
+        let pixels = usize::try_from(rows).ok()
+            .and_then(|r| usize::try_from(columns).ok().and_then(|c| r.checked_mul(c)));
+        if pixels.map_or(true, |pixels| pixels > limits.max_pixels()) {
+            return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
+        }
+    }
+    Ok(())
+}
+
+fn validate_decoded_pixel_budget(
+    band: &Sentinel2RasterBand,
+    asset_key: &'static str,
+    limits: Sentinel2RasterDecodeLimits,
+) -> Result<(), Sentinel2AssetPipelineError> {
+    if band.width().checked_mul(band.height())
+        .map_or(true, |pixels| pixels > limits.max_pixels())
+    {
+        return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
+    }
+    Ok(())
 }
 
 /// Parses the common textual forms used for an EPSG CRS identifier.
@@ -251,6 +318,7 @@ mod tests {
         fn decode_reflectance_band(
             &self,
             asset: &StacDownloadedAsset,
+            _limits: Sentinel2RasterDecodeLimits,
         ) -> Result<Sentinel2RasterBand, String> {
             let (key, values) = match asset.key.as_str() {
                 "B04" => ("B04", vec![Some(0.2), Some(0.1)]),
@@ -312,6 +380,7 @@ mod tests {
         fn decode_reflectance_band(
             &self,
             asset: &StacDownloadedAsset,
+            _limits: Sentinel2RasterDecodeLimits,
         ) -> Result<Sentinel2RasterBand, String> {
             let values = match asset.key.as_str() {
                 "B04" => vec![Some(0.2), Some(0.1)],
@@ -428,8 +497,9 @@ mod tests {
         fn decode_reflectance_band(
             &self,
             asset: &StacDownloadedAsset,
+            _limits: Sentinel2RasterDecodeLimits,
         ) -> Result<Sentinel2RasterBand, String> {
-            let band = FixtureDecoder.decode_reflectance_band(asset)?;
+            let band = FixtureDecoder.decode_reflectance_band(asset, Sentinel2RasterDecodeLimits::default())?;
             let values = band.samples().to_vec();
             Ok(Sentinel2RasterBand::new_georeferenced(
                 asset.key.clone(),
@@ -521,14 +591,16 @@ mod tests {
         fn decode_reflectance_band(
             &self,
             asset: &StacDownloadedAsset,
+            _limits: Sentinel2RasterDecodeLimits,
         ) -> Result<Sentinel2RasterBand, String> {
-            FixtureDecoder.decode_reflectance_band(asset)
+            FixtureDecoder.decode_reflectance_band(asset, Sentinel2RasterDecodeLimits::default())
         }
 
         fn decode_reflectance_band_with_metadata(
             &self,
             asset: &StacDownloadedAsset,
             metadata: Option<&StacAssetMetadata>,
+            _limits: Sentinel2RasterDecodeLimits,
         ) -> Result<Sentinel2RasterBand, String> {
             let calibration = metadata
                 .and_then(|asset| asset.raster_bands.as_ref())
