@@ -88,9 +88,16 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
     let red_coverage = WindowCoverage::from_metadata(red_metadata)?;
     let nir_coverage = WindowCoverage::from_metadata(nir_metadata)?;
     let mut coverage = red_coverage.or(nir_coverage);
+    // Enforce a scene-wide bound even when STAC omits the scene grid and
+    // rectangle coverage tracking is therefore unavailable.
+    let mut decoded_windows = 0usize;
     decoder.decode_aligned_windows(
         red_asset, red_metadata, nir_asset, nir_metadata, limits,
         |red, nir| {
+            if decoded_windows >= MAX_SENTINEL2_RASTER_WINDOWS {
+                return Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded);
+            }
+            decoded_windows += 1;
             validate_window_pixel_budget(&red, "B04", limits)?;
             validate_window_pixel_budget(&nir, "B08", limits)?;
             if red.grid().is_none() {
