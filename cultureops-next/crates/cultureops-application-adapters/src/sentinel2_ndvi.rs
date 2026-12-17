@@ -28,6 +28,7 @@ pub enum Sentinel2TemporalChangeError {
     InvalidDimensions,
     InvalidNdviSample,
     InvalidThreshold,
+    NonChronologicalAcquisitions,
     MismatchedDimensions,
     MismatchedGrid,
 }
@@ -36,6 +37,7 @@ pub enum Sentinel2TemporalChangeError {
 /// Missing samples remain missing and are never interpreted as zero.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sentinel2NdviRaster {
+    acquired_at: i64,
     width: usize,
     height: usize,
     samples: Vec<Option<f64>>,
@@ -43,7 +45,7 @@ pub struct Sentinel2NdviRaster {
 }
 
 impl Sentinel2NdviRaster {
-    pub fn new(width: usize, height: usize, samples: Vec<Option<f64>>, grid: Sentinel2RasterGrid)
+    pub fn new(acquired_at: i64, width: usize, height: usize, samples: Vec<Option<f64>>, grid: Sentinel2RasterGrid)
         -> Result<Self, Sentinel2TemporalChangeError> {
         let count = width.checked_mul(height).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
         if width == 0 || height == 0 || samples.len() != count
@@ -53,7 +55,7 @@ impl Sentinel2NdviRaster {
         if samples.iter().flatten().any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value)) {
             return Err(Sentinel2TemporalChangeError::InvalidNdviSample);
         }
-        Ok(Self { width, height, samples, grid })
+        Ok(Self { acquired_at, width, height, samples, grid })
     }
 }
 
@@ -61,6 +63,8 @@ impl Sentinel2NdviRaster {
 /// the same grid. Positive deltas mean higher NDVI in the later acquisition.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Sentinel2NdviChangeMap {
+    earlier_acquired_at: i64,
+    later_acquired_at: i64,
     deltas: Vec<Option<f64>>,
     improved_pixels: usize,
     degraded_pixels: usize,
@@ -69,6 +73,8 @@ pub struct Sentinel2NdviChangeMap {
 }
 
 impl Sentinel2NdviChangeMap {
+    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
+    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
     pub fn deltas(&self) -> &[Option<f64>] { &self.deltas }
     pub fn improved_pixels(&self) -> usize { self.improved_pixels }
     pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
@@ -83,6 +89,9 @@ pub fn compare_sentinel2_ndvi_rasters(
     later: &Sentinel2NdviRaster,
     stable_threshold: f64,
 ) -> Result<Sentinel2NdviChangeMap, Sentinel2TemporalChangeError> {
+    if later.acquired_at <= earlier.acquired_at {
+        return Err(Sentinel2TemporalChangeError::NonChronologicalAcquisitions);
+    }
     if !stable_threshold.is_finite() || !(0.0..=2.0).contains(&stable_threshold) {
         return Err(Sentinel2TemporalChangeError::InvalidThreshold);
     }
@@ -95,6 +104,8 @@ pub fn compare_sentinel2_ndvi_rasters(
         return Err(Sentinel2TemporalChangeError::MismatchedGrid);
     }
     let mut result = Sentinel2NdviChangeMap {
+        earlier_acquired_at: earlier.acquired_at,
+        later_acquired_at: later.acquired_at,
         deltas: Vec::with_capacity(earlier.samples.len()),
         improved_pixels: 0, degraded_pixels: 0, stable_pixels: 0, no_data_pixels: 0,
     };
