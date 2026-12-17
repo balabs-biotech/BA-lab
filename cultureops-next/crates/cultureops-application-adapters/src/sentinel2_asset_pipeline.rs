@@ -288,7 +288,7 @@ fn window_stac_projection_crs_conflicts(
     if let Some(epsg) = projection.epsg {
         return parse_epsg_code(decoded)
             .map(|actual_epsg| actual_epsg != epsg)
-            .unwrap_or(false);
+            .unwrap_or(true);
     }
     if let Some(code) = projection.code.as_deref().filter(|value| !value.trim().is_empty()) {
         return !same_crs_identifier(code, decoded);
@@ -557,7 +557,7 @@ fn stac_projection_crs_conflicts(
     if let Some(expected_epsg) = projection.epsg {
         return parse_epsg_code(decoded_crs)
             .map(|actual_epsg| actual_epsg != expected_epsg)
-            .unwrap_or(false);
+            .unwrap_or(true);
     }
 
     let expected_text = projection.code.as_deref().or(projection.wkt2.as_deref());
@@ -761,6 +761,10 @@ mod tests {
             &projection,
             "https://www.opengis.net/def/crs/EPSG/0/32631"
         ));
+        // An explicit STAC EPSG cannot be verified against an opaque decoded CRS.
+        // Reject it rather than silently accepting an unverifiable projection.
+        assert!(stac_projection_crs_conflicts(&projection, "not-a-crs"));
+        assert!(window_stac_projection_crs_conflicts(&projection, "not-a-crs"));
     }
 
     #[test]
