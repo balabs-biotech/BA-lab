@@ -1,5 +1,8 @@
 //! Authenticated application composition for provider-backed environmental context.
 
+mod satellite_ndvi;
+pub use satellite_ndvi::*;
+
 use cultureops_core::{
     ApplicationTransaction, CultureId, LocalStorageScope, MeasurementHistoryPort,
     MeasurementId as CoreMeasurementId, MeasurementRecord as CoreMeasurementRecord,
