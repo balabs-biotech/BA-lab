@@ -16,6 +16,8 @@ pub enum Sentinel2NdviError {
     InvalidSpatialGrid,
     /// A raster window has zero dimensions or an inconsistent sample count.
     InvalidRasterWindow,
+    /// Pixel counters overflowed while combining independent raster windows.
+    StatisticsOverflow,
 }
 
 
@@ -300,6 +302,39 @@ impl Sentinel2NdviStatistics {
     }
     pub fn mean(&self) -> f64 {
         self.mean
+    }
+
+    /// Combines the summary from another independently validated raster window.
+    ///
+    /// This lets a decoder process one tile at a time, discard its pixel buffer,
+    /// and retain only aggregate statistics. Counts are checked before mutation
+    /// so an overflow leaves the receiver unchanged.
+    pub fn merge(&mut self, other: &Self) -> Result<(), Sentinel2NdviError> {
+        let valid_pixels = self.valid_pixels.checked_add(other.valid_pixels)
+            .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
+        let no_data_pixels = self.no_data_pixels.checked_add(other.no_data_pixels)
+            .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
+        let zero_reflectance_pixels = self.zero_reflectance_pixels
+            .checked_add(other.zero_reflectance_pixels)
+            .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
+        let total_valid = valid_pixels as f64;
+        if !total_valid.is_finite() || total_valid <= 0.0 {
+            return Err(Sentinel2NdviError::StatisticsOverflow);
+        }
+
+        let merged_mean = self.mean
+            + (other.mean - self.mean) * (other.valid_pixels as f64 / total_valid);
+        if !merged_mean.is_finite() {
+            return Err(Sentinel2NdviError::StatisticsOverflow);
+        }
+
+        self.valid_pixels = valid_pixels;
+        self.no_data_pixels = no_data_pixels;
+        self.zero_reflectance_pixels = zero_reflectance_pixels;
+        self.minimum = self.minimum.min(other.minimum);
+        self.maximum = self.maximum.max(other.maximum);
+        self.mean = merged_mean;
+        Ok(())
     }
 }
 
