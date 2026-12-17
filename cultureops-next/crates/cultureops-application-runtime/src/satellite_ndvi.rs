@@ -158,6 +158,41 @@ where
     Ok(dashboard)
 }
 
+
+/// Result of comparing two chronological NDVI acquisitions for the same area.
+/// Positive values indicate a higher later mean; negative values indicate a lower one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SatelliteNdviTemporalComparison {
+    pub earlier_acquired_at: i64,
+    pub later_acquired_at: i64,
+    pub earlier_mean: f64,
+    pub later_mean: f64,
+    pub mean_change: f64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SatelliteNdviComparisonError {
+    NonChronologicalAcquisitions,
+}
+
+/// Compares scene-level NDVI means. This does not claim per-pixel change detection:
+/// that requires spatially aligned raster products, not only aggregate statistics.
+pub fn compare_satellite_ndvi_products(
+    earlier: &SatelliteNdviProduct,
+    later: &SatelliteNdviProduct,
+) -> Result<SatelliteNdviTemporalComparison, SatelliteNdviComparisonError> {
+    if later.acquired_at() <= earlier.acquired_at() {
+        return Err(SatelliteNdviComparisonError::NonChronologicalAcquisitions);
+    }
+    Ok(SatelliteNdviTemporalComparison {
+        earlier_acquired_at: earlier.acquired_at(),
+        later_acquired_at: later.acquired_at(),
+        earlier_mean: earlier.mean(),
+        later_mean: later.mean(),
+        mean_change: later.mean() - earlier.mean(),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -317,7 +352,6 @@ mod tests {
     #[test]
     fn ndvi_temporal_comparison_reports_signed_mean_change_between_acquisitions() {
         let earlier = SatelliteNdviProduct::new(&evidence(), "B04", "B08", 100, 0, 0, 0.1, 0.7, 0.30).unwrap();
-        let mut later_evidence = evidence();
         let later_scene = SatelliteScene::new(
             "runtime-ndvi-scene-later",
             EnvironmentalProvider::CopernicusSentinel2,
@@ -325,7 +359,7 @@ mod tests {
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/runtime-ndvi-scene-later",
         ).unwrap();
-        later_evidence = SatelliteSceneEvidence::new(later_scene, later_evidence.assets().to_vec()).unwrap();
+        let later_evidence = SatelliteSceneEvidence::new(later_scene, evidence().assets().to_vec()).unwrap();
         let later = SatelliteNdviProduct::new(&later_evidence, "B04", "B08", 100, 0, 0, 0.1, 0.8, 0.42).unwrap();
         let comparison = compare_satellite_ndvi_products(&earlier, &later).unwrap();
         assert_eq!(comparison.earlier_acquired_at, earlier.acquired_at());
