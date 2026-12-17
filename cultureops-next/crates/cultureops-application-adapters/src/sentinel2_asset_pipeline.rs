@@ -156,6 +156,8 @@ fn validate_matching_scene_shapes(
 
 /// Tracks rectangular decoded windows against the scene's STAC pixel grid.
 /// Storage grows with the number of windows, not with the number of raster pixels.
+const MAX_SENTINEL2_RASTER_WINDOWS: usize = 4096;
+
 struct WindowCoverage {
     scene_grid: Sentinel2RasterGrid,
     scene_width: usize,
@@ -198,6 +200,11 @@ impl WindowCoverage {
     }
 
     fn record(&mut self, band: &Sentinel2RasterBand) -> Result<(), Sentinel2AssetPipelineError> {
+        // Rectangle overlap detection is linear in the number of prior windows.
+        // Bound both retained coverage state and worst-case validation work.
+        if self.rectangles.len() >= MAX_SENTINEL2_RASTER_WINDOWS {
+            return Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded);
+        }
         let Some(grid) = band.grid() else {
             return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
         };
@@ -362,6 +369,7 @@ pub enum Sentinel2AssetPipelineError {
     StacRasterMetadataMismatch { asset_key: &'static str },
     IncompleteWindowCoverage,
     InvalidWindowCoverage,
+    WindowCountLimitExceeded,
     RasterTooLarge { asset_key: &'static str },
     Decode { asset_key: &'static str, reason: String },
     Calculation(Sentinel2NdviError),
