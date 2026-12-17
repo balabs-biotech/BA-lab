@@ -1106,6 +1106,37 @@ mod tests {
     }
 
     #[test]
+    fn window_stream_preserves_decoder_failures_as_decode_errors() {
+        struct FailingWindowDecoder;
+        impl Sentinel2RasterWindowDecoder for FailingWindowDecoder {
+            fn decode_aligned_windows<F>(
+                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits, _consume_window: F,
+            ) -> Result<(), Sentinel2RasterWindowStreamError>
+            where
+                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
+                    -> Result<(), Sentinel2AssetPipelineError>,
+            {
+                Err(Sentinel2RasterWindowStreamError::Decode("corrupt raster block".to_owned()))
+            }
+        }
+        let result = calculate_sentinel2_ndvi_from_windowed_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"), None,
+            &asset("asset-pipeline-scene", "B08"), None,
+            &FailingWindowDecoder, Sentinel2RasterWindowDecodeLimits::default(),
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::Decode {
+                asset_key: "B04/B08 windows",
+                reason: "corrupt raster block".to_owned(),
+            })
+        );
+    }
+
+    #[test]
     fn rejects_reversed_or_unexpected_band_assets() {
         let result = calculate_sentinel2_ndvi_from_assets(
             &evidence(),
