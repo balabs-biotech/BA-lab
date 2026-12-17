@@ -700,6 +700,29 @@ mod tests {
     }
 
     #[test]
+    fn window_stac_crs_validation_accepts_equivalent_epsg_uri_forms() {
+        let projection = crate::StacAssetProjectionMetadata {
+            shape: None,
+            transform: None,
+            epsg: Some(32631),
+            code: None,
+            wkt2: None,
+        };
+        assert!(!window_stac_projection_crs_conflicts(
+            &projection,
+            "https://www.opengis.net/def/crs/EPSG/0/32631"
+        ));
+        assert!(!window_stac_projection_crs_conflicts(
+            &projection,
+            "urn:ogc:def:crs:EPSG::32631"
+        ));
+        assert!(window_stac_projection_crs_conflicts(
+            &projection,
+            "EPSG:32632"
+        ));
+    }
+
+    #[test]
     fn parses_supported_epsg_identifier_forms() {
         assert_eq!(parse_epsg_code("EPSG:32631"), Some(32631));
         assert_eq!(parse_epsg_code("epsg:32632"), Some(32632));
