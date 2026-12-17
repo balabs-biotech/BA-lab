@@ -1537,6 +1537,36 @@ mod tests {
     }
 
     #[test]
+    fn window_coverage_rejects_fractional_offsets_at_large_pixel_coordinates() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2_000_000_000_000]),
+                transform: Some(vec![1.0, 0.0, 0.0, 0.0, -1.0, 0.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        let shifted = Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 1, vec![Some(0.2)],
+            Sentinel2RasterGrid::new(
+                "EPSG:32631",
+                [1.0, 0.0, 2_000_000_000_000.25, 0.0, -1.0, 0.0],
+            ),
+        );
+        assert_eq!(
+            coverage.record(&shifted),
+            Err(Sentinel2AssetPipelineError::InvalidWindowCoverage)
+        );
+    }
+
+    #[test]
     fn window_coverage_rejects_fractional_pixel_origin_offsets() {
         let metadata = StacAssetMetadata {
             key: "B04".to_owned(),
