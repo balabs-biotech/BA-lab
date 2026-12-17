@@ -1369,6 +1369,41 @@ mod tests {
     }
 
     #[test]
+    fn window_coverage_maps_rotated_and_sheared_affine_windows_to_scene_pixels() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([2, 2]),
+                transform: Some(vec![10.0, 2.0, 500000.0, 1.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        let scene = [10.0, 2.0, 500000.0, 1.0, -10.0, 4100000.0];
+        // Pixel (column=0,row=0), then (column=1,row=0). The affine
+        // rotation/shear terms must be inverted, not treated as north-up.
+        coverage.record(&Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 2, vec![Some(0.2); 2],
+            Sentinel2RasterGrid::new("EPSG:32631", scene),
+        )).unwrap();
+        let shifted = [
+            scene[0], scene[1], scene[2] + scene[1],
+            scene[3], scene[4], scene[5] + scene[4],
+        ];
+        coverage.record(&Sentinel2RasterBand::new_georeferenced(
+            "B04", 1, 2, vec![Some(0.2); 2],
+            Sentinel2RasterGrid::new("EPSG:32631", shifted),
+        )).unwrap();
+        assert_eq!(coverage.finish(), Ok(()));
+    }
+
+    #[test]
     fn windowed_pipeline_rejects_incomplete_scene_coverage() {
         struct OneWindowOnly;
         impl Sentinel2RasterWindowDecoder for OneWindowOnly {
