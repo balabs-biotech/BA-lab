@@ -116,8 +116,6 @@ impl Sentinel2NdviChangeSummary {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sentinel2NdviChangeAccumulator {
-    earlier_acquired_at: i64,
-    later_acquired_at: i64,
     stable_threshold: f64,
     summary: Sentinel2NdviChangeSummary,
 }
@@ -135,8 +133,6 @@ impl Sentinel2NdviChangeAccumulator {
             return Err(Sentinel2TemporalChangeError::InvalidThreshold);
         }
         Ok(Self {
-            earlier_acquired_at,
-            later_acquired_at,
             stable_threshold,
             summary: Sentinel2NdviChangeSummary {
                 earlier_acquired_at,
