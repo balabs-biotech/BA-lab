@@ -28,6 +28,7 @@ pub enum Sentinel2TemporalChangeError {
     InvalidDimensions,
     InvalidNdviSample,
     InvalidThreshold,
+    InvalidGrid,
     NonChronologicalAcquisitions,
     MismatchedDimensions,
     MismatchedGrid,
@@ -126,15 +127,24 @@ impl Sentinel2NdviChangeAccumulator {
         earlier: &Sentinel2RasterBand,
         later: &Sentinel2RasterBand,
     ) -> Result<(), Sentinel2TemporalChangeError> {
-        let valid_band = |band: &Sentinel2RasterBand| {
+        let valid_dimensions = |band: &Sentinel2RasterBand| {
             band.width > 0
                 && band.height > 0
                 && band.width.checked_mul(band.height) == Some(band.samples.len())
-                && band.grid.as_ref().is_some_and(|grid| is_valid_spatial_grid(grid, band.width, band.height))
-                && !band.samples.iter().flatten().any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value))
         };
-        if !valid_band(earlier) || !valid_band(later) {
+        if !valid_dimensions(earlier) || !valid_dimensions(later) {
             return Err(Sentinel2TemporalChangeError::InvalidDimensions);
+        }
+        for band in [earlier, later] {
+            let Some(grid) = band.grid.as_ref() else {
+                return Err(Sentinel2TemporalChangeError::InvalidGrid);
+            };
+            if !is_valid_spatial_grid(grid, band.width, band.height) {
+                return Err(Sentinel2TemporalChangeError::InvalidGrid);
+            }
+            if band.samples.iter().flatten().any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value)) {
+                return Err(Sentinel2TemporalChangeError::InvalidNdviSample);
+            }
         }
         if earlier.width != later.width || earlier.height != later.height {
             return Err(Sentinel2TemporalChangeError::MismatchedDimensions);
