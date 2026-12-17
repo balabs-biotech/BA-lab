@@ -492,6 +492,39 @@ mod tests {
 
 
     #[test]
+    fn streaming_accumulator_accepts_samples_incrementally_and_finishes_once() {
+        use super::{Sentinel2NdviAccumulator, Sentinel2NdviError};
+
+        let mut accumulator = Sentinel2NdviAccumulator::new();
+        accumulator.push(None, Some(0.4)).unwrap();
+        accumulator.push(Some(0.0), Some(0.0)).unwrap();
+        accumulator.push(Some(0.2), Some(0.6)).unwrap();
+
+        let statistics = accumulator.finish().unwrap();
+        assert_eq!(statistics.valid_pixels(), 1);
+        assert_eq!(statistics.no_data_pixels(), 1);
+        assert_eq!(statistics.zero_reflectance_pixels(), 1);
+        assert!((statistics.mean() - 0.5).abs() < 1e-12);
+
+        let mut empty = Sentinel2NdviAccumulator::new();
+        assert_eq!(empty.finish(), Err(Sentinel2NdviError::NoValidPixels));
+    }
+
+    #[test]
+    fn streaming_accumulator_rejects_invalid_reflectance_without_counting_it() {
+        use super::{Sentinel2NdviAccumulator, Sentinel2NdviError};
+
+        let mut accumulator = Sentinel2NdviAccumulator::new();
+        assert_eq!(
+            accumulator.push(Some(-0.1), Some(0.4)),
+            Err(Sentinel2NdviError::InvalidReflectance)
+        );
+        accumulator.push(Some(0.2), Some(0.6)).unwrap();
+        let statistics = accumulator.finish().unwrap();
+        assert_eq!(statistics.valid_pixels(), 1);
+    }
+
+    #[test]
     fn calculates_ndvi_across_multiple_windows_without_materializing_full_scene() {
         use super::{calculate_sentinel2_ndvi_from_windows, Sentinel2NdviError};
 
