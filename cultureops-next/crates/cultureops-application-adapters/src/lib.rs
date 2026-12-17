@@ -33,7 +33,7 @@ pub use sentinel2_ndvi::{
     Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2NdviProductError, Sentinel2NdviStatistics,
     Sentinel2RasterBand, Sentinel2RasterEncoding, Sentinel2RasterEncodingError,
     Sentinel2RasterGrid, Sentinel2NdviRaster, Sentinel2NdviChangeMap,
-    Sentinel2NdviChangeAccumulator, Sentinel2NdviChangeSummary,
+    Sentinel2NdviChangeAccumulator, Sentinel2NdviChangeSummary, Sentinel2NdviChangeTileSummary,
     Sentinel2TemporalChangeError, compare_sentinel2_ndvi_rasters,
 };
 
