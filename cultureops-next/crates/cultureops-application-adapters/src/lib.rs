@@ -32,7 +32,8 @@ pub use sentinel2_ndvi::{
     calculate_sentinel2_ndvi_product, decode_sentinel2_reflectance_samples,
     Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2NdviProductError, Sentinel2NdviStatistics,
     Sentinel2RasterBand, Sentinel2RasterEncoding, Sentinel2RasterEncodingError,
-    Sentinel2RasterGrid,
+    Sentinel2RasterGrid, Sentinel2NdviRaster, Sentinel2NdviChangeMap,
+    Sentinel2TemporalChangeError, compare_sentinel2_ndvi_rasters,
 };
 
 pub use stac_catalogue::{
