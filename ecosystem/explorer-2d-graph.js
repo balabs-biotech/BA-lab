@@ -202,6 +202,23 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
     .filter((edge) => !edge.cross || edge.interterritory || (!edge.verified && edge.a.rootId === edge.b.rootId))
     .map((edge) => edge.cross && !edge.verified && !edge.interterritory ? { ...edge, localAnastomosis: true } : edge);
   const localAnastomoses = network.stats.localAnastomoses;
+  // The overview starts with one readable hierarchy: MYCOLOGIE -> eight
+  // scientific universes -> their real Notion descendants. These spokes are
+  // visual-only and do not rewrite the eight universe pages' Notion parentage.
+  for (const universe of universes) {
+    const root = byId.get(universe.id);
+    edges.push({
+      a: center,
+      b: root,
+      depth: 1,
+      generation: 1,
+      cross: false,
+      hubLink: true,
+      primaryHypha: true,
+      visualOnly: true,
+      seed: hash("mycology-center|" + root.id)
+    });
+  }
   for (const edge of edges) {
     edge.generation = edge.depth ?? Math.max(edge.a.level, edge.b.level);
     edge.fractal = !edge.localAnastomosis && !edge.interterritory;
