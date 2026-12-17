@@ -1510,4 +1510,18 @@ mod tests {
         assert_eq!(summary.total_pixels(), 3);
     }
 
+    #[test]
+    fn streaming_ndvi_change_accumulator_rejects_duplicate_georeferenced_windows() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&before, &after).unwrap();
+        assert_eq!(accumulator.push_window(&before, &after), Err(Sentinel2TemporalChangeError::DuplicateTile));
+        let summary = accumulator.finish().unwrap();
+        assert_eq!(summary.total_pixels(), 1);
+        assert_eq!(summary.tiles().len(), 1);
+    }
+
 }
