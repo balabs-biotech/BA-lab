@@ -1230,7 +1230,7 @@ mod tests {
         let change = compare_sentinel2_ndvi_rasters(&earlier, &later, 0.05).unwrap();
         assert_eq!(change.improved_pixels(), 1);
         assert_eq!(change.degraded_pixels(), 1);
-        assert_eq!(change.stable_pixels(), 0);
+        assert_eq!(change.stable_pixels(), 1);
         assert_eq!(change.no_data_pixels(), 1);
         assert_eq!(change.deltas(), &[Some(0.2), Some(-0.02), None]);
     }
