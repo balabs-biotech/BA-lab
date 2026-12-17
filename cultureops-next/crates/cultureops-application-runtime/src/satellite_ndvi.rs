@@ -189,4 +189,44 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn authenticated_dashboard_returns_scene_provenance_and_optional_ndvi_product() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions { context: context("satellite-dashboard-user") };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("satellite-dashboard-user"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence()).unwrap();
+        seed.commit().unwrap();
+
+        let without_product = get_satellite_ndvi_dashboard(
+            &sessions, &credential, &store, "runtime-ndvi-scene",
+        ).unwrap().unwrap();
+        assert_eq!(without_product.evidence.scene().id().as_str(), "runtime-ndvi-scene");
+        assert!(without_product.product.is_none());
+
+        save_satellite_ndvi_product(&sessions, &credential, &store, &product()).unwrap();
+        let with_product = get_satellite_ndvi_dashboard(
+            &sessions, &credential, &store, "runtime-ndvi-scene",
+        ).unwrap().unwrap();
+        assert_eq!(with_product.product, Some(product()));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn authenticated_dashboard_returns_none_for_unknown_scene() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions { context: context("satellite-dashboard-empty") };
+        let result = get_satellite_ndvi_dashboard(
+            &sessions, &SessionCredential::new("verified-token"), &store, "missing-scene",
+        ).unwrap();
+        assert!(result.is_none());
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
