@@ -59,6 +59,116 @@ impl Sentinel2NdviRaster {
     }
 }
 
+
+/// Bounded-memory aggregate of pixel changes across paired NDVI windows.
+/// It stores counters only; decoded samples are released after each window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviChangeSummary {
+    earlier_acquired_at: i64,
+    later_acquired_at: i64,
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+impl Sentinel2NdviChangeSummary {
+    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
+    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn total_pixels(&self) -> usize {
+        self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviChangeAccumulator {
+    earlier_acquired_at: i64,
+    later_acquired_at: i64,
+    stable_threshold: f64,
+    summary: Sentinel2NdviChangeSummary,
+}
+
+impl Sentinel2NdviChangeAccumulator {
+    pub fn new(
+        earlier_acquired_at: i64,
+        later_acquired_at: i64,
+        stable_threshold: f64,
+    ) -> Result<Self, Sentinel2TemporalChangeError> {
+        if later_acquired_at <= earlier_acquired_at {
+            return Err(Sentinel2TemporalChangeError::NonChronologicalAcquisitions);
+        }
+        if !stable_threshold.is_finite() || !(0.0..=2.0).contains(&stable_threshold) {
+            return Err(Sentinel2TemporalChangeError::InvalidThreshold);
+        }
+        Ok(Self {
+            earlier_acquired_at,
+            later_acquired_at,
+            stable_threshold,
+            summary: Sentinel2NdviChangeSummary {
+                earlier_acquired_at,
+                later_acquired_at,
+                improved_pixels: 0,
+                degraded_pixels: 0,
+                stable_pixels: 0,
+                no_data_pixels: 0,
+            },
+        })
+    }
+
+    /// Consumes one pair of spatially aligned NDVI windows. Only aggregate
+    /// counters survive this call; no per-pixel delta buffer is retained.
+    pub fn push_window(
+        &mut self,
+        earlier: &Sentinel2RasterBand,
+        later: &Sentinel2RasterBand,
+    ) -> Result<(), Sentinel2TemporalChangeError> {
+        let valid_band = |band: &Sentinel2RasterBand| {
+            band.width > 0
+                && band.height > 0
+                && band.width.checked_mul(band.height) == Some(band.samples.len())
+                && band.grid.as_ref().is_some_and(|grid| is_valid_spatial_grid(grid, band.width, band.height))
+                && !band.samples.iter().flatten().any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value))
+        };
+        if !valid_band(earlier) || !valid_band(later) {
+            return Err(Sentinel2TemporalChangeError::InvalidDimensions);
+        }
+        if earlier.width != later.width || earlier.height != later.height {
+            return Err(Sentinel2TemporalChangeError::MismatchedDimensions);
+        }
+        let earlier_grid = earlier.grid.as_ref().expect("validated grid");
+        let later_grid = later.grid.as_ref().expect("validated grid");
+        let same_transform = earlier_grid.transform.iter().zip(later_grid.transform.iter())
+            .all(|(left, right)| (left - right).abs() <= 1e-9);
+        if !same_coordinate_reference_system(&earlier_grid.crs, &later_grid.crs) || !same_transform {
+            return Err(Sentinel2TemporalChangeError::MismatchedGrid);
+        }
+
+        let mut next = self.summary.clone();
+        for (before, after) in earlier.samples.iter().zip(&later.samples) {
+            let counter = match (*before, *after) {
+                (Some(before), Some(after)) => {
+                    let delta = after - before;
+                    if delta > self.stable_threshold { &mut next.improved_pixels }
+                    else if delta < -self.stable_threshold { &mut next.degraded_pixels }
+                    else { &mut next.stable_pixels }
+                }
+                _ => &mut next.no_data_pixels,
+            };
+            *counter = counter.checked_add(1).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+        }
+        self.summary = next;
+        Ok(())
+    }
+
+    pub fn finish(self) -> Result<Sentinel2NdviChangeSummary, Sentinel2TemporalChangeError> {
+        Ok(self.summary)
+    }
+}
+
 /// Pixel-level changes between two acquisitions already reprojected onto
 /// the same grid. Positive deltas mean higher NDVI in the later acquisition.
 #[derive(Debug, Clone, PartialEq)]
