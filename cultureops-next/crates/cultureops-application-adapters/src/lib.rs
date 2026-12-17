@@ -20,8 +20,8 @@ mod sentinel2_asset_pipeline;
 mod stac_catalogue;
 pub use sentinel2_asset_pipeline::{
     calculate_sentinel2_ndvi_from_assets, calculate_sentinel2_ndvi_from_assets_with_stac_metadata,
-    calculate_sentinel2_ndvi_from_downloaded_assets,
-    Sentinel2AssetPipelineError, Sentinel2RasterDecoder,
+    calculate_sentinel2_ndvi_from_downloaded_assets, calculate_sentinel2_ndvi_from_assets_with_limits,
+    Sentinel2AssetPipelineError, Sentinel2RasterDecodeLimits, Sentinel2RasterDecoder,
 };
 
 pub use sentinel2_ndvi::{
