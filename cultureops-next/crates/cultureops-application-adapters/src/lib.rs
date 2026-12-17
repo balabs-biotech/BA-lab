@@ -28,7 +28,7 @@ pub use sentinel2_ndvi::{
     calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_from_bands,
     calculate_sentinel2_ndvi_from_windows,
     calculate_sentinel2_ndvi_product, decode_sentinel2_reflectance_samples,
-    Sentinel2NdviError, Sentinel2NdviProductError, Sentinel2NdviStatistics,
+    Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2NdviProductError, Sentinel2NdviStatistics,
     Sentinel2RasterBand, Sentinel2RasterEncoding, Sentinel2RasterEncodingError,
     Sentinel2RasterGrid,
 };
