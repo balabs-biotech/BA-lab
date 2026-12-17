@@ -51,7 +51,9 @@ for(const lang of languages){
  assert.equal(graph.stats.universeCount,8);
  assert.equal(graph.stats.inoculationPoints,8);
  assert.ok(roots.every(root=>root.parent===null),"The eight universe pages must remain Notion siblings, not children of MYCOLOGIE");
- assert.equal(graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha).length,0,"MYCOLOGIE must not draw eight artificial radial spokes");
+ const hubSpokes=graph.edges.filter(edge=>edge.hubLink&&edge.primaryHypha);
+ assert.equal(hubSpokes.length,8,"The initial hierarchy must visibly connect MYCOLOGIE to all eight scientific universes");
+ assert.ok(hubSpokes.every(edge=>edge.a.id===center.id&&roots.some(root=>root.id===edge.b.id)&&edge.visualOnly),"Centre-to-universe spokes must be visual-only and preserve Notion sibling semantics");
 
  const rootRadii=roots.map(root=>Math.hypot(root.x,root.y));
  assert.ok(rootRadii.every(radius=>Math.abs(radius-rootRadii[0])<1e-7),`${lang}: all eight public universes must share one exact radius`);
