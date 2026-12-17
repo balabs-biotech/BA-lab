@@ -1441,4 +1441,26 @@ mod tests {
         assert_eq!(accumulator.finish().unwrap().total_pixels(), 0);
     }
 
+    #[test]
+    fn streaming_ndvi_change_summary_preserves_georeferenced_tile_statistics() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let first_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let second_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500020.0, 0.0, -10.0, 4100000.0]);
+        let first_before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.5)], first_grid.clone());
+        let first_after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.48)], first_grid);
+        let second_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], second_grid.clone());
+        let second_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.6)], second_grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
+        accumulator.push_window(&first_before, &first_after).unwrap();
+        accumulator.push_window(&second_before, &second_after).unwrap();
+        let summary = accumulator.finish().unwrap();
+        assert_eq!(summary.tiles().len(), 2);
+        assert_eq!(summary.tiles()[0].grid().transform()[2], 500000.0);
+        assert_eq!(summary.tiles()[1].grid().transform()[2], 500020.0);
+        assert_eq!(summary.tiles()[0].improved_pixels(), 1);
+        assert_eq!(summary.tiles()[0].degraded_pixels(), 1);
+        assert_eq!(summary.tiles()[1].improved_pixels(), 1);
+        assert_eq!(summary.total_pixels(), 3);
+    }
+
 }
