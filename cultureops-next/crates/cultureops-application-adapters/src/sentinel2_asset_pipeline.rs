@@ -637,6 +637,50 @@ mod tests {
         assert!((product.mean() - 0.5).abs() < 1e-12);
     }
 
+    struct NeverDecodeFixture;
+
+    impl Sentinel2RasterDecoder for NeverDecodeFixture {
+        fn decode_reflectance_band(
+            &self,
+            _asset: &StacDownloadedAsset,
+            _limits: Sentinel2RasterDecodeLimits,
+        ) -> Result<Sentinel2RasterBand, String> {
+            panic!("oversized STAC shape must be rejected before decoder allocation");
+        }
+    }
+
+    #[test]
+    fn rejects_oversized_stac_raster_shape_before_calling_decoder() {
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([20_000, 20_000]),
+                transform: None,
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let limits = Sentinel2RasterDecodeLimits::new(10_000).unwrap();
+        let result = calculate_sentinel2_ndvi_from_assets_with_limits(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata),
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &NeverDecodeFixture,
+            limits,
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" })
+        );
+    }
+
     #[test]
     fn rejects_assets_from_another_scene_before_decoding() {
         let result = calculate_sentinel2_ndvi_from_assets(
