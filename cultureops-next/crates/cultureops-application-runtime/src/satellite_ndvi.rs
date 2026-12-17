@@ -314,4 +314,32 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
+    #[test]
+    fn ndvi_temporal_comparison_reports_signed_mean_change_between_acquisitions() {
+        let earlier = SatelliteNdviProduct::new(&evidence(), "B04", "B08", 100, 0, 0, 0.1, 0.7, 0.30).unwrap();
+        let mut later_evidence = evidence();
+        let later_scene = SatelliteScene::new(
+            "runtime-ndvi-scene-later",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a", 1_900_000_000, Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/runtime-ndvi-scene-later",
+        ).unwrap();
+        later_evidence = SatelliteSceneEvidence::new(later_scene, later_evidence.assets().to_vec()).unwrap();
+        let later = SatelliteNdviProduct::new(&later_evidence, "B04", "B08", 100, 0, 0, 0.1, 0.8, 0.42).unwrap();
+        let comparison = compare_satellite_ndvi_products(&earlier, &later).unwrap();
+        assert_eq!(comparison.earlier_acquired_at, earlier.acquired_at());
+        assert_eq!(comparison.later_acquired_at, later.acquired_at());
+        assert!((comparison.mean_change - 0.12).abs() < 1e-12);
+    }
+
+    #[test]
+    fn ndvi_temporal_comparison_rejects_non_chronological_inputs() {
+        let earlier = SatelliteNdviProduct::new(&evidence(), "B04", "B08", 1, 0, 0, 0.1, 0.7, 0.3).unwrap();
+        assert!(matches!(
+            compare_satellite_ndvi_products(&earlier, &earlier),
+            Err(SatelliteNdviComparisonError::NonChronologicalAcquisitions)
+        ));
+    }
+
 }
