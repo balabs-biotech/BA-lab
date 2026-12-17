@@ -121,6 +121,43 @@ where
     Ok(Some(SatelliteNdviDashboard { evidence, product }))
 }
 
+
+/// Lists the authenticated user's locally available satellite scenes, newest first,
+/// and attaches each scene's optional NDVI summary for an offline dashboard.
+pub fn list_satellite_ndvi_dashboard<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Vec<SatelliteNdviDashboard>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let evidence = transaction
+        .list_satellite_scene_evidence()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let mut dashboard = Vec::with_capacity(evidence.len());
+    for scene in evidence {
+        let product = transaction
+            .load_satellite_ndvi_product(scene.scene().id().as_str())
+            .map_err(SatelliteNdviRuntimeError::Storage)?;
+        dashboard.push(SatelliteNdviDashboard { evidence: scene, product });
+    }
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(dashboard)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
