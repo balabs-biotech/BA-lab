@@ -185,6 +185,11 @@ fn validate_raster_decode_budget(
 ) -> Result<(), Sentinel2AssetPipelineError> {
     let shape = metadata.and_then(|asset| asset.projection.as_ref()).and_then(|p| p.shape);
     if let Some([rows, columns]) = shape {
+        // A raster with an empty axis is not a valid decodable image. Reject it
+        // here rather than allowing a decoder to allocate or emit an empty grid.
+        if rows == 0 || columns == 0 {
+            return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
+        }
         let pixels = usize::try_from(rows).ok()
             .and_then(|r| usize::try_from(columns).ok().and_then(|c| r.checked_mul(c)));
         if pixels.map_or(true, |pixels| pixels > limits.max_pixels()) {
