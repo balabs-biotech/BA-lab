@@ -442,6 +442,57 @@ impl Sentinel2NdviAccumulator {
         Ok(())
     }
 
+    /// Adds one spatially aligned B04/B08 raster window.
+    ///
+    /// Geometry and sample lengths are validated before any pixel in the
+    /// window is consumed. Windows with no valid pixels are allowed; the
+    /// complete scene is checked when `finish` is called.
+    pub fn push_window(
+        &mut self,
+        red: &Sentinel2RasterBand,
+        nir: &Sentinel2RasterBand,
+    ) -> Result<(), Sentinel2NdviError> {
+        if red.asset_key != "B04" || nir.asset_key != "B08" {
+            return Err(Sentinel2NdviError::UnexpectedBandIdentity);
+        }
+        if red.width == 0 || red.height == 0 || nir.width == 0 || nir.height == 0 {
+            return Err(Sentinel2NdviError::InvalidRasterWindow);
+        }
+        let red_count = red.width.checked_mul(red.height)
+            .ok_or(Sentinel2NdviError::InvalidRasterWindow)?;
+        let nir_count = nir.width.checked_mul(nir.height)
+            .ok_or(Sentinel2NdviError::InvalidRasterWindow)?;
+        if red.samples.len() != red_count || nir.samples.len() != nir_count {
+            return Err(Sentinel2NdviError::InvalidRasterWindow);
+        }
+        if red.width != nir.width || red.height != nir.height {
+            return Err(Sentinel2NdviError::MismatchedBandDimensions);
+        }
+        match (&red.grid, &nir.grid) {
+            (Some(red_grid), Some(nir_grid)) => {
+                if !is_valid_spatial_grid(red_grid, red.width, red.height)
+                    || !is_valid_spatial_grid(nir_grid, nir.width, nir.height)
+                {
+                    return Err(Sentinel2NdviError::InvalidSpatialGrid);
+                }
+                let same_transform = red_grid.transform.iter().zip(nir_grid.transform.iter())
+                    .all(|(left, right)| (left - right).abs() <= 1e-9);
+                if !same_coordinate_reference_system(&red_grid.crs, &nir_grid.crs)
+                    || !same_transform
+                {
+                    return Err(Sentinel2NdviError::MismatchedBandGrid);
+                }
+            }
+            (None, None) => {}
+            _ => return Err(Sentinel2NdviError::MismatchedBandGrid),
+        }
+
+        for (red_sample, nir_sample) in red.samples.iter().copied().zip(nir.samples.iter().copied()) {
+            self.push(red_sample, nir_sample)?;
+        }
+        Ok(())
+    }
+
     pub fn finish(self) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError> {
         if self.valid_pixels == 0 {
             return Err(Sentinel2NdviError::NoValidPixels);
