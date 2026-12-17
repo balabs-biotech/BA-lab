@@ -315,6 +315,25 @@ pub fn calculate_sentinel2_ndvi(
     calculate_sentinel2_ndvi_from_pairs(samples.iter().copied())
 }
 
+/// Aggregates aligned pixel pairs from successive raster windows.
+///
+/// Each inner iterator represents one already-aligned B04/B08 window. The
+/// function consumes windows incrementally and retains only running summary
+/// statistics, allowing callers to process a scene tile-by-tile instead of
+/// building a full-scene paired-sample buffer. Window geometry and alignment
+/// must be validated by the raster adapter before samples are passed here.
+pub fn calculate_sentinel2_ndvi_from_windows<I, W>(
+    windows: I,
+) -> Result<Sentinel2NdviStatistics, Sentinel2NdviError>
+where
+    I: IntoIterator<Item = W>,
+    W: IntoIterator<Item = (Option<f64>, Option<f64>)>,
+{
+    calculate_sentinel2_ndvi_from_pairs(
+        windows.into_iter().flat_map(|window| window.into_iter()),
+    )
+}
+
 /// Accumulates aligned samples from any iterator without materializing a paired
 /// pixel buffer. This keeps full-scene processing bounded to the decoded bands
 /// and the running statistics.
@@ -445,7 +464,7 @@ mod tests {
             vec![(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))],
             vec![(None, Some(0.4)), (Some(0.0), Some(0.0))],
         ];
-        let stats = calculate_sentinel2_ndvi_from_windows(windows.iter()).unwrap();
+        let stats = calculate_sentinel2_ndvi_from_windows(windows.iter().map(|window| window.iter().copied())).unwrap();
         assert_eq!(stats.valid_pixels(), 2);
         assert_eq!(stats.no_data_pixels(), 1);
         assert_eq!(stats.zero_reflectance_pixels(), 1);
@@ -453,7 +472,7 @@ mod tests {
 
         let empty: Vec<Vec<(Option<f64>, Option<f64>)>> = Vec::new();
         assert_eq!(
-            calculate_sentinel2_ndvi_from_windows(empty.iter()),
+            calculate_sentinel2_ndvi_from_windows(empty.iter().map(|window| window.iter().copied())),
             Err(Sentinel2NdviError::NoValidPixels)
         );
     }
