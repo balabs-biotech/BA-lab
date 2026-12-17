@@ -487,9 +487,13 @@ impl Sentinel2NdviAccumulator {
             _ => return Err(Sentinel2NdviError::MismatchedBandGrid),
         }
 
+        // Commit a window atomically: a malformed sample or counter overflow
+        // must not leave half of this window reflected in scene statistics.
+        let mut next = self.clone();
         for (red_sample, nir_sample) in red.samples.iter().copied().zip(nir.samples.iter().copied()) {
-            self.push(red_sample, nir_sample)?;
+            next.push(red_sample, nir_sample)?;
         }
+        *self = next;
         Ok(())
     }
 
