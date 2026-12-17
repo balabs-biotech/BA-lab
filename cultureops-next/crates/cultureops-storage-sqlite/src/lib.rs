@@ -1868,6 +1868,29 @@ impl SqliteTransaction {
         Ok(Some(evidence))
     }
 
+    /// Lists validated satellite scene evidence newest acquisition first.
+    /// The query remains bound to this transaction's user/organization scope.
+    pub fn list_satellite_scene_evidence(
+        &self,
+    ) -> Result<Vec<cultureops_green_tech::SatelliteSceneEvidence>, SqliteStorageError> {
+        let records = self.list_records("satellite_scene_evidence")?;
+        let mut scenes = records
+            .into_iter()
+            .map(|(record_id, payload)| {
+                let evidence = decode_satellite_scene_evidence(&payload)?;
+                if evidence.scene().id().as_str() != record_id {
+                    return Err(SqliteStorageError::InvalidStoredSatelliteEvidence);
+                }
+                Ok(evidence)
+            })
+            .collect::<Result<Vec<_>, SqliteStorageError>>()?;
+        scenes.sort_by(|left, right| {
+            right.scene().acquired_at().cmp(&left.scene().acquired_at())
+                .then_with(|| left.scene().id().as_str().cmp(right.scene().id().as_str()))
+        });
+        Ok(scenes)
+    }
+
     /// Persists one validated physical lot in this transaction's user/organization scope.
     /// Lot identifiers are immutable keys: a duplicate is rejected rather than overwritten.
     pub fn put_material_lot(&mut self, lot: &MaterialLot) -> Result<(), SqliteStorageError> {
