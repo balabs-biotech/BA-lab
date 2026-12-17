@@ -1450,6 +1450,51 @@ mod tests {
     }
 
     #[test]
+    fn windowed_pipeline_honors_caller_selected_window_count() {
+        struct ThreeWindows;
+        impl Sentinel2RasterWindowDecoder for ThreeWindows {
+            fn decode_aligned_windows<F>(
+                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
+                limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+            ) -> Result<(), Sentinel2RasterWindowStreamError>
+            where
+                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
+                    -> Result<(), Sentinel2AssetPipelineError>,
+            {
+                let grid = Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                );
+                for _ in 0..=limits.max_window_count() {
+                    consume_window(
+                        Sentinel2RasterBand::new_georeferenced(
+                            "B04", 1, 1, vec![Some(0.2)], grid.clone(),
+                        ),
+                        Sentinel2RasterBand::new_georeferenced(
+                            "B08", 1, 1, vec![Some(0.6)], grid.clone(),
+                        ),
+                    ).map_err(Sentinel2RasterWindowStreamError::Consumer)?;
+                }
+                Ok(())
+            }
+        }
+        let limits = Sentinel2RasterWindowDecodeLimits::default()
+            .with_max_window_count(2)
+            .unwrap();
+        let result = calculate_sentinel2_ndvi_from_windowed_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"), None,
+            &asset("asset-pipeline-scene", "B08"), None,
+            &ThreeWindows, limits,
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded)
+        );
+    }
+
+    #[test]
     fn windowed_pipeline_limits_window_count_without_stac_coverage_metadata() {
         struct ManyWindows;
         impl Sentinel2RasterWindowDecoder for ManyWindows {
