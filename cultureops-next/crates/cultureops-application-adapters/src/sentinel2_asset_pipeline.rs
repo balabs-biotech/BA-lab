@@ -1226,6 +1226,48 @@ mod tests {
     }
 
     #[test]
+    fn windowed_pipeline_rejects_conflicting_b04_b08_scene_grids_before_decoding() {
+        struct NeverDecode;
+        impl Sentinel2RasterWindowDecoder for NeverDecode {
+            fn decode_aligned_windows<F>(
+                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits, _consume_window: F,
+            ) -> Result<(), Sentinel2RasterWindowStreamError>
+            where
+                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
+                    -> Result<(), Sentinel2AssetPipelineError>,
+            {
+                panic!("conflicting B04/B08 scene grids must be rejected before decoding");
+            }
+        }
+        let metadata = |key: &str, origin_x: f64| StacAssetMetadata {
+            key: key.to_owned(),
+            href: format!("https://catalogue.example/{key}.tif"),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2]),
+                transform: Some(vec![10.0, 0.0, origin_x, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let result = calculate_sentinel2_ndvi_from_windowed_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"), Some(&metadata("B04", 500000.0)),
+            &asset("asset-pipeline-scene", "B08"), Some(&metadata("B08", 500010.0)),
+            &NeverDecode, Sentinel2RasterWindowDecodeLimits::default(),
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04/B08" })
+        );
+    }
+
+    #[test]
     fn windowed_pipeline_rejects_incomplete_scene_coverage() {
         struct OneWindowOnly;
         impl Sentinel2RasterWindowDecoder for OneWindowOnly {
