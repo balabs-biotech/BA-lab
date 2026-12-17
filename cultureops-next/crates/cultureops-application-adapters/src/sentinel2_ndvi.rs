@@ -1280,4 +1280,32 @@ mod tests {
         );
     }
 
+    #[test]
+    fn streaming_ndvi_change_accumulator_classifies_windows_without_retaining_pixels() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let earlier = Sentinel2RasterBand::new_georeferenced("NDVI", 3, 1, vec![Some(0.2), Some(0.5), None], grid.clone());
+        let later = Sentinel2RasterBand::new_georeferenced("NDVI", 3, 1, vec![Some(0.4), Some(0.48), Some(0.7)], grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
+        accumulator.push_window(&earlier, &later).unwrap();
+        let summary = accumulator.finish().unwrap();
+        assert_eq!(summary.improved_pixels(), 1);
+        assert_eq!(summary.degraded_pixels(), 1);
+        assert_eq!(summary.stable_pixels(), 1);
+        assert_eq!(summary.no_data_pixels(), 1);
+        assert_eq!(summary.total_pixels(), 4);
+    }
+
+    #[test]
+    fn streaming_ndvi_change_accumulator_rejects_misaligned_windows_atomically() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let first = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let shifted = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let earlier = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], first);
+        let later = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], shifted);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        assert_eq!(accumulator.push_window(&earlier, &later), Err(Sentinel2TemporalChangeError::MismatchedGrid));
+        assert_eq!(accumulator.finish().unwrap().total_pixels(), 0);
+    }
+
 }
