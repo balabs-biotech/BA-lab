@@ -438,6 +438,27 @@ mod tests {
 
 
     #[test]
+    fn calculates_ndvi_across_multiple_windows_without_materializing_full_scene() {
+        use super::{calculate_sentinel2_ndvi_from_windows, Sentinel2NdviError};
+
+        let windows = vec![
+            vec![(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))],
+            vec![(None, Some(0.4)), (Some(0.0), Some(0.0))],
+        ];
+        let stats = calculate_sentinel2_ndvi_from_windows(windows.iter()).unwrap();
+        assert_eq!(stats.valid_pixels(), 2);
+        assert_eq!(stats.no_data_pixels(), 1);
+        assert_eq!(stats.zero_reflectance_pixels(), 1);
+        assert!((stats.mean() - 0.5).abs() < 1e-12);
+
+        let empty: Vec<Vec<(Option<f64>, Option<f64>)>> = Vec::new();
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_windows(empty.iter()),
+            Err(Sentinel2NdviError::NoValidPixels)
+        );
+    }
+
+    #[test]
     fn raster_encoding_applies_scale_and_offset_and_masks_nodata_before_ndvi() {
         use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding};
         let encoding = Sentinel2RasterEncoding::new(Some(0.0), 0.0001, 0.0).unwrap();
