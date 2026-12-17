@@ -83,6 +83,7 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
     validate_matching_scene_shapes(red_metadata, nir_metadata)?;
 
     let mut accumulator = crate::Sentinel2NdviAccumulator::new();
+    let mut coverage = WindowCoverage::from_metadata(red_metadata)?;
     decoder.decode_aligned_windows(
         red_asset, red_metadata, nir_asset, nir_metadata, limits,
         |red, nir| {
@@ -96,6 +97,9 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
             }
             validate_window_stac_crs(red_metadata, &red, "B04")?;
             validate_window_stac_crs(nir_metadata, &nir, "B08")?;
+            if let Some(coverage) = coverage.as_mut() {
+                coverage.record(&red)?;
+            }
             accumulator.push_window(&red, &nir)
                 .map_err(Sentinel2AssetPipelineError::Calculation)?;
             Ok(())
@@ -105,6 +109,10 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
             Sentinel2AssetPipelineError::Decode { asset_key: "B04/B08 windows", reason },
         Sentinel2RasterWindowStreamError::Consumer(error) => error,
     })?;
+
+    if let Some(coverage) = coverage {
+        coverage.finish()?;
+    }
 
     let statistics = accumulator.finish()
         .map_err(Sentinel2AssetPipelineError::Calculation)?;
@@ -125,6 +133,116 @@ fn validate_matching_scene_shapes(
         }
     }
     Ok(())
+}
+
+/// Tracks rectangular decoded windows against the scene's STAC pixel grid.
+/// Storage grows with the number of windows, not with the number of raster pixels.
+struct WindowCoverage {
+    scene_grid: Sentinel2RasterGrid,
+    scene_width: usize,
+    scene_height: usize,
+    rectangles: Vec<(usize, usize, usize, usize)>,
+    covered_pixels: usize,
+}
+
+impl WindowCoverage {
+    fn from_metadata(
+        metadata: Option<&StacAssetMetadata>,
+    ) -> Result<Option<Self>, Sentinel2AssetPipelineError> {
+        let Some(projection) = metadata.and_then(|asset| asset.projection.as_ref()) else {
+            return Ok(None);
+        };
+        let (Some([rows, columns]), Some(scene_grid)) =
+            (projection.shape, projection.to_sentinel2_raster_grid())
+        else {
+            return Ok(None);
+        };
+        let (Some(scene_height), Some(scene_width)) =
+            (usize::try_from(rows).ok(), usize::try_from(columns).ok())
+        else {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        };
+        if scene_width == 0 || scene_height == 0 {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        }
+        Ok(Some(Self {
+            scene_grid,
+            scene_width,
+            scene_height,
+            rectangles: Vec::new(),
+            covered_pixels: 0,
+        }))
+    }
+
+    fn record(&mut self, band: &Sentinel2RasterBand) -> Result<(), Sentinel2AssetPipelineError> {
+        let Some(grid) = band.grid() else {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        };
+        let expected = self.scene_grid.transform();
+        let actual = grid.transform();
+        let close = |left: f64, right: f64| {
+            let tolerance = 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12);
+            (left - right).abs() <= tolerance
+        };
+        if !close(expected[1], actual[1])
+            || !close(expected[2], actual[2])
+            || !close(expected[4], actual[4])
+            || !close(expected[5], actual[5])
+            || !same_crs_identifier(self.scene_grid.crs(), grid.crs())
+        {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        }
+
+        let dx = actual[0] - expected[0];
+        let dy = actual[3] - expected[3];
+        let determinant = expected[1] * expected[5] - expected[2] * expected[4];
+        if !determinant.is_finite() || determinant.abs() < f64::EPSILON {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        }
+        let column = (dx * expected[5] - expected[2] * dy) / determinant;
+        let row = (expected[1] * dy - dx * expected[4]) / determinant;
+        let rounded_column = column.round();
+        let rounded_row = row.round();
+        if !close(column, rounded_column) || !close(row, rounded_row)
+            || rounded_column < 0.0 || rounded_row < 0.0
+        {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        }
+        let x = rounded_column as usize;
+        let y = rounded_row as usize;
+        let width = band.width();
+        let height = band.height();
+        let Some(right) = x.checked_add(width) else {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        };
+        let Some(bottom) = y.checked_add(height) else {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        };
+        if width == 0 || height == 0 || right > self.scene_width || bottom > self.scene_height {
+            return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+        }
+
+        for &(other_x, other_y, other_right, other_bottom) in &self.rectangles {
+            if x < other_right && right > other_x && y < other_bottom && bottom > other_y {
+                return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
+            }
+        }
+        let area = width.checked_mul(height)
+            .ok_or(Sentinel2AssetPipelineError::InvalidWindowCoverage)?;
+        self.covered_pixels = self.covered_pixels.checked_add(area)
+            .ok_or(Sentinel2AssetPipelineError::InvalidWindowCoverage)?;
+        self.rectangles.push((x, y, right, bottom));
+        Ok(())
+    }
+
+    fn finish(self) -> Result<(), Sentinel2AssetPipelineError> {
+        let expected_pixels = self.scene_width.checked_mul(self.scene_height)
+            .ok_or(Sentinel2AssetPipelineError::InvalidWindowCoverage)?;
+        if self.covered_pixels != expected_pixels {
+            return Err(Sentinel2AssetPipelineError::IncompleteWindowCoverage);
+        }
+        Ok(())
+    }
 }
 
 fn validate_window_pixel_budget(
@@ -218,6 +336,8 @@ pub enum Sentinel2AssetPipelineError {
     BandIdentityMismatch,
     MissingSpatialGrid { asset_key: &'static str },
     StacRasterMetadataMismatch { asset_key: &'static str },
+    IncompleteWindowCoverage,
+    InvalidWindowCoverage,
     RasterTooLarge { asset_key: &'static str },
     Decode { asset_key: &'static str, reason: String },
     Calculation(Sentinel2NdviError),
