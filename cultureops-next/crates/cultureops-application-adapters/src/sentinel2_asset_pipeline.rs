@@ -1283,6 +1283,45 @@ mod tests {
     }
 
     #[test]
+    fn windowed_pipeline_rejects_partial_scene_grid_metadata_instead_of_skipping_coverage() {
+        struct NeverDecode;
+        impl Sentinel2RasterWindowDecoder for NeverDecode {
+            fn decode_aligned_windows<F>(
+                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits, _consume_window: F,
+            ) -> Result<(), Sentinel2RasterWindowStreamError>
+            where
+                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
+                    -> Result<(), Sentinel2AssetPipelineError>,
+            {
+                panic!("partial scene-grid metadata must be rejected before decoding");
+            }
+        }
+        let metadata = StacAssetMetadata {
+            key: "B04".to_owned(),
+            href: "https://catalogue.example/B04.tif".to_owned(),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([100, 100]),
+                transform: None,
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let result = calculate_sentinel2_ndvi_from_windowed_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"), Some(&metadata),
+            &asset("asset-pipeline-scene", "B08"), None,
+            &NeverDecode, Sentinel2RasterWindowDecodeLimits::default(),
+        );
+        assert_eq!(result, Err(Sentinel2AssetPipelineError::InvalidWindowCoverage));
+    }
+
+    #[test]
     fn windowed_pipeline_rejects_incomplete_scene_coverage() {
         struct OneWindowOnly;
         impl Sentinel2RasterWindowDecoder for OneWindowOnly {
