@@ -679,6 +679,40 @@ mod tests {
     }
 
     #[test]
+    fn merges_independent_window_statistics_without_replaying_pixels() {
+        use super::{calculate_sentinel2_ndvi, Sentinel2NdviError};
+
+        let mut first = calculate_sentinel2_ndvi(&[
+            (Some(0.2), Some(0.6)),
+            (None, Some(0.4)),
+        ]).unwrap();
+        let second = calculate_sentinel2_ndvi(&[
+            (Some(0.1), Some(0.3)),
+            (Some(0.0), Some(0.0)),
+        ]).unwrap();
+
+        first.merge(&second).unwrap();
+
+        assert_eq!(first.valid_pixels(), 2);
+        assert_eq!(first.no_data_pixels(), 1);
+        assert_eq!(first.zero_reflectance_pixels(), 1);
+        assert!((first.minimum() - 0.5).abs() < 1e-12);
+        assert!((first.maximum() - 0.5).abs() < 1e-12);
+        assert!((first.mean() - 0.5).abs() < 1e-12);
+
+        let mut invalid = calculate_sentinel2_ndvi(&[(Some(0.2), Some(0.6))]).unwrap();
+        let invalid_counts = super::Sentinel2NdviStatistics {
+            valid_pixels: usize::MAX,
+            no_data_pixels: 0,
+            zero_reflectance_pixels: 0,
+            minimum: 0.0,
+            maximum: 0.0,
+            mean: 0.0,
+        };
+        assert_eq!(invalid.merge(&invalid_counts), Err(Sentinel2NdviError::StatisticsOverflow));
+    }
+
+    #[test]
     fn calculates_ndvi_statistics_from_a_stream_of_aligned_band_samples() {
         use super::{calculate_sentinel2_ndvi_from_pairs, Sentinel2NdviError};
 
