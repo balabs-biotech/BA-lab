@@ -1418,4 +1418,17 @@ mod tests {
         assert_eq!(accumulator.finish().unwrap().total_pixels(), 0);
     }
 
+    #[test]
+    fn streaming_ndvi_change_accumulator_rejects_invalid_samples_and_dimensions() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let invalid = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(1.2)], grid.clone());
+        let valid = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid.clone());
+        let wrong_size = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        assert_eq!(accumulator.push_window(&invalid, &valid), Err(Sentinel2TemporalChangeError::InvalidNdviSample));
+        assert_eq!(accumulator.push_window(&valid, &wrong_size), Err(Sentinel2TemporalChangeError::MismatchedDimensions));
+        assert_eq!(accumulator.finish().unwrap().total_pixels(), 0);
+    }
+
 }
