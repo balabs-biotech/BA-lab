@@ -1246,4 +1246,15 @@ mod tests {
         assert_eq!(compare_sentinel2_ndvi_rasters(&earlier, &earlier, f64::NAN), Err(Sentinel2TemporalChangeError::InvalidThreshold));
     }
 
+    #[test]
+    fn temporal_raster_comparison_rejects_threshold_above_possible_ndvi_delta() {
+        use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let raster = Sentinel2NdviRaster::new(1, 1, vec![Some(0.4)], grid).unwrap();
+        assert_eq!(
+            compare_sentinel2_ndvi_rasters(&raster, &raster, 2.01),
+            Err(Sentinel2TemporalChangeError::InvalidThreshold)
+        );
+    }
+
 }
