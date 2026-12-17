@@ -3,7 +3,7 @@
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
-use cultureops_green_tech::SatelliteNdviProduct;
+use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
 /// Failure stages for authenticated local satellite-index access.
@@ -71,6 +71,54 @@ where
         .commit()
         .map_err(SatelliteNdviRuntimeError::Storage)?;
     Ok(product)
+}
+
+
+/// One authenticated, offline-ready scene card for the GreenTech dashboard.
+/// The derived product is optional until NDVI processing has completed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdviDashboard {
+    pub evidence: SatelliteSceneEvidence,
+    pub product: Option<SatelliteNdviProduct>,
+}
+
+/// Loads scene provenance and its optional NDVI result from one authenticated
+/// local SQLite scope. Returns None when the scene is not stored on this device.
+pub fn get_satellite_ndvi_dashboard<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    scene_id: &str,
+) -> Result<Option<SatelliteNdviDashboard>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let Some(evidence) = transaction
+        .load_satellite_scene_evidence(scene_id)
+        .map_err(SatelliteNdviRuntimeError::Storage)?
+    else {
+        transaction
+            .commit()
+            .map_err(SatelliteNdviRuntimeError::Storage)?;
+        return Ok(None);
+    };
+    let product = transaction
+        .load_satellite_ndvi_product(scene_id)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(Some(SatelliteNdviDashboard { evidence, product }))
 }
 
 #[cfg(test)]
