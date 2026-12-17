@@ -19,7 +19,7 @@ pub struct Sentinel2RasterDecodeLimits {
 }
 
 impl Sentinel2RasterDecodeLimits {
-    pub const DEFAULT_MAX_PIXELS: usize = 12_000_000;
+    pub const DEFAULT_MAX_PIXELS: usize = 4_000_000;
 
     pub fn new(max_pixels: usize) -> Option<Self> {
         (max_pixels > 0).then_some(Self { max_pixels })
@@ -753,6 +753,54 @@ mod tests {
         );
     }
 
+
+    struct OversizedDecodedFixture;
+
+    impl Sentinel2RasterDecoder for OversizedDecodedFixture {
+        fn decode_reflectance_band(
+            &self,
+            asset: &StacDownloadedAsset,
+            _limits: Sentinel2RasterDecodeLimits,
+        ) -> Result<Sentinel2RasterBand, String> {
+            Ok(Sentinel2RasterBand::new_georeferenced(
+                asset.key.clone(),
+                2,
+                2,
+                vec![Some(0.2); 4],
+                Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                ),
+            ))
+        }
+    }
+
+    #[test]
+    fn rejects_decoded_raster_that_exceeds_the_decoder_pixel_budget() {
+        let limits = Sentinel2RasterDecodeLimits::new(3).unwrap();
+        let result = calculate_sentinel2_ndvi_from_assets_with_limits(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &OversizedDecodedFixture,
+            limits,
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" })
+        );
+    }
+
+    #[test]
+    fn decode_limits_reject_zero_and_default_to_four_megapixels_per_band() {
+        assert!(Sentinel2RasterDecodeLimits::new(0).is_none());
+        assert_eq!(
+            Sentinel2RasterDecodeLimits::default().max_pixels(),
+            4_000_000
+        );
+    }
     #[test]
     fn rejects_assets_from_another_scene_before_decoding() {
         let result = calculate_sentinel2_ndvi_from_assets(
