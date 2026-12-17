@@ -1225,8 +1225,8 @@ mod tests {
     fn temporal_raster_comparison_classifies_pixel_changes_on_identical_grids() {
         use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid};
         let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let earlier = Sentinel2NdviRaster::new(3, 1, vec![Some(0.2), Some(0.5), None], grid.clone()).unwrap();
-        let later = Sentinel2NdviRaster::new(3, 1, vec![Some(0.4), Some(0.48), Some(0.7)], grid).unwrap();
+        let earlier = Sentinel2NdviRaster::new(1_700_000_000, 3, 1, vec![Some(0.2), Some(0.5), None], grid.clone()).unwrap();
+        let later = Sentinel2NdviRaster::new(1_800_000_000, 3, 1, vec![Some(0.4), Some(0.48), Some(0.7)], grid).unwrap();
         let change = compare_sentinel2_ndvi_rasters(&earlier, &later, 0.05).unwrap();
         assert_eq!(change.improved_pixels(), 1);
         assert_eq!(change.degraded_pixels(), 1);
@@ -1240,8 +1240,8 @@ mod tests {
         use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
         let first = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
         let shifted = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
-        let earlier = Sentinel2NdviRaster::new(1, 1, vec![Some(0.2)], first).unwrap();
-        let later = Sentinel2NdviRaster::new(1, 1, vec![Some(0.3)], shifted).unwrap();
+        let earlier = Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.2)], first).unwrap();
+        let later = Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.3)], shifted).unwrap();
         assert_eq!(compare_sentinel2_ndvi_rasters(&earlier, &later, 0.01), Err(Sentinel2TemporalChangeError::MismatchedGrid));
         assert_eq!(compare_sentinel2_ndvi_rasters(&earlier, &earlier, f64::NAN), Err(Sentinel2TemporalChangeError::InvalidThreshold));
     }
@@ -1250,10 +1250,22 @@ mod tests {
     fn temporal_raster_comparison_rejects_threshold_above_possible_ndvi_delta() {
         use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
         let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let raster = Sentinel2NdviRaster::new(1, 1, vec![Some(0.4)], grid).unwrap();
+        let raster = Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.4)], grid).unwrap();
         assert_eq!(
             compare_sentinel2_ndvi_rasters(&raster, &raster, 2.01),
             Err(Sentinel2TemporalChangeError::InvalidThreshold)
+        );
+    }
+
+    #[test]
+    fn temporal_raster_comparison_rejects_non_chronological_acquisitions() {
+        use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let newer = Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.4)], grid.clone()).unwrap();
+        let older = Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.3)], grid).unwrap();
+        assert_eq!(
+            compare_sentinel2_ndvi_rasters(&newer, &older, 0.01),
+            Err(Sentinel2TemporalChangeError::NonChronologicalAcquisitions)
         );
     }
 
