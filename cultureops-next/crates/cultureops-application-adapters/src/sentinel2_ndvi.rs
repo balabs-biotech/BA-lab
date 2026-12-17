@@ -30,6 +30,7 @@ pub enum Sentinel2TemporalChangeError {
     InvalidThreshold,
     InvalidGrid,
     TileLimitExceeded,
+    DuplicateTile,
     NonChronologicalAcquisitions,
     MismatchedDimensions,
     MismatchedGrid,
@@ -186,6 +187,14 @@ impl Sentinel2NdviChangeAccumulator {
             return Err(Sentinel2TemporalChangeError::MismatchedGrid);
         }
 
+        if self.summary.tiles.iter().any(|tile| {
+            tile.width == earlier.width
+                && tile.height == earlier.height
+                && same_coordinate_reference_system(tile.grid.crs(), earlier_grid.crs())
+                && tile.grid.transform().iter().zip(earlier_grid.transform()).all(|(left, right)| (left - right).abs() <= 1e-9)
+        }) {
+            return Err(Sentinel2TemporalChangeError::DuplicateTile);
+        }
         if self.summary.tiles.len() >= 4096 {
             return Err(Sentinel2TemporalChangeError::TileLimitExceeded);
         }
