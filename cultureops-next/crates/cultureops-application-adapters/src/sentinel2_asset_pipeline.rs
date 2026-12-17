@@ -1272,6 +1272,55 @@ mod tests {
     }
 
     #[test]
+    fn windowed_pipeline_rejects_overlapping_windows() {
+        struct DuplicateWindow;
+        impl Sentinel2RasterWindowDecoder for DuplicateWindow {
+            fn decode_aligned_windows<F>(
+                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+            ) -> Result<(), Sentinel2RasterWindowStreamError>
+            where
+                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
+                    -> Result<(), Sentinel2AssetPipelineError>,
+            {
+                let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+                for _ in 0..2 {
+                    consume_window(
+                        Sentinel2RasterBand::new_georeferenced("B04", 1, 1, vec![Some(0.2)], grid.clone()),
+                        Sentinel2RasterBand::new_georeferenced("B08", 1, 1, vec![Some(0.6)], grid.clone()),
+                    ).map_err(Sentinel2RasterWindowStreamError::Consumer)?;
+                }
+                Ok(())
+            }
+        }
+        let metadata = |key: &str| StacAssetMetadata {
+            key: key.to_owned(),
+            href: format!("https://catalogue.example/{key}.tif"),
+            media_type: Some("image/tiff".to_owned()),
+            roles: vec!["data".to_owned()],
+            raster_bands: None,
+            projection: Some(crate::StacAssetProjectionMetadata {
+                shape: Some([1, 2]),
+                transform: Some(vec![10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                epsg: Some(32631),
+                code: None,
+                wkt2: None,
+            }),
+        };
+        let result = calculate_sentinel2_ndvi_from_windowed_assets(
+            &evidence(),
+            &asset("asset-pipeline-scene", "B04"), Some(&metadata("B04")),
+            &asset("asset-pipeline-scene", "B08"), Some(&metadata("B08")),
+            &DuplicateWindow, Sentinel2RasterWindowDecodeLimits::default(),
+        );
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::InvalidWindowCoverage)
+        );
+    }
+
+    #[test]
     fn window_stream_preserves_decoder_failures_as_decode_errors() {
         struct FailingWindowDecoder;
         impl Sentinel2RasterWindowDecoder for FailingWindowDecoder {
