@@ -364,4 +364,35 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(database);
     }
+    #[test]
+    fn satellite_scene_listing_is_newest_first_and_keeps_scene_evidence() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+        let older_scene = SatelliteScene::new(
+            "ndvi-scene-older", EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a", 1_700_000_000, Some(2.0), [-1.0,35.0,2.0,37.0],
+            "https://catalogue.example/items/ndvi-scene-older",
+        ).unwrap();
+        let newer_scene = SatelliteScene::new(
+            "ndvi-scene-newer", EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a", 1_800_000_000, Some(3.0), [-1.0,35.0,2.0,37.0],
+            "https://catalogue.example/items/ndvi-scene-newer",
+        ).unwrap();
+        let assets = || vec![
+            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+        ];
+        let older = SatelliteSceneEvidence::new(older_scene, assets()).unwrap();
+        let newer = SatelliteSceneEvidence::new(newer_scene, assets()).unwrap();
+        write.put_satellite_scene_evidence(&older).unwrap();
+        write.put_satellite_scene_evidence(&newer).unwrap();
+        let listed = write.list_satellite_scene_evidence().unwrap();
+        assert_eq!(listed.iter().map(|item| item.scene().id().as_str()).collect::<Vec<_>>(),
+            vec!["ndvi-scene-newer", "ndvi-scene-older"]);
+        write.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
 }
