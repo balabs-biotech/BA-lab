@@ -167,10 +167,14 @@ impl WindowCoverage {
         let Some(projection) = metadata.and_then(|asset| asset.projection.as_ref()) else {
             return Ok(None);
         };
-        let (Some([rows, columns]), Some(scene_grid)) =
-            (projection.shape, projection.to_sentinel2_raster_grid())
-        else {
-            return Ok(None);
+        let shape = projection.shape;
+        let scene_grid = projection.to_sentinel2_raster_grid();
+        let (rows, columns, scene_grid) = match (shape, scene_grid) {
+            (None, None) => return Ok(None),
+            (Some([rows, columns]), Some(grid)) => (rows, columns, grid),
+            // Partial grid metadata is not enough to prove full-scene coverage.
+            // Fail closed rather than silently disabling the coverage check.
+            _ => return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage),
         };
         let (Some(scene_height), Some(scene_width)) =
             (usize::try_from(rows).ok(), usize::try_from(columns).ok())
