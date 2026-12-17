@@ -85,8 +85,8 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
             asset_key: "B04/B08 window",
             reason,
         })?;
-        validate_window_pixel_budget(&red, limits)?;
-        validate_window_pixel_budget(&nir, limits)?;
+        validate_window_pixel_budget(&red, "B04", limits)?;
+        validate_window_pixel_budget(&nir, "B08", limits)?;
         if red.grid().is_none() {
             return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B04" });
         }
@@ -122,11 +122,12 @@ fn validate_matching_scene_shapes(
 
 fn validate_window_pixel_budget(
     band: &Sentinel2RasterBand,
+    asset_key: &'static str,
     limits: Sentinel2RasterWindowDecodeLimits,
 ) -> Result<(), Sentinel2AssetPipelineError> {
     if band.width().checked_mul(band.height())
         .map_or(true, |pixels| pixels > limits.max_window_pixels()) {
-        return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: band.asset_key() });
+        return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
     }
     Ok(())
 }
