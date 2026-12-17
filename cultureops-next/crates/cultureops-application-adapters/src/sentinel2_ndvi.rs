@@ -620,6 +620,29 @@ mod tests {
     }
 
     #[test]
+    fn accumulator_rejects_invalid_sample_without_partially_committing_window() {
+        use super::{Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+
+        let grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+        );
+        let red = Sentinel2RasterBand::new_georeferenced(
+            "B04", 2, 1, vec![Some(0.2), Some(-0.1)], grid.clone(),
+        );
+        let nir = Sentinel2RasterBand::new_georeferenced(
+            "B08", 2, 1, vec![Some(0.6), Some(0.4)], grid,
+        );
+
+        let mut accumulator = Sentinel2NdviAccumulator::new();
+        assert_eq!(
+            accumulator.push_window(&red, &nir),
+            Err(Sentinel2NdviError::InvalidReflectance)
+        );
+        assert_eq!(accumulator.finish(), Err(Sentinel2NdviError::NoValidPixels));
+    }
+
+    #[test]
     fn accumulator_rejects_misaligned_window_before_adding_any_pixels() {
         use super::{Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
 
