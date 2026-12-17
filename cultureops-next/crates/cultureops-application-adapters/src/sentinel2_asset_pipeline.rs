@@ -83,7 +83,11 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
     validate_matching_scene_shapes(red_metadata, nir_metadata)?;
 
     let mut accumulator = crate::Sentinel2NdviAccumulator::new();
-    let mut coverage = WindowCoverage::from_metadata(red_metadata)?;
+    // Either band may carry the only complete scene-grid description. Validate
+    // both independently so partial B08 metadata cannot bypass coverage checks.
+    let red_coverage = WindowCoverage::from_metadata(red_metadata)?;
+    let nir_coverage = WindowCoverage::from_metadata(nir_metadata)?;
+    let mut coverage = red_coverage.or(nir_coverage);
     decoder.decode_aligned_windows(
         red_asset, red_metadata, nir_asset, nir_metadata, limits,
         |red, nir| {
