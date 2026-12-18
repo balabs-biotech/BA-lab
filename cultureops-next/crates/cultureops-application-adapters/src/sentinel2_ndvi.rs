@@ -2780,6 +2780,7 @@ mod tests {
 }
 
 
+
 /// Exports a persisted NDVI change record as WGS84 GeoJSON without loading raster pixels.
 pub fn export_satellite_ndvi_change_record_wgs84(
     record: &cultureops_green_tech::SatelliteNdviChangeRecord,
