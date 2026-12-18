@@ -165,3 +165,40 @@ No Unicode normalization, trimming, case folding, locale conversion or line-endi
 The payload does not embed authenticated user or organization identifiers. Those remain outside the domain payload and are bound by the synchronization scope and server-side authenticated identity.
 
 The Rust tests pin a byte-for-byte test vector and cover culture/sample target tags, optional-field presence, negative zero and Unicode determinism. These tests prove the Rust encoder's output; they do not yet prove a server decoder or cross-language implementation. Before enabling production delivery, the PostgreSQL adapter must implement the exact same decoder and verify the same published byte vector and digest. Any change to field order, representation, or normalization requires a new schema or canonicalization identifier; this v1 identifier must never be reinterpreted.
+
+### 6.1 Version-preserving measurement schema v2
+
+The core also now defines an additive measurement schema v2:
+
+- payload kind: `measurement`;
+- payload schema version: `2`;
+- canonicalization identifier: `bal-measurement-bin-v2`;
+- six-byte magic/version prefix: ASCII `BALM`, then bytes `00 02`;
+- measurement identifier: u32 big-endian UTF-8 byte length, then exact UTF-8 bytes;
+- subject kind: `00` culture or `01` sample;
+- subject reference: u32 big-endian UTF-8 byte length, then exact UTF-8 bytes;
+- subject contract version: u16 unsigned big-endian, nonzero;
+- variable code: length-prefixed UTF-8;
+- value: exact IEEE-754 binary64 bit pattern, big-endian;
+- unit code: length-prefixed UTF-8;
+- timestamp: signed i64 two's-complement, big-endian;
+- method code and instrument identifier: each uses a one-byte presence tag (`00` absent, `01` present) and, when present, a length-prefixed UTF-8 value.
+
+The v2 subject contract version is part of the canonical bytes. It must be preserved by the server decoder and domain write; silently dropping it would make the server's stored meaning differ from the submitted operation. V1 and v2 are separate immutable contracts. The v1 encoder/decoder remains unchanged for historical queued operations.
+
+A pinned v2 test vector is:
+
+- logical record: ID `measure-1`, culture subject `culture-α` at contract version `2`, variable `temperature`, value `24.5`, unit `Cel`, timestamp `42`, method `probe`, no instrument;
+- canonical byte length: `85`;
+- canonical bytes (hex):
+
+```text
+42414c4d0002000000096d6561737572652d31000000000a63756c747572652dceb100020000000b74656d706572617475726540388000000000000000000343656c000000000000002a010000000570726f626500
+```
+
+- SHA-256: `0b03c8be04332b37aa6f59421bbcfc71c58cbca1ac40426b4add2ea34286c261`.
+
+The Rust suite pins the v2 bytes, round-trips culture and sample subjects, verifies subject-version preservation, and rejects truncated payloads, trailing bytes, unknown subject tags and zero contract versions. These are client-core tests only. The server adapter must independently reproduce the same bytes/digest and prove both v1 and v2 decoders against shared fixtures before advertising support for either schema.
+
+**Capability rule:** the server must advertise each supported pair explicitly: (`measurement`, 1, `bal-measurement-bin-v1`) and/or (`measurement`, 2, `bal-measurement-bin-v2`). A client may send only a pair explicitly advertised by the server. Support for v2 does not imply support for v1, or vice versa. Until the server decoder and PostgreSQL conformance suite pass for a pair, that pair must remain absent from production capabilities.
+
