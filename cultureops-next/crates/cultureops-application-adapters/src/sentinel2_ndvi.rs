@@ -2215,8 +2215,14 @@ mod tests {
         );
         assert_eq!(feature["features"][0]["properties"]["improved_pixels"], 4);
         assert_eq!(feature["features"][0]["properties"]["no_data_pixels"], 0);
-        assert_eq!(feature["features"][0]["properties"]["earlier_acquired_at"], 1_700_000_000);
-        assert_eq!(feature["features"][0]["properties"]["later_acquired_at"], 1_800_000_000);
+        assert_eq!(
+            feature["features"][0]["properties"]["earlier_acquired_at"],
+            1_700_000_000
+        );
+        assert_eq!(
+            feature["features"][0]["properties"]["later_acquired_at"],
+            1_800_000_000
+        );
     }
 
     #[test]
