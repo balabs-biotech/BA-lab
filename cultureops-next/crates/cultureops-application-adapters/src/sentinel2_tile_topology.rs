@@ -111,6 +111,12 @@ impl Sentinel2NdviTileComponentSummary {
         let total = self.classified_pixels();
         if total == 0 { 0.0 } else { self.stable_pixels as f64 / total as f64 }
     }
+
+    /// Share of all pixels that have no usable NDVI change data.
+    pub fn no_data_fraction(&self) -> f64 {
+        let total = self.total_pixels();
+        if total == 0 { 0.0 } else { self.no_data_pixels as f64 / total as f64 }
+    }
 }
 
 #[cfg(test)]
