@@ -10,7 +10,7 @@ pub trait Sentinel2NdviTileTopology {
 
     /// Returns physical surface metrics, restricted to recognized metre-based UTM CRSs.
     fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError>;
-
+\n    /// Ranks components for human review by degraded area, then degraded share. No-data is reported, never scored as degradation.\n    fn rank_tile_components_for_review(&self) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError>;\n
     /// Exports one WGS84 MultiPolygon feature per connected component, enriched with physical surface metrics.
     fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;
 }
@@ -72,6 +72,35 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
         }).collect()
     }
 
+
+    fn rank_tile_components_for_review(&self) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError> {
+        let mut ranked: Vec<Sentinel2TileComponentPriority> = self
+            .tile_component_surface_summaries()?
+            .into_iter()
+            .enumerate()
+            .map(|(component_index, surface)| Sentinel2TileComponentPriority {
+                component_index,
+                review_rank: 0,
+                tile_indices: surface.tile_indices,
+                improved_area_m2: surface.improved_area_m2,
+                degraded_area_m2: surface.degraded_area_m2,
+                stable_area_m2: surface.stable_area_m2,
+                no_data_area_m2: surface.no_data_area_m2,
+                degraded_fraction: surface.degraded_fraction(),
+                no_data_fraction: surface.no_data_fraction(),
+            })
+            .collect();
+
+        ranked.sort_by(|left, right| {
+            right.degraded_area_m2.total_cmp(&left.degraded_area_m2)
+                .then_with(|| right.degraded_fraction.total_cmp(&left.degraded_fraction))
+                .then_with(|| left.component_index.cmp(&right.component_index))
+        });
+        for (index, component) in ranked.iter_mut().enumerate() {
+            component.review_rank = index + 1;
+        }
+        Ok(ranked)
+    }
 
     fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError> {
         use crate::sentinel2_ndvi::Sentinel2TemporalChangeError;
@@ -255,6 +284,32 @@ fn utm_pixel_area_m2(tile: &Sentinel2NdviChangeTileSummary) -> Result<f64, Senti
         return Err(Sentinel2TileSurfaceError::InvalidPixelArea);
     }
     Ok(pixel_area)
+}
+
+/// Transparent review ordering for a connected component; this is not an agronomic diagnosis.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2TileComponentPriority {
+    component_index: usize,
+    review_rank: usize,
+    tile_indices: Vec<usize>,
+    improved_area_m2: f64,
+    degraded_area_m2: f64,
+    stable_area_m2: f64,
+    no_data_area_m2: f64,
+    degraded_fraction: f64,
+    no_data_fraction: f64,
+}
+
+impl Sentinel2TileComponentPriority {
+    pub fn component_index(&self) -> usize { self.component_index }
+    pub fn review_rank(&self) -> usize { self.review_rank }
+    pub fn tile_indices(&self) -> &[usize] { &self.tile_indices }
+    pub fn improved_area_m2(&self) -> f64 { self.improved_area_m2 }
+    pub fn degraded_area_m2(&self) -> f64 { self.degraded_area_m2 }
+    pub fn stable_area_m2(&self) -> f64 { self.stable_area_m2 }
+    pub fn no_data_area_m2(&self) -> f64 { self.no_data_area_m2 }
+    pub fn degraded_fraction(&self) -> f64 { self.degraded_fraction }
+    pub fn no_data_fraction(&self) -> f64 { self.no_data_fraction }
 }
 
 /// Bounded aggregate statistics for one connected spatial component.
