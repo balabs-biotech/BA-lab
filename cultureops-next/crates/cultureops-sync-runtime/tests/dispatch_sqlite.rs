@@ -2096,3 +2096,66 @@ fn sqlite_outbox_isolates_identical_operation_ids_between_users_in_one_organizat
     drop(store);
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn sqlite_delivery_claims_are_isolated_by_user_even_for_identical_operation_ids() {
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "cultureops-sync-claim-isolation-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let first_context = ApplicationContext::new(
+        UserId::parse("claim-user-one").unwrap(),
+        OrganizationId::parse("claim-shared-org").unwrap(),
+        RequestId::parse("claim-request-one").unwrap(),
+    );
+    let second_context = ApplicationContext::new(
+        UserId::parse("claim-user-two").unwrap(),
+        OrganizationId::parse("claim-shared-org").unwrap(),
+        RequestId::parse("claim-request-two").unwrap(),
+    );
+    let first_scope = LocalStorageScope::from_context(&first_context);
+    let second_scope = LocalStorageScope::from_context(&second_context);
+    let operation_id = SyncOperationId::parse("shared-operation-id").unwrap();
+    let store = SqliteLocalStore::open(&path).unwrap();
+
+    for scope in [&first_scope, &second_scope] {
+        let operation = SyncOperation::new(operation_id.clone(), scope.clone(), "payload");
+        let mut transaction = store.begin_local(scope).unwrap();
+        store.enqueue(&mut transaction, scope, operation).unwrap();
+        transaction.commit().unwrap();
+    }
+
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    for (scope, owner) in [
+        (&first_scope, "claim-owner-one"),
+        (&second_scope, "claim-owner-two"),
+    ] {
+        let result = claim_next_delivery(
+            &store,
+            &store,
+            SyncRuntimeClaimRequest {
+                scope,
+                read_limit: 8,
+                now: 100,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &policy,
+                owner_token: SyncDeliveryOwnerToken::parse(owner).unwrap(),
+                lease_duration_seconds: 30,
+            },
+        )
+        .unwrap();
+        match result {
+            SyncRuntimeClaimOutcome::Claimed { operation, lease } => {
+                assert_eq!(operation.id(), &operation_id);
+                assert_eq!(lease.owner_token().as_str(), owner);
+            }
+            other => panic!("expected independent tenant claim, got {other:?}"),
+        }
+    }
+
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
