@@ -2778,3 +2778,117 @@ mod tests {
         );
     }
 }
+
+
+/// Exports a persisted NDVI change record as WGS84 GeoJSON without loading raster pixels.
+pub fn export_satellite_ndvi_change_record_wgs84(
+    record: &cultureops_green_tech::SatelliteNdviChangeRecord,
+) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
+    let epsg = parse_epsg_code(record.crs())
+        .ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
+    let transform = record.affine_transform();
+    let coordinate = |column: f64, row: f64| {
+        [
+            transform[0] * column + transform[1] * row + transform[2],
+            transform[3] * column + transform[4] * row + transform[5],
+        ]
+    };
+    let width = record.width() as f64;
+    let height = record.height() as f64;
+    let source_corners = [
+        coordinate(0.0, 0.0),
+        coordinate(width, 0.0),
+        coordinate(width, height),
+        coordinate(0.0, height),
+    ];
+    let mut ring = Vec::with_capacity(5);
+    for corner in source_corners {
+        ring.push(reproject_coordinate_to_wgs84(corner, epsg)?);
+    }
+    ring.push(ring[0]);
+    let mut bbox = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for [longitude, latitude] in ring.iter().take(4) {
+        bbox[0] = bbox[0].min(*longitude);
+        bbox[1] = bbox[1].min(*latitude);
+        bbox[2] = bbox[2].max(*longitude);
+        bbox[3] = bbox[3].max(*latitude);
+    }
+    Ok(serde_json::json!({
+        "type": "FeatureCollection",
+        "coordinate_reference_system": "EPSG:4326",
+        "bbox": bbox,
+        "features": [{
+            "type": "Feature",
+            "bbox": bbox,
+            "geometry": { "type": "Polygon", "coordinates": [ring] },
+            "properties": {
+                "earlier_scene_id": record.earlier_scene_id(),
+                "earlier_acquired_at": record.earlier_acquired_at(),
+                "later_scene_id": record.later_scene_id(),
+                "later_acquired_at": record.later_acquired_at(),
+                "source_crs": record.crs(),
+                "width": record.width(),
+                "height": record.height(),
+                "stable_threshold": record.stable_threshold(),
+                "improved_pixels": record.improved_pixels(),
+                "degraded_pixels": record.degraded_pixels(),
+                "stable_pixels": record.stable_pixels(),
+                "no_data_pixels": record.no_data_pixels(),
+                "total_pixels": record.total_pixels()
+            }
+        }]
+    }))
+}
+
+#[cfg(test)]
+mod persisted_change_record_export_tests {
+    use super::{export_satellite_ndvi_change_record_wgs84, Sentinel2TemporalChangeError};
+    use cultureops_green_tech::SatelliteNdviChangeRecord;
+
+    fn record(crs: &str) -> SatelliteNdviChangeRecord {
+        SatelliteNdviChangeRecord::new(
+            "scene-before",
+            1_700_000_000,
+            "scene-after",
+            1_800_000_000,
+            crs,
+            2,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            1,
+            1,
+            0,
+            0,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn persisted_change_record_exports_affine_footprint_and_metrics_as_wgs84_geojson() {
+        let collection = export_satellite_ndvi_change_record_wgs84(&record("EPSG:32631"))
+            .unwrap();
+
+        assert_eq!(collection["type"], "FeatureCollection");
+        assert_eq!(collection["coordinate_reference_system"], "EPSG:4326");
+        assert_eq!(collection["features"][0]["geometry"]["type"], "Polygon");
+        assert_eq!(collection["features"][0]["geometry"]["coordinates"][0].as_array().unwrap().len(), 5);
+        assert_eq!(collection["features"][0]["properties"]["earlier_scene_id"], "scene-before");
+        assert_eq!(collection["features"][0]["properties"]["improved_pixels"], 1);
+        assert_eq!(collection["features"][0]["properties"]["degraded_pixels"], 1);
+        assert!(collection["bbox"].is_array());
+    }
+
+    #[test]
+    fn persisted_change_record_export_rejects_unsupported_projection() {
+        assert_eq!(
+            export_satellite_ndvi_change_record_wgs84(&record("EPSG:999999")),
+            Err(Sentinel2TemporalChangeError::UnsupportedCrs)
+        );
+    }
+}
