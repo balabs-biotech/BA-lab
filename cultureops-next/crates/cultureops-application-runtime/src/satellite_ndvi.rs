@@ -968,12 +968,9 @@ mod tests {
         .unwrap();
         save_satellite_ndvi_change_record(&sessions, &credential, &store, &record).unwrap();
 
-        let maps = list_authenticated_satellite_ndvi_change_history_wgs84(
-            &sessions,
-            &credential,
-            &store,
-        )
-        .unwrap();
+        let maps =
+            list_authenticated_satellite_ndvi_change_history_wgs84(&sessions, &credential, &store)
+                .unwrap();
         assert_eq!(maps.len(), 1);
         assert_eq!(maps[0]["coordinate_reference_system"], "EPSG:4326");
         assert_eq!(maps[0]["features"][0]["properties"]["improved_pixels"], 1);
