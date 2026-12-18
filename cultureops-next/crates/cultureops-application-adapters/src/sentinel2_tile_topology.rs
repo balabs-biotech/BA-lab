@@ -136,6 +136,30 @@ mod tests {
     }
 
     #[test]
+    fn projected_utm_component_surface_uses_affine_pixel_area() {
+        let summary = summary_with_tiles(&[(500_000.0, 4_100_000.0), (500_010.0, 4_100_000.0)]);
+        let surfaces = summary.tile_component_surface_summaries().unwrap();
+        assert_eq!(surfaces.len(), 1);
+        assert!((surfaces[0].total_area_m2() - 200.0).abs() < 1e-9);
+        assert!((surfaces[0].improved_area_m2() - 200.0).abs() < 1e-9);
+        assert_eq!(surfaces[0].no_data_area_m2(), 0.0);
+    }
+
+    #[test]
+    fn geographic_crs_is_rejected_for_square_metre_area() {
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let grid = Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, 3.0, 0.0, -0.0001, 36.0]);
+        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
+        accumulator.push_window(&before, &after).unwrap();
+        let summary = accumulator.finish().unwrap();
+        assert_eq!(
+            summary.tile_component_surface_summaries(),
+            Err(Sentinel2TileSurfaceError::UnsupportedCrs)
+        );
+    }
+
+    #[test]
     fn no_data_share_uses_all_pixels_and_zero_classified_pixels_are_safe() {
         let summary = Sentinel2NdviTileComponentSummary {
             tile_indices: vec![0],
