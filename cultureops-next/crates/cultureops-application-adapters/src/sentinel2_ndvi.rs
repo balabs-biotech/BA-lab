@@ -1612,4 +1612,37 @@ mod tests {
         assert_eq!(summary.tiles().len(), 1);
     }
 
+    #[test]
+    fn streaming_change_summary_rejects_incomplete_scene_coverage() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let tile_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let scene_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], tile_grid.clone());
+        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], tile_grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&before, &after).unwrap();
+        assert_eq!(
+            accumulator.finish_with_scene_coverage(2, 1, &scene_grid),
+            Err(Sentinel2TemporalChangeError::IncompleteCoverage)
+        );
+    }
+
+    #[test]
+    fn streaming_change_summary_accepts_exact_full_scene_coverage() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let scene_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let left_grid = scene_grid.clone();
+        let right_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let left_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], left_grid.clone());
+        let left_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], left_grid);
+        let right_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], right_grid.clone());
+        let right_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.5)], right_grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&left_before, &left_after).unwrap();
+        accumulator.push_window(&right_before, &right_after).unwrap();
+        let summary = accumulator.finish_with_scene_coverage(2, 1, &scene_grid).unwrap();
+        assert_eq!(summary.total_pixels(), 2);
+        assert_eq!(summary.tiles().len(), 2);
+    }
+
 }
