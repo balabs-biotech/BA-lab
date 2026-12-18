@@ -1052,4 +1052,32 @@ mod tests {
         );
     }
 
+
+    #[test]
+    fn component_lineage_matches_partially_overlapping_tiles_after_grid_shift() {
+        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+
+        fn make_summary(earlier: i64, later: i64, x: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4_100_000.0]);
+            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.2)], grid.clone());
+            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.4)], grid);
+            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            accumulator.push_window(&before, &after).unwrap();
+            accumulator.finish().unwrap()
+        }
+
+        let previous = make_summary(1_700_000_000, 1_710_000_000, 500_000.0);
+        let current = make_summary(1_710_000_000, 1_720_000_000, 500_010.0);
+        let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
+
+        assert_eq!(lineage.relationships().len(), 1);
+        let edge = &lineage.relationships()[0];
+        assert_eq!(edge.overlapping_tile_pair_count(), 1);
+        assert!((edge.previous_overlap_fraction() - 0.5).abs() < 1e-9);
+        assert!((edge.current_overlap_fraction() - 0.5).abs() < 1e-9);
+        assert_eq!(edge.relationship(), super::Sentinel2TileComponentRelationship::Continuity);
+        assert!(lineage.unmatched_previous_components().is_empty());
+        assert!(lineage.unmatched_current_components().is_empty());
+    }
+
 }
