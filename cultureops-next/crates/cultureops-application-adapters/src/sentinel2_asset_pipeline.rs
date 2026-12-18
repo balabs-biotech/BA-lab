@@ -337,6 +337,11 @@ impl WindowCoverage {
         Ok(())
     }
 
+    #[cfg(test)]
+    fn record(&mut self, band: &Sentinel2RasterBand) -> Result<(), Sentinel2AssetPipelineError> {
+        self.record_with_limit(band, Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT)
+    }
+
     fn finish(self) -> Result<(), Sentinel2AssetPipelineError> {
         let expected_pixels = self
             .scene_width
@@ -1720,7 +1725,7 @@ mod tests {
                     "EPSG:32631",
                     [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
                 );
-                for _ in 0..=MAX_SENTINEL2_RASTER_WINDOWS {
+                for _ in 0..=Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT {
                     consume_window(
                         Sentinel2RasterBand::new_georeferenced(
                             "B04",
