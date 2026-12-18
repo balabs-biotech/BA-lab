@@ -78,16 +78,20 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
             .tile_component_surface_summaries()?
             .into_iter()
             .enumerate()
-            .map(|(component_index, surface)| Sentinel2TileComponentPriority {
-                component_index,
-                review_rank: 0,
-                tile_indices: surface.tile_indices,
-                improved_area_m2: surface.improved_area_m2,
-                degraded_area_m2: surface.degraded_area_m2,
-                stable_area_m2: surface.stable_area_m2,
-                no_data_area_m2: surface.no_data_area_m2,
-                degraded_fraction: surface.degraded_fraction(),
-                no_data_fraction: surface.no_data_fraction(),
+            .map(|(component_index, surface)| {
+                let degraded_fraction = surface.degraded_fraction();
+                let no_data_fraction = surface.no_data_fraction();
+                Sentinel2TileComponentPriority {
+                    component_index,
+                    review_rank: 0,
+                    tile_indices: surface.tile_indices,
+                    improved_area_m2: surface.improved_area_m2,
+                    degraded_area_m2: surface.degraded_area_m2,
+                    stable_area_m2: surface.stable_area_m2,
+                    no_data_area_m2: surface.no_data_area_m2,
+                    degraded_fraction,
+                    no_data_fraction,
+                }
             })
             .collect();
 
