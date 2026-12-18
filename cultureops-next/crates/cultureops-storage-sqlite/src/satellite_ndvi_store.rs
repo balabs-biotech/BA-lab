@@ -8,6 +8,11 @@ use serde_json::{json, Value};
 const RECORD_TYPE: &str = "green-tech.satellite-ndvi.v1";
 const CHANGE_RECORD_TYPE: &str = "green-tech.satellite-ndvi-change.v1";
 
+fn satellite_ndvi_change_record_key(earlier_scene_id: &str, later_scene_id: &str) -> String {
+    serde_json::to_string(&(earlier_scene_id, later_scene_id))
+        .expect("serializing a pair of strings cannot fail")
+}
+
 impl SqliteTransaction {
     /// Persists an NDVI summary only when its referenced scene evidence exists
     /// in the same user/organization scope and both band assets belong to it.
@@ -163,7 +168,7 @@ impl SqliteTransaction {
         {
             return Err(invalid());
         }
-        let key = format!("{}::{}", record.earlier_scene_id(), record.later_scene_id());
+        let key = satellite_ndvi_change_record_key(record.earlier_scene_id(), record.later_scene_id());
         let payload = json!({
             "schema_version": 1,
             "earlier_scene_id": record.earlier_scene_id(),
@@ -203,7 +208,7 @@ impl SqliteTransaction {
                     .get("later_scene_id")
                     .and_then(Value::as_str)
                     .ok_or_else(invalid)?;
-                let expected_id = format!("{earlier_scene_id}::{later_scene_id}");
+                let expected_id = satellite_ndvi_change_record_key(earlier_scene_id, later_scene_id);
                 if record_id != expected_id {
                     return Err(invalid());
                 }
