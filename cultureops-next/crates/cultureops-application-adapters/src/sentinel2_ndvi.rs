@@ -2875,6 +2875,10 @@ mod persisted_change_record_export_tests {
         assert_eq!(collection["coordinate_reference_system"], "EPSG:4326");
         assert_eq!(collection["features"][0]["geometry"]["type"], "Polygon");
         assert_eq!(
+            collection["features"][0]["properties"]["algorithm_version"],
+            "ndvi-change-v1"
+        );
+        assert_eq!(
             collection["features"][0]["geometry"]["coordinates"][0]
                 .as_array()
                 .unwrap()
