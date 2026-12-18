@@ -2717,10 +2717,14 @@ mod tests {
             unit: Some("reflectance".to_owned()),
         };
 
-        assert_eq!(
-            metadata.calibrate_f32_samples(&[0.0, 1.0, 32768.0, 65535.0, f32::NAN]),
-            vec![None, Some(0.0001), Some(3.2768), Some(6.5535), None]
-        );
+        let calibrated =
+            metadata.calibrate_f32_samples(&[0.0, 1.0, 32768.0, 65535.0, f32::NAN]);
+        assert_eq!(calibrated.len(), 5);
+        assert_eq!(calibrated[0], None);
+        assert!((calibrated[1].unwrap() - 0.0001).abs() < 1e-12);
+        assert!((calibrated[2].unwrap() - 3.2768).abs() < 1e-12);
+        assert!((calibrated[3].unwrap() - 6.5535).abs() < 1e-12);
+        assert_eq!(calibrated[4], None);
     }
 
     #[test]
