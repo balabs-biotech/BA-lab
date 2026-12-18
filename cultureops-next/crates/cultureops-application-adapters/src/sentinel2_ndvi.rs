@@ -1516,6 +1516,27 @@ mod tests {
     }
 
     #[test]
+    fn streaming_ndvi_change_accumulator_rejects_partial_tile_overlaps_atomically() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let first_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let overlapping_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let first_before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.3)], first_grid.clone());
+        let first_after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], first_grid);
+        let overlap_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], overlapping_grid.clone());
+        let overlap_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], overlapping_grid);
+
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&first_before, &first_after).unwrap();
+        assert_eq!(
+            accumulator.push_window(&overlap_before, &overlap_after),
+            Err(Sentinel2TemporalChangeError::OverlappingTiles)
+        );
+        let summary = accumulator.finish().unwrap();
+        assert_eq!(summary.total_pixels(), 2);
+        assert_eq!(summary.tiles().len(), 1);
+    }
+
+    #[test]
     fn streaming_ndvi_change_accumulator_rejects_duplicate_georeferenced_windows() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
         let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
