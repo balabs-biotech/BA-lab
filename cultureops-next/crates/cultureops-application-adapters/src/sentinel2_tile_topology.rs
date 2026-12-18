@@ -1,4 +1,4 @@
-use crate::sentinel2_ndvi::Sentinel2NdviChangeSummary;
+use crate::sentinel2_ndvi::{Sentinel2NdviChangeSummary, Sentinel2NdviChangeTileSummary};
 
 /// Connected groups of tile indices in a temporal NDVI change summary.
 pub trait Sentinel2NdviTileTopology {
@@ -7,6 +7,9 @@ pub trait Sentinel2NdviTileTopology {
 
     /// Returns aggregate pixel statistics for each connected component.
     fn tile_component_summaries(&self) -> Vec<Sentinel2NdviTileComponentSummary>;
+
+    /// Returns physical surface metrics, restricted to recognized metre-based UTM CRSs.
+    fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError>;
 }
 
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
@@ -65,8 +68,75 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
             summary
         }).collect()
     }
+
+
+    fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError> {
+        self.tile_connected_components().into_iter().map(|tile_indices| {
+            let mut surface = Sentinel2TileSurfaceSummary {
+                tile_indices: tile_indices.clone(),
+                improved_area_m2: 0.0,
+                degraded_area_m2: 0.0,
+                stable_area_m2: 0.0,
+                no_data_area_m2: 0.0,
+            };
+            for index in tile_indices {
+                let tile = &self.tiles()[index];
+                let pixel_area = utm_pixel_area_m2(tile)?;
+                surface.improved_area_m2 += pixel_area * tile.improved_pixels() as f64;
+                surface.degraded_area_m2 += pixel_area * tile.degraded_pixels() as f64;
+                surface.stable_area_m2 += pixel_area * tile.stable_pixels() as f64;
+                surface.no_data_area_m2 += pixel_area * tile.no_data_pixels() as f64;
+            }
+            Ok(surface)
+        }).collect()
+    }}
+
+
+
+/// Physical area metrics for one connected component, in square metres.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2TileSurfaceSummary {
+    tile_indices: Vec<usize>,
+    improved_area_m2: f64,
+    degraded_area_m2: f64,
+    stable_area_m2: f64,
+    no_data_area_m2: f64,
 }
 
+impl Sentinel2TileSurfaceSummary {
+    pub fn tile_indices(&self) -> &[usize] { &self.tile_indices }
+    pub fn improved_area_m2(&self) -> f64 { self.improved_area_m2 }
+    pub fn degraded_area_m2(&self) -> f64 { self.degraded_area_m2 }
+    pub fn stable_area_m2(&self) -> f64 { self.stable_area_m2 }
+    pub fn no_data_area_m2(&self) -> f64 { self.no_data_area_m2 }
+    pub fn total_area_m2(&self) -> f64 {
+        self.improved_area_m2 + self.degraded_area_m2 + self.stable_area_m2 + self.no_data_area_m2
+    }
+}
+
+/// Why a tile's physical area cannot safely be expressed in square metres.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sentinel2TileSurfaceError {
+    UnsupportedCrs,
+    InvalidPixelArea,
+}
+
+fn utm_pixel_area_m2(tile: &Sentinel2NdviChangeTileSummary) -> Result<f64, Sentinel2TileSurfaceError> {
+    let crs = tile.grid().crs().trim().to_ascii_uppercase();
+    let Some(code) = crs.strip_prefix("EPSG:").and_then(|value| value.parse::<u32>().ok()) else {
+        return Err(Sentinel2TileSurfaceError::UnsupportedCrs);
+    };
+    if !((32601..=32660).contains(&code) || (32701..=32760).contains(&code)) {
+        return Err(Sentinel2TileSurfaceError::UnsupportedCrs);
+    }
+    let transform = tile.grid().transform();
+    let determinant = transform[0] * transform[4] - transform[1] * transform[3];
+    let pixel_area = determinant.abs();
+    if !pixel_area.is_finite() || pixel_area <= 0.0 {
+        return Err(Sentinel2TileSurfaceError::InvalidPixelArea);
+    }
+    Ok(pixel_area)
+}
 
 /// Bounded aggregate statistics for one connected spatial component.
 #[derive(Clone, Debug, PartialEq, Eq)]
