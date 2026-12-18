@@ -19,11 +19,37 @@ pub trait Sentinel2NdviTileTopology {
 }
 
 
+/// One tile's aggregate observation, identified by its stable spatial footprint.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviTemporalTileObservation {
+    width: usize,
+    height: usize,
+    grid: crate::sentinel2_ndvi::Sentinel2RasterGrid,
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+impl Sentinel2NdviTemporalTileObservation {
+    pub fn width(&self) -> usize { self.width }
+    pub fn height(&self) -> usize { self.height }
+    pub fn grid(&self) -> &crate::sentinel2_ndvi::Sentinel2RasterGrid { &self.grid }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn total_pixels(&self) -> usize {
+        self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
+    }
+}
+
 /// One aggregate observation from a pair of Sentinel-2 acquisitions.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sentinel2NdviTemporalObservation {
     earlier_acquired_at: i64,
     later_acquired_at: i64,
+    tiles: Vec<Sentinel2NdviTemporalTileObservation>,
     improved_pixels: usize,
     degraded_pixels: usize,
     stable_pixels: usize,
@@ -33,6 +59,7 @@ pub struct Sentinel2NdviTemporalObservation {
 impl Sentinel2NdviTemporalObservation {
     pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
     pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
+    pub fn tiles(&self) -> &[Sentinel2NdviTemporalTileObservation] { &self.tiles }
     pub fn improved_pixels(&self) -> usize { self.improved_pixels }
     pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
     pub fn stable_pixels(&self) -> usize { self.stable_pixels }
@@ -56,10 +83,40 @@ impl Sentinel2NdviTemporalObservation {
 }
 
 /// Chronological scene-pair observations over one unchanged raster footprint.
+/// Tiles are matched by CRS, dimensions and affine transform, never by list index.
 /// This is a monitoring series, not a persistence detector or agronomic diagnosis.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sentinel2NdviTemporalSeries {
     observations: Vec<Sentinel2NdviTemporalObservation>,
+}
+
+fn compare_temporal_tile_footprints(
+    left: &Sentinel2NdviChangeTileSummary,
+    right: &Sentinel2NdviChangeTileSummary,
+) -> std::cmp::Ordering {
+    left.grid().crs().to_ascii_uppercase()
+        .cmp(&right.grid().crs().to_ascii_uppercase())
+        .then_with(|| left.width().cmp(&right.width()))
+        .then_with(|| left.height().cmp(&right.height()))
+        .then_with(|| {
+            left.grid().transform().iter().zip(right.grid().transform())
+                .find_map(|(a, b)| {
+                    let order = a.total_cmp(b);
+                    if order == std::cmp::Ordering::Equal { None } else { Some(order) }
+                })
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+}
+
+fn same_temporal_tile_footprint(
+    left: &Sentinel2NdviChangeTileSummary,
+    right: &Sentinel2NdviChangeTileSummary,
+) -> bool {
+    left.width() == right.width()
+        && left.height() == right.height()
+        && left.grid().crs().eq_ignore_ascii_case(right.grid().crs())
+        && left.grid().transform().iter().zip(right.grid().transform())
+            .all(|(a, b)| (a - b).abs() <= 1e-9)
 }
 
 impl Sentinel2NdviTemporalSeries {
@@ -74,7 +131,8 @@ impl Sentinel2NdviTemporalSeries {
         if first.tiles().is_empty() {
             return Err(Error::InvalidDimensions);
         }
-        let reference_tiles = first.tiles();
+        let mut reference_tiles: Vec<_> = first.tiles().iter().collect();
+        reference_tiles.sort_by(|a, b| compare_temporal_tile_footprints(a, b));
         let mut observations = Vec::with_capacity(summaries.len());
         let mut previous_later: Option<i64> = None;
 
@@ -87,30 +145,37 @@ impl Sentinel2NdviTemporalSeries {
             {
                 return Err(Error::NonChronologicalAcquisitions);
             }
-            for (reference, current) in reference_tiles.iter().zip(summary.tiles()) {
-                if reference.width() != current.width() || reference.height() != current.height() {
-                    return Err(Error::MismatchedDimensions);
-                }
-                if !reference.grid().crs().eq_ignore_ascii_case(current.grid().crs())
-                    || !reference.grid().transform().iter().zip(current.grid().transform())
-                        .all(|(left, right)| (left - right).abs() <= 1e-9)
-                {
-                    return Err(Error::MismatchedGrid);
-                }
+            let mut current_tiles: Vec<_> = summary.tiles().iter().collect();
+            current_tiles.sort_by(|a, b| compare_temporal_tile_footprints(a, b));
+            if !reference_tiles.iter().zip(&current_tiles)
+                .all(|(reference, current)| same_temporal_tile_footprint(reference, current))
+            {
+                return Err(Error::MismatchedGrid);
             }
+
             let mut observation = Sentinel2NdviTemporalObservation {
                 earlier_acquired_at: summary.earlier_acquired_at(),
                 later_acquired_at: summary.later_acquired_at(),
+                tiles: Vec::with_capacity(current_tiles.len()),
                 improved_pixels: 0,
                 degraded_pixels: 0,
                 stable_pixels: 0,
                 no_data_pixels: 0,
             };
-            for tile in summary.tiles() {
+            for tile in current_tiles {
                 observation.improved_pixels = observation.improved_pixels.checked_add(tile.improved_pixels()).ok_or(Error::StatisticsOverflow)?;
                 observation.degraded_pixels = observation.degraded_pixels.checked_add(tile.degraded_pixels()).ok_or(Error::StatisticsOverflow)?;
                 observation.stable_pixels = observation.stable_pixels.checked_add(tile.stable_pixels()).ok_or(Error::StatisticsOverflow)?;
                 observation.no_data_pixels = observation.no_data_pixels.checked_add(tile.no_data_pixels()).ok_or(Error::StatisticsOverflow)?;
+                observation.tiles.push(Sentinel2NdviTemporalTileObservation {
+                    width: tile.width(),
+                    height: tile.height(),
+                    grid: tile.grid().clone(),
+                    improved_pixels: tile.improved_pixels(),
+                    degraded_pixels: tile.degraded_pixels(),
+                    stable_pixels: tile.stable_pixels(),
+                    no_data_pixels: tile.no_data_pixels(),
+                });
             }
             previous_later = Some(summary.later_acquired_at());
             observations.push(observation);
@@ -120,6 +185,7 @@ impl Sentinel2NdviTemporalSeries {
 
     pub fn observations(&self) -> &[Sentinel2NdviTemporalObservation] { &self.observations }
 }
+
 
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     fn tile_connected_components(&self) -> Vec<Vec<usize>> {
