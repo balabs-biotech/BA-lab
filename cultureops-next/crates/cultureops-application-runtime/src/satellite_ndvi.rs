@@ -737,11 +737,8 @@ mod tests {
             "https://catalogue.example/items/runtime-ndvi-scene-later-change",
         )
         .unwrap();
-        let later_evidence = SatelliteSceneEvidence::new(
-            later_scene,
-            evidence().assets().to_vec(),
-        )
-        .unwrap();
+        let later_evidence =
+            SatelliteSceneEvidence::new(later_scene, evidence().assets().to_vec()).unwrap();
         seed.put_satellite_scene_evidence(&later_evidence).unwrap();
         seed.commit().unwrap();
 
