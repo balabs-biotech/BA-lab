@@ -2148,6 +2148,37 @@ mod tests {
     }
 
     #[test]
+    fn temporal_raster_change_map_exports_source_crs_geojson_footprint_and_metrics() {
+        use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid};
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let earlier =
+            Sentinel2NdviRaster::new(1_700_000_000, 2, 2, vec![Some(0.2); 4], grid.clone())
+                .unwrap();
+        let later =
+            Sentinel2NdviRaster::new(1_800_000_000, 2, 2, vec![Some(0.5); 4], grid).unwrap();
+        let change = compare_sentinel2_ndvi_rasters(&earlier, &later, 0.05).unwrap();
+
+        let feature = change.to_source_crs_feature_collection();
+        assert_eq!(feature["type"], "FeatureCollection");
+        assert_eq!(feature["source_crs"], "EPSG:32631");
+        assert_eq!(feature["coordinate_convention"], "source_crs_not_wgs84");
+        assert_eq!(feature["features"][0]["geometry"]["type"], "Polygon");
+        assert_eq!(
+            feature["features"][0]["geometry"]["coordinates"][0][0],
+            serde_json::json!([500000.0, 4100000.0])
+        );
+        assert_eq!(
+            feature["features"][0]["geometry"]["coordinates"][0][2],
+            serde_json::json!([500020.0, 4099980.0])
+        );
+        assert_eq!(feature["features"][0]["properties"]["improved_pixels"], 4);
+        assert_eq!(feature["features"][0]["properties"]["no_data_pixels"], 0);
+        assert_eq!(feature["features"][0]["properties"]["earlier_acquired_at"], 1_700_000_000);
+        assert_eq!(feature["features"][0]["properties"]["later_acquired_at"], 1_800_000_000);
+    }
+
+    #[test]
     fn temporal_raster_comparison_rejects_shifted_grids_and_invalid_thresholds() {
         use super::{
             compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid,
