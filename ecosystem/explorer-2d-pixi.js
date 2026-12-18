@@ -16,6 +16,9 @@ export async function createPixiRenderer(canvas){
  let lastWidth=0,lastHeight=0;
  function resize(width,height){lastWidth=width;lastHeight=height;app.renderer.resize(width,height);}
  const alphaFor=level=>{const thresholds=[0,.10,.22,.85,1.2,1.8,2.5,3.5],t=thresholds[Math.min(level,thresholds.length-1)];return level===0?1:clamp((cameraScale-t*.72)/(t*.42),0,1);};
+ // Keep the third real Notion generation visible as a restrained overview
+ // filament preview. Labels and later generations still reveal progressively.
+ const overviewEdgeAlphaFor=level=>level===3?clamp((cameraScale-.12)/.24,0,1):alphaFor(level);
 // Width is keyed to the child generation: mycology → universe → first branch → deeper branches.
 const lineageWidth=generation=>Math.max(.48,3.2*Math.pow(.64,Math.max(0,generation-1)));
  let cameraScale=1;
@@ -37,7 +40,7 @@ const lineageWidth=generation=>Math.max(.48,3.2*Math.pow(.64,Math.max(0,generati
   for(const e of edges){
    const selectedRelation=!!selected&&(e.a.id===selected.id||e.b.id===selected.id);
    if(e.cross&&!selectedRelation&&scale<3)continue;
-   const depth=Math.max(e.a.level,e.b.level),alpha=alphaFor(depth);if(alpha<.015)continue;visibleEdgeDepths.add(depth);
+   const depth=Math.max(e.a.level,e.b.level),alpha=overviewEdgeAlphaFor(depth);if(alpha<.015)continue;visibleEdgeDepths.add(depth);
    const a=point(e.a),b=point(e.b),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy)||1;
    const seed=(e.seed??hash(e.a.id+e.b.id))>>>0,side=(seed&1)?1:-1;
    const parentAngle=e.a.angle??Math.atan2(dy,dx),childAngle=e.b.angle??Math.atan2(dy,dx);
