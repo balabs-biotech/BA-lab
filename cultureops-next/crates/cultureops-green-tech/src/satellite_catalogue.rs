@@ -384,6 +384,18 @@ impl SatelliteSceneCatalogue {
             })
             .collect()
     }
+
+    /// Applies the catalogue filters and returns the matches in deterministic
+    /// acquisition order, without changing the underlying ingestion order.
+    pub fn query_chronological(&self, query: &SatelliteSceneQuery) -> Vec<&SatelliteScene> {
+        let mut matches = self.query(query);
+        matches.sort_by(|left, right| {
+            left.acquired_at()
+                .cmp(&right.acquired_at())
+                .then_with(|| left.id().as_str().cmp(right.id().as_str()))
+        });
+        matches
+    }
 }
 
 #[cfg(test)]
