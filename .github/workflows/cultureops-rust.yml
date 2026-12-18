@@ -7,7 +7,7 @@ on:
       - "cultureops-next/**"
       - ".github/workflows/cultureops-rust.yml"
   push:
-    branches: [main]
+    branches: [main, "cultureops-next/**"]
     paths:
       - "cultureops-next/**"
       - ".github/workflows/cultureops-rust.yml"
