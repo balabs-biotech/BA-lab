@@ -18,6 +18,109 @@ pub trait Sentinel2NdviTileTopology {
     fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;
 }
 
+
+/// One aggregate observation from a pair of Sentinel-2 acquisitions.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviTemporalObservation {
+    earlier_acquired_at: i64,
+    later_acquired_at: i64,
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+impl Sentinel2NdviTemporalObservation {
+    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
+    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn total_pixels(&self) -> usize {
+        self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
+    }
+    pub fn classified_pixels(&self) -> usize {
+        self.improved_pixels + self.degraded_pixels + self.stable_pixels
+    }
+    /// Degraded share among classifiable pixels; no-data is excluded.
+    pub fn degraded_fraction(&self) -> f64 {
+        let total = self.classified_pixels();
+        if total == 0 { 0.0 } else { self.degraded_pixels as f64 / total as f64 }
+    }
+    /// Share of all pixels for which no change class could be derived.
+    pub fn no_data_fraction(&self) -> f64 {
+        let total = self.total_pixels();
+        if total == 0 { 0.0 } else { self.no_data_pixels as f64 / total as f64 }
+    }
+}
+
+/// Chronological scene-pair observations over one unchanged raster footprint.
+/// This is a monitoring series, not a persistence detector or agronomic diagnosis.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviTemporalSeries {
+    observations: Vec<Sentinel2NdviTemporalObservation>,
+}
+
+impl Sentinel2NdviTemporalSeries {
+    pub fn from_summaries(
+        summaries: &[&Sentinel2NdviChangeSummary],
+    ) -> Result<Self, crate::sentinel2_ndvi::Sentinel2TemporalChangeError> {
+        use crate::sentinel2_ndvi::Sentinel2TemporalChangeError as Error;
+
+        let Some(first) = summaries.first() else {
+            return Err(Error::InvalidDimensions);
+        };
+        if first.tiles().is_empty() {
+            return Err(Error::InvalidDimensions);
+        }
+        let reference_tiles = first.tiles();
+        let mut observations = Vec::with_capacity(summaries.len());
+        let mut previous_later: Option<i64> = None;
+
+        for summary in summaries {
+            if summary.tiles().len() != reference_tiles.len() {
+                return Err(Error::MismatchedDimensions);
+            }
+            if summary.later_acquired_at() <= summary.earlier_acquired_at()
+                || previous_later.is_some_and(|previous| summary.earlier_acquired_at() < previous)
+            {
+                return Err(Error::NonChronologicalAcquisitions);
+            }
+            for (reference, current) in reference_tiles.iter().zip(summary.tiles()) {
+                if reference.width() != current.width() || reference.height() != current.height() {
+                    return Err(Error::MismatchedDimensions);
+                }
+                if !reference.grid().crs().eq_ignore_ascii_case(current.grid().crs())
+                    || !reference.grid().transform().iter().zip(current.grid().transform())
+                        .all(|(left, right)| (left - right).abs() <= 1e-9)
+                {
+                    return Err(Error::MismatchedGrid);
+                }
+            }
+            let mut observation = Sentinel2NdviTemporalObservation {
+                earlier_acquired_at: summary.earlier_acquired_at(),
+                later_acquired_at: summary.later_acquired_at(),
+                improved_pixels: 0,
+                degraded_pixels: 0,
+                stable_pixels: 0,
+                no_data_pixels: 0,
+            };
+            for tile in summary.tiles() {
+                observation.improved_pixels = observation.improved_pixels.checked_add(tile.improved_pixels()).ok_or(Error::StatisticsOverflow)?;
+                observation.degraded_pixels = observation.degraded_pixels.checked_add(tile.degraded_pixels()).ok_or(Error::StatisticsOverflow)?;
+                observation.stable_pixels = observation.stable_pixels.checked_add(tile.stable_pixels()).ok_or(Error::StatisticsOverflow)?;
+                observation.no_data_pixels = observation.no_data_pixels.checked_add(tile.no_data_pixels()).ok_or(Error::StatisticsOverflow)?;
+            }
+            previous_later = Some(summary.later_acquired_at());
+            observations.push(observation);
+        }
+        Ok(Self { observations })
+    }
+
+    pub fn observations(&self) -> &[Sentinel2NdviTemporalObservation] { &self.observations }
+}
+
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     fn tile_connected_components(&self) -> Vec<Vec<usize>> {
         let tile_count = self.tiles().len();
