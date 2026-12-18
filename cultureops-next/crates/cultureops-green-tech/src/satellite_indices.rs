@@ -184,7 +184,8 @@ pub fn compare_ndvi_products(
     {
         return Err(SatelliteNdviError::InvalidTemporalComparison);
     }
-    if earlier.red_asset_key != later.red_asset_key || earlier.nir_asset_key != later.nir_asset_key
+    if earlier.red_asset_key != later.red_asset_key
+        || earlier.nir_asset_key != later.nir_asset_key
         || earlier.provider != later.provider
         || earlier.collection != later.collection
         || earlier.bbox_wgs84 != later.bbox_wgs84
@@ -391,7 +392,8 @@ mod temporal_ndvi_tests {
             ],
         )
         .unwrap();
-        let later = SatelliteNdviProduct::new(&evidence, "B03", "B11", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
+        let later =
+            SatelliteNdviProduct::new(&evidence, "B03", "B11", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
 
         assert_eq!(
             compare_ndvi_products(&earlier, &later),
@@ -430,7 +432,8 @@ mod temporal_ndvi_tests {
             ],
         )
         .unwrap();
-        let later = SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
+        let later =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
 
         assert_eq!(
             compare_ndvi_products(&earlier, &later),
