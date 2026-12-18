@@ -137,6 +137,69 @@ where
     Ok(record)
 }
 
+/// Failures while comparing and persisting two authenticated NDVI rasters.
+#[derive(Debug)]
+pub enum SatelliteNdviPersistRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Raster(Sentinel2TemporalChangeError),
+    InvalidChangeRecord(cultureops_green_tech::SatelliteNdviChangeRecordError),
+    Storage(SqliteStorageError),
+}
+
+/// Compares aligned rasters and persists their compact result in the caller's local scope.
+/// The two scene proofs and their acquisition timestamps are revalidated by SQLite.
+#[allow(clippy::too_many_arguments)]
+pub fn compare_and_save_authenticated_satellite_ndvi_change<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    earlier_scene_id: &str,
+    later_scene_id: &str,
+    earlier: &Sentinel2NdviRaster,
+    later: &Sentinel2NdviRaster,
+    stable_threshold: f64,
+) -> Result<SatelliteNdviChangeRecord, SatelliteNdviPersistRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviPersistRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviPersistRuntimeError::Authentication)?;
+    let change = compare_sentinel2_ndvi_rasters(earlier, later, stable_threshold)
+        .map_err(SatelliteNdviPersistRuntimeError::Raster)?;
+    let record = SatelliteNdviChangeRecord::new(
+        earlier_scene_id,
+        change.earlier_acquired_at(),
+        later_scene_id,
+        change.later_acquired_at(),
+        change.grid().crs(),
+        change.width(),
+        change.height(),
+        *change.grid().transform(),
+        stable_threshold,
+        change.improved_pixels(),
+        change.degraded_pixels(),
+        change.stable_pixels(),
+        change.no_data_pixels(),
+    )
+    .map_err(SatelliteNdviPersistRuntimeError::InvalidChangeRecord)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviPersistRuntimeError::Storage)?;
+    transaction
+        .put_satellite_ndvi_change_record(&record)
+        .map_err(SatelliteNdviPersistRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviPersistRuntimeError::Storage)?;
+    Ok(record)
+}
+
 /// One authenticated, offline-ready scene card for the GreenTech dashboard.
 /// The derived product is optional until NDVI processing has completed.
 #[derive(Clone, Debug, PartialEq)]
