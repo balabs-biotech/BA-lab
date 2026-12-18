@@ -339,7 +339,10 @@ impl WindowCoverage {
 
     #[cfg(test)]
     fn record(&mut self, band: &Sentinel2RasterBand) -> Result<(), Sentinel2AssetPipelineError> {
-        self.record_with_limit(band, Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT)
+        self.record_with_limit(
+            band,
+            Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT,
+        )
     }
 
     fn finish(self) -> Result<(), Sentinel2AssetPipelineError> {
