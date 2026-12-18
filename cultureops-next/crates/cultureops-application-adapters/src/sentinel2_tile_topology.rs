@@ -1680,4 +1680,31 @@ mod tests {
         assert_eq!(lineage.unmatched_previous_components(), &[0]);
         assert_eq!(lineage.unmatched_current_components(), &[0]);
     }
-}
+
+    #[test]
+    fn component_lineage_classifies_new_and_lost_footprints_as_lifecycle_events() {
+        let previous = summary_with_tiles_at(
+            1_700_000_000,
+            1_710_000_000,
+            &[(500_000.0, 4_100_000.0), (500_100.0, 4_100_000.0)],
+        );
+        let current = summary_with_tiles_at(
+            1_710_000_000,
+            1_720_000_000,
+            &[(500_000.0, 4_100_000.0), (500_200.0, 4_100_000.0)],
+        );
+        let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
+
+        assert_eq!(
+            lineage.lifecycle_events(),
+            &[
+                super::Sentinel2TileComponentLifecycleEvent::Disappeared {
+                    previous_component_index: 1
+                },
+                super::Sentinel2TileComponentLifecycleEvent::Appeared {
+                    current_component_index: 1
+                }
+            ]
+        );
+    }
+}\n
