@@ -447,3 +447,78 @@ mod temporal_ndvi_tests {
         assert!(compare_ndvi_products(&first, &earlier).is_err());
     }
 }
+
+
+#[cfg(test)]
+mod ndvi_change_record_tests {
+    use super::{SatelliteNdviChangeRecord, SatelliteNdviChangeRecordError};
+
+    #[test]
+    fn change_record_keeps_compact_geospatial_provenance_and_pixel_counts() {
+        let record = SatelliteNdviChangeRecord::new(
+            "scene-before",
+            1_700_000_000,
+            "scene-after",
+            1_800_000_000,
+            "EPSG:32631",
+            2,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            1,
+            1,
+            0,
+            0,
+        )
+        .unwrap();
+
+        assert_eq!(record.earlier_scene_id(), "scene-before");
+        assert_eq!(record.later_scene_id(), "scene-after");
+        assert_eq!(record.crs(), "EPSG:32631");
+        assert_eq!(record.width(), 2);
+        assert_eq!(record.height(), 1);
+        assert_eq!(record.improved_pixels(), 1);
+        assert_eq!(record.degraded_pixels(), 1);
+        assert_eq!(record.total_pixels(), 2);
+    }
+
+    #[test]
+    fn change_record_rejects_non_chronological_or_inconsistent_pixel_counts() {
+        assert_eq!(
+            SatelliteNdviChangeRecord::new(
+                "scene-after",
+                1_800_000_000,
+                "scene-before",
+                1_700_000_000,
+                "EPSG:32631",
+                1,
+                1,
+                [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+                0.05,
+                1,
+                0,
+                0,
+                0,
+            ),
+            Err(SatelliteNdviChangeRecordError::InvalidChronology)
+        );
+        assert_eq!(
+            SatelliteNdviChangeRecord::new(
+                "scene-before",
+                1_700_000_000,
+                "scene-after",
+                1_800_000_000,
+                "EPSG:32631",
+                2,
+                1,
+                [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+                0.05,
+                1,
+                0,
+                0,
+                0,
+            ),
+            Err(SatelliteNdviChangeRecordError::InvalidPixelCounts)
+        );
+    }
+}
