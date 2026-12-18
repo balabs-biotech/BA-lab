@@ -1772,7 +1772,7 @@ mod tests {
             roles: vec!["data".to_owned()],
             raster_bands: None,
             projection: Some(crate::StacAssetProjectionMetadata {
-                shape: Some([1, 2_000_000_000_000]),
+                shape: Some([1, 4_000_000_000]),
                 transform: Some(vec![1.0, 0.0, 0.0, 0.0, -1.0, 0.0]),
                 epsg: Some(32631),
                 code: None,
