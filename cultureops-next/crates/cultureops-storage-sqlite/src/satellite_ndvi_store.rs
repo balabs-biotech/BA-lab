@@ -1,9 +1,10 @@
 //! Typed SQLite persistence for derived Sentinel-2 NDVI products.
 use crate::{SqliteStorageError, SqliteTransaction};
-use cultureops_green_tech::SatelliteNdviProduct;
+use cultureops_green_tech::{SatelliteNdviChangeRecord, SatelliteNdviProduct};
 use serde_json::{json, Value};
 
 const RECORD_TYPE: &str = "green-tech.satellite-ndvi.v1";
+const CHANGE_RECORD_TYPE: &str = "green-tech.satellite-ndvi-change.v1";
 
 impl SqliteTransaction {
     /// Persists an NDVI summary only when its referenced scene evidence exists
@@ -140,6 +141,123 @@ impl SqliteTransaction {
             return Err(invalid());
         }
         Ok(Some(product))
+    }
+
+    /// Stores only the geospatial grid and aggregate classifications, never raster samples.
+    /// Both scene evidences must exist in this scoped transaction and match the timestamps.
+    pub fn put_satellite_ndvi_change_record(
+        &mut self,
+        record: &SatelliteNdviChangeRecord,
+    ) -> Result<(), SqliteStorageError> {
+        let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
+        let earlier = self
+            .load_satellite_scene_evidence(record.earlier_scene_id())?
+            .ok_or_else(invalid)?;
+        let later = self
+            .load_satellite_scene_evidence(record.later_scene_id())?
+            .ok_or_else(invalid)?;
+        if earlier.scene().acquired_at() != record.earlier_acquired_at()
+            || later.scene().acquired_at() != record.later_acquired_at()
+        {
+            return Err(invalid());
+        }
+        let key = format!("{}::{}", record.earlier_scene_id(), record.later_scene_id());
+        let payload = json!({
+            "schema_version": 1,
+            "earlier_scene_id": record.earlier_scene_id(),
+            "earlier_acquired_at": record.earlier_acquired_at(),
+            "later_scene_id": record.later_scene_id(),
+            "later_acquired_at": record.later_acquired_at(),
+            "crs": record.crs(),
+            "width": record.width(),
+            "height": record.height(),
+            "affine_transform": record.affine_transform(),
+            "stable_threshold": record.stable_threshold(),
+            "improved_pixels": record.improved_pixels(),
+            "degraded_pixels": record.degraded_pixels(),
+            "stable_pixels": record.stable_pixels(),
+            "no_data_pixels": record.no_data_pixels()
+        }).to_string();
+        self.put_record(CHANGE_RECORD_TYPE, &key, &payload)
+    }
+
+    /// Loads a compact change record and revalidates both source scene proofs.
+    pub fn load_satellite_ndvi_change_record(
+        &self,
+        earlier_scene_id: &str,
+        later_scene_id: &str,
+    ) -> Result<Option<SatelliteNdviChangeRecord>, SqliteStorageError> {
+        let key = format!("{earlier_scene_id}::{later_scene_id}");
+        let Some(payload) = self.get_record(CHANGE_RECORD_TYPE, &key)? else {
+            return Ok(None);
+        };
+        let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
+        let value: Value =
+            serde_json::from_str(&payload).map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        if value.get("schema_version").and_then(Value::as_u64) != Some(1)
+            || value.get("earlier_scene_id").and_then(Value::as_str) != Some(earlier_scene_id)
+            || value.get("later_scene_id").and_then(Value::as_str) != Some(later_scene_id)
+        {
+            return Err(invalid());
+        }
+        let earlier = self
+            .load_satellite_scene_evidence(earlier_scene_id)?
+            .ok_or_else(invalid)?;
+        let later = self
+            .load_satellite_scene_evidence(later_scene_id)?
+            .ok_or_else(invalid)?;
+        let earlier_acquired_at = value
+            .get("earlier_acquired_at")
+            .and_then(Value::as_i64)
+            .ok_or_else(invalid)?;
+        let later_acquired_at = value
+            .get("later_acquired_at")
+            .and_then(Value::as_i64)
+            .ok_or_else(invalid)?;
+        if earlier.scene().acquired_at() != earlier_acquired_at
+            || later.scene().acquired_at() != later_acquired_at
+        {
+            return Err(invalid());
+        }
+        let string = |key: &str| {
+            value.get(key).and_then(Value::as_str).ok_or_else(invalid)
+        };
+        let count = |key: &str| -> Result<usize, SqliteStorageError> {
+            let raw = value.get(key).and_then(Value::as_u64).ok_or_else(invalid)?;
+            usize::try_from(raw).map_err(|_| invalid())
+        };
+        let width = count("width")?;
+        let height = count("height")?;
+        let transform_values = value
+            .get("affine_transform")
+            .and_then(Value::as_array)
+            .filter(|values| values.len() == 6)
+            .ok_or_else(invalid)?;
+        let mut transform = [0.0; 6];
+        for (index, coordinate) in transform_values.iter().enumerate() {
+            transform[index] = coordinate.as_f64().ok_or_else(invalid)?;
+        }
+        let stable_threshold = value
+            .get("stable_threshold")
+            .and_then(Value::as_f64)
+            .ok_or_else(invalid)?;
+        let record = SatelliteNdviChangeRecord::new(
+            earlier_scene_id,
+            earlier_acquired_at,
+            later_scene_id,
+            later_acquired_at,
+            string("crs")?,
+            width,
+            height,
+            transform,
+            stable_threshold,
+            count("improved_pixels")?,
+            count("degraded_pixels")?,
+            count("stable_pixels")?,
+            count("no_data_pixels")?,
+        )
+        .map_err(|_| invalid())?;
+        Ok(Some(record))
     }
 }
 
