@@ -522,3 +522,119 @@ mod ndvi_change_record_tests {
         );
     }
 }
+
+
+/// Compact, provenance-linked result of a georeferenced NDVI raster comparison.
+/// Pixel arrays are intentionally excluded; only the grid and classified counts persist.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdviChangeRecord {
+    earlier_scene_id: String,
+    earlier_acquired_at: i64,
+    later_scene_id: String,
+    later_acquired_at: i64,
+    crs: String,
+    width: usize,
+    height: usize,
+    affine_transform: [f64; 6],
+    stable_threshold: f64,
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SatelliteNdviChangeRecordError {
+    InvalidSceneIdentity,
+    InvalidChronology,
+    InvalidSpatialGrid,
+    InvalidThreshold,
+    InvalidPixelCounts,
+}
+
+impl SatelliteNdviChangeRecord {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        earlier_scene_id: impl Into<String>,
+        earlier_acquired_at: i64,
+        later_scene_id: impl Into<String>,
+        later_acquired_at: i64,
+        crs: impl Into<String>,
+        width: usize,
+        height: usize,
+        affine_transform: [f64; 6],
+        stable_threshold: f64,
+        improved_pixels: usize,
+        degraded_pixels: usize,
+        stable_pixels: usize,
+        no_data_pixels: usize,
+    ) -> Result<Self, SatelliteNdviChangeRecordError> {
+        let earlier_scene_id = earlier_scene_id.into();
+        let later_scene_id = later_scene_id.into();
+        let crs = crs.into();
+        if earlier_scene_id.trim().is_empty()
+            || later_scene_id.trim().is_empty()
+            || earlier_scene_id == later_scene_id
+        {
+            return Err(SatelliteNdviChangeRecordError::InvalidSceneIdentity);
+        }
+        if later_acquired_at <= earlier_acquired_at {
+            return Err(SatelliteNdviChangeRecordError::InvalidChronology);
+        }
+        if crs.trim().is_empty()
+            || width == 0
+            || height == 0
+            || affine_transform.iter().any(|value| !value.is_finite())
+            || (affine_transform[0] * affine_transform[4]
+                - affine_transform[1] * affine_transform[3])
+                .abs()
+                <= f64::EPSILON
+        {
+            return Err(SatelliteNdviChangeRecordError::InvalidSpatialGrid);
+        }
+        if !stable_threshold.is_finite() || stable_threshold < 0.0 {
+            return Err(SatelliteNdviChangeRecordError::InvalidThreshold);
+        }
+        let total_pixels = width
+            .checked_mul(height)
+            .ok_or(SatelliteNdviChangeRecordError::InvalidPixelCounts)?;
+        let classified_pixels = improved_pixels
+            .checked_add(degraded_pixels)
+            .and_then(|count| count.checked_add(stable_pixels))
+            .and_then(|count| count.checked_add(no_data_pixels))
+            .ok_or(SatelliteNdviChangeRecordError::InvalidPixelCounts)?;
+        if classified_pixels != total_pixels {
+            return Err(SatelliteNdviChangeRecordError::InvalidPixelCounts);
+        }
+        Ok(Self {
+            earlier_scene_id,
+            earlier_acquired_at,
+            later_scene_id,
+            later_acquired_at,
+            crs,
+            width,
+            height,
+            affine_transform,
+            stable_threshold,
+            improved_pixels,
+            degraded_pixels,
+            stable_pixels,
+            no_data_pixels,
+        })
+    }
+
+    pub fn earlier_scene_id(&self) -> &str { &self.earlier_scene_id }
+    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
+    pub fn later_scene_id(&self) -> &str { &self.later_scene_id }
+    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
+    pub fn crs(&self) -> &str { &self.crs }
+    pub fn width(&self) -> usize { self.width }
+    pub fn height(&self) -> usize { self.height }
+    pub fn affine_transform(&self) -> [f64; 6] { self.affine_transform }
+    pub fn stable_threshold(&self) -> f64 { self.stable_threshold }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn total_pixels(&self) -> usize { self.width * self.height }
+}
