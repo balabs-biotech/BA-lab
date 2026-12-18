@@ -489,8 +489,7 @@ mod tests {
         for evidence in [&evidence_new, &evidence_z, &evidence_a] {
             write.put_satellite_scene_evidence(evidence).unwrap();
             let product =
-                SatelliteNdviProduct::new(evidence, "B04", "B08", 10, 0, 0, 0.1, 0.8, 0.4)
-                    .unwrap();
+                SatelliteNdviProduct::new(evidence, "B04", "B08", 10, 0, 0, 0.1, 0.8, 0.4).unwrap();
             write.put_satellite_ndvi_product(&product).unwrap();
         }
 
