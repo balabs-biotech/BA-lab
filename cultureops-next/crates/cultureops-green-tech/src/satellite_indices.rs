@@ -391,8 +391,7 @@ mod temporal_ndvi_tests {
             ],
         )
         .unwrap();
-        let later =
-            SatelliteNdviProduct::new(&evidence, "B03", "B11", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
+        let later = SatelliteNdviProduct::new(&evidence, "B03", "B11", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
 
         assert_eq!(
             compare_ndvi_products(&earlier, &later),
@@ -431,9 +430,7 @@ mod temporal_ndvi_tests {
             ],
         )
         .unwrap();
-        let later =
-            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.4)
-                .unwrap();
+        let later = SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
 
         assert_eq!(
             compare_ndvi_products(&earlier, &later),
