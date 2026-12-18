@@ -18,7 +18,7 @@ export async function createPixiRenderer(canvas){
  const alphaFor=level=>{const thresholds=[0,.10,.22,.85,1.2,1.8,2.5,3.5],t=thresholds[Math.min(level,thresholds.length-1)];return level===0?1:clamp((cameraScale-t*.72)/(t*.42),0,1);};
  // Keep the third real Notion generation visible as a restrained overview
  // filament preview. Labels and later generations still reveal progressively.
- const overviewEdgeAlphaFor=level=>level===3?clamp((cameraScale-.12)/.24,0,1):alphaFor(level);
+ const overviewEdgeAlphaFor=level=>level===3?clamp((cameraScale-.04)/.12,0,1):alphaFor(level);
 // Width is keyed to the child generation: mycology → universe → first branch → deeper branches.
 const lineageWidth=generation=>Math.max(.48,3.2*Math.pow(.64,Math.max(0,generation-1)));
  let cameraScale=1;
@@ -26,7 +26,7 @@ const lineageWidth=generation=>Math.max(.48,3.2*Math.pow(.64,Math.max(0,generati
   cameraScale=scale;
   field.clear().rect(0,0,width,height).fill({color:0x111b1d});
   field.circle(width*.5,height*.48,Math.max(width,height)*.78).fill({color:0x172925,alpha:.35});
-  const overviewNodes=nodes.filter(n=>n.level<=2);
+  const overviewNodes=nodes.filter(n=>n.level<=3);
   const dishRadius=Math.max(...overviewNodes.map(n=>Math.hypot(n.x,n.y)))+64;
   field.circle(width/2+offset.x,height/2+offset.y,dishRadius*scale).stroke({color:0xa9c4b1,alpha:.24,width:1.35});
   field.circle(width/2+offset.x,height/2+offset.y,Math.max(0,dishRadius-5)*scale).stroke({color:0xa9c4b1,alpha:.075,width:1});
