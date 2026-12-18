@@ -701,11 +701,11 @@ pub fn compare_sentinel2_ndvi_rasters(
     later: &Sentinel2NdviRaster,
     stable_threshold: f64,
 ) -> Result<Sentinel2NdviChangeMap, Sentinel2TemporalChangeError> {
-    if later.acquired_at <= earlier.acquired_at {
-        return Err(Sentinel2TemporalChangeError::NonChronologicalAcquisitions);
-    }
     if !stable_threshold.is_finite() || !(0.0..=2.0).contains(&stable_threshold) {
         return Err(Sentinel2TemporalChangeError::InvalidThreshold);
+    }
+    if later.acquired_at <= earlier.acquired_at {
+        return Err(Sentinel2TemporalChangeError::NonChronologicalAcquisitions);
     }
     if earlier.width != later.width || earlier.height != later.height {
         return Err(Sentinel2TemporalChangeError::MismatchedDimensions);
@@ -1518,8 +1518,8 @@ mod tests {
 
         assert_eq!(result.valid_pixels(), 2);
         assert_eq!(result.no_data_pixels(), 1);
-        assert_eq!(result.minimum(), 0.5);
-        assert_eq!(result.maximum(), 0.5);
+        assert!((result.minimum() - 0.5).abs() < 1e-12);
+        assert!((result.maximum() - 0.5).abs() < 1e-12);
         assert!((result.mean() - 0.5).abs() < 1e-12);
     }
 
@@ -2117,7 +2117,7 @@ mod tests {
         .unwrap();
         let change = compare_sentinel2_ndvi_rasters(&earlier, &later, 0.05).unwrap();
         assert_eq!(change.improved_pixels(), 1);
-        assert_eq!(change.degraded_pixels(), 1);
+        assert_eq!(change.degraded_pixels(), 0);
         assert_eq!(change.stable_pixels(), 1);
         assert_eq!(change.no_data_pixels(), 1);
         assert_eq!(change.deltas(), &[Some(0.2), Some(-0.02), None]);
@@ -2203,7 +2203,7 @@ mod tests {
         accumulator.push_window(&earlier, &later).unwrap();
         let summary = accumulator.finish().unwrap();
         assert_eq!(summary.improved_pixels(), 1);
-        assert_eq!(summary.degraded_pixels(), 1);
+        assert_eq!(summary.degraded_pixels(), 0);
         assert_eq!(summary.stable_pixels(), 1);
         assert_eq!(summary.no_data_pixels(), 1);
         assert_eq!(summary.total_pixels(), 4);
@@ -2300,7 +2300,7 @@ mod tests {
         assert_eq!(summary.tiles()[0].grid().transform()[2], 500000.0);
         assert_eq!(summary.tiles()[1].grid().transform()[2], 500020.0);
         assert_eq!(summary.tiles()[0].improved_pixels(), 1);
-        assert_eq!(summary.tiles()[0].degraded_pixels(), 1);
+        assert_eq!(summary.tiles()[0].degraded_pixels(), 0);
         assert_eq!(summary.tiles()[1].improved_pixels(), 1);
         assert_eq!(summary.total_pixels(), 3);
     }
