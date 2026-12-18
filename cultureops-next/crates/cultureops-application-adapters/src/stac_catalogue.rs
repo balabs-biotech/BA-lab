@@ -897,7 +897,7 @@ pub fn decode_stac_item_collection(
 }
 
 /// Decodes scene metadata and asset links without downloading or interpreting raster data.
-pub /// Decodes optional STAC Raster Extension metadata without accepting
+/// Decodes optional STAC Raster Extension metadata without accepting
 /// malformed types or non-finite calibration values.
 /// Decodes optional STAC Projection Extension fields from an asset.
 fn decode_stac_asset_projection(
