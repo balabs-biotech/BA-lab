@@ -10,7 +10,10 @@ pub trait Sentinel2NdviTileTopology {
 
     /// Returns physical surface metrics, restricted to recognized metre-based UTM CRSs.
     fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError>;
-\n    /// Ranks components for human review by degraded area, then degraded share. No-data is reported, never scored as degradation.\n    fn rank_tile_components_for_review(&self) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError>;\n
+
+    /// Ranks components for human review by degraded area, then degraded share. No-data is reported, never scored as degradation.
+    fn rank_tile_components_for_review(&self) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError>;
+
     /// Exports one WGS84 MultiPolygon feature per connected component, enriched with physical surface metrics.
     fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;
 }
