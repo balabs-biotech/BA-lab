@@ -446,4 +446,37 @@ mod tests {
         assert_eq!(components[1].improved_fraction(), 1.0);
         let _: Option<Sentinel2NdviTileComponentSummary> = components.first().cloned();
     }
+    #[test]
+    fn component_review_ranking_orders_degradation_without_treating_no_data_as_damage() {
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+
+        let wide_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0]);
+        let wide_before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.2)], wide_grid.clone());
+        let wide_after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.2)], wide_grid);
+        accumulator.push_window(&wide_before, &wide_after).unwrap();
+
+        let narrow_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_100.0, 0.0, -10.0, 4_100_000.0]);
+        let narrow_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], narrow_grid.clone());
+        let narrow_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], narrow_grid);
+        accumulator.push_window(&narrow_before, &narrow_after).unwrap();
+
+        let missing_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_200.0, 0.0, -10.0, 4_100_000.0]);
+        let missing_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![None], missing_grid.clone());
+        let missing_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![None], missing_grid);
+        accumulator.push_window(&missing_before, &missing_after).unwrap();
+
+        let summary = accumulator.finish().unwrap();
+        let ranking = summary.rank_tile_components_for_review().unwrap();
+
+        assert_eq!(ranking.iter().map(|entry| entry.component_index()).collect::<Vec<_>>(), vec![1, 0, 2]);
+        assert_eq!(ranking.iter().map(|entry| entry.review_rank()).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert!((ranking[0].degraded_area_m2() - 100.0).abs() < 1e-9);
+        assert!((ranking[0].degraded_fraction() - 1.0).abs() < 1e-12);
+        assert!((ranking[1].degraded_area_m2() - 100.0).abs() < 1e-9);
+        assert!((ranking[1].degraded_fraction() - 0.5).abs() < 1e-12);
+        assert_eq!(ranking[2].degraded_area_m2(), 0.0);
+        assert_eq!(ranking[2].no_data_area_m2(), 100.0);
+        assert_eq!(ranking[2].no_data_fraction(), 1.0);
+    }
+
 }
