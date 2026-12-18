@@ -596,14 +596,8 @@ mod tests {
             grid.clone(),
         )
         .unwrap();
-        let later = Sentinel2NdviRaster::new(
-            1_800_000_000,
-            2,
-            1,
-            vec![Some(0.5), Some(0.4)],
-            grid,
-        )
-        .unwrap();
+        let later = Sentinel2NdviRaster::new(1_800_000_000, 2, 1, vec![Some(0.5), Some(0.4)], grid)
+            .unwrap();
         let sessions = FakeSessions {
             context: context("satellite-wgs84-user"),
         };
@@ -642,10 +636,8 @@ mod tests {
             [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
         );
         let earlier =
-            Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.2)], grid.clone())
-                .unwrap();
-        let later =
-            Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.4)], grid).unwrap();
+            Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.2)], grid.clone()).unwrap();
+        let later = Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.4)], grid).unwrap();
         let sessions = FakeSessions {
             context: context("satellite-wgs84-auth-user"),
         };
