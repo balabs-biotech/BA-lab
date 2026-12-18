@@ -479,6 +479,7 @@ mod ndvi_change_record_tests {
         assert_eq!(record.improved_pixels(), 1);
         assert_eq!(record.degraded_pixels(), 1);
         assert_eq!(record.total_pixels(), 2);
+        assert_eq!(record.algorithm_version(), "ndvi-change-v1");
     }
 
     #[test]
