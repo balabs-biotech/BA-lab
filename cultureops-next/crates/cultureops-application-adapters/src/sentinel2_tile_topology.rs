@@ -197,6 +197,122 @@ impl Sentinel2NdviTemporalSeries {
 }
 
 
+
+/// Topological relationship between a component in two consecutive scene summaries.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sentinel2TileComponentRelationship {
+    Continuity,
+    Split,
+    Merge,
+    SplitAndMerge,
+}
+
+/// One spatial lineage edge, based only on exact tile-footprint overlap.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sentinel2TileComponentLineageEdge {
+    previous_component_index: usize,
+    current_component_index: usize,
+    shared_tile_count: usize,
+    relationship: Sentinel2TileComponentRelationship,
+}
+
+impl Sentinel2TileComponentLineageEdge {
+    pub fn previous_component_index(&self) -> usize { self.previous_component_index }
+    pub fn current_component_index(&self) -> usize { self.current_component_index }
+    pub fn shared_tile_count(&self) -> usize { self.shared_tile_count }
+    pub fn relationship(&self) -> Sentinel2TileComponentRelationship { self.relationship }
+}
+
+/// Component correspondence between two scene summaries. Components without any
+/// exact shared tile footprint are reported separately as unmatched.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sentinel2TileComponentLineage {
+    relationships: Vec<Sentinel2TileComponentLineageEdge>,
+    unmatched_previous_components: Vec<usize>,
+    unmatched_current_components: Vec<usize>,
+}
+
+impl Sentinel2TileComponentLineage {
+    pub fn relationships(&self) -> &[Sentinel2TileComponentLineageEdge] { &self.relationships }
+    pub fn unmatched_previous_components(&self) -> &[usize] { &self.unmatched_previous_components }
+    pub fn unmatched_current_components(&self) -> &[usize] { &self.unmatched_current_components }
+}
+
+/// Matches connected components by exact common tile footprints. It can identify
+/// splits and merges caused by disappearing/appearing bridge tiles; it does not
+/// infer biological persistence or compare partially overlapping raster cells.
+pub fn compare_sentinel2_tile_component_lineage(
+    previous: &Sentinel2NdviChangeSummary,
+    current: &Sentinel2NdviChangeSummary,
+) -> Result<Sentinel2TileComponentLineage, crate::sentinel2_ndvi::Sentinel2TemporalChangeError> {
+    use crate::sentinel2_ndvi::Sentinel2TemporalChangeError as Error;
+
+    if previous.tiles().is_empty() || current.tiles().is_empty() {
+        return Err(Error::InvalidDimensions);
+    }
+    if previous.later_acquired_at() <= previous.earlier_acquired_at()
+        || current.later_acquired_at() <= current.earlier_acquired_at()
+        || current.earlier_acquired_at() < previous.later_acquired_at()
+    {
+        return Err(Error::NonChronologicalAcquisitions);
+    }
+    let reference_crs = previous.tiles()[0].grid().crs();
+    if previous.tiles().iter().chain(current.tiles()).any(|tile| {
+        !tile.grid().crs().eq_ignore_ascii_case(reference_crs)
+    }) {
+        return Err(Error::MismatchedGrid);
+    }
+
+    let previous_components = previous.tile_connected_components();
+    let current_components = current.tile_connected_components();
+    let mut edges = Vec::new();
+    let mut previous_degrees = vec![0usize; previous_components.len()];
+    let mut current_degrees = vec![0usize; current_components.len()];
+
+    for (previous_index, previous_component) in previous_components.iter().enumerate() {
+        for (current_index, current_component) in current_components.iter().enumerate() {
+            let shared_tile_count = previous_component.iter().filter(|&&previous_tile_index| {
+                current_component.iter().any(|&current_tile_index| {
+                    same_temporal_tile_footprint(
+                        &previous.tiles()[previous_tile_index],
+                        &current.tiles()[current_tile_index],
+                    )
+                })
+            }).count();
+            if shared_tile_count > 0 {
+                previous_degrees[previous_index] += 1;
+                current_degrees[current_index] += 1;
+                edges.push((previous_index, current_index, shared_tile_count));
+            }
+        }
+    }
+
+    let relationships = edges.into_iter().map(|(previous_component_index, current_component_index, shared_tile_count)| {
+        let splits = previous_degrees[previous_component_index] > 1;
+        let merges = current_degrees[current_component_index] > 1;
+        let relationship = match (splits, merges) {
+            (true, true) => Sentinel2TileComponentRelationship::SplitAndMerge,
+            (true, false) => Sentinel2TileComponentRelationship::Split,
+            (false, true) => Sentinel2TileComponentRelationship::Merge,
+            (false, false) => Sentinel2TileComponentRelationship::Continuity,
+        };
+        Sentinel2TileComponentLineageEdge {
+            previous_component_index,
+            current_component_index,
+            shared_tile_count,
+            relationship,
+        }
+    }).collect();
+
+    Ok(Sentinel2TileComponentLineage {
+        relationships,
+        unmatched_previous_components: previous_degrees.iter().enumerate()
+            .filter_map(|(index, degree)| (*degree == 0).then_some(index)).collect(),
+        unmatched_current_components: current_degrees.iter().enumerate()
+            .filter_map(|(index, degree)| (*degree == 0).then_some(index)).collect(),
+    })
+}
+
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     fn tile_connected_components(&self) -> Vec<Vec<usize>> {
         let tile_count = self.tiles().len();
