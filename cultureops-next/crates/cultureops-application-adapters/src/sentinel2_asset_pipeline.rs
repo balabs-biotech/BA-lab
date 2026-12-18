@@ -1915,10 +1915,10 @@ mod tests {
         let shifted = [
             scene[0],
             scene[1],
-            scene[2] + scene[0],
+            scene[2] + scene[1],
             scene[3],
             scene[4],
-            scene[5] + scene[3],
+            scene[5] + scene[4],
         ];
         coverage
             .record(&Sentinel2RasterBand::new_georeferenced(
