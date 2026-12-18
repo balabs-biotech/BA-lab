@@ -554,4 +554,86 @@ mod tests {
             Err(SatelliteNdviComparisonError::NonChronologicalAcquisitions)
         ));
     }
+
+    #[test]
+    fn authenticated_runtime_exports_ndvi_change_as_wgs84_for_web_mapping() {
+        use cultureops_application_adapters::{Sentinel2NdviRaster, Sentinel2RasterGrid};
+
+        let grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+        );
+        let earlier = Sentinel2NdviRaster::new(
+            1_700_000_000,
+            2,
+            1,
+            vec![Some(0.2), Some(0.6)],
+            grid.clone(),
+        )
+        .unwrap();
+        let later = Sentinel2NdviRaster::new(
+            1_800_000_000,
+            2,
+            1,
+            vec![Some(0.5), Some(0.4)],
+            grid,
+        )
+        .unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-wgs84-user"),
+        };
+
+        let feature_collection = compare_authenticated_satellite_ndvi_rasters_wgs84(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &earlier,
+            &later,
+            0.05,
+        )
+        .unwrap();
+
+        assert_eq!(feature_collection["type"], "FeatureCollection");
+        assert_eq!(
+            feature_collection["coordinate_reference_system"],
+            "EPSG:4326"
+        );
+        assert_eq!(
+            feature_collection["features"][0]["properties"]["improved_pixels"],
+            1
+        );
+        assert_eq!(
+            feature_collection["features"][0]["properties"]["degraded_pixels"],
+            1
+        );
+        assert!(feature_collection["bbox"].is_array());
+    }
+
+    #[test]
+    fn authenticated_wgs84_export_rejects_missing_credentials() {
+        use cultureops_application_adapters::{Sentinel2NdviRaster, Sentinel2RasterGrid};
+
+        let grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+        );
+        let earlier =
+            Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.2)], grid.clone())
+                .unwrap();
+        let later =
+            Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.4)], grid).unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-wgs84-auth-user"),
+        };
+
+        assert!(matches!(
+            compare_authenticated_satellite_ndvi_rasters_wgs84(
+                &sessions,
+                &SessionCredential::new(""),
+                &earlier,
+                &later,
+                0.05,
+            ),
+            Err(SatelliteNdviRasterRuntimeError::MissingCredential)
+        ));
+    }
 }
