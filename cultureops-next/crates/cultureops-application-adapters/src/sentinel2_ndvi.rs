@@ -115,6 +115,43 @@ impl Sentinel2NdviChangeSummary {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
 
+    /// Builds a GeoJSON-shaped feature collection whose coordinates remain in the
+    /// source CRS. This is intentionally not RFC 7946 GeoJSON until reprojected
+    /// to WGS84 by a dedicated projection adapter.
+    pub fn to_source_crs_feature_collection(&self) -> serde_json::Value {
+        let crs = self.tiles.first().map(|tile| tile.grid.crs().to_owned());
+        let features: Vec<serde_json::Value> = self.tile_footprints().into_iter().map(|footprint| {
+            let corners = footprint.corners();
+            let ring = vec![
+                corners[0], corners[1], corners[2], corners[3], corners[0],
+            ];
+            serde_json::json!({
+                "type": "Feature",
+                "geometry": {
+                    "type": "Polygon",
+                    "coordinates": [ring]
+                },
+                "properties": {
+                    "width": footprint.width(),
+                    "height": footprint.height(),
+                    "crs": footprint.crs(),
+                    "earlier_acquired_at": self.earlier_acquired_at,
+                    "later_acquired_at": self.later_acquired_at,
+                    "improved_pixels": footprint.improved_pixels(),
+                    "degraded_pixels": footprint.degraded_pixels(),
+                    "stable_pixels": footprint.stable_pixels(),
+                    "no_data_pixels": footprint.no_data_pixels()
+                }
+            })
+        }).collect();
+        serde_json::json!({
+            "type": "FeatureCollection",
+            "source_crs": crs,
+            "coordinate_convention": "source_crs_not_wgs84",
+            "features": features
+        })
+    }
+
     /// Returns tile footprints in their native source CRS. Coordinates are
     /// intentionally not labelled WGS84; callers must reproject before using
     /// an RFC 7946 GeoJSON or web-map layer.
