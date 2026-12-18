@@ -155,6 +155,7 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
                 "stable_area_m2": surface.stable_area_m2(),
                 "no_data_area_m2": surface.no_data_area_m2(),
                 "classified_area_m2": surface.classified_area_m2(),
+                "classified_coverage_fraction": fraction(surface.classified_area_m2(), surface.total_area_m2()),
                 "total_area_m2": surface.total_area_m2(),
                 "improved_fraction": surface.improved_fraction(),
                 "degraded_fraction": surface.degraded_fraction(),
@@ -315,7 +316,20 @@ impl Sentinel2TileComponentPriority {
     pub fn degraded_area_m2(&self) -> f64 { self.degraded_area_m2 }
     pub fn stable_area_m2(&self) -> f64 { self.stable_area_m2 }
     pub fn no_data_area_m2(&self) -> f64 { self.no_data_area_m2 }
+    /// Area with a valid NDVI-change class, excluding no-data.
+    pub fn classified_area_m2(&self) -> f64 {
+        self.improved_area_m2 + self.degraded_area_m2 + self.stable_area_m2
+    }
+    /// Total component area, including no-data.
+    pub fn total_area_m2(&self) -> f64 {
+        self.classified_area_m2() + self.no_data_area_m2
+    }
+    /// Share of the component area with a valid NDVI-change class.
+    pub fn classified_coverage_fraction(&self) -> f64 {
+        fraction(self.classified_area_m2(), self.total_area_m2())
+    }
     pub fn degraded_fraction(&self) -> f64 { self.degraded_fraction }
+    /// Share of the component area without a usable NDVI-change class.
     pub fn no_data_fraction(&self) -> f64 { self.no_data_fraction }
 }
 
