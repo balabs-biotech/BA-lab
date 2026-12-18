@@ -215,3 +215,71 @@ mod tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod temporal_ndvi_tests {
+    use super::{compare_ndvi_products, SatelliteNdviProduct};
+    use crate::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
+
+    fn product(id: &str, acquired_at: i64, mean: f64) -> SatelliteNdviProduct {
+        let scene = SatelliteScene::new(
+            id,
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            acquired_at,
+            Some(3.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            format!("https://catalogue.example/items/{id}"),
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, mean)
+            .unwrap()
+    }
+
+    #[test]
+    fn temporal_comparison_reports_summary_delta_and_pixel_coverage_change() {
+        let earlier = product("earlier", 1_700_000_000, 0.25);
+        let later = product("later", 1_800_000_000, 0.40);
+
+        let change = compare_ndvi_products(&earlier, &later).unwrap();
+
+        assert_eq!(change.earlier_scene_id(), "earlier");
+        assert_eq!(change.later_scene_id(), "later");
+        assert_eq!(change.elapsed_seconds(), 100_000_000);
+        assert!((change.mean_delta() - 0.15).abs() < 1e-12);
+        assert_eq!(change.valid_pixel_delta(), 0);
+        assert_eq!(change.no_data_pixel_delta(), 0);
+        assert_eq!(change.zero_reflectance_pixel_delta(), 0);
+    }
+
+    #[test]
+    fn temporal_comparison_rejects_same_or_reverse_acquisition_order() {
+        let first = product("first", 1_800_000_000, 0.25);
+        let same_time = product("same-time", 1_800_000_000, 0.30);
+        let earlier = product("earlier", 1_700_000_000, 0.30);
+
+        assert!(compare_ndvi_products(&first, &same_time).is_err());
+        assert!(compare_ndvi_products(&first, &earlier).is_err());
+    }
+}
