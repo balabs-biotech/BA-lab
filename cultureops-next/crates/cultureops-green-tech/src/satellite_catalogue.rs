@@ -324,6 +324,18 @@ impl SatelliteSceneCatalogue {
         &self.scenes
     }
 
+    /// Returns scene references in acquisition order without changing catalogue storage order.
+    /// Scene IDs provide a stable tie-break when providers report equal timestamps.
+    pub fn chronological_scenes(&self) -> Vec<&SatelliteScene> {
+        let mut scenes = self.scenes.iter().collect::<Vec<_>>();
+        scenes.sort_by(|left, right| {
+            left.acquired_at()
+                .cmp(&right.acquired_at())
+                .then_with(|| left.id().as_str().cmp(right.id().as_str()))
+        });
+        scenes
+    }
+
     /// Appends a complete batch; duplicate provider IDs reject the whole batch.
     pub fn append_batch(
         &self,
