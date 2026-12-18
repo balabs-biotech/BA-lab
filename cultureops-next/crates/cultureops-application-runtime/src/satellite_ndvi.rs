@@ -1,8 +1,8 @@
 //! Authenticated runtime access to locally persisted satellite NDVI products.
 
 use cultureops_application_adapters::{
-    compare_sentinel2_ndvi_rasters, Sentinel2NdviChangeMap, Sentinel2NdviRaster,
-    Sentinel2TemporalChangeError,
+    compare_sentinel2_ndvi_rasters, export_satellite_ndvi_change_record_wgs84,
+    Sentinel2NdviChangeMap, Sentinel2NdviRaster, Sentinel2TemporalChangeError,
 };
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
@@ -226,6 +226,50 @@ where
         .commit()
         .map_err(SatelliteNdviRuntimeError::Storage)?;
     Ok(records)
+}
+
+/// Failures while exporting the authenticated user's persisted NDVI history for web maps.
+#[derive(Debug)]
+pub enum SatelliteNdviHistoryMapRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Storage(SqliteStorageError),
+    Projection(Sentinel2TemporalChangeError),
+}
+
+/// Lists persisted NDVI changes in chronological order and exports each footprint
+/// as WGS84 GeoJSON. Only compact records and scene provenance are loaded from SQLite.
+pub fn list_authenticated_satellite_ndvi_change_history_wgs84<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Vec<serde_json::Value>, SatelliteNdviHistoryMapRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviHistoryMapRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviHistoryMapRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviHistoryMapRuntimeError::Storage)?;
+    let records = transaction
+        .list_satellite_ndvi_change_records_chronological()
+        .map_err(SatelliteNdviHistoryMapRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviHistoryMapRuntimeError::Storage)?;
+    records
+        .iter()
+        .map(|record| {
+            export_satellite_ndvi_change_record_wgs84(record)
+                .map_err(SatelliteNdviHistoryMapRuntimeError::Projection)
+        })
+        .collect()
 }
 
 /// One authenticated, offline-ready scene card for the GreenTech dashboard.
