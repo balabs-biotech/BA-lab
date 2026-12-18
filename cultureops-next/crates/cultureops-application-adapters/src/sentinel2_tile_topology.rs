@@ -50,6 +50,7 @@ pub struct Sentinel2NdviTemporalObservation {
     earlier_acquired_at: i64,
     later_acquired_at: i64,
     tiles: Vec<Sentinel2NdviTemporalTileObservation>,
+    components: Vec<Vec<usize>>,
     improved_pixels: usize,
     degraded_pixels: usize,
     stable_pixels: usize,
@@ -60,6 +61,8 @@ impl Sentinel2NdviTemporalObservation {
     pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
     pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
     pub fn tiles(&self) -> &[Sentinel2NdviTemporalTileObservation] { &self.tiles }
+    /// Connected components expressed as indices into the canonical, spatially sorted tile list.
+    pub fn components(&self) -> &[Vec<usize>] { &self.components }
     pub fn improved_pixels(&self) -> usize { self.improved_pixels }
     pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
     pub fn stable_pixels(&self) -> usize { self.stable_pixels }
@@ -157,6 +160,13 @@ impl Sentinel2NdviTemporalSeries {
                 earlier_acquired_at: summary.earlier_acquired_at(),
                 later_acquired_at: summary.later_acquired_at(),
                 tiles: Vec::with_capacity(current_tiles.len()),
+                components: summary.tile_connected_components().into_iter().map(|component| {
+                    component.into_iter().map(|original_index| {
+                        current_tiles.iter().position(|candidate| {
+                            same_temporal_tile_footprint(&summary.tiles()[original_index], candidate)
+                        }).expect("validated tile footprint must exist in canonical ordering")
+                    }).collect()
+                }).collect(),
                 improved_pixels: 0,
                 degraded_pixels: 0,
                 stable_pixels: 0,
