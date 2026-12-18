@@ -408,6 +408,49 @@ mod tests {
     }
 
     #[test]
+    fn ndvi_temporal_comparison_rejects_incompatible_band_contracts() {
+        let earlier =
+            SatelliteNdviProduct::new(&evidence(), "B04", "B08", 100, 0, 0, 0.1, 0.7, 0.30)
+                .unwrap();
+        let later_scene = SatelliteScene::new(
+            "runtime-ndvi-scene-different-bands",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_900_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/runtime-ndvi-scene-different-bands",
+        )
+        .unwrap();
+        let later_evidence = SatelliteSceneEvidence::new(
+            later_scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B03",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let later =
+            SatelliteNdviProduct::new(&later_evidence, "B03", "B11", 100, 0, 0, 0.1, 0.8, 0.42)
+                .unwrap();
+
+        assert_eq!(
+            compare_satellite_ndvi_products(&earlier, &later),
+            Err(SatelliteNdviComparisonError::IncompatibleProducts)
+        );
+    }
+
+    #[test]
     fn ndvi_temporal_comparison_rejects_non_chronological_inputs() {
         let earlier =
             SatelliteNdviProduct::new(&evidence(), "B04", "B08", 1, 0, 0, 0.1, 0.7, 0.3).unwrap();
