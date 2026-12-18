@@ -704,6 +704,47 @@ impl Sentinel2NdviChangeMap {
     pub fn no_data_pixels(&self) -> usize {
         self.no_data_pixels
     }
+
+    /// Exports the raster footprint and aggregate change metrics in the source CRS.
+    /// Coordinates are not WGS84 and must not be presented as longitude/latitude.
+    pub fn to_source_crs_feature_collection(&self) -> serde_json::Value {
+        let transform = self.grid.transform;
+        let coordinate = |column: f64, row: f64| {
+            [
+                transform[0] * column + transform[1] * row + transform[2],
+                transform[3] * column + transform[4] * row + transform[5],
+            ]
+        };
+        let width = self.width as f64;
+        let height = self.height as f64;
+        let mut ring = vec![
+            coordinate(0.0, 0.0),
+            coordinate(width, 0.0),
+            coordinate(width, height),
+            coordinate(0.0, height),
+        ];
+        ring.push(ring[0]);
+        serde_json::json!({
+            "type": "FeatureCollection",
+            "source_crs": self.grid.crs,
+            "coordinate_convention": "source_crs_not_wgs84",
+            "features": [{
+                "type": "Feature",
+                "geometry": { "type": "Polygon", "coordinates": [ring] },
+                "properties": {
+                    "width": self.width,
+                    "height": self.height,
+                    "earlier_acquired_at": self.earlier_acquired_at,
+                    "later_acquired_at": self.later_acquired_at,
+                    "improved_pixels": self.improved_pixels,
+                    "degraded_pixels": self.degraded_pixels,
+                    "stable_pixels": self.stable_pixels,
+                    "no_data_pixels": self.no_data_pixels,
+                    "total_pixels": self.deltas.len()
+                }
+            }]
+        })
+    }
 }
 
 /// Compares two NDVI rasters only when dimensions, CRS and affine transform
