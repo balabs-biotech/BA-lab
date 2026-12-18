@@ -34,6 +34,7 @@ pub use sentinel2_ndvi::{
     Sentinel2RasterBand, Sentinel2RasterEncoding, Sentinel2RasterEncodingError,
     Sentinel2RasterGrid, Sentinel2NdviRaster, Sentinel2NdviChangeMap,
     Sentinel2NdviChangeAccumulator, Sentinel2NdviChangeSummary, Sentinel2NdviChangeTileSummary,
+    Sentinel2NdviChangeTileFootprint,
     Sentinel2TemporalChangeError, compare_sentinel2_ndvi_rasters,
 };
 
