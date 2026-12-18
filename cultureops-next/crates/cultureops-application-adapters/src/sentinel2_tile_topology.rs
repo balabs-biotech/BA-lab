@@ -89,9 +89,8 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
             }
             Ok(surface)
         }).collect()
-    }}
-
-
+    }
+}
 
 /// Physical area metrics for one connected component, in square metres.
 #[derive(Clone, Debug, PartialEq)]
