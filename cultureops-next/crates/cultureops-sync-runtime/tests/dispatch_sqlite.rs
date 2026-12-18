@@ -2144,7 +2144,7 @@ fn sqlite_delivery_claims_are_isolated_by_user_even_for_identical_operation_ids(
                 server_minimum_delay_seconds: None,
                 policy: &policy,
                 owner_token: SyncDeliveryOwnerToken::parse(owner).unwrap(),
-                lease_duration_seconds: 30,
+                lease_duration_seconds: 90,
             },
         )
         .unwrap();
@@ -2225,7 +2225,7 @@ fn sqlite_outbox_and_delivery_claims_are_isolated_between_organizations_for_one_
                 server_minimum_delay_seconds: None,
                 policy: &policy,
                 owner_token: SyncDeliveryOwnerToken::parse(owner).unwrap(),
-                lease_duration_seconds: 30,
+                lease_duration_seconds: 90,
             },
         )
         .unwrap();
