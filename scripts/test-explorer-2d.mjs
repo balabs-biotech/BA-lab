@@ -4,8 +4,8 @@ import { mkdir, readFile } from 'node:fs/promises';
 
 const explorerHtml = await readFile('ecosystem/explorer-2d.html', 'utf8');
 const explorerModule = await readFile('ecosystem/explorer-2d.js', 'utf8');
-const htmlModuleUrl = explorerHtml.match(/<script\\s+type="module"\\s+src="([^"]+)"/i)?.[1];
-const pixiModuleUrl = explorerModule.match(/from\\s+["'](\\.\\/explorer-2d-pixi\\.js\\?[^"']+)["']/)?.[1];
+const htmlModuleUrl = explorerHtml.match(/<script\s+type="module"\s+src="([^"]+)"/i)?.[1];
+const pixiModuleUrl = explorerModule.match(/from\s+["'](\.\/explorer-2d-pixi\.js\?[^"']+)["']/)?.[1];
 assert.ok(htmlModuleUrl && pixiModuleUrl, 'The HTML entry point and Pixi renderer module must both be explicitly versioned');
 assert.equal(new URL(htmlModuleUrl, 'https://balabs.invalid/').search, new URL(pixiModuleUrl, 'https://balabs.invalid/').search,
   'The explorer entry point and Pixi renderer must share one cache version so users cannot receive a stale renderer');
