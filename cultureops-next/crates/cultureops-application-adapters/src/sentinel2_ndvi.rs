@@ -36,6 +36,7 @@ pub enum Sentinel2TemporalChangeError {
     NonChronologicalAcquisitions,
     MismatchedDimensions,
     MismatchedGrid,
+    UnsupportedCrs,
 }
 
 /// A row-major NDVI raster with explicit spatial identity.
@@ -150,6 +151,43 @@ impl Sentinel2NdviChangeSummary {
             "coordinate_convention": "source_crs_not_wgs84",
             "features": features
         })
+    }
+
+    /// Reprojects the tile layer to WGS84 longitude/latitude for RFC 7946
+    /// consumers. Supports geographic EPSG:4326 and WGS84 UTM zones (32601-32660,
+    /// 32701-32760); unsupported datums/projections are rejected explicitly.
+    pub fn to_wgs84_feature_collection(&self) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
+        let mut features = Vec::with_capacity(self.tiles.len());
+        for footprint in self.tile_footprints() {
+            let code = parse_epsg_code(footprint.crs())
+                .ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
+            let mut ring = Vec::with_capacity(5);
+            for corner in footprint.corners() {
+                let [longitude, latitude] = reproject_coordinate_to_wgs84(*corner, code)?;
+                ring.push([longitude, latitude]);
+            }
+            ring.push(ring[0]);
+            features.push(serde_json::json!({
+                "type": "Feature",
+                "geometry": { "type": "Polygon", "coordinates": [ring] },
+                "properties": {
+                    "width": footprint.width(),
+                    "height": footprint.height(),
+                    "source_crs": footprint.crs(),
+                    "earlier_acquired_at": self.earlier_acquired_at,
+                    "later_acquired_at": self.later_acquired_at,
+                    "improved_pixels": footprint.improved_pixels(),
+                    "degraded_pixels": footprint.degraded_pixels(),
+                    "stable_pixels": footprint.stable_pixels(),
+                    "no_data_pixels": footprint.no_data_pixels()
+                }
+            }));
+        }
+        Ok(serde_json::json!({
+            "type": "FeatureCollection",
+            "coordinate_reference_system": "EPSG:4326",
+            "features": features
+        }))
     }
 
     /// Returns tile footprints in their native source CRS. Coordinates are
@@ -597,6 +635,89 @@ fn georeferenced_windows_overlap(
         && candidate_right > 0.0
         && candidate_top < reference_bottom
         && candidate_bottom > 0.0)
+}
+
+
+/// Converts WGS84 UTM (north or south) coordinates to longitude/latitude.
+/// The implementation follows the standard Transverse Mercator inverse series.
+fn reproject_coordinate_to_wgs84(
+    coordinate: [f64; 2],
+    epsg: u32,
+) -> Result<[f64; 2], Sentinel2TemporalChangeError> {
+    if epsg == 4326 {
+        let [longitude, latitude] = coordinate;
+        if !longitude.is_finite() || !latitude.is_finite()
+            || !(-180.0..=180.0).contains(&longitude)
+            || !(-90.0..=90.0).contains(&latitude)
+        {
+            return Err(Sentinel2TemporalChangeError::InvalidGrid);
+        }
+        return Ok(coordinate);
+    }
+    let (zone, southern) = if (32601..=32660).contains(&epsg) {
+        (epsg - 32600, false)
+    } else if (32701..=32760).contains(&epsg) {
+        (epsg - 32700, true)
+    } else {
+        return Err(Sentinel2TemporalChangeError::UnsupportedCrs);
+    };
+    let [easting, northing] = coordinate;
+    if !easting.is_finite() || !northing.is_finite()
+        || !(100_000.0..=900_000.0).contains(&easting)
+        || !(0.0..=10_000_000.0).contains(&northing)
+    {
+        return Err(Sentinel2TemporalChangeError::InvalidGrid);
+    }
+
+    const A: f64 = 6_378_137.0;
+    const ECC_SQUARED: f64 = 0.006_694_379_990_141_316_5;
+    const K0: f64 = 0.9996;
+    let eccentricity_prime_squared = ECC_SQUARED / (1.0 - ECC_SQUARED);
+    let x = easting - 500_000.0;
+    let y = if southern { northing - 10_000_000.0 } else { northing };
+    let meridional_arc = y / K0;
+    let mu = meridional_arc
+        / (A * (1.0 - ECC_SQUARED / 4.0 - 3.0 * ECC_SQUARED.powi(2) / 64.0
+            - 5.0 * ECC_SQUARED.powi(3) / 256.0));
+    let e1 = (1.0 - (1.0 - ECC_SQUARED).sqrt())
+        / (1.0 + (1.0 - ECC_SQUARED).sqrt());
+    let phi1 = mu
+        + (3.0 * e1 / 2.0 - 27.0 * e1.powi(3) / 32.0) * (2.0 * mu).sin()
+        + (21.0 * e1.powi(2) / 16.0 - 55.0 * e1.powi(4) / 32.0) * (4.0 * mu).sin()
+        + (151.0 * e1.powi(3) / 96.0) * (6.0 * mu).sin()
+        + (1097.0 * e1.powi(4) / 512.0) * (8.0 * mu).sin();
+    let sin_phi1 = phi1.sin();
+    let cos_phi1 = phi1.cos();
+    let tan_phi1 = phi1.tan();
+    let n1 = A / (1.0 - ECC_SQUARED * sin_phi1.powi(2)).sqrt();
+    let t1 = tan_phi1.powi(2);
+    let c1 = eccentricity_prime_squared * cos_phi1.powi(2);
+    let r1 = A * (1.0 - ECC_SQUARED)
+        / (1.0 - ECC_SQUARED * sin_phi1.powi(2)).powf(1.5);
+    let d = x / (n1 * K0);
+    let latitude = phi1 - (n1 * tan_phi1 / r1)
+        * (d.powi(2) / 2.0
+            - (5.0 + 3.0 * t1 + 10.0 * c1 - 4.0 * c1.powi(2)
+                - 9.0 * eccentricity_prime_squared) * d.powi(4) / 24.0
+            + (61.0 + 90.0 * t1 + 298.0 * c1 + 45.0 * t1.powi(2)
+                - 252.0 * eccentricity_prime_squared - 3.0 * c1.powi(2))
+                * d.powi(6) / 720.0);
+    let longitude = (d - (1.0 + 2.0 * t1 + c1) * d.powi(3) / 6.0
+        + (5.0 - 2.0 * c1 + 28.0 * t1 - 3.0 * c1.powi(2)
+            + 8.0 * eccentricity_prime_squared + 24.0 * t1.powi(2))
+            * d.powi(5) / 120.0) / cos_phi1;
+    let central_meridian = ((zone as f64 - 1.0) * 6.0 - 180.0 + 3.0).to_radians();
+    let result = [
+        (central_meridian + longitude).to_degrees(),
+        latitude.to_degrees(),
+    ];
+    if result.iter().any(|value| !value.is_finite())
+        || !(-180.0..=180.0).contains(&result[0])
+        || !(-90.0..=90.0).contains(&result[1])
+    {
+        return Err(Sentinel2TemporalChangeError::InvalidGrid);
+    }
+    Ok(result)
 }
 
 /// Parses the EPSG forms commonly emitted by STAC and raster libraries.
