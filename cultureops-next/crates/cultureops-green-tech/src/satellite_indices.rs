@@ -10,6 +10,7 @@ pub enum SatelliteNdviError {
     NoValidPixels,
     PixelCountOverflow,
     InvalidStatistics,
+    InvalidTemporalComparison,
 }
 
 /// Stable processing identifier for the current NDVI calculation contract.
