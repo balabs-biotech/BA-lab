@@ -7,7 +7,9 @@ use cultureops_application_adapters::{
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
-use cultureops_green_tech::{compare_ndvi_products, SatelliteNdviProduct, SatelliteSceneEvidence};
+use cultureops_green_tech::{
+    compare_ndvi_products, SatelliteNdviChangeRecord, SatelliteNdviProduct, SatelliteSceneEvidence,
+};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
 /// Failure stages for authenticated local satellite-index access.
@@ -75,6 +77,64 @@ where
         .commit()
         .map_err(SatelliteNdviRuntimeError::Storage)?;
     Ok(product)
+}
+
+/// Persists a compact geospatial change record after authenticating the caller.
+pub fn save_satellite_ndvi_change_record<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    record: &SatelliteNdviChangeRecord,
+) -> Result<(), SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .put_satellite_ndvi_change_record(record)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)
+}
+
+/// Loads a compact change record from the authenticated user's local scope.
+pub fn load_satellite_ndvi_change_record<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    earlier_scene_id: &str,
+    later_scene_id: &str,
+) -> Result<Option<SatelliteNdviChangeRecord>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let record = transaction
+        .load_satellite_ndvi_change_record(earlier_scene_id, later_scene_id)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(record)
 }
 
 /// One authenticated, offline-ready scene card for the GreenTech dashboard.
