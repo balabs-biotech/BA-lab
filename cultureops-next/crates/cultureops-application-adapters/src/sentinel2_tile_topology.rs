@@ -229,6 +229,38 @@ mod tests {
     }
 
     #[test]
+    fn physical_surface_fractions_exclude_no_data_from_classified_denominator() {
+        let surface = super::Sentinel2TileSurfaceSummary {
+            tile_indices: vec![0],
+            improved_area_m2: 20.0,
+            degraded_area_m2: 10.0,
+            stable_area_m2: 30.0,
+            no_data_area_m2: 40.0,
+        };
+        assert_eq!(surface.classified_area_m2(), 60.0);
+        assert!((surface.improved_fraction() - 1.0 / 3.0).abs() < 1e-12);
+        assert!((surface.degraded_fraction() - 1.0 / 6.0).abs() < 1e-12);
+        assert!((surface.stable_fraction() - 0.5).abs() < 1e-12);
+        assert!((surface.no_data_fraction() - 0.4).abs() < 1e-12);
+    }
+
+    #[test]
+    fn physical_surface_fractions_are_zero_for_empty_area() {
+        let surface = super::Sentinel2TileSurfaceSummary {
+            tile_indices: vec![],
+            improved_area_m2: 0.0,
+            degraded_area_m2: 0.0,
+            stable_area_m2: 0.0,
+            no_data_area_m2: 0.0,
+        };
+        assert_eq!(surface.classified_area_m2(), 0.0);
+        assert_eq!(surface.improved_fraction(), 0.0);
+        assert_eq!(surface.degraded_fraction(), 0.0);
+        assert_eq!(surface.stable_fraction(), 0.0);
+        assert_eq!(surface.no_data_fraction(), 0.0);
+    }
+
+    #[test]
     fn no_data_share_uses_all_pixels_and_zero_classified_pixels_are_safe() {
         let summary = Sentinel2NdviTileComponentSummary {
             tile_indices: vec![0],
