@@ -2002,6 +2002,10 @@ mod tests {
         assert!((first[0].as_f64().unwrap() - 3.0).abs() < 1e-8);
         assert!(first[1].as_f64().unwrap().abs() < 1e-8);
         assert_eq!(ring.first(), ring.last());
+        let centroid = layer["features"][0]["properties"]["centroid"].as_array().unwrap();
+        assert_eq!(centroid.len(), 2);
+        assert!((centroid[0].as_f64().unwrap() - 3.0000449).abs() < 1e-7);
+        assert!(centroid[1].as_f64().unwrap() > 0.0);
     }
 
     #[test]
