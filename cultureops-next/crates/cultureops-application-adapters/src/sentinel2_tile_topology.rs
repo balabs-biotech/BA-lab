@@ -572,4 +572,44 @@ mod tests {
         assert_eq!(ranking[0].classified_coverage_fraction(), 1.0);
     }
 
-}
+
+    #[test]
+    fn temporal_series_requires_matching_tile_grids_and_orders_observations() {
+        use super::Sentinel2NdviTemporalSeries;
+        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+
+        fn observation(earlier: i64, later: i64, before_value: f64, after_value: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(before_value), Some(before_value)], grid.clone());
+            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(after_value), Some(after_value)], grid);
+            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            accumulator.push_window(&before, &after).unwrap();
+            accumulator.finish().unwrap()
+        }
+
+        let first = observation(1_700_000_000, 1_710_000_000, 0.5, 0.2);
+        let second = observation(1_710_000_000, 1_720_000_000, 0.5, 0.3);
+        let series = Sentinel2NdviTemporalSeries::from_summaries(&[&first, &second]).unwrap();
+        assert_eq!(series.observations().len(), 2);
+        assert_eq!(series.observations()[0].later_acquired_at(), 1_710_000_000);
+        assert_eq!(series.observations()[1].later_acquired_at(), 1_720_000_000);
+        assert_eq!(series.observations()[0].degraded_pixels(), 2);
+        assert_eq!(series.observations()[1].degraded_pixels(), 2);
+
+        let shifted = observation(1_720_000_000, 1_730_000_000, 0.5, 0.3);
+        let shifted_grid = {
+            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.5), Some(0.5)], grid.clone());
+            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.3), Some(0.3)], grid);
+            let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_720_000_000, 1_730_000_000, 0.01).unwrap();
+            accumulator.push_window(&before, &after).unwrap();
+            accumulator.finish().unwrap()
+        };
+        let _ = shifted;
+        assert_eq!(
+            Sentinel2NdviTemporalSeries::from_summaries(&[&first, &shifted_grid]),
+            Err(Sentinel2TemporalChangeError::MismatchedGrid)
+        );
+    }
+
+}}
