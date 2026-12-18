@@ -777,7 +777,6 @@ mod change_record_store_tests {
         let _ = std::fs::remove_file(database);
     }
 
-
     #[test]
     fn change_record_listing_is_chronological_and_revalidates_each_scene_pair() {
         let database = path();
@@ -789,24 +788,50 @@ mod change_record_store_tests {
             ("change-b-before", 1_800_000_000),
             ("change-b-after", 1_810_000_000),
         ] {
-            write.put_satellite_scene_evidence(&evidence(id, timestamp)).unwrap();
+            write
+                .put_satellite_scene_evidence(&evidence(id, timestamp))
+                .unwrap();
         }
         let earlier = SatelliteNdviChangeRecord::new(
-            "change-a-before", 1_700_000_000, "change-a-after", 1_710_000_000,
-            "EPSG:32631", 1, 1, [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
-            0.05, 1, 0, 0, 0,
-        ).unwrap();
+            "change-a-before",
+            1_700_000_000,
+            "change-a-after",
+            1_710_000_000,
+            "EPSG:32631",
+            1,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            1,
+            0,
+            0,
+            0,
+        )
+        .unwrap();
         let later = SatelliteNdviChangeRecord::new(
-            "change-b-before", 1_800_000_000, "change-b-after", 1_810_000_000,
-            "EPSG:32631", 1, 1, [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
-            0.05, 0, 1, 0, 0,
-        ).unwrap();
+            "change-b-before",
+            1_800_000_000,
+            "change-b-after",
+            1_810_000_000,
+            "EPSG:32631",
+            1,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            0,
+            1,
+            0,
+            0,
+        )
+        .unwrap();
         write.put_satellite_ndvi_change_record(&later).unwrap();
         write.put_satellite_ndvi_change_record(&earlier).unwrap();
         write.commit().unwrap();
 
         let read = store.begin_local(&scope()).unwrap();
-        let records = read.list_satellite_ndvi_change_records_chronological().unwrap();
+        let records = read
+            .list_satellite_ndvi_change_records_chronological()
+            .unwrap();
         assert_eq!(records, vec![earlier, later]);
         read.commit().unwrap();
         drop(store);
