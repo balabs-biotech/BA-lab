@@ -20,8 +20,6 @@ pub enum Sentinel2NdviError {
     StatisticsOverflow,
 }
 
-
-
 /// Errors while validating or comparing already-derived NDVI rasters.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Sentinel2TemporalChangeError {
@@ -52,20 +50,39 @@ pub struct Sentinel2NdviRaster {
 }
 
 impl Sentinel2NdviRaster {
-    pub fn new(acquired_at: i64, width: usize, height: usize, samples: Vec<Option<f64>>, grid: Sentinel2RasterGrid)
-        -> Result<Self, Sentinel2TemporalChangeError> {
-        let count = width.checked_mul(height).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
-        if width == 0 || height == 0 || samples.len() != count
-            || !is_valid_spatial_grid(&grid, width, height) {
+    pub fn new(
+        acquired_at: i64,
+        width: usize,
+        height: usize,
+        samples: Vec<Option<f64>>,
+        grid: Sentinel2RasterGrid,
+    ) -> Result<Self, Sentinel2TemporalChangeError> {
+        let count = width
+            .checked_mul(height)
+            .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+        if width == 0
+            || height == 0
+            || samples.len() != count
+            || !is_valid_spatial_grid(&grid, width, height)
+        {
             return Err(Sentinel2TemporalChangeError::InvalidDimensions);
         }
-        if samples.iter().flatten().any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value)) {
+        if samples
+            .iter()
+            .flatten()
+            .any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value))
+        {
             return Err(Sentinel2TemporalChangeError::InvalidNdviSample);
         }
-        Ok(Self { acquired_at, width, height, samples, grid })
+        Ok(Self {
+            acquired_at,
+            width,
+            height,
+            samples,
+            grid,
+        })
     }
 }
-
 
 /// Bounded-memory aggregate of pixel changes across paired NDVI windows.
 /// It stores counters only; decoded samples are released after each window.
@@ -83,13 +100,27 @@ pub struct Sentinel2NdviChangeTileSummary {
 }
 
 impl Sentinel2NdviChangeTileSummary {
-    pub fn width(&self) -> usize { self.width }
-    pub fn height(&self) -> usize { self.height }
-    pub fn grid(&self) -> &Sentinel2RasterGrid { &self.grid }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn width(&self) -> usize {
+        self.width
+    }
+    pub fn height(&self) -> usize {
+        self.height
+    }
+    pub fn grid(&self) -> &Sentinel2RasterGrid {
+        &self.grid
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
 }
 
 /// Aggregate change statistics plus georeferenced tile summaries. The tile
@@ -106,13 +137,27 @@ pub struct Sentinel2NdviChangeSummary {
 }
 
 impl Sentinel2NdviChangeSummary {
-    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
-    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
-    pub fn tiles(&self) -> &[Sentinel2NdviChangeTileSummary] { &self.tiles }
+    pub fn earlier_acquired_at(&self) -> i64 {
+        self.earlier_acquired_at
+    }
+    pub fn later_acquired_at(&self) -> i64 {
+        self.later_acquired_at
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
+    pub fn tiles(&self) -> &[Sentinel2NdviChangeTileSummary] {
+        &self.tiles
+    }
     pub fn total_pixels(&self) -> usize {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
@@ -122,30 +167,32 @@ impl Sentinel2NdviChangeSummary {
     /// to WGS84 by a dedicated projection adapter.
     pub fn to_source_crs_feature_collection(&self) -> serde_json::Value {
         let crs = self.tiles.first().map(|tile| tile.grid.crs().to_owned());
-        let features: Vec<serde_json::Value> = self.tile_footprints().into_iter().map(|footprint| {
-            let corners = footprint.corners();
-            let ring = vec![
-                corners[0], corners[1], corners[2], corners[3], corners[0],
-            ];
-            serde_json::json!({
-                "type": "Feature",
-                "geometry": {
-                    "type": "Polygon",
-                    "coordinates": [ring]
-                },
-                "properties": {
-                    "width": footprint.width(),
-                    "height": footprint.height(),
-                    "crs": footprint.crs(),
-                    "earlier_acquired_at": self.earlier_acquired_at,
-                    "later_acquired_at": self.later_acquired_at,
-                    "improved_pixels": footprint.improved_pixels(),
-                    "degraded_pixels": footprint.degraded_pixels(),
-                    "stable_pixels": footprint.stable_pixels(),
-                    "no_data_pixels": footprint.no_data_pixels()
-                }
+        let features: Vec<serde_json::Value> = self
+            .tile_footprints()
+            .into_iter()
+            .map(|footprint| {
+                let corners = footprint.corners();
+                let ring = vec![corners[0], corners[1], corners[2], corners[3], corners[0]];
+                serde_json::json!({
+                    "type": "Feature",
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [ring]
+                    },
+                    "properties": {
+                        "width": footprint.width(),
+                        "height": footprint.height(),
+                        "crs": footprint.crs(),
+                        "earlier_acquired_at": self.earlier_acquired_at,
+                        "later_acquired_at": self.later_acquired_at,
+                        "improved_pixels": footprint.improved_pixels(),
+                        "degraded_pixels": footprint.degraded_pixels(),
+                        "stable_pixels": footprint.stable_pixels(),
+                        "no_data_pixels": footprint.no_data_pixels()
+                    }
+                })
             })
-        }).collect();
+            .collect();
         serde_json::json!({
             "type": "FeatureCollection",
             "source_crs": crs,
@@ -157,7 +204,9 @@ impl Sentinel2NdviChangeSummary {
     /// Reprojects the tile layer to WGS84 longitude/latitude for RFC 7946
     /// consumers. Supports geographic EPSG:4326 and WGS84 UTM zones (32601-32660,
     /// 32701-32760); unsupported datums/projections are rejected explicitly.
-    pub fn to_wgs84_feature_collection(&self) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
+    pub fn to_wgs84_feature_collection(
+        &self,
+    ) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
         let mut features = Vec::with_capacity(self.tiles.len());
         let mut collection_bbox: Option<[f64; 4]> = None;
         for footprint in self.tile_footprints() {
@@ -232,7 +281,10 @@ impl Sentinel2NdviChangeSummary {
         let mut adjacencies = Vec::new();
         for first in 0..footprints.len() {
             for second in (first + 1)..footprints.len() {
-                if !same_coordinate_reference_system(footprints[first].crs(), footprints[second].crs()) {
+                if !same_coordinate_reference_system(
+                    footprints[first].crs(),
+                    footprints[second].crs(),
+                ) {
                     continue;
                 }
                 let mut shared_length: f64 = 0.0;
@@ -242,7 +294,8 @@ impl Sentinel2NdviChangeSummary {
                     for second_edge in 0..4 {
                         let c = footprints[second].corners()[second_edge];
                         let d = footprints[second].corners()[(second_edge + 1) % 4];
-                        shared_length = shared_length.max(shared_collinear_segment_length(a, b, c, d));
+                        shared_length =
+                            shared_length.max(shared_collinear_segment_length(a, b, c, d));
                     }
                 }
                 if shared_length > 1e-8 {
@@ -261,28 +314,33 @@ impl Sentinel2NdviChangeSummary {
     /// intentionally not labelled WGS84; callers must reproject before using
     /// an RFC 7946 GeoJSON or web-map layer.
     pub fn tile_footprints(&self) -> Vec<Sentinel2NdviChangeTileFootprint> {
-        self.tiles.iter().map(|tile| {
-            let transform = tile.grid.transform();
-            let point = |column: f64, row: f64| [
-                transform[0] * column + transform[1] * row + transform[2],
-                transform[3] * column + transform[4] * row + transform[5],
-            ];
-            Sentinel2NdviChangeTileFootprint {
-                width: tile.width,
-                height: tile.height,
-                crs: tile.grid.crs().to_owned(),
-                corners: [
-                    point(0.0, 0.0),
-                    point(tile.width as f64, 0.0),
-                    point(tile.width as f64, tile.height as f64),
-                    point(0.0, tile.height as f64),
-                ],
-                improved_pixels: tile.improved_pixels,
-                degraded_pixels: tile.degraded_pixels,
-                stable_pixels: tile.stable_pixels,
-                no_data_pixels: tile.no_data_pixels,
-            }
-        }).collect()
+        self.tiles
+            .iter()
+            .map(|tile| {
+                let transform = tile.grid.transform();
+                let point = |column: f64, row: f64| {
+                    [
+                        transform[0] * column + transform[1] * row + transform[2],
+                        transform[3] * column + transform[4] * row + transform[5],
+                    ]
+                };
+                Sentinel2NdviChangeTileFootprint {
+                    width: tile.width,
+                    height: tile.height,
+                    crs: tile.grid.crs().to_owned(),
+                    corners: [
+                        point(0.0, 0.0),
+                        point(tile.width as f64, 0.0),
+                        point(tile.width as f64, tile.height as f64),
+                        point(0.0, tile.height as f64),
+                    ],
+                    improved_pixels: tile.improved_pixels,
+                    degraded_pixels: tile.degraded_pixels,
+                    stable_pixels: tile.stable_pixels,
+                    no_data_pixels: tile.no_data_pixels,
+                }
+            })
+            .collect()
     }
 }
 
@@ -295,9 +353,15 @@ pub struct Sentinel2NdviTileAdjacency {
 }
 
 impl Sentinel2NdviTileAdjacency {
-    pub fn first_tile_index(&self) -> usize { self.first_tile_index }
-    pub fn second_tile_index(&self) -> usize { self.second_tile_index }
-    pub fn shared_edge_length(&self) -> f64 { self.shared_edge_length }
+    pub fn first_tile_index(&self) -> usize {
+        self.first_tile_index
+    }
+    pub fn second_tile_index(&self) -> usize {
+        self.second_tile_index
+    }
+    pub fn shared_edge_length(&self) -> f64 {
+        self.shared_edge_length
+    }
 }
 
 fn shared_collinear_segment_length(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> f64 {
@@ -308,9 +372,8 @@ fn shared_collinear_segment_length(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f6
     if !length.is_finite() || length <= TOLERANCE {
         return 0.0;
     }
-    let distance_from_line = |point: [f64; 2]| {
-        ((point[0] - a[0]) * dy - (point[1] - a[1]) * dx).abs() / length
-    };
+    let distance_from_line =
+        |point: [f64; 2]| ((point[0] - a[0]) * dy - (point[1] - a[1]) * dx).abs() / length;
     if distance_from_line(c) > TOLERANCE || distance_from_line(d) > TOLERANCE {
         return 0.0;
     }
@@ -339,14 +402,30 @@ pub struct Sentinel2NdviChangeTileFootprint {
 }
 
 impl Sentinel2NdviChangeTileFootprint {
-    pub fn width(&self) -> usize { self.width }
-    pub fn height(&self) -> usize { self.height }
-    pub fn crs(&self) -> &str { &self.crs }
-    pub fn corners(&self) -> &[[f64; 2]; 4] { &self.corners }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn width(&self) -> usize {
+        self.width
+    }
+    pub fn height(&self) -> usize {
+        self.height
+    }
+    pub fn crs(&self) -> &str {
+        &self.crs
+    }
+    pub fn corners(&self) -> &[[f64; 2]; 4] {
+        &self.corners
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -403,7 +482,12 @@ impl Sentinel2NdviChangeAccumulator {
             if !is_valid_spatial_grid(grid, band.width, band.height) {
                 return Err(Sentinel2TemporalChangeError::InvalidGrid);
             }
-            if band.samples.iter().flatten().any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value)) {
+            if band
+                .samples
+                .iter()
+                .flatten()
+                .any(|value| !value.is_finite() || !(-1.0..=1.0).contains(value))
+            {
                 return Err(Sentinel2TemporalChangeError::InvalidNdviSample);
             }
         }
@@ -412,9 +496,13 @@ impl Sentinel2NdviChangeAccumulator {
         }
         let earlier_grid = earlier.grid.as_ref().expect("validated grid");
         let later_grid = later.grid.as_ref().expect("validated grid");
-        let same_transform = earlier_grid.transform.iter().zip(later_grid.transform.iter())
+        let same_transform = earlier_grid
+            .transform
+            .iter()
+            .zip(later_grid.transform.iter())
             .all(|(left, right)| (left - right).abs() <= 1e-9);
-        if !same_coordinate_reference_system(&earlier_grid.crs, &later_grid.crs) || !same_transform {
+        if !same_coordinate_reference_system(&earlier_grid.crs, &later_grid.crs) || !same_transform
+        {
             return Err(Sentinel2TemporalChangeError::MismatchedGrid);
         }
 
@@ -422,13 +510,22 @@ impl Sentinel2NdviChangeAccumulator {
             if tile.width == earlier.width
                 && tile.height == earlier.height
                 && same_coordinate_reference_system(tile.grid.crs(), earlier_grid.crs())
-                && tile.grid.transform().iter().zip(earlier_grid.transform()).all(|(left, right)| (left - right).abs() <= 1e-9)
+                && tile
+                    .grid
+                    .transform()
+                    .iter()
+                    .zip(earlier_grid.transform())
+                    .all(|(left, right)| (left - right).abs() <= 1e-9)
             {
                 return Err(Sentinel2TemporalChangeError::DuplicateTile);
             }
             if georeferenced_windows_overlap(
-                &tile.grid, tile.width, tile.height,
-                earlier_grid, earlier.width, earlier.height,
+                &tile.grid,
+                tile.width,
+                tile.height,
+                earlier_grid,
+                earlier.width,
+                earlier.height,
             )? {
                 return Err(Sentinel2TemporalChangeError::OverlappingTiles);
             }
@@ -460,8 +557,12 @@ impl Sentinel2NdviChangeAccumulator {
                 }
                 _ => (&mut next.no_data_pixels, &mut tile.no_data_pixels),
             };
-            *global = global.checked_add(1).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
-            *local = local.checked_add(1).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            *global = global
+                .checked_add(1)
+                .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            *local = local
+                .checked_add(1)
+                .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
         }
         next.tiles.push(tile);
         self.summary = next;
@@ -476,14 +577,16 @@ impl Sentinel2NdviChangeAccumulator {
         scene_height: usize,
         scene_grid: &Sentinel2RasterGrid,
     ) -> Result<Sentinel2NdviChangeSummary, Sentinel2TemporalChangeError> {
-        if scene_width == 0 || scene_height == 0
+        if scene_width == 0
+            || scene_height == 0
             || !is_valid_spatial_grid(scene_grid, scene_width, scene_height)
         {
             return Err(Sentinel2TemporalChangeError::InvalidGrid);
         }
         let expected = scene_grid.transform();
         let mut covered_pixels = 0usize;
-        let mut rectangles: Vec<(usize, usize, usize, usize)> = Vec::with_capacity(self.summary.tiles.len());
+        let mut rectangles: Vec<(usize, usize, usize, usize)> =
+            Vec::with_capacity(self.summary.tiles.len());
         for tile in &self.summary.tiles {
             let grid = tile.grid();
             if !same_coordinate_reference_system(scene_grid.crs(), grid.crs()) {
@@ -517,8 +620,12 @@ impl Sentinel2NdviChangeAccumulator {
             }
             let x = rounded_column as usize;
             let y = rounded_row as usize;
-            let right = x.checked_add(tile.width()).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
-            let bottom = y.checked_add(tile.height()).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            let right = x
+                .checked_add(tile.width())
+                .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            let bottom = y
+                .checked_add(tile.height())
+                .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
             if right > scene_width || bottom > scene_height {
                 return Err(Sentinel2TemporalChangeError::IncompleteCoverage);
             }
@@ -527,11 +634,18 @@ impl Sentinel2NdviChangeAccumulator {
                     return Err(Sentinel2TemporalChangeError::OverlappingTiles);
                 }
             }
-            let area = tile.width().checked_mul(tile.height()).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
-            covered_pixels = covered_pixels.checked_add(area).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            let area = tile
+                .width()
+                .checked_mul(tile.height())
+                .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            covered_pixels = covered_pixels
+                .checked_add(area)
+                .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
             rectangles.push((x, y, right, bottom));
         }
-        let scene_pixels = scene_width.checked_mul(scene_height).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+        let scene_pixels = scene_width
+            .checked_mul(scene_height)
+            .ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
         if covered_pixels != scene_pixels {
             return Err(Sentinel2TemporalChangeError::IncompleteCoverage);
         }
@@ -557,13 +671,27 @@ pub struct Sentinel2NdviChangeMap {
 }
 
 impl Sentinel2NdviChangeMap {
-    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
-    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
-    pub fn deltas(&self) -> &[Option<f64>] { &self.deltas }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn earlier_acquired_at(&self) -> i64 {
+        self.earlier_acquired_at
+    }
+    pub fn later_acquired_at(&self) -> i64 {
+        self.later_acquired_at
+    }
+    pub fn deltas(&self) -> &[Option<f64>] {
+        &self.deltas
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
 }
 
 /// Compares two NDVI rasters only when dimensions, CRS and affine transform
@@ -582,7 +710,11 @@ pub fn compare_sentinel2_ndvi_rasters(
     if earlier.width != later.width || earlier.height != later.height {
         return Err(Sentinel2TemporalChangeError::MismatchedDimensions);
     }
-    let same_transform = earlier.grid.transform.iter().zip(later.grid.transform.iter())
+    let same_transform = earlier
+        .grid
+        .transform
+        .iter()
+        .zip(later.grid.transform.iter())
         .all(|(left, right)| (left - right).abs() <= 1e-9);
     if !same_coordinate_reference_system(&earlier.grid.crs, &later.grid.crs) || !same_transform {
         return Err(Sentinel2TemporalChangeError::MismatchedGrid);
@@ -591,7 +723,10 @@ pub fn compare_sentinel2_ndvi_rasters(
         earlier_acquired_at: earlier.acquired_at,
         later_acquired_at: later.acquired_at,
         deltas: Vec::with_capacity(earlier.samples.len()),
-        improved_pixels: 0, degraded_pixels: 0, stable_pixels: 0, no_data_pixels: 0,
+        improved_pixels: 0,
+        degraded_pixels: 0,
+        stable_pixels: 0,
+        no_data_pixels: 0,
     };
     for (before, after) in earlier.samples.iter().zip(&later.samples) {
         let Some((before, after)) = before.zip(*after) else {
@@ -636,13 +771,19 @@ pub struct Sentinel2RasterGrid {
 
 impl Sentinel2RasterGrid {
     pub fn new(crs: impl Into<String>, transform: [f64; 6]) -> Self {
-        Self { crs: crs.into(), transform }
+        Self {
+            crs: crs.into(),
+            transform,
+        }
     }
 
-    pub fn crs(&self) -> &str { &self.crs }
-    pub fn transform(&self) -> &[f64; 6] { &self.transform }
+    pub fn crs(&self) -> &str {
+        &self.crs
+    }
+    pub fn transform(&self) -> &[f64; 6] {
+        &self.transform
+    }
 }
-
 
 impl Sentinel2RasterBand {
     pub fn new(
@@ -668,10 +809,18 @@ impl Sentinel2RasterBand {
         samples: Vec<Option<f64>>,
         grid: Sentinel2RasterGrid,
     ) -> Self {
-        Self { asset_key: asset_key.into(), width, height, samples, grid: Some(grid) }
+        Self {
+            asset_key: asset_key.into(),
+            width,
+            height,
+            samples,
+            grid: Some(grid),
+        }
     }
 
-    pub fn grid(&self) -> Option<&Sentinel2RasterGrid> { self.grid.as_ref() }
+    pub fn grid(&self) -> Option<&Sentinel2RasterGrid> {
+        self.grid.as_ref()
+    }
 
     pub fn asset_key(&self) -> &str {
         &self.asset_key
@@ -686,8 +835,6 @@ impl Sentinel2RasterBand {
         &self.samples
     }
 }
-
-
 
 /// Checks two windows in a shared pixel basis. Different CRS/resolution/rotation
 /// is rejected rather than guessing whether their footprints intersect.
@@ -723,9 +870,7 @@ fn georeferenced_windows_overlap(
     }
     let rounded_column = column.round();
     let rounded_row = row.round();
-    if (column - rounded_column).abs() > 1e-6
-        || (row - rounded_row).abs() > 1e-6
-    {
+    if (column - rounded_column).abs() > 1e-6 || (row - rounded_row).abs() > 1e-6 {
         return Err(Sentinel2TemporalChangeError::MismatchedGrid);
     }
 
@@ -742,7 +887,6 @@ fn georeferenced_windows_overlap(
         && candidate_bottom > 0.0)
 }
 
-
 /// Converts WGS84 UTM (north or south) coordinates to longitude/latitude.
 /// The implementation follows the standard Transverse Mercator inverse series.
 fn reproject_coordinate_to_wgs84(
@@ -751,7 +895,8 @@ fn reproject_coordinate_to_wgs84(
 ) -> Result<[f64; 2], Sentinel2TemporalChangeError> {
     if epsg == 4326 {
         let [longitude, latitude] = coordinate;
-        if !longitude.is_finite() || !latitude.is_finite()
+        if !longitude.is_finite()
+            || !latitude.is_finite()
             || !(-180.0..=180.0).contains(&longitude)
             || !(-90.0..=90.0).contains(&latitude)
         {
@@ -767,7 +912,8 @@ fn reproject_coordinate_to_wgs84(
         return Err(Sentinel2TemporalChangeError::UnsupportedCrs);
     };
     let [easting, northing] = coordinate;
-    if !easting.is_finite() || !northing.is_finite()
+    if !easting.is_finite()
+        || !northing.is_finite()
         || !(100_000.0..=900_000.0).contains(&easting)
         || !(0.0..=10_000_000.0).contains(&northing)
     {
@@ -779,13 +925,18 @@ fn reproject_coordinate_to_wgs84(
     const K0: f64 = 0.9996;
     let eccentricity_prime_squared = ECC_SQUARED / (1.0 - ECC_SQUARED);
     let x = easting - 500_000.0;
-    let y = if southern { northing - 10_000_000.0 } else { northing };
+    let y = if southern {
+        northing - 10_000_000.0
+    } else {
+        northing
+    };
     let meridional_arc = y / K0;
     let mu = meridional_arc
-        / (A * (1.0 - ECC_SQUARED / 4.0 - 3.0 * ECC_SQUARED.powi(2) / 64.0
+        / (A * (1.0
+            - ECC_SQUARED / 4.0
+            - 3.0 * ECC_SQUARED.powi(2) / 64.0
             - 5.0 * ECC_SQUARED.powi(3) / 256.0));
-    let e1 = (1.0 - (1.0 - ECC_SQUARED).sqrt())
-        / (1.0 + (1.0 - ECC_SQUARED).sqrt());
+    let e1 = (1.0 - (1.0 - ECC_SQUARED).sqrt()) / (1.0 + (1.0 - ECC_SQUARED).sqrt());
     let phi1 = mu
         + (3.0 * e1 / 2.0 - 27.0 * e1.powi(3) / 32.0) * (2.0 * mu).sin()
         + (21.0 * e1.powi(2) / 16.0 - 55.0 * e1.powi(4) / 32.0) * (4.0 * mu).sin()
@@ -797,20 +948,28 @@ fn reproject_coordinate_to_wgs84(
     let n1 = A / (1.0 - ECC_SQUARED * sin_phi1.powi(2)).sqrt();
     let t1 = tan_phi1.powi(2);
     let c1 = eccentricity_prime_squared * cos_phi1.powi(2);
-    let r1 = A * (1.0 - ECC_SQUARED)
-        / (1.0 - ECC_SQUARED * sin_phi1.powi(2)).powf(1.5);
+    let r1 = A * (1.0 - ECC_SQUARED) / (1.0 - ECC_SQUARED * sin_phi1.powi(2)).powf(1.5);
     let d = x / (n1 * K0);
-    let latitude = phi1 - (n1 * tan_phi1 / r1)
-        * (d.powi(2) / 2.0
-            - (5.0 + 3.0 * t1 + 10.0 * c1 - 4.0 * c1.powi(2)
-                - 9.0 * eccentricity_prime_squared) * d.powi(4) / 24.0
-            + (61.0 + 90.0 * t1 + 298.0 * c1 + 45.0 * t1.powi(2)
-                - 252.0 * eccentricity_prime_squared - 3.0 * c1.powi(2))
-                * d.powi(6) / 720.0);
+    let latitude = phi1
+        - (n1 * tan_phi1 / r1)
+            * (d.powi(2) / 2.0
+                - (5.0 + 3.0 * t1 + 10.0 * c1
+                    - 4.0 * c1.powi(2)
+                    - 9.0 * eccentricity_prime_squared)
+                    * d.powi(4)
+                    / 24.0
+                + (61.0 + 90.0 * t1 + 298.0 * c1 + 45.0 * t1.powi(2)
+                    - 252.0 * eccentricity_prime_squared
+                    - 3.0 * c1.powi(2))
+                    * d.powi(6)
+                    / 720.0);
     let longitude = (d - (1.0 + 2.0 * t1 + c1) * d.powi(3) / 6.0
         + (5.0 - 2.0 * c1 + 28.0 * t1 - 3.0 * c1.powi(2)
-            + 8.0 * eccentricity_prime_squared + 24.0 * t1.powi(2))
-            * d.powi(5) / 120.0) / cos_phi1;
+            + 8.0 * eccentricity_prime_squared
+            + 24.0 * t1.powi(2))
+            * d.powi(5)
+            / 120.0)
+        / cos_phi1;
     let central_meridian = ((zone as f64 - 1.0) * 6.0 - 180.0 + 3.0).to_radians();
     let result = [
         (central_meridian + longitude).to_degrees(),
@@ -856,17 +1015,12 @@ fn same_coordinate_reference_system(left: &str, right: &str) -> bool {
     }
 }
 
-fn is_valid_spatial_grid(
-    grid: &Sentinel2RasterGrid,
-    width: usize,
-    height: usize,
-) -> bool {
+fn is_valid_spatial_grid(grid: &Sentinel2RasterGrid, width: usize, height: usize) -> bool {
     if grid.crs.trim().is_empty() || grid.transform.iter().any(|value| !value.is_finite()) {
         return false;
     }
     // The 2x2 linear part of the affine transform must be invertible.
-    let determinant =
-        grid.transform[0] * grid.transform[4] - grid.transform[1] * grid.transform[3];
+    let determinant = grid.transform[0] * grid.transform[4] - grid.transform[1] * grid.transform[3];
     if !determinant.is_finite() || determinant.abs() <= f64::EPSILON {
         return false;
     }
@@ -883,12 +1037,8 @@ fn is_valid_spatial_grid(
     ]
     .iter()
     .all(|(column, row)| {
-        let x = grid.transform[0] * column
-            + grid.transform[1] * row
-            + grid.transform[2];
-        let y = grid.transform[3] * column
-            + grid.transform[4] * row
-            + grid.transform[5];
+        let x = grid.transform[0] * column + grid.transform[1] * row + grid.transform[2];
+        let y = grid.transform[3] * column + grid.transform[4] * row + grid.transform[5];
         x.is_finite() && y.is_finite()
     })
 }
@@ -923,7 +1073,10 @@ pub fn calculate_sentinel2_ndvi_from_bands(
             {
                 return Err(Sentinel2NdviError::InvalidSpatialGrid);
             }
-            let same_transform = red_grid.transform.iter().zip(nir_grid.transform.iter())
+            let same_transform = red_grid
+                .transform
+                .iter()
+                .zip(nir_grid.transform.iter())
                 .all(|(left, right)| (left - right).abs() <= 1e-9);
             if !same_coordinate_reference_system(&red_grid.crs, &nir_grid.crs) || !same_transform {
                 return Err(Sentinel2NdviError::MismatchedBandGrid);
@@ -934,13 +1087,9 @@ pub fn calculate_sentinel2_ndvi_from_bands(
     }
 
     calculate_sentinel2_ndvi_from_pairs(
-        red.samples
-            .iter()
-            .copied()
-            .zip(nir.samples.iter().copied()),
+        red.samples.iter().copied().zip(nir.samples.iter().copied()),
     )
 }
-
 
 /// Errors while converting stored raster samples into surface reflectance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -970,7 +1119,11 @@ impl Sentinel2RasterEncoding {
         if nodata.is_some_and(|value| value.is_infinite()) {
             return Err(Sentinel2RasterEncodingError::InvalidNoDataValue);
         }
-        Ok(Self { nodata, scale, offset })
+        Ok(Self {
+            nodata,
+            scale,
+            offset,
+        })
     }
 }
 
@@ -988,7 +1141,11 @@ pub fn decode_sentinel2_reflectance_samples(
                 return Ok(None);
             };
             if encoding.nodata.is_some_and(|nodata| {
-                if nodata.is_nan() { raw.is_nan() } else { *raw == nodata }
+                if nodata.is_nan() {
+                    raw.is_nan()
+                } else {
+                    *raw == nodata
+                }
             }) {
                 return Ok(None);
             }
@@ -1038,11 +1195,16 @@ impl Sentinel2NdviStatistics {
     /// and retain only aggregate statistics. Counts are checked before mutation
     /// so an overflow leaves the receiver unchanged.
     pub fn merge(&mut self, other: &Self) -> Result<(), Sentinel2NdviError> {
-        let valid_pixels = self.valid_pixels.checked_add(other.valid_pixels)
+        let valid_pixels = self
+            .valid_pixels
+            .checked_add(other.valid_pixels)
             .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
-        let no_data_pixels = self.no_data_pixels.checked_add(other.no_data_pixels)
+        let no_data_pixels = self
+            .no_data_pixels
+            .checked_add(other.no_data_pixels)
             .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
-        let zero_reflectance_pixels = self.zero_reflectance_pixels
+        let zero_reflectance_pixels = self
+            .zero_reflectance_pixels
             .checked_add(other.zero_reflectance_pixels)
             .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
         let total_valid = valid_pixels as f64;
@@ -1050,8 +1212,8 @@ impl Sentinel2NdviStatistics {
             return Err(Sentinel2NdviError::StatisticsOverflow);
         }
 
-        let merged_mean = self.mean
-            + (other.mean - self.mean) * (other.valid_pixels as f64 / total_valid);
+        let merged_mean =
+            self.mean + (other.mean - self.mean) * (other.valid_pixels as f64 / total_valid);
         if !merged_mean.is_finite() {
             return Err(Sentinel2NdviError::StatisticsOverflow);
         }
@@ -1092,9 +1254,7 @@ where
     I: IntoIterator<Item = W>,
     W: IntoIterator<Item = (Option<f64>, Option<f64>)>,
 {
-    calculate_sentinel2_ndvi_from_pairs(
-        windows.into_iter().flat_map(|window| window.into_iter()),
-    )
+    calculate_sentinel2_ndvi_from_pairs(windows.into_iter().flat_map(|window| window.into_iter()))
 }
 
 /// Accumulates aligned samples from any iterator without materializing a paired
@@ -1125,11 +1285,7 @@ impl Sentinel2NdviAccumulator {
     }
 
     /// Adds one aligned B04/B08 sample pair without retaining the samples.
-    pub fn push(
-        &mut self,
-        red: Option<f64>,
-        nir: Option<f64>,
-    ) -> Result<(), Sentinel2NdviError> {
+    pub fn push(&mut self, red: Option<f64>, nir: Option<f64>) -> Result<(), Sentinel2NdviError> {
         for value in [red, nir].into_iter().flatten() {
             if !value.is_finite() || value < 0.0 {
                 return Err(Sentinel2NdviError::InvalidReflectance);
@@ -1137,14 +1293,18 @@ impl Sentinel2NdviAccumulator {
         }
 
         let (Some(red), Some(nir)) = (red, nir) else {
-            self.no_data_pixels = self.no_data_pixels.checked_add(1)
+            self.no_data_pixels = self
+                .no_data_pixels
+                .checked_add(1)
                 .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
             return Ok(());
         };
 
         let scale = red.max(nir);
         if scale == 0.0 {
-            self.zero_reflectance_pixels = self.zero_reflectance_pixels.checked_add(1)
+            self.zero_reflectance_pixels = self
+                .zero_reflectance_pixels
+                .checked_add(1)
                 .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
             return Ok(());
         }
@@ -1156,7 +1316,9 @@ impl Sentinel2NdviAccumulator {
             return Err(Sentinel2NdviError::InvalidReflectance);
         }
 
-        let valid_pixels = self.valid_pixels.checked_add(1)
+        let valid_pixels = self
+            .valid_pixels
+            .checked_add(1)
             .ok_or(Sentinel2NdviError::StatisticsOverflow)?;
         let sum = self.sum + ndvi;
         if !sum.is_finite() {
@@ -1186,9 +1348,13 @@ impl Sentinel2NdviAccumulator {
         if red.width == 0 || red.height == 0 || nir.width == 0 || nir.height == 0 {
             return Err(Sentinel2NdviError::InvalidRasterWindow);
         }
-        let red_count = red.width.checked_mul(red.height)
+        let red_count = red
+            .width
+            .checked_mul(red.height)
             .ok_or(Sentinel2NdviError::InvalidRasterWindow)?;
-        let nir_count = nir.width.checked_mul(nir.height)
+        let nir_count = nir
+            .width
+            .checked_mul(nir.height)
             .ok_or(Sentinel2NdviError::InvalidRasterWindow)?;
         if red.samples.len() != red_count || nir.samples.len() != nir_count {
             return Err(Sentinel2NdviError::InvalidRasterWindow);
@@ -1203,7 +1369,10 @@ impl Sentinel2NdviAccumulator {
                 {
                     return Err(Sentinel2NdviError::InvalidSpatialGrid);
                 }
-                let same_transform = red_grid.transform.iter().zip(nir_grid.transform.iter())
+                let same_transform = red_grid
+                    .transform
+                    .iter()
+                    .zip(nir_grid.transform.iter())
                     .all(|(left, right)| (left - right).abs() <= 1e-9);
                 if !same_coordinate_reference_system(&red_grid.crs, &nir_grid.crs)
                     || !same_transform
@@ -1218,7 +1387,8 @@ impl Sentinel2NdviAccumulator {
         // Commit a window atomically: a malformed sample or counter overflow
         // must not leave half of this window reflected in scene statistics.
         let mut next = self.clone();
-        for (red_sample, nir_sample) in red.samples.iter().copied().zip(nir.samples.iter().copied()) {
+        for (red_sample, nir_sample) in red.samples.iter().copied().zip(nir.samples.iter().copied())
+        {
             next.push(red_sample, nir_sample)?;
         }
         *self = next;
@@ -1241,7 +1411,9 @@ impl Sentinel2NdviAccumulator {
 }
 
 impl Default for Sentinel2NdviAccumulator {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 fn calculate_sentinel2_ndvi_from_pairs<I>(
@@ -1315,29 +1487,29 @@ mod tests {
         EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
     };
 
-
-
-
     #[test]
     fn accumulator_consumes_aligned_raster_windows_and_merges_their_statistics() {
         use super::{Sentinel2NdviAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
 
-        let grid = Sentinel2RasterGrid::new(
-            "EPSG:32631",
-            [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
-        );
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
         let red_first = Sentinel2RasterBand::new_georeferenced(
-            "B04", 2, 1, vec![Some(0.2), None], grid.clone(),
+            "B04",
+            2,
+            1,
+            vec![Some(0.2), None],
+            grid.clone(),
         );
         let nir_first = Sentinel2RasterBand::new_georeferenced(
-            "B08", 2, 1, vec![Some(0.6), Some(0.4)], grid.clone(),
+            "B08",
+            2,
+            1,
+            vec![Some(0.6), Some(0.4)],
+            grid.clone(),
         );
-        let red_second = Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 1, vec![Some(0.1)], grid.clone(),
-        );
-        let nir_second = Sentinel2RasterBand::new_georeferenced(
-            "B08", 1, 1, vec![Some(0.3)], grid,
-        );
+        let red_second =
+            Sentinel2RasterBand::new_georeferenced("B04", 1, 1, vec![Some(0.1)], grid.clone());
+        let nir_second = Sentinel2RasterBand::new_georeferenced("B08", 1, 1, vec![Some(0.3)], grid);
 
         let mut accumulator = Sentinel2NdviAccumulator::new();
         accumulator.push_window(&red_first, &nir_first).unwrap();
@@ -1353,18 +1525,21 @@ mod tests {
 
     #[test]
     fn accumulator_rejects_invalid_sample_without_partially_committing_window() {
-        use super::{Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use super::{
+            Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid,
+        };
 
-        let grid = Sentinel2RasterGrid::new(
-            "EPSG:32631",
-            [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
-        );
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
         let red = Sentinel2RasterBand::new_georeferenced(
-            "B04", 2, 1, vec![Some(0.2), Some(-0.1)], grid.clone(),
+            "B04",
+            2,
+            1,
+            vec![Some(0.2), Some(-0.1)],
+            grid.clone(),
         );
-        let nir = Sentinel2RasterBand::new_georeferenced(
-            "B08", 2, 1, vec![Some(0.6), Some(0.4)], grid,
-        );
+        let nir =
+            Sentinel2RasterBand::new_georeferenced("B08", 2, 1, vec![Some(0.6), Some(0.4)], grid);
 
         let mut accumulator = Sentinel2NdviAccumulator::new();
         assert_eq!(
@@ -1376,14 +1551,22 @@ mod tests {
 
     #[test]
     fn accumulator_rejects_misaligned_window_before_adding_any_pixels() {
-        use super::{Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use super::{
+            Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid,
+        };
 
         let red = Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 1, vec![Some(0.2)],
+            "B04",
+            1,
+            1,
+            vec![Some(0.2)],
             Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
         );
         let nir = Sentinel2RasterBand::new_georeferenced(
-            "B08", 1, 1, vec![Some(0.6)],
+            "B08",
+            1,
+            1,
+            vec![Some(0.6)],
             Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]),
         );
 
@@ -1436,7 +1619,10 @@ mod tests {
             vec![(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))],
             vec![(None, Some(0.4)), (Some(0.0), Some(0.0))],
         ];
-        let stats = calculate_sentinel2_ndvi_from_windows(windows.iter().map(|window| window.iter().copied())).unwrap();
+        let stats = calculate_sentinel2_ndvi_from_windows(
+            windows.iter().map(|window| window.iter().copied()),
+        )
+        .unwrap();
         assert_eq!(stats.valid_pixels(), 2);
         assert_eq!(stats.no_data_pixels(), 1);
         assert_eq!(stats.zero_reflectance_pixels(), 1);
@@ -1444,7 +1630,9 @@ mod tests {
 
         let empty: Vec<Vec<(Option<f64>, Option<f64>)>> = Vec::new();
         assert_eq!(
-            calculate_sentinel2_ndvi_from_windows(empty.iter().map(|window| window.iter().copied())),
+            calculate_sentinel2_ndvi_from_windows(
+                empty.iter().map(|window| window.iter().copied())
+            ),
             Err(Sentinel2NdviError::NoValidPixels)
         );
     }
@@ -1460,7 +1648,8 @@ mod tests {
         ];
         let stats = calculate_sentinel2_ndvi_from_windows(
             windows.iter().map(|window| window.iter().copied()),
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(stats.valid_pixels(), 1);
         assert_eq!(stats.no_data_pixels(), 2);
@@ -1477,13 +1666,8 @@ mod tests {
             &encoding,
         )
         .unwrap();
-        assert_eq!(
-            decoded,
-            vec![Some(0.2), Some(0.6), None, None]
-        );
+        assert_eq!(decoded, vec![Some(0.2), Some(0.6), None, None]);
     }
-
-
 
     #[test]
     fn raster_encoding_rejects_infinite_nodata_metadata() {
@@ -1514,8 +1698,7 @@ mod tests {
     #[test]
     fn raster_encoding_masks_nan_nodata_and_applies_nonzero_offset() {
         use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding};
-        let encoding =
-            Sentinel2RasterEncoding::new(Some(f64::NAN), 0.0001, 0.01).unwrap();
+        let encoding = Sentinel2RasterEncoding::new(Some(f64::NAN), 0.0001, 0.01).unwrap();
         let decoded =
             decode_sentinel2_reflectance_samples(&[Some(f64::NAN), Some(1000.0)], &encoding)
                 .unwrap();
@@ -1525,7 +1708,10 @@ mod tests {
 
     #[test]
     fn raster_encoding_rejects_non_finite_scale_and_negative_reflectance() {
-        use super::{decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding, Sentinel2RasterEncodingError};
+        use super::{
+            decode_sentinel2_reflectance_samples, Sentinel2RasterEncoding,
+            Sentinel2RasterEncodingError,
+        };
         assert_eq!(
             Sentinel2RasterEncoding::new(None, f64::NAN, 0.0),
             Err(Sentinel2RasterEncodingError::InvalidScaleOrOffset)
@@ -1539,14 +1725,23 @@ mod tests {
 
     #[test]
     fn rejects_geospatial_grids_with_empty_crs_or_non_invertible_transform() {
-        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use super::{
+            calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand,
+            Sentinel2RasterGrid,
+        };
         let samples = vec![Some(0.2)];
         let empty_crs = Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 1, samples.clone(),
+            "B04",
+            1,
+            1,
+            samples.clone(),
             Sentinel2RasterGrid::new("  ", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
         );
         let valid = Sentinel2RasterBand::new_georeferenced(
-            "B08", 1, 1, vec![Some(0.6)],
+            "B08",
+            1,
+            1,
+            vec![Some(0.6)],
             Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
         );
         assert_eq!(
@@ -1555,7 +1750,10 @@ mod tests {
         );
 
         let singular = Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 1, samples,
+            "B04",
+            1,
+            1,
+            samples,
             Sentinel2RasterGrid::new("EPSG:32631", [10.0, 20.0, 500000.0, 5.0, 10.0, 4100000.0]),
         );
         assert_eq!(
@@ -1566,7 +1764,10 @@ mod tests {
 
     #[test]
     fn rejects_spatial_grids_whose_window_extent_overflows_coordinates() {
-        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use super::{
+            calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand,
+            Sentinel2RasterGrid,
+        };
         let red = Sentinel2RasterBand::new_georeferenced(
             "B04",
             2,
@@ -1590,28 +1791,53 @@ mod tests {
 
     #[test]
     fn raster_band_windows_reject_same_size_bands_with_different_spatial_grids() {
-        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
-        let red_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let shifted_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
-        let red = Sentinel2RasterBand::new_georeferenced("B04", 2, 1, vec![Some(0.2), Some(0.1)], red_grid);
-        let nir = Sentinel2RasterBand::new_georeferenced("B08", 2, 1, vec![Some(0.6), Some(0.3)], shifted_grid);
-        assert_eq!(calculate_sentinel2_ndvi_from_bands(&red, &nir), Err(Sentinel2NdviError::MismatchedBandGrid));
+        use super::{
+            calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand,
+            Sentinel2RasterGrid,
+        };
+        let red_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let shifted_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let red = Sentinel2RasterBand::new_georeferenced(
+            "B04",
+            2,
+            1,
+            vec![Some(0.2), Some(0.1)],
+            red_grid,
+        );
+        let nir = Sentinel2RasterBand::new_georeferenced(
+            "B08",
+            2,
+            1,
+            vec![Some(0.6), Some(0.3)],
+            shifted_grid,
+        );
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&red, &nir),
+            Err(Sentinel2NdviError::MismatchedBandGrid)
+        );
     }
 
     #[test]
     fn raster_band_windows_accept_equivalent_epsg_crs_identifiers() {
-        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use super::{
+            calculate_sentinel2_ndvi_from_bands, Sentinel2RasterBand, Sentinel2RasterGrid,
+        };
         let transform = [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0];
         let red = Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 1, vec![Some(0.2)],
+            "B04",
+            1,
+            1,
+            vec![Some(0.2)],
             Sentinel2RasterGrid::new("EPSG:32631", transform),
         );
         let nir = Sentinel2RasterBand::new_georeferenced(
-            "B08", 1, 1, vec![Some(0.6)],
-            Sentinel2RasterGrid::new(
-                "https://www.opengis.net/def/crs/EPSG/0/32631",
-                transform,
-            ),
+            "B08",
+            1,
+            1,
+            vec![Some(0.6)],
+            Sentinel2RasterGrid::new("https://www.opengis.net/def/crs/EPSG/0/32631", transform),
         );
         let result = calculate_sentinel2_ndvi_from_bands(&red, &nir).unwrap();
         assert_eq!(result.valid_pixels(), 1);
@@ -1620,11 +1846,29 @@ mod tests {
 
     #[test]
     fn raster_band_windows_reject_different_coordinate_reference_systems() {
-        use super::{calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use super::{
+            calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError, Sentinel2RasterBand,
+            Sentinel2RasterGrid,
+        };
         let transform = [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0];
-        let red = Sentinel2RasterBand::new_georeferenced("B04", 1, 1, vec![Some(0.2)], Sentinel2RasterGrid::new("EPSG:32631", transform));
-        let nir = Sentinel2RasterBand::new_georeferenced("B08", 1, 1, vec![Some(0.6)], Sentinel2RasterGrid::new("EPSG:4326", transform));
-        assert_eq!(calculate_sentinel2_ndvi_from_bands(&red, &nir), Err(Sentinel2NdviError::MismatchedBandGrid));
+        let red = Sentinel2RasterBand::new_georeferenced(
+            "B04",
+            1,
+            1,
+            vec![Some(0.2)],
+            Sentinel2RasterGrid::new("EPSG:32631", transform),
+        );
+        let nir = Sentinel2RasterBand::new_georeferenced(
+            "B08",
+            1,
+            1,
+            vec![Some(0.6)],
+            Sentinel2RasterGrid::new("EPSG:4326", transform),
+        );
+        assert_eq!(
+            calculate_sentinel2_ndvi_from_bands(&red, &nir),
+            Err(Sentinel2NdviError::MismatchedBandGrid)
+        );
     }
 
     #[test]
@@ -1673,14 +1917,10 @@ mod tests {
     fn merges_independent_window_statistics_without_replaying_pixels() {
         use super::{calculate_sentinel2_ndvi, Sentinel2NdviError};
 
-        let mut first = calculate_sentinel2_ndvi(&[
-            (Some(0.2), Some(0.6)),
-            (None, Some(0.4)),
-        ]).unwrap();
-        let second = calculate_sentinel2_ndvi(&[
-            (Some(0.1), Some(0.3)),
-            (Some(0.0), Some(0.0)),
-        ]).unwrap();
+        let mut first =
+            calculate_sentinel2_ndvi(&[(Some(0.2), Some(0.6)), (None, Some(0.4))]).unwrap();
+        let second =
+            calculate_sentinel2_ndvi(&[(Some(0.1), Some(0.3)), (Some(0.0), Some(0.0))]).unwrap();
 
         first.merge(&second).unwrap();
 
@@ -1700,7 +1940,10 @@ mod tests {
             maximum: 0.0,
             mean: 0.0,
         };
-        assert_eq!(invalid.merge(&invalid_counts), Err(Sentinel2NdviError::StatisticsOverflow));
+        assert_eq!(
+            invalid.merge(&invalid_counts),
+            Err(Sentinel2NdviError::StatisticsOverflow)
+        );
     }
 
     #[test]
@@ -1721,9 +1964,7 @@ mod tests {
         assert_eq!(result.zero_reflectance_pixels(), 1);
         assert!((result.mean() - 0.5).abs() < 1e-12);
         assert_eq!(
-            calculate_sentinel2_ndvi_from_pairs(
-                [(Some(-0.1), Some(0.4))].into_iter()
-            ),
+            calculate_sentinel2_ndvi_from_pairs([(Some(-0.1), Some(0.4))].into_iter()),
             Err(Sentinel2NdviError::InvalidReflectance)
         );
     }
@@ -1856,9 +2097,24 @@ mod tests {
     #[test]
     fn temporal_raster_comparison_classifies_pixel_changes_on_identical_grids() {
         use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let earlier = Sentinel2NdviRaster::new(1_700_000_000, 3, 1, vec![Some(0.2), Some(0.5), None], grid.clone()).unwrap();
-        let later = Sentinel2NdviRaster::new(1_800_000_000, 3, 1, vec![Some(0.4), Some(0.48), Some(0.7)], grid).unwrap();
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let earlier = Sentinel2NdviRaster::new(
+            1_700_000_000,
+            3,
+            1,
+            vec![Some(0.2), Some(0.5), None],
+            grid.clone(),
+        )
+        .unwrap();
+        let later = Sentinel2NdviRaster::new(
+            1_800_000_000,
+            3,
+            1,
+            vec![Some(0.4), Some(0.48), Some(0.7)],
+            grid,
+        )
+        .unwrap();
         let change = compare_sentinel2_ndvi_rasters(&earlier, &later, 0.05).unwrap();
         assert_eq!(change.improved_pixels(), 1);
         assert_eq!(change.degraded_pixels(), 1);
@@ -1869,19 +2125,36 @@ mod tests {
 
     #[test]
     fn temporal_raster_comparison_rejects_shifted_grids_and_invalid_thresholds() {
-        use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let first = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let shifted = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
-        let earlier = Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.2)], first).unwrap();
-        let later = Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.3)], shifted).unwrap();
-        assert_eq!(compare_sentinel2_ndvi_rasters(&earlier, &later, 0.01), Err(Sentinel2TemporalChangeError::MismatchedGrid));
-        assert_eq!(compare_sentinel2_ndvi_rasters(&earlier, &earlier, f64::NAN), Err(Sentinel2TemporalChangeError::InvalidThreshold));
+        use super::{
+            compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let first =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let shifted =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let earlier =
+            Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.2)], first).unwrap();
+        let later =
+            Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.3)], shifted).unwrap();
+        assert_eq!(
+            compare_sentinel2_ndvi_rasters(&earlier, &later, 0.01),
+            Err(Sentinel2TemporalChangeError::MismatchedGrid)
+        );
+        assert_eq!(
+            compare_sentinel2_ndvi_rasters(&earlier, &earlier, f64::NAN),
+            Err(Sentinel2TemporalChangeError::InvalidThreshold)
+        );
     }
 
     #[test]
     fn temporal_raster_comparison_rejects_threshold_above_possible_ndvi_delta() {
-        use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        use super::{
+            compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
         let raster = Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.4)], grid).unwrap();
         assert_eq!(
             compare_sentinel2_ndvi_rasters(&raster, &raster, 2.01),
@@ -1891,9 +2164,14 @@ mod tests {
 
     #[test]
     fn temporal_raster_comparison_rejects_non_chronological_acquisitions() {
-        use super::{compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let newer = Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.4)], grid.clone()).unwrap();
+        use super::{
+            compare_sentinel2_ndvi_rasters, Sentinel2NdviRaster, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let newer =
+            Sentinel2NdviRaster::new(1_800_000_000, 1, 1, vec![Some(0.4)], grid.clone()).unwrap();
         let older = Sentinel2NdviRaster::new(1_700_000_000, 1, 1, vec![Some(0.3)], grid).unwrap();
         assert_eq!(
             compare_sentinel2_ndvi_rasters(&newer, &older, 0.01),
@@ -1904,10 +2182,24 @@ mod tests {
     #[test]
     fn streaming_ndvi_change_accumulator_classifies_windows_without_retaining_pixels() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let earlier = Sentinel2RasterBand::new_georeferenced("NDVI", 3, 1, vec![Some(0.2), Some(0.5), None], grid.clone());
-        let later = Sentinel2RasterBand::new_georeferenced("NDVI", 3, 1, vec![Some(0.4), Some(0.48), Some(0.7)], grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let earlier = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            3,
+            1,
+            vec![Some(0.2), Some(0.5), None],
+            grid.clone(),
+        );
+        let later = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            3,
+            1,
+            vec![Some(0.4), Some(0.48), Some(0.7)],
+            grid,
+        );
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
         accumulator.push_window(&earlier, &later).unwrap();
         let summary = accumulator.finish().unwrap();
         assert_eq!(summary.improved_pixels(), 1);
@@ -1919,41 +2211,90 @@ mod tests {
 
     #[test]
     fn streaming_ndvi_change_accumulator_rejects_misaligned_windows_atomically() {
-        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let first = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let shifted = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        use super::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let first =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let shifted =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
         let earlier = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], first);
         let later = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], shifted);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
-        assert_eq!(accumulator.push_window(&earlier, &later), Err(Sentinel2TemporalChangeError::MismatchedGrid));
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        assert_eq!(
+            accumulator.push_window(&earlier, &later),
+            Err(Sentinel2TemporalChangeError::MismatchedGrid)
+        );
         assert_eq!(accumulator.finish().unwrap().total_pixels(), 0);
     }
 
     #[test]
     fn streaming_ndvi_change_accumulator_rejects_invalid_samples_and_dimensions() {
-        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let invalid = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(1.2)], grid.clone());
-        let valid = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid.clone());
-        let wrong_size = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
-        assert_eq!(accumulator.push_window(&invalid, &valid), Err(Sentinel2TemporalChangeError::InvalidNdviSample));
-        assert_eq!(accumulator.push_window(&valid, &wrong_size), Err(Sentinel2TemporalChangeError::MismatchedDimensions));
+        use super::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let invalid =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(1.2)], grid.clone());
+        let valid =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid.clone());
+        let wrong_size =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], grid);
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        assert_eq!(
+            accumulator.push_window(&invalid, &valid),
+            Err(Sentinel2TemporalChangeError::InvalidNdviSample)
+        );
+        assert_eq!(
+            accumulator.push_window(&valid, &wrong_size),
+            Err(Sentinel2TemporalChangeError::MismatchedDimensions)
+        );
         assert_eq!(accumulator.finish().unwrap().total_pixels(), 0);
     }
 
     #[test]
     fn streaming_ndvi_change_summary_preserves_georeferenced_tile_statistics() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
-        let first_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let second_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500020.0, 0.0, -10.0, 4100000.0]);
-        let first_before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.5)], first_grid.clone());
-        let first_after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.48)], first_grid);
-        let second_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], second_grid.clone());
-        let second_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.6)], second_grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
-        accumulator.push_window(&first_before, &first_after).unwrap();
-        accumulator.push_window(&second_before, &second_after).unwrap();
+        let first_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let second_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500020.0, 0.0, -10.0, 4100000.0]);
+        let first_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.2), Some(0.5)],
+            first_grid.clone(),
+        );
+        let first_after = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.4), Some(0.48)],
+            first_grid,
+        );
+        let second_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.3)],
+            second_grid.clone(),
+        );
+        let second_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.6)], second_grid);
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
+        accumulator
+            .push_window(&first_before, &first_after)
+            .unwrap();
+        accumulator
+            .push_window(&second_before, &second_after)
+            .unwrap();
         let summary = accumulator.finish().unwrap();
         assert_eq!(summary.tiles().len(), 2);
         assert_eq!(summary.tiles()[0].grid().transform()[2], 500000.0);
@@ -1966,16 +2307,43 @@ mod tests {
 
     #[test]
     fn streaming_ndvi_change_accumulator_rejects_partial_tile_overlaps_atomically() {
-        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let first_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let overlapping_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
-        let first_before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.3)], first_grid.clone());
-        let first_after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], first_grid);
-        let overlap_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], overlapping_grid.clone());
-        let overlap_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], overlapping_grid);
+        use super::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let first_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let overlapping_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let first_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.2), Some(0.3)],
+            first_grid.clone(),
+        );
+        let first_after = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.4), Some(0.5)],
+            first_grid,
+        );
+        let overlap_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.2)],
+            overlapping_grid.clone(),
+        );
+        let overlap_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], overlapping_grid);
 
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
-        accumulator.push_window(&first_before, &first_after).unwrap();
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator
+            .push_window(&first_before, &first_after)
+            .unwrap();
         assert_eq!(
             accumulator.push_window(&overlap_before, &overlap_after),
             Err(Sentinel2TemporalChangeError::OverlappingTiles)
@@ -1987,13 +2355,22 @@ mod tests {
 
     #[test]
     fn streaming_ndvi_change_accumulator_rejects_duplicate_georeferenced_windows() {
-        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        use super::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let before =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
         let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         accumulator.push_window(&before, &after).unwrap();
-        assert_eq!(accumulator.push_window(&before, &after), Err(Sentinel2TemporalChangeError::DuplicateTile));
+        assert_eq!(
+            accumulator.push_window(&before, &after),
+            Err(Sentinel2TemporalChangeError::DuplicateTile)
+        );
         let summary = accumulator.finish().unwrap();
         assert_eq!(summary.total_pixels(), 1);
         assert_eq!(summary.tiles().len(), 1);
@@ -2002,31 +2379,56 @@ mod tests {
     #[test]
     fn change_summary_exposes_tile_footprints_in_source_crs_with_affine_corners() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 2.0, 500000.0, 1.0, -10.0, 4100000.0]);
-        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.3)], grid.clone());
-        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 2.0, 500000.0, 1.0, -10.0, 4100000.0]);
+        let before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.2), Some(0.3)],
+            grid.clone(),
+        );
+        let after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], grid);
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         accumulator.push_window(&before, &after).unwrap();
         let summary = accumulator.finish().unwrap();
         let footprint = &summary.tile_footprints()[0];
         assert_eq!(footprint.crs(), "EPSG:32631");
-        assert_eq!(footprint.corners(), &[
-            [500000.0, 4100000.0],
-            [500020.0, 4100002.0],
-            [500022.0, 4099992.0],
-            [500002.0, 4099990.0],
-        ]);
+        assert_eq!(
+            footprint.corners(),
+            &[
+                [500000.0, 4100000.0],
+                [500020.0, 4100002.0],
+                [500022.0, 4099992.0],
+                [500002.0, 4099990.0],
+            ]
+        );
         assert_eq!(footprint.improved_pixels(), 2);
     }
 
     #[test]
     fn streaming_change_summary_rejects_incomplete_scene_coverage() {
-        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
-        let tile_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let scene_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], tile_grid.clone());
-        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], tile_grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        use super::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
+        let tile_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let scene_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.2)],
+            tile_grid.clone(),
+        );
+        let after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], tile_grid);
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         accumulator.push_window(&before, &after).unwrap();
         assert_eq!(
             accumulator.finish_with_scene_coverage(2, 1, &scene_grid),
@@ -2037,34 +2439,73 @@ mod tests {
     #[test]
     fn streaming_change_summary_accepts_exact_full_scene_coverage() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
-        let scene_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let scene_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
         let left_grid = scene_grid.clone();
-        let right_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
-        let left_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], left_grid.clone());
-        let left_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], left_grid);
-        let right_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], right_grid.clone());
-        let right_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.5)], right_grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let right_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let left_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.2)],
+            left_grid.clone(),
+        );
+        let left_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], left_grid);
+        let right_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.3)],
+            right_grid.clone(),
+        );
+        let right_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.5)], right_grid);
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         accumulator.push_window(&left_before, &left_after).unwrap();
-        accumulator.push_window(&right_before, &right_after).unwrap();
-        let summary = accumulator.finish_with_scene_coverage(2, 1, &scene_grid).unwrap();
+        accumulator
+            .push_window(&right_before, &right_after)
+            .unwrap();
+        let summary = accumulator
+            .finish_with_scene_coverage(2, 1, &scene_grid)
+            .unwrap();
         assert_eq!(summary.total_pixels(), 2);
         assert_eq!(summary.tiles().len(), 2);
     }
 
-
     #[test]
     fn change_summary_detects_shared_edges_between_neighboring_tiles() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
-        let left_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let right_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
-        let left_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], left_grid.clone());
-        let left_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], left_grid);
-        let right_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], right_grid.clone());
-        let right_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.5)], right_grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let left_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let right_grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let left_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.2)],
+            left_grid.clone(),
+        );
+        let left_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], left_grid);
+        let right_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.3)],
+            right_grid.clone(),
+        );
+        let right_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.5)], right_grid);
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         accumulator.push_window(&left_before, &left_after).unwrap();
-        accumulator.push_window(&right_before, &right_after).unwrap();
+        accumulator
+            .push_window(&right_before, &right_after)
+            .unwrap();
 
         let adjacencies = accumulator.finish().unwrap().tile_adjacencies();
         assert_eq!(adjacencies.len(), 1);
@@ -2077,9 +2518,11 @@ mod tests {
     fn change_summary_reprojects_utm_tiles_to_wgs84_feature_collection() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
         let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, 10.0, 0.0]);
-        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        let before =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
         let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         accumulator.push_window(&before, &after).unwrap();
         let summary = accumulator.finish().unwrap();
 
@@ -2093,12 +2536,16 @@ mod tests {
         assert!((bbox[0].as_f64().unwrap() - 3.0).abs() < 1e-8);
         assert!(bbox[2].as_f64().unwrap() > bbox[0].as_f64().unwrap());
         assert!(bbox[3].as_f64().unwrap() > bbox[1].as_f64().unwrap());
-        let ring = layer["features"][0]["geometry"]["coordinates"][0].as_array().unwrap();
+        let ring = layer["features"][0]["geometry"]["coordinates"][0]
+            .as_array()
+            .unwrap();
         let first = ring[0].as_array().unwrap();
         assert!((first[0].as_f64().unwrap() - 3.0).abs() < 1e-8);
         assert!(first[1].as_f64().unwrap().abs() < 1e-8);
         assert_eq!(ring.first(), ring.last());
-        let centroid = layer["features"][0]["properties"]["centroid"].as_array().unwrap();
+        let centroid = layer["features"][0]["properties"]["centroid"]
+            .as_array()
+            .unwrap();
         assert_eq!(centroid.len(), 2);
         assert!((centroid[0].as_f64().unwrap() - 3.0000449).abs() < 1e-7);
         assert!(centroid[1].as_f64().unwrap() > 0.0);
@@ -2106,22 +2553,39 @@ mod tests {
 
     #[test]
     fn wgs84_export_rejects_unknown_projection_instead_of_relabelling_coordinates() {
-        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        use super::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
         let grid = Sentinel2RasterGrid::new("LOCAL:GRID", [1.0, 0.0, 10.0, 0.0, -1.0, 20.0]);
-        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        let before =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
         let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         accumulator.push_window(&before, &after).unwrap();
-        assert_eq!(accumulator.finish().unwrap().to_wgs84_feature_collection(), Err(Sentinel2TemporalChangeError::UnsupportedCrs));
+        assert_eq!(
+            accumulator.finish().unwrap().to_wgs84_feature_collection(),
+            Err(Sentinel2TemporalChangeError::UnsupportedCrs)
+        );
     }
 
     #[test]
     fn change_summary_exports_source_crs_feature_collection_with_provenance() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), None], grid.clone());
-        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.5), Some(0.3)], grid);
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
+        let grid =
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.2), None],
+            grid.clone(),
+        );
+        let after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.5), Some(0.3)], grid);
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
         accumulator.push_window(&before, &after).unwrap();
         let summary = accumulator.finish().unwrap();
 
@@ -2129,12 +2593,23 @@ mod tests {
         assert_eq!(layer["type"], "FeatureCollection");
         assert_eq!(layer["source_crs"], "EPSG:32631");
         assert_eq!(layer["features"][0]["type"], "Feature");
-        assert_eq!(layer["features"][0]["properties"]["earlier_acquired_at"], 1_700_000_000);
-        assert_eq!(layer["features"][0]["properties"]["later_acquired_at"], 1_800_000_000);
+        assert_eq!(
+            layer["features"][0]["properties"]["earlier_acquired_at"],
+            1_700_000_000
+        );
+        assert_eq!(
+            layer["features"][0]["properties"]["later_acquired_at"],
+            1_800_000_000
+        );
         assert_eq!(layer["features"][0]["properties"]["improved_pixels"], 1);
         assert_eq!(layer["features"][0]["properties"]["no_data_pixels"], 1);
-        assert_eq!(layer["features"][0]["geometry"]["coordinates"][0][0], serde_json::json!([500000.0, 4100000.0]));
-        assert_eq!(layer["features"][0]["geometry"]["coordinates"][0][4], serde_json::json!([500000.0, 4100000.0]));
+        assert_eq!(
+            layer["features"][0]["geometry"]["coordinates"][0][0],
+            serde_json::json!([500000.0, 4100000.0])
+        );
+        assert_eq!(
+            layer["features"][0]["geometry"]["coordinates"][0][4],
+            serde_json::json!([500000.0, 4100000.0])
+        );
     }
-
 }

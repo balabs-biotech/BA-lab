@@ -7,11 +7,11 @@
 use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
 
 use crate::{
-    build_sentinel2_ndvi_product_from_statistics, calculate_sentinel2_ndvi_from_bands, Sentinel2NdviError,
-    Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid, StacAssetMetadata,
-    StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacAssetProjectionMetadata,
+    build_sentinel2_ndvi_product_from_statistics, calculate_sentinel2_ndvi_from_bands,
+    Sentinel2NdviError, Sentinel2NdviProductError, Sentinel2RasterBand, Sentinel2RasterGrid,
+    StacAssetMetadata, StacAssetProjectionMetadata, StacDownloadedAsset,
+    StacDownloadedAssetWithMetadata,
 };
-
 
 /// Pixel budget for each paired raster window. Unlike the legacy full-band
 /// decoder limit, this does not cap the total dimensions of a scene.
@@ -42,9 +42,13 @@ impl Sentinel2RasterWindowDecodeLimits {
         Some(self)
     }
 
-    pub fn max_window_pixels(self) -> usize { self.max_window_pixels }
+    pub fn max_window_pixels(self) -> usize {
+        self.max_window_pixels
+    }
 
-    pub fn max_window_count(self) -> usize { self.max_window_count }
+    pub fn max_window_count(self) -> usize {
+        self.max_window_count
+    }
 }
 
 impl Default for Sentinel2RasterWindowDecodeLimits {
@@ -78,8 +82,10 @@ pub trait Sentinel2RasterWindowDecoder {
         consume_window: F,
     ) -> Result<(), Sentinel2RasterWindowStreamError>
     where
-        F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-            -> Result<(), Sentinel2AssetPipelineError>;
+        F: FnMut(
+            Sentinel2RasterBand,
+            Sentinel2RasterBand,
+        ) -> Result<(), Sentinel2AssetPipelineError>;
 }
 
 /// Calculates scene NDVI from a streaming decoder. Memory is bounded by the
@@ -111,41 +117,57 @@ pub fn calculate_sentinel2_ndvi_from_windowed_assets<D: Sentinel2RasterWindowDec
     // Enforce a scene-wide bound even when STAC omits the scene grid and
     // rectangle coverage tracking is therefore unavailable.
     let mut decoded_windows = 0usize;
-    decoder.decode_aligned_windows(
-        red_asset, red_metadata, nir_asset, nir_metadata, limits,
-        |red, nir| {
-            if decoded_windows >= limits.max_window_count() {
-                return Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded);
+    decoder
+        .decode_aligned_windows(
+            red_asset,
+            red_metadata,
+            nir_asset,
+            nir_metadata,
+            limits,
+            |red, nir| {
+                if decoded_windows >= limits.max_window_count() {
+                    return Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded);
+                }
+                decoded_windows += 1;
+                validate_window_pixel_budget(&red, "B04", limits)?;
+                validate_window_pixel_budget(&nir, "B08", limits)?;
+                if red.grid().is_none() {
+                    return Err(Sentinel2AssetPipelineError::MissingSpatialGrid {
+                        asset_key: "B04",
+                    });
+                }
+                if nir.grid().is_none() {
+                    return Err(Sentinel2AssetPipelineError::MissingSpatialGrid {
+                        asset_key: "B08",
+                    });
+                }
+                validate_window_stac_crs(red_metadata, &red, "B04")?;
+                validate_window_stac_crs(nir_metadata, &nir, "B08")?;
+                if let Some(coverage) = coverage.as_mut() {
+                    coverage.record_with_limit(&red, limits.max_window_count())?;
+                }
+                accumulator
+                    .push_window(&red, &nir)
+                    .map_err(Sentinel2AssetPipelineError::Calculation)?;
+                Ok(())
+            },
+        )
+        .map_err(|error| match error {
+            Sentinel2RasterWindowStreamError::Decode(reason) => {
+                Sentinel2AssetPipelineError::Decode {
+                    asset_key: "B04/B08 windows",
+                    reason,
+                }
             }
-            decoded_windows += 1;
-            validate_window_pixel_budget(&red, "B04", limits)?;
-            validate_window_pixel_budget(&nir, "B08", limits)?;
-            if red.grid().is_none() {
-                return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B04" });
-            }
-            if nir.grid().is_none() {
-                return Err(Sentinel2AssetPipelineError::MissingSpatialGrid { asset_key: "B08" });
-            }
-            validate_window_stac_crs(red_metadata, &red, "B04")?;
-            validate_window_stac_crs(nir_metadata, &nir, "B08")?;
-            if let Some(coverage) = coverage.as_mut() {
-                coverage.record_with_limit(&red, limits.max_window_count())?;
-            }
-            accumulator.push_window(&red, &nir)
-                .map_err(Sentinel2AssetPipelineError::Calculation)?;
-            Ok(())
-        },
-    ).map_err(|error| match error {
-        Sentinel2RasterWindowStreamError::Decode(reason) =>
-            Sentinel2AssetPipelineError::Decode { asset_key: "B04/B08 windows", reason },
-        Sentinel2RasterWindowStreamError::Consumer(error) => error,
-    })?;
+            Sentinel2RasterWindowStreamError::Consumer(error) => error,
+        })?;
 
     if let Some(coverage) = coverage {
         coverage.finish()?;
     }
 
-    let statistics = accumulator.finish()
+    let statistics = accumulator
+        .finish()
         .map_err(Sentinel2AssetPipelineError::Calculation)?;
     build_sentinel2_ndvi_product_from_statistics(evidence, "B04", "B08", &statistics)
         .map_err(Sentinel2AssetPipelineError::Product)
@@ -156,26 +178,37 @@ fn validate_matching_scene_shapes(
     nir_metadata: Option<&StacAssetMetadata>,
 ) -> Result<(), Sentinel2AssetPipelineError> {
     let shape = |metadata: Option<&StacAssetMetadata>| {
-        metadata.and_then(|asset| asset.projection.as_ref()).and_then(|p| p.shape)
+        metadata
+            .and_then(|asset| asset.projection.as_ref())
+            .and_then(|p| p.shape)
     };
     if let (Some(red), Some(nir)) = (shape(red_metadata), shape(nir_metadata)) {
         if red != nir || red[0] == 0 || red[1] == 0 {
-            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04/B08" });
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch {
+                asset_key: "B04/B08",
+            });
         }
     }
 
     let scene_grid = |metadata: Option<&StacAssetMetadata>| {
-        metadata.and_then(|asset| asset.projection.as_ref())
+        metadata
+            .and_then(|asset| asset.projection.as_ref())
             .and_then(StacAssetProjectionMetadata::to_sentinel2_raster_grid)
     };
     if let (Some(red), Some(nir)) = (scene_grid(red_metadata), scene_grid(nir_metadata)) {
         let same_crs = same_crs_identifier(red.crs(), nir.crs());
-        let same_transform = red.transform().iter().zip(nir.transform()).all(|(left, right)| {
-            let tolerance = 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12);
-            (left - right).abs() <= tolerance
-        });
+        let same_transform = red
+            .transform()
+            .iter()
+            .zip(nir.transform())
+            .all(|(left, right)| {
+                let tolerance = 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12);
+                (left - right).abs() <= tolerance
+            });
         if !same_crs || !same_transform {
-            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04/B08" });
+            return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch {
+                asset_key: "B04/B08",
+            });
         }
     }
     Ok(())
@@ -183,7 +216,8 @@ fn validate_matching_scene_shapes(
 
 /// Tracks rectangular decoded windows against the scene's STAC pixel grid.
 /// Storage grows with the number of windows, not with the number of raster pixels.
-const MAX_SENTINEL2_RASTER_WINDOWS: usize = Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT;
+const MAX_SENTINEL2_RASTER_WINDOWS: usize =
+    Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT;
 
 struct WindowCoverage {
     scene_grid: Sentinel2RasterGrid,
@@ -272,8 +306,10 @@ impl WindowCoverage {
         let row = (expected[1] * dy - dx * expected[4]) / determinant;
         let rounded_column = column.round();
         let rounded_row = row.round();
-        if (column - rounded_column).abs() > 1e-6 || (row - rounded_row).abs() > 1e-6
-            || rounded_column < 0.0 || rounded_row < 0.0
+        if (column - rounded_column).abs() > 1e-6
+            || (row - rounded_row).abs() > 1e-6
+            || rounded_column < 0.0
+            || rounded_row < 0.0
         {
             return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
         }
@@ -296,16 +332,21 @@ impl WindowCoverage {
                 return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
             }
         }
-        let area = width.checked_mul(height)
+        let area = width
+            .checked_mul(height)
             .ok_or(Sentinel2AssetPipelineError::InvalidWindowCoverage)?;
-        self.covered_pixels = self.covered_pixels.checked_add(area)
+        self.covered_pixels = self
+            .covered_pixels
+            .checked_add(area)
             .ok_or(Sentinel2AssetPipelineError::InvalidWindowCoverage)?;
         self.rectangles.push((x, y, right, bottom));
         Ok(())
     }
 
     fn finish(self) -> Result<(), Sentinel2AssetPipelineError> {
-        let expected_pixels = self.scene_width.checked_mul(self.scene_height)
+        let expected_pixels = self
+            .scene_width
+            .checked_mul(self.scene_height)
             .ok_or(Sentinel2AssetPipelineError::InvalidWindowCoverage)?;
         if self.covered_pixels != expected_pixels {
             return Err(Sentinel2AssetPipelineError::IncompleteWindowCoverage);
@@ -319,8 +360,11 @@ fn validate_window_pixel_budget(
     asset_key: &'static str,
     limits: Sentinel2RasterWindowDecodeLimits,
 ) -> Result<(), Sentinel2AssetPipelineError> {
-    if band.width().checked_mul(band.height())
-        .map_or(true, |pixels| pixels > limits.max_window_pixels()) {
+    if band
+        .width()
+        .checked_mul(band.height())
+        .map_or(true, |pixels| pixels > limits.max_window_pixels())
+    {
         return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
     }
     Ok(())
@@ -336,7 +380,11 @@ fn window_stac_projection_crs_conflicts(
             .map(|actual_epsg| actual_epsg != epsg)
             .unwrap_or(true);
     }
-    if let Some(code) = projection.code.as_deref().filter(|value| !value.trim().is_empty()) {
+    if let Some(code) = projection
+        .code
+        .as_deref()
+        .filter(|value| !value.trim().is_empty())
+    {
         return !same_crs_identifier(code, decoded);
     }
     // WKT may be semantically equivalent despite formatting differences.
@@ -373,11 +421,17 @@ impl Sentinel2RasterDecodeLimits {
         (max_pixels > 0).then_some(Self { max_pixels })
     }
 
-    pub fn max_pixels(self) -> usize { self.max_pixels }
+    pub fn max_pixels(self) -> usize {
+        self.max_pixels
+    }
 }
 
 impl Default for Sentinel2RasterDecodeLimits {
-    fn default() -> Self { Self { max_pixels: Self::DEFAULT_MAX_PIXELS } }
+    fn default() -> Self {
+        Self {
+            max_pixels: Self::DEFAULT_MAX_PIXELS,
+        }
+    }
 }
 
 /// Platform raster decoders must enforce the supplied pixel limit before
@@ -404,13 +458,22 @@ pub trait Sentinel2RasterDecoder {
 pub enum Sentinel2AssetPipelineError {
     SceneMismatch,
     BandIdentityMismatch,
-    MissingSpatialGrid { asset_key: &'static str },
-    StacRasterMetadataMismatch { asset_key: &'static str },
+    MissingSpatialGrid {
+        asset_key: &'static str,
+    },
+    StacRasterMetadataMismatch {
+        asset_key: &'static str,
+    },
     IncompleteWindowCoverage,
     InvalidWindowCoverage,
     WindowCountLimitExceeded,
-    RasterTooLarge { asset_key: &'static str },
-    Decode { asset_key: &'static str, reason: String },
+    RasterTooLarge {
+        asset_key: &'static str,
+    },
+    Decode {
+        asset_key: &'static str,
+        reason: String,
+    },
     Calculation(Sentinel2NdviError),
     Product(Sentinel2NdviProductError),
 }
@@ -441,7 +504,12 @@ pub fn calculate_sentinel2_ndvi_from_assets_with_stac_metadata<D: Sentinel2Raste
     decoder: &D,
 ) -> Result<SatelliteNdviProduct, Sentinel2AssetPipelineError> {
     calculate_sentinel2_ndvi_from_assets_with_limits(
-        evidence, red_asset, red_metadata, nir_asset, nir_metadata, decoder,
+        evidence,
+        red_asset,
+        red_metadata,
+        nir_asset,
+        nir_metadata,
+        decoder,
         Sentinel2RasterDecodeLimits::default(),
     )
 }
@@ -497,18 +565,12 @@ pub fn calculate_sentinel2_ndvi_from_assets_with_limits<D: Sentinel2RasterDecode
 
     // Reuse the domain product constructor without allocating a second
     // paired-sample buffer or recalculating the same raster window.
-    let product = build_sentinel2_ndvi_product_from_statistics(
-        evidence,
-        "B04",
-        "B08",
-        &statistics,
-    )
-    .map_err(Sentinel2AssetPipelineError::Product)?;
+    let product = build_sentinel2_ndvi_product_from_statistics(evidence, "B04", "B08", &statistics)
+        .map_err(Sentinel2AssetPipelineError::Product)?;
 
     debug_assert_eq!(product.valid_pixels(), statistics.valid_pixels());
     Ok(product)
 }
-
 
 /// End-to-end entry point for assets downloaded through
 /// `download_scene_asset_with_metadata`: metadata follows the bytes into the
@@ -534,14 +596,17 @@ fn validate_raster_decode_budget(
     asset_key: &'static str,
     limits: Sentinel2RasterDecodeLimits,
 ) -> Result<(), Sentinel2AssetPipelineError> {
-    let shape = metadata.and_then(|asset| asset.projection.as_ref()).and_then(|p| p.shape);
+    let shape = metadata
+        .and_then(|asset| asset.projection.as_ref())
+        .and_then(|p| p.shape);
     if let Some([rows, columns]) = shape {
         // A raster with an empty axis is not a valid decodable image. Reject it
         // here rather than allowing a decoder to allocate or emit an empty grid.
         if rows == 0 || columns == 0 {
             return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
         }
-        let pixels = usize::try_from(rows).ok()
+        let pixels = usize::try_from(rows)
+            .ok()
             .and_then(|r| usize::try_from(columns).ok().and_then(|c| r.checked_mul(c)));
         if pixels.map_or(true, |pixels| pixels > limits.max_pixels()) {
             return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
@@ -555,7 +620,9 @@ fn validate_decoded_pixel_budget(
     asset_key: &'static str,
     limits: Sentinel2RasterDecodeLimits,
 ) -> Result<(), Sentinel2AssetPipelineError> {
-    if band.width().checked_mul(band.height())
+    if band
+        .width()
+        .checked_mul(band.height())
         .map_or(true, |pixels| pixels > limits.max_pixels())
     {
         return Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key });
@@ -614,7 +681,9 @@ fn stac_projection_crs_conflicts(
     if parse_epsg_code(decoded_crs).is_some() {
         return false;
     }
-    !decoded_crs.trim().eq_ignore_ascii_case(expected_text.trim())
+    !decoded_crs
+        .trim()
+        .eq_ignore_ascii_case(expected_text.trim())
 }
 
 /// Checks STAC's optional asset shape and affine/CRS metadata against the
@@ -648,7 +717,10 @@ fn validate_stac_raster_metadata(
             return Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key });
         };
         let same_crs = same_crs_identifier(stac_grid.crs(), decoded_grid.crs());
-        let same_transform = stac_grid.transform().iter().zip(decoded_grid.transform())
+        let same_transform = stac_grid
+            .transform()
+            .iter()
+            .zip(decoded_grid.transform())
             .all(|(expected, actual)| {
                 let tolerance = 1e-9_f64.max(expected.abs().max(actual.abs()) * 1e-12);
                 (expected - actual).abs() <= tolerance
@@ -682,8 +754,14 @@ mod tests {
                 _ => return Err("unsupported fixture band".to_owned()),
             };
             Ok(Sentinel2RasterBand::new_georeferenced(
-                key, 2, 1, values,
-                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                key,
+                2,
+                1,
+                values,
+                Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                ),
             ))
         }
     }
@@ -728,7 +806,6 @@ mod tests {
             bytes: vec![1, 2, 3],
         }
     }
-
 
     struct UnreferencedFixtureDecoder;
 
@@ -811,7 +888,10 @@ mod tests {
         // An explicit STAC EPSG cannot be verified against an opaque decoded CRS.
         // Reject it rather than silently accepting an unverifiable projection.
         assert!(stac_projection_crs_conflicts(&projection, "not-a-crs"));
-        assert!(window_stac_projection_crs_conflicts(&projection, "not-a-crs"));
+        assert!(window_stac_projection_crs_conflicts(
+            &projection,
+            "not-a-crs"
+        ));
     }
 
     #[test]
@@ -882,7 +962,8 @@ mod tests {
             asset: &StacDownloadedAsset,
             _limits: Sentinel2RasterDecodeLimits,
         ) -> Result<Sentinel2RasterBand, String> {
-            let band = FixtureDecoder.decode_reflectance_band(asset, Sentinel2RasterDecodeLimits::default())?;
+            let band = FixtureDecoder
+                .decode_reflectance_band(asset, Sentinel2RasterDecodeLimits::default())?;
             let values = band.samples().to_vec();
             Ok(Sentinel2RasterBand::new_georeferenced(
                 asset.key.clone(),
@@ -996,8 +1077,14 @@ mod tests {
             };
             let values = calibration.calibrate_samples(&raw_values);
             Ok(Sentinel2RasterBand::new_georeferenced(
-                key, 2, 1, values,
-                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]),
+                key,
+                2,
+                1,
+                values,
+                Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                ),
             ))
         }
     }
@@ -1034,8 +1121,12 @@ mod tests {
         };
 
         let product = calculate_sentinel2_ndvi_from_downloaded_assets(
-            &evidence(), &red, &nir, &MetadataAwareFixtureDecoder,
-        ).unwrap();
+            &evidence(),
+            &red,
+            &nir,
+            &MetadataAwareFixtureDecoder,
+        )
+        .unwrap();
 
         // STAC scale is applied to B08 before NDVI: (0.3 - 0.2) / (0.3 + 0.2).
         assert!((product.mean() - 0.2).abs() < 1e-12);
@@ -1067,8 +1158,12 @@ mod tests {
         };
 
         let product = calculate_sentinel2_ndvi_from_downloaded_assets(
-            &evidence(), &red, &nir, &FixtureDecoder,
-        ).unwrap();
+            &evidence(),
+            &red,
+            &nir,
+            &FixtureDecoder,
+        )
+        .unwrap();
 
         assert_eq!(product.scene_id(), "asset-pipeline-scene");
         assert_eq!(product.valid_pixels(), 2);
@@ -1135,7 +1230,6 @@ mod tests {
             Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" })
         );
     }
-
 
     #[test]
     fn rejects_zero_sized_stac_raster_shape_before_calling_decoder() {
@@ -1226,24 +1320,34 @@ mod tests {
         assert_eq!(result, Err(Sentinel2AssetPipelineError::SceneMismatch));
     }
 
-
     struct StreamingWindowFixtureDecoder;
 
     impl Sentinel2RasterWindowDecoder for StreamingWindowFixtureDecoder {
         fn decode_aligned_windows<F>(
-            &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-            _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-            limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+            &self,
+            _red_asset: &StacDownloadedAsset,
+            _red_metadata: Option<&StacAssetMetadata>,
+            _nir_asset: &StacDownloadedAsset,
+            _nir_metadata: Option<&StacAssetMetadata>,
+            limits: Sentinel2RasterWindowDecodeLimits,
+            mut consume_window: F,
         ) -> Result<(), Sentinel2RasterWindowStreamError>
         where
-            F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                -> Result<(), Sentinel2AssetPipelineError>,
+            F: FnMut(
+                Sentinel2RasterBand,
+                Sentinel2RasterBand,
+            ) -> Result<(), Sentinel2AssetPipelineError>,
         {
             assert_eq!(limits.max_window_pixels(), 1);
-            let window = |key: &str, value: f64, x: f64| Sentinel2RasterBand::new_georeferenced(
-                key, 1, 1, vec![Some(value)],
-                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4100000.0]),
-            );
+            let window = |key: &str, value: f64, x: f64| {
+                Sentinel2RasterBand::new_georeferenced(
+                    key,
+                    1,
+                    1,
+                    vec![Some(value)],
+                    Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4100000.0]),
+                )
+            };
             consume_window(window("B04", 0.2, 500000.0), window("B08", 0.6, 500000.0))
                 .map_err(Sentinel2RasterWindowStreamError::Consumer)?;
             consume_window(window("B04", 0.1, 500010.0), window("B08", 0.3, 500010.0))
@@ -1256,10 +1360,14 @@ mod tests {
     fn windowed_pipeline_processes_scene_larger_than_single_window_budget() {
         let product = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), None,
-            &asset("asset-pipeline-scene", "B08"), None,
-            &StreamingWindowFixtureDecoder, Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
-        ).unwrap();
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &StreamingWindowFixtureDecoder,
+            Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
+        )
+        .unwrap();
         assert_eq!(product.valid_pixels(), 2);
         assert!((product.mean() - 0.5).abs() < 1e-12);
     }
@@ -1269,28 +1377,50 @@ mod tests {
         struct OversizedWindowDecoder;
         impl Sentinel2RasterWindowDecoder for OversizedWindowDecoder {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                mut consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
-                let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+                let grid = Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                );
                 consume_window(
-                    Sentinel2RasterBand::new_georeferenced("B04", 2, 1, vec![Some(0.2); 2], grid.clone()),
+                    Sentinel2RasterBand::new_georeferenced(
+                        "B04",
+                        2,
+                        1,
+                        vec![Some(0.2); 2],
+                        grid.clone(),
+                    ),
                     Sentinel2RasterBand::new_georeferenced("B08", 2, 1, vec![Some(0.6); 2], grid),
-                ).map_err(Sentinel2RasterWindowStreamError::Consumer)
+                )
+                .map_err(Sentinel2RasterWindowStreamError::Consumer)
             }
         }
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), None,
-            &asset("asset-pipeline-scene", "B08"), None,
-            &OversizedWindowDecoder, Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &OversizedWindowDecoder,
+            Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
         );
-        assert_eq!(result, Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" }));
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" })
+        );
     }
 
     #[test]
@@ -1298,29 +1428,51 @@ mod tests {
         struct StopsAfterRejectedWindow;
         impl Sentinel2RasterWindowDecoder for StopsAfterRejectedWindow {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                mut consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
-                let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+                let grid = Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                );
                 consume_window(
-                    Sentinel2RasterBand::new_georeferenced("B04", 2, 1, vec![Some(0.2); 2], grid.clone()),
+                    Sentinel2RasterBand::new_georeferenced(
+                        "B04",
+                        2,
+                        1,
+                        vec![Some(0.2); 2],
+                        grid.clone(),
+                    ),
                     Sentinel2RasterBand::new_georeferenced("B08", 2, 1, vec![Some(0.6); 2], grid),
-                ).map_err(Sentinel2RasterWindowStreamError::Consumer)?;
+                )
+                .map_err(Sentinel2RasterWindowStreamError::Consumer)?;
                 panic!("decoder must not continue after consumer rejects a window");
             }
         }
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), None,
-            &asset("asset-pipeline-scene", "B08"), None,
-            &StopsAfterRejectedWindow, Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &StopsAfterRejectedWindow,
+            Sentinel2RasterWindowDecodeLimits::new(1).unwrap(),
         );
-        assert_eq!(result, Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" }));
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::RasterTooLarge { asset_key: "B04" })
+        );
     }
 
     #[test]
@@ -1328,13 +1480,19 @@ mod tests {
         struct NeverDecode;
         impl Sentinel2RasterWindowDecoder for NeverDecode {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, _consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                _consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
                 panic!("conflicting B04/B08 scene grids must be rejected before decoding");
             }
@@ -1355,13 +1513,18 @@ mod tests {
         };
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), Some(&metadata("B04", 500000.0)),
-            &asset("asset-pipeline-scene", "B08"), Some(&metadata("B08", 500010.0)),
-            &NeverDecode, Sentinel2RasterWindowDecodeLimits::default(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata("B04", 500000.0)),
+            &asset("asset-pipeline-scene", "B08"),
+            Some(&metadata("B08", 500010.0)),
+            &NeverDecode,
+            Sentinel2RasterWindowDecodeLimits::default(),
         );
         assert_eq!(
             result,
-            Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch { asset_key: "B04/B08" })
+            Err(Sentinel2AssetPipelineError::StacRasterMetadataMismatch {
+                asset_key: "B04/B08"
+            })
         );
     }
 
@@ -1370,13 +1533,19 @@ mod tests {
         struct NeverDecode;
         impl Sentinel2RasterWindowDecoder for NeverDecode {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, _consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                _consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
                 panic!("partial B08 scene-grid metadata must be rejected before decoding");
             }
@@ -1397,11 +1566,17 @@ mod tests {
         };
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), None,
-            &asset("asset-pipeline-scene", "B08"), Some(&metadata),
-            &NeverDecode, Sentinel2RasterWindowDecodeLimits::default(),
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            Some(&metadata),
+            &NeverDecode,
+            Sentinel2RasterWindowDecodeLimits::default(),
         );
-        assert_eq!(result, Err(Sentinel2AssetPipelineError::InvalidWindowCoverage));
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::InvalidWindowCoverage)
+        );
     }
 
     #[test]
@@ -1409,13 +1584,19 @@ mod tests {
         struct NeverDecode;
         impl Sentinel2RasterWindowDecoder for NeverDecode {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, _consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                _consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
                 panic!("partial scene-grid metadata must be rejected before decoding");
             }
@@ -1436,11 +1617,17 @@ mod tests {
         };
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), Some(&metadata),
-            &asset("asset-pipeline-scene", "B08"), None,
-            &NeverDecode, Sentinel2RasterWindowDecodeLimits::default(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata),
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &NeverDecode,
+            Sentinel2RasterWindowDecodeLimits::default(),
         );
-        assert_eq!(result, Err(Sentinel2AssetPipelineError::InvalidWindowCoverage));
+        assert_eq!(
+            result,
+            Err(Sentinel2AssetPipelineError::InvalidWindowCoverage)
+        );
     }
 
     #[test]
@@ -1458,13 +1645,19 @@ mod tests {
         struct ThreeWindows;
         impl Sentinel2RasterWindowDecoder for ThreeWindows {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                limits: Sentinel2RasterWindowDecodeLimits,
+                mut consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
                 let grid = Sentinel2RasterGrid::new(
                     "EPSG:32631",
@@ -1473,12 +1666,21 @@ mod tests {
                 for _ in 0..=limits.max_window_count() {
                     consume_window(
                         Sentinel2RasterBand::new_georeferenced(
-                            "B04", 1, 1, vec![Some(0.2)], grid.clone(),
+                            "B04",
+                            1,
+                            1,
+                            vec![Some(0.2)],
+                            grid.clone(),
                         ),
                         Sentinel2RasterBand::new_georeferenced(
-                            "B08", 1, 1, vec![Some(0.6)], grid.clone(),
+                            "B08",
+                            1,
+                            1,
+                            vec![Some(0.6)],
+                            grid.clone(),
                         ),
-                    ).map_err(Sentinel2RasterWindowStreamError::Consumer)?;
+                    )
+                    .map_err(Sentinel2RasterWindowStreamError::Consumer)?;
                 }
                 Ok(())
             }
@@ -1488,9 +1690,12 @@ mod tests {
             .unwrap();
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), None,
-            &asset("asset-pipeline-scene", "B08"), None,
-            &ThreeWindows, limits,
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &ThreeWindows,
+            limits,
         );
         assert_eq!(
             result,
@@ -1503,13 +1708,19 @@ mod tests {
         struct ManyWindows;
         impl Sentinel2RasterWindowDecoder for ManyWindows {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                mut consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
                 let grid = Sentinel2RasterGrid::new(
                     "EPSG:32631",
@@ -1518,21 +1729,33 @@ mod tests {
                 for _ in 0..=MAX_SENTINEL2_RASTER_WINDOWS {
                     consume_window(
                         Sentinel2RasterBand::new_georeferenced(
-                            "B04", 1, 1, vec![Some(0.2)], grid.clone(),
+                            "B04",
+                            1,
+                            1,
+                            vec![Some(0.2)],
+                            grid.clone(),
                         ),
                         Sentinel2RasterBand::new_georeferenced(
-                            "B08", 1, 1, vec![Some(0.6)], grid.clone(),
+                            "B08",
+                            1,
+                            1,
+                            vec![Some(0.6)],
+                            grid.clone(),
                         ),
-                    ).map_err(Sentinel2RasterWindowStreamError::Consumer)?;
+                    )
+                    .map_err(Sentinel2RasterWindowStreamError::Consumer)?;
                 }
                 Ok(())
             }
         }
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), None,
-            &asset("asset-pipeline-scene", "B08"), None,
-            &ManyWindows, Sentinel2RasterWindowDecodeLimits::default(),
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &ManyWindows,
+            Sentinel2RasterWindowDecodeLimits::default(),
         );
         assert_eq!(
             result,
@@ -1556,9 +1779,14 @@ mod tests {
                 wkt2: None,
             }),
         };
-        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata))
+            .unwrap()
+            .unwrap();
         let shifted = Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 1, vec![Some(0.2)],
+            "B04",
+            1,
+            1,
+            vec![Some(0.2)],
             Sentinel2RasterGrid::new(
                 "EPSG:32631",
                 [1.0, 0.0, 2_000_000_000_000.25, 0.0, -1.0, 0.0],
@@ -1586,13 +1814,15 @@ mod tests {
                 wkt2: None,
             }),
         };
-        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata))
+            .unwrap()
+            .unwrap();
         let shifted = Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 1, vec![Some(0.2)],
-            Sentinel2RasterGrid::new(
-                "EPSG:32631",
-                [10.0, 0.0, 500002.5, 0.0, -10.0, 4100000.0],
-            ),
+            "B04",
+            1,
+            1,
+            vec![Some(0.2)],
+            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500002.5, 0.0, -10.0, 4100000.0]),
         );
         assert_eq!(
             coverage.record(&shifted),
@@ -1616,18 +1846,33 @@ mod tests {
                 wkt2: None,
             }),
         };
-        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata))
+            .unwrap()
+            .unwrap();
         for column in 0..4097 {
             let band = Sentinel2RasterBand::new_georeferenced(
-                "B04", 1, 1, vec![Some(0.2)],
+                "B04",
+                1,
+                1,
+                vec![Some(0.2)],
                 Sentinel2RasterGrid::new(
                     "EPSG:32631",
-                    [10.0, 0.0, 500000.0 + column as f64 * 10.0, 0.0, -10.0, 4100000.0],
+                    [
+                        10.0,
+                        0.0,
+                        500000.0 + column as f64 * 10.0,
+                        0.0,
+                        -10.0,
+                        4100000.0,
+                    ],
                 ),
             );
             let result = coverage.record(&band);
             if column == 4096 {
-                assert_eq!(result, Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded));
+                assert_eq!(
+                    result,
+                    Err(Sentinel2AssetPipelineError::WindowCountLimitExceeded)
+                );
             } else {
                 assert_eq!(result, Ok(()));
             }
@@ -1650,22 +1895,38 @@ mod tests {
                 wkt2: None,
             }),
         };
-        let mut coverage = WindowCoverage::from_metadata(Some(&metadata)).unwrap().unwrap();
+        let mut coverage = WindowCoverage::from_metadata(Some(&metadata))
+            .unwrap()
+            .unwrap();
         let scene = [10.0, 2.0, 500000.0, 1.0, -10.0, 4100000.0];
         // Pixel (column=0,row=0), then (column=1,row=0). The affine
         // rotation/shear terms must be inverted, not treated as north-up.
-        coverage.record(&Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 2, vec![Some(0.2); 2],
-            Sentinel2RasterGrid::new("EPSG:32631", scene),
-        )).unwrap();
+        coverage
+            .record(&Sentinel2RasterBand::new_georeferenced(
+                "B04",
+                1,
+                2,
+                vec![Some(0.2); 2],
+                Sentinel2RasterGrid::new("EPSG:32631", scene),
+            ))
+            .unwrap();
         let shifted = [
-            scene[0], scene[1], scene[2] + scene[0],
-            scene[3], scene[4], scene[5] + scene[3],
+            scene[0],
+            scene[1],
+            scene[2] + scene[0],
+            scene[3],
+            scene[4],
+            scene[5] + scene[3],
         ];
-        coverage.record(&Sentinel2RasterBand::new_georeferenced(
-            "B04", 1, 2, vec![Some(0.2); 2],
-            Sentinel2RasterGrid::new("EPSG:32631", shifted),
-        )).unwrap();
+        coverage
+            .record(&Sentinel2RasterBand::new_georeferenced(
+                "B04",
+                1,
+                2,
+                vec![Some(0.2); 2],
+                Sentinel2RasterGrid::new("EPSG:32631", shifted),
+            ))
+            .unwrap();
         assert_eq!(coverage.finish(), Ok(()));
     }
 
@@ -1674,19 +1935,35 @@ mod tests {
         struct OneWindowOnly;
         impl Sentinel2RasterWindowDecoder for OneWindowOnly {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                mut consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
-                let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+                let grid = Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                );
                 consume_window(
-                    Sentinel2RasterBand::new_georeferenced("B04", 1, 1, vec![Some(0.2)], grid.clone()),
+                    Sentinel2RasterBand::new_georeferenced(
+                        "B04",
+                        1,
+                        1,
+                        vec![Some(0.2)],
+                        grid.clone(),
+                    ),
                     Sentinel2RasterBand::new_georeferenced("B08", 1, 1, vec![Some(0.6)], grid),
-                ).map_err(Sentinel2RasterWindowStreamError::Consumer)
+                )
+                .map_err(Sentinel2RasterWindowStreamError::Consumer)
             }
         }
         let metadata = |key: &str| StacAssetMetadata {
@@ -1705,9 +1982,12 @@ mod tests {
         };
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), Some(&metadata("B04")),
-            &asset("asset-pipeline-scene", "B08"), Some(&metadata("B08")),
-            &OneWindowOnly, Sentinel2RasterWindowDecodeLimits::default(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata("B04")),
+            &asset("asset-pipeline-scene", "B08"),
+            Some(&metadata("B08")),
+            &OneWindowOnly,
+            Sentinel2RasterWindowDecodeLimits::default(),
         );
         assert_eq!(
             result,
@@ -1720,20 +2000,42 @@ mod tests {
         struct DuplicateWindow;
         impl Sentinel2RasterWindowDecoder for DuplicateWindow {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, mut consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                mut consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
-                let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+                let grid = Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+                );
                 for _ in 0..2 {
                     consume_window(
-                        Sentinel2RasterBand::new_georeferenced("B04", 1, 1, vec![Some(0.2)], grid.clone()),
-                        Sentinel2RasterBand::new_georeferenced("B08", 1, 1, vec![Some(0.6)], grid.clone()),
-                    ).map_err(Sentinel2RasterWindowStreamError::Consumer)?;
+                        Sentinel2RasterBand::new_georeferenced(
+                            "B04",
+                            1,
+                            1,
+                            vec![Some(0.2)],
+                            grid.clone(),
+                        ),
+                        Sentinel2RasterBand::new_georeferenced(
+                            "B08",
+                            1,
+                            1,
+                            vec![Some(0.6)],
+                            grid.clone(),
+                        ),
+                    )
+                    .map_err(Sentinel2RasterWindowStreamError::Consumer)?;
                 }
                 Ok(())
             }
@@ -1754,9 +2056,12 @@ mod tests {
         };
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), Some(&metadata("B04")),
-            &asset("asset-pipeline-scene", "B08"), Some(&metadata("B08")),
-            &DuplicateWindow, Sentinel2RasterWindowDecodeLimits::default(),
+            &asset("asset-pipeline-scene", "B04"),
+            Some(&metadata("B04")),
+            &asset("asset-pipeline-scene", "B08"),
+            Some(&metadata("B08")),
+            &DuplicateWindow,
+            Sentinel2RasterWindowDecodeLimits::default(),
         );
         assert_eq!(
             result,
@@ -1769,22 +2074,33 @@ mod tests {
         struct FailingWindowDecoder;
         impl Sentinel2RasterWindowDecoder for FailingWindowDecoder {
             fn decode_aligned_windows<F>(
-                &self, _red_asset: &StacDownloadedAsset, _red_metadata: Option<&StacAssetMetadata>,
-                _nir_asset: &StacDownloadedAsset, _nir_metadata: Option<&StacAssetMetadata>,
-                _limits: Sentinel2RasterWindowDecodeLimits, _consume_window: F,
+                &self,
+                _red_asset: &StacDownloadedAsset,
+                _red_metadata: Option<&StacAssetMetadata>,
+                _nir_asset: &StacDownloadedAsset,
+                _nir_metadata: Option<&StacAssetMetadata>,
+                _limits: Sentinel2RasterWindowDecodeLimits,
+                _consume_window: F,
             ) -> Result<(), Sentinel2RasterWindowStreamError>
             where
-                F: FnMut(Sentinel2RasterBand, Sentinel2RasterBand)
-                    -> Result<(), Sentinel2AssetPipelineError>,
+                F: FnMut(
+                    Sentinel2RasterBand,
+                    Sentinel2RasterBand,
+                ) -> Result<(), Sentinel2AssetPipelineError>,
             {
-                Err(Sentinel2RasterWindowStreamError::Decode("corrupt raster block".to_owned()))
+                Err(Sentinel2RasterWindowStreamError::Decode(
+                    "corrupt raster block".to_owned(),
+                ))
             }
         }
         let result = calculate_sentinel2_ndvi_from_windowed_assets(
             &evidence(),
-            &asset("asset-pipeline-scene", "B04"), None,
-            &asset("asset-pipeline-scene", "B08"), None,
-            &FailingWindowDecoder, Sentinel2RasterWindowDecodeLimits::default(),
+            &asset("asset-pipeline-scene", "B04"),
+            None,
+            &asset("asset-pipeline-scene", "B08"),
+            None,
+            &FailingWindowDecoder,
+            Sentinel2RasterWindowDecodeLimits::default(),
         );
         assert_eq!(
             result,

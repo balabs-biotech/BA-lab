@@ -57,7 +57,11 @@ impl StacRasterBandMetadata {
     /// already applied an equivalent calibration.
     pub fn calibrate_sample(&self, raw: f64) -> Option<f64> {
         if self.nodata.is_some_and(|nodata| {
-            if nodata.is_nan() { raw.is_nan() } else { raw == nodata }
+            if nodata.is_nan() {
+                raw.is_nan()
+            } else {
+                raw == nodata
+            }
         }) {
             return None;
         }
@@ -84,7 +88,9 @@ impl StacRasterBandMetadata {
 
     /// Applies the same NoData and scale/offset rules to a row-major sample slice.
     pub fn calibrate_samples(&self, raw: &[f64]) -> Vec<Option<f64>> {
-        raw.iter().map(|sample| self.calibrate_sample(*sample)).collect()
+        raw.iter()
+            .map(|sample| self.calibrate_sample(*sample))
+            .collect()
     }
 }
 
@@ -111,8 +117,18 @@ impl StacAssetProjectionMetadata {
         let crs = self
             .epsg
             .map(|code| format!("EPSG:{code}"))
-            .or_else(|| self.code.as_ref().filter(|value| !value.trim().is_empty()).cloned())
-            .or_else(|| self.wkt2.as_ref().filter(|value| !value.trim().is_empty()).cloned())?;
+            .or_else(|| {
+                self.code
+                    .as_ref()
+                    .filter(|value| !value.trim().is_empty())
+                    .cloned()
+            })
+            .or_else(|| {
+                self.wkt2
+                    .as_ref()
+                    .filter(|value| !value.trim().is_empty())
+                    .cloned()
+            })?;
         let transform: [f64; 6] = transform.as_slice().try_into().ok()?;
         Some(super::Sentinel2RasterGrid::new(crs, transform))
     }
@@ -2716,7 +2732,10 @@ mod tests {
             offset: None,
             unit: None,
         };
-        assert_eq!(nan_nodata.calibrate_samples(&[f64::NAN, 0.25]), vec![None, Some(0.25)]);
+        assert_eq!(
+            nan_nodata.calibrate_samples(&[f64::NAN, 0.25]),
+            vec![None, Some(0.25)]
+        );
 
         let overflow = super::StacRasterBandMetadata {
             data_type: None,
@@ -2727,5 +2746,4 @@ mod tests {
         };
         assert_eq!(overflow.calibrate_sample(2.0), None);
     }
-
 }

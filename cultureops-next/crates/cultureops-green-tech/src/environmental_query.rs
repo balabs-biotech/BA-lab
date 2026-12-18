@@ -167,12 +167,12 @@ impl EnvironmentalContextSummary {
                 let divisor = next_count as f64;
                 metric.accepted_mean = Some(match metric.accepted_mean {
                     None => value,
-                    Some(mean) if (mean >= 0.0 && value >= 0.0) || (mean <= 0.0 && value <= 0.0) => {
+                    Some(mean)
+                        if (mean >= 0.0 && value >= 0.0) || (mean <= 0.0 && value <= 0.0) =>
+                    {
                         mean + (value - mean) / divisor
                     }
-                    Some(mean) => {
-                        mean * (previous_count as f64 / divisor) + value / divisor
-                    }
+                    Some(mean) => mean * (previous_count as f64 / divisor) + value / divisor,
                 });
                 metric.accepted_count = next_count;
                 metric.accepted_minimum = Some(
@@ -1211,8 +1211,7 @@ mod tests {
         )
         .unwrap();
 
-        let summary =
-            EnvironmentalContextSummary::build(&query, &[first, second]).unwrap();
+        let summary = EnvironmentalContextSummary::build(&query, &[first, second]).unwrap();
 
         assert_eq!(
             summary.accepted_mean(
@@ -1235,10 +1234,6 @@ mod tests {
 
         let result = query().validate_results(&[duplicate.clone(), duplicate]);
 
-        assert_eq!(
-            result,
-            Err(EnvironmentalQueryError::DuplicateObservation)
-        );
+        assert_eq!(result, Err(EnvironmentalQueryError::DuplicateObservation));
     }
-
 }

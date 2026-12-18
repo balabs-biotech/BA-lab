@@ -1885,7 +1885,10 @@ impl SqliteTransaction {
             })
             .collect::<Result<Vec<_>, SqliteStorageError>>()?;
         scenes.sort_by(|left, right| {
-            right.scene().acquired_at().cmp(&left.scene().acquired_at())
+            right
+                .scene()
+                .acquired_at()
+                .cmp(&left.scene().acquired_at())
                 .then_with(|| left.scene().id().as_str().cmp(right.scene().id().as_str()))
         });
         Ok(scenes)

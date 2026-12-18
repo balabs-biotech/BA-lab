@@ -9,15 +9,20 @@ pub trait Sentinel2NdviTileTopology {
     fn tile_component_summaries(&self) -> Vec<Sentinel2NdviTileComponentSummary>;
 
     /// Returns physical surface metrics, restricted to recognized metre-based UTM CRSs.
-    fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError>;
+    fn tile_component_surface_summaries(
+        &self,
+    ) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError>;
 
     /// Ranks components for human review by degraded area, then degraded share. No-data is reported, never scored as degradation.
-    fn rank_tile_components_for_review(&self) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError>;
+    fn rank_tile_components_for_review(
+        &self,
+    ) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError>;
 
     /// Exports one WGS84 MultiPolygon feature per connected component, enriched with physical surface metrics.
-    fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;
+    fn tile_component_feature_collection(
+        &self,
+    ) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;
 }
-
 
 /// One tile's aggregate observation, identified by its stable spatial footprint.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,13 +37,27 @@ pub struct Sentinel2NdviTemporalTileObservation {
 }
 
 impl Sentinel2NdviTemporalTileObservation {
-    pub fn width(&self) -> usize { self.width }
-    pub fn height(&self) -> usize { self.height }
-    pub fn grid(&self) -> &crate::sentinel2_ndvi::Sentinel2RasterGrid { &self.grid }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn width(&self) -> usize {
+        self.width
+    }
+    pub fn height(&self) -> usize {
+        self.height
+    }
+    pub fn grid(&self) -> &crate::sentinel2_ndvi::Sentinel2RasterGrid {
+        &self.grid
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
     pub fn total_pixels(&self) -> usize {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
@@ -58,15 +77,31 @@ pub struct Sentinel2NdviTemporalObservation {
 }
 
 impl Sentinel2NdviTemporalObservation {
-    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
-    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
-    pub fn tiles(&self) -> &[Sentinel2NdviTemporalTileObservation] { &self.tiles }
+    pub fn earlier_acquired_at(&self) -> i64 {
+        self.earlier_acquired_at
+    }
+    pub fn later_acquired_at(&self) -> i64 {
+        self.later_acquired_at
+    }
+    pub fn tiles(&self) -> &[Sentinel2NdviTemporalTileObservation] {
+        &self.tiles
+    }
     /// Connected components expressed as indices into the canonical, spatially sorted tile list.
-    pub fn components(&self) -> &[Vec<usize>] { &self.components }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn components(&self) -> &[Vec<usize>] {
+        &self.components
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
     pub fn total_pixels(&self) -> usize {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
@@ -76,12 +111,20 @@ impl Sentinel2NdviTemporalObservation {
     /// Degraded share among classifiable pixels; no-data is excluded.
     pub fn degraded_fraction(&self) -> f64 {
         let total = self.classified_pixels();
-        if total == 0 { 0.0 } else { self.degraded_pixels as f64 / total as f64 }
+        if total == 0 {
+            0.0
+        } else {
+            self.degraded_pixels as f64 / total as f64
+        }
     }
     /// Share of all pixels for which no change class could be derived.
     pub fn no_data_fraction(&self) -> f64 {
         let total = self.total_pixels();
-        if total == 0 { 0.0 } else { self.no_data_pixels as f64 / total as f64 }
+        if total == 0 {
+            0.0
+        } else {
+            self.no_data_pixels as f64 / total as f64
+        }
     }
 }
 
@@ -97,15 +140,24 @@ fn compare_temporal_tile_footprints(
     left: &Sentinel2NdviChangeTileSummary,
     right: &Sentinel2NdviChangeTileSummary,
 ) -> std::cmp::Ordering {
-    left.grid().crs().to_ascii_uppercase()
+    left.grid()
+        .crs()
+        .to_ascii_uppercase()
         .cmp(&right.grid().crs().to_ascii_uppercase())
         .then_with(|| left.width().cmp(&right.width()))
         .then_with(|| left.height().cmp(&right.height()))
         .then_with(|| {
-            left.grid().transform().iter().zip(right.grid().transform())
+            left.grid()
+                .transform()
+                .iter()
+                .zip(right.grid().transform())
                 .find_map(|(a, b)| {
                     let order = a.total_cmp(b);
-                    if order == std::cmp::Ordering::Equal { None } else { Some(order) }
+                    if order == std::cmp::Ordering::Equal {
+                        None
+                    } else {
+                        Some(order)
+                    }
                 })
                 .unwrap_or(std::cmp::Ordering::Equal)
         })
@@ -118,7 +170,11 @@ fn same_temporal_tile_footprint(
     left.width() == right.width()
         && left.height() == right.height()
         && left.grid().crs().eq_ignore_ascii_case(right.grid().crs())
-        && left.grid().transform().iter().zip(right.grid().transform())
+        && left
+            .grid()
+            .transform()
+            .iter()
+            .zip(right.grid().transform())
             .all(|(a, b)| (a - b).abs() <= 1e-9)
 }
 
@@ -150,7 +206,9 @@ impl Sentinel2NdviTemporalSeries {
             }
             let mut current_tiles: Vec<_> = summary.tiles().iter().collect();
             current_tiles.sort_by(|a, b| compare_temporal_tile_footprints(a, b));
-            if !reference_tiles.iter().zip(&current_tiles)
+            if !reference_tiles
+                .iter()
+                .zip(&current_tiles)
                 .all(|(reference, current)| same_temporal_tile_footprint(reference, current))
             {
                 return Err(Error::MismatchedGrid);
@@ -160,32 +218,61 @@ impl Sentinel2NdviTemporalSeries {
                 earlier_acquired_at: summary.earlier_acquired_at(),
                 later_acquired_at: summary.later_acquired_at(),
                 tiles: Vec::with_capacity(current_tiles.len()),
-                components: summary.tile_connected_components().into_iter().map(|component| {
-                    component.into_iter().map(|original_index| {
-                        current_tiles.iter().position(|candidate| {
-                            same_temporal_tile_footprint(&summary.tiles()[original_index], candidate)
-                        }).expect("validated tile footprint must exist in canonical ordering")
-                    }).collect()
-                }).collect(),
+                components: summary
+                    .tile_connected_components()
+                    .into_iter()
+                    .map(|component| {
+                        component
+                            .into_iter()
+                            .map(|original_index| {
+                                current_tiles
+                                    .iter()
+                                    .position(|candidate| {
+                                        same_temporal_tile_footprint(
+                                            &summary.tiles()[original_index],
+                                            candidate,
+                                        )
+                                    })
+                                    .expect(
+                                        "validated tile footprint must exist in canonical ordering",
+                                    )
+                            })
+                            .collect()
+                    })
+                    .collect(),
                 improved_pixels: 0,
                 degraded_pixels: 0,
                 stable_pixels: 0,
                 no_data_pixels: 0,
             };
             for tile in current_tiles {
-                observation.improved_pixels = observation.improved_pixels.checked_add(tile.improved_pixels()).ok_or(Error::StatisticsOverflow)?;
-                observation.degraded_pixels = observation.degraded_pixels.checked_add(tile.degraded_pixels()).ok_or(Error::StatisticsOverflow)?;
-                observation.stable_pixels = observation.stable_pixels.checked_add(tile.stable_pixels()).ok_or(Error::StatisticsOverflow)?;
-                observation.no_data_pixels = observation.no_data_pixels.checked_add(tile.no_data_pixels()).ok_or(Error::StatisticsOverflow)?;
-                observation.tiles.push(Sentinel2NdviTemporalTileObservation {
-                    width: tile.width(),
-                    height: tile.height(),
-                    grid: tile.grid().clone(),
-                    improved_pixels: tile.improved_pixels(),
-                    degraded_pixels: tile.degraded_pixels(),
-                    stable_pixels: tile.stable_pixels(),
-                    no_data_pixels: tile.no_data_pixels(),
-                });
+                observation.improved_pixels = observation
+                    .improved_pixels
+                    .checked_add(tile.improved_pixels())
+                    .ok_or(Error::StatisticsOverflow)?;
+                observation.degraded_pixels = observation
+                    .degraded_pixels
+                    .checked_add(tile.degraded_pixels())
+                    .ok_or(Error::StatisticsOverflow)?;
+                observation.stable_pixels = observation
+                    .stable_pixels
+                    .checked_add(tile.stable_pixels())
+                    .ok_or(Error::StatisticsOverflow)?;
+                observation.no_data_pixels = observation
+                    .no_data_pixels
+                    .checked_add(tile.no_data_pixels())
+                    .ok_or(Error::StatisticsOverflow)?;
+                observation
+                    .tiles
+                    .push(Sentinel2NdviTemporalTileObservation {
+                        width: tile.width(),
+                        height: tile.height(),
+                        grid: tile.grid().clone(),
+                        improved_pixels: tile.improved_pixels(),
+                        degraded_pixels: tile.degraded_pixels(),
+                        stable_pixels: tile.stable_pixels(),
+                        no_data_pixels: tile.no_data_pixels(),
+                    });
             }
             previous_later = Some(summary.later_acquired_at());
             observations.push(observation);
@@ -193,10 +280,10 @@ impl Sentinel2NdviTemporalSeries {
         Ok(Self { observations })
     }
 
-    pub fn observations(&self) -> &[Sentinel2NdviTemporalObservation] { &self.observations }
+    pub fn observations(&self) -> &[Sentinel2NdviTemporalObservation] {
+        &self.observations
+    }
 }
-
-
 
 /// Topological relationship between a component in two consecutive scene summaries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -222,17 +309,33 @@ pub struct Sentinel2TileComponentLineageEdge {
 }
 
 impl Sentinel2TileComponentLineageEdge {
-    pub fn previous_component_index(&self) -> usize { self.previous_component_index }
-    pub fn current_component_index(&self) -> usize { self.current_component_index }
-    pub fn shared_tile_count(&self) -> usize { self.shared_tile_count }
+    pub fn previous_component_index(&self) -> usize {
+        self.previous_component_index
+    }
+    pub fn current_component_index(&self) -> usize {
+        self.current_component_index
+    }
+    pub fn shared_tile_count(&self) -> usize {
+        self.shared_tile_count
+    }
     /// Number of tile pairs with a positive-area intersection.
-    pub fn overlapping_tile_pair_count(&self) -> usize { self.overlapping_tile_pair_count }
-    pub fn previous_component_tile_count(&self) -> usize { self.previous_component_tile_count }
-    pub fn current_component_tile_count(&self) -> usize { self.current_component_tile_count }
+    pub fn overlapping_tile_pair_count(&self) -> usize {
+        self.overlapping_tile_pair_count
+    }
+    pub fn previous_component_tile_count(&self) -> usize {
+        self.previous_component_tile_count
+    }
+    pub fn current_component_tile_count(&self) -> usize {
+        self.current_component_tile_count
+    }
     /// Fraction of the previous component's footprint covered by the current component.
-    pub fn previous_overlap_fraction(&self) -> f64 { self.previous_overlap_fraction }
+    pub fn previous_overlap_fraction(&self) -> f64 {
+        self.previous_overlap_fraction
+    }
     /// Fraction of the current component's footprint covered by the previous component.
-    pub fn current_overlap_fraction(&self) -> f64 { self.current_overlap_fraction }
+    pub fn current_overlap_fraction(&self) -> f64 {
+        self.current_overlap_fraction
+    }
     /// Fraction of the previous component's tiles represented in this current component.
     pub fn previous_coverage_fraction(&self) -> f64 {
         self.shared_tile_count as f64 / self.previous_component_tile_count as f64
@@ -241,7 +344,9 @@ impl Sentinel2TileComponentLineageEdge {
     pub fn current_coverage_fraction(&self) -> f64 {
         self.shared_tile_count as f64 / self.current_component_tile_count as f64
     }
-    pub fn relationship(&self) -> Sentinel2TileComponentRelationship { self.relationship }
+    pub fn relationship(&self) -> Sentinel2TileComponentRelationship {
+        self.relationship
+    }
 }
 
 /// Component correspondence between two scene summaries. Components without any
@@ -254,9 +359,15 @@ pub struct Sentinel2TileComponentLineage {
 }
 
 impl Sentinel2TileComponentLineage {
-    pub fn relationships(&self) -> &[Sentinel2TileComponentLineageEdge] { &self.relationships }
-    pub fn unmatched_previous_components(&self) -> &[usize] { &self.unmatched_previous_components }
-    pub fn unmatched_current_components(&self) -> &[usize] { &self.unmatched_current_components }
+    pub fn relationships(&self) -> &[Sentinel2TileComponentLineageEdge] {
+        &self.relationships
+    }
+    pub fn unmatched_previous_components(&self) -> &[usize] {
+        &self.unmatched_previous_components
+    }
+    pub fn unmatched_current_components(&self) -> &[usize] {
+        &self.unmatched_current_components
+    }
 }
 
 /// Returns the four affine-transformed corners of a raster tile in source CRS.
@@ -273,7 +384,9 @@ fn tile_polygon(tile: &Sentinel2NdviChangeTileSummary) -> [[f64; 2]; 4] {
 }
 
 fn polygon_signed_area(polygon: &[[f64; 2]]) -> f64 {
-    if polygon.len() < 3 { return 0.0; }
+    if polygon.len() < 3 {
+        return 0.0;
+    }
     // Translate to a local origin before the shoelace sum. Raster coordinates
     // are often millions of CRS units from zero while tile areas are small;
     // this avoids subtracting large, nearly equal products.
@@ -281,24 +394,30 @@ fn polygon_signed_area(polygon: &[[f64; 2]]) -> f64 {
     let mut twice_area = 0.0;
     for index in 1..polygon.len() - 1 {
         let left = [polygon[index][0] - origin[0], polygon[index][1] - origin[1]];
-        let right = [polygon[index + 1][0] - origin[0], polygon[index + 1][1] - origin[1]];
+        let right = [
+            polygon[index + 1][0] - origin[0],
+            polygon[index + 1][1] - origin[1],
+        ];
         twice_area += left[0] * right[1] - right[0] * left[1];
     }
     twice_area * 0.5
 }
 
 fn cross_2d(origin: [f64; 2], end: [f64; 2], point: [f64; 2]) -> f64 {
-    (end[0] - origin[0]) * (point[1] - origin[1])
-        - (end[1] - origin[1]) * (point[0] - origin[0])
+    (end[0] - origin[0]) * (point[1] - origin[1]) - (end[1] - origin[1]) * (point[0] - origin[0])
 }
 
 /// Convex polygon clipping; affine raster footprints are parallelograms.
 fn convex_polygon_intersection_area(subject: &[[f64; 2]], clip: &[[f64; 2]]) -> f64 {
     let orientation = polygon_signed_area(clip).signum();
-    if orientation == 0.0 { return 0.0; }
+    if orientation == 0.0 {
+        return 0.0;
+    }
     let mut output = subject.to_vec();
     for edge_index in 0..clip.len() {
-        if output.is_empty() { return 0.0; }
+        if output.is_empty() {
+            return 0.0;
+        }
         let edge_start = clip[edge_index];
         let edge_end = clip[(edge_index + 1) % clip.len()];
         let input = std::mem::take(&mut output);
@@ -319,7 +438,9 @@ fn convex_polygon_intersection_area(subject: &[[f64; 2]], clip: &[[f64; 2]]) -> 
                     output.push([previous[0] + t * segment_x, previous[1] + t * segment_y]);
                 }
             }
-            if current_inside { output.push(current); }
+            if current_inside {
+                output.push(current);
+            }
             previous = current;
             previous_inside = current_inside;
         }
@@ -327,7 +448,10 @@ fn convex_polygon_intersection_area(subject: &[[f64; 2]], clip: &[[f64; 2]]) -> 
     polygon_signed_area(&output).abs()
 }
 
-fn tile_overlap_area(left: &Sentinel2NdviChangeTileSummary, right: &Sentinel2NdviChangeTileSummary) -> f64 {
+fn tile_overlap_area(
+    left: &Sentinel2NdviChangeTileSummary,
+    right: &Sentinel2NdviChangeTileSummary,
+) -> f64 {
     let left_polygon = tile_polygon(left);
     let right_polygon = tile_polygon(right);
     let left_area = polygon_signed_area(&left_polygon).abs();
@@ -375,9 +499,12 @@ pub fn compare_sentinel2_tile_component_lineage(
         return Err(Error::NonChronologicalAcquisitions);
     }
     let reference_crs = previous.tiles()[0].grid().crs();
-    if previous.tiles().iter().chain(current.tiles()).any(|tile| {
-        !tile.grid().crs().eq_ignore_ascii_case(reference_crs)
-    }) {
+    if previous
+        .tiles()
+        .iter()
+        .chain(current.tiles())
+        .any(|tile| !tile.grid().crs().eq_ignore_ascii_case(reference_crs))
+    {
         return Err(Error::MismatchedGrid);
     }
 
@@ -388,11 +515,13 @@ pub fn compare_sentinel2_tile_component_lineage(
     let mut current_degrees = vec![0usize; current_components.len()];
 
     for (previous_index, previous_component) in previous_components.iter().enumerate() {
-        let previous_area: f64 = previous_component.iter()
+        let previous_area: f64 = previous_component
+            .iter()
             .map(|&index| polygon_signed_area(&tile_polygon(&previous.tiles()[index])).abs())
             .sum();
         for (current_index, current_component) in current_components.iter().enumerate() {
-            let current_area: f64 = current_component.iter()
+            let current_area: f64 = current_component
+                .iter()
                 .map(|&index| polygon_signed_area(&tile_polygon(&current.tiles()[index])).abs())
                 .sum();
             let mut overlap_area = 0.0;
@@ -420,41 +549,68 @@ pub fn compare_sentinel2_tile_component_lineage(
                     current_index,
                     shared_tile_count,
                     overlapping_tile_pair_count,
-                    if previous_area > 0.0 { (overlap_area / previous_area).clamp(0.0, 1.0) } else { 0.0 },
-                    if current_area > 0.0 { (overlap_area / current_area).clamp(0.0, 1.0) } else { 0.0 },
+                    if previous_area > 0.0 {
+                        (overlap_area / previous_area).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    },
+                    if current_area > 0.0 {
+                        (overlap_area / current_area).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    },
                 ));
             }
         }
     }
 
-    let relationships = edges.into_iter().map(|(previous_component_index, current_component_index, shared_tile_count, overlapping_tile_pair_count, previous_overlap_fraction, current_overlap_fraction)| {
-        let splits = previous_degrees[previous_component_index] > 1;
-        let merges = current_degrees[current_component_index] > 1;
-        let relationship = match (splits, merges) {
-            (true, true) => Sentinel2TileComponentRelationship::SplitAndMerge,
-            (true, false) => Sentinel2TileComponentRelationship::Split,
-            (false, true) => Sentinel2TileComponentRelationship::Merge,
-            (false, false) => Sentinel2TileComponentRelationship::Continuity,
-        };
-        Sentinel2TileComponentLineageEdge {
-            previous_component_index,
-            current_component_index,
-            shared_tile_count,
-            overlapping_tile_pair_count,
-            previous_component_tile_count: previous_components[previous_component_index].len(),
-            current_component_tile_count: current_components[current_component_index].len(),
-            previous_overlap_fraction,
-            current_overlap_fraction,
-            relationship,
-        }
-    }).collect();
+    let relationships = edges
+        .into_iter()
+        .map(
+            |(
+                previous_component_index,
+                current_component_index,
+                shared_tile_count,
+                overlapping_tile_pair_count,
+                previous_overlap_fraction,
+                current_overlap_fraction,
+            )| {
+                let splits = previous_degrees[previous_component_index] > 1;
+                let merges = current_degrees[current_component_index] > 1;
+                let relationship = match (splits, merges) {
+                    (true, true) => Sentinel2TileComponentRelationship::SplitAndMerge,
+                    (true, false) => Sentinel2TileComponentRelationship::Split,
+                    (false, true) => Sentinel2TileComponentRelationship::Merge,
+                    (false, false) => Sentinel2TileComponentRelationship::Continuity,
+                };
+                Sentinel2TileComponentLineageEdge {
+                    previous_component_index,
+                    current_component_index,
+                    shared_tile_count,
+                    overlapping_tile_pair_count,
+                    previous_component_tile_count: previous_components[previous_component_index]
+                        .len(),
+                    current_component_tile_count: current_components[current_component_index].len(),
+                    previous_overlap_fraction,
+                    current_overlap_fraction,
+                    relationship,
+                }
+            },
+        )
+        .collect();
 
     Ok(Sentinel2TileComponentLineage {
         relationships,
-        unmatched_previous_components: previous_degrees.iter().enumerate()
-            .filter_map(|(index, degree)| (*degree == 0).then_some(index)).collect(),
-        unmatched_current_components: current_degrees.iter().enumerate()
-            .filter_map(|(index, degree)| (*degree == 0).then_some(index)).collect(),
+        unmatched_previous_components: previous_degrees
+            .iter()
+            .enumerate()
+            .filter_map(|(index, degree)| (*degree == 0).then_some(index))
+            .collect(),
+        unmatched_current_components: current_degrees
+            .iter()
+            .enumerate()
+            .filter_map(|(index, degree)| (*degree == 0).then_some(index))
+            .collect(),
     })
 }
 
@@ -476,7 +632,11 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
             let first = root(&mut parents, adjacency.first_tile_index());
             let second = root(&mut parents, adjacency.second_tile_index());
             if first != second {
-                let (parent, child) = if first < second { (first, second) } else { (second, first) };
+                let (parent, child) = if first < second {
+                    (first, second)
+                } else {
+                    (second, first)
+                };
                 parents[child] = parent;
             }
         }
@@ -485,7 +645,9 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
         for index in 0..tile_count {
             let representative = root(&mut parents, index);
             if let Some(component) = components.iter_mut().find(|component| {
-                component.first().is_some_and(|first| root(&mut parents, *first) == representative)
+                component
+                    .first()
+                    .is_some_and(|first| root(&mut parents, *first) == representative)
             }) {
                 component.push(index);
             } else {
@@ -496,27 +658,31 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     }
 
     fn tile_component_summaries(&self) -> Vec<Sentinel2NdviTileComponentSummary> {
-        self.tile_connected_components().into_iter().map(|tile_indices| {
-            let mut summary = Sentinel2NdviTileComponentSummary {
-                tile_indices,
-                improved_pixels: 0,
-                degraded_pixels: 0,
-                stable_pixels: 0,
-                no_data_pixels: 0,
-            };
-            for &index in &summary.tile_indices {
-                let tile = &self.tiles()[index];
-                summary.improved_pixels += tile.improved_pixels();
-                summary.degraded_pixels += tile.degraded_pixels();
-                summary.stable_pixels += tile.stable_pixels();
-                summary.no_data_pixels += tile.no_data_pixels();
-            }
-            summary
-        }).collect()
+        self.tile_connected_components()
+            .into_iter()
+            .map(|tile_indices| {
+                let mut summary = Sentinel2NdviTileComponentSummary {
+                    tile_indices,
+                    improved_pixels: 0,
+                    degraded_pixels: 0,
+                    stable_pixels: 0,
+                    no_data_pixels: 0,
+                };
+                for &index in &summary.tile_indices {
+                    let tile = &self.tiles()[index];
+                    summary.improved_pixels += tile.improved_pixels();
+                    summary.degraded_pixels += tile.degraded_pixels();
+                    summary.stable_pixels += tile.stable_pixels();
+                    summary.no_data_pixels += tile.no_data_pixels();
+                }
+                summary
+            })
+            .collect()
     }
 
-
-    fn rank_tile_components_for_review(&self) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError> {
+    fn rank_tile_components_for_review(
+        &self,
+    ) -> Result<Vec<Sentinel2TileComponentPriority>, Sentinel2TileSurfaceError> {
         let mut ranked: Vec<Sentinel2TileComponentPriority> = self
             .tile_component_surface_summaries()?
             .into_iter()
@@ -539,7 +705,9 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
             .collect();
 
         ranked.sort_by(|left, right| {
-            right.degraded_area_m2.total_cmp(&left.degraded_area_m2)
+            right
+                .degraded_area_m2
+                .total_cmp(&left.degraded_area_m2)
                 .then_with(|| right.degraded_fraction.total_cmp(&left.degraded_fraction))
                 .then_with(|| left.component_index.cmp(&right.component_index))
         });
@@ -549,31 +717,48 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
         Ok(ranked)
     }
 
-    fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError> {
+    fn tile_component_feature_collection(
+        &self,
+    ) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError> {
         use crate::sentinel2_ndvi::Sentinel2TemporalChangeError;
 
         let tile_layer = self.to_wgs84_feature_collection()?;
-        let tile_features = tile_layer["features"].as_array()
+        let tile_features = tile_layer["features"]
+            .as_array()
             .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
-        let surfaces = self.tile_component_surface_summaries().map_err(|error| match error {
-            Sentinel2TileSurfaceError::UnsupportedCrs => Sentinel2TemporalChangeError::UnsupportedCrs,
-            Sentinel2TileSurfaceError::InvalidPixelArea => Sentinel2TemporalChangeError::InvalidGrid,
-        })?;
-        let ranking = self.rank_tile_components_for_review().map_err(|error| match error {
-            Sentinel2TileSurfaceError::UnsupportedCrs => Sentinel2TemporalChangeError::UnsupportedCrs,
-            Sentinel2TileSurfaceError::InvalidPixelArea => Sentinel2TemporalChangeError::InvalidGrid,
-        })?;
+        let surfaces = self
+            .tile_component_surface_summaries()
+            .map_err(|error| match error {
+                Sentinel2TileSurfaceError::UnsupportedCrs => {
+                    Sentinel2TemporalChangeError::UnsupportedCrs
+                }
+                Sentinel2TileSurfaceError::InvalidPixelArea => {
+                    Sentinel2TemporalChangeError::InvalidGrid
+                }
+            })?;
+        let ranking = self
+            .rank_tile_components_for_review()
+            .map_err(|error| match error {
+                Sentinel2TileSurfaceError::UnsupportedCrs => {
+                    Sentinel2TemporalChangeError::UnsupportedCrs
+                }
+                Sentinel2TileSurfaceError::InvalidPixelArea => {
+                    Sentinel2TemporalChangeError::InvalidGrid
+                }
+            })?;
 
         let mut features = Vec::with_capacity(surfaces.len());
         for (component_index, surface) in surfaces.iter().enumerate() {
-            let review_rank = ranking.iter()
+            let review_rank = ranking
+                .iter()
                 .find(|entry| entry.component_index() == component_index)
                 .map(Sentinel2TileComponentPriority::review_rank)
                 .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
             let mut polygons = Vec::with_capacity(surface.tile_indices().len());
             let mut bbox: Option<[f64; 4]> = None;
             for &tile_index in surface.tile_indices() {
-                let tile = tile_features.get(tile_index)
+                let tile = tile_features
+                    .get(tile_index)
                     .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
                 let rings = tile["geometry"]["coordinates"].clone();
                 if !rings.is_array() {
@@ -611,7 +796,8 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
                 "stable_fraction": surface.stable_fraction(),
                 "no_data_fraction": surface.no_data_fraction()
             });
-            let first_tile = tile_features.get(surface.tile_indices()[0])
+            let first_tile = tile_features
+                .get(surface.tile_indices()[0])
                 .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
             properties["source_crs"] = first_tile["properties"]["source_crs"].clone();
             features.push(serde_json::json!({
@@ -648,25 +834,30 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
         Ok(collection)
     }
 
-    fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError> {
-        self.tile_connected_components().into_iter().map(|tile_indices| {
-            let mut surface = Sentinel2TileSurfaceSummary {
-                tile_indices: tile_indices.clone(),
-                improved_area_m2: 0.0,
-                degraded_area_m2: 0.0,
-                stable_area_m2: 0.0,
-                no_data_area_m2: 0.0,
-            };
-            for index in tile_indices {
-                let tile = &self.tiles()[index];
-                let pixel_area = utm_pixel_area_m2(tile)?;
-                surface.improved_area_m2 += pixel_area * tile.improved_pixels() as f64;
-                surface.degraded_area_m2 += pixel_area * tile.degraded_pixels() as f64;
-                surface.stable_area_m2 += pixel_area * tile.stable_pixels() as f64;
-                surface.no_data_area_m2 += pixel_area * tile.no_data_pixels() as f64;
-            }
-            Ok(surface)
-        }).collect()
+    fn tile_component_surface_summaries(
+        &self,
+    ) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError> {
+        self.tile_connected_components()
+            .into_iter()
+            .map(|tile_indices| {
+                let mut surface = Sentinel2TileSurfaceSummary {
+                    tile_indices: tile_indices.clone(),
+                    improved_area_m2: 0.0,
+                    degraded_area_m2: 0.0,
+                    stable_area_m2: 0.0,
+                    no_data_area_m2: 0.0,
+                };
+                for index in tile_indices {
+                    let tile = &self.tiles()[index];
+                    let pixel_area = utm_pixel_area_m2(tile)?;
+                    surface.improved_area_m2 += pixel_area * tile.improved_pixels() as f64;
+                    surface.degraded_area_m2 += pixel_area * tile.degraded_pixels() as f64;
+                    surface.stable_area_m2 += pixel_area * tile.stable_pixels() as f64;
+                    surface.no_data_area_m2 += pixel_area * tile.no_data_pixels() as f64;
+                }
+                Ok(surface)
+            })
+            .collect()
     }
 }
 
@@ -681,11 +872,21 @@ pub struct Sentinel2TileSurfaceSummary {
 }
 
 impl Sentinel2TileSurfaceSummary {
-    pub fn tile_indices(&self) -> &[usize] { &self.tile_indices }
-    pub fn improved_area_m2(&self) -> f64 { self.improved_area_m2 }
-    pub fn degraded_area_m2(&self) -> f64 { self.degraded_area_m2 }
-    pub fn stable_area_m2(&self) -> f64 { self.stable_area_m2 }
-    pub fn no_data_area_m2(&self) -> f64 { self.no_data_area_m2 }
+    pub fn tile_indices(&self) -> &[usize] {
+        &self.tile_indices
+    }
+    pub fn improved_area_m2(&self) -> f64 {
+        self.improved_area_m2
+    }
+    pub fn degraded_area_m2(&self) -> f64 {
+        self.degraded_area_m2
+    }
+    pub fn stable_area_m2(&self) -> f64 {
+        self.stable_area_m2
+    }
+    pub fn no_data_area_m2(&self) -> f64 {
+        self.no_data_area_m2
+    }
     pub fn total_area_m2(&self) -> f64 {
         self.improved_area_m2 + self.degraded_area_m2 + self.stable_area_m2 + self.no_data_area_m2
     }
@@ -726,9 +927,14 @@ pub enum Sentinel2TileSurfaceError {
     InvalidPixelArea,
 }
 
-fn utm_pixel_area_m2(tile: &Sentinel2NdviChangeTileSummary) -> Result<f64, Sentinel2TileSurfaceError> {
+fn utm_pixel_area_m2(
+    tile: &Sentinel2NdviChangeTileSummary,
+) -> Result<f64, Sentinel2TileSurfaceError> {
     let crs = tile.grid().crs().trim().to_ascii_uppercase();
-    let Some(code) = crs.strip_prefix("EPSG:").and_then(|value| value.parse::<u32>().ok()) else {
+    let Some(code) = crs
+        .strip_prefix("EPSG:")
+        .and_then(|value| value.parse::<u32>().ok())
+    else {
         return Err(Sentinel2TileSurfaceError::UnsupportedCrs);
     };
     if !((32601..=32660).contains(&code) || (32701..=32760).contains(&code)) {
@@ -758,13 +964,27 @@ pub struct Sentinel2TileComponentPriority {
 }
 
 impl Sentinel2TileComponentPriority {
-    pub fn component_index(&self) -> usize { self.component_index }
-    pub fn review_rank(&self) -> usize { self.review_rank }
-    pub fn tile_indices(&self) -> &[usize] { &self.tile_indices }
-    pub fn improved_area_m2(&self) -> f64 { self.improved_area_m2 }
-    pub fn degraded_area_m2(&self) -> f64 { self.degraded_area_m2 }
-    pub fn stable_area_m2(&self) -> f64 { self.stable_area_m2 }
-    pub fn no_data_area_m2(&self) -> f64 { self.no_data_area_m2 }
+    pub fn component_index(&self) -> usize {
+        self.component_index
+    }
+    pub fn review_rank(&self) -> usize {
+        self.review_rank
+    }
+    pub fn tile_indices(&self) -> &[usize] {
+        &self.tile_indices
+    }
+    pub fn improved_area_m2(&self) -> f64 {
+        self.improved_area_m2
+    }
+    pub fn degraded_area_m2(&self) -> f64 {
+        self.degraded_area_m2
+    }
+    pub fn stable_area_m2(&self) -> f64 {
+        self.stable_area_m2
+    }
+    pub fn no_data_area_m2(&self) -> f64 {
+        self.no_data_area_m2
+    }
     /// Area with a valid NDVI-change class, excluding no-data.
     pub fn classified_area_m2(&self) -> f64 {
         self.improved_area_m2 + self.degraded_area_m2 + self.stable_area_m2
@@ -777,9 +997,13 @@ impl Sentinel2TileComponentPriority {
     pub fn classified_coverage_fraction(&self) -> f64 {
         fraction(self.classified_area_m2(), self.total_area_m2())
     }
-    pub fn degraded_fraction(&self) -> f64 { self.degraded_fraction }
+    pub fn degraded_fraction(&self) -> f64 {
+        self.degraded_fraction
+    }
     /// Share of the component area without a usable NDVI-change class.
-    pub fn no_data_fraction(&self) -> f64 { self.no_data_fraction }
+    pub fn no_data_fraction(&self) -> f64 {
+        self.no_data_fraction
+    }
 }
 
 /// Bounded aggregate statistics for one connected spatial component.
@@ -793,12 +1017,24 @@ pub struct Sentinel2NdviTileComponentSummary {
 }
 
 impl Sentinel2NdviTileComponentSummary {
-    pub fn tile_indices(&self) -> &[usize] { &self.tile_indices }
-    pub fn tile_count(&self) -> usize { self.tile_indices.len() }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn tile_indices(&self) -> &[usize] {
+        &self.tile_indices
+    }
+    pub fn tile_count(&self) -> usize {
+        self.tile_indices.len()
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
     pub fn total_pixels(&self) -> usize {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
@@ -811,34 +1047,54 @@ impl Sentinel2NdviTileComponentSummary {
     /// Share of classified pixels that improved; zero when no pixels are classifiable.
     pub fn improved_fraction(&self) -> f64 {
         let total = self.classified_pixels();
-        if total == 0 { 0.0 } else { self.improved_pixels as f64 / total as f64 }
+        if total == 0 {
+            0.0
+        } else {
+            self.improved_pixels as f64 / total as f64
+        }
     }
 
     /// Share of classified pixels that degraded; zero when no pixels are classifiable.
     pub fn degraded_fraction(&self) -> f64 {
         let total = self.classified_pixels();
-        if total == 0 { 0.0 } else { self.degraded_pixels as f64 / total as f64 }
+        if total == 0 {
+            0.0
+        } else {
+            self.degraded_pixels as f64 / total as f64
+        }
     }
 
     /// Share of classified pixels that remained stable; zero when none are classifiable.
     pub fn stable_fraction(&self) -> f64 {
         let total = self.classified_pixels();
-        if total == 0 { 0.0 } else { self.stable_pixels as f64 / total as f64 }
+        if total == 0 {
+            0.0
+        } else {
+            self.stable_pixels as f64 / total as f64
+        }
     }
 
     /// Share of all pixels that have no usable NDVI change data.
     pub fn no_data_fraction(&self) -> f64 {
         let total = self.total_pixels();
-        if total == 0 { 0.0 } else { self.no_data_pixels as f64 / total as f64 }
+        if total == 0 {
+            0.0
+        } else {
+            self.no_data_pixels as f64 / total as f64
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Sentinel2NdviTileTopology, Sentinel2NdviTileComponentSummary};
-    use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+    use super::{Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology};
+    use crate::sentinel2_ndvi::{
+        Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+    };
 
-    fn summary_with_tiles(origins: &[(f64, f64)]) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+    fn summary_with_tiles(
+        origins: &[(f64, f64)],
+    ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
         summary_with_tiles_at(1_700_000_000, 1_800_000_000, origins)
     }
 
@@ -850,7 +1106,8 @@ mod tests {
         let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
         for (x, y) in origins {
             let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, *x, 0.0, -10.0, *y]);
-            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+            let before =
+                Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
             let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
             accumulator.push_window(&before, &after).unwrap();
         }
@@ -869,9 +1126,11 @@ mod tests {
 
     #[test]
     fn geographic_crs_is_rejected_for_square_metre_area() {
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
         let grid = Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, 3.0, 0.0, -0.0001, 36.0]);
-        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        let before =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
         let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
         accumulator.push_window(&before, &after).unwrap();
         let summary = accumulator.finish().unwrap();
@@ -890,7 +1149,10 @@ mod tests {
         assert_eq!(layer["features"].as_array().unwrap().len(), 1);
         let feature = &layer["features"][0];
         assert_eq!(feature["geometry"]["type"], "MultiPolygon");
-        assert_eq!(feature["geometry"]["coordinates"].as_array().unwrap().len(), 2);
+        assert_eq!(
+            feature["geometry"]["coordinates"].as_array().unwrap().len(),
+            2
+        );
         assert_eq!(feature["properties"]["tile_count"], 2);
         assert_eq!(feature["properties"]["review_rank"], 1);
         assert_eq!(feature["properties"]["classified_coverage_fraction"], 1.0);
@@ -966,7 +1228,10 @@ mod tests {
             (500_020.0, 4_100_000.0),
             (500_100.0, 4_100_000.0),
         ]);
-        assert_eq!(summary.tile_connected_components(), vec![vec![0, 1, 2], vec![3]]);
+        assert_eq!(
+            summary.tile_connected_components(),
+            vec![vec![0, 1, 2], vec![3]]
+        );
         let components = summary.tile_component_summaries();
         assert_eq!(components.len(), 2);
         assert_eq!(components[0].tile_indices(), &[0, 1, 2]);
@@ -983,28 +1248,75 @@ mod tests {
     }
     #[test]
     fn component_review_ranking_orders_degradation_without_treating_no_data_as_damage() {
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        let mut accumulator =
+            Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
 
-        let wide_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0]);
-        let wide_before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.2)], wide_grid.clone());
-        let wide_after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.2)], wide_grid);
+        let wide_grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+        );
+        let wide_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.4), Some(0.2)],
+            wide_grid.clone(),
+        );
+        let wide_after = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            2,
+            1,
+            vec![Some(0.2), Some(0.2)],
+            wide_grid,
+        );
         accumulator.push_window(&wide_before, &wide_after).unwrap();
 
-        let narrow_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_100.0, 0.0, -10.0, 4_100_000.0]);
-        let narrow_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], narrow_grid.clone());
-        let narrow_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], narrow_grid);
-        accumulator.push_window(&narrow_before, &narrow_after).unwrap();
+        let narrow_grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_100.0, 0.0, -10.0, 4_100_000.0],
+        );
+        let narrow_before = Sentinel2RasterBand::new_georeferenced(
+            "NDVI",
+            1,
+            1,
+            vec![Some(0.4)],
+            narrow_grid.clone(),
+        );
+        let narrow_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], narrow_grid);
+        accumulator
+            .push_window(&narrow_before, &narrow_after)
+            .unwrap();
 
-        let missing_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_200.0, 0.0, -10.0, 4_100_000.0]);
-        let missing_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![None], missing_grid.clone());
-        let missing_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![None], missing_grid);
-        accumulator.push_window(&missing_before, &missing_after).unwrap();
+        let missing_grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_200.0, 0.0, -10.0, 4_100_000.0],
+        );
+        let missing_before =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![None], missing_grid.clone());
+        let missing_after =
+            Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![None], missing_grid);
+        accumulator
+            .push_window(&missing_before, &missing_after)
+            .unwrap();
 
         let summary = accumulator.finish().unwrap();
         let ranking = summary.rank_tile_components_for_review().unwrap();
 
-        assert_eq!(ranking.iter().map(|entry| entry.component_index()).collect::<Vec<_>>(), vec![1, 0, 2]);
-        assert_eq!(ranking.iter().map(|entry| entry.review_rank()).collect::<Vec<_>>(), vec![1, 2, 3]);
+        assert_eq!(
+            ranking
+                .iter()
+                .map(|entry| entry.component_index())
+                .collect::<Vec<_>>(),
+            vec![1, 0, 2]
+        );
+        assert_eq!(
+            ranking
+                .iter()
+                .map(|entry| entry.review_rank())
+                .collect::<Vec<_>>(),
+            vec![1, 2, 3]
+        );
         assert!((ranking[0].degraded_area_m2() - 100.0).abs() < 1e-9);
         assert!((ranking[0].degraded_fraction() - 1.0).abs() < 1e-12);
         assert!((ranking[1].degraded_area_m2() - 100.0).abs() < 1e-9);
@@ -1020,17 +1332,40 @@ mod tests {
         assert_eq!(ranking[0].classified_coverage_fraction(), 1.0);
     }
 
-
     #[test]
     fn temporal_series_requires_matching_tile_grids_and_orders_observations() {
         use super::Sentinel2NdviTemporalSeries;
-        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        use crate::sentinel2_ndvi::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+            Sentinel2TemporalChangeError,
+        };
 
-        fn observation(earlier: i64, later: i64, before_value: f64, after_value: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
-            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
-            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(before_value), Some(before_value)], grid.clone());
-            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(after_value), Some(after_value)], grid);
-            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+        fn observation(
+            earlier: i64,
+            later: i64,
+            before_value: f64,
+            after_value: f64,
+        ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid = Sentinel2RasterGrid::new(
+                "EPSG:32631",
+                [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0],
+            );
+            let before = Sentinel2RasterBand::new_georeferenced(
+                "NDVI",
+                2,
+                1,
+                vec![Some(before_value), Some(before_value)],
+                grid.clone(),
+            );
+            let after = Sentinel2RasterBand::new_georeferenced(
+                "NDVI",
+                2,
+                1,
+                vec![Some(after_value), Some(after_value)],
+                grid,
+            );
+            let mut accumulator =
+                Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
             accumulator.push_window(&before, &after).unwrap();
             accumulator.finish().unwrap()
         }
@@ -1046,10 +1381,26 @@ mod tests {
 
         let shifted = observation(1_720_000_000, 1_730_000_000, 0.5, 0.3);
         let shifted_grid = {
-            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
-            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.5), Some(0.5)], grid.clone());
-            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.3), Some(0.3)], grid);
-            let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_720_000_000, 1_730_000_000, 0.01).unwrap();
+            let grid = Sentinel2RasterGrid::new(
+                "EPSG:32631",
+                [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0],
+            );
+            let before = Sentinel2RasterBand::new_georeferenced(
+                "NDVI",
+                2,
+                1,
+                vec![Some(0.5), Some(0.5)],
+                grid.clone(),
+            );
+            let after = Sentinel2RasterBand::new_georeferenced(
+                "NDVI",
+                2,
+                1,
+                vec![Some(0.3), Some(0.3)],
+                grid,
+            );
+            let mut accumulator =
+                Sentinel2NdviChangeAccumulator::new(1_720_000_000, 1_730_000_000, 0.01).unwrap();
             accumulator.push_window(&before, &after).unwrap();
             accumulator.finish().unwrap()
         };
@@ -1060,19 +1411,22 @@ mod tests {
         );
     }
 
-
-
     #[test]
     fn component_lineage_detects_a_split_when_a_bridge_tile_disappears() {
-        let previous = summary_with_tiles_at(1_700_000_000, 1_710_000_000, &[
-            (500_000.0, 4_100_000.0),
-            (500_010.0, 4_100_000.0),
-            (500_020.0, 4_100_000.0),
-        ]);
-        let current = summary_with_tiles_at(1_710_000_000, 1_720_000_000, &[
-            (500_000.0, 4_100_000.0),
-            (500_020.0, 4_100_000.0),
-        ]);
+        let previous = summary_with_tiles_at(
+            1_700_000_000,
+            1_710_000_000,
+            &[
+                (500_000.0, 4_100_000.0),
+                (500_010.0, 4_100_000.0),
+                (500_020.0, 4_100_000.0),
+            ],
+        );
+        let current = summary_with_tiles_at(
+            1_710_000_000,
+            1_720_000_000,
+            &[(500_000.0, 4_100_000.0), (500_020.0, 4_100_000.0)],
+        );
         let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
         assert_eq!(lineage.relationships().len(), 2);
         assert!(lineage.relationships().iter().all(|edge| {
@@ -1084,18 +1438,22 @@ mod tests {
         assert_eq!(lineage.unmatched_current_components(), &[]);
     }
 
-
     #[test]
     fn component_lineage_detects_a_merge_when_a_bridge_tile_appears() {
-        let previous = summary_with_tiles_at(1_700_000_000, 1_710_000_000, &[
-            (500_000.0, 4_100_000.0),
-            (500_020.0, 4_100_000.0),
-        ]);
-        let current = summary_with_tiles_at(1_710_000_000, 1_720_000_000, &[
-            (500_000.0, 4_100_000.0),
-            (500_010.0, 4_100_000.0),
-            (500_020.0, 4_100_000.0),
-        ]);
+        let previous = summary_with_tiles_at(
+            1_700_000_000,
+            1_710_000_000,
+            &[(500_000.0, 4_100_000.0), (500_020.0, 4_100_000.0)],
+        );
+        let current = summary_with_tiles_at(
+            1_710_000_000,
+            1_720_000_000,
+            &[
+                (500_000.0, 4_100_000.0),
+                (500_010.0, 4_100_000.0),
+                (500_020.0, 4_100_000.0),
+            ],
+        );
         let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
         assert_eq!(lineage.relationships().len(), 2);
         assert!(lineage.relationships().iter().all(|edge| {
@@ -1107,18 +1465,22 @@ mod tests {
         assert_eq!(lineage.unmatched_current_components(), &[]);
     }
 
-
     #[test]
     fn component_lineage_reports_overlap_share_on_both_sides() {
-        let previous = summary_with_tiles_at(1_700_000_000, 1_710_000_000, &[
-            (500_000.0, 4_100_000.0),
-            (500_010.0, 4_100_000.0),
-            (500_020.0, 4_100_000.0),
-        ]);
-        let current = summary_with_tiles_at(1_710_000_000, 1_720_000_000, &[
-            (500_000.0, 4_100_000.0),
-            (500_020.0, 4_100_000.0),
-        ]);
+        let previous = summary_with_tiles_at(
+            1_700_000_000,
+            1_710_000_000,
+            &[
+                (500_000.0, 4_100_000.0),
+                (500_010.0, 4_100_000.0),
+                (500_020.0, 4_100_000.0),
+            ],
+        );
+        let current = summary_with_tiles_at(
+            1_710_000_000,
+            1_720_000_000,
+            &[(500_000.0, 4_100_000.0), (500_020.0, 4_100_000.0)],
+        );
         let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
         let edge = &lineage.relationships()[0];
         assert!((edge.previous_coverage_fraction() - 1.0 / 3.0).abs() < 1e-12);
@@ -1134,7 +1496,8 @@ mod tests {
             later: i64,
             tiles: &[(f64, bool)],
         ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
-            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            let mut accumulator =
+                Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
             for (x, degraded) in tiles {
                 let grid = Sentinel2RasterGrid::new(
                     "EPSG:32631",
@@ -1142,15 +1505,35 @@ mod tests {
                 );
                 let before_value = if *degraded { 0.5 } else { 0.2 };
                 let after_value = if *degraded { 0.2 } else { 0.4 };
-                let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(before_value)], grid.clone());
-                let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(after_value)], grid);
+                let before = Sentinel2RasterBand::new_georeferenced(
+                    "NDVI",
+                    1,
+                    1,
+                    vec![Some(before_value)],
+                    grid.clone(),
+                );
+                let after = Sentinel2RasterBand::new_georeferenced(
+                    "NDVI",
+                    1,
+                    1,
+                    vec![Some(after_value)],
+                    grid,
+                );
                 accumulator.push_window(&before, &after).unwrap();
             }
             accumulator.finish().unwrap()
         }
 
-        let first = make_summary(1_700_000_000, 1_710_000_000, &[(500_000.0, true), (500_100.0, false)]);
-        let second = make_summary(1_710_000_000, 1_720_000_000, &[(500_100.0, true), (500_000.0, false)]);
+        let first = make_summary(
+            1_700_000_000,
+            1_710_000_000,
+            &[(500_000.0, true), (500_100.0, false)],
+        );
+        let second = make_summary(
+            1_710_000_000,
+            1_720_000_000,
+            &[(500_100.0, true), (500_000.0, false)],
+        );
         let series = Sentinel2NdviTemporalSeries::from_summaries(&[&first, &second]).unwrap();
         let first_tiles = series.observations()[0].tiles();
         let second_tiles = series.observations()[1].tiles();
@@ -1183,16 +1566,35 @@ mod tests {
         );
     }
 
-
     #[test]
     fn component_lineage_matches_partially_overlapping_tiles_after_grid_shift() {
-        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use crate::sentinel2_ndvi::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+        };
 
-        fn make_summary(earlier: i64, later: i64, x: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
-            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4_100_000.0]);
-            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.2)], grid.clone());
-            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.4)], grid);
-            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+        fn make_summary(
+            earlier: i64,
+            later: i64,
+            x: f64,
+        ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid =
+                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4_100_000.0]);
+            let before = Sentinel2RasterBand::new_georeferenced(
+                "NDVI",
+                2,
+                1,
+                vec![Some(0.2), Some(0.2)],
+                grid.clone(),
+            );
+            let after = Sentinel2RasterBand::new_georeferenced(
+                "NDVI",
+                2,
+                1,
+                vec![Some(0.4), Some(0.4)],
+                grid,
+            );
+            let mut accumulator =
+                Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
             accumulator.push_window(&before, &after).unwrap();
             accumulator.finish().unwrap()
         }
@@ -1206,21 +1608,33 @@ mod tests {
         assert_eq!(edge.overlapping_tile_pair_count(), 1);
         assert!((edge.previous_overlap_fraction() - 0.5).abs() < 1e-9);
         assert!((edge.current_overlap_fraction() - 0.5).abs() < 1e-9);
-        assert_eq!(edge.relationship(), super::Sentinel2TileComponentRelationship::Continuity);
+        assert_eq!(
+            edge.relationship(),
+            super::Sentinel2TileComponentRelationship::Continuity
+        );
         assert!(lineage.unmatched_previous_components().is_empty());
         assert!(lineage.unmatched_current_components().is_empty());
     }
 
-
     #[test]
     fn component_lineage_handles_rotated_affine_tiles() {
-        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use crate::sentinel2_ndvi::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+        };
 
-        fn make_summary(earlier: i64, later: i64, origin_x: f64, origin_y: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
-            let grid = Sentinel2RasterGrid::new("EPSG:32631", [6.0, 8.0, origin_x, -8.0, 6.0, origin_y]);
-            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        fn make_summary(
+            earlier: i64,
+            later: i64,
+            origin_x: f64,
+            origin_y: f64,
+        ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid =
+                Sentinel2RasterGrid::new("EPSG:32631", [6.0, 8.0, origin_x, -8.0, 6.0, origin_y]);
+            let before =
+                Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
             let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
-            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            let mut accumulator =
+                Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
             accumulator.push_window(&before, &after).unwrap();
             accumulator.finish().unwrap()
         }
@@ -1236,13 +1650,22 @@ mod tests {
 
     #[test]
     fn component_lineage_does_not_match_tiles_that_only_touch_at_an_edge() {
-        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        use crate::sentinel2_ndvi::{
+            Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
+        };
 
-        fn make_summary(earlier: i64, later: i64, x: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
-            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4_100_000.0]);
-            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        fn make_summary(
+            earlier: i64,
+            later: i64,
+            x: f64,
+        ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid =
+                Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4_100_000.0]);
+            let before =
+                Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
             let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
-            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            let mut accumulator =
+                Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
             accumulator.push_window(&before, &after).unwrap();
             accumulator.finish().unwrap()
         }
@@ -1255,5 +1678,4 @@ mod tests {
         assert_eq!(lineage.unmatched_previous_components(), &[0]);
         assert_eq!(lineage.unmatched_current_components(), &[0]);
     }
-
 }

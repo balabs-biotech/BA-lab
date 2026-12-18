@@ -17,37 +17,37 @@ mod mycology_relationships;
 mod nasa_power;
 mod sentinel2_ndvi;
 pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
-mod sentinel2_tile_topology;
 mod sentinel2_asset_pipeline;
+mod sentinel2_tile_topology;
 mod stac_catalogue;
 pub use sentinel2_asset_pipeline::{
-    calculate_sentinel2_ndvi_from_assets, calculate_sentinel2_ndvi_from_assets_with_stac_metadata,
-    calculate_sentinel2_ndvi_from_windowed_assets, Sentinel2RasterWindowDecodeLimits, Sentinel2RasterWindowDecoder,
-    Sentinel2RasterWindowStreamError,
-    calculate_sentinel2_ndvi_from_downloaded_assets, calculate_sentinel2_ndvi_from_assets_with_limits,
+    calculate_sentinel2_ndvi_from_assets, calculate_sentinel2_ndvi_from_assets_with_limits,
+    calculate_sentinel2_ndvi_from_assets_with_stac_metadata,
+    calculate_sentinel2_ndvi_from_downloaded_assets, calculate_sentinel2_ndvi_from_windowed_assets,
     Sentinel2AssetPipelineError, Sentinel2RasterDecodeLimits, Sentinel2RasterDecoder,
+    Sentinel2RasterWindowDecodeLimits, Sentinel2RasterWindowDecoder,
+    Sentinel2RasterWindowStreamError,
 };
 
 pub use sentinel2_ndvi::{
     calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_from_bands,
-    calculate_sentinel2_ndvi_from_windows,
-    calculate_sentinel2_ndvi_product, decode_sentinel2_reflectance_samples,
-    Sentinel2NdviAccumulator, Sentinel2NdviError, Sentinel2NdviProductError, Sentinel2NdviStatistics,
-    Sentinel2RasterBand, Sentinel2RasterEncoding, Sentinel2RasterEncodingError,
-    Sentinel2RasterGrid, Sentinel2NdviRaster, Sentinel2NdviChangeMap,
-    Sentinel2NdviChangeAccumulator, Sentinel2NdviChangeSummary, Sentinel2NdviChangeTileSummary,
-    Sentinel2NdviChangeTileFootprint,
-    Sentinel2TemporalChangeError, compare_sentinel2_ndvi_rasters,
+    calculate_sentinel2_ndvi_from_windows, calculate_sentinel2_ndvi_product,
+    compare_sentinel2_ndvi_rasters, decode_sentinel2_reflectance_samples, Sentinel2NdviAccumulator,
+    Sentinel2NdviChangeAccumulator, Sentinel2NdviChangeMap, Sentinel2NdviChangeSummary,
+    Sentinel2NdviChangeTileFootprint, Sentinel2NdviChangeTileSummary, Sentinel2NdviError,
+    Sentinel2NdviProductError, Sentinel2NdviRaster, Sentinel2NdviStatistics, Sentinel2RasterBand,
+    Sentinel2RasterEncoding, Sentinel2RasterEncodingError, Sentinel2RasterGrid,
+    Sentinel2TemporalChangeError,
 };
 
 pub use stac_catalogue::{
     build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
     decode_stac_item_records, search_and_persist_satellite_evidence,
     SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
-    StacAssetHttpTransport, StacAssetMetadata, StacClientError, StacDecodeError,
-    StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacHttpTransport, StacItemSearchClient, StacProviderConfig,
-    StacAssetProjectionMetadata, StacRasterBandMetadata,
-    StacProviderConfigError, StacResolvedAsset, StacSceneRecord, StacSearchError,
+    StacAssetHttpTransport, StacAssetMetadata, StacAssetProjectionMetadata, StacClientError,
+    StacDecodeError, StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacHttpTransport,
+    StacItemSearchClient, StacProviderConfig, StacProviderConfigError, StacRasterBandMetadata,
+    StacResolvedAsset, StacSceneRecord, StacSearchError,
 };
 
 pub use biological_reference::MycologyBiologicalReferenceResolver;
@@ -93,10 +93,9 @@ pub use stac_catalogue::UreqStacHttpTransport;
 pub use stac_catalogue::UreqStacAssetHttpTransport;
 
 pub use sentinel2_tile_topology::{
-    Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology,
-    Sentinel2TileSurfaceError, Sentinel2TileSurfaceSummary, Sentinel2TileComponentPriority,
-    Sentinel2NdviTemporalSeries, Sentinel2NdviTemporalObservation,
-    Sentinel2NdviTemporalTileObservation,
-    compare_sentinel2_tile_component_lineage, Sentinel2TileComponentLineage,
-    Sentinel2TileComponentLineageEdge, Sentinel2TileComponentRelationship,
+    compare_sentinel2_tile_component_lineage, Sentinel2NdviTemporalObservation,
+    Sentinel2NdviTemporalSeries, Sentinel2NdviTemporalTileObservation,
+    Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology, Sentinel2TileComponentLineage,
+    Sentinel2TileComponentLineageEdge, Sentinel2TileComponentPriority,
+    Sentinel2TileComponentRelationship, Sentinel2TileSurfaceError, Sentinel2TileSurfaceSummary,
 };
