@@ -1983,6 +1983,26 @@ mod tests {
 
 
     #[test]
+    fn change_summary_detects_shared_edges_between_neighboring_tiles() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let left_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let right_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500010.0, 0.0, -10.0, 4100000.0]);
+        let left_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], left_grid.clone());
+        let left_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], left_grid);
+        let right_before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.3)], right_grid.clone());
+        let right_after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.5)], right_grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&left_before, &left_after).unwrap();
+        accumulator.push_window(&right_before, &right_after).unwrap();
+
+        let adjacencies = accumulator.finish().unwrap().tile_adjacencies();
+        assert_eq!(adjacencies.len(), 1);
+        assert_eq!(adjacencies[0].first_tile_index(), 0);
+        assert_eq!(adjacencies[0].second_tile_index(), 1);
+        assert!((adjacencies[0].shared_edge_length() - 10.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn change_summary_reprojects_utm_tiles_to_wgs84_feature_collection() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
         let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, 10.0, 0.0]);
