@@ -125,7 +125,9 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
                 "stable_fraction": surface.stable_fraction(),
                 "no_data_fraction": surface.no_data_fraction()
             });
-            properties["source_crs"] = tile_layer["coordinate_reference_system"].clone();
+            let first_tile = tile_features.get(surface.tile_indices()[0])
+                .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
+            properties["source_crs"] = first_tile["properties"]["source_crs"].clone();
             features.push(serde_json::json!({
                 "type": "Feature",
                 "bbox": bbox,
