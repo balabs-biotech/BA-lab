@@ -23,7 +23,7 @@ impl MaterialCatalogResolver for LaboratoryMaterialCatalogResolver<'_> {
         reference: &MaterialCatalogReference,
     ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
         let id = MaterialId::parse(reference.reference().as_str())
-            .map_err(|_| ReferenceResolutionError::ContractMismatch)?;
+            .map_err(|_| ReferenceResolutionError::NotFound)?;
         let status = match self.catalogue.material(&id) {
             Ok(_) => ReferenceResolutionStatus::Found,
             Err(MaterialRegisterError::MaterialNotFound) => ReferenceResolutionStatus::NotFound,
@@ -88,7 +88,7 @@ mod tests {
     fn rejects_malformed_material_identifiers_as_contract_mismatches() {
         let catalogue = catalogue();
         let resolver = LaboratoryMaterialCatalogResolver::new(&catalogue);
-        let reference = MaterialCatalogReference::new("MAT-\\nAGAR").unwrap();
+        let reference = MaterialCatalogReference::new("MAT-\nAGAR").unwrap();
 
         assert_eq!(
             require_resolved_material(&resolver, &reference),
