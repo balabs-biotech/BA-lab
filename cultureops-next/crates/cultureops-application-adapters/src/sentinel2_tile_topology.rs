@@ -939,6 +939,29 @@ mod tests {
         assert_eq!(lineage.unmatched_current_components(), &[]);
     }
 
+
+    #[test]
+    fn component_lineage_detects_a_merge_when_a_bridge_tile_appears() {
+        let previous = summary_with_tiles_at(1_700_000_000, 1_710_000_000, &[
+            (500_000.0, 4_100_000.0),
+            (500_020.0, 4_100_000.0),
+        ]);
+        let current = summary_with_tiles_at(1_710_000_000, 1_720_000_000, &[
+            (500_000.0, 4_100_000.0),
+            (500_010.0, 4_100_000.0),
+            (500_020.0, 4_100_000.0),
+        ]);
+        let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
+        assert_eq!(lineage.relationships().len(), 2);
+        assert!(lineage.relationships().iter().all(|edge| {
+            edge.current_component_index() == 0
+                && edge.relationship() == super::Sentinel2TileComponentRelationship::Merge
+                && edge.shared_tile_count() == 1
+        }));
+        assert_eq!(lineage.unmatched_previous_components(), &[]);
+        assert_eq!(lineage.unmatched_current_components(), &[]);
+    }
+
     #[test]
     fn temporal_series_matches_tiles_by_spatial_footprint_not_input_order() {
         use super::Sentinel2NdviTemporalSeries;
