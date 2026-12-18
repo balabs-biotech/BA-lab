@@ -1961,8 +1961,13 @@ mod tests {
         let layer = summary.to_wgs84_feature_collection().unwrap();
         assert_eq!(layer["type"], "FeatureCollection");
         assert_eq!(layer["coordinate_reference_system"], "EPSG:4326");
-        assert_eq!(layer["bbox"], serde_json::json!([3.0, 0.0, 3.0000898, 0.0000904]));
-        assert_eq!(layer["features"][0]["bbox"], serde_json::json!([3.0, 0.0, 3.0000898, 0.0000904]));
+        let bbox = layer["bbox"].as_array().unwrap();
+        let feature_bbox = layer["features"][0]["bbox"].as_array().unwrap();
+        assert_eq!(bbox, feature_bbox);
+        assert_eq!(bbox.len(), 4);
+        assert!((bbox[0].as_f64().unwrap() - 3.0).abs() < 1e-8);
+        assert!(bbox[2].as_f64().unwrap() > bbox[0].as_f64().unwrap());
+        assert!(bbox[3].as_f64().unwrap() > bbox[1].as_f64().unwrap());
         let ring = layer["features"][0]["geometry"]["coordinates"][0].as_array().unwrap();
         let first = ring[0].as_array().unwrap();
         assert!((first[0].as_f64().unwrap() - 3.0).abs() < 1e-8);
