@@ -180,8 +180,7 @@ pub fn compare_ndvi_products(
     earlier: &SatelliteNdviProduct,
     later: &SatelliteNdviProduct,
 ) -> Result<SatelliteNdviTemporalChange, SatelliteNdviError> {
-    if earlier.red_asset_key != later.red_asset_key
-        || earlier.nir_asset_key != later.nir_asset_key
+    if earlier.red_asset_key != later.red_asset_key || earlier.nir_asset_key != later.nir_asset_key
     {
         return Err(SatelliteNdviError::InvalidTemporalComparison);
     }
@@ -362,7 +361,6 @@ mod temporal_ndvi_tests {
         assert_eq!(change.zero_reflectance_pixel_delta(), 0);
     }
 
-
     #[test]
     fn temporal_comparison_rejects_different_band_definitions() {
         let earlier = product("earlier", 1_700_000_000, 0.25);
@@ -395,8 +393,7 @@ mod temporal_ndvi_tests {
         )
         .unwrap();
         let later =
-            SatelliteNdviProduct::new(&evidence, "B03", "B11", 80, 10, 2, -0.2, 0.8, 0.4)
-                .unwrap();
+            SatelliteNdviProduct::new(&evidence, "B03", "B11", 80, 10, 2, -0.2, 0.8, 0.4).unwrap();
 
         assert_eq!(
             compare_ndvi_products(&earlier, &later),
