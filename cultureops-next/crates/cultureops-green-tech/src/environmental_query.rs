@@ -15,6 +15,7 @@ pub enum EnvironmentalQueryError {
     InvalidPeriod,
     EmptyPeriod,
     LocationMismatch,
+    DuplicateObservation,
     ObservationOutsideRequestedPeriod,
 }
 
@@ -55,7 +56,13 @@ impl EnvironmentalContextQuery {
         &self,
         observations: &[ExternalEnvironmentalObservation],
     ) -> Result<(), EnvironmentalQueryError> {
-        for observation in observations {
+        for (index, observation) in observations.iter().enumerate() {
+            if observations[..index]
+                .iter()
+                .any(|previous| previous.id() == observation.id())
+            {
+                return Err(EnvironmentalQueryError::DuplicateObservation);
+            }
             if observation.location_id() != &self.location_id {
                 return Err(EnvironmentalQueryError::LocationMismatch);
             }
