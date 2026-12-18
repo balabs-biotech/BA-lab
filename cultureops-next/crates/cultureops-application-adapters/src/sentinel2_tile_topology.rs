@@ -694,7 +694,15 @@ mod tests {
     use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
 
     fn summary_with_tiles(origins: &[(f64, f64)]) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
-        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        summary_with_tiles_at(1_700_000_000, 1_800_000_000, origins)
+    }
+
+    fn summary_with_tiles_at(
+        earlier: i64,
+        later: i64,
+        origins: &[(f64, f64)],
+    ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
         for (x, y) in origins {
             let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, *x, 0.0, -10.0, *y]);
             let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
@@ -911,12 +919,12 @@ mod tests {
 
     #[test]
     fn component_lineage_detects_a_split_when_a_bridge_tile_disappears() {
-        let previous = summary_with_tiles(&[
+        let previous = summary_with_tiles_at(1_700_000_000, 1_710_000_000, &[
             (500_000.0, 4_100_000.0),
             (500_010.0, 4_100_000.0),
             (500_020.0, 4_100_000.0),
         ]);
-        let current = summary_with_tiles(&[
+        let current = summary_with_tiles_at(1_710_000_000, 1_720_000_000, &[
             (500_000.0, 4_100_000.0),
             (500_020.0, 4_100_000.0),
         ]);
