@@ -822,4 +822,22 @@ mod tests {
         assert_eq!(first_tiles[1].degraded_pixels(), 0);
         assert_eq!(second_tiles[1].degraded_pixels(), 1);
     }
+
+    #[test]
+    fn temporal_series_exposes_spatial_components_in_canonical_tile_order() {
+        use super::Sentinel2NdviTemporalSeries;
+
+        let summary = summary_with_tiles(&[
+            (500_000.0, 4_100_000.0),
+            (500_010.0, 4_100_000.0),
+            (500_020.0, 4_100_000.0),
+            (500_100.0, 4_100_000.0),
+        ]);
+        let series = Sentinel2NdviTemporalSeries::from_summaries(&[&summary]).unwrap();
+        assert_eq!(
+            series.observations()[0].components(),
+            &[vec![0, 1, 2], vec![3]]
+        );
+    }
+
 }
