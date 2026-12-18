@@ -10,7 +10,10 @@ pub trait Sentinel2NdviTileTopology {
 
     /// Returns physical surface metrics, restricted to recognized metre-based UTM CRSs.
     fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError>;
-\n    /// Exports one WGS84 MultiPolygon feature per connected component, enriched with physical surface metrics.\n    fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;\n}
+
+    /// Exports one WGS84 MultiPolygon feature per connected component, enriched with physical surface metrics.
+    fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;
+}
 
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     fn tile_connected_components(&self) -> Vec<Vec<usize>> {
