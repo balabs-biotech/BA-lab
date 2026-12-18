@@ -1436,8 +1436,8 @@ mod tests {
                 && edge.relationship() == super::Sentinel2TileComponentRelationship::Split
                 && edge.shared_tile_count() == 1
         }));
-        assert_eq!(lineage.unmatched_previous_components(), &[] as &[usize]);
-        assert_eq!(lineage.unmatched_current_components(), &[] as &[usize]);
+        assert!(lineage.unmatched_previous_components().is_empty());
+        assert!(lineage.unmatched_current_components().is_empty());
     }
 
     #[test]
@@ -1463,8 +1463,8 @@ mod tests {
                 && edge.relationship() == super::Sentinel2TileComponentRelationship::Merge
                 && edge.shared_tile_count() == 1
         }));
-        assert_eq!(lineage.unmatched_previous_components(), &[]);
-        assert_eq!(lineage.unmatched_current_components(), &[]);
+        assert!(lineage.unmatched_previous_components().is_empty());
+        assert!(lineage.unmatched_current_components().is_empty());
     }
 
     #[test]
