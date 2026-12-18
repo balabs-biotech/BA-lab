@@ -396,6 +396,47 @@ mod temporal_ndvi_tests {
     }
 
     #[test]
+    fn temporal_comparison_rejects_different_spatial_footprints() {
+        let earlier = product("earlier", 1_700_000_000, 0.25);
+        let scene = SatelliteScene::new(
+            "later-other-footprint",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(3.0),
+            [-2.0, 35.0, 1.0, 37.0],
+            "https://catalogue.example/items/later-other-footprint",
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let later =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.4)
+                .unwrap();
+
+        assert_eq!(
+            compare_ndvi_products(&earlier, &later),
+            Err(super::SatelliteNdviError::InvalidTemporalComparison)
+        );
+    }
+
+    #[test]
     fn temporal_comparison_rejects_same_or_reverse_acquisition_order() {
         let first = product("first", 1_800_000_000, 0.25);
         let same_time = product("same-time", 1_800_000_000, 0.30);
