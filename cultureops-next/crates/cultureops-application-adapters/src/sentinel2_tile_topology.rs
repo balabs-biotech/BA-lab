@@ -274,11 +274,15 @@ fn tile_polygon(tile: &Sentinel2NdviChangeTileSummary) -> [[f64; 2]; 4] {
 
 fn polygon_signed_area(polygon: &[[f64; 2]]) -> f64 {
     if polygon.len() < 3 { return 0.0; }
+    // Translate to a local origin before the shoelace sum. Raster coordinates
+    // are often millions of CRS units from zero while tile areas are small;
+    // this avoids subtracting large, nearly equal products.
+    let origin = polygon[0];
     let mut twice_area = 0.0;
-    for index in 0..polygon.len() {
-        let current = polygon[index];
-        let next = polygon[(index + 1) % polygon.len()];
-        twice_area += current[0] * next[1] - next[0] * current[1];
+    for index in 1..polygon.len() - 1 {
+        let left = [polygon[index][0] - origin[0], polygon[index][1] - origin[1]];
+        let right = [polygon[index + 1][0] - origin[0], polygon[index + 1][1] - origin[1]];
+        twice_area += left[0] * right[1] - right[0] * left[1];
     }
     twice_area * 0.5
 }
