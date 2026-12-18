@@ -385,6 +385,62 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_runtime_compares_georeferenced_ndvi_pixels_and_rejects_bad_sessions() {
+        use cultureops_application_adapters::{
+            Sentinel2NdviRaster, Sentinel2RasterGrid,
+        };
+
+        let grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+        );
+        let earlier = Sentinel2NdviRaster::new(
+            1_700_000_000,
+            3,
+            1,
+            vec![Some(0.2), Some(0.6), None],
+            grid.clone(),
+        )
+        .unwrap();
+        let later = Sentinel2NdviRaster::new(
+            1_800_000_000,
+            3,
+            1,
+            vec![Some(0.5), Some(0.4), Some(0.7)],
+            grid,
+        )
+        .unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-raster-user"),
+        };
+
+        let change = compare_authenticated_satellite_ndvi_rasters(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &earlier,
+            &later,
+            0.05,
+        )
+        .unwrap();
+
+        assert_eq!(change.improved_pixels(), 1);
+        assert_eq!(change.degraded_pixels(), 1);
+        assert_eq!(change.no_data_pixels(), 1);
+        assert_eq!(change.deltas(), &[Some(0.3), Some(-0.2), None]);
+
+        assert!(matches!(
+            compare_authenticated_satellite_ndvi_rasters(
+                &sessions,
+                &SessionCredential::new(""),
+                &earlier,
+                &later,
+                0.05,
+            ),
+            Err(SatelliteNdviRasterRuntimeError::MissingCredential)
+        ));
+    }
+
+    #[test]
     fn ndvi_temporal_comparison_reports_signed_mean_change_between_acquisitions() {
         let earlier =
             SatelliteNdviProduct::new(&evidence(), "B04", "B08", 100, 0, 0, 0.1, 0.7, 0.30)
