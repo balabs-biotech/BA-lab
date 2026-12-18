@@ -1828,6 +1828,37 @@ mod tests {
 
 
     #[test]
+    fn change_summary_reprojects_utm_tiles_to_wgs84_feature_collection() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 0.0]);
+        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&before, &after).unwrap();
+        let summary = accumulator.finish().unwrap();
+
+        let layer = summary.to_wgs84_feature_collection().unwrap();
+        assert_eq!(layer["type"], "FeatureCollection");
+        assert_eq!(layer["coordinate_reference_system"], "EPSG:4326");
+        let ring = layer["features"][0]["geometry"]["coordinates"][0].as_array().unwrap();
+        let first = ring[0].as_array().unwrap();
+        assert!((first[0].as_f64().unwrap() - 3.0).abs() < 1e-8);
+        assert!(first[1].as_f64().unwrap().abs() < 1e-8);
+        assert_eq!(ring.first(), ring.last());
+    }
+
+    #[test]
+    fn wgs84_export_rejects_unknown_projection_instead_of_relabelling_coordinates() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
+        let grid = Sentinel2RasterGrid::new("LOCAL:GRID", [1.0, 0.0, 10.0, 0.0, -1.0, 20.0]);
+        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&before, &after).unwrap();
+        assert_eq!(accumulator.finish().unwrap().to_wgs84_feature_collection(), Err(Sentinel2TemporalChangeError::UnsupportedCrs));
+    }
+
+    #[test]
     fn change_summary_exports_source_crs_feature_collection_with_provenance() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
         let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
