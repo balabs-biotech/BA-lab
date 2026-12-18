@@ -714,6 +714,86 @@ mod tests {
         ));
     }
 
+
+    #[test]
+    fn authenticated_comparison_persists_change_record_with_both_scene_proofs() {
+        use cultureops_application_adapters::{Sentinel2NdviRaster, Sentinel2RasterGrid};
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-change-comparison-user"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("satellite-change-comparison-user"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence()).unwrap();
+        let later_scene = SatelliteScene::new(
+            "runtime-ndvi-scene-later-change",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_900_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/runtime-ndvi-scene-later-change",
+        )
+        .unwrap();
+        let later_evidence =
+            SatelliteSceneEvidence::new(later_scene, evidence().assets().to_vec()).unwrap();
+        seed.put_satellite_scene_evidence(&later_evidence).unwrap();
+        seed.commit().unwrap();
+
+        let grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+        );
+        let earlier = Sentinel2NdviRaster::new(
+            1_800_000_000,
+            2,
+            1,
+            vec![Some(0.2), Some(0.6)],
+            grid.clone(),
+        )
+        .unwrap();
+        let later = Sentinel2NdviRaster::new(
+            1_900_000_000,
+            2,
+            1,
+            vec![Some(0.5), Some(0.4)],
+            grid,
+        )
+        .unwrap();
+
+        let saved = compare_and_save_authenticated_satellite_ndvi_change(
+            &sessions,
+            &credential,
+            &store,
+            "runtime-ndvi-scene",
+            "runtime-ndvi-scene-later-change",
+            &earlier,
+            &later,
+            0.05,
+        )
+        .unwrap();
+
+        assert_eq!(saved.improved_pixels(), 1);
+        assert_eq!(saved.degraded_pixels(), 1);
+        assert_eq!(
+            load_satellite_ndvi_change_record(
+                &sessions,
+                &credential,
+                &store,
+                "runtime-ndvi-scene",
+                "runtime-ndvi-scene-later-change",
+            )
+            .unwrap(),
+            Some(saved)
+        );
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
     #[test]
     fn authenticated_runtime_persists_compact_ndvi_change_record_in_user_scope() {
         use cultureops_green_tech::SatelliteNdviChangeRecord;
