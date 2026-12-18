@@ -45,6 +45,26 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
         }
         components
     }
+
+    fn tile_component_summaries(&self) -> Vec<Sentinel2NdviTileComponentSummary> {
+        self.tile_connected_components().into_iter().map(|tile_indices| {
+            let mut summary = Sentinel2NdviTileComponentSummary {
+                tile_indices,
+                improved_pixels: 0,
+                degraded_pixels: 0,
+                stable_pixels: 0,
+                no_data_pixels: 0,
+            };
+            for &index in &summary.tile_indices {
+                let tile = &self.tiles()[index];
+                summary.improved_pixels += tile.improved_pixels();
+                summary.degraded_pixels += tile.degraded_pixels();
+                summary.stable_pixels += tile.stable_pixels();
+                summary.no_data_pixels += tile.no_data_pixels();
+            }
+            summary
+        }).collect()
+    }
 }
 
 
