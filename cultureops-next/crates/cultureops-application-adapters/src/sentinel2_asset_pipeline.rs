@@ -215,10 +215,6 @@ fn validate_matching_scene_shapes(
 }
 
 /// Tracks rectangular decoded windows against the scene's STAC pixel grid.
-/// Storage grows with the number of windows, not with the number of raster pixels.
-const MAX_SENTINEL2_RASTER_WINDOWS: usize =
-    Sentinel2RasterWindowDecodeLimits::DEFAULT_MAX_WINDOW_COUNT;
-
 struct WindowCoverage {
     scene_grid: Sentinel2RasterGrid,
     scene_width: usize,
@@ -258,10 +254,6 @@ impl WindowCoverage {
             rectangles: Vec::new(),
             covered_pixels: 0,
         }))
-    }
-
-    fn record(&mut self, band: &Sentinel2RasterBand) -> Result<(), Sentinel2AssetPipelineError> {
-        self.record_with_limit(band, MAX_SENTINEL2_RASTER_WINDOWS)
     }
 
     fn record_with_limit(
