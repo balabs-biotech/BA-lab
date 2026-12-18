@@ -710,8 +710,8 @@ impl Sentinel2NdviChangeMap {
     pub fn to_wgs84_feature_collection(
         &self,
     ) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
-        let epsg = parse_epsg_code(self.grid.crs())
-            .ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
+        let epsg =
+            parse_epsg_code(self.grid.crs()).ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
         let transform = self.grid.transform;
         let coordinate = |column: f64, row: f64| {
             [
