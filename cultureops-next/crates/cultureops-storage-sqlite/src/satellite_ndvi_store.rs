@@ -182,6 +182,41 @@ impl SqliteTransaction {
         self.put_record(CHANGE_RECORD_TYPE, &key, &payload)
     }
 
+    /// Lists compact change records by later acquisition time, revalidating both scene proofs.
+    pub fn list_satellite_ndvi_change_records_chronological(
+        &self,
+    ) -> Result<Vec<SatelliteNdviChangeRecord>, SqliteStorageError> {
+        let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
+        let stored = self.list_records(CHANGE_RECORD_TYPE)?;
+        let mut records = stored
+            .into_iter()
+            .map(|(record_id, payload)| {
+                let value: Value = serde_json::from_str(&payload).map_err(|_| invalid())?;
+                let earlier_scene_id = value
+                    .get("earlier_scene_id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(invalid)?;
+                let later_scene_id = value
+                    .get("later_scene_id")
+                    .and_then(Value::as_str)
+                    .ok_or_else(invalid)?;
+                let expected_id = format!("{earlier_scene_id}::{later_scene_id}");
+                if record_id != expected_id {
+                    return Err(invalid());
+                }
+                self.load_satellite_ndvi_change_record(earlier_scene_id, later_scene_id)?
+                    .ok_or_else(invalid)
+            })
+            .collect::<Result<Vec<_>, SqliteStorageError>>()?;
+        records.sort_by(|left, right| {
+            left.later_acquired_at()
+                .cmp(&right.later_acquired_at())
+                .then_with(|| left.earlier_scene_id().cmp(right.earlier_scene_id()))
+                .then_with(|| left.later_scene_id().cmp(right.later_scene_id()))
+        });
+        Ok(records)
+    }
+
     /// Loads a compact change record and revalidates both source scene proofs.
     pub fn load_satellite_ndvi_change_record(
         &self,
