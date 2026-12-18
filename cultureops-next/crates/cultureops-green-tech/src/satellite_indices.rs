@@ -124,7 +124,6 @@ impl SatelliteNdviProduct {
     }
 }
 
-
 /// A summary-level change between two strictly ordered NDVI acquisitions.
 /// This is not a pixel-wise raster difference: source rasters are not held here.
 #[derive(Clone, Debug, PartialEq)]
