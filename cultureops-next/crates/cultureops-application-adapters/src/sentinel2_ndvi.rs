@@ -663,6 +663,9 @@ impl Sentinel2NdviChangeAccumulator {
 pub struct Sentinel2NdviChangeMap {
     earlier_acquired_at: i64,
     later_acquired_at: i64,
+    width: usize,
+    height: usize,
+    grid: Sentinel2RasterGrid,
     deltas: Vec<Option<f64>>,
     improved_pixels: usize,
     degraded_pixels: usize,
@@ -671,6 +674,15 @@ pub struct Sentinel2NdviChangeMap {
 }
 
 impl Sentinel2NdviChangeMap {
+    pub fn width(&self) -> usize {
+        self.width
+    }
+    pub fn height(&self) -> usize {
+        self.height
+    }
+    pub fn grid(&self) -> &Sentinel2RasterGrid {
+        &self.grid
+    }
     pub fn earlier_acquired_at(&self) -> i64 {
         self.earlier_acquired_at
     }
@@ -722,6 +734,9 @@ pub fn compare_sentinel2_ndvi_rasters(
     let mut result = Sentinel2NdviChangeMap {
         earlier_acquired_at: earlier.acquired_at,
         later_acquired_at: later.acquired_at,
+        width: earlier.width,
+        height: earlier.height,
+        grid: earlier.grid.clone(),
         deltas: Vec::with_capacity(earlier.samples.len()),
         improved_pixels: 0,
         degraded_pixels: 0,
