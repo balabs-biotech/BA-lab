@@ -2159,3 +2159,85 @@ fn sqlite_delivery_claims_are_isolated_by_user_even_for_identical_operation_ids(
     drop(store);
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn sqlite_outbox_and_delivery_claims_are_isolated_between_organizations_for_one_user() {
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "cultureops-sync-organization-isolation-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let first_context = ApplicationContext::new(
+        UserId::parse("shared-user").unwrap(),
+        OrganizationId::parse("organization-alpha").unwrap(),
+        RequestId::parse("organization-request-alpha").unwrap(),
+    );
+    let second_context = ApplicationContext::new(
+        UserId::parse("shared-user").unwrap(),
+        OrganizationId::parse("organization-beta").unwrap(),
+        RequestId::parse("organization-request-beta").unwrap(),
+    );
+    let first_scope = LocalStorageScope::from_context(&first_context);
+    let second_scope = LocalStorageScope::from_context(&second_context);
+    let operation_id = SyncOperationId::parse("same-operation-in-two-organizations").unwrap();
+    let store = SqliteLocalStore::open(&path).unwrap();
+
+    for (scope, payload) in [
+        (&first_scope, "alpha-payload"),
+        (&second_scope, "beta-payload"),
+    ] {
+        let operation =
+            SyncOperation::new(operation_id.clone(), scope.clone(), payload.to_owned());
+        let mut transaction = store.begin_local(scope).unwrap();
+        assert_eq!(
+            store.enqueue(&mut transaction, scope, operation).unwrap(),
+            cultureops_core::SyncEnqueueOutcome::Queued
+        );
+        transaction.commit().unwrap();
+    }
+
+    for (scope, expected_payload) in [
+        (&first_scope, "alpha-payload"),
+        (&second_scope, "beta-payload"),
+    ] {
+        let mut transaction = store.begin_local(scope).unwrap();
+        let entries = store.pending_entries(&mut transaction, scope, 8).unwrap();
+        transaction.commit().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].operation().id(), &operation_id);
+        assert_eq!(entries[0].operation().payload(), expected_payload);
+    }
+
+    let retry_policy = SyncRetryPolicy::new(5, 60).unwrap();
+    let policy = SyncRuntimePolicy::new(120, 60, 10).unwrap();
+    for (scope, owner) in [
+        (&first_scope, "organization-owner-alpha"),
+        (&second_scope, "organization-owner-beta"),
+    ] {
+        let result = claim_next_delivery(
+            &store,
+            &store,
+            SyncRuntimeClaimRequest {
+                scope,
+                read_limit: 8,
+                now: 100,
+                retry_policy: &retry_policy,
+                server_minimum_delay_seconds: None,
+                policy: &policy,
+                owner_token: SyncDeliveryOwnerToken::parse(owner).unwrap(),
+                lease_duration_seconds: 30,
+            },
+        )
+        .unwrap();
+        match result {
+            SyncRuntimeClaimOutcome::Claimed { operation, lease } => {
+                assert_eq!(operation.id(), &operation_id);
+                assert_eq!(lease.owner_token().as_str(), owner);
+            }
+            other => panic!("expected independent organization claim, got {other:?}"),
+        }
+    }
+
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
