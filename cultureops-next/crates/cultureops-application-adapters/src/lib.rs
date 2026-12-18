@@ -92,3 +92,5 @@ pub use stac_catalogue::UreqStacHttpTransport;
 pub use stac_catalogue::UreqStacAssetHttpTransport;
 
 pub use sentinel2_tile_topology::Sentinel2NdviTileTopology;
+
+pub use sentinel2_tile_topology::{Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology};
