@@ -851,6 +851,71 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_runtime_lists_validated_ndvi_change_history_in_user_scope() {
+        use cultureops_green_tech::SatelliteNdviChangeRecord;
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-change-history-user"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("satellite-change-history-user"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence()).unwrap();
+        let later_scene = SatelliteScene::new(
+            "runtime-ndvi-scene-history-later",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_900_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/runtime-ndvi-scene-history-later",
+        )
+        .unwrap();
+        let later_evidence =
+            SatelliteSceneEvidence::new(later_scene, evidence().assets().to_vec()).unwrap();
+        seed.put_satellite_scene_evidence(&later_evidence).unwrap();
+        seed.commit().unwrap();
+
+        let record = SatelliteNdviChangeRecord::new(
+            "runtime-ndvi-scene",
+            evidence().scene().acquired_at(),
+            "runtime-ndvi-scene-history-later",
+            1_900_000_000,
+            "EPSG:32631",
+            1,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            1,
+            0,
+            0,
+            0,
+        )
+        .unwrap();
+        save_satellite_ndvi_change_record(&sessions, &credential, &store, &record).unwrap();
+
+        assert_eq!(
+            list_authenticated_satellite_ndvi_change_history(&sessions, &credential, &store)
+                .unwrap(),
+            vec![record]
+        );
+        assert!(list_authenticated_satellite_ndvi_change_history(
+            &FakeSessions {
+                context: context("satellite-change-history-other-user"),
+            },
+            &credential,
+            &store,
+        )
+        .unwrap()
+        .is_empty());
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn authenticated_runtime_persists_compact_ndvi_change_record_in_user_scope() {
         use cultureops_green_tech::SatelliteNdviChangeRecord;
 
