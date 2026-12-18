@@ -179,6 +179,13 @@ pub fn compare_ndvi_products(
     {
         return Err(SatelliteNdviError::InvalidTemporalComparison);
     }
+    if earlier.red_asset_key != later.red_asset_key
+        || earlier.nir_asset_key != later.nir_asset_key
+        || earlier.algorithm_version != later.algorithm_version
+    {
+        return Err(SatelliteNdviError::InvalidTemporalComparison);
+    }
+
     let elapsed_seconds = later
         .acquired_at
         .checked_sub(earlier.acquired_at)
