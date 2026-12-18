@@ -213,6 +213,8 @@ pub struct Sentinel2TileComponentLineageEdge {
     previous_component_index: usize,
     current_component_index: usize,
     shared_tile_count: usize,
+    previous_component_tile_count: usize,
+    current_component_tile_count: usize,
     relationship: Sentinel2TileComponentRelationship,
 }
 
@@ -220,6 +222,16 @@ impl Sentinel2TileComponentLineageEdge {
     pub fn previous_component_index(&self) -> usize { self.previous_component_index }
     pub fn current_component_index(&self) -> usize { self.current_component_index }
     pub fn shared_tile_count(&self) -> usize { self.shared_tile_count }
+    pub fn previous_component_tile_count(&self) -> usize { self.previous_component_tile_count }
+    pub fn current_component_tile_count(&self) -> usize { self.current_component_tile_count }
+    /// Fraction of the previous component's tiles represented in this current component.
+    pub fn previous_coverage_fraction(&self) -> f64 {
+        self.shared_tile_count as f64 / self.previous_component_tile_count as f64
+    }
+    /// Fraction of the current component's tiles represented in this previous component.
+    pub fn current_coverage_fraction(&self) -> f64 {
+        self.shared_tile_count as f64 / self.current_component_tile_count as f64
+    }
     pub fn relationship(&self) -> Sentinel2TileComponentRelationship { self.relationship }
 }
 
@@ -300,6 +312,8 @@ pub fn compare_sentinel2_tile_component_lineage(
             previous_component_index,
             current_component_index,
             shared_tile_count,
+            previous_component_tile_count: previous_components[previous_component_index].len(),
+            current_component_tile_count: current_components[current_component_index].len(),
             relationship,
         }
     }).collect();
