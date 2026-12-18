@@ -114,6 +114,59 @@ impl Sentinel2NdviChangeSummary {
     pub fn total_pixels(&self) -> usize {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
+
+    /// Returns tile footprints in their native source CRS. Coordinates are
+    /// intentionally not labelled WGS84; callers must reproject before using
+    /// an RFC 7946 GeoJSON or web-map layer.
+    pub fn tile_footprints(&self) -> Vec<Sentinel2NdviChangeTileFootprint> {
+        self.tiles.iter().map(|tile| {
+            let transform = tile.grid.transform();
+            let point = |column: f64, row: f64| [
+                transform[0] * column + transform[1] * row + transform[2],
+                transform[3] * column + transform[4] * row + transform[5],
+            ];
+            Sentinel2NdviChangeTileFootprint {
+                width: tile.width,
+                height: tile.height,
+                crs: tile.grid.crs().to_owned(),
+                corners: [
+                    point(0.0, 0.0),
+                    point(tile.width as f64, 0.0),
+                    point(tile.width as f64, tile.height as f64),
+                    point(0.0, tile.height as f64),
+                ],
+                improved_pixels: tile.improved_pixels,
+                degraded_pixels: tile.degraded_pixels,
+                stable_pixels: tile.stable_pixels,
+                no_data_pixels: tile.no_data_pixels,
+            }
+        }).collect()
+    }
+}
+
+/// Polygon footprint of one change tile, expressed in the tile's native CRS.
+/// Corner order is top-left, top-right, bottom-right, bottom-left.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviChangeTileFootprint {
+    width: usize,
+    height: usize,
+    crs: String,
+    corners: [[f64; 2]; 4],
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+impl Sentinel2NdviChangeTileFootprint {
+    pub fn width(&self) -> usize { self.width }
+    pub fn height(&self) -> usize { self.height }
+    pub fn crs(&self) -> &str { &self.crs }
+    pub fn corners(&self) -> &[[f64; 2]; 4] { &self.corners }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
 }
 
 #[derive(Clone, Debug, PartialEq)]
