@@ -31,6 +31,7 @@ pub enum Sentinel2TemporalChangeError {
     InvalidGrid,
     TileLimitExceeded,
     DuplicateTile,
+    OverlappingTiles,
     NonChronologicalAcquisitions,
     MismatchedDimensions,
     MismatchedGrid,
@@ -183,13 +184,20 @@ impl Sentinel2NdviChangeAccumulator {
             return Err(Sentinel2TemporalChangeError::MismatchedGrid);
         }
 
-        if self.summary.tiles.iter().any(|tile| {
-            tile.width == earlier.width
+        for tile in &self.summary.tiles {
+            if tile.width == earlier.width
                 && tile.height == earlier.height
                 && same_coordinate_reference_system(tile.grid.crs(), earlier_grid.crs())
                 && tile.grid.transform().iter().zip(earlier_grid.transform()).all(|(left, right)| (left - right).abs() <= 1e-9)
-        }) {
-            return Err(Sentinel2TemporalChangeError::DuplicateTile);
+            {
+                return Err(Sentinel2TemporalChangeError::DuplicateTile);
+            }
+            if georeferenced_windows_overlap(
+                &tile.grid, tile.width, tile.height,
+                earlier_grid, earlier.width, earlier.height,
+            )? {
+                return Err(Sentinel2TemporalChangeError::OverlappingTiles);
+            }
         }
         if self.summary.tiles.len() >= 4096 {
             return Err(Sentinel2TemporalChangeError::TileLimitExceeded);
@@ -375,6 +383,60 @@ impl Sentinel2RasterBand {
     }
 }
 
+
+
+/// Checks two windows in a shared pixel basis. Different CRS/resolution/rotation
+/// is rejected rather than guessing whether their footprints intersect.
+fn georeferenced_windows_overlap(
+    reference: &Sentinel2RasterGrid,
+    reference_width: usize,
+    reference_height: usize,
+    candidate: &Sentinel2RasterGrid,
+    candidate_width: usize,
+    candidate_height: usize,
+) -> Result<bool, Sentinel2TemporalChangeError> {
+    if !same_coordinate_reference_system(reference.crs(), candidate.crs()) {
+        return Err(Sentinel2TemporalChangeError::MismatchedGrid);
+    }
+    let left = reference.transform();
+    let right = candidate.transform();
+    for index in [0, 1, 3, 4] {
+        if (left[index] - right[index]).abs() > 1e-9 {
+            return Err(Sentinel2TemporalChangeError::MismatchedGrid);
+        }
+    }
+
+    let determinant = left[0] * left[4] - left[1] * left[3];
+    if !determinant.is_finite() || determinant.abs() <= f64::EPSILON {
+        return Err(Sentinel2TemporalChangeError::InvalidGrid);
+    }
+    let dx = right[2] - left[2];
+    let dy = right[5] - left[5];
+    let column = (dx * left[4] - left[1] * dy) / determinant;
+    let row = (left[0] * dy - dx * left[3]) / determinant;
+    if !column.is_finite() || !row.is_finite() {
+        return Err(Sentinel2TemporalChangeError::InvalidGrid);
+    }
+    let rounded_column = column.round();
+    let rounded_row = row.round();
+    if (column - rounded_column).abs() > 1e-6
+        || (row - rounded_row).abs() > 1e-6
+    {
+        return Err(Sentinel2TemporalChangeError::MismatchedGrid);
+    }
+
+    let candidate_left = rounded_column;
+    let candidate_top = rounded_row;
+    let candidate_right = candidate_left + candidate_width as f64;
+    let candidate_bottom = candidate_top + candidate_height as f64;
+    let reference_right = reference_width as f64;
+    let reference_bottom = reference_height as f64;
+
+    Ok(candidate_left < reference_right
+        && candidate_right > 0.0
+        && candidate_top < reference_bottom
+        && candidate_bottom > 0.0)
+}
 
 /// Parses the EPSG forms commonly emitted by STAC and raster libraries.
 fn parse_epsg_code(value: &str) -> Option<u32> {
