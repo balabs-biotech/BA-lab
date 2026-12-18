@@ -448,7 +448,6 @@ mod temporal_ndvi_tests {
     }
 }
 
-
 #[cfg(test)]
 mod ndvi_change_record_tests {
     use super::{SatelliteNdviChangeRecord, SatelliteNdviChangeRecordError};
@@ -522,7 +521,6 @@ mod ndvi_change_record_tests {
         );
     }
 }
-
 
 /// Compact, provenance-linked result of a georeferenced NDVI raster comparison.
 /// Pixel arrays are intentionally excluded; only the grid and classified counts persist.
@@ -623,18 +621,46 @@ impl SatelliteNdviChangeRecord {
         })
     }
 
-    pub fn earlier_scene_id(&self) -> &str { &self.earlier_scene_id }
-    pub fn earlier_acquired_at(&self) -> i64 { self.earlier_acquired_at }
-    pub fn later_scene_id(&self) -> &str { &self.later_scene_id }
-    pub fn later_acquired_at(&self) -> i64 { self.later_acquired_at }
-    pub fn crs(&self) -> &str { &self.crs }
-    pub fn width(&self) -> usize { self.width }
-    pub fn height(&self) -> usize { self.height }
-    pub fn affine_transform(&self) -> [f64; 6] { self.affine_transform }
-    pub fn stable_threshold(&self) -> f64 { self.stable_threshold }
-    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
-    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
-    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
-    pub fn total_pixels(&self) -> usize { self.width * self.height }
+    pub fn earlier_scene_id(&self) -> &str {
+        &self.earlier_scene_id
+    }
+    pub fn earlier_acquired_at(&self) -> i64 {
+        self.earlier_acquired_at
+    }
+    pub fn later_scene_id(&self) -> &str {
+        &self.later_scene_id
+    }
+    pub fn later_acquired_at(&self) -> i64 {
+        self.later_acquired_at
+    }
+    pub fn crs(&self) -> &str {
+        &self.crs
+    }
+    pub fn width(&self) -> usize {
+        self.width
+    }
+    pub fn height(&self) -> usize {
+        self.height
+    }
+    pub fn affine_transform(&self) -> [f64; 6] {
+        self.affine_transform
+    }
+    pub fn stable_threshold(&self) -> f64 {
+        self.stable_threshold
+    }
+    pub fn improved_pixels(&self) -> usize {
+        self.improved_pixels
+    }
+    pub fn degraded_pixels(&self) -> usize {
+        self.degraded_pixels
+    }
+    pub fn stable_pixels(&self) -> usize {
+        self.stable_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
+    pub fn total_pixels(&self) -> usize {
+        self.width * self.height
+    }
 }
