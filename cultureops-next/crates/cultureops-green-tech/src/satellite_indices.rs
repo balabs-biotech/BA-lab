@@ -23,6 +23,9 @@ pub const SATELLITE_NDVI_ALGORITHM_VERSION: &str = "ndvi-v1";
 pub struct SatelliteNdviProduct {
     scene_id: String,
     acquired_at: i64,
+    provider: crate::EnvironmentalProvider,
+    collection: String,
+    bbox_wgs84: [f64; 4],
     red_asset_key: String,
     nir_asset_key: String,
     valid_pixels: usize,
@@ -77,6 +80,9 @@ impl SatelliteNdviProduct {
         Ok(Self {
             scene_id: evidence.scene().id().as_str().to_owned(),
             acquired_at: evidence.scene().acquired_at(),
+            provider: evidence.scene().provider(),
+            collection: evidence.scene().collection().to_owned(),
+            bbox_wgs84: evidence.scene().bbox_wgs84(),
             red_asset_key,
             nir_asset_key,
             valid_pixels,
@@ -181,6 +187,9 @@ pub fn compare_ndvi_products(
     }
     if earlier.red_asset_key != later.red_asset_key
         || earlier.nir_asset_key != later.nir_asset_key
+        || earlier.provider != later.provider
+        || earlier.collection != later.collection
+        || earlier.bbox_wgs84 != later.bbox_wgs84
         || earlier.algorithm_version != later.algorithm_version
     {
         return Err(SatelliteNdviError::InvalidTemporalComparison);
