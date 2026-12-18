@@ -341,6 +341,48 @@ mod temporal_ndvi_tests {
         assert_eq!(change.zero_reflectance_pixel_delta(), 0);
     }
 
+
+    #[test]
+    fn temporal_comparison_rejects_different_band_definitions() {
+        let earlier = product("earlier", 1_700_000_000, 0.25);
+        let scene = SatelliteScene::new(
+            "later-different-bands",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(3.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/later-different-bands",
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B03",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let later =
+            SatelliteNdviProduct::new(&evidence, "B03", "B11", 80, 10, 2, -0.2, 0.8, 0.4)
+                .unwrap();
+
+        assert_eq!(
+            compare_ndvi_products(&earlier, &later),
+            Err(super::SatelliteNdviError::InvalidTemporalComparison)
+        );
+    }
+
     #[test]
     fn temporal_comparison_rejects_same_or_reverse_acquisition_order() {
         let first = product("first", 1_800_000_000, 0.25);
