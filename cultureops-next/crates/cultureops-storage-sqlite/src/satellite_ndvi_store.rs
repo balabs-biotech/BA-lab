@@ -50,7 +50,6 @@ impl SqliteTransaction {
         self.put_record(RECORD_TYPE, validated.scene_id(), &payload)
     }
 
-    /// Loads and revalidates an NDVI summary against its durable scene evidence.
     /// Lists validated NDVI products in acquisition order within this transaction's scope.
     /// Every product is reloaded against its durable scene evidence before being returned.
     pub fn list_satellite_ndvi_products_chronological(
@@ -77,6 +76,7 @@ impl SqliteTransaction {
         Ok(products)
     }
 
+    /// Loads and revalidates an NDVI summary against its durable scene evidence.
     pub fn load_satellite_ndvi_product(
         &self,
         scene_id: &str,
