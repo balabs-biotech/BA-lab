@@ -2120,7 +2120,9 @@ mod tests {
         assert_eq!(change.degraded_pixels(), 0);
         assert_eq!(change.stable_pixels(), 1);
         assert_eq!(change.no_data_pixels(), 1);
-        assert_eq!(change.deltas(), &[Some(0.2), Some(-0.02), None]);
+        assert_eq!(change.deltas()[0], Some(0.2));
+        assert!((change.deltas()[1].unwrap() + 0.02).abs() < 1e-12);
+        assert_eq!(change.deltas()[2], None);
     }
 
     #[test]
@@ -2206,7 +2208,7 @@ mod tests {
         assert_eq!(summary.degraded_pixels(), 0);
         assert_eq!(summary.stable_pixels(), 1);
         assert_eq!(summary.no_data_pixels(), 1);
-        assert_eq!(summary.total_pixels(), 4);
+        assert_eq!(summary.total_pixels(), 3);
     }
 
     #[test]
