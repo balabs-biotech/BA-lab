@@ -1217,4 +1217,21 @@ mod tests {
         );
     }
 
+    #[test]
+    fn environmental_query_rejects_duplicate_observation_ids_in_provider_results() {
+        let duplicate = observation(
+            "env-duplicate-query",
+            "field-north",
+            1_800_000_000,
+            1_800_010_000,
+        );
+
+        let result = query().validate_results(&[duplicate.clone(), duplicate]);
+
+        assert_eq!(
+            result,
+            Err(EnvironmentalQueryError::DuplicateObservation)
+        );
+    }
+
 }
