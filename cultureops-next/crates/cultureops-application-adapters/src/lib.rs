@@ -96,4 +96,6 @@ pub use sentinel2_tile_topology::{
     Sentinel2TileSurfaceError, Sentinel2TileSurfaceSummary, Sentinel2TileComponentPriority,
     Sentinel2NdviTemporalSeries, Sentinel2NdviTemporalObservation,
     Sentinel2NdviTemporalTileObservation,
+    compare_sentinel2_tile_component_lineage, Sentinel2TileComponentLineage,
+    Sentinel2TileComponentLineageEdge, Sentinel2TileComponentRelationship,
 };
