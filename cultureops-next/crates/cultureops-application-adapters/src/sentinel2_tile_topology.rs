@@ -539,6 +539,12 @@ mod tests {
         assert_eq!(ranking[2].degraded_area_m2(), 0.0);
         assert_eq!(ranking[2].no_data_area_m2(), 100.0);
         assert_eq!(ranking[2].no_data_fraction(), 1.0);
+        assert_eq!(ranking[2].classified_area_m2(), 0.0);
+        assert_eq!(ranking[2].total_area_m2(), 100.0);
+        assert_eq!(ranking[2].classified_coverage_fraction(), 0.0);
+        assert_eq!(ranking[0].classified_area_m2(), 100.0);
+        assert_eq!(ranking[0].total_area_m2(), 100.0);
+        assert_eq!(ranking[0].classified_coverage_fraction(), 1.0);
     }
 
 }
