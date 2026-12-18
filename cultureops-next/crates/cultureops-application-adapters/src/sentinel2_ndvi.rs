@@ -1684,6 +1684,26 @@ mod tests {
     }
 
     #[test]
+    fn change_summary_exposes_tile_footprints_in_source_crs_with_affine_corners() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 2.0, 500000.0, 1.0, -10.0, 4100000.0]);
+        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), Some(0.3)], grid.clone());
+        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.4), Some(0.5)], grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.01).unwrap();
+        accumulator.push_window(&before, &after).unwrap();
+        let summary = accumulator.finish().unwrap();
+        let footprint = &summary.tile_footprints()[0];
+        assert_eq!(footprint.crs(), "EPSG:32631");
+        assert_eq!(footprint.corners(), &[
+            [500000.0, 4100000.0],
+            [500020.0, 4100002.0],
+            [500022.0, 4099992.0],
+            [500002.0, 4099990.0],
+        ]);
+        assert_eq!(footprint.improved_pixels(), 2);
+    }
+
+    #[test]
     fn streaming_change_summary_rejects_incomplete_scene_coverage() {
         use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid, Sentinel2TemporalChangeError};
         let tile_grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
