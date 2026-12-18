@@ -158,6 +158,7 @@ impl Sentinel2NdviChangeSummary {
     /// 32701-32760); unsupported datums/projections are rejected explicitly.
     pub fn to_wgs84_feature_collection(&self) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
         let mut features = Vec::with_capacity(self.tiles.len());
+        let mut collection_bbox: Option<[f64; 4]> = None;
         for footprint in self.tile_footprints() {
             let code = parse_epsg_code(footprint.crs())
                 .ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
@@ -167,8 +168,32 @@ impl Sentinel2NdviChangeSummary {
                 ring.push([longitude, latitude]);
             }
             ring.push(ring[0]);
+
+            let mut feature_bbox = [
+                f64::INFINITY,
+                f64::INFINITY,
+                f64::NEG_INFINITY,
+                f64::NEG_INFINITY,
+            ];
+            for [longitude, latitude] in ring.iter().take(4) {
+                feature_bbox[0] = feature_bbox[0].min(*longitude);
+                feature_bbox[1] = feature_bbox[1].min(*latitude);
+                feature_bbox[2] = feature_bbox[2].max(*longitude);
+                feature_bbox[3] = feature_bbox[3].max(*latitude);
+            }
+            match &mut collection_bbox {
+                Some(bounds) => {
+                    bounds[0] = bounds[0].min(feature_bbox[0]);
+                    bounds[1] = bounds[1].min(feature_bbox[1]);
+                    bounds[2] = bounds[2].max(feature_bbox[2]);
+                    bounds[3] = bounds[3].max(feature_bbox[3]);
+                }
+                None => collection_bbox = Some(feature_bbox),
+            }
+
             features.push(serde_json::json!({
                 "type": "Feature",
+                "bbox": feature_bbox,
                 "geometry": { "type": "Polygon", "coordinates": [ring] },
                 "properties": {
                     "width": footprint.width(),
@@ -183,11 +208,15 @@ impl Sentinel2NdviChangeSummary {
                 }
             }));
         }
-        Ok(serde_json::json!({
+        let mut collection = serde_json::json!({
             "type": "FeatureCollection",
             "coordinate_reference_system": "EPSG:4326",
             "features": features
-        }))
+        });
+        if let Some(bounds) = collection_bbox {
+            collection["bbox"] = serde_json::json!(bounds);
+        }
+        Ok(collection)
     }
 
     /// Returns tile footprints in their native source CRS. Coordinates are
