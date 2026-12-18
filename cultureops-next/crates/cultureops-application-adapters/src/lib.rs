@@ -91,6 +91,4 @@ pub use stac_catalogue::UreqStacHttpTransport;
 #[cfg(not(target_arch = "wasm32"))]
 pub use stac_catalogue::UreqStacAssetHttpTransport;
 
-pub use sentinel2_tile_topology::Sentinel2NdviTileTopology;
-
 pub use sentinel2_tile_topology::{Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology};
