@@ -523,6 +523,9 @@ mod ndvi_change_record_tests {
     }
 }
 
+/// Stable processing identifier for the current NDVI raster-change classification.
+pub const SATELLITE_NDVI_CHANGE_ALGORITHM_VERSION: &str = "ndvi-change-v1";
+
 /// Compact, provenance-linked result of a georeferenced NDVI raster comparison.
 /// Pixel arrays are intentionally excluded; only the grid and classified counts persist.
 #[derive(Clone, Debug, PartialEq)]
@@ -536,6 +539,7 @@ pub struct SatelliteNdviChangeRecord {
     height: usize,
     affine_transform: [f64; 6],
     stable_threshold: f64,
+    algorithm_version: &'static str,
     improved_pixels: usize,
     degraded_pixels: usize,
     stable_pixels: usize,
@@ -615,6 +619,7 @@ impl SatelliteNdviChangeRecord {
             height,
             affine_transform,
             stable_threshold,
+            algorithm_version: SATELLITE_NDVI_CHANGE_ALGORITHM_VERSION,
             improved_pixels,
             degraded_pixels,
             stable_pixels,
@@ -648,6 +653,9 @@ impl SatelliteNdviChangeRecord {
     }
     pub fn stable_threshold(&self) -> f64 {
         self.stable_threshold
+    }
+    pub fn algorithm_version(&self) -> &'static str {
+        self.algorithm_version
     }
     pub fn improved_pixels(&self) -> usize {
         self.improved_pixels
