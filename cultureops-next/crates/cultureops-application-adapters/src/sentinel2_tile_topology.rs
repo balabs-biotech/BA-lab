@@ -1207,4 +1207,49 @@ mod tests {
         assert!(lineage.unmatched_current_components().is_empty());
     }
 
+
+    #[test]
+    fn component_lineage_handles_rotated_affine_tiles() {
+        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+
+        fn make_summary(earlier: i64, later: i64, origin_x: f64, origin_y: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid = Sentinel2RasterGrid::new("EPSG:32631", [6.0, 8.0, origin_x, -8.0, 6.0, origin_y]);
+            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
+            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            accumulator.push_window(&before, &after).unwrap();
+            accumulator.finish().unwrap()
+        }
+
+        let previous = make_summary(1_700_000_000, 1_710_000_000, 500_000.0, 4_100_000.0);
+        let current = make_summary(1_710_000_000, 1_720_000_000, 500_003.0, 4_099_996.0);
+        let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
+
+        assert_eq!(lineage.relationships().len(), 1);
+        assert!((lineage.relationships()[0].previous_overlap_fraction() - 0.5).abs() < 1e-8);
+        assert!((lineage.relationships()[0].current_overlap_fraction() - 0.5).abs() < 1e-8);
+    }
+
+    #[test]
+    fn component_lineage_does_not_match_tiles_that_only_touch_at_an_edge() {
+        use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+
+        fn make_summary(earlier: i64, later: i64, x: f64) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, x, 0.0, -10.0, 4_100_000.0]);
+            let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.2)], grid.clone());
+            let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(0.4)], grid);
+            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            accumulator.push_window(&before, &after).unwrap();
+            accumulator.finish().unwrap()
+        }
+
+        let previous = make_summary(1_700_000_000, 1_710_000_000, 500_000.0);
+        let current = make_summary(1_710_000_000, 1_720_000_000, 500_010.0);
+        let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
+
+        assert!(lineage.relationships().is_empty());
+        assert_eq!(lineage.unmatched_previous_components(), &[0]);
+        assert_eq!(lineage.unmatched_current_components(), &[0]);
+    }
+
 }
