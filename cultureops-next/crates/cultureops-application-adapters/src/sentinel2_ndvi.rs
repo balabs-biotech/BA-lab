@@ -32,6 +32,7 @@ pub enum Sentinel2TemporalChangeError {
     TileLimitExceeded,
     DuplicateTile,
     OverlappingTiles,
+    IncompleteCoverage,
     NonChronologicalAcquisitions,
     MismatchedDimensions,
     MismatchedGrid,
@@ -232,6 +233,76 @@ impl Sentinel2NdviChangeAccumulator {
         next.tiles.push(tile);
         self.summary = next;
         Ok(())
+    }
+
+    /// Finalizes only when the accepted tiles cover the complete declared
+    /// scene grid. Tiles must share the scene CRS, resolution and orientation.
+    pub fn finish_with_scene_coverage(
+        self,
+        scene_width: usize,
+        scene_height: usize,
+        scene_grid: &Sentinel2RasterGrid,
+    ) -> Result<Sentinel2NdviChangeSummary, Sentinel2TemporalChangeError> {
+        if scene_width == 0 || scene_height == 0
+            || !is_valid_spatial_grid(scene_grid, scene_width, scene_height)
+        {
+            return Err(Sentinel2TemporalChangeError::InvalidGrid);
+        }
+        let expected = scene_grid.transform();
+        let mut covered_pixels = 0usize;
+        let mut rectangles: Vec<(usize, usize, usize, usize)> = Vec::with_capacity(self.summary.tiles.len());
+        for tile in &self.summary.tiles {
+            let grid = tile.grid();
+            if !same_coordinate_reference_system(scene_grid.crs(), grid.crs()) {
+                return Err(Sentinel2TemporalChangeError::MismatchedGrid);
+            }
+            let actual = grid.transform();
+            for index in [0, 1, 3, 4] {
+                if (expected[index] - actual[index]).abs() > 1e-9 {
+                    return Err(Sentinel2TemporalChangeError::MismatchedGrid);
+                }
+            }
+            let determinant = expected[0] * expected[4] - expected[1] * expected[3];
+            if !determinant.is_finite() || determinant.abs() <= f64::EPSILON {
+                return Err(Sentinel2TemporalChangeError::InvalidGrid);
+            }
+            let dx = actual[2] - expected[2];
+            let dy = actual[5] - expected[5];
+            let column = (dx * expected[4] - expected[1] * dy) / determinant;
+            let row = (expected[0] * dy - dx * expected[3]) / determinant;
+            if !column.is_finite() || !row.is_finite() {
+                return Err(Sentinel2TemporalChangeError::InvalidGrid);
+            }
+            let rounded_column = column.round();
+            let rounded_row = row.round();
+            if (column - rounded_column).abs() > 1e-6
+                || (row - rounded_row).abs() > 1e-6
+                || rounded_column < 0.0
+                || rounded_row < 0.0
+            {
+                return Err(Sentinel2TemporalChangeError::IncompleteCoverage);
+            }
+            let x = rounded_column as usize;
+            let y = rounded_row as usize;
+            let right = x.checked_add(tile.width()).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            let bottom = y.checked_add(tile.height()).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            if right > scene_width || bottom > scene_height {
+                return Err(Sentinel2TemporalChangeError::IncompleteCoverage);
+            }
+            for &(other_x, other_y, other_right, other_bottom) in &rectangles {
+                if x < other_right && right > other_x && y < other_bottom && bottom > other_y {
+                    return Err(Sentinel2TemporalChangeError::OverlappingTiles);
+                }
+            }
+            let area = tile.width().checked_mul(tile.height()).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            covered_pixels = covered_pixels.checked_add(area).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+            rectangles.push((x, y, right, bottom));
+        }
+        let scene_pixels = scene_width.checked_mul(scene_height).ok_or(Sentinel2TemporalChangeError::InvalidDimensions)?;
+        if covered_pixels != scene_pixels {
+            return Err(Sentinel2TemporalChangeError::IncompleteCoverage);
+        }
+        Ok(self.summary)
     }
 
     pub fn finish(self) -> Result<Sentinel2NdviChangeSummary, Sentinel2TemporalChangeError> {
