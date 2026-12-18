@@ -88,6 +88,29 @@ impl Sentinel2NdviTileComponentSummary {
     pub fn total_pixels(&self) -> usize {
         self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
     }
+
+    /// Number of pixels with a classifiable NDVI change (excluding no-data).
+    pub fn classified_pixels(&self) -> usize {
+        self.improved_pixels + self.degraded_pixels + self.stable_pixels
+    }
+
+    /// Share of classified pixels that improved; zero when no pixels are classifiable.
+    pub fn improved_fraction(&self) -> f64 {
+        let total = self.classified_pixels();
+        if total == 0 { 0.0 } else { self.improved_pixels as f64 / total as f64 }
+    }
+
+    /// Share of classified pixels that degraded; zero when no pixels are classifiable.
+    pub fn degraded_fraction(&self) -> f64 {
+        let total = self.classified_pixels();
+        if total == 0 { 0.0 } else { self.degraded_pixels as f64 / total as f64 }
+    }
+
+    /// Share of classified pixels that remained stable; zero when none are classifiable.
+    pub fn stable_fraction(&self) -> f64 {
+        let total = self.classified_pixels();
+        if total == 0 { 0.0 } else { self.stable_pixels as f64 / total as f64 }
+    }
 }
 
 #[cfg(test)]
