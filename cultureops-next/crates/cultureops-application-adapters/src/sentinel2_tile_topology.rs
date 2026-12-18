@@ -10,7 +10,7 @@ pub trait Sentinel2NdviTileTopology {
 
     /// Returns physical surface metrics, restricted to recognized metre-based UTM CRSs.
     fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError>;
-}
+\n    /// Exports one WGS84 MultiPolygon feature per connected component, enriched with physical surface metrics.\n    fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError>;\n}
 
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     fn tile_connected_components(&self) -> Vec<Vec<usize>> {
@@ -69,6 +69,93 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
         }).collect()
     }
 
+
+    fn tile_component_feature_collection(&self) -> Result<serde_json::Value, crate::sentinel2_ndvi::Sentinel2TemporalChangeError> {
+        use crate::sentinel2_ndvi::Sentinel2TemporalChangeError;
+
+        let tile_layer = self.to_wgs84_feature_collection()?;
+        let tile_features = tile_layer["features"].as_array()
+            .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
+        let surfaces = self.tile_component_surface_summaries().map_err(|error| match error {
+            Sentinel2TileSurfaceError::UnsupportedCrs => Sentinel2TemporalChangeError::UnsupportedCrs,
+            Sentinel2TileSurfaceError::InvalidPixelArea => Sentinel2TemporalChangeError::InvalidGrid,
+        })?;
+
+        let mut features = Vec::with_capacity(surfaces.len());
+        for (component_index, surface) in surfaces.iter().enumerate() {
+            let mut polygons = Vec::with_capacity(surface.tile_indices().len());
+            let mut bbox: Option<[f64; 4]> = None;
+            for &tile_index in surface.tile_indices() {
+                let tile = tile_features.get(tile_index)
+                    .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
+                let rings = tile["geometry"]["coordinates"].clone();
+                if !rings.is_array() {
+                    return Err(Sentinel2TemporalChangeError::InvalidGrid);
+                }
+                polygons.push(rings);
+                let tile_bbox: [f64; 4] = serde_json::from_value(tile["bbox"].clone())
+                    .map_err(|_| Sentinel2TemporalChangeError::InvalidGrid)?;
+                match &mut bbox {
+                    Some(bounds) => {
+                        bounds[0] = bounds[0].min(tile_bbox[0]);
+                        bounds[1] = bounds[1].min(tile_bbox[1]);
+                        bounds[2] = bounds[2].max(tile_bbox[2]);
+                        bounds[3] = bounds[3].max(tile_bbox[3]);
+                    }
+                    None => bbox = Some(tile_bbox),
+                }
+            }
+            let mut properties = serde_json::json!({
+                "component_index": component_index,
+                "tile_indices": surface.tile_indices(),
+                "tile_count": surface.tile_indices().len(),
+                "earlier_acquired_at": self.earlier_acquired_at(),
+                "later_acquired_at": self.later_acquired_at(),
+                "improved_area_m2": surface.improved_area_m2(),
+                "degraded_area_m2": surface.degraded_area_m2(),
+                "stable_area_m2": surface.stable_area_m2(),
+                "no_data_area_m2": surface.no_data_area_m2(),
+                "classified_area_m2": surface.classified_area_m2(),
+                "total_area_m2": surface.total_area_m2(),
+                "improved_fraction": surface.improved_fraction(),
+                "degraded_fraction": surface.degraded_fraction(),
+                "stable_fraction": surface.stable_fraction(),
+                "no_data_fraction": surface.no_data_fraction()
+            });
+            properties["source_crs"] = tile_layer["coordinate_reference_system"].clone();
+            features.push(serde_json::json!({
+                "type": "Feature",
+                "bbox": bbox,
+                "geometry": { "type": "MultiPolygon", "coordinates": polygons },
+                "properties": properties
+            }));
+        }
+        let mut collection = serde_json::json!({
+            "type": "FeatureCollection",
+            "coordinate_reference_system": "EPSG:4326",
+            "features": features
+        });
+        if let Some(features) = collection["features"].as_array() {
+            let mut collection_bbox: Option<[f64; 4]> = None;
+            for feature in features {
+                if let Ok(bounds) = serde_json::from_value::<[f64; 4]>(feature["bbox"].clone()) {
+                    match &mut collection_bbox {
+                        Some(current) => {
+                            current[0] = current[0].min(bounds[0]);
+                            current[1] = current[1].min(bounds[1]);
+                            current[2] = current[2].max(bounds[2]);
+                            current[3] = current[3].max(bounds[3]);
+                        }
+                        None => collection_bbox = Some(bounds),
+                    }
+                }
+            }
+            if let Some(bounds) = collection_bbox {
+                collection["bbox"] = serde_json::json!(bounds);
+            }
+        }
+        Ok(collection)
+    }
 
     fn tile_component_surface_summaries(&self) -> Result<Vec<Sentinel2TileSurfaceSummary>, Sentinel2TileSurfaceError> {
         self.tile_connected_components().into_iter().map(|tile_indices| {
