@@ -2116,6 +2116,13 @@ mod tests {
         )
         .unwrap();
         let change = compare_sentinel2_ndvi_rasters(&earlier, &later, 0.05).unwrap();
+        assert_eq!(change.width(), 3);
+        assert_eq!(change.height(), 1);
+        assert_eq!(change.grid().crs(), "EPSG:32631");
+        assert_eq!(
+            change.grid().transform(),
+            &[10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]
+        );
         assert_eq!(change.improved_pixels(), 1);
         assert_eq!(change.degraded_pixels(), 0);
         assert_eq!(change.stable_pixels(), 1);
