@@ -51,6 +51,33 @@ impl SqliteTransaction {
     }
 
     /// Loads and revalidates an NDVI summary against its durable scene evidence.
+
+    /// Lists validated NDVI products in acquisition order within this transaction's scope.
+    /// Every product is reloaded against its durable scene evidence before being returned.
+    pub fn list_satellite_ndvi_products_chronological(
+        &self,
+    ) -> Result<Vec<SatelliteNdviProduct>, SqliteStorageError> {
+        let records = self.list_records(RECORD_TYPE)?;
+        let mut products = records
+            .into_iter()
+            .map(|(record_id, _)| {
+                let product = self
+                    .load_satellite_ndvi_product(&record_id)?
+                    .ok_or(SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+                if product.scene_id() != record_id {
+                    return Err(SqliteStorageError::InvalidStoredSatelliteNdvi);
+                }
+                Ok(product)
+            })
+            .collect::<Result<Vec<_>, SqliteStorageError>>()?;
+        products.sort_by(|left, right| {
+            left.acquired_at()
+                .cmp(&right.acquired_at())
+                .then_with(|| left.scene_id().cmp(right.scene_id()))
+        });
+        Ok(products)
+    }
+
     pub fn load_satellite_ndvi_product(
         &self,
         scene_id: &str,
