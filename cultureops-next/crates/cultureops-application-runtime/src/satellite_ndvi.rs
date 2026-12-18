@@ -421,9 +421,7 @@ mod tests {
 
     #[test]
     fn authenticated_runtime_compares_georeferenced_ndvi_pixels_and_rejects_bad_sessions() {
-        use cultureops_application_adapters::{
-            Sentinel2NdviRaster, Sentinel2RasterGrid,
-        };
+        use cultureops_application_adapters::{Sentinel2NdviRaster, Sentinel2RasterGrid};
 
         let grid = Sentinel2RasterGrid::new(
             "EPSG:32631",
