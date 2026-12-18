@@ -357,6 +357,7 @@ mod tests {
         assert_eq!(feature["geometry"]["type"], "MultiPolygon");
         assert_eq!(feature["geometry"]["coordinates"].as_array().unwrap().len(), 2);
         assert_eq!(feature["properties"]["tile_count"], 2);
+        assert_eq!(feature["properties"]["source_crs"], "EPSG:32631");
         assert_eq!(feature["properties"]["improved_area_m2"], 200.0);
         assert_eq!(feature["properties"]["classified_area_m2"], 200.0);
         assert_eq!(feature["properties"]["improved_fraction"], 1.0);
