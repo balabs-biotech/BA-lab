@@ -30,6 +30,7 @@ pub use sentinel2_asset_pipeline::{
 };
 
 pub use sentinel2_ndvi::{
+    export_satellite_ndvi_change_record_wgs84,
     calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_from_bands,
     calculate_sentinel2_ndvi_from_windows, calculate_sentinel2_ndvi_product,
     compare_sentinel2_ndvi_rasters, decode_sentinel2_reflectance_samples, Sentinel2NdviAccumulator,
