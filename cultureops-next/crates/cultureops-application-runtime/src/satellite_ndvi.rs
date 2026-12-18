@@ -1,5 +1,9 @@
 //! Authenticated runtime access to locally persisted satellite NDVI products.
 
+use cultureops_application_adapters::{
+    compare_sentinel2_ndvi_rasters, Sentinel2NdviChangeMap, Sentinel2NdviRaster,
+    Sentinel2TemporalChangeError,
+};
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
@@ -174,6 +178,37 @@ pub struct SatelliteNdviTemporalComparison {
 pub enum SatelliteNdviComparisonError {
     NonChronologicalAcquisitions,
     IncompatibleProducts,
+}
+
+/// Authenticated raster-comparison failures, including explicit grid/data validation.
+#[derive(Debug)]
+pub enum SatelliteNdviRasterRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Raster(Sentinel2TemporalChangeError),
+}
+
+/// Compares decoded, georeferenced NDVI rasters after authenticating the caller.
+/// Raster decoding remains the adapter's responsibility; this function validates
+/// chronological order, grid identity and pixel deltas without persisting raster data.
+pub fn compare_authenticated_satellite_ndvi_rasters<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    earlier: &Sentinel2NdviRaster,
+    later: &Sentinel2NdviRaster,
+    stable_threshold: f64,
+) -> Result<Sentinel2NdviChangeMap, SatelliteNdviRasterRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRasterRuntimeError::MissingCredential);
+    }
+    sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRasterRuntimeError::Authentication)?;
+    compare_sentinel2_ndvi_rasters(earlier, later, stable_threshold)
+        .map_err(SatelliteNdviRasterRuntimeError::Raster)
 }
 
 /// Compares scene-level NDVI means. This does not claim per-pixel change detection:
