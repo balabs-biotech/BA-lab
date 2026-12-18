@@ -37,6 +37,7 @@ pub enum Sentinel2TemporalChangeError {
     MismatchedDimensions,
     MismatchedGrid,
     UnsupportedCrs,
+    StatisticsOverflow,
 }
 
 /// A row-major NDVI raster with explicit spatial identity.
