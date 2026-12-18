@@ -1,4 +1,4 @@
-use crate::sentinel2_ndvi::{Sentinel2NdviChangeSummary, Sentinel2NdviTileAdjacency};
+use crate::sentinel2_ndvi::Sentinel2NdviChangeSummary;
 
 /// Connected groups of tile indices in a temporal NDVI change summary.
 pub trait Sentinel2NdviTileTopology {
@@ -8,7 +8,39 @@ pub trait Sentinel2NdviTileTopology {
 
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     fn tile_connected_components(&self) -> Vec<Vec<usize>> {
-        Vec::new()
+        let tile_count = self.tiles().len();
+        let mut parents: Vec<usize> = (0..tile_count).collect();
+
+        fn root(parents: &mut [usize], mut index: usize) -> usize {
+            while parents[index] != index {
+                let grandparent = parents[parents[index]];
+                parents[index] = grandparent;
+                index = grandparent;
+            }
+            index
+        }
+
+        for adjacency in self.tile_adjacencies() {
+            let first = root(&mut parents, adjacency.first_tile_index());
+            let second = root(&mut parents, adjacency.second_tile_index());
+            if first != second {
+                let (parent, child) = if first < second { (first, second) } else { (second, first) };
+                parents[child] = parent;
+            }
+        }
+
+        let mut components: Vec<Vec<usize>> = Vec::new();
+        for index in 0..tile_count {
+            let representative = root(&mut parents, index);
+            if let Some(component) = components.iter_mut().find(|component| {
+                component.first().is_some_and(|first| root(&mut parents, *first) == representative)
+            }) {
+                component.push(index);
+            } else {
+                components.push(vec![index]);
+            }
+        }
+        components
     }
 }
 
