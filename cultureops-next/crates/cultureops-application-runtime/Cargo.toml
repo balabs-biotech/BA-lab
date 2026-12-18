@@ -13,3 +13,4 @@ cultureops-green-tech = { path = "../cultureops-green-tech" }
 cultureops-laboratory = { path = "../cultureops-laboratory" }
 cultureops-storage-sqlite = { path = "../cultureops-storage-sqlite" }
 cultureops-supabase-adapter = { path = "../cultureops-supabase-adapter" }
+serde_json = "1"
