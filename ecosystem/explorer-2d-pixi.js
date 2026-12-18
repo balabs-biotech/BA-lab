@@ -18,7 +18,7 @@ export async function createPixiRenderer(canvas){
  const alphaFor=level=>{const thresholds=[0,.10,.22,.85,1.2,1.8,2.5,3.5],t=thresholds[Math.min(level,thresholds.length-1)];return level===0?1:clamp((cameraScale-t*.72)/(t*.42),0,1);};
  // Keep the third real Notion generation visible as a restrained overview
  // filament preview. Labels and later generations still reveal progressively.
- const overviewEdgeAlphaFor=level=>level===3?clamp((cameraScale-.04)/.12,0,1):alphaFor(level);
+ const overviewEdgeAlphaFor=level=>level===3?Math.max(.18,alphaFor(level)):alphaFor(level);
 // Width is keyed to the child generation: mycology → universe → first branch → deeper branches.
 const lineageWidth=generation=>Math.max(.48,3.2*Math.pow(.64,Math.max(0,generation-1)));
  let cameraScale=1;
