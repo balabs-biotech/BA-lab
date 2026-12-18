@@ -130,6 +130,22 @@ mod tests {
     }
 
     #[test]
+    fn no_data_share_uses_all_pixels_and_zero_classified_pixels_are_safe() {
+        let summary = Sentinel2NdviTileComponentSummary {
+            tile_indices: vec![0],
+            improved_pixels: 0,
+            degraded_pixels: 0,
+            stable_pixels: 0,
+            no_data_pixels: 3,
+        };
+        assert_eq!(summary.classified_pixels(), 0);
+        assert_eq!(summary.improved_fraction(), 0.0);
+        assert_eq!(summary.degraded_fraction(), 0.0);
+        assert_eq!(summary.stable_fraction(), 0.0);
+        assert_eq!(summary.no_data_fraction(), 1.0);
+    }
+
+    #[test]
     fn corner_only_contact_does_not_connect_tiles() {
         let summary = summary_with_tiles(&[(500_000.0, 4_100_000.0), (500_010.0, 4_100_010.0)]);
         assert!(summary.tile_adjacencies().is_empty());
