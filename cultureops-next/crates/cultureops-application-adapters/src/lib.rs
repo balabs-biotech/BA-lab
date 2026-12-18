@@ -16,6 +16,7 @@ mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
 mod sentinel2_ndvi;
+mod sentinel2_tile_topology;
 mod sentinel2_asset_pipeline;
 mod stac_catalogue;
 pub use sentinel2_asset_pipeline::{
@@ -89,3 +90,5 @@ pub use stac_catalogue::UreqStacHttpTransport;
 
 #[cfg(not(target_arch = "wasm32"))]
 pub use stac_catalogue::UreqStacAssetHttpTransport;
+
+pub use sentinel2_tile_topology::Sentinel2NdviTileTopology;
