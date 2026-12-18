@@ -7,6 +7,7 @@ rust-version.workspace = true
 description = "Authenticated application composition for CultureOps Next"
 
 [dependencies]
+cultureops-application-adapters = { path = "../cultureops-application-adapters" }
 cultureops-core = { path = "../cultureops-core" }
 cultureops-green-tech = { path = "../cultureops-green-tech" }
 cultureops-laboratory = { path = "../cultureops-laboratory" }
