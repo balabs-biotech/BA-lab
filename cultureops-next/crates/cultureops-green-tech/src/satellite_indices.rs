@@ -123,6 +123,56 @@ impl SatelliteNdviProduct {
     }
 }
 
+
+/// A summary-level change between two strictly ordered NDVI acquisitions.
+/// This is not a pixel-wise raster difference: source rasters are not held here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdviTemporalChange {
+    earlier_scene_id: String,
+    later_scene_id: String,
+    elapsed_seconds: i64,
+    minimum_delta: f64,
+    maximum_delta: f64,
+    mean_delta: f64,
+    valid_pixel_delta: i128,
+    no_data_pixel_delta: i128,
+    zero_reflectance_pixel_delta: i128,
+}
+
+impl SatelliteNdviTemporalChange {
+    pub fn earlier_scene_id(&self) -> &str { &self.earlier_scene_id }
+    pub fn later_scene_id(&self) -> &str { &self.later_scene_id }
+    pub fn elapsed_seconds(&self) -> i64 { self.elapsed_seconds }
+    pub fn minimum_delta(&self) -> f64 { self.minimum_delta }
+    pub fn maximum_delta(&self) -> f64 { self.maximum_delta }
+    pub fn mean_delta(&self) -> f64 { self.mean_delta }
+    pub fn valid_pixel_delta(&self) -> i128 { self.valid_pixel_delta }
+    pub fn no_data_pixel_delta(&self) -> i128 { self.no_data_pixel_delta }
+    pub fn zero_reflectance_pixel_delta(&self) -> i128 { self.zero_reflectance_pixel_delta }
+}
+
+/// Compares aggregate NDVI statistics; positive deltas mean the later summary is higher.
+pub fn compare_ndvi_products(
+    earlier: &SatelliteNdviProduct,
+    later: &SatelliteNdviProduct,
+) -> Result<SatelliteNdviTemporalChange, SatelliteNdviError> {
+    let elapsed_seconds = later.acquired_at.checked_sub(earlier.acquired_at)
+        .filter(|elapsed| *elapsed > 0)
+        .ok_or(SatelliteNdviError::InvalidTemporalComparison)?;
+    Ok(SatelliteNdviTemporalChange {
+        earlier_scene_id: earlier.scene_id.clone(),
+        later_scene_id: later.scene_id.clone(),
+        elapsed_seconds,
+        minimum_delta: later.minimum - earlier.minimum,
+        maximum_delta: later.maximum - earlier.maximum,
+        mean_delta: later.mean - earlier.mean,
+        valid_pixel_delta: later.valid_pixels as i128 - earlier.valid_pixels as i128,
+        no_data_pixel_delta: later.no_data_pixels as i128 - earlier.no_data_pixels as i128,
+        zero_reflectance_pixel_delta: later.zero_reflectance_pixels as i128
+            - earlier.zero_reflectance_pixels as i128,
+    })
+}
+
 // Tests for durable Sentinel-2 vegetation-index products.
 
 #[cfg(test)]
