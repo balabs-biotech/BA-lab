@@ -213,6 +213,31 @@ where
 
 /// Compares scene-level NDVI means. This does not claim per-pixel change detection:
 /// that requires spatially aligned raster products, not only aggregate statistics.
+/// Authenticates the caller, compares aligned NDVI rasters, and exports the
+/// resulting tile footprints as WGS84 GeoJSON coordinates for web-map consumers.
+/// Unsupported source projections are returned as explicit raster errors.
+pub fn compare_authenticated_satellite_ndvi_rasters_wgs84<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    earlier: &Sentinel2NdviRaster,
+    later: &Sentinel2NdviRaster,
+    stable_threshold: f64,
+) -> Result<serde_json::Value, SatelliteNdviRasterRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let change = compare_authenticated_satellite_ndvi_rasters(
+        sessions,
+        credential,
+        earlier,
+        later,
+        stable_threshold,
+    )?;
+    change
+        .to_wgs84_feature_collection()
+        .map_err(SatelliteNdviRasterRuntimeError::Raster)
+}
+
 pub fn compare_satellite_ndvi_products(
     earlier: &SatelliteNdviProduct,
     later: &SatelliteNdviProduct,
