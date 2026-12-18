@@ -1789,4 +1789,27 @@ mod tests {
         assert_eq!(summary.tiles().len(), 2);
     }
 
+
+    #[test]
+    fn change_summary_exports_source_crs_feature_collection_with_provenance() {
+        use super::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
+        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500000.0, 0.0, -10.0, 4100000.0]);
+        let before = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.2), None], grid.clone());
+        let after = Sentinel2RasterBand::new_georeferenced("NDVI", 2, 1, vec![Some(0.5), Some(0.3)], grid);
+        let mut accumulator = Sentinel2NdviChangeAccumulator::new(1_700_000_000, 1_800_000_000, 0.05).unwrap();
+        accumulator.push_window(&before, &after).unwrap();
+        let summary = accumulator.finish().unwrap();
+
+        let layer = summary.to_source_crs_feature_collection();
+        assert_eq!(layer["type"], "FeatureCollection");
+        assert_eq!(layer["source_crs"], "EPSG:32631");
+        assert_eq!(layer["features"][0]["type"], "Feature");
+        assert_eq!(layer["features"][0]["properties"]["earlier_acquired_at"], 1_700_000_000);
+        assert_eq!(layer["features"][0]["properties"]["later_acquired_at"], 1_800_000_000);
+        assert_eq!(layer["features"][0]["properties"]["improved_pixels"], 1);
+        assert_eq!(layer["features"][0]["properties"]["no_data_pixels"], 1);
+        assert_eq!(layer["features"][0]["geometry"]["coordinates"][0][0], serde_json::json!([500000.0, 4100000.0]));
+        assert_eq!(layer["features"][0]["geometry"]["coordinates"][0][4], serde_json::json!([500000.0, 4100000.0]));
+    }
+
 }
