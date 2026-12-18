@@ -1,0 +1,500 @@
+//! Authorization contracts for protected application operations.
+//!
+//! This module describes the authorization boundary; it does not authenticate
+//! users or grant access by itself. Identity adapters must construct
+//! ApplicationContext only from verified identity, and infrastructure adapters
+//! must enforce membership, permissions and tenant isolation on every request.
+//! Supabase RLS remains a mandatory server-side enforcement layer.
+//!
+//! Callers must stop the operation on a denial or authorization error. An
+//! adapter must never translate an unavailable authorization service into
+//! Allowed. Authorization should be checked in the same transaction as the
+//! protected read/write whenever the backend supports it.
+
+use crate::{ApplicationContext, ApplicationTransaction};
+use std::fmt;
+
+/// Maximum length for an externally supplied protected-resource identifier.
+pub const MAX_AUTHORIZATION_IDENTIFIER_BYTES: usize = 128;
+
+/// Categories of resources whose access can be authorized.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProtectedResourceKind {
+    Culture,
+    Sample,
+    Observation,
+    Measurement,
+    Protocol,
+    Experiment,
+    Inventory,
+    ProductionOperation,
+    OrganizationSettings,
+    SyncOperation,
+}
+
+/// A resource reference paired with its domain category.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuthorizationTarget {
+    kind: ProtectedResourceKind,
+    identifier: String,
+}
+
+impl AuthorizationTarget {
+    /// Validates a resource identifier before it reaches an adapter or query.
+    pub fn new(
+        kind: ProtectedResourceKind,
+        identifier: impl Into<String>,
+    ) -> Result<Self, AuthorizationTargetError> {
+        let identifier = identifier.into();
+        if identifier.trim().is_empty() || identifier.chars().any(char::is_control) {
+            return Err(AuthorizationTargetError::InvalidIdentifier);
+        }
+        if identifier.len() > MAX_AUTHORIZATION_IDENTIFIER_BYTES {
+            return Err(AuthorizationTargetError::IdentifierTooLong);
+        }
+        Ok(Self { kind, identifier })
+    }
+
+    pub fn kind(&self) -> ProtectedResourceKind {
+        self.kind
+    }
+
+    pub fn identifier(&self) -> &str {
+        &self.identifier
+    }
+}
+
+/// Validation failures for a protected-resource identifier.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AuthorizationTargetError {
+    InvalidIdentifier,
+    IdentifierTooLong,
+}
+
+impl fmt::Display for AuthorizationTargetError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidIdentifier => {
+                formatter.write_str("invalid authorization target identifier")
+            }
+            Self::IdentifierTooLong => {
+                formatter.write_str("authorization target identifier is too long")
+            }
+        }
+    }
+}
+
+impl std::error::Error for AuthorizationTargetError {}
+
+/// Operations that require an explicit authorization decision.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ApplicationPermission {
+    Read,
+    Create,
+    Update,
+    Delete,
+    Export,
+    ManageMembers,
+    ManageOrganization,
+    Synchronize,
+}
+
+/// Reasons why an otherwise authenticated request is not authorized.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AuthorizationDenialReason {
+    NotMember,
+    PermissionMissing,
+    ResourceOutsideOrganization,
+    AccountDisabled,
+}
+
+/// Explicit authorization result. Only Allowed permits the caller to proceed.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AuthorizationDecision {
+    Allowed,
+    Denied(AuthorizationDenialReason),
+}
+
+impl AuthorizationDecision {
+    pub fn is_allowed(self) -> bool {
+        matches!(self, Self::Allowed)
+    }
+}
+
+/// Complete authorization input, including the verified request context.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AuthorizationRequest {
+    context: ApplicationContext,
+    permission: ApplicationPermission,
+    target: AuthorizationTarget,
+}
+
+impl AuthorizationRequest {
+    pub fn new(
+        context: ApplicationContext,
+        permission: ApplicationPermission,
+        target: AuthorizationTarget,
+    ) -> Self {
+        Self {
+            context,
+            permission,
+            target,
+        }
+    }
+
+    pub fn context(&self) -> &ApplicationContext {
+        &self.context
+    }
+
+    pub fn permission(&self) -> ApplicationPermission {
+        self.permission
+    }
+
+    pub fn target(&self) -> &AuthorizationTarget {
+        &self.target
+    }
+}
+
+/// Infrastructure authorization boundary for one protected operation.
+///
+/// Implementations must derive effective permissions from verified identity
+/// and server-side membership data, not from client-supplied role flags.
+/// Errors are not grants: callers must abort when this method returns Err.
+///
+/// The decision protects the operation only if the adapter preserves its
+/// validity until the transaction commits. A shared transaction by itself does
+/// not prevent a concurrent membership or role revocation from becoming
+/// visible between authorization and the protected write. Adapters must use a
+/// database-specific concurrency guarantee: for example, lock every
+/// membership/permission row whose state authorizes the operation so a
+/// conflicting revocation waits, or use a serializable strategy that detects
+/// the race and aborts one transaction. The protected mutation must also remain
+/// scoped to the verified user and organization.
+///
+/// Define the ordering explicitly: if revocation wins the serialization/lock
+/// order, the protected operation is denied; if the operation wins, it may
+/// commit before the revocation. Never claim immediate revocation while using
+/// an isolation strategy that permits a stale authorization decision.
+///
+/// Supabase adapters must still rely on RLS as defense in depth; this port is
+/// not a replacement for database policies.
+pub trait AuthorizationPort<T: ApplicationTransaction> {
+    type Error;
+
+    fn authorize(
+        &self,
+        transaction: &mut T,
+        request: &AuthorizationRequest,
+    ) -> Result<AuthorizationDecision, Self::Error>;
+}
+
+/// Failure stages for one protected application operation.
+#[derive(Debug, Eq, PartialEq)]
+pub enum ProtectedExecutionError<TransactionError, AuthorizationError, OperationError> {
+    BeginTransaction(TransactionError),
+    AuthorizationService(AuthorizationError),
+    AccessDenied(AuthorizationDenialReason),
+    Operation(OperationError),
+    Commit(TransactionError),
+}
+
+/// Runs a protected operation through one transaction and one mandatory
+/// authorization check. The operation closure is never invoked unless the
+/// authorization adapter explicitly returns Allowed.
+///
+/// The transaction remains uncommitted on denial, authorization failure or
+/// operation failure and must be rolled back by its adapter when dropped.
+/// Authorization and the protected read/write therefore share one transaction.
+/// This wrapper is the application-layer guard; adapters and Supabase RLS must
+/// still enforce authorization independently.
+pub fn execute_authorized<U, A, F, R, OperationError>(
+    unit_of_work: &U,
+    authorization: &A,
+    context: &ApplicationContext,
+    permission: ApplicationPermission,
+    target: AuthorizationTarget,
+    operation: F,
+) -> Result<R, ProtectedExecutionError<U::Error, A::Error, OperationError>>
+where
+    U: crate::ApplicationUnitOfWork,
+    A: AuthorizationPort<U::Transaction>,
+    F: FnOnce(&mut U::Transaction) -> Result<R, OperationError>,
+{
+    let mut transaction = unit_of_work
+        .begin(context)
+        .map_err(ProtectedExecutionError::BeginTransaction)?;
+
+    let request = AuthorizationRequest::new(context.clone(), permission, target);
+    let decision = authorization
+        .authorize(&mut transaction, &request)
+        .map_err(ProtectedExecutionError::AuthorizationService)?;
+
+    match decision {
+        AuthorizationDecision::Allowed => {}
+        AuthorizationDecision::Denied(reason) => {
+            return Err(ProtectedExecutionError::AccessDenied(reason));
+        }
+    }
+
+    let result = operation(&mut transaction).map_err(ProtectedExecutionError::Operation)?;
+    transaction
+        .commit()
+        .map_err(ProtectedExecutionError::Commit)?;
+
+    Ok(result)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ApplicationContext, OrganizationId, RequestId, UserId};
+
+    fn context() -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse("security-user").unwrap(),
+            OrganizationId::parse("security-org").unwrap(),
+            RequestId::parse("security-request").unwrap(),
+        )
+    }
+
+    #[test]
+    fn authorization_target_rejects_blank_identifiers() {
+        assert_eq!(
+            AuthorizationTarget::new(ProtectedResourceKind::Culture, "  "),
+            Err(AuthorizationTargetError::InvalidIdentifier)
+        );
+    }
+
+    #[test]
+    fn authorization_target_rejects_control_characters() {
+        assert_eq!(
+            AuthorizationTarget::new(ProtectedResourceKind::Culture, "culture\n42"),
+            Err(AuthorizationTargetError::InvalidIdentifier)
+        );
+    }
+
+    #[test]
+    fn authorization_target_rejects_oversized_identifiers() {
+        let identifier = "x".repeat(129);
+        assert_eq!(
+            AuthorizationTarget::new(ProtectedResourceKind::Culture, identifier),
+            Err(AuthorizationTargetError::IdentifierTooLong)
+        );
+    }
+
+    #[test]
+    fn authorization_decision_exposes_fail_closed_outcome() {
+        assert!(AuthorizationDecision::Allowed.is_allowed());
+        assert!(!AuthorizationDecision::Denied(AuthorizationDenialReason::NotMember).is_allowed());
+        assert!(
+            !AuthorizationDecision::Denied(AuthorizationDenialReason::PermissionMissing)
+                .is_allowed()
+        );
+    }
+
+    #[test]
+    fn authorization_request_retains_verified_context_and_exact_target() {
+        let target =
+            AuthorizationTarget::new(ProtectedResourceKind::Measurement, "measurement-42").unwrap();
+        let request = AuthorizationRequest::new(context(), ApplicationPermission::Export, target);
+
+        assert_eq!(request.context().user_id().as_str(), "security-user");
+        assert_eq!(request.context().organization_id().as_str(), "security-org");
+        assert_eq!(request.permission(), ApplicationPermission::Export);
+        assert_eq!(request.target().identifier(), "measurement-42");
+        assert_eq!(request.target().kind(), ProtectedResourceKind::Measurement);
+    }
+}
+
+#[cfg(test)]
+mod protected_execution_tests {
+    use super::*;
+    use crate::{ApplicationTransaction, ApplicationUnitOfWork, OrganizationId, RequestId, UserId};
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Default)]
+    struct ExecutionStats {
+        commits: usize,
+        operation_runs: usize,
+    }
+
+    struct FakeTransaction {
+        stats: Arc<Mutex<ExecutionStats>>,
+    }
+
+    impl ApplicationTransaction for FakeTransaction {
+        type Error = &'static str;
+
+        fn commit(self) -> Result<(), Self::Error> {
+            self.stats.lock().unwrap().commits += 1;
+            Ok(())
+        }
+    }
+
+    struct FakeUnitOfWork {
+        stats: Arc<Mutex<ExecutionStats>>,
+    }
+
+    impl ApplicationUnitOfWork for FakeUnitOfWork {
+        type Error = &'static str;
+        type Transaction = FakeTransaction;
+
+        fn begin(&self, _context: &ApplicationContext) -> Result<Self::Transaction, Self::Error> {
+            Ok(FakeTransaction {
+                stats: Arc::clone(&self.stats),
+            })
+        }
+    }
+
+    struct FakeAuthorization {
+        decision: Result<AuthorizationDecision, &'static str>,
+    }
+
+    impl AuthorizationPort<FakeTransaction> for FakeAuthorization {
+        type Error = &'static str;
+
+        fn authorize(
+            &self,
+            _transaction: &mut FakeTransaction,
+            _request: &AuthorizationRequest,
+        ) -> Result<AuthorizationDecision, Self::Error> {
+            self.decision
+        }
+    }
+
+    fn setup() -> (
+        ApplicationContext,
+        FakeUnitOfWork,
+        Arc<Mutex<ExecutionStats>>,
+    ) {
+        let context = ApplicationContext::new(
+            UserId::parse("guard-user").unwrap(),
+            OrganizationId::parse("guard-org").unwrap(),
+            RequestId::parse("guard-request").unwrap(),
+        );
+        let stats = Arc::new(Mutex::new(ExecutionStats::default()));
+        (
+            context,
+            FakeUnitOfWork {
+                stats: Arc::clone(&stats),
+            },
+            stats,
+        )
+    }
+
+    fn target() -> AuthorizationTarget {
+        AuthorizationTarget::new(ProtectedResourceKind::Culture, "culture-guard-1").unwrap()
+    }
+
+    #[test]
+    fn protected_operation_runs_and_commits_only_after_explicit_allow() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Ok(AuthorizationDecision::Allowed),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Update,
+            target(),
+            |transaction| {
+                transaction.stats.lock().unwrap().operation_runs += 1;
+                Ok::<_, &'static str>("updated")
+            },
+        );
+
+        assert_eq!(result, Ok("updated"));
+        let stats = stats.lock().unwrap();
+        assert_eq!(stats.operation_runs, 1);
+        assert_eq!(stats.commits, 1);
+    }
+
+    #[test]
+    fn denied_access_never_runs_or_commits_the_protected_operation() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Ok(AuthorizationDecision::Denied(
+                AuthorizationDenialReason::PermissionMissing,
+            )),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Delete,
+            target(),
+            |transaction| {
+                transaction.stats.lock().unwrap().operation_runs += 1;
+                Ok::<_, &'static str>(())
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(ProtectedExecutionError::AccessDenied(
+                AuthorizationDenialReason::PermissionMissing
+            ))
+        );
+        let stats = stats.lock().unwrap();
+        assert_eq!(stats.operation_runs, 0);
+        assert_eq!(stats.commits, 0);
+    }
+
+    #[test]
+    fn authorization_service_error_fails_closed_without_running_operation() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Err("authorization unavailable"),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Read,
+            target(),
+            |transaction| {
+                transaction.stats.lock().unwrap().operation_runs += 1;
+                Ok::<_, &'static str>(())
+            },
+        );
+
+        assert_eq!(
+            result,
+            Err(ProtectedExecutionError::AuthorizationService(
+                "authorization unavailable"
+            ))
+        );
+        let stats = stats.lock().unwrap();
+        assert_eq!(stats.operation_runs, 0);
+        assert_eq!(stats.commits, 0);
+    }
+
+    #[test]
+    fn operation_error_prevents_transaction_commit() {
+        let (context, unit, stats) = setup();
+        let authorization = FakeAuthorization {
+            decision: Ok(AuthorizationDecision::Allowed),
+        };
+
+        let result = execute_authorized(
+            &unit,
+            &authorization,
+            &context,
+            ApplicationPermission::Update,
+            target(),
+            |_transaction| Err::<(), _>("domain validation failed"),
+        );
+
+        assert_eq!(
+            result,
+            Err(ProtectedExecutionError::Operation(
+                "domain validation failed"
+            ))
+        );
+        assert_eq!(stats.lock().unwrap().commits, 0);
+    }
+}

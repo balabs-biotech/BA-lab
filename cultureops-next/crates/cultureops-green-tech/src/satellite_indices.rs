@@ -1,0 +1,217 @@
+//! Validated derived products calculated from satellite scene assets.
+
+use crate::SatelliteSceneEvidence;
+
+/// Validation failures for a derived satellite NDVI product.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SatelliteNdviError {
+    UnknownBandAsset,
+    DuplicateBandAsset,
+    NoValidPixels,
+    PixelCountOverflow,
+    InvalidStatistics,
+}
+
+/// Stable processing identifier for the current NDVI calculation contract.
+pub const SATELLITE_NDVI_ALGORITHM_VERSION: &str = "ndvi-v1";
+
+/// NDVI summary tied to the exact scene and source-band assets used to derive it.
+/// Raster bytes remain in the blob store; this record stores reproducible provenance
+/// and summary statistics only.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdviProduct {
+    scene_id: String,
+    acquired_at: i64,
+    red_asset_key: String,
+    nir_asset_key: String,
+    valid_pixels: usize,
+    no_data_pixels: usize,
+    zero_reflectance_pixels: usize,
+    minimum: f64,
+    maximum: f64,
+    mean: f64,
+    algorithm_version: &'static str,
+}
+
+impl SatelliteNdviProduct {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        evidence: &SatelliteSceneEvidence,
+        red_asset_key: impl Into<String>,
+        nir_asset_key: impl Into<String>,
+        valid_pixels: usize,
+        no_data_pixels: usize,
+        zero_reflectance_pixels: usize,
+        minimum: f64,
+        maximum: f64,
+        mean: f64,
+    ) -> Result<Self, SatelliteNdviError> {
+        let red_asset_key = red_asset_key.into();
+        let nir_asset_key = nir_asset_key.into();
+        if red_asset_key == nir_asset_key {
+            return Err(SatelliteNdviError::DuplicateBandAsset);
+        }
+        let has_asset = |key: &str| evidence.assets().iter().any(|asset| asset.key() == key);
+        if !has_asset(&red_asset_key) || !has_asset(&nir_asset_key) {
+            return Err(SatelliteNdviError::UnknownBandAsset);
+        }
+        if valid_pixels == 0 {
+            return Err(SatelliteNdviError::NoValidPixels);
+        }
+        valid_pixels
+            .checked_add(no_data_pixels)
+            .and_then(|count| count.checked_add(zero_reflectance_pixels))
+            .ok_or(SatelliteNdviError::PixelCountOverflow)?;
+        if !minimum.is_finite()
+            || !maximum.is_finite()
+            || !mean.is_finite()
+            || minimum < -1.0
+            || maximum > 1.0
+            || minimum > mean
+            || mean > maximum
+        {
+            return Err(SatelliteNdviError::InvalidStatistics);
+        }
+
+        Ok(Self {
+            scene_id: evidence.scene().id().as_str().to_owned(),
+            acquired_at: evidence.scene().acquired_at(),
+            red_asset_key,
+            nir_asset_key,
+            valid_pixels,
+            no_data_pixels,
+            zero_reflectance_pixels,
+            minimum,
+            maximum,
+            mean,
+            algorithm_version: SATELLITE_NDVI_ALGORITHM_VERSION,
+        })
+    }
+
+    pub fn scene_id(&self) -> &str {
+        &self.scene_id
+    }
+    pub fn acquired_at(&self) -> i64 {
+        self.acquired_at
+    }
+    pub fn red_asset_key(&self) -> &str {
+        &self.red_asset_key
+    }
+    pub fn nir_asset_key(&self) -> &str {
+        &self.nir_asset_key
+    }
+    pub fn valid_pixels(&self) -> usize {
+        self.valid_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
+    pub fn zero_reflectance_pixels(&self) -> usize {
+        self.zero_reflectance_pixels
+    }
+    pub fn minimum(&self) -> f64 {
+        self.minimum
+    }
+    pub fn maximum(&self) -> f64 {
+        self.maximum
+    }
+    pub fn mean(&self) -> f64 {
+        self.mean
+    }
+    pub fn algorithm_version(&self) -> &'static str {
+        self.algorithm_version
+    }
+}
+
+// Tests for durable Sentinel-2 vegetation-index products.
+
+#[cfg(test)]
+mod tests {
+    use super::{SatelliteNdviError, SatelliteNdviProduct};
+    use crate::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
+
+    fn evidence() -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            "scene-ndvi-1",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-ndvi-1",
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn product_keeps_scene_and_red_nir_asset_provenance_with_valid_statistics() {
+        let product =
+            SatelliteNdviProduct::new(&evidence(), "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35)
+                .unwrap();
+
+        assert_eq!(product.scene_id(), "scene-ndvi-1");
+        assert_eq!(product.acquired_at(), 1_800_000_000);
+        assert_eq!(product.red_asset_key(), "B04");
+        assert_eq!(product.nir_asset_key(), "B08");
+        assert_eq!(product.valid_pixels(), 80);
+        assert_eq!(product.no_data_pixels(), 10);
+        assert_eq!(product.zero_reflectance_pixels(), 2);
+        assert_eq!(product.minimum(), -0.2);
+        assert_eq!(product.maximum(), 0.8);
+        assert_eq!(product.mean(), 0.35);
+        assert_eq!(product.algorithm_version(), "ndvi-v1");
+    }
+
+    #[test]
+    fn product_rejects_assets_not_present_in_scene_evidence() {
+        assert_eq!(
+            SatelliteNdviProduct::new(&evidence(), "B04", "B11", 1, 0, 0, 0.1, 0.2, 0.15),
+            Err(SatelliteNdviError::UnknownBandAsset)
+        );
+    }
+
+    #[test]
+    fn product_rejects_the_same_asset_for_both_bands() {
+        assert_eq!(
+            SatelliteNdviProduct::new(&evidence(), "B04", "B04", 1, 0, 0, 0.1, 0.2, 0.15),
+            Err(SatelliteNdviError::DuplicateBandAsset)
+        );
+    }
+
+    #[test]
+    fn product_rejects_invalid_counts_and_statistics() {
+        let scene = evidence();
+        assert_eq!(
+            SatelliteNdviProduct::new(&scene, "B04", "B08", 0, 1, 0, 0.0, 0.0, 0.0),
+            Err(SatelliteNdviError::NoValidPixels)
+        );
+        assert_eq!(
+            SatelliteNdviProduct::new(&scene, "B04", "B08", 2, 0, 0, -0.2, 0.8, 0.9),
+            Err(SatelliteNdviError::InvalidStatistics)
+        );
+        assert_eq!(
+            SatelliteNdviProduct::new(&scene, "B04", "B08", usize::MAX, 1, 0, 0.0, 0.0, 0.0),
+            Err(SatelliteNdviError::PixelCountOverflow)
+        );
+    }
+}

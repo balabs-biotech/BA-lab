@@ -1,0 +1,13 @@
+[package]
+name = "cultureops-laboratory"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Laboratory operations and measurement contracts for CultureOps"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+cultureops-kernel = { path = "../cultureops-kernel" }

@@ -1,0 +1,423 @@
+//! Typed SQLite persistence for derived Sentinel-2 NDVI products.
+use crate::{SqliteStorageError, SqliteTransaction};
+use cultureops_green_tech::SatelliteNdviProduct;
+use serde_json::{json, Value};
+
+const RECORD_TYPE: &str = "green-tech.satellite-ndvi.v1";
+
+impl SqliteTransaction {
+    /// Persists an NDVI summary only when its referenced scene evidence exists
+    /// in the same user/organization scope and both band assets belong to it.
+    pub fn put_satellite_ndvi_product(
+        &mut self,
+        product: &SatelliteNdviProduct,
+    ) -> Result<(), SqliteStorageError> {
+        let evidence = self
+            .load_satellite_scene_evidence(product.scene_id())?
+            .ok_or(SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        let validated = SatelliteNdviProduct::new(
+            &evidence,
+            product.red_asset_key(),
+            product.nir_asset_key(),
+            product.valid_pixels(),
+            product.no_data_pixels(),
+            product.zero_reflectance_pixels(),
+            product.minimum(),
+            product.maximum(),
+            product.mean(),
+        )
+        .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        if validated.acquired_at() != product.acquired_at()
+            || validated.algorithm_version() != product.algorithm_version()
+        {
+            return Err(SqliteStorageError::InvalidStoredSatelliteNdvi);
+        }
+        let payload = json!({
+            "schema_version": 1,
+            "scene_id": validated.scene_id(),
+            "acquired_at": validated.acquired_at(),
+            "red_asset_key": validated.red_asset_key(),
+            "nir_asset_key": validated.nir_asset_key(),
+            "valid_pixels": validated.valid_pixels(),
+            "no_data_pixels": validated.no_data_pixels(),
+            "zero_reflectance_pixels": validated.zero_reflectance_pixels(),
+            "minimum": validated.minimum(),
+            "maximum": validated.maximum(),
+            "mean": validated.mean(),
+            "algorithm_version": validated.algorithm_version(),
+        })
+        .to_string();
+        self.put_record(RECORD_TYPE, validated.scene_id(), &payload)
+    }
+
+    /// Loads and revalidates an NDVI summary against its durable scene evidence.
+    pub fn load_satellite_ndvi_product(
+        &self,
+        scene_id: &str,
+    ) -> Result<Option<SatelliteNdviProduct>, SqliteStorageError> {
+        let Some(payload) = self.get_record(RECORD_TYPE, scene_id)? else {
+            return Ok(None);
+        };
+        let value: Value = serde_json::from_str(&payload)
+            .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
+        if value.get("schema_version").and_then(Value::as_u64) != Some(1) {
+            return Err(invalid());
+        }
+        let stored_scene_id = value
+            .get("scene_id")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        if stored_scene_id != scene_id {
+            return Err(invalid());
+        }
+        let evidence = self
+            .load_satellite_scene_evidence(scene_id)?
+            .ok_or_else(invalid)?;
+        let acquired_at = value
+            .get("acquired_at")
+            .and_then(Value::as_i64)
+            .ok_or_else(invalid)?;
+        let red_asset_key = value
+            .get("red_asset_key")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let nir_asset_key = value
+            .get("nir_asset_key")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let count = |key: &str| -> Result<usize, SqliteStorageError> {
+            let value = value.get(key).and_then(Value::as_u64).ok_or_else(invalid)?;
+            usize::try_from(value).map_err(|_| invalid())
+        };
+        let number = |key: &str| -> Result<f64, SqliteStorageError> {
+            value.get(key).and_then(Value::as_f64).ok_or_else(invalid)
+        };
+        let algorithm_version = value
+            .get("algorithm_version")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let product = SatelliteNdviProduct::new(
+            &evidence,
+            red_asset_key,
+            nir_asset_key,
+            count("valid_pixels")?,
+            count("no_data_pixels")?,
+            count("zero_reflectance_pixels")?,
+            number("minimum")?,
+            number("maximum")?,
+            number("mean")?,
+        )
+        .map_err(|_| invalid())?;
+        if product.acquired_at() != acquired_at || product.algorithm_version() != algorithm_version
+        {
+            return Err(invalid());
+        }
+        Ok(Some(product))
+    }
+}
+
+// Tests for scoped persistence of derived Sentinel-2 NDVI products.
+
+#[cfg(test)]
+mod tests {
+    use crate::SqliteLocalStore;
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+        UserId,
+    };
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdviProduct, SatelliteScene,
+        SatelliteSceneEvidence,
+    };
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+
+    fn path() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-satellite-ndvi-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn scope() -> LocalStorageScope {
+        LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("ndvi-user").unwrap(),
+            OrganizationId::parse("ndvi-org").unwrap(),
+            RequestId::parse("ndvi-test").unwrap(),
+        ))
+    }
+
+    fn evidence() -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            "ndvi-scene-1",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/ndvi-scene-1",
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap()
+    }
+
+    struct FixtureStacTransport {
+        response: String,
+    }
+
+    impl cultureops_application_adapters::StacHttpTransport for FixtureStacTransport {
+        fn post_json(&self, _url: &str, _body: &str) -> Result<String, String> {
+            Ok(self.response.clone())
+        }
+
+        fn get_json(&self, _url: &str) -> Result<String, String> {
+            Err("unexpected GET".to_owned())
+        }
+    }
+
+    #[test]
+    fn ndvi_product_round_trips_with_scene_provenance_in_scoped_sqlite() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let scope = scope();
+        let evidence = evidence();
+        let product =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35).unwrap();
+
+        let mut write = store.begin_local(&scope).unwrap();
+        write.put_satellite_scene_evidence(&evidence).unwrap();
+        write.put_satellite_ndvi_product(&product).unwrap();
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read
+            .load_satellite_ndvi_product("ndvi-scene-1")
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored, product);
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
+    fn ndvi_product_is_not_visible_outside_its_user_organization_scope() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let owner = scope();
+        let evidence = evidence();
+        let product =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 1, 0, 0, 0.2, 0.2, 0.2).unwrap();
+        let mut write = store.begin_local(&owner).unwrap();
+        write.put_satellite_scene_evidence(&evidence).unwrap();
+        write.put_satellite_ndvi_product(&product).unwrap();
+        write.commit().unwrap();
+
+        let other = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("other-ndvi-user").unwrap(),
+            OrganizationId::parse("ndvi-org").unwrap(),
+            RequestId::parse("other-ndvi-test").unwrap(),
+        ));
+        let read = store.begin_local(&other).unwrap();
+        assert!(read
+            .load_satellite_ndvi_product("ndvi-scene-1")
+            .unwrap()
+            .is_none());
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
+    fn ndvi_product_cannot_be_saved_without_its_source_scene_evidence() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let product =
+            SatelliteNdviProduct::new(&evidence(), "B04", "B08", 1, 0, 0, 0.2, 0.2, 0.2).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+
+        assert!(matches!(
+            write.put_satellite_ndvi_product(&product),
+            Err(crate::SqliteStorageError::InvalidStoredSatelliteNdvi)
+        ));
+        write.commit().unwrap();
+        let read = store.begin_local(&scope()).unwrap();
+        assert!(read
+            .load_satellite_ndvi_product("ndvi-scene-1")
+            .unwrap()
+            .is_none());
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
+    fn stac_search_persists_complete_evidence_through_the_canonical_scoped_store() {
+        let response = r#"{
+            "type":"FeatureCollection",
+            "features":[{
+                "type":"Feature",
+                "id":"S2A_20260101T103421",
+                "collection":"sentinel-2-l2a",
+                "bbox":[1.0,35.0,2.0,36.0],
+                "properties":{"datetime":"2026-01-01T10:34:21Z","eo:cloud_cover":12.5},
+                "assets":{
+                    "B04":{
+                        "href":"https://assets.example.com/B04.tif?token=ephemeral",
+                        "type":"image/tiff",
+                        "roles":["data"]
+                    },
+                    "B08":{
+                        "href":"https://assets.example.com/B08.tif?token=ephemeral",
+                        "type":"image/tiff",
+                        "roles":["data"]
+                    }
+                },
+                "links":[{"rel":"self","href":"https://catalogue.example/items/S2A_20260101T103421"}]
+            }]
+        }"#;
+        let client = cultureops_application_adapters::StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FixtureStacTransport {
+                response: response.to_owned(),
+            },
+        )
+        .unwrap();
+        let query =
+            cultureops_green_tech::SatelliteSceneQuery::new(None, None, None, None).unwrap();
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let scope = scope();
+
+        let persisted = cultureops_application_adapters::search_and_persist_satellite_evidence(
+            &client,
+            &query,
+            10,
+            |batch| {
+                let mut transaction = store
+                    .begin_local(&scope)
+                    .map_err(|error| error.to_string())?;
+                transaction
+                    .put_satellite_scene_evidence_batch(batch)
+                    .map_err(|error| error.to_string())?;
+                transaction.commit().map_err(|error| error.to_string())
+            },
+        )
+        .unwrap();
+
+        assert_eq!(persisted.len(), 1);
+        let samples = [(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))];
+        let ndvi = cultureops_application_adapters::calculate_sentinel2_ndvi_product(
+            &persisted[0],
+            "B04",
+            "B08",
+            &samples,
+        )
+        .unwrap();
+        let mut write_ndvi = store.begin_local(&scope).unwrap();
+        write_ndvi.put_satellite_ndvi_product(&ndvi).unwrap();
+        write_ndvi.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read
+            .load_satellite_scene_evidence("S2A_20260101T103421")
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored, persisted[0]);
+        assert!(!format!("{restored:?}").contains("ephemeral"));
+        let restored_ndvi = read
+            .load_satellite_ndvi_product("S2A_20260101T103421")
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored_ndvi, ndvi);
+        assert_eq!(restored_ndvi.red_asset_key(), "B04");
+        assert_eq!(restored_ndvi.nir_asset_key(), "B08");
+        assert!((restored_ndvi.mean() - 0.5).abs() < 1e-12);
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+    #[test]
+    fn satellite_scene_listing_is_newest_first_and_keeps_scene_evidence() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+        let older_scene = SatelliteScene::new(
+            "ndvi-scene-older",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_700_000_000,
+            Some(2.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/ndvi-scene-older",
+        )
+        .unwrap();
+        let newer_scene = SatelliteScene::new(
+            "ndvi-scene-newer",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(3.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/ndvi-scene-newer",
+        )
+        .unwrap();
+        let assets = || {
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ]
+        };
+        let older = SatelliteSceneEvidence::new(older_scene, assets()).unwrap();
+        let newer = SatelliteSceneEvidence::new(newer_scene, assets()).unwrap();
+        write.put_satellite_scene_evidence(&older).unwrap();
+        write.put_satellite_scene_evidence(&newer).unwrap();
+        let listed = write.list_satellite_scene_evidence().unwrap();
+        assert_eq!(
+            listed
+                .iter()
+                .map(|item| item.scene().id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["ndvi-scene-newer", "ndvi-scene-older"]
+        );
+        write.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+}

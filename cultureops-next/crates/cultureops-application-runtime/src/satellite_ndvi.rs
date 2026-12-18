@@ -1,0 +1,419 @@
+//! Authenticated runtime access to locally persisted satellite NDVI products.
+
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
+use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
+use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
+
+/// Failure stages for authenticated local satellite-index access.
+#[derive(Debug)]
+pub enum SatelliteNdviRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Storage(SqliteStorageError),
+}
+
+/// Saves a validated NDVI product in the authenticated user's local SQLite scope.
+/// Source scene evidence must already exist in that same scope.
+pub fn save_satellite_ndvi_product<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    product: &SatelliteNdviProduct,
+) -> Result<(), SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let mut transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .put_satellite_ndvi_product(product)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)
+}
+
+/// Loads and revalidates one NDVI product in the authenticated user's local scope.
+/// Returns None when the scene has no calculated product in that scope.
+pub fn load_satellite_ndvi_product<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    scene_id: &str,
+) -> Result<Option<SatelliteNdviProduct>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let product = transaction
+        .load_satellite_ndvi_product(scene_id)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(product)
+}
+
+/// One authenticated, offline-ready scene card for the GreenTech dashboard.
+/// The derived product is optional until NDVI processing has completed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdviDashboard {
+    pub evidence: SatelliteSceneEvidence,
+    pub product: Option<SatelliteNdviProduct>,
+}
+
+/// Loads scene provenance and its optional NDVI result from one authenticated
+/// local SQLite scope. Returns None when the scene is not stored on this device.
+pub fn get_satellite_ndvi_dashboard<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    scene_id: &str,
+) -> Result<Option<SatelliteNdviDashboard>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let Some(evidence) = transaction
+        .load_satellite_scene_evidence(scene_id)
+        .map_err(SatelliteNdviRuntimeError::Storage)?
+    else {
+        transaction
+            .commit()
+            .map_err(SatelliteNdviRuntimeError::Storage)?;
+        return Ok(None);
+    };
+    let product = transaction
+        .load_satellite_ndvi_product(scene_id)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(Some(SatelliteNdviDashboard { evidence, product }))
+}
+
+/// Lists the authenticated user's locally available satellite scenes, newest first,
+/// and attaches each scene's optional NDVI summary for an offline dashboard.
+pub fn list_satellite_ndvi_dashboard<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Vec<SatelliteNdviDashboard>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let evidence = transaction
+        .list_satellite_scene_evidence()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let mut dashboard = Vec::with_capacity(evidence.len());
+    for scene in evidence {
+        let product = transaction
+            .load_satellite_ndvi_product(scene.scene().id().as_str())
+            .map_err(SatelliteNdviRuntimeError::Storage)?;
+        dashboard.push(SatelliteNdviDashboard {
+            evidence: scene,
+            product,
+        });
+    }
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(dashboard)
+}
+
+/// Result of comparing two chronological NDVI acquisitions for the same area.
+/// Positive values indicate a higher later mean; negative values indicate a lower one.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SatelliteNdviTemporalComparison {
+    pub earlier_acquired_at: i64,
+    pub later_acquired_at: i64,
+    pub earlier_mean: f64,
+    pub later_mean: f64,
+    pub mean_change: f64,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SatelliteNdviComparisonError {
+    NonChronologicalAcquisitions,
+}
+
+/// Compares scene-level NDVI means. This does not claim per-pixel change detection:
+/// that requires spatially aligned raster products, not only aggregate statistics.
+pub fn compare_satellite_ndvi_products(
+    earlier: &SatelliteNdviProduct,
+    later: &SatelliteNdviProduct,
+) -> Result<SatelliteNdviTemporalComparison, SatelliteNdviComparisonError> {
+    if later.acquired_at() <= earlier.acquired_at() {
+        return Err(SatelliteNdviComparisonError::NonChronologicalAcquisitions);
+    }
+    Ok(SatelliteNdviTemporalComparison {
+        earlier_acquired_at: earlier.acquired_at(),
+        later_acquired_at: later.acquired_at(),
+        earlier_mean: earlier.mean(),
+        later_mean: later.mean(),
+        mean_change: later.mean() - earlier.mean(),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+        SessionAuthenticationPort, SessionCredential, UserId,
+    };
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdviProduct, SatelliteScene,
+        SatelliteSceneEvidence,
+    };
+    use cultureops_storage_sqlite::SqliteLocalStore;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+
+    fn database_path() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-runtime-satellite-ndvi-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn context(user: &str) -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse("satellite-runtime-org").unwrap(),
+            RequestId::parse("satellite-runtime-request").unwrap(),
+        )
+    }
+
+    struct FakeSessions {
+        context: ApplicationContext,
+    }
+
+    impl SessionAuthenticationPort for FakeSessions {
+        type Error = &'static str;
+
+        fn authenticate(
+            &self,
+            credential: &SessionCredential,
+        ) -> Result<ApplicationContext, Self::Error> {
+            if credential.expose_to_authenticator() != "verified-token" {
+                return Err("invalid session");
+            }
+            Ok(self.context.clone())
+        }
+    }
+
+    fn evidence() -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            "runtime-ndvi-scene",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/runtime-ndvi-scene",
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap()
+    }
+
+    fn product() -> SatelliteNdviProduct {
+        SatelliteNdviProduct::new(&evidence(), "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35).unwrap()
+    }
+
+    #[test]
+    fn authenticated_runtime_saves_and_loads_ndvi_product_in_local_scope() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-runtime-user"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("satellite-runtime-user"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence()).unwrap();
+        seed.commit().unwrap();
+
+        save_satellite_ndvi_product(&sessions, &credential, &store, &product()).unwrap();
+        let restored =
+            load_satellite_ndvi_product(&sessions, &credential, &store, "runtime-ndvi-scene")
+                .unwrap()
+                .unwrap();
+        assert_eq!(restored, product());
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn authenticated_runtime_does_not_expose_another_users_ndvi_product() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let owner = FakeSessions {
+            context: context("satellite-owner"),
+        };
+        let other = FakeSessions {
+            context: context("satellite-other"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("satellite-owner"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence()).unwrap();
+        seed.commit().unwrap();
+        save_satellite_ndvi_product(&owner, &credential, &store, &product()).unwrap();
+
+        assert!(
+            load_satellite_ndvi_product(&other, &credential, &store, "runtime-ndvi-scene",)
+                .unwrap()
+                .is_none()
+        );
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+    #[test]
+    fn authenticated_dashboard_returns_scene_provenance_and_optional_ndvi_product() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-dashboard-user"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("satellite-dashboard-user"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence()).unwrap();
+        seed.commit().unwrap();
+
+        let without_product =
+            get_satellite_ndvi_dashboard(&sessions, &credential, &store, "runtime-ndvi-scene")
+                .unwrap()
+                .unwrap();
+        assert_eq!(
+            without_product.evidence.scene().id().as_str(),
+            "runtime-ndvi-scene"
+        );
+        assert!(without_product.product.is_none());
+
+        save_satellite_ndvi_product(&sessions, &credential, &store, &product()).unwrap();
+        let with_product =
+            get_satellite_ndvi_dashboard(&sessions, &credential, &store, "runtime-ndvi-scene")
+                .unwrap()
+                .unwrap();
+        assert_eq!(with_product.product, Some(product()));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn authenticated_dashboard_returns_none_for_unknown_scene() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("satellite-dashboard-empty"),
+        };
+        let result = get_satellite_ndvi_dashboard(
+            &sessions,
+            &SessionCredential::new("verified-token"),
+            &store,
+            "missing-scene",
+        )
+        .unwrap();
+        assert!(result.is_none());
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn ndvi_temporal_comparison_reports_signed_mean_change_between_acquisitions() {
+        let earlier =
+            SatelliteNdviProduct::new(&evidence(), "B04", "B08", 100, 0, 0, 0.1, 0.7, 0.30)
+                .unwrap();
+        let later_scene = SatelliteScene::new(
+            "runtime-ndvi-scene-later",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_900_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/runtime-ndvi-scene-later",
+        )
+        .unwrap();
+        let later_evidence =
+            SatelliteSceneEvidence::new(later_scene, evidence().assets().to_vec()).unwrap();
+        let later =
+            SatelliteNdviProduct::new(&later_evidence, "B04", "B08", 100, 0, 0, 0.1, 0.8, 0.42)
+                .unwrap();
+        let comparison = compare_satellite_ndvi_products(&earlier, &later).unwrap();
+        assert_eq!(comparison.earlier_acquired_at, earlier.acquired_at());
+        assert_eq!(comparison.later_acquired_at, later.acquired_at());
+        assert!((comparison.mean_change - 0.12).abs() < 1e-12);
+    }
+
+    #[test]
+    fn ndvi_temporal_comparison_rejects_non_chronological_inputs() {
+        let earlier =
+            SatelliteNdviProduct::new(&evidence(), "B04", "B08", 1, 0, 0, 0.1, 0.7, 0.3).unwrap();
+        assert!(matches!(
+            compare_satellite_ndvi_products(&earlier, &earlier),
+            Err(SatelliteNdviComparisonError::NonChronologicalAcquisitions)
+        ));
+    }
+}
