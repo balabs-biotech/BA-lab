@@ -644,6 +644,44 @@ mod satellite_scene_query_tests {
         );
     }
 
+
+    #[test]
+    fn chronological_query_filters_before_ordering_and_keeps_unknown_cloud_cover_excluded() {
+        let catalogue = SatelliteSceneCatalogue::new(vec![
+            scene("later-clear", 300, Some(5.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("earlier-clear-z", 100, Some(5.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("middle-cloudy", 200, Some(35.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("earlier-clear-a", 100, Some(5.0), [0.0, 0.0, 1.0, 1.0]),
+            scene("unknown", 150, None, [0.0, 0.0, 1.0, 1.0]),
+        ])
+        .unwrap();
+        let query = SatelliteSceneQuery::new(None, Some(100), Some(300), Some(20.0)).unwrap();
+
+        let matches = catalogue.query_chronological(&query);
+
+        assert_eq!(
+            matches
+                .iter()
+                .map(|scene| scene.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["earlier-clear-a", "earlier-clear-z", "later-clear"]
+        );
+        assert_eq!(
+            catalogue
+                .scenes()
+                .iter()
+                .map(|scene| scene.id().as_str())
+                .collect::<Vec<_>>(),
+            vec![
+                "later-clear",
+                "earlier-clear-z",
+                "middle-cloudy",
+                "earlier-clear-a",
+                "unknown"
+            ]
+        );
+    }
+
     #[test]
     fn catalogue_exposes_deterministic_chronological_order_without_mutating_ingestion_order() {
         let older = SatelliteScene::new(
