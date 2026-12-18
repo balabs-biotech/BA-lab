@@ -2833,6 +2833,7 @@ pub fn export_satellite_ndvi_change_record_wgs84(
                 "width": record.width(),
                 "height": record.height(),
                 "stable_threshold": record.stable_threshold(),
+                "algorithm_version": record.algorithm_version(),
                 "improved_pixels": record.improved_pixels(),
                 "degraded_pixels": record.degraded_pixels(),
                 "stable_pixels": record.stable_pixels(),
