@@ -51,7 +51,6 @@ impl SqliteTransaction {
     }
 
     /// Loads and revalidates an NDVI summary against its durable scene evidence.
-
     /// Lists validated NDVI products in acquisition order within this transaction's scope.
     /// Every product is reloaded against its durable scene evidence before being returned.
     pub fn list_satellite_ndvi_products_chronological(
