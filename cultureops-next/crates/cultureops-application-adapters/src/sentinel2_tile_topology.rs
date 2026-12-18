@@ -792,6 +792,29 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn component_lineage_detects_a_split_when_a_bridge_tile_disappears() {
+        let previous = summary_with_tiles(&[
+            (500_000.0, 4_100_000.0),
+            (500_010.0, 4_100_000.0),
+            (500_020.0, 4_100_000.0),
+        ]);
+        let current = summary_with_tiles(&[
+            (500_000.0, 4_100_000.0),
+            (500_020.0, 4_100_000.0),
+        ]);
+        let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
+        assert_eq!(lineage.relationships().len(), 2);
+        assert!(lineage.relationships().iter().all(|edge| {
+            edge.previous_component_index() == 0
+                && edge.relationship() == super::Sentinel2TileComponentRelationship::Split
+                && edge.shared_tile_count() == 1
+        }));
+        assert_eq!(lineage.unmatched_previous_components(), &[]);
+        assert_eq!(lineage.unmatched_current_components(), &[]);
+    }
+
     #[test]
     fn temporal_series_matches_tiles_by_spatial_footprint_not_input_order() {
         use super::Sentinel2NdviTemporalSeries;
