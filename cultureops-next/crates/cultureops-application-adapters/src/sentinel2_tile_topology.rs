@@ -351,7 +351,7 @@ impl Sentinel2TileComponentLineageEdge {
 
 /// Component correspondence between two scene summaries. Components without any
 /// exact shared tile footprint are reported separately as unmatched.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Sentinel2TileComponentLineage {
     relationships: Vec<Sentinel2TileComponentLineageEdge>,
     unmatched_previous_components: Vec<usize>,
