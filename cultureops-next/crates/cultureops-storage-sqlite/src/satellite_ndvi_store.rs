@@ -1,6 +1,8 @@
 //! Typed SQLite persistence for derived Sentinel-2 NDVI products.
 use crate::{SqliteStorageError, SqliteTransaction};
-use cultureops_green_tech::{SatelliteNdviChangeRecord, SatelliteNdviProduct};
+use cultureops_green_tech::{
+    SatelliteNdviChangeRecord, SatelliteNdviProduct, SATELLITE_NDVI_CHANGE_ALGORITHM_VERSION,
+};
 use serde_json::{json, Value};
 
 const RECORD_TYPE: &str = "green-tech.satellite-ndvi.v1";
@@ -173,6 +175,7 @@ impl SqliteTransaction {
             "height": record.height(),
             "affine_transform": record.affine_transform(),
             "stable_threshold": record.stable_threshold(),
+            "algorithm_version": record.algorithm_version(),
             "improved_pixels": record.improved_pixels(),
             "degraded_pixels": record.degraded_pixels(),
             "stable_pixels": record.stable_pixels(),
@@ -275,6 +278,10 @@ impl SqliteTransaction {
             .get("stable_threshold")
             .and_then(Value::as_f64)
             .ok_or_else(invalid)?;
+        let algorithm_version = value
+            .get("algorithm_version")
+            .and_then(Value::as_str)
+            .unwrap_or(SATELLITE_NDVI_CHANGE_ALGORITHM_VERSION);
         let record = SatelliteNdviChangeRecord::new(
             earlier_scene_id,
             earlier_acquired_at,
@@ -291,6 +298,9 @@ impl SqliteTransaction {
             count("no_data_pixels")?,
         )
         .map_err(|_| invalid())?;
+        if record.algorithm_version() != algorithm_version {
+            return Err(invalid());
+        }
         Ok(Some(record))
     }
 }
