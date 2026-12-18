@@ -208,7 +208,7 @@ pub enum Sentinel2TileComponentRelationship {
 }
 
 /// One spatial lineage edge, based only on exact tile-footprint overlap.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Sentinel2TileComponentLineageEdge {
     previous_component_index: usize,
     current_component_index: usize,
