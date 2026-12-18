@@ -1615,7 +1615,7 @@ mod tests {
     fn calculates_ndvi_across_multiple_windows_without_materializing_full_scene() {
         use super::{calculate_sentinel2_ndvi_from_windows, Sentinel2NdviError};
 
-        let windows = vec![
+        let windows = [
             vec![(Some(0.2), Some(0.6)), (Some(0.1), Some(0.3))],
             vec![(None, Some(0.4)), (Some(0.0), Some(0.0))],
         ];
@@ -1641,7 +1641,7 @@ mod tests {
     fn streaming_ndvi_allows_windows_without_valid_pixels_before_valid_windows() {
         use super::calculate_sentinel2_ndvi_from_windows;
 
-        let windows = vec![
+        let windows = [
             vec![(None, Some(0.4)), (Some(0.0), Some(0.0))],
             vec![(Some(0.2), Some(0.6))],
             vec![(None, None)],
@@ -1957,7 +1957,7 @@ mod tests {
             (Some(0.1), None),
         ];
 
-        let result = calculate_sentinel2_ndvi_from_pairs(samples.into_iter()).unwrap();
+        let result = calculate_sentinel2_ndvi_from_pairs(samples).unwrap();
 
         assert_eq!(result.valid_pixels(), 1);
         assert_eq!(result.no_data_pixels(), 2);
