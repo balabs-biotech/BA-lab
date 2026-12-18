@@ -2780,13 +2780,11 @@ mod tests {
 }
 
 
-
 /// Exports a persisted NDVI change record as WGS84 GeoJSON without loading raster pixels.
 pub fn export_satellite_ndvi_change_record_wgs84(
     record: &cultureops_green_tech::SatelliteNdviChangeRecord,
 ) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
-    let epsg = parse_epsg_code(record.crs())
-        .ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
+    let epsg = parse_epsg_code(record.crs()).ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
     let transform = record.affine_transform();
     let coordinate = |column: f64, row: f64| {
         [
@@ -2872,16 +2870,30 @@ mod persisted_change_record_export_tests {
 
     #[test]
     fn persisted_change_record_exports_affine_footprint_and_metrics_as_wgs84_geojson() {
-        let collection = export_satellite_ndvi_change_record_wgs84(&record("EPSG:32631"))
-            .unwrap();
+        let collection = export_satellite_ndvi_change_record_wgs84(&record("EPSG:32631")).unwrap();
 
         assert_eq!(collection["type"], "FeatureCollection");
         assert_eq!(collection["coordinate_reference_system"], "EPSG:4326");
         assert_eq!(collection["features"][0]["geometry"]["type"], "Polygon");
-        assert_eq!(collection["features"][0]["geometry"]["coordinates"][0].as_array().unwrap().len(), 5);
-        assert_eq!(collection["features"][0]["properties"]["earlier_scene_id"], "scene-before");
-        assert_eq!(collection["features"][0]["properties"]["improved_pixels"], 1);
-        assert_eq!(collection["features"][0]["properties"]["degraded_pixels"], 1);
+        assert_eq!(
+            collection["features"][0]["geometry"]["coordinates"][0]
+                .as_array()
+                .unwrap()
+                .len(),
+            5
+        );
+        assert_eq!(
+            collection["features"][0]["properties"]["earlier_scene_id"],
+            "scene-before"
+        );
+        assert_eq!(
+            collection["features"][0]["properties"]["improved_pixels"],
+            1
+        );
+        assert_eq!(
+            collection["features"][0]["properties"]["degraded_pixels"],
+            1
+        );
         assert!(collection["bbox"].is_array());
     }
 
