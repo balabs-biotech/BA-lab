@@ -30,10 +30,10 @@ pub use sentinel2_asset_pipeline::{
 };
 
 pub use sentinel2_ndvi::{
-    export_satellite_ndvi_change_record_wgs84,
     calculate_sentinel2_ndvi, calculate_sentinel2_ndvi_from_bands,
     calculate_sentinel2_ndvi_from_windows, calculate_sentinel2_ndvi_product,
-    compare_sentinel2_ndvi_rasters, decode_sentinel2_reflectance_samples, Sentinel2NdviAccumulator,
+    compare_sentinel2_ndvi_rasters, decode_sentinel2_reflectance_samples,
+    export_satellite_ndvi_change_record_wgs84, Sentinel2NdviAccumulator,
     Sentinel2NdviChangeAccumulator, Sentinel2NdviChangeMap, Sentinel2NdviChangeSummary,
     Sentinel2NdviChangeTileFootprint, Sentinel2NdviChangeTileSummary, Sentinel2NdviError,
     Sentinel2NdviProductError, Sentinel2NdviRaster, Sentinel2NdviStatistics, Sentinel2RasterBand,
