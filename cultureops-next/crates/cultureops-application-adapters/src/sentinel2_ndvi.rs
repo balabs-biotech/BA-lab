@@ -705,6 +705,69 @@ impl Sentinel2NdviChangeMap {
         self.no_data_pixels
     }
 
+    /// Reprojects the raster footprint to WGS84 for RFC 7946 web maps.
+    /// Only explicitly supported EPSG projections are accepted.
+    pub fn to_wgs84_feature_collection(
+        &self,
+    ) -> Result<serde_json::Value, Sentinel2TemporalChangeError> {
+        let epsg = parse_epsg_code(self.grid.crs())
+            .ok_or(Sentinel2TemporalChangeError::UnsupportedCrs)?;
+        let transform = self.grid.transform;
+        let coordinate = |column: f64, row: f64| {
+            [
+                transform[0] * column + transform[1] * row + transform[2],
+                transform[3] * column + transform[4] * row + transform[5],
+            ]
+        };
+        let width = self.width as f64;
+        let height = self.height as f64;
+        let source_corners = [
+            coordinate(0.0, 0.0),
+            coordinate(width, 0.0),
+            coordinate(width, height),
+            coordinate(0.0, height),
+        ];
+        let mut ring = Vec::with_capacity(5);
+        for corner in source_corners {
+            ring.push(reproject_coordinate_to_wgs84(corner, epsg)?);
+        }
+        ring.push(ring[0]);
+
+        let mut bbox = [
+            f64::INFINITY,
+            f64::INFINITY,
+            f64::NEG_INFINITY,
+            f64::NEG_INFINITY,
+        ];
+        for [longitude, latitude] in ring.iter().take(4) {
+            bbox[0] = bbox[0].min(*longitude);
+            bbox[1] = bbox[1].min(*latitude);
+            bbox[2] = bbox[2].max(*longitude);
+            bbox[3] = bbox[3].max(*latitude);
+        }
+        Ok(serde_json::json!({
+            "type": "FeatureCollection",
+            "coordinate_reference_system": "EPSG:4326",
+            "bbox": bbox,
+            "features": [{
+                "type": "Feature",
+                "bbox": bbox,
+                "geometry": { "type": "Polygon", "coordinates": [ring] },
+                "properties": {
+                    "width": self.width,
+                    "height": self.height,
+                    "earlier_acquired_at": self.earlier_acquired_at,
+                    "later_acquired_at": self.later_acquired_at,
+                    "improved_pixels": self.improved_pixels,
+                    "degraded_pixels": self.degraded_pixels,
+                    "stable_pixels": self.stable_pixels,
+                    "no_data_pixels": self.no_data_pixels,
+                    "total_pixels": self.deltas.len()
+                }
+            }]
+        }))
+    }
+
     /// Exports the raster footprint and aggregate change metrics in the source CRS.
     /// Coordinates are not WGS84 and must not be presented as longitude/latitude.
     pub fn to_source_crs_feature_collection(&self) -> serde_json::Value {
