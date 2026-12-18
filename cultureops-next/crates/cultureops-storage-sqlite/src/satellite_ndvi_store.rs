@@ -803,15 +803,37 @@ mod change_record_store_tests {
                 .unwrap();
         }
         let first = SatelliteNdviChangeRecord::new(
-            "pair::left", 1_700_000_000, "right", 1_800_000_000,
-            "EPSG:32631", 1, 1, [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
-            0.05, 1, 0, 0, 0,
-        ).unwrap();
+            "pair::left",
+            1_700_000_000,
+            "right",
+            1_800_000_000,
+            "EPSG:32631",
+            1,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            1,
+            0,
+            0,
+            0,
+        )
+        .unwrap();
         let second = SatelliteNdviChangeRecord::new(
-            "pair", 1_700_000_000, "left::right", 1_800_000_000,
-            "EPSG:32631", 1, 1, [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
-            0.05, 0, 1, 0, 0,
-        ).unwrap();
+            "pair",
+            1_700_000_000,
+            "left::right",
+            1_800_000_000,
+            "EPSG:32631",
+            1,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            0,
+            1,
+            0,
+            0,
+        )
+        .unwrap();
 
         write.put_satellite_ndvi_change_record(&first).unwrap();
         write.put_satellite_ndvi_change_record(&second).unwrap();
@@ -819,14 +841,21 @@ mod change_record_store_tests {
 
         let read = store.begin_local(&scope()).unwrap();
         assert_eq!(
-            read.load_satellite_ndvi_change_record("pair::left", "right").unwrap(),
+            read.load_satellite_ndvi_change_record("pair::left", "right")
+                .unwrap(),
             Some(first)
         );
         assert_eq!(
-            read.load_satellite_ndvi_change_record("pair", "left::right").unwrap(),
+            read.load_satellite_ndvi_change_record("pair", "left::right")
+                .unwrap(),
             Some(second)
         );
-        assert_eq!(read.list_satellite_ndvi_change_records_chronological().unwrap().len(), 2);
+        assert_eq!(
+            read.list_satellite_ndvi_change_records_chronological()
+                .unwrap()
+                .len(),
+            2
+        );
         read.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(database);
