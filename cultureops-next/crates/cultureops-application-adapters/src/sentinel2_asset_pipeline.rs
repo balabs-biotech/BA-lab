@@ -287,10 +287,10 @@ impl WindowCoverage {
             let tolerance = 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12);
             (left - right).abs() <= tolerance
         };
-        if !close_transform(expected[1], actual[1])
-            || !close_transform(expected[2], actual[2])
+        if !close_transform(expected[0], actual[0])
+            || !close_transform(expected[1], actual[1])
+            || !close_transform(expected[3], actual[3])
             || !close_transform(expected[4], actual[4])
-            || !close_transform(expected[5], actual[5])
             || !same_crs_identifier(self.scene_grid.crs(), grid.crs())
         {
             return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
