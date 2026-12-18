@@ -23,7 +23,7 @@ impl MaterialCatalogResolver for LaboratoryMaterialCatalogResolver<'_> {
         reference: &MaterialCatalogReference,
     ) -> Result<MaterialCatalogResolution, ReferenceResolutionError> {
         let id = MaterialId::parse(reference.reference().as_str())
-            .map_err(|_| ReferenceResolutionError::NotFound)?;
+            .map_err(|_| ReferenceResolutionError::ContractMismatch)?;
         let status = match self.catalogue.material(&id) {
             Ok(_) => ReferenceResolutionStatus::Found,
             Err(MaterialRegisterError::MaterialNotFound) => ReferenceResolutionStatus::NotFound,
