@@ -257,6 +257,25 @@ mod tests {
     }
 
     #[test]
+    fn component_feature_collection_exports_wgs84_multipolygons_and_surface_metrics() {
+        let summary = summary_with_tiles(&[(500_000.0, 4_100_000.0), (500_010.0, 4_100_000.0)]);
+        let layer = summary.tile_component_feature_collection().unwrap();
+        assert_eq!(layer["type"], "FeatureCollection");
+        assert_eq!(layer["coordinate_reference_system"], "EPSG:4326");
+        assert_eq!(layer["features"].as_array().unwrap().len(), 1);
+        let feature = &layer["features"][0];
+        assert_eq!(feature["geometry"]["type"], "MultiPolygon");
+        assert_eq!(feature["geometry"]["coordinates"].as_array().unwrap().len(), 2);
+        assert_eq!(feature["properties"]["tile_count"], 2);
+        assert_eq!(feature["properties"]["improved_area_m2"], 200.0);
+        assert_eq!(feature["properties"]["classified_area_m2"], 200.0);
+        assert_eq!(feature["properties"]["improved_fraction"], 1.0);
+        assert_eq!(feature["properties"]["no_data_fraction"], 0.0);
+        assert_eq!(feature["properties"]["earlier_acquired_at"], 1_700_000_000);
+        assert_eq!(feature["properties"]["later_acquired_at"], 1_800_000_000);
+    }
+
+    #[test]
     fn physical_surface_fractions_exclude_no_data_from_classified_denominator() {
         let surface = super::Sentinel2TileSurfaceSummary {
             tile_indices: vec![0],
