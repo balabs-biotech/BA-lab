@@ -128,8 +128,12 @@ mod tests {
         assert_eq!(components[0].tile_count(), 3);
         assert_eq!(components[0].improved_pixels(), 3);
         assert_eq!(components[0].total_pixels(), 3);
+        assert_eq!(components[0].classified_pixels(), 3);
+        assert_eq!(components[0].improved_fraction(), 1.0);
+        assert_eq!(components[0].degraded_fraction(), 0.0);
         assert_eq!(components[1].tile_indices(), &[3]);
         assert_eq!(components[1].total_pixels(), 1);
+        assert_eq!(components[1].improved_fraction(), 1.0);
         let _: Option<Sentinel2NdviTileComponentSummary> = components.first().cloned();
     }
 }
