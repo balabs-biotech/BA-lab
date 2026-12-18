@@ -2041,3 +2041,58 @@ fn sqlite_worker_transport_error_preserves_claim_until_expiry_then_reclaims_same
     drop(reopened);
     let _ = std::fs::remove_file(path);
 }
+
+#[test]
+fn sqlite_outbox_isolates_identical_operation_ids_between_users_in_one_organization() {
+    let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
+    let path = std::env::temp_dir().join(format!(
+        "cultureops-sync-tenant-isolation-{}-{id}.sqlite",
+        std::process::id()
+    ));
+    let first_context = ApplicationContext::new(
+        UserId::parse("tenant-user-one").unwrap(),
+        OrganizationId::parse("shared-organization").unwrap(),
+        RequestId::parse("tenant-request-one").unwrap(),
+    );
+    let second_context = ApplicationContext::new(
+        UserId::parse("tenant-user-two").unwrap(),
+        OrganizationId::parse("shared-organization").unwrap(),
+        RequestId::parse("tenant-request-two").unwrap(),
+    );
+    let first_scope = LocalStorageScope::from_context(&first_context);
+    let second_scope = LocalStorageScope::from_context(&second_context);
+    let shared_operation_id = SyncOperationId::parse("same-client-operation-id").unwrap();
+    let store = SqliteLocalStore::open(&path).unwrap();
+
+    for (scope, payload) in [
+        (&first_scope, "payload-for-user-one"),
+        (&second_scope, "payload-for-user-two"),
+    ] {
+        let operation = SyncOperation::new(
+            shared_operation_id.clone(),
+            scope.clone(),
+            payload.to_owned(),
+        );
+        let mut transaction = store.begin_local(scope).unwrap();
+        assert_eq!(
+            store.enqueue(&mut transaction, scope, operation).unwrap(),
+            cultureops_core::SyncEnqueueOutcome::Queued
+        );
+        transaction.commit().unwrap();
+    }
+
+    for (scope, expected_payload) in [
+        (&first_scope, "payload-for-user-one"),
+        (&second_scope, "payload-for-user-two"),
+    ] {
+        let mut transaction = store.begin_local(scope).unwrap();
+        let entries = store.pending_entries(&mut transaction, scope, 8).unwrap();
+        transaction.commit().unwrap();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].operation().id(), &shared_operation_id);
+        assert_eq!(entries[0].operation().payload(), expected_payload);
+    }
+
+    drop(store);
+    let _ = std::fs::remove_file(path);
+}
