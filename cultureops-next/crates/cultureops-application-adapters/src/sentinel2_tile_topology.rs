@@ -962,6 +962,24 @@ mod tests {
         assert_eq!(lineage.unmatched_current_components(), &[]);
     }
 
+
+    #[test]
+    fn component_lineage_reports_overlap_share_on_both_sides() {
+        let previous = summary_with_tiles_at(1_700_000_000, 1_710_000_000, &[
+            (500_000.0, 4_100_000.0),
+            (500_010.0, 4_100_000.0),
+            (500_020.0, 4_100_000.0),
+        ]);
+        let current = summary_with_tiles_at(1_710_000_000, 1_720_000_000, &[
+            (500_000.0, 4_100_000.0),
+            (500_020.0, 4_100_000.0),
+        ]);
+        let lineage = super::compare_sentinel2_tile_component_lineage(&previous, &current).unwrap();
+        let edge = &lineage.relationships()[0];
+        assert!((edge.previous_coverage_fraction() - 1.0 / 3.0).abs() < 1e-12);
+        assert_eq!(edge.current_coverage_fraction(), 1.0);
+    }
+
     #[test]
     fn temporal_series_matches_tiles_by_spatial_footprint_not_input_order() {
         use super::Sentinel2NdviTemporalSeries;
