@@ -1593,7 +1593,7 @@ mod tests {
         assert_eq!(statistics.zero_reflectance_pixels(), 1);
         assert!((statistics.mean() - 0.5).abs() < 1e-12);
 
-        let mut empty = Sentinel2NdviAccumulator::new();
+        let empty = Sentinel2NdviAccumulator::new();
         assert_eq!(empty.finish(), Err(Sentinel2NdviError::NoValidPixels));
     }
 
