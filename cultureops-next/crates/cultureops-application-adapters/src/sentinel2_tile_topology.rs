@@ -111,6 +111,35 @@ impl Sentinel2TileSurfaceSummary {
     pub fn total_area_m2(&self) -> f64 {
         self.improved_area_m2 + self.degraded_area_m2 + self.stable_area_m2 + self.no_data_area_m2
     }
+    /// Surface with a usable NDVI-change classification, excluding no-data.
+    pub fn classified_area_m2(&self) -> f64 {
+        self.improved_area_m2 + self.degraded_area_m2 + self.stable_area_m2
+    }
+    /// Share of classified surface that improved; zero when none is classified.
+    pub fn improved_fraction(&self) -> f64 {
+        fraction(self.improved_area_m2, self.classified_area_m2())
+    }
+    /// Share of classified surface that degraded; zero when none is classified.
+    pub fn degraded_fraction(&self) -> f64 {
+        fraction(self.degraded_area_m2, self.classified_area_m2())
+    }
+    /// Share of classified surface that remained stable; zero when none is classified.
+    pub fn stable_fraction(&self) -> f64 {
+        fraction(self.stable_area_m2, self.classified_area_m2())
+    }
+    /// Share of the total surface that has no usable NDVI-change data.
+    pub fn no_data_fraction(&self) -> f64 {
+        fraction(self.no_data_area_m2, self.total_area_m2())
+    }
+}
+
+fn fraction(part: f64, total: f64) -> f64 {
+    if total <= 0.0 || !total.is_finite() || !part.is_finite() {
+        0.0
+    } else {
+        part / total
+    }
+}
 }
 
 /// Why a tile's physical area cannot safely be expressed in square metres.
