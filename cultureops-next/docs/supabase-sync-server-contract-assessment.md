@@ -46,9 +46,9 @@ These are reusable design principles, not a wire protocol for sync.
 The server-side contract must be approved against the actual Rust types in `cultureops-core`, especially `SyncTransportEnvelope`, `SyncServerResponse`, and the receipt validation rules. At minimum it must specify:
 
 1. **Authentication and identity:** how the Edge Function validates the JWT; how the authenticated user and organization scope are derived; how membership and permissions are checked. Never trust a client-supplied user ID or organization membership claim.
-2. **Request envelope:** exact protocol version, operation ID, user/organization scope, payload kind and schema version, canonicalization identifier, digest algorithm, digest, and exact payload bytes. Limits and unknown-field behavior must be explicit.
+2. **Request envelope:** exact protocol version, requested organization ID, operation ID, payload kind and schema version, canonicalization identifier, digest algorithm, digest, optional expected revision, and exact canonical payload bytes. The user ID is derived from the verified Supabase session; it is not accepted as an authoritative client claim. Limits and unknown-field behavior must be explicit.
 3. **Server verification:** recompute the digest from received bytes; validate protocol/schema/capabilities; reject unsupported or malformed requests before domain mutation.
-4. **Idempotency:** define the unique key and a database uniqueness constraint. Same key + same scope + same digest must return the original durable result. Same key with a different scope, schema identity, or digest must be rejected as key reuse.
+4. **Idempotency:** enforce the unique key `(authenticated_user_id, authorized_organization_id, operation_id)` with a database uniqueness constraint. The digest and pinned schema identity are compared against the existing key; they are not extra substitutes for the scope. Same key + same digest/schema must return the original durable result. Same key with a different digest or schema identity must be rejected as key reuse.
 5. **Atomicity:** authorization, idempotency reservation, domain mutation, and durable receipt creation/update must be in one PostgreSQL transaction. A receipt must never commit without its domain mutation, or vice versa.
 6. **Receipt shape:** the applied result must return the exact operation ID, scope, digest, server revision, and acknowledgement timestamp expected by the Rust validator. A replay must return the same durable receipt, not manufacture a new revision or timestamp.
 7. **Outcome taxonomy:** define stable typed codes for applied/already-applied, conflict, permanent rejection, retryable failure, and authorization/session failure. Define which errors are safe to retry and how any retry delay is represented.
@@ -87,3 +87,59 @@ Do not create an Edge Function, migration, table, or RPC until all of the follow
 - migration review confirming no impact on the existing BAL-JSON ingestion path.
 
 Until then, keep the transport behind `SyncTransportPort` and keep the worker disabled in production. This is an intentional safety boundary, not a completed Supabase milestone.
+
+
+## Verified mapping to the current Rust contract
+
+This section records a direct source inspection of the current branch's Rust types and the existing sync response/capability documents. It supersedes any ambiguity in the generic requirements above.
+
+### Request and identity boundary
+
+`cultureops_core::SyncTransportEnvelope` currently contains:
+
+- `protocol_version`;
+- requested `organization_id`;
+- `operation_id`;
+- `payload_kind` and `payload_schema_version`;
+- `digest_algorithm` and `canonicalization`;
+- optional `expected_revision`;
+- `payload_digest`;
+- exact `canonical_payload_bytes`.
+
+It does **not** carry a trusted `user_id`. The future Edge Function must derive that identity from `supabase.auth.getUser()` using the caller's Bearer token. It must then authorize the requested organization and construct the complete trusted scope. The database idempotency key is exactly `(user_id, organization_id, operation_id)`; the digest is an immutable value checked against the row already owning that key.
+
+### Success receipt and typed outcomes
+
+The current `SyncApplyReceipt` carries `scope` (user + organization), `operation_id`, `payload_digest`, `server_revision`, and `acknowledged_at`. Core validation requires the receipt to match the exact submitted scope, operation ID and digest, with a nonzero server revision and nonnegative acknowledgement timestamp.
+
+The transport response enum is already typed as:
+
+- `Applied(receipt)`;
+- `AlreadyApplied(receipt)`;
+- `Conflict(conflict)`;
+- `Unauthorized(unauthorized)`;
+- `RetryableFailure(failure)`;
+- `Rejected(rejection)`.
+
+Only the first two carry a success receipt and may acknowledge an outbox operation. A 2xx response alone is never success. Unknown, malformed, truncated, mismatched or unsupported response data must fail closed and leave the local operation unacknowledged.
+
+### Capability negotiation
+
+The existing `SyncCapabilityDocument` is versioned independently and advertises supported protocol versions, payload-kind/schema-version pairs, batch support and limits, maximum operation payload bytes, digest/canonicalization pairs, and response features. It is compatibility metadata, **not** proof of authentication, authorization, or reserved capacity. The server must still authenticate and authorize every operation.
+
+### Runtime readiness versus transport readiness
+
+The Rust runtime already exposes a platform-neutral `SyncTransportPort::send(&SyncTransportEnvelope) -> Result<SyncServerResponse, Error>` seam and a one-shot FIFO worker that claims, prepares, sends, validates and persists one operation. No concrete HTTP/Supabase transport or strict wire serializer/decoder was found in the inspected workspace. The Edge Function, session-token provider, capability endpoint/cache and server adapter therefore remain separate implementation tasks.
+
+A second independent release gate remains in payload evolution: the core hashes caller-produced canonical bytes but does not implement a schema-specific canonicalizer. The identifier string alone does not prove a canonicalization standard. Each payload kind/schema must have a deterministic canonicalizer and test vectors before it is transport-enabled. Legacy operations and persisted metadata without verified canonical bytes must remain blocked. IndexedDB has not yet implemented the equivalent versioned-payload persistence contract.
+
+The normative response document also defines version-1 batch behavior: an ordered FIFO batch is only a transport container; each item has its own authorization, idempotency key, domain transaction and receipt. Processing stops at the first non-success result. Do not implement a batch endpoint as one all-or-nothing transaction or process items concurrently within one scope unless a new protocol version explicitly changes that rule.
+
+### Immediate implementation sequence
+
+1. Freeze a schema-specific canonicalization specification and deterministic byte/digest vectors for the first payload kind; do not enable generic JSON serialization by assumption.
+2. Define a versioned wire representation for the current Rust envelope, capability document and all six response variants, including unknown-field and size-limit policy.
+3. Add strict round-trip and malformed-response tests at the transport boundary before connecting network I/O.
+4. Implement the authenticated capability/session and transport adapter without changing the existing BAL-JSON endpoint.
+5. Implement the PostgreSQL apply adapter with the complete unique key and immutable receipt in the same transaction as the domain mutation.
+6. Run the PostgreSQL conformance matrix using independent connections and fault injection, then add platform wiring. Keep production delivery disabled until all gates pass.
