@@ -16,6 +16,7 @@ mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
 mod sentinel2_ndvi;
+pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
 mod sentinel2_tile_topology;
 mod sentinel2_asset_pipeline;
 mod stac_catalogue;
