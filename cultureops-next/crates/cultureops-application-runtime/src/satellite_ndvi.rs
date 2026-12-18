@@ -777,7 +777,6 @@ mod tests {
         ));
     }
 
-
     #[test]
     fn authenticated_comparison_persists_change_record_with_both_scene_proofs() {
         use cultureops_application_adapters::{Sentinel2NdviRaster, Sentinel2RasterGrid};
@@ -818,14 +817,8 @@ mod tests {
             grid.clone(),
         )
         .unwrap();
-        let later = Sentinel2NdviRaster::new(
-            1_900_000_000,
-            2,
-            1,
-            vec![Some(0.5), Some(0.4)],
-            grid,
-        )
-        .unwrap();
+        let later = Sentinel2NdviRaster::new(1_900_000_000, 2, 1, vec![Some(0.5), Some(0.4)], grid)
+            .unwrap();
 
         let saved = compare_and_save_authenticated_satellite_ndvi_change(
             &sessions,
