@@ -304,8 +304,7 @@ mod temporal_ndvi_tests {
             ],
         )
         .unwrap();
-        SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, mean)
-            .unwrap()
+        SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, mean).unwrap()
     }
 
     #[test]
