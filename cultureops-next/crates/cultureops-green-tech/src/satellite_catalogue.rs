@@ -656,7 +656,6 @@ mod satellite_scene_query_tests {
         );
     }
 
-
     #[test]
     fn chronological_query_filters_before_ordering_and_keeps_unknown_cloud_cover_excluded() {
         let catalogue = SatelliteSceneCatalogue::new(vec![
