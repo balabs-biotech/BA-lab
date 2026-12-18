@@ -119,9 +119,17 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
             Sentinel2TileSurfaceError::UnsupportedCrs => Sentinel2TemporalChangeError::UnsupportedCrs,
             Sentinel2TileSurfaceError::InvalidPixelArea => Sentinel2TemporalChangeError::InvalidGrid,
         })?;
+        let ranking = self.rank_tile_components_for_review().map_err(|error| match error {
+            Sentinel2TileSurfaceError::UnsupportedCrs => Sentinel2TemporalChangeError::UnsupportedCrs,
+            Sentinel2TileSurfaceError::InvalidPixelArea => Sentinel2TemporalChangeError::InvalidGrid,
+        })?;
 
         let mut features = Vec::with_capacity(surfaces.len());
         for (component_index, surface) in surfaces.iter().enumerate() {
+            let review_rank = ranking.iter()
+                .find(|entry| entry.component_index() == component_index)
+                .map(Sentinel2TileComponentPriority::review_rank)
+                .ok_or(Sentinel2TemporalChangeError::InvalidGrid)?;
             let mut polygons = Vec::with_capacity(surface.tile_indices().len());
             let mut bbox: Option<[f64; 4]> = None;
             for &tile_index in surface.tile_indices() {
@@ -146,6 +154,7 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
             }
             let mut properties = serde_json::json!({
                 "component_index": component_index,
+                "review_rank": review_rank,
                 "tile_indices": surface.tile_indices(),
                 "tile_count": surface.tile_indices().len(),
                 "earlier_acquired_at": self.earlier_acquired_at(),
