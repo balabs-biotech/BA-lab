@@ -511,6 +511,18 @@ mod tests {
         );
 
         write.commit().unwrap();
+        let other_scope = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("other-ndvi-history-user").unwrap(),
+            OrganizationId::parse("ndvi-history-org").unwrap(),
+            RequestId::parse("other-ndvi-history-read").unwrap(),
+        ));
+        let other_read = store.begin_local(&other_scope).unwrap();
+        assert!(other_read
+            .list_satellite_ndvi_products_chronological()
+            .unwrap()
+            .is_empty());
+        other_read.commit().unwrap();
+
         drop(store);
         let _ = std::fs::remove_file(database);
     }
