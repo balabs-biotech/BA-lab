@@ -93,5 +93,5 @@ pub use stac_catalogue::UreqStacAssetHttpTransport;
 
 pub use sentinel2_tile_topology::{
     Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology,
-    Sentinel2TileSurfaceError, Sentinel2TileSurfaceSummary,
+    Sentinel2TileSurfaceError, Sentinel2TileSurfaceSummary, Sentinel2TileComponentPriority,
 };
