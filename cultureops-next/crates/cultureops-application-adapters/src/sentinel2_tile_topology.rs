@@ -294,6 +294,14 @@ pub enum Sentinel2TileComponentRelationship {
     SplitAndMerge,
 }
 
+/// Lifecycle signal for a component with no positive-area correspondence in the adjacent observation.
+/// This is a footprint event, not proof of ecological appearance or extinction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Sentinel2TileComponentLifecycleEvent {
+    Appeared { current_component_index: usize },
+    Disappeared { previous_component_index: usize },
+}
+
 /// One spatial lineage edge, based only on exact tile-footprint overlap.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Sentinel2TileComponentLineageEdge {
@@ -367,6 +375,30 @@ impl Sentinel2TileComponentLineage {
     }
     pub fn unmatched_current_components(&self) -> &[usize] {
         &self.unmatched_current_components
+    }
+
+    /// Returns deterministic footprint lifecycle events: disappearances first, then appearances.
+    /// These describe coverage changes only and do not imply biological presence or absence.
+    pub fn lifecycle_events(&self) -> Vec<Sentinel2TileComponentLifecycleEvent> {
+        self.unmatched_previous_components
+            .iter()
+            .copied()
+            .map(|previous_component_index| {
+                Sentinel2TileComponentLifecycleEvent::Disappeared {
+                    previous_component_index,
+                }
+            })
+            .chain(
+                self.unmatched_current_components
+                    .iter()
+                    .copied()
+                    .map(|current_component_index| {
+                        Sentinel2TileComponentLifecycleEvent::Appeared {
+                            current_component_index,
+                        }
+                    }),
+            )
+            .collect()
     }
 }
 
