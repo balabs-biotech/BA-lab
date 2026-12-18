@@ -140,7 +140,6 @@ fn fraction(part: f64, total: f64) -> f64 {
         part / total
     }
 }
-}
 
 /// Why a tile's physical area cannot safely be expressed in square metres.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
