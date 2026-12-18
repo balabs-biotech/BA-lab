@@ -676,8 +676,7 @@ mod satellite_scene_query_tests {
             "https://catalogue.example/items/scene-new",
         )
         .unwrap();
-        let catalogue =
-            SatelliteSceneCatalogue::new(vec![newer, older, same_time]).unwrap();
+        let catalogue = SatelliteSceneCatalogue::new(vec![newer, older, same_time]).unwrap();
 
         let chronological = catalogue.chronological_scenes();
 
