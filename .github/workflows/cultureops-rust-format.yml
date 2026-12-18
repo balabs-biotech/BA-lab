@@ -1,0 +1,42 @@
+name: CultureOps Rust Autoformat
+
+on:
+  pull_request:
+    paths:
+      - "cultureops-next/**/*.rs"
+      - ".github/workflows/cultureops-rust-format.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cultureops-rust-format-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  format:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Format workspace
+        working-directory: cultureops-next
+        run: cargo fmt --all
+      - name: Commit formatting changes
+        run: |
+          if git diff --quiet; then
+            echo "Workspace already formatted."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cultureops-next
+          git commit -m "style(cultureops): apply rustfmt across workspace"
+          git push origin "HEAD:${{ github.event.pull_request.head.ref || github.ref_name }}"
