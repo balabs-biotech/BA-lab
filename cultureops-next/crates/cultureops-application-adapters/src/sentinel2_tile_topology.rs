@@ -383,21 +383,16 @@ impl Sentinel2TileComponentLineage {
         self.unmatched_previous_components
             .iter()
             .copied()
-            .map(|previous_component_index| {
-                Sentinel2TileComponentLifecycleEvent::Disappeared {
+            .map(
+                |previous_component_index| Sentinel2TileComponentLifecycleEvent::Disappeared {
                     previous_component_index,
-                }
-            })
-            .chain(
-                self.unmatched_current_components
-                    .iter()
-                    .copied()
-                    .map(|current_component_index| {
-                        Sentinel2TileComponentLifecycleEvent::Appeared {
-                            current_component_index,
-                        }
-                    }),
+                },
             )
+            .chain(self.unmatched_current_components.iter().copied().map(
+                |current_component_index| Sentinel2TileComponentLifecycleEvent::Appeared {
+                    current_component_index,
+                },
+            ))
             .collect()
     }
 }
