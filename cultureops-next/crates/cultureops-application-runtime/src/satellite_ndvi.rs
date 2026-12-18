@@ -188,9 +188,9 @@ pub enum SatelliteNdviRasterRuntimeError<AuthenticationError> {
     Raster(Sentinel2TemporalChangeError),
 }
 
-/// Compares decoded, georeferenced NDVI rasters after authenticating the caller.
-/// Raster decoding remains the adapter's responsibility; this function validates
-/// chronological order, grid identity and pixel deltas without persisting raster data.
+/// Authenticates the caller before comparing decoded, georeferenced NDVI rasters.
+/// Decoding remains the adapter's responsibility; this function validates chronology,
+/// grid identity and pixel deltas without persisting raster data.
 pub fn compare_authenticated_satellite_ndvi_rasters<S>(
     sessions: &S,
     credential: &SessionCredential,
