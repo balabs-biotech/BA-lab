@@ -200,6 +200,34 @@ where
     Ok(record)
 }
 
+/// Lists validated NDVI change records chronologically in the authenticated user's local scope.
+pub fn list_authenticated_satellite_ndvi_change_history<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Vec<SatelliteNdviChangeRecord>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let records = transaction
+        .list_satellite_ndvi_change_records_chronological()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(records)
+}
+
 /// One authenticated, offline-ready scene card for the GreenTech dashboard.
 /// The derived product is optional until NDVI processing has completed.
 #[derive(Clone, Debug, PartialEq)]
