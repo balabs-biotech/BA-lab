@@ -1028,7 +1028,7 @@ fn decode_stac_raster_bands(
         .map(Some)
 }
 
-fn decode_stac_item_records(
+pub fn decode_stac_item_records(
     provider: EnvironmentalProvider,
     response_json: &str,
 ) -> Result<Vec<StacSceneRecord>, StacDecodeError> {
