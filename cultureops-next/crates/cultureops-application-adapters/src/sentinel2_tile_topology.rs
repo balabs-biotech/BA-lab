@@ -213,8 +213,11 @@ pub struct Sentinel2TileComponentLineageEdge {
     previous_component_index: usize,
     current_component_index: usize,
     shared_tile_count: usize,
+    overlapping_tile_pair_count: usize,
     previous_component_tile_count: usize,
     current_component_tile_count: usize,
+    previous_overlap_fraction: f64,
+    current_overlap_fraction: f64,
     relationship: Sentinel2TileComponentRelationship,
 }
 
@@ -222,8 +225,14 @@ impl Sentinel2TileComponentLineageEdge {
     pub fn previous_component_index(&self) -> usize { self.previous_component_index }
     pub fn current_component_index(&self) -> usize { self.current_component_index }
     pub fn shared_tile_count(&self) -> usize { self.shared_tile_count }
+    /// Number of tile pairs with a positive-area intersection.
+    pub fn overlapping_tile_pair_count(&self) -> usize { self.overlapping_tile_pair_count }
     pub fn previous_component_tile_count(&self) -> usize { self.previous_component_tile_count }
     pub fn current_component_tile_count(&self) -> usize { self.current_component_tile_count }
+    /// Fraction of the previous component's footprint covered by the current component.
+    pub fn previous_overlap_fraction(&self) -> f64 { self.previous_overlap_fraction }
+    /// Fraction of the current component's footprint covered by the previous component.
+    pub fn current_overlap_fraction(&self) -> f64 { self.current_overlap_fraction }
     /// Fraction of the previous component's tiles represented in this current component.
     pub fn previous_coverage_fraction(&self) -> f64 {
         self.shared_tile_count as f64 / self.previous_component_tile_count as f64
@@ -250,9 +259,102 @@ impl Sentinel2TileComponentLineage {
     pub fn unmatched_current_components(&self) -> &[usize] { &self.unmatched_current_components }
 }
 
-/// Matches connected components by exact common tile footprints. It can identify
-/// splits and merges caused by disappearing/appearing bridge tiles; it does not
-/// infer biological persistence or compare partially overlapping raster cells.
+/// Returns the four affine-transformed corners of a raster tile in source CRS.
+fn tile_polygon(tile: &Sentinel2NdviChangeTileSummary) -> [[f64; 2]; 4] {
+    let [a, b, c, d, e, f] = *tile.grid().transform();
+    let width = tile.width() as f64;
+    let height = tile.height() as f64;
+    [
+        [c, f],
+        [a * width + c, d * width + f],
+        [a * width + b * height + c, d * width + e * height + f],
+        [b * height + c, e * height + f],
+    ]
+}
+
+fn polygon_signed_area(polygon: &[[f64; 2]]) -> f64 {
+    if polygon.len() < 3 { return 0.0; }
+    let mut twice_area = 0.0;
+    for index in 0..polygon.len() {
+        let current = polygon[index];
+        let next = polygon[(index + 1) % polygon.len()];
+        twice_area += current[0] * next[1] - next[0] * current[1];
+    }
+    twice_area * 0.5
+}
+
+fn cross_2d(origin: [f64; 2], end: [f64; 2], point: [f64; 2]) -> f64 {
+    (end[0] - origin[0]) * (point[1] - origin[1])
+        - (end[1] - origin[1]) * (point[0] - origin[0])
+}
+
+/// Convex polygon clipping; affine raster footprints are parallelograms.
+fn convex_polygon_intersection_area(subject: &[[f64; 2]], clip: &[[f64; 2]]) -> f64 {
+    let orientation = polygon_signed_area(clip).signum();
+    if orientation == 0.0 { return 0.0; }
+    let mut output = subject.to_vec();
+    for edge_index in 0..clip.len() {
+        if output.is_empty() { return 0.0; }
+        let edge_start = clip[edge_index];
+        let edge_end = clip[(edge_index + 1) % clip.len()];
+        let input = std::mem::take(&mut output);
+        let mut previous = *input.last().expect("non-empty polygon checked");
+        let mut previous_inside = orientation * cross_2d(edge_start, edge_end, previous) >= -1e-9;
+        for current in input {
+            let current_inside = orientation * cross_2d(edge_start, edge_end, current) >= -1e-9;
+            if current_inside != previous_inside {
+                let edge_x = edge_end[0] - edge_start[0];
+                let edge_y = edge_end[1] - edge_start[1];
+                let segment_x = current[0] - previous[0];
+                let segment_y = current[1] - previous[1];
+                let denominator = segment_x * edge_y - segment_y * edge_x;
+                if denominator.abs() > f64::EPSILON {
+                    let offset_x = edge_start[0] - previous[0];
+                    let offset_y = edge_start[1] - previous[1];
+                    let t = (offset_x * edge_y - offset_y * edge_x) / denominator;
+                    output.push([previous[0] + t * segment_x, previous[1] + t * segment_y]);
+                }
+            }
+            if current_inside { output.push(current); }
+            previous = current;
+            previous_inside = current_inside;
+        }
+    }
+    polygon_signed_area(&output).abs()
+}
+
+fn tile_overlap_area(left: &Sentinel2NdviChangeTileSummary, right: &Sentinel2NdviChangeTileSummary) -> f64 {
+    let left_polygon = tile_polygon(left);
+    let right_polygon = tile_polygon(right);
+    let left_area = polygon_signed_area(&left_polygon).abs();
+    let right_area = polygon_signed_area(&right_polygon).abs();
+    if !left_area.is_finite() || !right_area.is_finite() || left_area == 0.0 || right_area == 0.0 {
+        return 0.0;
+    }
+    let bounds = |polygon: &[[f64; 2]; 4]| {
+        let mut min_x = f64::INFINITY;
+        let mut min_y = f64::INFINITY;
+        let mut max_x = f64::NEG_INFINITY;
+        let mut max_y = f64::NEG_INFINITY;
+        for point in polygon {
+            min_x = min_x.min(point[0]);
+            min_y = min_y.min(point[1]);
+            max_x = max_x.max(point[0]);
+            max_y = max_y.max(point[1]);
+        }
+        [min_x, min_y, max_x, max_y]
+    };
+    let a = bounds(&left_polygon);
+    let b = bounds(&right_polygon);
+    if a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1] {
+        return 0.0;
+    }
+    convex_polygon_intersection_area(&left_polygon, &right_polygon)
+}
+
+/// Matches connected components by positive-area tile-footprint intersections.
+/// It detects changes in raster tiling, but does not infer biological persistence
+/// or reproject between different CRSs.
 pub fn compare_sentinel2_tile_component_lineage(
     previous: &Sentinel2NdviChangeSummary,
     current: &Sentinel2NdviChangeSummary,
@@ -282,24 +384,46 @@ pub fn compare_sentinel2_tile_component_lineage(
     let mut current_degrees = vec![0usize; current_components.len()];
 
     for (previous_index, previous_component) in previous_components.iter().enumerate() {
+        let previous_area: f64 = previous_component.iter()
+            .map(|&index| polygon_signed_area(&tile_polygon(&previous.tiles()[index])).abs())
+            .sum();
         for (current_index, current_component) in current_components.iter().enumerate() {
-            let shared_tile_count = previous_component.iter().filter(|&&previous_tile_index| {
-                current_component.iter().any(|&current_tile_index| {
-                    same_temporal_tile_footprint(
-                        &previous.tiles()[previous_tile_index],
-                        &current.tiles()[current_tile_index],
-                    )
-                })
-            }).count();
-            if shared_tile_count > 0 {
+            let current_area: f64 = current_component.iter()
+                .map(|&index| polygon_signed_area(&tile_polygon(&current.tiles()[index])).abs())
+                .sum();
+            let mut overlap_area = 0.0;
+            let mut overlapping_tile_pair_count = 0usize;
+            let mut shared_tile_count = 0usize;
+            for &previous_tile_index in previous_component {
+                for &current_tile_index in current_component {
+                    let previous_tile = &previous.tiles()[previous_tile_index];
+                    let current_tile = &current.tiles()[current_tile_index];
+                    if same_temporal_tile_footprint(previous_tile, current_tile) {
+                        shared_tile_count += 1;
+                    }
+                    let intersection = tile_overlap_area(previous_tile, current_tile);
+                    if intersection > 0.0 {
+                        overlapping_tile_pair_count += 1;
+                        overlap_area += intersection;
+                    }
+                }
+            }
+            if overlap_area > 0.0 {
                 previous_degrees[previous_index] += 1;
                 current_degrees[current_index] += 1;
-                edges.push((previous_index, current_index, shared_tile_count));
+                edges.push((
+                    previous_index,
+                    current_index,
+                    shared_tile_count,
+                    overlapping_tile_pair_count,
+                    if previous_area > 0.0 { (overlap_area / previous_area).clamp(0.0, 1.0) } else { 0.0 },
+                    if current_area > 0.0 { (overlap_area / current_area).clamp(0.0, 1.0) } else { 0.0 },
+                ));
             }
         }
     }
 
-    let relationships = edges.into_iter().map(|(previous_component_index, current_component_index, shared_tile_count)| {
+    let relationships = edges.into_iter().map(|(previous_component_index, current_component_index, shared_tile_count, overlapping_tile_pair_count, previous_overlap_fraction, current_overlap_fraction)| {
         let splits = previous_degrees[previous_component_index] > 1;
         let merges = current_degrees[current_component_index] > 1;
         let relationship = match (splits, merges) {
@@ -312,8 +436,11 @@ pub fn compare_sentinel2_tile_component_lineage(
             previous_component_index,
             current_component_index,
             shared_tile_count,
+            overlapping_tile_pair_count,
             previous_component_tile_count: previous_components[previous_component_index].len(),
             current_component_tile_count: current_components[current_component_index].len(),
+            previous_overlap_fraction,
+            current_overlap_fraction,
             relationship,
         }
     }).collect();
