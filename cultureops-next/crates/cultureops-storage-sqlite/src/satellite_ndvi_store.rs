@@ -177,7 +177,8 @@ impl SqliteTransaction {
             "degraded_pixels": record.degraded_pixels(),
             "stable_pixels": record.stable_pixels(),
             "no_data_pixels": record.no_data_pixels()
-        }).to_string();
+        })
+        .to_string();
         self.put_record(CHANGE_RECORD_TYPE, &key, &payload)
     }
 
@@ -192,8 +193,8 @@ impl SqliteTransaction {
             return Ok(None);
         };
         let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
-        let value: Value =
-            serde_json::from_str(&payload).map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
+        let value: Value = serde_json::from_str(&payload)
+            .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
         if value.get("schema_version").and_then(Value::as_u64) != Some(1)
             || value.get("earlier_scene_id").and_then(Value::as_str) != Some(earlier_scene_id)
             || value.get("later_scene_id").and_then(Value::as_str) != Some(later_scene_id)
@@ -219,9 +220,7 @@ impl SqliteTransaction {
         {
             return Err(invalid());
         }
-        let string = |key: &str| {
-            value.get(key).and_then(Value::as_str).ok_or_else(invalid)
-        };
+        let string = |key: &str| value.get(key).and_then(Value::as_str).ok_or_else(invalid);
         let count = |key: &str| -> Result<usize, SqliteStorageError> {
             let raw = value.get(key).and_then(Value::as_u64).ok_or_else(invalid)?;
             usize::try_from(raw).map_err(|_| invalid())
@@ -644,7 +643,6 @@ mod tests {
         let _ = std::fs::remove_file(database);
     }
 }
-
 
 #[cfg(test)]
 mod change_record_store_tests {
