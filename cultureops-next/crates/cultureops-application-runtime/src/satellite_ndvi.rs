@@ -3,7 +3,7 @@
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
-use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
+use cultureops_green_tech::{compare_ndvi_products, SatelliteNdviProduct, SatelliteSceneEvidence};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
 /// Failure stages for authenticated local satellite-index access.
@@ -173,6 +173,7 @@ pub struct SatelliteNdviTemporalComparison {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum SatelliteNdviComparisonError {
     NonChronologicalAcquisitions,
+    IncompatibleProducts,
 }
 
 /// Compares scene-level NDVI means. This does not claim per-pixel change detection:
@@ -184,12 +185,14 @@ pub fn compare_satellite_ndvi_products(
     if later.acquired_at() <= earlier.acquired_at() {
         return Err(SatelliteNdviComparisonError::NonChronologicalAcquisitions);
     }
+    let change = compare_ndvi_products(earlier, later)
+        .map_err(|_| SatelliteNdviComparisonError::IncompatibleProducts)?;
     Ok(SatelliteNdviTemporalComparison {
         earlier_acquired_at: earlier.acquired_at(),
         later_acquired_at: later.acquired_at(),
         earlier_mean: earlier.mean(),
         later_mean: later.mean(),
-        mean_change: later.mean() - earlier.mean(),
+        mean_change: change.mean_delta(),
     })
 }
 
