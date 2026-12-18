@@ -131,13 +131,13 @@ The existing `SyncCapabilityDocument` is versioned independently and advertises 
 
 The Rust runtime already exposes a platform-neutral `SyncTransportPort::send(&SyncTransportEnvelope) -> Result<SyncServerResponse, Error>` seam and a one-shot FIFO worker that claims, prepares, sends, validates and persists one operation. No concrete HTTP/Supabase transport or strict wire serializer/decoder was found in the inspected workspace. The Edge Function, session-token provider, capability endpoint/cache and server adapter therefore remain separate implementation tasks.
 
-A second independent release gate remains in payload evolution: the core hashes caller-produced canonical bytes but does not implement a schema-specific canonicalizer. The identifier string alone does not prove a canonicalization standard. Each payload kind/schema must have a deterministic canonicalizer and test vectors before it is transport-enabled. Legacy operations and persisted metadata without verified canonical bytes must remain blocked. IndexedDB has not yet implemented the equivalent versioned-payload persistence contract.
+A second independent release gate remains in payload evolution. The core now implements deterministic binary canonicalizers and decoders for measurement schema v1 (`bal-measurement-bin-v1`) and schema v2 (`bal-measurement-bin-v2`), with pinned byte-level Rust test vectors; v2 preserves the subject contract version. This is not yet cross-language proof: the server must independently decode and reproduce the same canonical bytes and SHA-256 digests for each advertised schema pair. Other payload kinds still need their own schema-specific canonicalizers and vectors. Legacy operations and persisted metadata without verified canonical bytes must remain blocked. IndexedDB has not yet implemented the equivalent versioned-payload persistence contract.
 
 The normative response document also defines version-1 batch behavior: an ordered FIFO batch is only a transport container; each item has its own authorization, idempotency key, domain transaction and receipt. Processing stops at the first non-success result. Do not implement a batch endpoint as one all-or-nothing transaction or process items concurrently within one scope unless a new protocol version explicitly changes that rule.
 
 ### Immediate implementation sequence
 
-1. Freeze a schema-specific canonicalization specification and deterministic byte/digest vectors for the first payload kind; do not enable generic JSON serialization by assumption.
+1. Treat measurement v1 and v2 as separate immutable capability pairs; add shared cross-language byte/digest fixtures and a server decoder for each pair the server intends to advertise.
 2. Define a versioned wire representation for the current Rust envelope, capability document and all six response variants, including unknown-field and size-limit policy.
 3. Add strict round-trip and malformed-response tests at the transport boundary before connecting network I/O.
 4. Implement the authenticated capability/session and transport adapter without changing the existing BAL-JSON endpoint.
