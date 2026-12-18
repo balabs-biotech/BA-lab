@@ -1,5 +1,7 @@
 //! Green Tech query contracts for environmental and Earth-observation evidence.
 
+use std::collections::HashSet;
+
 use crate::{EnvironmentalLocationId, ExternalEnvironmentalObservation};
 
 /// A validated, location-scoped time window for external environmental context.
@@ -56,11 +58,9 @@ impl EnvironmentalContextQuery {
         &self,
         observations: &[ExternalEnvironmentalObservation],
     ) -> Result<(), EnvironmentalQueryError> {
-        for (index, observation) in observations.iter().enumerate() {
-            if observations[..index]
-                .iter()
-                .any(|previous| previous.id() == observation.id())
-            {
+        let mut observation_ids = HashSet::with_capacity(observations.len());
+        for observation in observations {
+            if !observation_ids.insert(observation.id()) {
                 return Err(EnvironmentalQueryError::DuplicateObservation);
             }
             if observation.location_id() != &self.location_id {
