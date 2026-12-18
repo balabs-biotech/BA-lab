@@ -91,7 +91,7 @@ pub struct EnvironmentalMetricSummary {
     unit_code: String,
     kind: crate::EnvironmentalObservationKind,
     accepted_count: usize,
-    accepted_sum: f64,
+    accepted_mean: Option<f64>,
     accepted_minimum: Option<f64>,
     accepted_maximum: Option<f64>,
     source_observation_ids: Vec<crate::EnvironmentalObservationId>,
@@ -142,7 +142,7 @@ impl EnvironmentalContextSummary {
                         unit_code: observation.unit_code().to_owned(),
                         kind: observation.kind(),
                         accepted_count: 0,
-                        accepted_sum: 0.0,
+                        accepted_mean: None,
                         accepted_minimum: None,
                         accepted_maximum: None,
                         source_observation_ids: Vec::new(),
@@ -155,8 +155,19 @@ impl EnvironmentalContextSummary {
 
             if observation.quality() == crate::EnvironmentalQuality::Accepted {
                 let value = observation.value();
-                metric.accepted_count += 1;
-                metric.accepted_sum += value;
+                let previous_count = metric.accepted_count;
+                let next_count = previous_count + 1;
+                let divisor = next_count as f64;
+                metric.accepted_mean = Some(match metric.accepted_mean {
+                    None => value,
+                    Some(mean) if (mean >= 0.0 && value >= 0.0) || (mean <= 0.0 && value <= 0.0) => {
+                        mean + (value - mean) / divisor
+                    }
+                    Some(mean) => {
+                        mean * (previous_count as f64 / divisor) + value / divisor
+                    }
+                });
+                metric.accepted_count = next_count;
                 metric.accepted_minimum = Some(
                     metric
                         .accepted_minimum
@@ -200,7 +211,7 @@ impl EnvironmentalContextSummary {
     ) -> Option<f64> {
         self.unique_metric(parameter_code, unit_code, kind)
             .filter(|metric| metric.accepted_count > 0)
-            .map(|metric| metric.accepted_sum / metric.accepted_count as f64)
+            .and_then(|metric| metric.accepted_mean)
     }
 
     pub fn accepted_minimum(
@@ -254,7 +265,7 @@ impl EnvironmentalContextSummary {
     ) -> Option<f64> {
         self.metric_from(provider, dataset, parameter_code, unit_code, kind)
             .filter(|metric| metric.accepted_count > 0)
-            .map(|metric| metric.accepted_sum / metric.accepted_count as f64)
+            .and_then(|metric| metric.accepted_mean)
     }
 
     pub fn accepted_minimum_from(
@@ -319,7 +330,7 @@ impl EnvironmentalMetricSummary {
         self.accepted_count
     }
     pub fn accepted_mean(&self) -> Option<f64> {
-        (self.accepted_count > 0).then(|| self.accepted_sum / self.accepted_count as f64)
+        self.accepted_mean
     }
     pub fn accepted_minimum(&self) -> Option<f64> {
         self.accepted_minimum
