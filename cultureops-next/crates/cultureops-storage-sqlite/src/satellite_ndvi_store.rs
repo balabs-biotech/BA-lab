@@ -420,4 +420,72 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(database);
     }
+
+    #[test]
+    fn ndvi_product_listing_is_chronological_and_revalidates_scene_provenance() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+        let make_evidence = |id: &str, acquired_at: i64| {
+            let scene = SatelliteScene::new(
+                id,
+                EnvironmentalProvider::CopernicusSentinel2,
+                "sentinel-2-l2a",
+                acquired_at,
+                Some(5.0),
+                [-1.0, 35.0, 2.0, 37.0],
+                format!("https://catalogue.example/items/{id}"),
+            )
+            .unwrap();
+            SatelliteSceneEvidence::new(
+                scene,
+                vec![
+                    SatelliteAssetDescriptor::new(
+                        "B04",
+                        Some("image/tiff".to_owned()),
+                        vec!["data".to_owned()],
+                    )
+                    .unwrap(),
+                    SatelliteAssetDescriptor::new(
+                        "B08",
+                        Some("image/tiff".to_owned()),
+                        vec!["data".to_owned()],
+                    )
+                    .unwrap(),
+                ],
+            )
+            .unwrap()
+        };
+        let evidence_z = make_evidence("ndvi-scene-z", 1_700_000_000);
+        let evidence_a = make_evidence("ndvi-scene-a", 1_700_000_000);
+        let evidence_new = make_evidence("ndvi-scene-new", 1_800_000_000);
+        for evidence in [&evidence_new, &evidence_z, &evidence_a] {
+            write.put_satellite_scene_evidence(evidence).unwrap();
+            let product =
+                SatelliteNdviProduct::new(evidence, "B04", "B08", 10, 0, 0, 0.1, 0.8, 0.4)
+                    .unwrap();
+            write.put_satellite_ndvi_product(&product).unwrap();
+        }
+
+        let listed = write.list_satellite_ndvi_products_chronological().unwrap();
+
+        assert_eq!(
+            listed
+                .iter()
+                .map(|product| product.scene_id())
+                .collect::<Vec<_>>(),
+            vec!["ndvi-scene-a", "ndvi-scene-z", "ndvi-scene-new"]
+        );
+        assert_eq!(
+            listed
+                .iter()
+                .map(|product| product.acquired_at())
+                .collect::<Vec<_>>(),
+            vec![1_700_000_000, 1_700_000_000, 1_800_000_000]
+        );
+
+        write.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
 }
