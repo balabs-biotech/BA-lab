@@ -296,14 +296,16 @@ impl WindowCoverage {
             return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
         }
 
-        let dx = actual[0] - expected[0];
-        let dy = actual[3] - expected[3];
-        let determinant = expected[1] * expected[5] - expected[2] * expected[4];
+        // Sentinel2RasterGrid uses GDAL's six-term affine ordering:
+        // [pixel_width, rotation_x, origin_x, rotation_y, pixel_height, origin_y].
+        let dx = actual[2] - expected[2];
+        let dy = actual[5] - expected[5];
+        let determinant = expected[0] * expected[4] - expected[1] * expected[3];
         if !determinant.is_finite() || determinant.abs() < f64::EPSILON {
             return Err(Sentinel2AssetPipelineError::InvalidWindowCoverage);
         }
-        let column = (dx * expected[5] - expected[2] * dy) / determinant;
-        let row = (expected[1] * dy - dx * expected[4]) / determinant;
+        let column = (dx * expected[4] - expected[1] * dy) / determinant;
+        let row = (expected[0] * dy - dx * expected[3]) / determinant;
         let rounded_column = column.round();
         let rounded_row = row.round();
         if (column - rounded_column).abs() > 1e-6
