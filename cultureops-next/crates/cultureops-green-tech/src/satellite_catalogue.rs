@@ -631,4 +631,58 @@ mod satellite_scene_query_tests {
             SatelliteCatalogueError::InvalidQueryCloudCover
         );
     }
+
+    #[test]
+    fn catalogue_exposes_deterministic_chronological_order_without_mutating_ingestion_order() {
+        let older = SatelliteScene::new(
+            "scene-z",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_700_000_000,
+            None,
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-z",
+        )
+        .unwrap();
+        let same_time = SatelliteScene::new(
+            "scene-a",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_700_000_000,
+            None,
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-a",
+        )
+        .unwrap();
+        let newer = SatelliteScene::new(
+            "scene-new",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            None,
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-new",
+        )
+        .unwrap();
+        let catalogue =
+            SatelliteSceneCatalogue::new(vec![newer, older, same_time]).unwrap();
+
+        let chronological = catalogue.chronological_scenes();
+
+        assert_eq!(
+            chronological
+                .iter()
+                .map(|scene| scene.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["scene-a", "scene-z", "scene-new"]
+        );
+        assert_eq!(
+            catalogue
+                .scenes()
+                .iter()
+                .map(|scene| scene.id().as_str())
+                .collect::<Vec<_>>(),
+            vec!["scene-new", "scene-z", "scene-a"]
+        );
+    }
 }
