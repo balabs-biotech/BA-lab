@@ -2717,8 +2717,7 @@ mod tests {
             unit: Some("reflectance".to_owned()),
         };
 
-        let calibrated =
-            metadata.calibrate_f32_samples(&[0.0, 1.0, 32768.0, 65535.0, f32::NAN]);
+        let calibrated = metadata.calibrate_f32_samples(&[0.0, 1.0, 32768.0, 65535.0, f32::NAN]);
         assert_eq!(calibrated.len(), 5);
         assert_eq!(calibrated[0], None);
         assert!((calibrated[1].unwrap() - 0.0001).abs() < 1e-12);
