@@ -781,7 +781,6 @@ mod tests {
         );
     }
 
-}
 
     #[test]
     fn temporal_series_matches_tiles_by_spatial_footprint_not_input_order() {
