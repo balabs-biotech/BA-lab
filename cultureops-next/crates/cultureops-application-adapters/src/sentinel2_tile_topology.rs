@@ -1087,7 +1087,9 @@ impl Sentinel2NdviTileComponentSummary {
 
 #[cfg(test)]
 mod tests {
-    use super::{Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology};
+    use super::{
+        Sentinel2NdviTileComponentSummary, Sentinel2NdviTileTopology, Sentinel2TileSurfaceError,
+    };
     use crate::sentinel2_ndvi::{
         Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid,
     };
@@ -1434,8 +1436,8 @@ mod tests {
                 && edge.relationship() == super::Sentinel2TileComponentRelationship::Split
                 && edge.shared_tile_count() == 1
         }));
-        assert_eq!(lineage.unmatched_previous_components(), &[]);
-        assert_eq!(lineage.unmatched_current_components(), &[]);
+        assert_eq!(lineage.unmatched_previous_components(), &[] as &[usize]);
+        assert_eq!(lineage.unmatched_current_components(), &[] as &[usize]);
     }
 
     #[test]
