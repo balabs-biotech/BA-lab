@@ -526,3 +526,120 @@ mod tests {
         let _ = std::fs::remove_file(database);
     }
 }
+
+
+#[cfg(test)]
+mod change_record_store_tests {
+    use crate::SqliteLocalStore;
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+        UserId,
+    };
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdviChangeRecord, SatelliteScene,
+        SatelliteSceneEvidence,
+    };
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+
+    fn scope() -> LocalStorageScope {
+        LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("ndvi-change-user").unwrap(),
+            OrganizationId::parse("ndvi-change-org").unwrap(),
+            RequestId::parse("ndvi-change-request").unwrap(),
+        ))
+    }
+
+    fn path() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-ndvi-change-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn evidence(id: &str, acquired_at: i64) -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            id,
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            acquired_at,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            format!("https://catalogue.example/items/{id}"),
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![SatelliteAssetDescriptor::new(
+                "B04",
+                Some("image/tiff".to_owned()),
+                vec!["data".to_owned()],
+            )
+            .unwrap()],
+        )
+        .unwrap()
+    }
+
+    fn record() -> SatelliteNdviChangeRecord {
+        SatelliteNdviChangeRecord::new(
+            "change-before",
+            1_700_000_000,
+            "change-after",
+            1_800_000_000,
+            "EPSG:32631",
+            2,
+            1,
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            0.05,
+            1,
+            1,
+            0,
+            0,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn change_record_round_trips_in_scope_and_revalidates_both_scene_provenances() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+        write
+            .put_satellite_scene_evidence(&evidence("change-before", 1_700_000_000))
+            .unwrap();
+        write
+            .put_satellite_scene_evidence(&evidence("change-after", 1_800_000_000))
+            .unwrap();
+        write.put_satellite_ndvi_change_record(&record()).unwrap();
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope()).unwrap();
+        assert_eq!(
+            read.load_satellite_ndvi_change_record("change-before", "change-after")
+                .unwrap(),
+            Some(record())
+        );
+        read.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
+    fn change_record_rejects_missing_or_mismatched_scene_evidence() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+        write
+            .put_satellite_scene_evidence(&evidence("change-before", 1_700_000_001))
+            .unwrap();
+        write
+            .put_satellite_scene_evidence(&evidence("change-after", 1_800_000_000))
+            .unwrap();
+        assert!(write.put_satellite_ndvi_change_record(&record()).is_err());
+        write.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+}
