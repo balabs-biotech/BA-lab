@@ -181,6 +181,10 @@ impl Sentinel2NdviChangeSummary {
                 feature_bbox[2] = feature_bbox[2].max(*longitude);
                 feature_bbox[3] = feature_bbox[3].max(*latitude);
             }
+            let centroid = [
+                ring.iter().take(4).map(|point| point[0]).sum::<f64>() / 4.0,
+                ring.iter().take(4).map(|point| point[1]).sum::<f64>() / 4.0,
+            ];
             match &mut collection_bbox {
                 Some(bounds) => {
                     bounds[0] = bounds[0].min(feature_bbox[0]);
@@ -199,6 +203,7 @@ impl Sentinel2NdviChangeSummary {
                     "width": footprint.width(),
                     "height": footprint.height(),
                     "source_crs": footprint.crs(),
+                    "centroid": centroid,
                     "earlier_acquired_at": self.earlier_acquired_at,
                     "later_acquired_at": self.later_acquired_at,
                     "improved_pixels": footprint.improved_pixels(),
