@@ -459,7 +459,10 @@ mod tests {
         assert_eq!(change.improved_pixels(), 1);
         assert_eq!(change.degraded_pixels(), 1);
         assert_eq!(change.no_data_pixels(), 1);
-        assert_eq!(change.deltas(), &[Some(0.3), Some(-0.2), None]);
+        let deltas = change.deltas();
+        assert!((deltas[0].unwrap() - 0.3).abs() < 1e-12);
+        assert!((deltas[1].unwrap() + 0.2).abs() < 1e-12);
+        assert_eq!(deltas[2], None);
 
         assert!(matches!(
             compare_authenticated_satellite_ndvi_rasters(
