@@ -83,4 +83,16 @@ mod tests {
             Err(ReferenceResolutionError::NotFound)
         );
     }
+
+    #[test]
+    fn rejects_malformed_material_identifiers_as_contract_mismatches() {
+        let catalogue = catalogue();
+        let resolver = LaboratoryMaterialCatalogResolver::new(&catalogue);
+        let reference = MaterialCatalogReference::new("MAT-\\nAGAR").unwrap();
+
+        assert_eq!(
+            require_resolved_material(&resolver, &reference),
+            Err(ReferenceResolutionError::ContractMismatch)
+        );
+    }
 }
