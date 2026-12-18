@@ -4,6 +4,9 @@ use crate::sentinel2_ndvi::Sentinel2NdviChangeSummary;
 pub trait Sentinel2NdviTileTopology {
     /// Returns deterministic connected components; isolated tiles are singleton components.
     fn tile_connected_components(&self) -> Vec<Vec<usize>>;
+
+    /// Returns aggregate pixel statistics for each connected component.
+    fn tile_component_summaries(&self) -> Vec<Sentinel2NdviTileComponentSummary>;
 }
 
 impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
@@ -44,9 +47,32 @@ impl Sentinel2NdviTileTopology for Sentinel2NdviChangeSummary {
     }
 }
 
+
+/// Bounded aggregate statistics for one connected spatial component.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Sentinel2NdviTileComponentSummary {
+    tile_indices: Vec<usize>,
+    improved_pixels: usize,
+    degraded_pixels: usize,
+    stable_pixels: usize,
+    no_data_pixels: usize,
+}
+
+impl Sentinel2NdviTileComponentSummary {
+    pub fn tile_indices(&self) -> &[usize] { &self.tile_indices }
+    pub fn tile_count(&self) -> usize { self.tile_indices.len() }
+    pub fn improved_pixels(&self) -> usize { self.improved_pixels }
+    pub fn degraded_pixels(&self) -> usize { self.degraded_pixels }
+    pub fn stable_pixels(&self) -> usize { self.stable_pixels }
+    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
+    pub fn total_pixels(&self) -> usize {
+        self.improved_pixels + self.degraded_pixels + self.stable_pixels + self.no_data_pixels
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::Sentinel2NdviTileTopology;
+    use super::{Sentinel2NdviTileTopology, Sentinel2NdviTileComponentSummary};
     use crate::sentinel2_ndvi::{Sentinel2NdviChangeAccumulator, Sentinel2RasterBand, Sentinel2RasterGrid};
 
     fn summary_with_tiles(origins: &[(f64, f64)]) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
@@ -76,5 +102,14 @@ mod tests {
             (500_100.0, 4_100_000.0),
         ]);
         assert_eq!(summary.tile_connected_components(), vec![vec![0, 1, 2], vec![3]]);
+        let components = summary.tile_component_summaries();
+        assert_eq!(components.len(), 2);
+        assert_eq!(components[0].tile_indices(), &[0, 1, 2]);
+        assert_eq!(components[0].tile_count(), 3);
+        assert_eq!(components[0].improved_pixels(), 3);
+        assert_eq!(components[0].total_pixels(), 3);
+        assert_eq!(components[1].tile_indices(), &[3]);
+        assert_eq!(components[1].total_pixels(), 1);
+        let _: Option<Sentinel2NdviTileComponentSummary> = components.first().cloned();
     }
 }
