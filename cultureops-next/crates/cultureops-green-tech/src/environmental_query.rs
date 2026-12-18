@@ -1155,4 +1155,55 @@ mod tests {
             Err(NasaPowerResponseError::DateOutsideRequestedRange)
         );
     }
+    #[test]
+    fn environmental_context_summary_keeps_mean_finite_when_accepted_sum_would_overflow() {
+        let query = query();
+        let first = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-overflow-mean-1").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "radiation",
+            1.0e308,
+            "W/m2",
+            1_800_000_000,
+            1_800_010_000,
+            1_800_100_000,
+            None,
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap();
+        let second = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-overflow-mean-2").unwrap(),
+            EnvironmentalLocationId::parse("field-north").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "radiation",
+            1.0e308,
+            "W/m2",
+            1_800_010_000,
+            1_800_020_000,
+            1_800_100_000,
+            None,
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        )
+        .unwrap();
+
+        let summary =
+            EnvironmentalContextSummary::build(&query, &[first, second]).unwrap();
+
+        assert_eq!(
+            summary.accepted_mean(
+                "radiation",
+                "W/m2",
+                EnvironmentalObservationKind::GriddedEstimate
+            ),
+            Some(1.0e308)
+        );
+    }
+
 }
