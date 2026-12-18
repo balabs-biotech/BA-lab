@@ -224,6 +224,38 @@ impl Sentinel2NdviChangeSummary {
         Ok(collection)
     }
 
+    /// Finds tile pairs that share a non-zero boundary segment in the same CRS.
+    /// Corner-only contact is not considered adjacency.
+    pub fn tile_adjacencies(&self) -> Vec<Sentinel2NdviTileAdjacency> {
+        let footprints = self.tile_footprints();
+        let mut adjacencies = Vec::new();
+        for first in 0..footprints.len() {
+            for second in (first + 1)..footprints.len() {
+                if !same_coordinate_reference_system(footprints[first].crs(), footprints[second].crs()) {
+                    continue;
+                }
+                let mut shared_length: f64 = 0.0;
+                for first_edge in 0..4 {
+                    let a = footprints[first].corners()[first_edge];
+                    let b = footprints[first].corners()[(first_edge + 1) % 4];
+                    for second_edge in 0..4 {
+                        let c = footprints[second].corners()[second_edge];
+                        let d = footprints[second].corners()[(second_edge + 1) % 4];
+                        shared_length = shared_length.max(shared_collinear_segment_length(a, b, c, d));
+                    }
+                }
+                if shared_length > 1e-8 {
+                    adjacencies.push(Sentinel2NdviTileAdjacency {
+                        first_tile_index: first,
+                        second_tile_index: second,
+                        shared_edge_length: shared_length,
+                    });
+                }
+            }
+        }
+        adjacencies
+    }
+
     /// Returns tile footprints in their native source CRS. Coordinates are
     /// intentionally not labelled WGS84; callers must reproject before using
     /// an RFC 7946 GeoJSON or web-map layer.
@@ -251,6 +283,44 @@ impl Sentinel2NdviChangeSummary {
             }
         }).collect()
     }
+}
+
+/// Pair of NDVI tiles sharing a boundary segment (indices refer to summary.tiles()).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sentinel2NdviTileAdjacency {
+    first_tile_index: usize,
+    second_tile_index: usize,
+    shared_edge_length: f64,
+}
+
+impl Sentinel2NdviTileAdjacency {
+    pub fn first_tile_index(&self) -> usize { self.first_tile_index }
+    pub fn second_tile_index(&self) -> usize { self.second_tile_index }
+    pub fn shared_edge_length(&self) -> f64 { self.shared_edge_length }
+}
+
+fn shared_collinear_segment_length(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> f64 {
+    const TOLERANCE: f64 = 1e-7;
+    let dx = b[0] - a[0];
+    let dy = b[1] - a[1];
+    let length = dx.hypot(dy);
+    if !length.is_finite() || length <= TOLERANCE {
+        return 0.0;
+    }
+    let distance_from_line = |point: [f64; 2]| {
+        ((point[0] - a[0]) * dy - (point[1] - a[1]) * dx).abs() / length
+    };
+    if distance_from_line(c) > TOLERANCE || distance_from_line(d) > TOLERANCE {
+        return 0.0;
+    }
+    let ux = dx / length;
+    let uy = dy / length;
+    let project = |point: [f64; 2]| (point[0] - a[0]) * ux + (point[1] - a[1]) * uy;
+    let c_projection = project(c);
+    let d_projection = project(d);
+    let overlap_start = 0.0_f64.max(c_projection.min(d_projection));
+    let overlap_end = length.min(c_projection.max(d_projection));
+    (overlap_end - overlap_start).max(0.0)
 }
 
 /// Polygon footprint of one change tile, expressed in the tile's native CRS.
