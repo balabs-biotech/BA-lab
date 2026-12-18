@@ -715,4 +715,46 @@ mod tests {
         );
     }
 
-}}
+}
+
+    #[test]
+    fn temporal_series_matches_tiles_by_spatial_footprint_not_input_order() {
+        use super::Sentinel2NdviTemporalSeries;
+
+        fn make_summary(
+            earlier: i64,
+            later: i64,
+            tiles: &[(f64, bool)],
+        ) -> crate::sentinel2_ndvi::Sentinel2NdviChangeSummary {
+            let mut accumulator = Sentinel2NdviChangeAccumulator::new(earlier, later, 0.01).unwrap();
+            for (x, degraded) in tiles {
+                let grid = Sentinel2RasterGrid::new(
+                    "EPSG:32631",
+                    [10.0, 0.0, *x, 0.0, -10.0, 4_100_000.0],
+                );
+                let before_value = if *degraded { 0.5 } else { 0.2 };
+                let after_value = if *degraded { 0.2 } else { 0.4 };
+                let before = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(before_value)], grid.clone());
+                let after = Sentinel2RasterBand::new_georeferenced("NDVI", 1, 1, vec![Some(after_value)], grid);
+                accumulator.push_window(&before, &after).unwrap();
+            }
+            accumulator.finish().unwrap()
+        }
+
+        let first = make_summary(1_700_000_000, 1_710_000_000, &[(500_000.0, true), (500_100.0, false)]);
+        let second = make_summary(1_710_000_000, 1_720_000_000, &[(500_100.0, true), (500_000.0, false)]);
+        let series = Sentinel2NdviTemporalSeries::from_summaries(&[&first, &second]).unwrap();
+        let first_tiles = series.observations()[0].tiles();
+        let second_tiles = series.observations()[1].tiles();
+        assert_eq!(first_tiles.len(), 2);
+        assert_eq!(second_tiles.len(), 2);
+        assert_eq!(first_tiles[0].grid().transform()[2], 500_000.0);
+        assert_eq!(second_tiles[0].grid().transform()[2], 500_000.0);
+        assert_eq!(first_tiles[0].degraded_pixels(), 1);
+        assert_eq!(second_tiles[0].degraded_pixels(), 0);
+        assert_eq!(first_tiles[1].grid().transform()[2], 500_100.0);
+        assert_eq!(second_tiles[1].grid().transform()[2], 500_100.0);
+        assert_eq!(first_tiles[1].degraded_pixels(), 0);
+        assert_eq!(second_tiles[1].degraded_pixels(), 1);
+    }
+}
