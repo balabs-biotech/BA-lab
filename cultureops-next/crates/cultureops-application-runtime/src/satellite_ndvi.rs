@@ -974,6 +974,10 @@ mod tests {
         assert_eq!(maps.len(), 1);
         assert_eq!(maps[0]["coordinate_reference_system"], "EPSG:4326");
         assert_eq!(maps[0]["features"][0]["properties"]["improved_pixels"], 1);
+        assert_eq!(
+            maps[0]["features"][0]["properties"]["algorithm_version"],
+            "ndvi-change-v1"
+        );
         assert!(maps[0]["bbox"].is_array());
 
         drop(store);
