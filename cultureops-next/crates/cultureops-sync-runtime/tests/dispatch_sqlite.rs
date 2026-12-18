@@ -2120,7 +2120,7 @@ fn sqlite_delivery_claims_are_isolated_by_user_even_for_identical_operation_ids(
     let store = SqliteLocalStore::open(&path).unwrap();
 
     for scope in [&first_scope, &second_scope] {
-        let operation = SyncOperation::new(operation_id.clone(), scope.clone(), "payload");
+        let operation = SyncOperation::new(operation_id.clone(), scope.clone(), "payload".to_owned());
         let mut transaction = store.begin_local(scope).unwrap();
         store.enqueue(&mut transaction, scope, operation).unwrap();
         transaction.commit().unwrap();
