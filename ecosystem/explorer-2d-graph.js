@@ -176,13 +176,18 @@ export function createPublicMycologyNetwork(sourceTree, hub, options = {}) {
   // Species and organism records belong to one shared biological orbit,
   // even when their Notion hierarchy places them at different depths.
   const organismOrbitRadius = 70 + 3 * (options.coreStep ?? 48);
-  for (const node of nodes) {
-    if (node.rootId !== hub.id || node.level === 0 || node.data?.relationOnly) continue;
-    if (!/fiche d[’']organisme|fiche d[’']esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i.test(node.title)) continue;
-    const angle = Number.isFinite(node.angle) ? node.angle : Math.atan2(node.y, node.x);
+  const organismOrbitNodes = nodes
+    .filter((node) => node.rootId === hub.id && node.level > 0 && !node.data?.relationOnly)
+    .filter((node) => /fiche d[’']organisme|fiche d[’']esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i.test(node.title))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  // Keep every canonical organism/species page on one shared orbit and
+  // distribute anchors evenly so sibling branches cannot collapse into arcs.
+  organismOrbitNodes.forEach((node, index) => {
+    const angle = -Math.PI / 2 + (Math.PI * 2 * index) / organismOrbitNodes.length;
+    node.angle = angle;
     node.x = Math.cos(angle) * organismOrbitRadius;
     node.y = Math.sin(angle) * organismOrbitRadius;
-  }
+  });
   // Reference-only pages are positioned inside their relevant territory, but
   // are detached from the canonical parent chain after layout.
   for (const node of nodes) {
