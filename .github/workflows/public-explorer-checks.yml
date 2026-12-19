@@ -37,6 +37,8 @@ on:
       - "scripts/test-public-academy-notion-adapter.mjs"
       - "scripts/test-vernpixi-shared-engine.mjs"
       - "scripts/test-public-explorer-browser.mjs"
+      - "scripts/test-explorer-2d.mjs"
+      - "scripts/test-bal-homepage-browser.mjs"
       - "scripts/test-bal-brand-identity.mjs"
       - ".github/workflows/public-explorer-checks.yml"
 
@@ -59,6 +61,8 @@ jobs:
           node --check ecosystem/explorer-2d-graph.js
           node --check ecosystem-core/explorer-2d-network.js
           node --check ecosystem-core/explorer-2d-pixi.js
+          node --check scripts/test-explorer-2d.mjs
+          node --check scripts/test-bal-homepage-browser.mjs
       - name: Verify BAL brand identity and Sétif location
         run: node scripts/test-bal-brand-identity.mjs
       - name: Verify public Notion graph in all languages
@@ -86,11 +90,19 @@ jobs:
         run: node scripts/test-public-explorer-browser.mjs
         env:
           PUBLIC_EXPLORER_BASE_URL: http://127.0.0.1:8787
+      - name: Verify BAL homepage and explorer branding in Chromium
+        run: node scripts/test-bal-homepage-browser.mjs
+        env:
+          BAL_SITE_BASE_URL: http://127.0.0.1:8787
+      - name: Verify public 2D progressive connection reveal
+        run: node scripts/test-explorer-2d.mjs
+        env:
+          BALABS_EXPLORER_URL: http://127.0.0.1:8787/ecosystem/explorer-2d.html?lang=fr
       - name: Upload public explorer screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: public-explorer-browser-qa
-          path: artifacts/public-explorer-browser/
+          path: artifacts/public-explorer-browser/\n            artifacts/bal-identity/
           if-no-files-found: warn
           retention-days: 14
