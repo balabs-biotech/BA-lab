@@ -233,3 +233,8 @@ body{
  #app.balabs-ui>.top .brand-lockup{width:min(70vw,260px)!important}
  #app.balabs-ui .hero{gap:22px!important}
 }
+
+
+/* Official lockup: preserve its native proportions without cropping its wordmark. */
+#app.balabs-ui .brand-logo,
+#app.balabs-ui .foot-brand-logo{max-height:none!important;height:auto!important;object-fit:contain!important}
