@@ -120,11 +120,11 @@ try {
     assert.ok(JSON.parse(overviewEdgeDepths).every(depth => depth <= 1), 'The initial overview must limit itself to primary hierarchy conduits');
     assert.ok(JSON.parse(overviewEdgeDepths).includes(1), 'The initial overview must retain the first real Notion hierarchy links');
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-overview.png`, fullPage: false });
-    await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click();
+    await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click();
     await page.waitForTimeout(600);
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
     console.log('progressive zoom diagnostic', JSON.stringify({overviewVisibleCount,zoomDebug}));
-    await page.waitForFunction(initialScale => Number(document.querySelector('#field')?.dataset.scale||0) > initialScale + .03, overviewMetrics.scale, { timeout: 12000 });
+    await page.waitForFunction(() => Number(document.querySelector('#field')?.dataset.scale||0) >= 1.3, undefined, { timeout: 12000 });
     const zoomedMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));
     assert.ok(zoomedMetrics.scale > overviewMetrics.scale, `Zoom controls must increase the camera scale (${overviewMetrics.scale} -> ${zoomedMetrics.scale})`);
     const zoomedEdgeDepths = await page.locator('#field').getAttribute('data-visible-edge-depths');
