@@ -18,6 +18,7 @@ on:
       - "scripts/test-public-academy-notion-adapter.mjs"
       - "scripts/test-vernpixi-shared-engine.mjs"
       - "scripts/test-public-explorer-browser.mjs"
+      - "scripts/test-explorer-2d.mjs"
       - "scripts/test-bal-brand-identity.mjs"
       - ".github/workflows/public-explorer-checks.yml"
   pull_request:
