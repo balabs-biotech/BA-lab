@@ -72,7 +72,7 @@ for(const lang of languages){
  assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
- const organismNodes=graph.nodes.filter(node=>node.rootId===center.id&&node.level>0&&!node.data?.relationOnly&&/organisme|esp[eè]ce|organism|species|strain|الكائن|النوع/i.test(node.title));
+ const organismNodes=graph.nodes.filter(node=>node.rootId===center.id&&node.level>0&&!node.data?.relationOnly&&/fiche d[’']organisme|fiche d[’']esp[eè]ce|organisme|esp[eè]ce|organism|species|strain|ficha do organismo|ficha da esp[eé]cie|الكائن|النوع/i.test(node.title));
  assert.ok(organismNodes.length>=20,`${lang}: the mycology organism orbit must include all canonical organism and species records`);
  const organismRadii=organismNodes.map(node=>Math.hypot(node.x,node.y));
  assert.ok(organismRadii.every(radius=>Math.abs(radius-organismRadii[0])<1e-7),`${lang}: every mycology organism must sit on one shared orbit`);
