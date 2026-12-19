@@ -1,0 +1,104 @@
+/* BAL — Biotechnologie Appliquée | official identity layer */
+:root{
+ --bal-navy:#071b36;
+ --bal-blue:#087eaa;
+ --bal-blue-light:#16a6c6;
+ --bal-gold:#c58a3e;
+ --bal-gold-light:#e1b86d;
+ --bal-ivory:#f3eee3;
+ --bal-charcoal:#17212b;
+}
+#app.balabs-ui>.top{
+ border-bottom:1px solid rgba(197,138,62,.52)!important;
+ padding:12px 0 16px!important;
+ gap:18px!important;
+}
+#app.balabs-ui>.top .brand{
+ display:flex!important;align-items:center!important;gap:12px!important;
+ min-width:0;
+}
+#app.balabs-ui>.top .brand-lockup{
+ display:flex;align-items:center;justify-content:center;
+ width:clamp(190px,25vw,310px);
+ min-width:0;padding:5px 9px;
+ background:linear-gradient(135deg,#f8f4eb 0%,#ece5d7 100%);
+ border:1px solid rgba(197,138,62,.45);
+ border-radius:9px;
+ box-shadow:0 5px 18px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.8);
+}
+#app.balabs-ui>.top .brand-logo{
+ display:block;width:100%;height:auto;max-height:72px;object-fit:contain;
+}
+#app.balabs-ui>.top #brandSubtitle{
+ display:block;margin:0!important;
+ color:#d8c6a7!important;
+ font:700 10px/1.4 Inter,system-ui,sans-serif!important;
+ letter-spacing:.16em!important;text-transform:uppercase;
+ white-space:nowrap;
+}
+#app.balabs-ui>.top .lang{
+ border-color:rgba(197,138,62,.38)!important;
+ color:#e9e4d9!important;background:rgba(7,27,54,.72)!important;
+}
+#app.balabs-ui>.top .lang[aria-pressed=true]{
+ color:#071b36!important;background:linear-gradient(135deg,#e1b86d,#c58a3e)!important;
+ border-color:#e1b86d!important;
+}
+#app.balabs-ui>.site-nav{
+ border-color:rgba(197,138,62,.24)!important;
+}
+#app.balabs-ui>.site-nav a:hover,
+#app.balabs-ui>.site-nav a:focus-visible{
+ color:var(--bal-gold-light)!important;
+}
+#app.balabs-ui .hero .eyebrow,
+#app.balabs-ui .scenehead small,
+#app.balabs-ui .feature-kicker,
+#app.balabs-ui .work-kicker,
+#app.balabs-ui .method-kicker{
+ color:var(--bal-gold-light)!important;
+}
+#app.balabs-ui .hero h1 span,
+#app.balabs-ui .hero h1 em,
+#app.balabs-ui .feature-title em,
+#app.balabs-ui .about-title em{
+ color:var(--bal-gold-light)!important;
+}
+#app.balabs-ui .hero-action-primary,
+#app.balabs-ui .hero-actions .hero-action-primary{
+ color:#081d37!important;
+ background:linear-gradient(135deg,#e2bd7b,#bd8037)!important;
+ border-color:#d8a95e!important;
+ box-shadow:0 8px 24px rgba(7,27,54,.28)!important;
+}
+#app.balabs-ui .hero-action-secondary{
+ border-color:rgba(22,166,198,.65)!important;
+}
+#app.balabs-ui>.foot{
+ border-top:1px solid rgba(197,138,62,.45)!important;
+}
+#app.balabs-ui>.foot .foot-brand{
+ display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+}
+#app.balabs-ui>.foot .foot-home{
+ display:flex;align-items:center;justify-content:center;
+ width:min(230px,62vw);padding:5px 9px;
+ background:linear-gradient(135deg,#f8f4eb,#ece5d7);
+ border:1px solid rgba(197,138,62,.48);border-radius:8px;
+}
+#app.balabs-ui>.foot .foot-brand-logo{display:block;width:100%;height:auto;object-fit:contain}
+#app.balabs-ui>.foot .foot-note{color:#c9c1b1!important}
+#app.balabs-ui>.foot .foot-nav a:hover{color:var(--bal-gold-light)!important}
+@media(max-width:760px){
+ #app.balabs-ui>.top{align-items:center!important;flex-wrap:wrap!important;row-gap:10px!important}
+ #app.balabs-ui>.top .brand{width:100%;justify-content:space-between}
+ #app.balabs-ui>.top .brand-lockup{width:min(72vw,270px);padding:4px 7px}
+ #app.balabs-ui>.top .brand-logo{max-height:58px}
+ #app.balabs-ui>.top #brandSubtitle{font-size:9px!important;letter-spacing:.1em!important}
+ #app.balabs-ui>.top .tools{width:100%;justify-content:flex-start}
+ #app.balabs-ui>.foot .foot-brand{gap:10px}
+}
+@media(max-width:390px){
+ #app.balabs-ui>.top .brand-lockup{width:min(68vw,230px)}
+ #app.balabs-ui>.top #brandSubtitle{font-size:8px!important;letter-spacing:.06em!important}
+}
