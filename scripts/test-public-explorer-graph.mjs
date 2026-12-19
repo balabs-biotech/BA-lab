@@ -72,6 +72,13 @@ for(const lang of languages){
  assert.ok(relationOnlyPages.every(node=>graph.edges.some(edge=>edge.verified&&edge.basis==="notion-link"&&(edge.a.id===node.id||edge.b.id===node.id))),`${lang}: every reference-only page must retain a documented Notion link`);
  assert.ok(graph.edges.filter(edge=>edge.fractal).every(edge=>edge.a.id===edge.b.parent),"Hierarchy filaments must preserve actual page parentage");
  assert.ok(graph.edges.filter(edge=>edge.cross&&edge.verified).every(edge=>["notion-link","page-content"].includes(edge.basis)));
+ const organismNodes=graph.nodes.filter(node=>node.rootId===center.id&&node.level>0&&!node.data?.relationOnly&&/organisme|esp[eè]ce|organism|species|strain|الكائن|النوع/i.test(node.title));
+ assert.ok(organismNodes.length>=20,`${lang}: the mycology organism orbit must include all canonical organism and species records`);
+ const organismRadii=organismNodes.map(node=>Math.hypot(node.x,node.y));
+ assert.ok(organismRadii.every(radius=>Math.abs(radius-organismRadii[0])<1e-7),`${lang}: every mycology organism must sit on one shared orbit`);
+ const organismAngles=organismNodes.map(node=>((Math.atan2(node.y,node.x)+Math.PI*2)%(Math.PI*2))).sort((a,b)=>a-b);
+ const organismGaps=organismAngles.map((angle,index)=>(organismAngles[(index+1)%organismAngles.length]-angle+Math.PI*2)%(Math.PI*2));
+ assert.ok(organismGaps.every(gap=>Math.abs(gap-Math.PI*2/organismNodes.length)<1e-7),`${lang}: mycology organisms must be evenly distributed around their shared orbit`);
  assert.ok(graph.stats.localAnastomoses>0,"The public overview must retain the Academy engine local biological anastomoses");
  assert.equal(graph.stats.interterritoryAnastomoses,8,"The eight scientific universes must be joined by eight visual-only ring hyphae");
  assert.equal(graph.stats.interterritoryConnected,true,"The eight universe territories must form one connected mycelial network");
