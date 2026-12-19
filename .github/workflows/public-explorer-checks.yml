@@ -22,6 +22,9 @@ on:
       - ".github/workflows/public-explorer-checks.yml"
   pull_request:
     paths:
+      - "ecosystem/index.html"
+      - "ecosystem/bal-brand-identity.css"
+      - "ecosystem/assets/bal-biotechnologie-appliquee.svg"
       - "ecosystem/explorer-2d.html"
       - "ecosystem/explorer-2d.js"
       - "ecosystem/explorer-2d-pixi.js"
