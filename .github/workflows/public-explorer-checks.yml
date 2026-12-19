@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths:
+      - "ecosystem/index.html"
+      - "ecosystem/bal-brand-identity.css"
+      - "ecosystem/assets/bal-biotechnologie-appliquee.svg"
       - "ecosystem/explorer-2d.html"
       - "ecosystem/explorer-2d.js"
       - "ecosystem/explorer-2d-pixi.js"
@@ -15,6 +18,7 @@ on:
       - "scripts/test-public-academy-notion-adapter.mjs"
       - "scripts/test-vernpixi-shared-engine.mjs"
       - "scripts/test-public-explorer-browser.mjs"
+      - "scripts/test-bal-brand-identity.mjs"
       - ".github/workflows/public-explorer-checks.yml"
   pull_request:
     paths:
@@ -50,6 +54,8 @@ jobs:
           node --check ecosystem/explorer-2d-graph.js
           node --check ecosystem-core/explorer-2d-network.js
           node --check ecosystem-core/explorer-2d-pixi.js
+      - name: Verify BAL brand identity and Sétif location
+        run: node scripts/test-bal-brand-identity.mjs
       - name: Verify public Notion graph in all languages
         run: node scripts/test-public-explorer-graph.mjs
       - name: Verify public Petri-sphere geometry and page lineage
