@@ -1,47 +1,51 @@
-# BA Labs — visual system
+# BAL — système d’identité visuelle
 
-This is the active visual layer for the public BA Labs ecosystem page.
+Référence active de l'identité du site public BAL — Biotechnologie Appliquée.
 
-## Integration
+## Logo officiel
 
-`ecosystem/index.html` loads the stylesheets in this order:
+Le fichier `assets/bal-biotechnologie-appliquee.svg` contient le lockup fourni par la direction de BAL : symbole ramifié bleu et or, lettrage BAL et signature « Biotechnologie Appliquée ». Il est utilisé dans l'en-tête, le pied de page et l'explorateur 2D. Ne pas recréer le lettrage avec une police de substitution et ne pas déformer le rapport largeur/hauteur.
 
-1. `site-base.css` — foundational layout and legacy fallback styling.
-2. `brand-system.css` — BA Labs brand tokens and editorial homepage styling.
-3. `site-overrides.css` — final, page-specific visual corrections.
+## Palette de référence
 
-The page root (`#app`) carries the `.balabs-ui` class. The brand stylesheet is therefore part of the live page, not an opt-in or future integration.
-
-## Brand tokens
-
-| Token | Value | Intended use |
+| Token | Valeur | Usage |
 |---|---|---|
-| Graphite | `#111B1D` | Main background |
-| Forest | `#263B38` | Surfaces and cards |
-| Copper | `#B96B4D` | Actions and accents |
-| Mineral | `#D1D0C5` | Main body text |
-| Paper | `#F2F1E9` | Headings |
-| Muted | `#9BAEA4` | Secondary text |
-| Line | `#40534D` | Borders and separators |
+| Bleu nuit | `#071B36` | Fonds principaux, surfaces institutionnelles |
+| Bleu profond | `#102B49` | Cartes, navigation et surfaces secondaires |
+| Bleu pétrole | `#087EAA` | Accent scientifique et éléments interactifs |
+| Cyan | `#16A6C6` | Accent lumineux, focus et survols |
+| Or | `#C58A3E` | Actions, filets et détails institutionnels |
+| Or clair | `#E1B86D` | Titres accentués et micro-typographie |
+| Ivoire | `#F3EEE3` | Fonds de présentation du logo et contrastes clairs |
+| Anthracite | `#17212B` | Texte et surfaces sombres complémentaires |
 
-## Scope and ownership
+## Source de vérité CSS
 
-- This stylesheet owns editorial presentation for the header, hero, featured work, eight-universe directory, method section and footer.
-- It also styles selected WebGL interface surfaces, including focus and branch-navigation controls.
-- It does not own 3D scene generation, graph topology, camera movement, node selection or navigation logic.
-- `engine-v2.js` and `constellation-3d.js` remain the owners of the interactive 3D experience.
-- The stylesheet is loaded only by the public ecosystem page; it does not style the Batch Tracker application.
+- `bal-brand-identity.css` est la dernière couche de l'identité et porte les variables `--bal-*`.
+- `brand-system.css`, `site-overrides.css` et les feuilles de raffinement historiques assurent encore des règles de structure et de compatibilité. Leurs anciennes palettes ne doivent pas être considérées comme la charte officielle.
+- L'ordre de chargement des feuilles dans `ecosystem/index.html` est intentionnel : ne pas déplacer la couche d'identité finale avant les feuilles qu'elle doit harmoniser.
 
-## Accessibility and responsive behavior
+## Périmètre
 
-- Visible keyboard focus states
-- Touch targets sized for mobile use
-- Responsive layouts for desktop, tablet and narrow mobile screens
-- Reduced-motion preferences respected
+Cette identité concerne le site public `ecosystem/` et son explorateur 2D. Elle ne modifie ni les applications opérationnelles, ni le Batch Tracker, ni BA Labs Academy.
 
-## Maintenance rules
+## Typographie et composition
 
-- Keep the stylesheet order documented above; `site-overrides.css` intentionally has final cascade priority.
-- Do not remove engine-generated selectors merely because they are absent from static HTML.
-- When changing selectors that affect the WebGL interface, run the ecosystem regression and browser smoke checks.
-- Keep 3D engine behavior changes isolated from editorial CSS cleanup.
+- Utiliser une sans-serif contemporaine, nette et lisible pour l'interface.
+- Respecter la signature typographique intégrée au logo officiel : aucun texte de substitution à l'intérieur du lockup.
+- Préserver une hiérarchie éditoriale nette, des largeurs de lecture maîtrisées et des espacements généreux.
+- Utiliser les dégradés bleu/or avec retenue ; éviter les effets métalliques excessifs sur les éléments d'interface.
+
+## Accessibilité et responsive
+
+- Focus clavier visible et contrasté.
+- Cibles tactiles adaptées aux écrans mobiles.
+- Mise en page adaptée au desktop, à la tablette et au mobile.
+- Préférences `prefers-reduced-motion` respectées.
+
+## Maintenance et régressions
+
+- Conserver les tests d'identité et les tests navigateur du site public.
+- Après modification du logo, vérifier son chargement dans l'en-tête, le pied de page et l'explorateur 2D.
+- Toute modification du moteur interactif doit rester isolée et suivre `REGRESSION-POLICY.md`.
+- Ne pas remplacer l'expérience 3D/2D ou ses interactions dans le cadre d'une simple harmonisation graphique.
