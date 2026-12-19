@@ -117,8 +117,8 @@ try {
     if(viewport.name==='mobile')assert.ok(overviewCamera.scale < .62, 'Mobile overview camera must fit the eight outer inoculation territories, not only the central identity nodes: '+JSON.stringify(overviewCamera));
     const overviewEdgeDepths = await page.locator('#field').getAttribute('data-visible-edge-depths');
     assert.ok(overviewEdgeDepths, 'The renderer must expose the generations actually drawn in the overview');
-    assert.ok(JSON.parse(overviewEdgeDepths).every(depth => depth <= 3), 'The overview must include all canonical Notion hierarchy generations');
-    assert.ok(JSON.parse(overviewEdgeDepths).includes(3), 'The initial overview must expose the deepest real Notion links before zoom');
+    assert.ok(JSON.parse(overviewEdgeDepths).every(depth => depth <= 1), 'The initial overview must limit itself to primary hierarchy conduits');
+    assert.ok(JSON.parse(overviewEdgeDepths).includes(1), 'The initial overview must retain the first real Notion hierarchy links');
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-overview.png`, fullPage: false });
     await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click(); await page.locator('#zoomIn').click();
     await page.waitForTimeout(600);
@@ -127,6 +127,8 @@ try {
     await page.waitForFunction(initialScale => Number(document.querySelector('#field')?.dataset.scale||0) > initialScale + .03, overviewMetrics.scale, { timeout: 12000 });
     const zoomedMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));
     assert.ok(zoomedMetrics.scale > overviewMetrics.scale, `Zoom controls must increase the camera scale (${overviewMetrics.scale} -> ${zoomedMetrics.scale})`);
+    const zoomedEdgeDepths = await page.locator('#field').getAttribute('data-visible-edge-depths');
+    assert.ok(JSON.parse(zoomedEdgeDepths || '[]').some(depth => depth >= 2), 'Zooming into the public explorer must progressively reveal deeper Notion hierarchy links');
     await page.locator('#reset').click();
     const nav = page.locator('#accessibleNodes button');
     await page.waitForFunction(() => document.querySelectorAll('#accessibleNodes button').length >= 8);
