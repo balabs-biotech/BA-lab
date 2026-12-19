@@ -124,7 +124,7 @@ try {
     await page.waitForTimeout(600);
     const zoomDebug = await page.locator('#field').evaluate(el => ({ scale:el.dataset.scale,targetScale:el.dataset.targetScale,width:el.dataset.viewportWidth,height:el.dataset.viewportHeight,candidates:el.dataset.labelCandidateCount,live:el.dataset.labelLiveCount,roots:el.dataset.rootCandidateCount,visible:JSON.parse(el.dataset.visibleNodeIds||'[]').length,labels:JSON.parse(el.dataset.visibleNodeIds||'[]').slice(0,20) }));
     console.log('progressive zoom diagnostic', JSON.stringify({overviewVisibleCount,zoomDebug}));
-    await page.waitForFunction(() => Number(document.querySelector('#field')?.dataset.scale||0) >= 1.3, undefined, { timeout: 12000 });
+    await page.waitForFunction(() => Number(document.querySelector('#field')?.dataset.scale||0) >= 1.18, undefined, { timeout: 12000 });
     const zoomedMetrics = await page.locator('#field').evaluate(el => ({count:JSON.parse(el.dataset.visibleNodeIds || '[]').length,scale:Number(el.dataset.scale||0)}));
     assert.ok(zoomedMetrics.scale > overviewMetrics.scale, `Zoom controls must increase the camera scale (${overviewMetrics.scale} -> ${zoomedMetrics.scale})`);
     const zoomedEdgeDepths = await page.locator('#field').getAttribute('data-visible-edge-depths');

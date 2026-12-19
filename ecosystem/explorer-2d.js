@@ -1,17 +1,17 @@
-import { createPixiRenderer } from "./explorer-2d-pixi.js?v=public-petri-sphere-20261215";
-import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=public-petri-sphere-20261215";
+import { createPixiRenderer } from "./explorer-2d-pixi.js?v=bal-identity-visibility-20261219";
+import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=bal-identity-visibility-20261219";
 const LANGS=["fr","en","ar","pt"];
 const COPY={
-fr:{title:"Réseau vivant",desc:"La mycologie au cœur de BA Labs, reliée à huit univers scientifiques autonomes.",hint:"GLISSER · PINCER POUR ZOOMER · CLIQUER POUR EXPLORER",root:"UNIVERS",branch:"BRANCHE",leaf:"RESSOURCE",open:"Ouvrir la ressource ↗",children:"ramifications",home:"Vue globale",loading:"Déploiement du réseau…",error:"Impossible de charger le réseau.",focus:"Centrer",back:"Vue précédente",count:"éléments",relations:"Connexions documentées",index:"Pages",indexTitle:"Pages documentées",indexEyebrow:"CARTOGRAPHIE NOTION",indexSearch:"Rechercher une page ou un sujet…",indexEmpty:"Aucune page correspondante."},
-en:{title:"Living network",desc:"Mycology at the heart of BA Labs, connected to eight independent scientific universes.",hint:"DRAG · PINCH TO ZOOM · CLICK TO EXPLORE",root:"UNIVERSE",branch:"BRANCH",leaf:"RESOURCE",open:"Open resource ↗",children:"branches",home:"Overview",loading:"Growing the network…",error:"Could not load the network.",focus:"Focus",back:"Previous view",count:"items",relations:"Documented connections",index:"Pages",indexTitle:"Documented pages",indexEyebrow:"NOTION MAP",indexSearch:"Search a page or topic…",indexEmpty:"No matching pages."},
-ar:{title:"الشبكة الحية",desc:"علم الفطريات في قلب BA Labs، مرتبط بثمانية عوالم علمية مستقلة.",hint:"اسحب · كبّر بإصبعين · انقر للاستكشاف",root:"العالم",branch:"فرع",leaf:"مورد",open:"افتح المورد ↗",children:"تفرعات",home:"نظرة عامة",loading:"جارٍ بناء الشبكة…",error:"تعذّر تحميل الشبكة.",focus:"تركيز",back:"المنظور السابق",count:"عنصر",relations:"روابط موثقة",index:"الصفحات",indexTitle:"الصفحات الموثقة",indexEyebrow:"خريطة NOTION",indexSearch:"ابحث عن صفحة أو موضوع…",indexEmpty:"لا توجد صفحات مطابقة."},
-pt:{title:"Rede viva",desc:"A micologia no centro da BA Labs, ligada a oito universos científicos autónomos.",hint:"ARRASTAR · PINÇA PARA ZOOM · CLIQUE PARA EXPLORAR",root:"UNIVERSO",branch:"RAMO",leaf:"RECURSO",open:"Abrir recurso ↗",children:"ramificações",home:"Visão geral",loading:"A expandir a rede…",error:"Não foi possível carregar a rede.",focus:"Focar",back:"Vista anterior",count:"itens",relations:"Ligações documentadas",index:"Páginas",indexTitle:"Páginas documentadas",indexEyebrow:"MAPA NOTION",indexSearch:"Pesquisar página ou tema…",indexEmpty:"Nenhuma página correspondente."}};
+fr:{title:"Réseau vivant",desc:"La mycologie au cœur de BAL, reliée à huit univers scientifiques autonomes.",hint:"GLISSER · PINCER POUR ZOOMER · CLIQUER POUR EXPLORER",root:"UNIVERS",branch:"BRANCHE",leaf:"RESSOURCE",open:"Ouvrir la ressource ↗",children:"ramifications",home:"Vue globale",loading:"Déploiement du réseau…",error:"Impossible de charger le réseau.",focus:"Centrer",back:"Vue précédente",count:"éléments",relations:"Connexions documentées",index:"Pages",indexTitle:"Pages documentées",indexEyebrow:"CARTOGRAPHIE NOTION",indexSearch:"Rechercher une page ou un sujet…",indexEmpty:"Aucune page correspondante."},
+en:{title:"Living network",desc:"Mycology at the heart of BAL, connected to eight independent scientific universes.",hint:"DRAG · PINCH TO ZOOM · CLICK TO EXPLORE",root:"UNIVERSE",branch:"BRANCH",leaf:"RESOURCE",open:"Open resource ↗",children:"branches",home:"Overview",loading:"Growing the network…",error:"Could not load the network.",focus:"Focus",back:"Previous view",count:"items",relations:"Documented connections",index:"Pages",indexTitle:"Documented pages",indexEyebrow:"NOTION MAP",indexSearch:"Search a page or topic…",indexEmpty:"No matching pages."},
+ar:{title:"الشبكة الحية",desc:"علم الفطريات في قلب BAL، مرتبط بثمانية عوالم علمية مستقلة.",hint:"اسحب · كبّر بإصبعين · انقر للاستكشاف",root:"العالم",branch:"فرع",leaf:"مورد",open:"افتح المورد ↗",children:"تفرعات",home:"نظرة عامة",loading:"جارٍ بناء الشبكة…",error:"تعذّر تحميل الشبكة.",focus:"تركيز",back:"المنظور السابق",count:"عنصر",relations:"روابط موثقة",index:"الصفحات",indexTitle:"الصفحات الموثقة",indexEyebrow:"خريطة NOTION",indexSearch:"ابحث عن صفحة أو موضوع…",indexEmpty:"لا توجد صفحات مطابقة."},
+pt:{title:"Rede viva",desc:"A micologia no centro da BAL, ligada a oito universos científicos autónomos.",hint:"ARRASTAR · PINÇA PARA ZOOM · CLIQUE PARA EXPLORAR",root:"UNIVERSO",branch:"RAMO",leaf:"RECURSO",open:"Abrir recurso ↗",children:"ramificações",home:"Visão geral",loading:"A expandir a rede…",error:"Não foi possível carregar a rede.",focus:"Focar",back:"Vista anterior",count:"itens",relations:"Ligações documentadas",index:"Páginas",indexTitle:"Páginas documentadas",indexEyebrow:"MAPA NOTION",indexSearch:"Pesquisar página ou tema…",indexEmpty:"Nenhuma página correspondente."}};
 
 const HUB={
- fr:{id:"mycology-center",title:"🍄 Mycologie",description:"Le cœur identitaire et opérationnel de BA Labs : diversité fongique, physiologie, taxonomie, cultures, multiplication, substrats, interactions, applications, production et contrôle qualité.",url:"https://app.notion.com/p/3e273152f1718161b154d8b8fc50f063"},
- en:{id:"mycology-center",title:"🍄 Mycology",description:"The identity and operational core of BA Labs: fungal diversity, physiology, taxonomy, cultures, propagation, substrates, interactions, applications, production and quality control.",url:"https://app.notion.com/p/40173152f17181019838de83de8173f3"},
- ar:{id:"mycology-center",title:"🍄 علم الفطريات",description:"القلب العلمي والتشغيلي لـ BA Labs: التنوع الفطري، وعلم وظائف الأعضاء، والتصنيف، والزراعة والإكثار، والركائز، والتفاعلات، والتطبيقات، والإنتاج ومراقبة الجودة.",url:"https://app.notion.com/p/40173152f171813ba690d5064844f54a"},
- pt:{id:"mycology-center",title:"🍄 Micologia",description:"O núcleo identitário e operacional da BA Labs: diversidade fúngica, fisiologia, taxonomia, culturas, multiplicação, substratos, interações, aplicações, produção e controlo de qualidade.",url:"https://app.notion.com/p/40173152f171814dad1adcd7559c7823"}
+ fr:{id:"mycology-center",title:"🍄 Mycologie",description:"Le cœur identitaire et opérationnel de BAL : diversité fongique, physiologie, taxonomie, cultures, multiplication, substrats, interactions, applications, production et contrôle qualité.",url:"https://app.notion.com/p/3e273152f1718161b154d8b8fc50f063"},
+ en:{id:"mycology-center",title:"🍄 Mycology",description:"The identity and operational core of BAL: fungal diversity, physiology, taxonomy, cultures, propagation, substrates, interactions, applications, production and quality control.",url:"https://app.notion.com/p/40173152f17181019838de83de8173f3"},
+ ar:{id:"mycology-center",title:"🍄 علم الفطريات",description:"القلب العلمي والتشغيلي لـ BAL: التنوع الفطري، وعلم وظائف الأعضاء، والتصنيف، والزراعة والإكثار، والركائز، والتفاعلات، والتطبيقات، والإنتاج ومراقبة الجودة.",url:"https://app.notion.com/p/40173152f171813ba690d5064844f54a"},
+ pt:{id:"mycology-center",title:"🍄 Micologia",description:"O núcleo identitário e operacional da BAL: diversidade fúngica, fisiologia, taxonomia, culturas, multiplicação, substratos, interações, aplicações, produção e controlo de qualidade.",url:"https://app.notion.com/p/40173152f171814dad1adcd7559c7823"}
 };
 const $=id=>document.getElementById(id),canvas=$("field"),reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let pixiRenderer=null,relationIndex=new Map();
@@ -102,7 +102,7 @@ function updateBreadcrumbs(){
  const nav=$("crumbs");if(!nav)return;nav.replaceChildren();
  const path=[];let current=selected;
  while(current){path.unshift(current);current=current.parent?byId.get(current.parent):null;}
- if(!path.length){const li=el("li","", "BA Labs");nav.append(li);return;}
+ if(!path.length){const li=el("li","", "BAL");nav.append(li);return;}
  path.forEach((node,index)=>{const li=el("li",""),button=el("button","breadcrumb-link",node.title);button.type="button";button.setAttribute("aria-current",index===path.length-1?"page":"false");button.onclick=()=>focusNode(node);li.append(button);nav.append(li);});
 }
 function renderPageIndex(query=""){
@@ -199,7 +199,7 @@ function updateUI(){
   legend.replaceChildren();
   ["notion","content","hypha"].forEach((kind,i)=>{const item=el("span",kind);item.append(el("i",""),document.createTextNode(labels[i]));legend.append(item);});
  }
- if(!document.getElementById("inlineExplorer"))document.title="BA Labs — "+t("title");
+ if(!document.getElementById("inlineExplorer"))document.title="BAL — "+t("title");
 
 }
 function zoom(f,x=w/2,y=h/2){const next=clamp(targetScale*f,.26,selected?12:3.2),ratio=next/targetScale;targetOffset.x=(x-w/2)-(x-w/2-targetOffset.x)*ratio;targetOffset.y=(y-h/2)-(y-h/2-targetOffset.y)*ratio;targetScale=next;startAnimation();if(reduced){scale=targetScale;offset={...targetOffset};draw();renderAccessible();}}

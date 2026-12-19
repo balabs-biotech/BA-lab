@@ -121,7 +121,7 @@ assert.match(explorer,/function renderPageIndex\(/,"The public explorer must exp
 assert.match(explorer,/nodes\.filter\(node=>node\.data\?\.notionId\)/,"The page index must be generated from all graph nodes, not a hand-maintained subset");
 assert.match(readFileSync(new URL("../ecosystem/explorer-2d.html",import.meta.url),"utf8"),/id="pageIndexResults"/,"The public explorer must render the searchable page index");
 const publicRenderer=readFileSync(new URL("../ecosystem/explorer-2d-pixi.js",import.meta.url),"utf8");
-assert.match(publicRenderer,/backgroundColor: 0x0c1424/,"The public visual theme must use BA Labs night blue");
+assert.match(publicRenderer,/backgroundColor: 0x071b36/,"The public visual theme must use BA Labs night blue");
 assert.match(publicRenderer,/fullRootLabels: true/,"The desktop overview must show complete scientific universe names");
 assert.match(publicRenderer,/hub: 1\.5/,"Public hub filaments must use the Academy stroke weight");
 assert.match(publicRenderer,/primary: 1\.5/,"Public primary filaments must use the Academy stroke weight");
