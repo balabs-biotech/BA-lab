@@ -1,15 +1,15 @@
 import { createPixiRenderer as createSharedPixiRenderer } from "../ecosystem-core/explorer-2d-pixi.js";
 
 const PUBLIC_PALETTE = {
-  publicCore: 0xc18a54,
-  microbiology: 0x789fbb,
-  plants: 0xb39a67,
-  ecology: 0x719a91,
-  bioprocesses: 0xb87958,
-  biomaterials: 0xc5b89d,
-  instrumentation: 0x8da9bd,
-  digital: 0x9b91b7,
-  physical: 0xd0b57d
+  publicCore: 0xc58a3e,
+  microbiology: 0x16a6c6,
+  plants: 0xe1b86d,
+  ecology: 0x3b8a93,
+  bioprocesses: 0xc58a3e,
+  biomaterials: 0xd5c6a5,
+  instrumentation: 0x68a9c7,
+  digital: 0x9a92bd,
+  physical: 0xe1b86d
 };
 const PUBLIC_LINE_WIDTHS = {
   hub: 1.5,
@@ -42,12 +42,12 @@ export function createPixiRenderer(canvas) {
     straightenOverviewHierarchy: true,
     routeRootRelationsAlongRing: false,
     routeCrossRelationsAlongRing: false,
-    backgroundColor: 0x0c1424,
-    fieldGlowColor: 0x17263a,
-    starColor: 0xded9cc,
-    accentColor: 0xc18a54,
-    textColor: 0xe8e4d9,
-    contentLinkColor: 0x89aebc,
+    backgroundColor: 0x071b36,
+    fieldGlowColor: 0x102b49,
+    starColor: 0xf3eee3,
+    accentColor: 0xc58a3e,
+    textColor: 0xf3eee3,
+    contentLinkColor: 0x16a6c6,
     colorRootLabels: true,
     highlightHubSubpages: true,
     centerRootLabelAbove: true,
