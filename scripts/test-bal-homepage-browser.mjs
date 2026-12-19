@@ -13,6 +13,7 @@ try{
   const brand=await page.evaluate(()=>{
    const logo=document.querySelector('.brand-logo');
    const footer=document.querySelector('.foot-brand-logo');
+   if(footer)footer.loading='eager';
    const root=document.querySelector('#app');
    const style=getComputedStyle(document.body);
    const identity=getComputedStyle(root);
