@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 await mkdir('artifacts/bal-identity', {recursive:true});
-const base=(process.env.BAL_SITE_BASE_URL||'http://127.0.0.1:8787').replace(/\\/$/,'');
+const base=process.env.BAL_SITE_BASE_URL||'http://127.0.0.1:8787';
 const browser=await chromium.launch({headless:true});
 try{
  for(const viewport of [{name:'desktop',width:1440,height:1000},{name:'mobile',width:390,height:844}]){
