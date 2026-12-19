@@ -1,5 +1,5 @@
-import { createPixiRenderer } from "./explorer-2d-pixi.js?v=public-petri-sphere-20261215";
-import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=public-petri-sphere-20261215";
+import { createPixiRenderer } from "./explorer-2d-pixi.js?v=bal-identity-visibility-20261219";
+import { createPublicMycologyNetwork } from "./explorer-2d-graph.js?v=bal-identity-visibility-20261219";
 const LANGS=["fr","en","ar","pt"];
 const COPY={
 fr:{title:"Réseau vivant",desc:"La mycologie au cœur de BA Labs, reliée à huit univers scientifiques autonomes.",hint:"GLISSER · PINCER POUR ZOOMER · CLIQUER POUR EXPLORER",root:"UNIVERS",branch:"BRANCHE",leaf:"RESSOURCE",open:"Ouvrir la ressource ↗",children:"ramifications",home:"Vue globale",loading:"Déploiement du réseau…",error:"Impossible de charger le réseau.",focus:"Centrer",back:"Vue précédente",count:"éléments",relations:"Connexions documentées",index:"Pages",indexTitle:"Pages documentées",indexEyebrow:"CARTOGRAPHIE NOTION",indexSearch:"Rechercher une page ou un sujet…",indexEmpty:"Aucune page correspondante."},
