@@ -4,6 +4,10 @@
 //! HDF4 container decoding and extraction of the Nadir_Reflectance SDS remain
 //! the responsibility of a platform-specific raster adapter.
 
+use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
+
+use crate::StacDownloadedAsset;
+
 /// Spectral bands in the MCD43A4 Nadir_Reflectance SDS (one-based product index).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Mcd43a4Band {
@@ -260,7 +264,6 @@ mod accumulation_tests {
         assert_eq!(accumulator.finish(), Err(Error::NoValidPixels));
     }
 }
-
 #[cfg(test)]
 mod asset_pipeline_tests {
     use super::{
@@ -409,10 +412,6 @@ mod asset_pipeline_tests {
 }
 
 
-use cultureops_green_tech::{SatelliteNdviProduct, SatelliteSceneEvidence};
-
-use crate::StacDownloadedAsset;
-
 /// Bounds the temporary decoded memory and work for one MCD43A4 scene.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Mcd43a4RasterWindowDecodeLimits {
@@ -548,12 +547,18 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
         return Err(Mcd43a4AssetPipelineError::SceneMismatch);
     }
     if evidence.scene().provider() != cultureops_green_tech::EnvironmentalProvider::NasaModis
-        || !matches!(evidence.scene().collection(), "MCD43A4.v061" | "MCD43A4_061")
+        || !matches!(
+            evidence.scene().collection(),
+            "MCD43A4.v061" | "MCD43A4_061"
+        )
     {
         return Err(Mcd43a4AssetPipelineError::UnsupportedProvider);
     }
     if asset.key != "data"
-        || !evidence.assets().iter().any(|candidate| candidate.key() == "data")
+        || !evidence
+            .assets()
+            .iter()
+            .any(|candidate| candidate.key() == "data")
     {
         return Err(Mcd43a4AssetPipelineError::AssetIdentityMismatch);
     }
@@ -571,14 +576,9 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
                 ));
             }
             decoded_windows += 1;
-            let pixel_count = window
-                .width
-                .checked_mul(window.height)
-                .ok_or_else(|| {
-                    Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::InvalidWindow,
-                    )
-                })?;
+            let pixel_count = window.width.checked_mul(window.height).ok_or_else(|| {
+                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
+            })?;
             if pixel_count == 0
                 || pixel_count > limits.max_window_pixels()
                 || window.red_samples.len() != pixel_count
