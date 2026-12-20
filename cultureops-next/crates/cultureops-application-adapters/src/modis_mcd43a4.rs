@@ -7,9 +7,9 @@
 /// Spectral bands in the MCD43A4 Nadir_Reflectance SDS (one-based product index).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Mcd43a4Band {
-    Blue,
     Red,
     NearInfrared,
+    Blue,
     Green,
     ShortwaveInfrared1,
     ShortwaveInfrared2,
@@ -20,9 +20,9 @@ impl Mcd43a4Band {
     /// Returns the one-based band index in the product's seven-band dimension.
     pub const fn product_index(self) -> usize {
         match self {
-            Self::Blue => 1,
-            Self::Red => 2,
-            Self::NearInfrared => 3,
+            Self::Red => 1,
+            Self::NearInfrared => 2,
+            Self::Blue => 3,
             Self::Green => 4,
             Self::ShortwaveInfrared1 => 5,
             Self::ShortwaveInfrared2 => 6,
@@ -64,8 +64,8 @@ mod tests {
 
     #[test]
     fn mcd43a4_maps_red_and_near_infrared_to_the_product_band_indices() {
-        assert_eq!(Mcd43a4Band::Red.product_index(), 2);
-        assert_eq!(Mcd43a4Band::NearInfrared.product_index(), 3);
+        assert_eq!(Mcd43a4Band::Red.product_index(), 1);
+        assert_eq!(Mcd43a4Band::NearInfrared.product_index(), 2);
     }
 
     #[test]
