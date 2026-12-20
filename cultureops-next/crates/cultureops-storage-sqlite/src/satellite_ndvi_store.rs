@@ -805,7 +805,6 @@ mod tests {
         let _ = std::fs::remove_file(database);
     }
 
-
     #[test]
     fn trend_summary_rejects_incompatible_history_and_remains_scope_isolated() {
         let database = path();
@@ -874,7 +873,6 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(database);
     }
-
 }
 
 #[cfg(test)]
