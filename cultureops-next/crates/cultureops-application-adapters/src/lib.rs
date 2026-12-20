@@ -70,15 +70,12 @@ pub use material_catalog::LaboratoryMaterialCatalogResolver;
 pub use measurement_composition::{
     build_validated_measurement_register, MeasurementCompositionError,
 };
+pub use modis_mcd43a4::{calculate_mcd43a4_ndvi, calibrate_mcd43a4_nbar, Mcd43a4Band};
 pub use mycology_composition::{
     build_mycology_composition, MycologyComposition, MycologyCompositionError,
     MycologyObservationEventLinkError, MycologyTimelineEntry,
 };
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
-pub use modis_mcd43a4::{
-    calculate_mcd43a4_ndvi, calibrate_mcd43a4_nbar, Mcd43a4Band,
-};
-
 pub use nasa_power::{
     build_nasa_power_daily_query, decode_nasa_power_daily_response, NasaPowerClientError,
     NasaPowerClock, NasaPowerDailyClient, NasaPowerDecodeError,
