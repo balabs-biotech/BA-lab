@@ -2749,4 +2749,14 @@ mod tests {
         };
         assert_eq!(overflow.calibrate_sample(2.0), None);
     }
+
+    #[test]
+    fn modis_is_explicitly_rejected_until_a_real_stac_endpoint_is_configured() {
+        assert!(matches!(
+            super::StacProviderConfig::for_provider(
+                EnvironmentalProvider::NasaModis
+            ),
+            Err(super::StacProviderConfigError::UnsupportedProvider)
+        ));
+    }
 }
