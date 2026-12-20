@@ -21,6 +21,15 @@ for (const language of languages) {
   const nodes = [];
   const visit = list => (list || []).forEach(node => { nodes.push(node); visit(node.children); });
   visit(manifest.domains);
+  const catalogue = nodes.filter(node => node.notionId === 'd0fbe1d779344eb58bc240fe7876ae0e');
+  assert.equal(catalogue.length, 1, language + ': public catalogue page must appear exactly once in the canonical tree');
+  const catalogueTitles = {
+    fr: 'CATALOGUE PUBLIC — Ressources publiables',
+    en: 'PUBLIC CATALOGUE — Publishable resources',
+    ar: 'الفهرس العام — الموارد القابلة للنشر',
+    pt: 'Catálogo público — recursos publicáveis',
+  };
+  assert.equal(catalogue[0].title, catalogueTitles[language], language + ': public catalogue title is not localized');
   assert.ok(nodes.length >= 100, language + ': mapped hierarchy is unexpectedly shallow');
 
   const ids = new Set();
