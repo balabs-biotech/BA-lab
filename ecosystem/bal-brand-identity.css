@@ -161,3 +161,266 @@ body{
   #app.balabs-ui>.top .brand-lockup{width:min(68vw,230px)}
   #app.balabs-ui>.top #brandSubtitle{font-size:8px!important;letter-spacing:.06em!important}
 }
+
+
+/* Homepage composition — BAL institutional gateway.
+   This is the final owner for header, primary navigation and home hero.
+   Older sheets may retain component behavior, but not the visual direction here. */
+#app.balabs-ui>.top{
+  min-height:94px!important;
+  padding:13px clamp(18px,4vw,58px)!important;
+  gap:22px!important;
+  align-items:center!important;
+}
+#app.balabs-ui>.top .brand{gap:15px!important}
+#app.balabs-ui>.top .brand-lockup{
+  width:clamp(205px,23vw,285px)!important;
+  padding:5px 10px!important;
+  border-radius:7px!important;
+  box-shadow:0 8px 24px rgba(0,0,0,.18)!important;
+}
+#app.balabs-ui>.top #brandSubtitle{
+  max-width:110px!important;
+  white-space:normal!important;
+  font-size:9px!important;
+  line-height:1.5!important;
+  letter-spacing:.14em!important;
+}
+#app.balabs-ui>.top .tools{gap:7px!important}
+#app.balabs-ui>.top .lang{
+  min-height:34px!important;
+  padding:7px 10px!important;
+  border-radius:3px!important;
+  font-size:9px!important;
+  letter-spacing:.07em!important;
+}
+#app.balabs-ui>.site-nav{
+  min-height:52px!important;
+  justify-content:center!important;
+  gap:clamp(16px,2.8vw,42px)!important;
+  padding:0 clamp(14px,3vw,42px)!important;
+  border-inline:0!important;
+  border-radius:0!important;
+}
+#app.balabs-ui>.site-nav a{
+  flex:0 0 auto!important;
+  padding:17px 0 15px!important;
+  font-size:9px!important;
+  letter-spacing:.12em!important;
+}
+#app.balabs-ui>.site-nav a:after{
+  height:2px!important;
+  background:var(--bal-gold-light)!important;
+}
+#app.balabs-ui>.site-nav a:hover,
+#app.balabs-ui>.site-nav a:focus-visible{color:var(--bal-gold-light)!important}
+
+#app.balabs-ui #accueil.hero{
+  position:relative!important;
+  isolation:isolate!important;
+  display:grid!important;
+  grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr)!important;
+  grid-template-rows:auto auto!important;
+  align-items:center!important;
+  gap:clamp(18px,2.4vw,34px)!important;
+  min-height:min(760px,calc(100svh - 146px))!important;
+  padding:clamp(42px,6vw,88px) clamp(22px,5vw,76px) 54px!important;
+  overflow:hidden!important;
+  color:var(--bal-ivory)!important;
+  background:
+    radial-gradient(ellipse at 82% 12%,rgba(8,126,170,.18),transparent 34%),
+    radial-gradient(ellipse at 12% 90%,rgba(197,138,62,.09),transparent 31%),
+    linear-gradient(135deg,#071b36 0%,#102b49 58%,#071b36 100%)!important;
+  border-bottom:1px solid rgba(197,138,62,.34)!important;
+}
+#app.balabs-ui #accueil.hero:before{
+  content:""!important;
+  position:absolute!important;
+  z-index:-1!important;
+  inset:0!important;
+  opacity:.42!important;
+  background:
+    linear-gradient(90deg,#071b36 0%,rgba(7,27,54,.92) 39%,rgba(7,27,54,.24) 100%),
+    radial-gradient(circle at 50% 50%,transparent 0 35%,rgba(7,27,54,.28) 76%)!important;
+  pointer-events:none!important;
+}
+#app.balabs-ui #accueil.hero>.hero-micrograph{
+  position:relative!important;
+  z-index:0!important;
+  grid-column:2!important;
+  grid-row:1 / span 2!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-height:360px!important;
+  max-height:590px!important;
+  object-fit:cover!important;
+  object-position:center!important;
+  border:1px solid rgba(225,184,109,.28)!important;
+  border-radius:4px!important;
+  opacity:.78!important;
+  filter:grayscale(.42) contrast(1.08) brightness(.78)!important;
+  box-shadow:0 28px 70px rgba(0,0,0,.34)!important;
+}
+#app.balabs-ui #accueil.hero>div:first-of-type{
+  position:relative!important;
+  z-index:2!important;
+  grid-column:1!important;
+  grid-row:1!important;
+  align-self:end!important;
+  max-width:680px!important;
+}
+#app.balabs-ui #accueil.hero .eyebrow{
+  color:var(--bal-gold-light)!important;
+  font-size:10px!important;
+  line-height:1.6!important;
+  letter-spacing:.16em!important;
+}
+#app.balabs-ui #accueil.hero h1{
+  max-width:10ch!important;
+  margin:22px 0 20px!important;
+  color:var(--bal-ivory)!important;
+  font:500 clamp(48px,6.5vw,88px)/.98 Inter,system-ui,sans-serif!important;
+  letter-spacing:-.075em!important;
+  text-wrap:balance!important;
+}
+#app.balabs-ui #accueil.hero h1 span{
+  color:var(--bal-gold-light)!important;
+  font-style:normal!important;
+  text-shadow:0 10px 36px rgba(197,138,62,.12)!important;
+}
+#app.balabs-ui #accueil.hero>div:first-of-type>p{
+  max-width:54ch!important;
+  color:#d0d9e1!important;
+  font-size:clamp(14px,1.12vw,17px)!important;
+  line-height:1.85!important;
+}
+#app.balabs-ui #accueil.hero .hero-actions{gap:20px!important;margin-top:30px!important}
+#app.balabs-ui #accueil.hero .hero-action-primary{
+  min-height:48px!important;
+  padding:15px 20px!important;
+  border-radius:2px!important;
+  background:linear-gradient(135deg,var(--bal-gold-light),var(--bal-gold))!important;
+  color:var(--bal-navy)!important;
+  border:1px solid var(--bal-gold-light)!important;
+  font-size:10px!important;
+  letter-spacing:.12em!important;
+  box-shadow:0 12px 30px rgba(0,0,0,.22)!important;
+}
+#app.balabs-ui #accueil.hero .hero-action-primary:hover{
+  transform:translateY(-2px)!important;
+  filter:brightness(1.06)!important;
+}
+#app.balabs-ui #accueil.hero .hero-action-secondary{
+  min-height:44px!important;
+  color:var(--bal-ivory)!important;
+  border-bottom:1px solid rgba(225,184,109,.65)!important;
+  font-size:9px!important;
+}
+#app.balabs-ui #accueil.hero .aside{
+  position:relative!important;
+  z-index:2!important;
+  grid-column:1!important;
+  grid-row:2!important;
+  align-self:start!important;
+  display:flex!important;
+  flex-direction:column!important;
+  gap:7px!important;
+  max-width:390px!important;
+  margin:0!important;
+  padding:17px 20px!important;
+  border:1px solid rgba(225,184,109,.24)!important;
+  border-inline-start:2px solid var(--bal-gold)!important;
+  border-radius:2px!important;
+  background:rgba(16,43,73,.82)!important;
+  color:#cbd6df!important;
+  box-shadow:0 14px 36px rgba(0,0,0,.16)!important;
+  backdrop-filter:blur(10px)!important;
+}
+#app.balabs-ui #accueil.hero .aside b{
+  color:var(--bal-gold-light)!important;
+  font-size:10px!important;
+  letter-spacing:.13em!important;
+}
+#app.balabs-ui #accueil.hero .aside>span{
+  color:#d0d9e1!important;
+  font-size:12px!important;
+  line-height:1.65!important;
+}
+#app.balabs-ui #accueil.hero .aside-link{
+  margin-top:3px!important;
+  color:var(--bal-ivory)!important;
+  font-size:9px!important;
+  letter-spacing:.1em!important;
+  text-transform:uppercase!important;
+}
+#app.balabs-ui #accueil.hero .hero-credit{
+  position:absolute!important;
+  z-index:3!important;
+  inset-inline-end:clamp(22px,5vw,76px)!important;
+  bottom:14px!important;
+  max-width:48%!important;
+  color:rgba(243,238,227,.72)!important;
+  font-size:8px!important;
+  letter-spacing:.08em!important;
+  text-align:end!important;
+}
+@media(max-width:900px){
+  #app.balabs-ui>.top{flex-wrap:wrap!important}
+  #app.balabs-ui>.top .brand{flex:1 1 auto!important}
+  #app.balabs-ui>.site-nav{
+    justify-content:flex-start!important;
+    gap:22px!important;
+    overflow-x:auto!important;
+    overflow-y:hidden!important;
+    white-space:nowrap!important;
+    scrollbar-width:none!important;
+    -webkit-overflow-scrolling:touch!important;
+  }
+  #app.balabs-ui>.site-nav::-webkit-scrollbar{display:none!important}
+  #app.balabs-ui #accueil.hero{
+    grid-template-columns:minmax(0,1fr) minmax(260px,.82fr)!important;
+    min-height:620px!important;
+    padding:48px 28px 52px!important;
+  }
+  #app.balabs-ui #accueil.hero>.hero-micrograph{min-height:320px!important}
+}
+@media(max-width:680px){
+  #app.balabs-ui>.top{padding:12px 16px!important;gap:10px!important}
+  #app.balabs-ui>.top .brand{width:100%!important;justify-content:space-between!important}
+  #app.balabs-ui>.top .brand-lockup{width:min(66vw,250px)!important}
+  #app.balabs-ui>.top #brandSubtitle{max-width:82px!important;font-size:8px!important}
+  #app.balabs-ui>.top .tools{width:100%!important;justify-content:flex-start!important}
+  #app.balabs-ui>.site-nav{min-height:46px!important;gap:20px!important;padding-inline:16px!important}
+  #app.balabs-ui>.site-nav a{font-size:8px!important;letter-spacing:.08em!important}
+  #app.balabs-ui #accueil.hero{
+    display:flex!important;
+    flex-direction:column!important;
+    align-items:stretch!important;
+    gap:18px!important;
+    min-height:0!important;
+    padding:44px 20px 50px!important;
+  }
+  #app.balabs-ui #accueil.hero>div:first-of-type{order:1!important}
+  #app.balabs-ui #accueil.hero>.hero-micrograph{
+    order:2!important;
+    width:100%!important;
+    height:clamp(190px,54vw,300px)!important;
+    min-height:0!important;
+    max-height:none!important;
+    object-fit:cover!important;
+  }
+  #app.balabs-ui #accueil.hero .aside{order:3!important;max-width:none!important}
+  #app.balabs-ui #accueil.hero .hero-credit{
+    position:static!important;
+    order:4!important;
+    max-width:none!important;
+    text-align:start!important;
+    margin-top:-8px!important;
+  }
+  #app.balabs-ui #accueil.hero h1{font-size:clamp(46px,13vw,68px)!important;margin:17px 0!important}
+  #app.balabs-ui #accueil.hero .hero-actions{gap:12px!important;margin-top:22px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  #app.balabs-ui #accueil.hero .hero-action-primary{transition:none!important}
+}
