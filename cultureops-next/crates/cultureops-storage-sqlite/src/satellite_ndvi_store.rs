@@ -234,8 +234,7 @@ impl SqliteTransaction {
         earlier_scene_id: &str,
         later_scene_id: &str,
     ) -> Result<Option<SatelliteNdviChangeRecord>, SqliteStorageError> {
-        let structured_key =
-            satellite_ndvi_change_record_key(earlier_scene_id, later_scene_id);
+        let structured_key = satellite_ndvi_change_record_key(earlier_scene_id, later_scene_id);
         let legacy_key = format!("{earlier_scene_id}::{later_scene_id}");
         let payload = self
             .get_record(CHANGE_RECORD_TYPE, &structured_key)?
