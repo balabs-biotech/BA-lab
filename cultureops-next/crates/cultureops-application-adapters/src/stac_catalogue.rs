@@ -686,7 +686,7 @@ impl StacProviderConfig {
                 "https://earth-search.aws.element84.com/v1/search",
                 "sentinel-2-l2a",
             ),
-            EnvironmentalProvider::NasaPower => {
+            EnvironmentalProvider::NasaPower | EnvironmentalProvider::NasaModis => {
                 return Err(StacProviderConfigError::UnsupportedProvider);
             }
         };
