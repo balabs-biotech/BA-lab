@@ -11,6 +11,7 @@ pub enum SatelliteNdviError {
     PixelCountOverflow,
     InvalidStatistics,
     InvalidTemporalComparison,
+    InsufficientTemporalSamples,
 }
 
 /// Stable processing identifier for the current NDVI calculation contract.
@@ -206,6 +207,123 @@ pub fn compare_ndvi_products(
         no_data_pixel_delta: later.no_data_pixels as i128 - earlier.no_data_pixels as i128,
         zero_reflectance_pixel_delta: later.zero_reflectance_pixels as i128
             - earlier.zero_reflectance_pixels as i128,
+    })
+}
+
+
+/// A statistical trend over compatible, strictly chronological NDVI summaries.
+/// The slope is a linear-regression estimate in mean-NDVI units per day; it is
+/// an observation trend, not a claim about ecological cause or ground truth.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdviTrend {
+    first_scene_id: String,
+    last_scene_id: String,
+    sample_count: usize,
+    elapsed_seconds: i64,
+    start_mean_ndvi: f64,
+    end_mean_ndvi: f64,
+    net_mean_delta: f64,
+    mean_delta_per_day: f64,
+    minimum_observed_mean: f64,
+    maximum_observed_mean: f64,
+}
+
+impl SatelliteNdviTrend {
+    pub fn first_scene_id(&self) -> &str {
+        &self.first_scene_id
+    }
+    pub fn last_scene_id(&self) -> &str {
+        &self.last_scene_id
+    }
+    pub fn sample_count(&self) -> usize {
+        self.sample_count
+    }
+    pub fn elapsed_seconds(&self) -> i64 {
+        self.elapsed_seconds
+    }
+    pub fn start_mean_ndvi(&self) -> f64 {
+        self.start_mean_ndvi
+    }
+    pub fn end_mean_ndvi(&self) -> f64 {
+        self.end_mean_ndvi
+    }
+    pub fn net_mean_delta(&self) -> f64 {
+        self.net_mean_delta
+    }
+    pub fn mean_delta_per_day(&self) -> f64 {
+        self.mean_delta_per_day
+    }
+    pub fn minimum_observed_mean(&self) -> f64 {
+        self.minimum_observed_mean
+    }
+    pub fn maximum_observed_mean(&self) -> f64 {
+        self.maximum_observed_mean
+    }
+}
+
+/// Summarizes a chronological series of comparable NDVI products.
+/// At least two acquisitions are required; incompatible scenes or non-increasing
+/// acquisition times are rejected rather than silently sorted or mixed.
+pub fn summarize_ndvi_trend(
+    products: &[SatelliteNdviProduct],
+) -> Result<SatelliteNdviTrend, SatelliteNdviError> {
+    if products.len() < 2 {
+        return Err(SatelliteNdviError::InsufficientTemporalSamples);
+    }
+    for pair in products.windows(2) {
+        compare_ndvi_products(&pair[0], &pair[1])?;
+    }
+
+    let first = products.first().ok_or(SatelliteNdviError::InsufficientTemporalSamples)?;
+    let last = products.last().ok_or(SatelliteNdviError::InsufficientTemporalSamples)?;
+    let elapsed_seconds = last
+        .acquired_at
+        .checked_sub(first.acquired_at)
+        .filter(|elapsed| *elapsed > 0)
+        .ok_or(SatelliteNdviError::InvalidTemporalComparison)?;
+    let points = products
+        .iter()
+        .map(|product| {
+            (
+                (product.acquired_at - first.acquired_at) as f64 / 86_400.0,
+                product.mean,
+            )
+        })
+        .collect::<Vec<_>>();
+    let count = points.len() as f64;
+    let mean_x = points.iter().map(|(x, _)| x).sum::<f64>() / count;
+    let mean_y = points.iter().map(|(_, y)| y).sum::<f64>() / count;
+    let covariance = points
+        .iter()
+        .map(|(x, y)| (x - mean_x) * (y - mean_y))
+        .sum::<f64>();
+    let variance = points
+        .iter()
+        .map(|(x, _)| (x - mean_x).powi(2))
+        .sum::<f64>();
+    let mean_delta_per_day = covariance / variance;
+    let start_mean_ndvi = first.mean;
+    let end_mean_ndvi = last.mean;
+    let minimum_observed_mean = products
+        .iter()
+        .map(|product| product.mean)
+        .fold(f64::INFINITY, f64::min);
+    let maximum_observed_mean = products
+        .iter()
+        .map(|product| product.mean)
+        .fold(f64::NEG_INFINITY, f64::max);
+
+    Ok(SatelliteNdviTrend {
+        first_scene_id: first.scene_id.clone(),
+        last_scene_id: last.scene_id.clone(),
+        sample_count: products.len(),
+        elapsed_seconds,
+        start_mean_ndvi,
+        end_mean_ndvi,
+        net_mean_delta: end_mean_ndvi - start_mean_ndvi,
+        mean_delta_per_day,
+        minimum_observed_mean,
+        maximum_observed_mean,
     })
 }
 
