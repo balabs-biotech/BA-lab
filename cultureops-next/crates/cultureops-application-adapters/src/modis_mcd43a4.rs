@@ -420,13 +420,15 @@ mod asset_pipeline_tests {
             ],
             layout: layout(4),
         };
-        assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
-            &evidence(),
-            &downloaded(),
-            &decoder,
-            Mcd43a4RasterWindowDecodeLimits::default(),
-        )
-        .is_err());
+        assert!(matches!(
+            calculate_mcd43a4_ndvi_from_downloaded_asset(
+                &evidence(),
+                &downloaded(),
+                &decoder,
+                Mcd43a4RasterWindowDecodeLimits::default(),
+            ),
+            Err(super::Mcd43a4AssetPipelineError::IncompleteWindowCoverage)
+        ));
     }
 
     #[test]
