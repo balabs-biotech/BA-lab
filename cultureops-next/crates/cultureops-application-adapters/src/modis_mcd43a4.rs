@@ -756,6 +756,58 @@ impl Mcd43a4RasterWindow {
     }
 }
 
+/// One MCD43A2 quality window paired with an MCD43A4 reflectance window.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mcd43a2QualityRasterWindow {
+    width: usize,
+    height: usize,
+    red_quality: Vec<u8>,
+    nir_quality: Vec<u8>,
+    grid: crate::Sentinel2RasterGrid,
+}
+
+impl Mcd43a2QualityRasterWindow {
+    pub fn new(
+        width: usize,
+        height: usize,
+        red_quality: Vec<u8>,
+        nir_quality: Vec<u8>,
+        grid: crate::Sentinel2RasterGrid,
+    ) -> Result<Self, Mcd43a4AssetPipelineError> {
+        let pixel_count = width.checked_mul(height);
+        if width == 0
+            || height == 0
+            || pixel_count.is_none()
+            || i64::try_from(width).is_err()
+            || i64::try_from(height).is_err()
+            || red_quality.len() != pixel_count.unwrap_or(0)
+            || nir_quality.len() != pixel_count.unwrap_or(0)
+            || grid.crs().trim().is_empty()
+            || grid.transform().iter().any(|value| !value.is_finite())
+        {
+            return Err(Mcd43a4AssetPipelineError::InvalidWindow);
+        }
+        Ok(Self { width, height, red_quality, nir_quality, grid })
+    }
+
+    /// Requires identical pixel dimensions, CRS, resolution, orientation and origin.
+    pub fn validate_alignment(
+        &self,
+        reflectance: &Mcd43a4RasterWindow,
+    ) -> Result<(), Mcd43a4AssetPipelineError> {
+        if self.width != reflectance.width || self.height != reflectance.height {
+            return Err(Mcd43a4AssetPipelineError::MismatchedQualityWindowDimensions);
+        }
+        if !same_modis_window_grid(&self.grid, &reflectance.grid) {
+            return Err(Mcd43a4AssetPipelineError::MismatchedQualityGrid);
+        }
+        Ok(())
+    }
+
+    pub fn red_quality(&self) -> &[u8] { &self.red_quality }
+    pub fn nir_quality(&self) -> &[u8] { &self.nir_quality }
+}
+
 /// Expected dimensions and geospatial grid of the complete decoded MCD43A4 scene.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Mcd43a4RasterSceneLayout {
@@ -1015,6 +1067,18 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
         statistics.mean(),
     )
     .map_err(Mcd43a4AssetPipelineError::Product)
+}
+
+fn same_modis_window_grid(
+    reference: &crate::Sentinel2RasterGrid,
+    candidate: &crate::Sentinel2RasterGrid,
+) -> bool {
+    reference.crs().trim().eq_ignore_ascii_case(candidate.crs().trim())
+        && (0..6).all(|index| {
+            let left = reference.transform()[index];
+            let right = candidate.transform()[index];
+            (left - right).abs() <= 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12)
+        })
 }
 
 fn same_modis_grid(
