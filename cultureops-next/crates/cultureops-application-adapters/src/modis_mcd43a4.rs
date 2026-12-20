@@ -366,6 +366,44 @@ mod accumulation_tests {
     }
 
     #[test]
+    fn accumulator_applies_per_band_mcd43a2_quality_before_calculating_ndvi() {
+        use super::Mcd43a2QualityPolicy;
+
+        let mut accumulator = Mcd43a4NdviAccumulator::new();
+        accumulator
+            .push_window_with_quality(
+                &[2000, 2000, 2000],
+                &[6000, 6000, 6000],
+                &[0, 2, 0],
+                &[1, 0, 255],
+                Mcd43a2QualityPolicy::FullInversionsOnly,
+            )
+            .unwrap();
+
+        let statistics = accumulator.finish().unwrap();
+        assert_eq!(statistics.valid_pixels(), 1);
+        assert_eq!(statistics.quality_rejected_pixels(), 2);
+        assert!((statistics.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn accumulator_rejects_mismatched_mcd43a2_quality_window_lengths() {
+        use super::Mcd43a2QualityPolicy;
+
+        let mut accumulator = Mcd43a4NdviAccumulator::new();
+        assert_eq!(
+            accumulator.push_window_with_quality(
+                &[2000, 2000],
+                &[6000, 6000],
+                &[0],
+                &[1, 1],
+                Mcd43a2QualityPolicy::FullInversionsOnly,
+            ),
+            Err(Error::MismatchedQualityWindowLengths)
+        );
+    }
+
+    #[test]
     fn accumulator_requires_at_least_one_valid_pixel() {
         let mut accumulator = Mcd43a4NdviAccumulator::new();
         accumulator.push_window(&[32767, 0], &[6000, 0]).unwrap();
