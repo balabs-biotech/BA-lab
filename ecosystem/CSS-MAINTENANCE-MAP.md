@@ -63,3 +63,48 @@ Les tailles sont des longueurs de contenu UTF-8 observées dans GitHub, arrondie
 ## Limite de cet audit
 
 Cette cartographie est un inventaire statique des feuilles chargées et de leur taille. Elle n'est pas une mesure de couverture CSS à l'exécution : aucun navigateur instrumenté ni coverage report n'a été exécuté dans cette passe.
+
+
+## Résultats de l'audit statique approfondi — 20 décembre 2026
+
+Analyse des cinq feuilles suivantes : `brand-system.css`, `site-overrides.css`, `bal-brand-identity.css`, `editorial-refinement.css` et `desktop-home-refinement.css`.
+
+| Feuille | Règles CSS analysées | Sélecteurs distincts | Sélecteurs répétés dans la feuille |
+|---|---:|---:|---:|
+| `brand-system.css` | 992 | 441 | 239 |
+| `site-overrides.css` | 1 871 | 605 | 468 |
+| `bal-brand-identity.css` | 172 | 119 | 32 |
+| `editorial-refinement.css` | 484 | 379 | 79 |
+| `desktop-home-refinement.css` | 117 | 97 | 14 |
+
+Les répétitions de sélecteurs ne sont pas en elles-mêmes des doublons : elles peuvent correspondre à des breakpoints, états ou variantes de composants différents. La comparaison stricte des règles (sélecteur et ensemble de déclarations normalisées) n'a révélé aucun doublon exact entre ces cinq feuilles.
+
+### Pression de cascade sur les deux feuilles historiques principales
+
+| Feuille | Déclarations `!important` | Blocs `@media` |
+|---|---:|---:|
+| `brand-system.css` | 3 511 | 68 |
+| `site-overrides.css` | 2 904 | 132 |
+
+Ces volumes indiquent une forte dépendance à la cascade et aux exceptions. Ils ne prouvent pas qu'une déclaration donnée est inutile.
+
+### Recouvrements de sélecteurs exacts observés
+
+- `bal-brand-identity.css` partage 6 sélecteurs exacts avec les deux grandes feuilles historiques : `html`, `body`, les éléments de navigation et la barre de défilement de navigation. Le nombre de règles concernées est de 11, car certains sélecteurs apparaissent dans plusieurs contextes.
+- `editorial-refinement.css` partage 4 sélecteurs exacts avec les deux feuilles historiques : navigation, photo de mise en avant et image visuelle du catalogue (7 règles concernées).
+- `desktop-home-refinement.css` ne partage aucun sélecteur exact avec ces deux feuilles historiques dans cette comparaison.
+
+Ce constat ne mesure pas les recouvrements sémantiques : deux sélecteurs différents peuvent cibler le même composant, et un sélecteur partagé peut avoir des déclarations complémentaires.
+
+### Décision de maintenance
+
+Aucune règle n'a été supprimée ou déplacée à la suite de cet audit. Le coût de régression potentiel est trop élevé sans captures navigateur de référence, coverage CSS à l'exécution et tests des états pilotés par JavaScript.
+
+La prochaine migration doit se faire composant par composant, en commençant par un périmètre isolable (par exemple le header et la navigation), avec :
+1. capture de référence desktop et mobile ;
+2. relevé des règles candidates et de leur ordre de cascade ;
+3. déplacement à contenu constant ;
+4. comparaison visuelle et tests clavier/langue/navigation ;
+5. suppression de l'ancienne règle uniquement après validation.
+
+**Statut : audit statique approfondi effectué ; consolidation destructive non autorisée à ce stade.**
