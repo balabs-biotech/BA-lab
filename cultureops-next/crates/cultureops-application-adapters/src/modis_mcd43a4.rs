@@ -633,6 +633,7 @@ pub enum Mcd43a4AssetPipelineError {
     WindowCountLimitExceeded,
     MismatchedSpatialGrid,
     OverlappingWindows,
+    IncompleteWindowCoverage,
     Decode(String),
     NoValidPixels,
     Product(cultureops_green_tech::SatelliteNdviError),
