@@ -673,3 +673,75 @@ impl SatelliteNdviChangeRecord {
         self.width * self.height
     }
 }
+
+
+#[cfg(test)]
+mod ndvi_trend_tests {
+    use super::{summarize_ndvi_trend, SatelliteNdviProduct};
+    use crate::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
+
+    fn product(id: &str, acquired_at: i64, mean: f64) -> SatelliteNdviProduct {
+        let scene = SatelliteScene::new(
+            id,
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            acquired_at,
+            Some(3.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            format!("https://catalogue.example/items/{id}"),
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, mean).unwrap()
+    }
+
+    #[test]
+    fn trend_summarizes_chronological_samples_and_regression_rate() {
+        let day = 86_400_i64;
+        let samples = [
+            product("trend-0", 1_700_000_000, 0.2),
+            product("trend-10", 1_700_000_000 + 10 * day, 0.4),
+            product("trend-30", 1_700_000_000 + 30 * day, 0.3),
+        ];
+
+        let trend = summarize_ndvi_trend(&samples).unwrap();
+
+        assert_eq!(trend.first_scene_id(), "trend-0");
+        assert_eq!(trend.last_scene_id(), "trend-30");
+        assert_eq!(trend.sample_count(), 3);
+        assert_eq!(trend.elapsed_seconds(), 30 * day);
+        assert!((trend.net_mean_delta() - 0.1).abs() < 1e-12);
+        assert!((trend.mean_delta_per_day() - 0.002142857142857143).abs() < 1e-12);
+        assert!((trend.minimum_observed_mean() - 0.2).abs() < 1e-12);
+        assert!((trend.maximum_observed_mean() - 0.4).abs() < 1e-12);
+    }
+
+    #[test]
+    fn trend_requires_two_samples_and_strict_chronological_order() {
+        let first = product("trend-first", 1_700_000_000, 0.2);
+        let later = product("trend-later", 1_700_086_400, 0.3);
+        let earlier = product("trend-earlier", 1_699_913_600, 0.1);
+
+        assert!(summarize_ndvi_trend(&[first.clone()]).is_err());
+        assert!(summarize_ndvi_trend(&[later, earlier]).is_err());
+    }
+}
