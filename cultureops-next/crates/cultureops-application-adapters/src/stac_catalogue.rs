@@ -181,7 +181,10 @@ pub fn select_mcd43a4_data_asset(
     record: &StacSceneRecord,
 ) -> Result<&StacAssetMetadata, StacClientError> {
     if record.scene.provider() != EnvironmentalProvider::NasaModis
-        || record.scene.collection() != "MCD43A4.v061"
+        || !matches!(
+            record.scene.collection(),
+            "MCD43A4.v061" | "MCD43A4_061"
+        )
     {
         return Err(StacClientError::UnsupportedProvider);
     }
