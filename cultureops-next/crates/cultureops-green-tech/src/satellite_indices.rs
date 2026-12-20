@@ -861,4 +861,42 @@ mod ndvi_trend_tests {
         assert!(summarize_ndvi_trend(&[first.clone()]).is_err());
         assert!(summarize_ndvi_trend(&[later, earlier]).is_err());
     }
+    #[test]
+    fn trend_rejects_samples_from_different_spatial_footprints() {
+        let earlier = product("trend-valid", 1_700_000_000, 0.2);
+        let scene = SatelliteScene::new(
+            "trend-other-footprint",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_700_086_400,
+            Some(3.0),
+            [-2.0, 35.0, 1.0, 37.0],
+            "https://catalogue.example/items/trend-other-footprint",
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let later =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.3)
+                .unwrap();
+
+        assert!(summarize_ndvi_trend(&[earlier, later]).is_err());
+    }
+
 }
