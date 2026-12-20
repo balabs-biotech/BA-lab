@@ -699,6 +699,99 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(database);
     }
+
+    #[test]
+    fn persisted_ndvi_history_can_be_summarized_as_a_validated_chronological_trend() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let scope = scope();
+        let make_evidence = |id: &str, acquired_at: i64| {
+            let scene = SatelliteScene::new(
+                id,
+                EnvironmentalProvider::CopernicusSentinel2,
+                "sentinel-2-l2a",
+                acquired_at,
+                Some(3.0),
+                [-1.0, 35.0, 2.0, 37.0],
+                format!("https://catalogue.example/items/{id}"),
+            )
+            .unwrap();
+            SatelliteSceneEvidence::new(
+                scene,
+                vec![
+                    SatelliteAssetDescriptor::new(
+                        "B04",
+                        Some("image/tiff".to_owned()),
+                        vec!["data".to_owned()],
+                    )
+                    .unwrap(),
+                    SatelliteAssetDescriptor::new(
+                        "B08",
+                        Some("image/tiff".to_owned()),
+                        vec!["data".to_owned()],
+                    )
+                    .unwrap(),
+                ],
+            )
+            .unwrap()
+        };
+        let mut write = store.begin_local(&scope).unwrap();
+        for (id, timestamp, mean) in [
+            ("trend-history-0", 1_700_000_000, 0.2),
+            ("trend-history-10", 1_700_864_000, 0.4),
+            ("trend-history-30", 1_702_592_000, 0.3),
+        ] {
+            let evidence = make_evidence(id, timestamp);
+            write.put_satellite_scene_evidence(&evidence).unwrap();
+            let product = SatelliteNdviProduct::new(
+                &evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, mean,
+            )
+            .unwrap();
+            write.put_satellite_ndvi_product(&product).unwrap();
+        }
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        let trend = read
+            .summarize_satellite_ndvi_trend_chronological()
+            .unwrap()
+            .unwrap();
+        assert_eq!(trend.first_scene_id(), "trend-history-0");
+        assert_eq!(trend.last_scene_id(), "trend-history-30");
+        assert_eq!(trend.sample_count(), 3);
+        assert_eq!(trend.elapsed_seconds(), 30 * 86_400);
+        assert!((trend.net_mean_delta() - 0.1).abs() < 1e-12);
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
+    fn persisted_ndvi_history_without_two_samples_has_no_trend() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let scope = scope();
+        let evidence = evidence();
+        let product =
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35)
+                .unwrap();
+        let mut write = store.begin_local(&scope).unwrap();
+        write.put_satellite_scene_evidence(&evidence).unwrap();
+        write.put_satellite_ndvi_product(&product).unwrap();
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        assert!(read
+            .summarize_satellite_ndvi_trend_chronological()
+            .unwrap()
+            .is_none());
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
 }
 
 #[cfg(test)]
