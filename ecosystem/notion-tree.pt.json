@@ -413,7 +413,7 @@
           "children": [
             {
               "id": "pt-public-catalogue",
-              "title": "CATALOGUE PUBLIC — Ressources publiables",
+              "title": "Catálogo público — recursos publicáveis (página em francês)",
               "notionId": "d0fbe1d779344eb58bc240fe7876ae0e",
               "url": "https://app.notion.com/p/d0fbe1d779344eb58bc240fe7876ae0e",
               "description": "Catálogo público partilhado de recursos e produtos aprovados para publicação. Confirme o lote, a embalagem e a disponibilidade antes de qualquer fornecimento.",
@@ -507,7 +507,7 @@
         },
         {
           "id": "page-3e273152f171814187cbd78d7b0a4a94",
-          "title": "Microorganismes d'intérêt agricole",
+          "title": "Microrganismos de interesse agrícola (página em francês)",
           "notionId": "3e273152f171814187cbd78d7b0a4a94",
           "url": "https://app.notion.com/p/3e273152f171814187cbd78d7b0a4a94",
           "children": []
