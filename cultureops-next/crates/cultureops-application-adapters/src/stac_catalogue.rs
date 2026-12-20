@@ -1454,10 +1454,7 @@ mod tests {
             .iter()
             .all(|asset| { asset.key != "B04" && asset.key != "B08" }));
 
-        let sentinel_response = FEATURE_COLLECTION.replace(
-            "\"assets\": {",
-            "\"assets\": {",
-        );
+        let sentinel_response = FEATURE_COLLECTION.to_owned();
         let sentinel_records = super::decode_stac_item_records(
             EnvironmentalProvider::CopernicusSentinel2,
             &sentinel_response,
