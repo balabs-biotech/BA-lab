@@ -390,6 +390,23 @@ mod asset_pipeline_tests {
     }
 
     #[test]
+    fn modis_pipeline_rejects_a_scene_with_a_gap_between_decoded_windows() {
+        let decoder = FixtureDecoder {
+            windows: vec![
+                window(vec![2000], vec![6000], -1.0),
+                window(vec![2000], vec![6000], -0.9997),
+            ],
+        };
+        assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
+            &evidence(),
+            &downloaded(),
+            &decoder,
+            Mcd43a4RasterWindowDecodeLimits::default(),
+        )
+        .is_err());
+    }
+
+    #[test]
     fn modis_pipeline_rejects_unaligned_windows() {
         let decoder = FixtureDecoder {
             windows: vec![Mcd43a4RasterWindow::new(
