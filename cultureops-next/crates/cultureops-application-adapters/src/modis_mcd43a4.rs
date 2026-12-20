@@ -575,7 +575,7 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
                 ));
             }
             decoded_windows += 1;
-            let pixel_count = window.width.checked_mul(window.height).ok_or_else(|| {
+            let pixel_count = window.width.checked_mul(window.height).ok_or({
                 Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
             })?;
             if pixel_count == 0
@@ -638,12 +638,12 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
                         Mcd43a4AssetPipelineError::InvalidWindow,
                     )
                 })?;
-                let right = x.checked_add(width).ok_or_else(|| {
+                let right = x.checked_add(width).ok_or({
                     Mcd43a4RasterWindowStreamError::Consumer(
                         Mcd43a4AssetPipelineError::InvalidWindow,
                     )
                 })?;
-                let bottom = y.checked_add(height).ok_or_else(|| {
+                let bottom = y.checked_add(height).ok_or({
                     Mcd43a4RasterWindowStreamError::Consumer(
                         Mcd43a4AssetPipelineError::InvalidWindow,
                     )
