@@ -928,6 +928,60 @@ mod change_record_store_tests {
     }
 
     #[test]
+    fn legacy_change_record_keys_remain_readable_and_listable() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let mut write = store.begin_local(&scope()).unwrap();
+        write
+            .put_satellite_scene_evidence(&evidence("change-before", 1_700_000_000))
+            .unwrap();
+        write
+            .put_satellite_scene_evidence(&evidence("change-after", 1_800_000_000))
+            .unwrap();
+        let legacy_payload = serde_json::json!({
+            "schema_version": 1,
+            "earlier_scene_id": "change-before",
+            "earlier_acquired_at": 1_700_000_000_i64,
+            "later_scene_id": "change-after",
+            "later_acquired_at": 1_800_000_000_i64,
+            "crs": "EPSG:32631",
+            "width": 2,
+            "height": 1,
+            "affine_transform": [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_100_000.0],
+            "stable_threshold": 0.05,
+            "algorithm_version": "ndvi-change-v1",
+            "improved_pixels": 1,
+            "degraded_pixels": 1,
+            "stable_pixels": 0,
+            "no_data_pixels": 0
+        })
+        .to_string();
+        write
+            .put_record(
+                "green-tech.satellite-ndvi-change.v1",
+                "change-before::change-after",
+                &legacy_payload,
+            )
+            .unwrap();
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope()).unwrap();
+        assert_eq!(
+            read.load_satellite_ndvi_change_record("change-before", "change-after")
+                .unwrap(),
+            Some(record())
+        );
+        assert_eq!(
+            read.list_satellite_ndvi_change_records_chronological()
+                .unwrap(),
+            vec![record()]
+        );
+        read.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
     fn change_record_rejects_missing_or_mismatched_scene_evidence() {
         let database = path();
         let store = SqliteLocalStore::open(&database).unwrap();
