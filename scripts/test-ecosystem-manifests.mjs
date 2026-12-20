@@ -29,6 +29,18 @@ for (const language of languages) {
     assert.ok(node.id && !ids.has(node.id), language + ': missing or duplicate node id ' + node.id);
     ids.add(node.id);
     assert.ok(typeof node.title === 'string' && node.title.trim(), language + ': missing localized title');
+    if (language === 'en' || language === 'pt') {
+      const frenchLeakage = [
+        /Fiche publique d’organisme/i,
+        /Page de groupe Bacillus/i,
+        /Fiche d’espèce bactérienne/i,
+        /Sous-page publique de ressources/i,
+        /Fiche d’organisme listée/i,
+        /Sous-page directement référencée/i,
+      ];
+      assert.ok(!frenchLeakage.some(pattern => pattern.test(node.description || '')),
+        language + ': French description leaked into localized node ' + node.id);
+    }
     if (node.kind === 'label') {
       assert.ok(!node.url && !node.notionId && !(node.children || []).length, language + ': labels must not invent Notion destinations');
       continue;
