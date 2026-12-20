@@ -10,7 +10,7 @@ Le fichier `assets/bal-biotechnologie-appliquee.svg` contient le lockup fourni p
 
 | Token | Valeur | Usage |
 |---|---|---|
-| Bleu nuit | `#071B36` | Fonds principaux, surfaces institutionnelles |
+| Bleu nuit | `#071B36` | Fond institutionnel dominant et grandes surfaces |
 | Bleu profond | `#102B49` | Cartes, navigation et surfaces secondaires |
 | Bleu pétrole | `#087EAA` | Accent scientifique et éléments interactifs |
 | Cyan | `#16A6C6` | Accent lumineux, focus et survols |
@@ -28,6 +28,15 @@ Le fichier `assets/bal-biotechnologie-appliquee.svg` contient le lockup fourni p
 ## Périmètre
 
 Cette identité concerne le site public `ecosystem/` et son explorateur 2D. Elle ne modifie ni les applications opérationnelles, ni le Batch Tracker, ni BA Labs Academy.
+
+## Direction artistique du site
+
+- Dominante : bleu nuit `#071B36` pour l'identité institutionnelle et les fonds principaux.
+- Or `#C58A3E` et or clair `#E1B86D` : accents premium, filets, repères, états actifs et appels à l'action, sans couvrir de grandes surfaces.
+- Bleu profond `#102B49` : profondeur des panneaux et cartes.
+- Bleu pétrole `#087EAA` et cyan `#16A6C6` : accents scientifiques et interactions, utilisés avec parcimonie.
+- Ivoire `#F3EEE3` : contraste éditorial ponctuel, notamment pour les zones de lecture ou le support du logo.
+- Anthracite `#17212B` : texte sombre et surfaces complémentaires.
 
 ## Typographie et composition
 
