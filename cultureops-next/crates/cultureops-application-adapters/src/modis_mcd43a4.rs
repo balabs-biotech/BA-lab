@@ -787,7 +787,7 @@ impl Mcd43a2QualityRasterWindow {
         {
             return Err(Mcd43a4AssetPipelineError::InvalidWindow);
         }
-        Ok(Self { width, height, red_quality, nir_quality, grid })
+        Ok(Self {\n            width,\n            height,\n            red_quality,\n            nir_quality,\n            grid,\n        })
     }
 
     /// Requires identical pixel dimensions, CRS, resolution, orientation and origin.
@@ -1073,7 +1073,7 @@ fn same_modis_window_grid(
     reference: &crate::Sentinel2RasterGrid,
     candidate: &crate::Sentinel2RasterGrid,
 ) -> bool {
-    reference.crs().trim().eq_ignore_ascii_case(candidate.crs().trim())
+    reference\n        .crs()\n        .trim()\n        .eq_ignore_ascii_case(candidate.crs().trim())
         && (0..6).all(|index| {
             let left = reference.transform()[index];
             let right = candidate.transform()[index];
@@ -1099,7 +1099,7 @@ fn same_modis_grid(
 
 #[cfg(test)]
 mod paired_quality_window_tests {
-    use super::{Mcd43a2QualityRasterWindow, Mcd43a4RasterWindow, Mcd43a4AssetPipelineError};
+    use super::{Mcd43a2QualityRasterWindow, Mcd43a4AssetPipelineError, Mcd43a4RasterWindow};
     use crate::Sentinel2RasterGrid;
 
     fn reflectance_window() -> Mcd43a4RasterWindow {
