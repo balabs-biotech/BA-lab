@@ -1401,6 +1401,40 @@ mod tests {
     }"#;
 
     #[test]
+    fn modis_item_preserves_its_single_hdf_data_asset_without_inventing_band_assets() {
+        let response = FEATURE_COLLECTION
+            .replace("S2A_20260101T103421", "MCD43A4.A2024071.h25v07.061.2024085192330")
+            .replace("sentinel-2-l2a", "MCD43A4.v061")
+            .replace(
+                "\\"links\\": [",
+                "\\"assets\\": {
+                    \\"data\\": {
+                        \\"href\\": \\"https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/MCD43A4.061/granule/MCD43A4.hdf\\",
+                        \\"title\\": \\"Download MCD43A4 HDF\\"
+                    },
+                    \\"browse\\": {
+                        \\"href\\": \\"https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/MCD43A4.061/granule/BROWSE.jpg\\",
+                        \\"type\\": \\"image/jpeg\\",
+                        \\"roles\\": [\\"overview\\"]
+                    }
+                },
+                \\"links\\": [",
+            );
+
+        let records =
+            super::decode_stac_item_records(EnvironmentalProvider::NasaModis, &response).unwrap();
+
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].scene.collection(), "MCD43A4.v061");
+        assert_eq!(records[0].assets.len(), 2);
+        assert_eq!(records[0].assets[0].key, "browse");
+        assert_eq!(records[0].assets[1].key, "data");
+        assert!(records[0].assets.iter().all(|asset| {
+            asset.key != "B04" && asset.key != "B08"
+        }));
+    }
+
+    #[test]
     fn decodes_raster_band_calibration_metadata_from_stac_assets() {
         let response = FEATURE_COLLECTION.replace(
             "\"links\": [",
