@@ -331,11 +331,7 @@ impl Mcd43a4NdviAccumulator {
         }
 
         for index in 0..red_samples.len() {
-            if !mcd43a2_ndvi_quality_is_acceptable(
-                red_quality[index],
-                nir_quality[index],
-                policy,
-            ) {
+            if !mcd43a2_ndvi_quality_is_acceptable(red_quality[index], nir_quality[index], policy) {
                 self.quality_rejected_pixels = self
                     .quality_rejected_pixels
                     .checked_add(1)
