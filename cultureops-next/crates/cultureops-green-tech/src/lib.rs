@@ -410,6 +410,7 @@ impl EnvironmentalTelemetryRegister {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EnvironmentalProvider {
     NasaPower,
+    NasaModis,
     CopernicusSentinel2,
     EarthSearchAws,
 }
