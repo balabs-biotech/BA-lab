@@ -979,7 +979,6 @@ mod ndvi_trend_tests {
     }
 }
 
-
 #[cfg(test)]
 mod shared_asset_band_tests {
     use super::{compare_ndvi_products, SatelliteNdviError, SatelliteNdviProduct};
