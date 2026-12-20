@@ -23,7 +23,7 @@ assert.ok(css.includes('--bal-ivory:#f3eee3'));
 assert.ok(!css.includes('--lime:#e1b86d;--bio:#16a6c6'));
 assert.ok(!css.includes('BAL complete identity pass'));
 assert.ok(css.includes('--bg:#071b36'));
-assert.ok(css.includes('--lime:#e1b86d'));
+assert.ok(css.includes('--lime:var(--bal-gold-light)'));
 assert.ok(explorer.includes('bal-biotechnologie-appliquee.svg?v=3'));
 assert.ok(explorer.includes('SÉTIF, ALGÉRIE'));
 assert.ok(explorer.includes('explorer-2d.js?v=bal-identity-visibility-'));
