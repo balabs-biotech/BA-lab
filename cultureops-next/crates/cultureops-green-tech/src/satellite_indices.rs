@@ -29,6 +29,8 @@ pub struct SatelliteNdviProduct {
     bbox_wgs84: [f64; 4],
     red_asset_key: String,
     nir_asset_key: String,
+    red_band_id: String,
+    nir_band_id: String,
     valid_pixels: usize,
     no_data_pixels: usize,
     zero_reflectance_pixels: usize,
@@ -56,6 +58,71 @@ impl SatelliteNdviProduct {
         if red_asset_key == nir_asset_key {
             return Err(SatelliteNdviError::DuplicateBandAsset);
         }
+        Self::new_with_band_provenance(
+            evidence,
+            red_asset_key.clone(),
+            nir_asset_key.clone(),
+            red_asset_key,
+            nir_asset_key,
+            valid_pixels,
+            no_data_pixels,
+            zero_reflectance_pixels,
+            minimum,
+            maximum,
+            mean,
+        )
+    }
+
+    /// Builds a product when both spectral bands are stored in one physical
+    /// source asset, as with the MCD43A4 HDF4 Nadir_Reflectance SDS.
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_from_shared_asset(
+        evidence: &SatelliteSceneEvidence,
+        asset_key: impl Into<String>,
+        red_band_id: impl Into<String>,
+        nir_band_id: impl Into<String>,
+        valid_pixels: usize,
+        no_data_pixels: usize,
+        zero_reflectance_pixels: usize,
+        minimum: f64,
+        maximum: f64,
+        mean: f64,
+    ) -> Result<Self, SatelliteNdviError> {
+        let asset_key = asset_key.into();
+        let red_band_id = red_band_id.into();
+        let nir_band_id = nir_band_id.into();
+        if red_band_id == nir_band_id {
+            return Err(SatelliteNdviError::DuplicateBandAsset);
+        }
+        Self::new_with_band_provenance(
+            evidence,
+            asset_key.clone(),
+            asset_key,
+            red_band_id,
+            nir_band_id,
+            valid_pixels,
+            no_data_pixels,
+            zero_reflectance_pixels,
+            minimum,
+            maximum,
+            mean,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn new_with_band_provenance(
+        evidence: &SatelliteSceneEvidence,
+        red_asset_key: String,
+        nir_asset_key: String,
+        red_band_id: String,
+        nir_band_id: String,
+        valid_pixels: usize,
+        no_data_pixels: usize,
+        zero_reflectance_pixels: usize,
+        minimum: f64,
+        maximum: f64,
+        mean: f64,
+    ) -> Result<Self, SatelliteNdviError> {
         let has_asset = |key: &str| evidence.assets().iter().any(|asset| asset.key() == key);
         if !has_asset(&red_asset_key) || !has_asset(&nir_asset_key) {
             return Err(SatelliteNdviError::UnknownBandAsset);
@@ -86,6 +153,8 @@ impl SatelliteNdviProduct {
             bbox_wgs84: evidence.scene().bbox_wgs84(),
             red_asset_key,
             nir_asset_key,
+            red_band_id,
+            nir_band_id,
             valid_pixels,
             no_data_pixels,
             zero_reflectance_pixels,
@@ -107,6 +176,12 @@ impl SatelliteNdviProduct {
     }
     pub fn nir_asset_key(&self) -> &str {
         &self.nir_asset_key
+    }
+    pub fn red_band_id(&self) -> &str {
+        &self.red_band_id
+    }
+    pub fn nir_band_id(&self) -> &str {
+        &self.nir_band_id
     }
     pub fn valid_pixels(&self) -> usize {
         self.valid_pixels
@@ -183,6 +258,8 @@ pub fn compare_ndvi_products(
 ) -> Result<SatelliteNdviTemporalChange, SatelliteNdviError> {
     if earlier.red_asset_key != later.red_asset_key
         || earlier.nir_asset_key != later.nir_asset_key
+        || earlier.red_band_id != later.red_band_id
+        || earlier.nir_band_id != later.nir_band_id
         || earlier.provider != later.provider
         || earlier.collection != later.collection
         || earlier.bbox_wgs84 != later.bbox_wgs84
