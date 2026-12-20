@@ -1031,3 +1031,72 @@ fn same_modis_grid(
             (left - right).abs() <= 1e-9_f64.max(left.abs().max(right.abs()) * 1e-12)
         })
 }
+
+
+#[cfg(test)]
+mod paired_quality_window_tests {
+    use super::{Mcd43a2QualityRasterWindow, Mcd43a4RasterWindow, Mcd43a4AssetPipelineError};
+    use crate::Sentinel2RasterGrid;
+
+    fn reflectance_window() -> Mcd43a4RasterWindow {
+        Mcd43a4RasterWindow::new(
+            2,
+            1,
+            vec![2000, 2100],
+            vec![6000, 6100],
+            Sentinel2RasterGrid::new("SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0]),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn paired_mcd43a2_quality_window_accepts_exactly_aligned_reflectance_window() {
+        let reflectance = reflectance_window();
+        let quality = Mcd43a2QualityRasterWindow::new(
+            2,
+            1,
+            vec![0, 1],
+            vec![1, 0],
+            Sentinel2RasterGrid::new("SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0]),
+        )
+        .unwrap();
+
+        assert_eq!(quality.validate_alignment(&reflectance), Ok(()));
+    }
+
+    #[test]
+    fn paired_mcd43a2_quality_window_rejects_shifted_grid() {
+        let reflectance = reflectance_window();
+        let quality = Mcd43a2QualityRasterWindow::new(
+            2,
+            1,
+            vec![0, 1],
+            vec![1, 0],
+            Sentinel2RasterGrid::new("SR-ORG:6974", [500.0, 0.0, 1500.0, 0.0, -500.0, 2000.0]),
+        )
+        .unwrap();
+
+        assert_eq!(
+            quality.validate_alignment(&reflectance),
+            Err(Mcd43a4AssetPipelineError::MismatchedQualityGrid)
+        );
+    }
+
+    #[test]
+    fn paired_mcd43a2_quality_window_rejects_different_dimensions() {
+        let reflectance = reflectance_window();
+        let quality = Mcd43a2QualityRasterWindow::new(
+            1,
+            2,
+            vec![0, 1],
+            vec![1, 0],
+            Sentinel2RasterGrid::new("SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0]),
+        )
+        .unwrap();
+
+        assert_eq!(
+            quality.validate_alignment(&reflectance),
+            Err(Mcd43a4AssetPipelineError::MismatchedQualityWindowDimensions)
+        );
+    }
+}
