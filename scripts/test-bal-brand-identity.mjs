@@ -26,6 +26,16 @@ assert.ok(!css.includes('BAL complete identity pass'));
 assert.ok(legacyStyles.every(sheet=>!/#111b1d|#263b38|#b96b4d|#d1d0c5|#f2f1e9|#9baea4|#40534d/i.test(sheet)));
 assert.ok(!/#111b1d|#263b38|#b96b4d|#d1d0c5|#f2f1e9|#9baea4|#40534d/i.test(html));
 assert.ok(explorer.includes('SÉTIF, ALGÉRIE'));
+assert.ok(html.includes('BIOTECHNOLOGIE APPLIQUÉE · SÉTIF, ALGÉRIE'));
+assert.ok(html.includes('Le vivant,<br><span>en applications.</span>'));
+assert.ok(html.includes('Living systems,<br><span>put to work.</span>'));
+assert.ok(html.includes('التكنولوجيا الحيوية التطبيقية'));
+assert.ok(html.includes('BIOTECNOLOGIA APLICADA · SÉTIF, ARGÉLIA'));
+assert.ok(!html.includes('>Crédits images</a>'));
+assert.ok(css.includes('Homepage composition — BAL institutional gateway.'));
+assert.ok(css.includes('grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr)'));
+assert.ok(css.includes('@media(max-width:680px)'));
+
 assert.ok(explorer.includes('BAL — Biotechnologie Appliquée'));
 assert.ok(css.includes('--bg:var(--bal-navy)'));
 assert.ok(css.includes('--lime:var(--bal-gold-light)'));
