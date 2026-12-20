@@ -1,6 +1,7 @@
 /* BAL — Biotechnologie Appliquée | official identity layer */
 :root{
  --bal-navy:#071b36;
+ --bal-blue-deep:#102b49;
  --bal-blue:#087eaa;
  --bal-blue-light:#16a6c6;
  --bal-gold:#c58a3e;
@@ -109,7 +110,7 @@
  --bg:#071b36;--ink:#f3eee3;--line:rgba(197,138,62,.32);
  --lime:#e1b86d;--bio:#16a6c6;--myco:#c58a3e;--soil:#b98d5b;
  --lab:#68a9c7;--products:#d1a15e;--iot:#7daec1;--work:#a89bc7;--learn:#d6bd8b;
- --balabs-graphite:#071b36;--balabs-forest:#102b49;--balabs-copper:#c58a3e;
+ --balabs-graphite:#071b36;--balabs-forest:var(--bal-blue-deep);--balabs-copper:#c58a3e;
  --balabs-mineral:#e8e1d3;--balabs-paper:#f3eee3;--balabs-muted:#a8b8c6;
  --balabs-line:rgba(197,138,62,.30);
 }
