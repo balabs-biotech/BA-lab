@@ -1429,10 +1429,26 @@ mod tests {
         assert_eq!(records[0].assets.len(), 2);
         assert_eq!(records[0].assets[0].key, "browse");
         assert_eq!(records[0].assets[1].key, "data");
+        let data_asset = super::select_mcd43a4_data_asset(&records[0]).unwrap();
+        assert_eq!(data_asset.key, "data");
         assert!(records[0]
             .assets
             .iter()
             .all(|asset| { asset.key != "B04" && asset.key != "B08" }));
+
+        let sentinel_response = FEATURE_COLLECTION.replace(
+            "\"assets\": {",
+            "\"assets\": {",
+        );
+        let sentinel_records = super::decode_stac_item_records(
+            EnvironmentalProvider::CopernicusSentinel2,
+            &sentinel_response,
+        )
+        .unwrap();
+        assert!(matches!(
+            super::select_mcd43a4_data_asset(&sentinel_records[0]),
+            Err(super::StacClientError::UnsupportedProvider)
+        ));
     }
 
     #[test]
