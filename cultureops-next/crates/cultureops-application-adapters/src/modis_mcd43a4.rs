@@ -509,10 +509,43 @@ impl Mcd43a4RasterWindow {
     }
 }
 
-/// Platform-specific HDF4 adapter. It must extract SDS Nadir_Reflectance
-/// bands 1 and 2, stream the complete scene exactly once, and release each
-/// window after the consumer returns. Native HDF4 bindings stay outside this crate.
+/// Expected dimensions and geospatial grid of the complete decoded MCD43A4 scene.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mcd43a4RasterSceneLayout {
+    width: usize,
+    height: usize,
+    grid: crate::Sentinel2RasterGrid,
+}
+
+impl Mcd43a4RasterSceneLayout {
+    pub fn new(
+        width: usize,
+        height: usize,
+        grid: crate::Sentinel2RasterGrid,
+    ) -> Result<Self, Mcd43a4AssetPipelineError> {
+        if width == 0
+            || height == 0
+            || width.checked_mul(height).is_none()
+            || grid.crs().trim().is_empty()
+            || grid.transform().iter().any(|value| !value.is_finite())
+        {
+            return Err(Mcd43a4AssetPipelineError::InvalidWindow);
+        }
+        Ok(Self { width, height, grid })
+    }
+}
+
+/// Platform-specific HDF4 adapter. It must expose the complete scene layout,
+/// extract SDS Nadir_Reflectance bands 1 and 2, stream every scene pixel exactly
+/// once, and release each window after the consumer returns. Native HDF4
+/// bindings stay outside this crate.
 pub trait Mcd43a4RasterWindowDecoder {
+    fn scene_layout(
+        &self,
+        asset: &StacDownloadedAsset,
+        limits: Mcd43a4RasterWindowDecodeLimits,
+    ) -> Result<Mcd43a4RasterSceneLayout, String>;
+
     fn decode_aligned_windows<F>(
         &self,
         asset: &StacDownloadedAsset,
@@ -579,9 +612,12 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
         return Err(Mcd43a4AssetPipelineError::AssetIdentityMismatch);
     }
 
+    let scene_layout = decoder
+        .scene_layout(asset, limits)
+        .map_err(Mcd43a4AssetPipelineError::Decode)?;
     let mut accumulator = Mcd43a4NdviAccumulator::new();
-    let mut reference_grid: Option<crate::Sentinel2RasterGrid> = None;
     let mut footprints: Vec<WindowFootprint> = Vec::new();
+    let mut covered_pixels = 0u128;
     let mut decoded_windows = 0usize;
 
     decoder
@@ -592,9 +628,9 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
                 ));
             }
             decoded_windows += 1;
-            let pixel_count = window.width.checked_mul(window.height).ok_or({
+            let pixel_count = window.width.checked_mul(window.height).ok_or(
                 Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
-            })?;
+            )?;
             if pixel_count == 0
                 || pixel_count > limits.max_window_pixels()
                 || window.red_samples.len() != pixel_count
@@ -609,92 +645,76 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
                 ));
             }
 
+            let reference = &scene_layout.grid;
             let grid = &window.grid;
-            if let Some(reference) = reference_grid.as_ref() {
-                if !same_modis_grid(reference, grid) {
-                    return Err(Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
-                    ));
-                }
-                let transform = reference.transform();
-                let candidate = grid.transform();
-                let determinant = transform[0] * transform[4] - transform[1] * transform[3];
-                if !determinant.is_finite() || determinant.abs() <= f64::EPSILON {
-                    return Err(Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
-                    ));
-                }
-                let dx = candidate[2] - transform[2];
-                let dy = candidate[5] - transform[5];
-                let column = (dx * transform[4] - transform[1] * dy) / determinant;
-                let row = (transform[0] * dy - dx * transform[3]) / determinant;
-                let rounded_x = column.round();
-                let rounded_y = row.round();
-                if !column.is_finite()
-                    || !row.is_finite()
-                    || (column - rounded_x).abs() > 1e-6
-                    || (row - rounded_y).abs() > 1e-6
-                    || rounded_x < i64::MIN as f64
-                    || rounded_x > i64::MAX as f64
-                    || rounded_y < i64::MIN as f64
-                    || rounded_y > i64::MAX as f64
-                {
-                    return Err(Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
-                    ));
-                }
-                let x = rounded_x as i64;
-                let y = rounded_y as i64;
-                let width = i64::try_from(window.width).map_err(|_| {
-                    Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::InvalidWindow,
-                    )
-                })?;
-                let height = i64::try_from(window.height).map_err(|_| {
-                    Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::InvalidWindow,
-                    )
-                })?;
-                let right = x.checked_add(width).ok_or({
-                    Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::InvalidWindow,
-                    )
-                })?;
-                let bottom = y.checked_add(height).ok_or({
-                    Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::InvalidWindow,
-                    )
-                })?;
-                if footprints.iter().any(|other| {
-                    x < other.right && right > other.x && y < other.bottom && bottom > other.y
-                }) {
-                    return Err(Mcd43a4RasterWindowStreamError::Consumer(
-                        Mcd43a4AssetPipelineError::OverlappingWindows,
-                    ));
-                }
-                footprints.push(WindowFootprint {
-                    x,
-                    y,
-                    right,
-                    bottom,
-                });
-            } else {
-                reference_grid = Some(grid.clone());
-                footprints.push(WindowFootprint {
-                    x: 0,
-                    y: 0,
-                    right: i64::try_from(window.width).map_err(|_| {
-                        Mcd43a4RasterWindowStreamError::Consumer(
-                            Mcd43a4AssetPipelineError::InvalidWindow,
-                        )
-                    })?,
-                    bottom: i64::try_from(window.height).map_err(|_| {
-                        Mcd43a4RasterWindowStreamError::Consumer(
-                            Mcd43a4AssetPipelineError::InvalidWindow,
-                        )
-                    })?,
-                });
+            if !same_modis_grid(reference, grid) {
+                return Err(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
+                ));
             }
+            let transform = reference.transform();
+            let candidate = grid.transform();
+            let determinant = transform[0] * transform[4] - transform[1] * transform[3];
+            if !determinant.is_finite() || determinant.abs() <= f64::EPSILON {
+                return Err(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
+                ));
+            }
+            let dx = candidate[2] - transform[2];
+            let dy = candidate[5] - transform[5];
+            let column = (dx * transform[4] - transform[1] * dy) / determinant;
+            let row = (transform[0] * dy - dx * transform[3]) / determinant;
+            let rounded_x = column.round();
+            let rounded_y = row.round();
+            if !column.is_finite()
+                || !row.is_finite()
+                || (column - rounded_x).abs() > 1e-6
+                || (row - rounded_y).abs() > 1e-6
+                || rounded_x < 0.0
+                || rounded_y < 0.0
+                || rounded_x > i64::MAX as f64
+                || rounded_y > i64::MAX as f64
+            {
+                return Err(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
+                ));
+            }
+            let x = rounded_x as i64;
+            let y = rounded_y as i64;
+            let width = i64::try_from(window.width).map_err(|_| {
+                Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::InvalidWindow,
+                )
+            })?;
+            let height = i64::try_from(window.height).map_err(|_| {
+                Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::InvalidWindow,
+                )
+            })?;
+            let right = x.checked_add(width).ok_or(
+                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
+            )?;
+            let bottom = y.checked_add(height).ok_or(
+                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
+            )?;
+            if right > scene_layout.width as i64 || bottom > scene_layout.height as i64 {
+                return Err(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
+                ));
+            }
+            if footprints.iter().any(|other| {
+                x < other.right && right > other.x && y < other.bottom && bottom > other.y
+            }) {
+                return Err(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::OverlappingWindows,
+                ));
+            }
+            covered_pixels = covered_pixels
+                .checked_add((window.width as u128) * (window.height as u128))
+                .ok_or(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::InvalidWindow,
+                ))?;
+            footprints.push(WindowFootprint { x, y, right, bottom });
 
             accumulator
                 .push_window(&window.red_samples, &window.nir_samples)
@@ -714,6 +734,11 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
             }
             Mcd43a4RasterWindowStreamError::Consumer(error) => error,
         })?;
+
+    let expected_pixels = (scene_layout.width as u128) * (scene_layout.height as u128);
+    if decoded_windows == 0 || covered_pixels != expected_pixels {
+        return Err(Mcd43a4AssetPipelineError::IncompleteWindowCoverage);
+    }
 
     let statistics = accumulator
         .finish()
