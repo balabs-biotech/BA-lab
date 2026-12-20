@@ -17,6 +17,7 @@ assert.ok(logo.includes('href="data:image/webp;base64,'));
 assert.ok(logo.includes('BAL — Biotechnologie Appliquée'));
 assert.ok(!logo.includes('<text'));
 assert.ok(css.includes('--bal-navy:#071b36'));
+assert.ok(css.includes('--bal-blue-deep:#102b49'));
 assert.ok(css.includes('--bg:#071b36'));
 assert.ok(css.includes('--lime:#e1b86d'));
 assert.ok(explorer.includes('bal-biotechnologie-appliquee.svg?v=3'));
