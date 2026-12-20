@@ -71,8 +71,8 @@ pub use measurement_composition::{
     build_validated_measurement_register, MeasurementCompositionError,
 };
 pub use modis_mcd43a4::{
-    calculate_mcd43a4_ndvi, calibrate_mcd43a4_nbar, Mcd43a4Band,
-    Mcd43a4NdviAccumulator, Mcd43a4NdviAccumulationError, Mcd43a4NdviStatistics,
+    calculate_mcd43a4_ndvi, calibrate_mcd43a4_nbar, Mcd43a4Band, Mcd43a4NdviAccumulationError,
+    Mcd43a4NdviAccumulator, Mcd43a4NdviStatistics,
 };
 pub use mycology_composition::{
     build_mycology_composition, MycologyComposition, MycologyCompositionError,
