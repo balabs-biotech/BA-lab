@@ -171,6 +171,7 @@ fn provider_code(provider: EnvironmentalProvider) -> &'static str {
         EnvironmentalProvider::NasaPower => "nasa_power",
         EnvironmentalProvider::CopernicusSentinel2 => "copernicus_sentinel_2",
         EnvironmentalProvider::EarthSearchAws => "earth_search_aws",
+        EnvironmentalProvider::NasaModis => "nasa_modis",
     }
 }
 
@@ -179,6 +180,7 @@ fn parse_provider(value: &str) -> Result<EnvironmentalProvider, SqliteStorageErr
         "nasa_power" => Ok(EnvironmentalProvider::NasaPower),
         "copernicus_sentinel_2" => Ok(EnvironmentalProvider::CopernicusSentinel2),
         "earth_search_aws" => Ok(EnvironmentalProvider::EarthSearchAws),
+        "nasa_modis" => Ok(EnvironmentalProvider::NasaModis),
         _ => Err(SqliteStorageError::InvalidStoredEnvironmentalObservation),
     }
 }
