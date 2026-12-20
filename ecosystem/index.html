@@ -39,7 +39,7 @@
 .inline-explorer:has(#selection:not(:empty)) .inline-explorer-title{display:none}
 .relation-legend{display:flex;flex-wrap:wrap;gap:7px 12px;margin-top:12px;max-width:390px;pointer-events:none}
 .relation-legend span{display:inline-flex;align-items:center;gap:6px;color:#aebbb1;font:600 8px/1.3 ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase}
-.relation-legend i{display:inline-block;width:18px;height:2px;border-radius:2px;background:#b96b4d;box-shadow:0 0 7px #b96b4d55}
+.relation-legend i{display:inline-block;width:18px;height:2px;border-radius:2px;background:#c58a3e;box-shadow:0 0 7px #c58a3e55}
 .relation-legend .content i{background:#7eaaa3;box-shadow:0 0 7px #7eaaa355}
 .relation-legend .hypha i{background:#b5c3b6;opacity:.65}
 @media(max-width:700px){.page-index{left:8px;right:8px;top:8px;bottom:8px;width:auto;padding:12px}.page-index-head h3{font-size:16px}.relation-legend{gap:5px 8px;margin-top:8px}.relation-legend span{font-size:7px}}
@@ -47,7 +47,7 @@
 .universe-rail button{display:flex;align-items:center;gap:7px;min-width:34px;height:27px;padding:0 7px;border:0;border-radius:999px;background:transparent;color:#aebbb1;font:600 8px/1 Inter,system-ui,sans-serif;letter-spacing:.07em;cursor:pointer;transition:background .18s,color .18s,transform .18s}
 .universe-rail button i{display:block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--dot);box-shadow:0 0 9px color-mix(in srgb,var(--dot) 55%,transparent)}
 .universe-rail button[data-universe="microbiology"]{--dot:#79a991}.universe-rail button[data-universe="plants"]{--dot:#8fb58c}.universe-rail button[data-universe="ecology"]{--dot:#c19b73}.universe-rail button[data-universe="bioprocesses"]{--dot:#b58d73}.universe-rail button[data-universe="biomaterials"]{--dot:#c88773}.universe-rail button[data-universe="instrumentation"]{--dot:#7eaaa3}.universe-rail button[data-universe="digital"]{--dot:#aa9cbb}.universe-rail button[data-universe="physical"]{--dot:#b5b58d}
-.universe-rail button:hover,.universe-rail button:focus-visible{background:#263b38;color:#f0eee3;transform:translateX(2px);outline:1px solid #b96b4d}
+.universe-rail button:hover,.universe-rail button:focus-visible{background:#102b49;color:#f0eee3;transform:translateX(2px);outline:1px solid #c58a3e}
 @media(max-width:700px){.universe-rail{left:7px;gap:4px;padding:6px 4px}.universe-rail button{height:25px;min-width:26px;padding:0 5px;gap:5px;font-size:7px}.universe-rail button i{width:6px;height:6px;flex-basis:6px}}
 .inline-explorer-controls{position:absolute;right:clamp(12px,2.5vw,28px);top:clamp(14px,2.5vw,26px);z-index:3;display:grid;gap:6px}
 .inline-explorer-controls .btn{width:38px;height:38px;min-height:38px;padding:0;font-size:17px;border:1px solid #71869b55;background:#1b2b42e8;color:#e8e4d9}
@@ -82,11 +82,11 @@
 /* Focus-first explorer: keep the mycelium visible, not covered by stacked UI. */
 #selection{position:absolute!important;left:clamp(12px,2vw,24px)!important;right:auto!important;bottom:clamp(12px,2vw,22px)!important;z-index:5!important;width:min(340px,calc(100% - 24px))!important;height:auto!important;max-height:30%!important;margin:0!important;padding:0!important;overflow:visible!important;clip:auto!important;white-space:normal!important;border:0!important;pointer-events:none!important}
 #selection:empty,#selection[hidden]{display:none!important}
-.selection-dock{display:grid;gap:5px;padding:11px 13px;border:1px solid #82998a55;border-left:2px solid #b96b4d;border-radius:9px;background:linear-gradient(120deg,#14211feF,#10191af2);box-shadow:0 10px 30px #0005;backdrop-filter:blur(12px);pointer-events:auto}
+.selection-dock{display:grid;gap:5px;padding:11px 13px;border:1px solid #82998a55;border-left:2px solid #c58a3e;border-radius:9px;background:linear-gradient(120deg,#14211feF,#10191af2);box-shadow:0 10px 30px #0005;backdrop-filter:blur(12px);pointer-events:auto}
 .selection-title{margin:0;color:#e5e6dc;font:600 13px/1.25 Inter,system-ui,sans-serif;letter-spacing:-.015em}
 .selection-context{margin:0;color:#91a79a;font:600 8px/1.4 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}
 .selection-description{margin:2px 0 0;color:#bdc8bd;font:400 10px/1.45 Inter,system-ui,sans-serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.selection-open-link{justify-self:start;margin-top:3px;color:#e0a184;font:700 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.04em;text-decoration:none;border-bottom:1px solid #b96b4d88;padding-bottom:2px}
+.selection-open-link{justify-self:start;margin-top:3px;color:#e0a184;font:700 9px/1.3 Inter,system-ui,sans-serif;letter-spacing:.04em;text-decoration:none;border-bottom:1px solid #c58a3e88;padding-bottom:2px}
 .selection-open-link:hover,.selection-open-link:focus-visible{color:#f2d0bf;border-color:#f2d0bf;outline-offset:3px}
 @media(max-width:700px){#selection{left:10px!important;bottom:10px!important;width:min(275px,calc(100% - 20px))!important;max-height:26%!important}.selection-dock{padding:9px 11px;gap:4px}.selection-title{font-size:12px}.selection-description{font-size:9px}}
 #hint,.relation-legend,.inline-explorer-title p{display:none!important}
@@ -97,10 +97,10 @@
 .universe-rail{left:10px;gap:4px;padding:4px;background:transparent;border:0;backdrop-filter:none}
 .universe-rail button{position:relative;display:flex;align-items:center;justify-content:center;gap:0;width:36px;min-width:36px;height:36px;padding:0;border-radius:50%;background:transparent!important;outline:0!important;touch-action:manipulation}
 .universe-rail button i{width:8px;height:8px;flex:0 0 8px;transition:transform .16s,box-shadow .16s}
-.universe-rail button span{position:absolute;left:34px;top:50%;transform:translateY(-50%) translateX(-4px);padding:5px 7px;border:1px solid #82998a55;border-radius:5px;background:#111b1df5;color:#d1d0c5;font:600 8px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .16s,transform .16s}
+.universe-rail button span{position:absolute;left:34px;top:50%;transform:translateY(-50%) translateX(-4px);padding:5px 7px;border:1px solid #82998a55;border-radius:5px;background:#071b36f5;color:#f3eee3;font:600 8px/1 Inter,system-ui,sans-serif;letter-spacing:.08em;opacity:0;pointer-events:none;white-space:nowrap;transition:opacity .16s,transform .16s}
 .universe-rail button:hover i,.universe-rail button:focus-visible i,.universe-rail button[aria-current="location"] i{transform:scale(1.45);box-shadow:0 0 12px var(--dot)}
 .universe-rail button:hover span,.universe-rail button:focus-visible span{opacity:1;transform:translateY(-50%) translateX(0)}
-.universe-rail button:focus-visible{outline:2px solid #d1d0c5!important;outline-offset:1px!important}
+.universe-rail button:focus-visible{outline:2px solid #f3eee3!important;outline-offset:1px!important}
 .inline-explorer-controls{right:12px;top:12px;display:flex;gap:4px;opacity:.48;transition:opacity .18s}
 .inline-explorer-controls:hover,.inline-explorer-controls:focus-within{opacity:1}
 .inline-explorer-controls .btn{width:29px;height:29px;min-height:29px;font-size:14px;border-radius:50%;padding:0}
@@ -146,12 +146,12 @@
 #app.balabs-ui .universe-rail-filament{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none;z-index:0}
 #app.balabs-ui .universe-filament-base,#app.balabs-ui .universe-filament-glow,#app.balabs-ui .universe-filament-branch{fill:none;stroke-linecap:round;stroke-linejoin:round}
 #app.balabs-ui .universe-filament-base{stroke:#a9b8aa88;stroke-width:1.4;stroke-dasharray:1.5 4}
-#app.balabs-ui .universe-filament-glow{stroke:#b96b4d;stroke-width:2.1;stroke-dasharray:1 7;opacity:.7;filter:drop-shadow(0 0 4px #b96b4d)}
+#app.balabs-ui .universe-filament-glow{stroke:#c58a3e;stroke-width:2.1;stroke-dasharray:1 7;opacity:.7;filter:drop-shadow(0 0 4px #c58a3e)}
 #app.balabs-ui .universe-filament-branch{stroke:#9aafa266;stroke-width:1.05;stroke-dasharray:1 4;opacity:.8}
 #app.balabs-ui .inline-explorer .universe-rail button{
  position:relative!important;z-index:1!important;display:grid!important;place-items:center!important;
  width:34px!important;min-width:34px!important;height:34px!important;min-height:34px!important;padding:0!important;
- border:0!important;border-radius:50%!important;background:transparent!important;color:#d1d0c5!important;
+ border:0!important;border-radius:50%!important;background:transparent!important;color:#f3eee3!important;
  transform:none!important;outline:0!important;transition:transform .22s ease,filter .22s ease!important;
 }
 #app.balabs-ui .inline-explorer .universe-rail button:nth-of-type(2){transform:translateX(5px)!important}
@@ -162,14 +162,14 @@
 #app.balabs-ui .inline-explorer .universe-rail button:nth-of-type(7){transform:translateX(-5px)!important}
 #app.balabs-ui .inline-explorer .universe-rail button:nth-of-type(8){transform:translateX(-1px)!important}
 #app.balabs-ui .inline-explorer .universe-rail button i{
- width:9px!important;height:9px!important;flex:0 0 9px!important;border:1px solid #d1d0c5!important;
+ width:9px!important;height:9px!important;flex:0 0 9px!important;border:1px solid #f3eee3!important;
  background:var(--dot)!important;box-shadow:0 0 8px color-mix(in srgb,var(--dot) 58%,transparent)!important;
  transition:width .22s,height .22s,box-shadow .22s,background .22s!important;
 }
 #app.balabs-ui .inline-explorer .universe-rail button span{
  position:absolute!important;left:35px!important;top:50%!important;transform:translateY(-50%) translateX(-5px)!important;
- padding:5px 8px!important;border:1px solid #b96b4d88!important;border-radius:6px!important;
- background:#111b1df2!important;color:#f2f1e9!important;font:700 8px/1 system-ui,sans-serif!important;
+ padding:5px 8px!important;border:1px solid #c58a3e88!important;border-radius:6px!important;
+ background:#071b36f2!important;color:#f3eee3!important;font:700 8px/1 system-ui,sans-serif!important;
  letter-spacing:.08em!important;opacity:0!important;visibility:hidden!important;white-space:nowrap!important;
  pointer-events:none!important;transition:opacity .18s,transform .18s,visibility .18s!important;
 }
@@ -177,14 +177,14 @@
 #app.balabs-ui .inline-explorer .universe-rail button:focus-visible i,
 #app.balabs-ui .inline-explorer .universe-rail button[aria-current="location"] i{
  width:14px!important;height:14px!important;border:2px solid #f4eee5!important;
- box-shadow:0 0 0 4px #b96b4d2b,0 0 17px var(--dot)!important;
+ box-shadow:0 0 0 4px #c58a3e2b,0 0 17px var(--dot)!important;
 }
 #app.balabs-ui .inline-explorer .universe-rail button[aria-current="location"] span,
 #app.balabs-ui .inline-explorer .universe-rail button:hover span,
 #app.balabs-ui .inline-explorer .universe-rail button:focus-visible span{
  opacity:1!important;visibility:visible!important;transform:translateY(-50%) translateX(0)!important;
 }
-#app.balabs-ui .inline-explorer .universe-rail button:focus-visible{outline:2px solid #f2f1e9!important;outline-offset:3px!important}
+#app.balabs-ui .inline-explorer .universe-rail button:focus-visible{outline:2px solid #f3eee3!important;outline-offset:3px!important}
 @media(max-width:700px){
  #app.balabs-ui .inline-explorer .universe-rail{left:8px!important;right:auto!important;top:50%!important;bottom:auto!important;width:42px!important;height:276px!important;transform:translateY(-50%)!important}
  #app.balabs-ui .inline-explorer .universe-rail button{width:30px!important;min-width:30px!important;height:30px!important;min-height:30px!important}
@@ -506,10 +506,10 @@ html[dir="rtl"] body > .chapter-rail{left:auto!important;right:max(0px,env(safe-
       <path d="M104 8C154 76 194 114 280 112S418 102 514 252"/>
       <path d="M42 252C132 202 206 34 306 42S454 192 576 116"/>
     </g>
-    <g fill="#B96B4D">
+    <g fill="#c58a3e">
       <circle cx="14" cy="210" r="4"/><circle cx="196" cy="82" r="4"/><circle cx="390" cy="148" r="4"/><circle cx="606" cy="54" r="4"/>
     </g>
-    <g fill="#9BAEA4">
+    <g fill="#a8b8c6">
       <circle cx="24" cy="52" r="3.5"/><circle cx="230" cy="174" r="3.5"/><circle cx="428" cy="70" r="3.5"/><circle cx="610" cy="184" r="3.5"/>
     </g>
   </svg>
