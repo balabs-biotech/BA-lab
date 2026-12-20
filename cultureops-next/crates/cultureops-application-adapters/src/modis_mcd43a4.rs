@@ -260,3 +260,151 @@ mod accumulation_tests {
         assert_eq!(accumulator.finish(), Err(Error::NoValidPixels));
     }
 }
+
+
+#[cfg(test)]
+mod asset_pipeline_tests {
+    use super::{
+        calculate_mcd43a4_ndvi_from_downloaded_asset, Mcd43a4RasterWindow,
+        Mcd43a4RasterWindowDecoder, Mcd43a4RasterWindowDecodeLimits,
+        Mcd43a4RasterWindowStreamError,
+    };
+    use crate::{Sentinel2RasterGrid, StacDownloadedAsset};
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
+
+    struct FixtureDecoder {
+        windows: Vec<Mcd43a4RasterWindow>,
+    }
+
+    impl Mcd43a4RasterWindowDecoder for FixtureDecoder {
+        fn decode_aligned_windows<F>(
+            &self,
+            _asset: &StacDownloadedAsset,
+            _limits: Mcd43a4RasterWindowDecodeLimits,
+            mut consume_window: F,
+        ) -> Result<(), Mcd43a4RasterWindowStreamError>
+        where
+            F: FnMut(Mcd43a4RasterWindow) -> Result<(), Mcd43a4RasterWindowStreamError>,
+        {
+            for window in self.windows.clone() {
+                consume_window(window)?;
+            }
+            Ok(())
+        }
+    }
+
+    fn evidence() -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            "modis-pipeline-scene",
+            EnvironmentalProvider::NasaModis,
+            "MCD43A4_061",
+            1_800_000_000,
+            Some(0.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/modis-pipeline-scene",
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![SatelliteAssetDescriptor::new(
+                "data",
+                Some("application/x-hdf".to_owned()),
+                vec!["data".to_owned()],
+            )
+            .unwrap()],
+        )
+        .unwrap()
+    }
+
+    fn downloaded() -> StacDownloadedAsset {
+        StacDownloadedAsset {
+            scene_id: "modis-pipeline-scene".to_owned(),
+            key: "data".to_owned(),
+            media_type: Some("application/x-hdf".to_owned()),
+            content_type: Some("application/x-hdf".to_owned()),
+            bytes: vec![1, 2, 3],
+        }
+    }
+
+    fn window(red: Vec<i16>, nir: Vec<i16>, x: f64) -> Mcd43a4RasterWindow {
+        Mcd43a4RasterWindow::new(
+            red.len(),
+            1,
+            red,
+            nir,
+            Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, x, 0.0, -0.0001, 37.0]),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn decoded_modis_windows_build_one_asset_two_internal_band_ndvi_product() {
+        let decoder = FixtureDecoder {
+            windows: vec![
+                window(vec![2000, 1000], vec![6000, 3000], -1.0),
+                window(vec![3000], vec![5000], -0.9998),
+            ],
+        };
+        let product = calculate_mcd43a4_ndvi_from_downloaded_asset(
+            &evidence(),
+            &downloaded(),
+            &decoder,
+            Mcd43a4RasterWindowDecodeLimits::default(),
+        )
+        .unwrap();
+
+        assert_eq!(product.red_asset_key(), "data");
+        assert_eq!(product.nir_asset_key(), "data");
+        assert_eq!(product.red_band_id(), "Nadir_Reflectance[1]");
+        assert_eq!(product.nir_band_id(), "Nadir_Reflectance[2]");
+        assert_eq!(product.valid_pixels(), 3);
+        assert!((product.mean() - (0.5 + 0.5 + 0.25) / 3.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn modis_pipeline_rejects_wrong_scene_or_non_data_asset() {
+        let decoder = FixtureDecoder { windows: vec![] };
+        let mut asset = downloaded();
+        asset.key = "browse".to_owned();
+        assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
+            &evidence(),
+            &asset,
+            &decoder,
+            Mcd43a4RasterWindowDecodeLimits::default(),
+        )
+        .is_err());
+
+        let mut asset = downloaded();
+        asset.scene_id = "different-scene".to_owned();
+        assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
+            &evidence(),
+            &asset,
+            &decoder,
+            Mcd43a4RasterWindowDecodeLimits::default(),
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn modis_pipeline_rejects_unaligned_windows() {
+        let decoder = FixtureDecoder {
+            windows: vec![Mcd43a4RasterWindow::new(
+                2,
+                1,
+                vec![2000, 2000],
+                vec![6000],
+                Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0]),
+            )
+            .unwrap()],
+        };
+        assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
+            &evidence(),
+            &downloaded(),
+            &decoder,
+            Mcd43a4RasterWindowDecodeLimits::default(),
+        )
+        .is_err());
+    }
+}
