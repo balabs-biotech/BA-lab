@@ -81,7 +81,9 @@ impl SatelliteScene {
 
         if !matches!(
             provider,
-            EnvironmentalProvider::CopernicusSentinel2 | EnvironmentalProvider::EarthSearchAws
+            EnvironmentalProvider::NasaModis
+                | EnvironmentalProvider::CopernicusSentinel2
+                | EnvironmentalProvider::EarthSearchAws
         ) {
             return Err(SatelliteCatalogueError::UnsupportedProvider);
         }
