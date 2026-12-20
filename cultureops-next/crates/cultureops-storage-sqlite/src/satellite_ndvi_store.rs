@@ -1249,7 +1249,6 @@ mod change_record_store_tests {
         let _ = std::fs::remove_file(database);
     }
 }
-
 #[cfg(test)]
 mod shared_asset_persistence_tests {
     use crate::SqliteLocalStore;
