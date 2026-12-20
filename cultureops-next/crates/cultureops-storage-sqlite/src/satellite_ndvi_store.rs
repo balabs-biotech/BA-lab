@@ -758,10 +758,9 @@ mod tests {
         ] {
             let evidence = make_evidence(id, timestamp);
             write.put_satellite_scene_evidence(&evidence).unwrap();
-            let product = SatelliteNdviProduct::new(
-                &evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, mean,
-            )
-            .unwrap();
+            let product =
+                SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, mean)
+                    .unwrap();
             write.put_satellite_ndvi_product(&product).unwrap();
         }
         write.commit().unwrap();
@@ -789,8 +788,7 @@ mod tests {
         let scope = scope();
         let evidence = evidence();
         let product =
-            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35)
-                .unwrap();
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35).unwrap();
         let mut write = store.begin_local(&scope).unwrap();
         write.put_satellite_scene_evidence(&evidence).unwrap();
         write.put_satellite_ndvi_product(&product).unwrap();
