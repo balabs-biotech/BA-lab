@@ -2,17 +2,17 @@
    Mineral forest + graphite petroleum + oxidised copper. Keep generous mineral-light surfaces.
    This is a controlled overlay: existing editorial structure and content remain intact. */
 :root{
-  --balabs-ink:#111B1D;
+  --balabs-ink:#071B36;
   --balabs-bio-green:#78927D;
   --balabs-bio-green-soft:#A7B8A4;
-  --balabs-ink-soft:#263B38;
+  --balabs-ink-soft:#102B49;
   --balabs-sage:#789A8B;
-  --balabs-sage-bright:#9BAEA4;
-  --balabs-mineral-pale:#D1D0C5;
-  --balabs-copper:#B96B4D;
-  --balabs-paper:#F2F1E9;
-  --balabs-mineral:#D1D0C5;
-  --balabs-muted:#9BAEA4;
+  --balabs-sage-bright:#A8B8C6;
+  --balabs-mineral-pale:#F3EEE3;
+  --balabs-copper:#C58A3E;
+  --balabs-paper:#F3EEE3;
+  --balabs-mineral:#F3EEE3;
+  --balabs-muted:#A8B8C6;
   --balabs-line:rgba(64,83,77,.26);
   --balabs-glow:rgba(121,154,139,.22);
   --balabs-focus-ring:0 0 0 3px var(--balabs-ink),0 0 0 5px var(--balabs-copper);
@@ -22,21 +22,21 @@
   border-bottom:1px solid rgba(185,107,77,.34)!important;
   box-shadow:0 8px 28px rgba(17,27,29,.16)!important;
 }
-#app.balabs-ui>.top .brand strong{color:#F2F1E9!important}
-#app.balabs-ui>.top .brand small{color:#9BAEA4!important}
-#app.balabs-ui>.top .brand:after{background:linear-gradient(90deg,#789A8B,#B96B4D)!important}
+#app.balabs-ui>.top .brand strong{color:#F3EEE3!important}
+#app.balabs-ui>.top .brand small{color:#A8B8C6!important}
+#app.balabs-ui>.top .brand:after{background:linear-gradient(90deg,#789A8B,#C58A3E)!important}
 #app.balabs-ui>.top .lang{
-  color:#D1D0C5!important;background:#263B38!important;
+  color:#F3EEE3!important;background:#102B49!important;
   border-color:rgba(64,83,77,.32)!important;
 }
 #app.balabs-ui>.top .lang[aria-pressed=true]{
-  color:#111B1D!important;background:#B96B4D!important;border-color:#B96B4D!important;
+  color:#071B36!important;background:#C58A3E!important;border-color:#C58A3E!important;
 }
 #app.balabs-ui>.site-nav{
   border-color:rgba(64,83,77,.2)!important;
   background:rgba(17,27,29,.94)!important;
 }
-#app.balabs-ui>.site-nav a{color:#D1D0C5!important}
+#app.balabs-ui>.site-nav a{color:#F3EEE3!important}
 #app.balabs-ui>.site-nav a:hover{
   color:#fff!important;background:rgba(121,154,139,.16)!important;
   border-color:rgba(155,174,164,.5)!important;
@@ -47,20 +47,20 @@
   border-color:rgba(155,174,164,.65)!important;
 }
 #app.balabs-ui>.site-nav a[aria-current=page]:after{
-  background:linear-gradient(90deg,#789A8B,#B96B4D)!important;
+  background:linear-gradient(90deg,#789A8B,#C58A3E)!important;
 }
 #app.balabs-ui .experience-page{
-  --chapter-accent:#B96B4D!important;
+  --chapter-accent:#C58A3E!important;
   background:
     radial-gradient(ellipse at 84% 7%,rgba(121,154,139,.19),transparent 35%),
     radial-gradient(ellipse at 8% 82%,rgba(185,107,77,.09),transparent 34%),
-    linear-gradient(145deg,#1B2B28 0%,#111B1D 54%,#111B1D 100%)!important;
+    linear-gradient(145deg,#1B2B28 0%,#071B36 54%,#071B36 100%)!important;
 }
-#app.balabs-ui .experience-page[data-chapter=home]{--chapter-accent:#9BAEA4!important}
-#app.balabs-ui .experience-page[data-chapter=research]{--chapter-accent:#B96B4D!important}
+#app.balabs-ui .experience-page[data-chapter=home]{--chapter-accent:#A8B8C6!important}
+#app.balabs-ui .experience-page[data-chapter=research]{--chapter-accent:#C58A3E!important}
 #app.balabs-ui .experience-page[data-chapter=network]{--chapter-accent:var(--balabs-bio-green-soft)!important}
-#app.balabs-ui .experience-page[data-chapter=catalogue]{--chapter-accent:#B96B4D!important}
-#app.balabs-ui .experience-page[data-chapter=about]{--chapter-accent:#B96B4D!important}
+#app.balabs-ui .experience-page[data-chapter=catalogue]{--chapter-accent:#C58A3E!important}
+#app.balabs-ui .experience-page[data-chapter=about]{--chapter-accent:#C58A3E!important}
 #app.balabs-ui .experience-page h1 span,
 #app.balabs-ui .experience-page h2 em,
 #app.balabs-ui .experience-page .eyebrow,
@@ -72,7 +72,7 @@
   background:rgba(17,27,29,.38)!important;
 }
 #app.balabs-ui .experience-page:before{
-  background:linear-gradient(90deg,transparent,#789A8B 30%,#B96B4D 72%,transparent)!important;
+  background:linear-gradient(90deg,transparent,#789A8B 30%,#C58A3E 72%,transparent)!important;
   opacity:.72!important;
 }
 #app.balabs-ui .experience-page .work-heading,
@@ -85,7 +85,7 @@
 #app.balabs-ui .experience-page .work-heading>p,
 #app.balabs-ui .experience-page .product-catalogue-intro p,
 #app.balabs-ui .experience-page .field-atlas-head p{
-  color:#D1D0C5!important;
+  color:#F3EEE3!important;
 }
 #app.balabs-ui .experience-page .work-card,
 #app.balabs-ui .experience-page .product-catalogue-card,
@@ -103,34 +103,34 @@
 #app.balabs-ui .experience-page button:focus-visible,
 #app.balabs-ui>.top a:focus-visible,
 #app.balabs-ui>.top button:focus-visible{
-  outline:2px solid #B96B4D!important;outline-offset:4px!important;
+  outline:2px solid #C58A3E!important;outline-offset:4px!important;
 }
 /* Keep the light editorial chapters light: graphite ink and copper details, not dark overlays. */
 #app.balabs-ui .experience-page .under,
 #app.balabs-ui .experience-page .universe-index-card{
-  background-color:#E9E8DF!important;color:#263B38!important;
+  background-color:#E9E8DF!important;color:#102B49!important;
 }
-#app.balabs-ui .experience-page .universe-index-card>b{color:#263B38!important}
+#app.balabs-ui .experience-page .universe-index-card>b{color:#102B49!important}
 #app.balabs-ui .experience-page .universe-index-card>small,
 #app.balabs-ui .experience-page .universe-index-card>p{color:#52645D!important}
 #app.balabs-ui .experience-page .universe-index-card>span,
-#app.balabs-ui .experience-page .universe-index-card>em{color:#B96B4D!important}
+#app.balabs-ui .experience-page .universe-index-card>em{color:#C58A3E!important}
 #app.balabs-ui .experience-page .universe-index-card:hover{
-  background:#D1D0C5!important;box-shadow:inset 0 0 0 1px rgba(121,154,139,.38)!important;
+  background:#F3EEE3!important;box-shadow:inset 0 0 0 1px rgba(121,154,139,.38)!important;
 }
 #app.balabs-ui .experience-page .editorial-method{
-  background:linear-gradient(125deg,#1B2B28,#263B38)!important;
-  color:#F2F1E9!important;border-color:rgba(155,174,164,.34)!important;
+  background:linear-gradient(125deg,#1B2B28,#102B49)!important;
+  color:#F3EEE3!important;border-color:rgba(155,174,164,.34)!important;
 }
 #app.balabs-ui .experience-page .editorial-method .method-top .eyebrow,
-#app.balabs-ui .experience-page .editorial-method .method-no{color:#B96B4D!important}
+#app.balabs-ui .experience-page .editorial-method .method-no{color:#C58A3E!important}
 #app.balabs-ui .experience-page .universe-bridge{
-  background:linear-gradient(120deg,#111B1D,#1B2B28)!important;
+  background:linear-gradient(120deg,#071B36,#1B2B28)!important;
   border-color:rgba(155,174,164,.28)!important;
 }
 #app.balabs-ui .experience-page .universe-bridge .bridge-kicker,
 #app.balabs-ui .experience-page .universe-bridge .bridge-action{color:#D58A68!important}
-#app.balabs-ui .experience-page .universe-bridge .bridge-action{border-color:#B96B4D!important}
+#app.balabs-ui .experience-page .universe-bridge .bridge-action{border-color:#C58A3E!important}
 @media(prefers-reduced-motion:no-preference){
   #app.balabs-ui .experience-page:after{
     content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
@@ -152,11 +152,11 @@
 
 /* V2 chromatic balance: technology leads; green is reserved for living biology. */
 html,body{
-  background-color:#111B1D!important;
+  background-color:#071B36!important;
   background-image:
     radial-gradient(ellipse at 12% 8%,rgba(121,154,139,.12),transparent 34%),
     radial-gradient(ellipse at 88% 84%,rgba(120,146,125,.075),transparent 30%),
-    linear-gradient(145deg,#111B1D 0%,#172321 58%,#172321 100%)!important;
+    linear-gradient(145deg,#071B36 0%,#172321 58%,#172321 100%)!important;
   background-attachment:fixed!important;
 }
 #app.balabs-ui .experience-page[data-chapter=home]>.hero{
@@ -165,17 +165,17 @@ html,body{
 #app.balabs-ui .experience-page[data-chapter=research]>.editorial-work{
   background:
     radial-gradient(ellipse at 88% 5%,rgba(185,107,77,.09),transparent 32%),
-    linear-gradient(145deg,#263B38 0%,#172321 68%,#111B1D 100%)!important;
+    linear-gradient(145deg,#102B49 0%,#172321 68%,#071B36 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter=network]>.universe-index{
   background:
     radial-gradient(ellipse at 12% 20%,rgba(120,146,125,.16),transparent 38%),
-    linear-gradient(145deg,#1E302B 0%,#111B1D 72%)!important;
+    linear-gradient(145deg,#1E302B 0%,#071B36 72%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter=catalogue]>.product-catalogue{
   background:
     radial-gradient(ellipse at 90% 0%,rgba(185,107,77,.11),transparent 30%),
-    linear-gradient(180deg,#172321 0%,#111B1D 100%)!important;
+    linear-gradient(180deg,#172321 0%,#071B36 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter=catalogue] .product-catalogue-card{
   background:linear-gradient(145deg,rgba(38,59,56,.82),rgba(17,27,29,.94))!important;
@@ -241,15 +241,15 @@ html,body{
 }
 
 /* Semantic color mapping for the eight universes: biology is green, engineering is mineral green. */
-#app.balabs-ui .universe-index-card{--universe-accent:#9BAEA4}
+#app.balabs-ui .universe-index-card{--universe-accent:#A8B8C6}
 #app.balabs-ui .universe-index-card[data-domain-page="myco"],
 #app.balabs-ui .universe-index-card[data-domain-page="bio"],
 #app.balabs-ui .universe-index-card[data-domain-page="soil"]{--universe-accent:#A7B8A4}
-#app.balabs-ui .universe-index-card[data-domain-page="iot"]{--universe-accent:#9BAEA4}
-#app.balabs-ui .universe-index-card[data-domain-page="lab"]{--universe-accent:#B96B4D}
-#app.balabs-ui .universe-index-card[data-domain-page="products"]{--universe-accent:#B96B4D}
-#app.balabs-ui .universe-index-card[data-domain-page="work"]{--universe-accent:#B96B4D}
-#app.balabs-ui .universe-index-card[data-domain-page="learn"]{--universe-accent:#9BAEA4}
+#app.balabs-ui .universe-index-card[data-domain-page="iot"]{--universe-accent:#A8B8C6}
+#app.balabs-ui .universe-index-card[data-domain-page="lab"]{--universe-accent:#C58A3E}
+#app.balabs-ui .universe-index-card[data-domain-page="products"]{--universe-accent:#C58A3E}
+#app.balabs-ui .universe-index-card[data-domain-page="work"]{--universe-accent:#C58A3E}
+#app.balabs-ui .universe-index-card[data-domain-page="learn"]{--universe-accent:#A8B8C6}
 #app.balabs-ui .universe-index-card>span,
 #app.balabs-ui .universe-index-card>em{color:var(--universe-accent)!important}
 #app.balabs-ui .universe-index-card:hover{
@@ -280,7 +280,7 @@ html,body{
     var(--balabs-noise),
     repeating-linear-gradient(118deg,rgba(155,174,164,.025) 0 1px,transparent 1px 13px),
     radial-gradient(ellipse at 78% 18%,rgba(121,154,139,.18),transparent 48%),
-    linear-gradient(135deg,#263B38 0%,#172321 58%,#111B1D 100%)!important;
+    linear-gradient(135deg,#102B49 0%,#172321 58%,#071B36 100%)!important;
   background-blend-mode:soft-light,screen,normal,normal!important;
 }
 /* Copper: warm, finely striated surfaces. */
@@ -289,7 +289,7 @@ html,body{
     var(--balabs-noise),
     repeating-linear-gradient(0deg,rgba(185,107,77,.025) 0 1px,transparent 1px 7px),
     radial-gradient(ellipse at 88% 5%,rgba(185,107,77,.12),transparent 36%),
-    linear-gradient(145deg,#263B38 0%,#172321 68%,#111B1D 100%)!important;
+    linear-gradient(145deg,#102B49 0%,#172321 68%,#071B36 100%)!important;
   background-blend-mode:soft-light,overlay,normal,normal!important;
 }
 #app.balabs-ui .experience-page[data-chapter=catalogue]>.product-catalogue{
@@ -297,7 +297,7 @@ html,body{
     var(--balabs-noise),
     repeating-linear-gradient(112deg,rgba(185,107,77,.035) 0 1px,transparent 1px 11px),
     radial-gradient(ellipse at 90% 0%,rgba(185,107,77,.14),transparent 34%),
-    linear-gradient(180deg,#172321 0%,#111B1D 100%)!important;
+    linear-gradient(180deg,#172321 0%,#071B36 100%)!important;
   background-blend-mode:soft-light,screen,normal,normal!important;
 }
 /* Biological chapter: branching fibre-like contours in mineral green. */
@@ -306,7 +306,7 @@ html,body{
     var(--balabs-noise),
     repeating-radial-gradient(ellipse at 18% 24%,transparent 0 27px,rgba(167,184,164,.045) 28px 29px,transparent 30px 54px),
     radial-gradient(ellipse at 12% 20%,rgba(120,146,125,.2),transparent 42%),
-    linear-gradient(145deg,#1E302B 0%,#111B1D 72%)!important;
+    linear-gradient(145deg,#1E302B 0%,#071B36 72%)!important;
   background-blend-mode:soft-light,screen,normal,normal!important;
 }
 /* Light panels: tactile mineral paper, enough contrast to keep text crisp. */
@@ -315,7 +315,7 @@ html,body{
   background-image:
     var(--balabs-noise),
     repeating-linear-gradient(0deg,rgba(17,27,29,.018) 0 1px,transparent 1px 5px),
-    linear-gradient(135deg,#E9E8DF,#D1D0C5)!important;
+    linear-gradient(135deg,#E9E8DF,#F3EEE3)!important;
   background-blend-mode:multiply,normal,normal!important;
 }
 #app.balabs-ui .experience-page .product-catalogue-card{
@@ -377,7 +377,7 @@ html,body{
    Keep the first line ivory and the italic phrase copper; never inherit the
    mineral-paper dark heading color from the legacy chapter theme. */
 #app.balabs-ui > main > section.editorial-work .work-heading h2{
-  color:#F2F1E9!important;
+  color:#F3EEE3!important;
   text-shadow:0 2px 18px rgba(17,27,29,.22)!important;
 }
 #app.balabs-ui > main > section.editorial-work .work-heading h2 em{
@@ -391,7 +391,7 @@ html,body{
 /* High-specificity override: the research chapter's legacy heading rule
    otherwise wins over the global editorial contrast correction. */
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work .work-heading h2{
-  color:#F2F1E9!important;
+  color:#F3EEE3!important;
   text-shadow:0 2px 18px rgba(17,27,29,.22)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work .work-heading h2 em{
@@ -407,73 +407,73 @@ html,body{
    the biological green accents or the copper navigation signals. */
 :root{
   color-scheme:dark!important;
-  --bg:#111B1D!important;
+  --bg:#071B36!important;
   --panel:#172321!important;
-  --ink:#F2F1E9!important;
-  --muted:#9BAEA4!important;
-  --line:#40534D!important;
-  --lime:#9BAEA4!important;
+  --ink:#F3EEE3!important;
+  --muted:#A8B8C6!important;
+  --line:#102B49!important;
+  --lime:#A8B8C6!important;
   --bio:#78927D!important;
   --myco:#A7B8A4!important;
   --soil:#8F9F96!important;
-  --lab:#9BAEA4!important;
-  --iot:#9BAEA4!important;
-  --products:#B96B4D!important;
-  --work:#B96B4D!important;
-  --learn:#D1D0C5!important;
+  --lab:#A8B8C6!important;
+  --iot:#A8B8C6!important;
+  --products:#C58A3E!important;
+  --work:#C58A3E!important;
+  --learn:#F3EEE3!important;
 }
 html,body,#app.balabs-ui{
   color-scheme:dark!important;
-  background-color:#111B1D!important;
-  color:#D1D0C5!important;
+  background-color:#071B36!important;
+  color:#F3EEE3!important;
 }
 html,body{
   background-image:
     radial-gradient(ellipse at 14% 0%,rgba(38,59,56,.38),transparent 38%),
     radial-gradient(ellipse at 88% 78%,rgba(185,107,77,.075),transparent 30%),
-    linear-gradient(145deg,#111B1D 0%,#172321 58%,#111B1D 100%)!important;
+    linear-gradient(145deg,#071B36 0%,#172321 58%,#071B36 100%)!important;
 }
 #app.balabs-ui>.top,
 #app.balabs-ui>.site-nav{
-  background:#111B1D!important;
-  color:#D1D0C5!important;
-  border-color:#40534D!important;
+  background:#071B36!important;
+  color:#F3EEE3!important;
+  border-color:#102B49!important;
 }
 #app.balabs-ui>.top .brand strong,
 #app.balabs-ui .experience-page :is(h1,h2,h3,strong){
-  color:#F2F1E9!important;
+  color:#F3EEE3!important;
 }
 #app.balabs-ui>.top .brand small,
 #app.balabs-ui .experience-page :is(p,small,.work-topics,.feature-status){
   color:#AEBBB2!important;
 }
 #app.balabs-ui .experience-page :is(.eyebrow,.experience-page-label,.work-index,.work-tag,.product-kind,.product-ref){
-  color:#9BAEA4!important;
+  color:#A8B8C6!important;
 }
 #app.balabs-ui .experience-page :is(a,.editorial-link,.work-card-link,.product-catalogue-all){
   color:#D99A7F!important;
 }
 #app.balabs-ui .experience-page :is(.hero-action-primary,.btn.primary){
-  background:#B96B4D!important;
-  border-color:#B96B4D!important;
-  color:#111B1D!important;
+  background:#C58A3E!important;
+  border-color:#C58A3E!important;
+  color:#071B36!important;
 }
 #app.balabs-ui .experience-page :is(.hero-action-secondary,.btn,.product-filter){
-  background:#263B38!important;
-  border-color:#40534D!important;
-  color:#D1D0C5!important;
+  background:#102B49!important;
+  border-color:#102B49!important;
+  color:#F3EEE3!important;
 }
 #app.balabs-ui .experience-page :is(.editorial-work,.editorial-feature,.editorial-about,.editorial-method,.field-atlas,.product-catalogue,.universe-index){
-  background-color:#111B1D!important;
-  color:#D1D0C5!important;
+  background-color:#071B36!important;
+  color:#F3EEE3!important;
 }
 #app.balabs-ui .experience-page :is(.work-card,.product-catalogue-card,.universe-index-card,.selection-dock){
-  background:linear-gradient(145deg,#263B38 0%,#172321 72%,#111B1D 100%)!important;
-  border-color:#40534D!important;
-  color:#D1D0C5!important;
+  background:linear-gradient(145deg,#102B49 0%,#172321 72%,#071B36 100%)!important;
+  border-color:#102B49!important;
+  color:#F3EEE3!important;
 }
 #app.balabs-ui .experience-page :is(.work-card h3,.product-catalogue-card h3,.universe-index-card>b){
-  color:#F2F1E9!important;
+  color:#F3EEE3!important;
 }
 #app.balabs-ui .experience-page :is(.work-card p,.product-catalogue-card p,.universe-index-card>p,.universe-index-card>small){
   color:#AEBBB2!important;
@@ -482,32 +482,32 @@ html,body{
   color:#D99A7F!important;
 }
 #app.balabs-ui .inline-explorer{
-  background:radial-gradient(ellipse at 50% 45%,#263B38 0%,#172321 48%,#111B1D 100%)!important;
-  border-color:#40534D!important;
+  background:radial-gradient(ellipse at 50% 45%,#102B49 0%,#172321 48%,#071B36 100%)!important;
+  border-color:#102B49!important;
 }
-#app.balabs-ui .inline-explorer-title :is(h2,.eyebrow){color:#D1D0C5!important}
+#app.balabs-ui .inline-explorer-title :is(h2,.eyebrow){color:#F3EEE3!important}
 #app.balabs-ui .inline-explorer-controls .btn{
-  background:#172321!important;border-color:#40534D!important;color:#D1D0C5!important;
+  background:#172321!important;border-color:#102B49!important;color:#F3EEE3!important;
 }
 @media(max-width:760px){
   html,body,#app.balabs-ui{
-    background-color:#111B1D!important;
-    color:#D1D0C5!important;
+    background-color:#071B36!important;
+    color:#F3EEE3!important;
   }
   html,body{
     background-image:
       radial-gradient(ellipse at 14% 0%,rgba(38,59,56,.38),transparent 38%),
       radial-gradient(ellipse at 88% 78%,rgba(185,107,77,.075),transparent 30%),
-      linear-gradient(145deg,#111B1D 0%,#172321 58%,#111B1D 100%)!important;
+      linear-gradient(145deg,#071B36 0%,#172321 58%,#071B36 100%)!important;
     background-attachment:scroll!important;
   }
   #app.balabs-ui>.top,
   #app.balabs-ui>.site-nav{
-    background:#111B1D!important;
-    color:#D1D0C5!important;
-    border-color:#40534D!important;
+    background:#071B36!important;
+    color:#F3EEE3!important;
+    border-color:#102B49!important;
   }
   #app.balabs-ui .experience-page :is(.hero-action-primary,.btn.primary){
-    background:#B96B4D!important;color:#111B1D!important;
+    background:#C58A3E!important;color:#071B36!important;
   }
 }
