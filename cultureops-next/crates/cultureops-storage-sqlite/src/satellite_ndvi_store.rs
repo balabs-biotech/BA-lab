@@ -209,7 +209,8 @@ impl SqliteTransaction {
                     .and_then(Value::as_str)
                     .ok_or_else(invalid)?;
                 let expected_id = satellite_ndvi_change_record_key(earlier_scene_id, later_scene_id);
-                if record_id != expected_id {
+                let legacy_id = format!("{earlier_scene_id}::{later_scene_id}");
+                if record_id != expected_id && record_id != legacy_id {
                     return Err(invalid());
                 }
                 self.load_satellite_ndvi_change_record(earlier_scene_id, later_scene_id)?
@@ -231,8 +232,13 @@ impl SqliteTransaction {
         earlier_scene_id: &str,
         later_scene_id: &str,
     ) -> Result<Option<SatelliteNdviChangeRecord>, SqliteStorageError> {
-        let key = format!("{earlier_scene_id}::{later_scene_id}");
-        let Some(payload) = self.get_record(CHANGE_RECORD_TYPE, &key)? else {
+        let structured_key =
+            satellite_ndvi_change_record_key(earlier_scene_id, later_scene_id);
+        let legacy_key = format!("{earlier_scene_id}::{later_scene_id}");
+        let payload = self
+            .get_record(CHANGE_RECORD_TYPE, &structured_key)?
+            .or(self.get_record(CHANGE_RECORD_TYPE, &legacy_key)?);
+        let Some(payload) = payload else {
             return Ok(None);
         };
         let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
