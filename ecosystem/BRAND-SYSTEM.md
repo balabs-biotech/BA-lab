@@ -22,8 +22,9 @@ Le fichier `assets/bal-biotechnologie-appliquee.svg` contient le lockup fourni p
 ## Source de vérité CSS
 
 - `bal-brand-identity.css` est l'unique source de vérité des tokens de marque `--bal-*` et des alias de compatibilité.
-- Les feuilles historiques chargées avant elle conservent les règles de structure, d'animation et de composants nécessaires. Elles ne définissent plus la palette de marque.
-- Les doublons de présentation de l'identité ont été retirés de la couche finale ; les alias historiques sont regroupés en tête du fichier pour faciliter leur migration.
+- Les feuilles historiques chargées avant elle conservent les règles de structure, d'animation et de composants nécessaires. Les principaux anciens tokens de palette (graphite/forest/copper/mineral/paper) ont été migrés vers les valeurs BAL dans les 12 feuilles historiques et dans les styles inline de la page.
+- Les doublons de présentation de l'identité ont été retirés de la couche finale ; les alias de compatibilité sont regroupés en tête du fichier pour faciliter leur migration.
+- Les 12 feuilles historiques ne sont pas supprimées à ce stade : elles portent encore des responsabilités structurelles et interactives. Leur fusion devra être faite par composants, avec tests visuels, et non par suppression globale.
 - Ne pas ajouter une nouvelle feuille de surcharges pour corriger un élément : corriger le composant propriétaire ou cette couche d'identité.
 
 ## Périmètre
