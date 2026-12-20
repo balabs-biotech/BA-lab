@@ -168,7 +168,8 @@ impl SqliteTransaction {
         {
             return Err(invalid());
         }
-        let key = satellite_ndvi_change_record_key(record.earlier_scene_id(), record.later_scene_id());
+        let key =
+            satellite_ndvi_change_record_key(record.earlier_scene_id(), record.later_scene_id());
         let payload = json!({
             "schema_version": 1,
             "earlier_scene_id": record.earlier_scene_id(),
@@ -208,7 +209,8 @@ impl SqliteTransaction {
                     .get("later_scene_id")
                     .and_then(Value::as_str)
                     .ok_or_else(invalid)?;
-                let expected_id = satellite_ndvi_change_record_key(earlier_scene_id, later_scene_id);
+                let expected_id =
+                    satellite_ndvi_change_record_key(earlier_scene_id, later_scene_id);
                 let legacy_id = format!("{earlier_scene_id}::{later_scene_id}");
                 if record_id != expected_id && record_id != legacy_id {
                     return Err(invalid());
