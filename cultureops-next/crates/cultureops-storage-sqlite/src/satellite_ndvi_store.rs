@@ -1250,7 +1250,6 @@ mod change_record_store_tests {
     }
 }
 
-
 #[cfg(test)]
 mod shared_asset_persistence_tests {
     use crate::SqliteLocalStore;
