@@ -807,6 +807,79 @@ mod tests {
         let _ = std::fs::remove_file(database);
     }
 
+
+    #[test]
+    fn trend_summary_rejects_incompatible_history_and_remains_scope_isolated() {
+        let database = path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let owner = scope();
+        let make_evidence = |id: &str, acquired_at: i64, bbox: [f64; 4]| {
+            let scene = SatelliteScene::new(
+                id,
+                EnvironmentalProvider::CopernicusSentinel2,
+                "sentinel-2-l2a",
+                acquired_at,
+                Some(3.0),
+                bbox,
+                format!("https://catalogue.example/items/{id}"),
+            )
+            .unwrap();
+            SatelliteSceneEvidence::new(
+                scene,
+                vec![
+                    SatelliteAssetDescriptor::new(
+                        "B04",
+                        Some("image/tiff".to_owned()),
+                        vec!["data".to_owned()],
+                    )
+                    .unwrap(),
+                    SatelliteAssetDescriptor::new(
+                        "B08",
+                        Some("image/tiff".to_owned()),
+                        vec!["data".to_owned()],
+                    )
+                    .unwrap(),
+                ],
+            )
+            .unwrap()
+        };
+        let mut write = store.begin_local(&owner).unwrap();
+        for (id, timestamp, bbox) in [
+            ("trend-scope-a", 1_700_000_000, [-1.0, 35.0, 2.0, 37.0]),
+            ("trend-scope-b", 1_700_086_400, [-2.0, 35.0, 1.0, 37.0]),
+        ] {
+            let evidence = make_evidence(id, timestamp, bbox);
+            write.put_satellite_scene_evidence(&evidence).unwrap();
+            let product = SatelliteNdviProduct::new(
+                &evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.3,
+            )
+            .unwrap();
+            write.put_satellite_ndvi_product(&product).unwrap();
+        }
+        write.commit().unwrap();
+
+        let read = store.begin_local(&owner).unwrap();
+        assert!(read
+            .summarize_satellite_ndvi_trend_chronological()
+            .is_err());
+        read.commit().unwrap();
+
+        let other_scope = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("other-ndvi-trend-user").unwrap(),
+            OrganizationId::parse("ndvi-org").unwrap(),
+            RequestId::parse("other-ndvi-trend-read").unwrap(),
+        ));
+        let other_read = store.begin_local(&other_scope).unwrap();
+        assert!(other_read
+            .summarize_satellite_ndvi_trend_chronological()
+            .unwrap()
+            .is_none());
+        other_read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
 }
 
 #[cfg(test)]
