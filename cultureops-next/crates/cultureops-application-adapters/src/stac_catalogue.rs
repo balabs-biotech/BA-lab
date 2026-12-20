@@ -1429,9 +1429,10 @@ mod tests {
         assert_eq!(records[0].assets.len(), 2);
         assert_eq!(records[0].assets[0].key, "browse");
         assert_eq!(records[0].assets[1].key, "data");
-        assert!(records[0].assets.iter().all(|asset| {
-            asset.key != "B04" && asset.key != "B08"
-        }));
+        assert!(records[0]
+            .assets
+            .iter()
+            .all(|asset| { asset.key != "B04" && asset.key != "B08" }));
     }
 
     #[test]
