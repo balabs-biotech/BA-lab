@@ -210,7 +210,6 @@ pub fn compare_ndvi_products(
     })
 }
 
-
 /// A statistical trend over compatible, strictly chronological NDVI summaries.
 /// The slope is a linear-regression estimate in mean-NDVI units per day; it is
 /// an observation trend, not a claim about ecological cause or ground truth.
@@ -274,8 +273,12 @@ pub fn summarize_ndvi_trend(
         compare_ndvi_products(&pair[0], &pair[1])?;
     }
 
-    let first = products.first().ok_or(SatelliteNdviError::InsufficientTemporalSamples)?;
-    let last = products.last().ok_or(SatelliteNdviError::InsufficientTemporalSamples)?;
+    let first = products
+        .first()
+        .ok_or(SatelliteNdviError::InsufficientTemporalSamples)?;
+    let last = products
+        .last()
+        .ok_or(SatelliteNdviError::InsufficientTemporalSamples)?;
     let elapsed_seconds = last
         .acquired_at
         .checked_sub(first.acquired_at)
@@ -893,10 +896,8 @@ mod ndvi_trend_tests {
         )
         .unwrap();
         let later =
-            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.3)
-                .unwrap();
+            SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.3).unwrap();
 
         assert!(summarize_ndvi_trend(&[earlier, later]).is_err());
     }
-
 }
