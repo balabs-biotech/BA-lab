@@ -4469,7 +4469,9 @@ mod tests {
 
     #[test]
     fn modis_scene_evidence_survives_sqlite_reopening() {
-        use cultureops_green_tech::{EnvironmentalProvider, SatelliteScene, SatelliteSceneEvidence};
+        use cultureops_green_tech::{
+            EnvironmentalProvider, SatelliteScene, SatelliteSceneEvidence,
+        };
 
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
@@ -4495,7 +4497,9 @@ mod tests {
         let reopened = SqliteLocalStore::open(&path).unwrap();
         let reader = reopened.begin_local(&scope("user-a", "org-a")).unwrap();
         assert_eq!(
-            reader.load_satellite_scene_evidence("modis-scene-1").unwrap(),
+            reader
+                .load_satellite_scene_evidence("modis-scene-1")
+                .unwrap(),
             Some(evidence)
         );
         reader.commit().unwrap();
