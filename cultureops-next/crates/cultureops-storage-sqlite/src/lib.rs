@@ -4466,6 +4466,44 @@ mod tests {
     }
 
     #[test]
+    fn modis_scene_evidence_survives_sqlite_reopening() {
+        use cultureops_green_tech::{EnvironmentalProvider, SatelliteScene, SatelliteSceneEvidence};
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            SatelliteScene::new(
+                "modis-scene-1",
+                EnvironmentalProvider::NasaModis,
+                "MCD43A4_061",
+                1_800_000_000,
+                Some(12.0),
+                [-1.0, 35.0, 2.0, 37.0],
+                "https://cmr.earthdata.nasa.gov/stac/LPCLOUD/collections/MCD43A4_061/items/modis-scene-1",
+            )
+            .unwrap(),
+            Vec::new(),
+        )
+        .unwrap();
+
+        let mut writer = store.begin_local(&scope("user-a", "org-a")).unwrap();
+        writer.put_satellite_scene_evidence(&evidence).unwrap();
+        writer.commit().unwrap();
+
+        let reopened = SqliteLocalStore::open(&path).unwrap();
+        let reader = reopened.begin_local(&scope("user-a", "org-a")).unwrap();
+        assert_eq!(
+            reader.load_satellite_scene_evidence("modis-scene-1").unwrap(),
+            Some(evidence)
+        );
+        reader.commit().unwrap();
+
+        drop(reopened);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn satellite_scene_evidence_is_isolated_by_user_and_organization() {
         use cultureops_green_tech::{
             EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
