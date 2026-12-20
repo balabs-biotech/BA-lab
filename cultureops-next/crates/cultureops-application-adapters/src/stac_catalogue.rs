@@ -686,9 +686,13 @@ impl StacProviderConfig {
                 "https://earth-search.aws.element84.com/v1/search",
                 "sentinel-2-l2a",
             ),
-            EnvironmentalProvider::NasaPower | EnvironmentalProvider::NasaModis => {
+            EnvironmentalProvider::NasaPower => {
                 return Err(StacProviderConfigError::UnsupportedProvider);
             }
+            EnvironmentalProvider::NasaModis => (
+                "https://cmr.earthdata.nasa.gov/stac/LPCLOUD/search",
+                "MCD43A4_061",
+            ),
         };
         Ok(Self {
             endpoint,
