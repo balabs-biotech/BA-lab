@@ -1179,3 +1179,90 @@ mod change_record_store_tests {
         let _ = std::fs::remove_file(database);
     }
 }
+
+
+#[cfg(test)]
+mod shared_asset_persistence_tests {
+    use crate::SqliteLocalStore;
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
+        UserId,
+    };
+    use cultureops_green_tech::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdviProduct, SatelliteScene,
+        SatelliteSceneEvidence,
+    };
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+
+    fn evidence() -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            "modis-sqlite-scene",
+            EnvironmentalProvider::NasaModis,
+            "MCD43A4_061",
+            1_800_000_000,
+            Some(0.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/modis-sqlite-scene",
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![SatelliteAssetDescriptor::new(
+                "data",
+                Some("application/x-hdf".to_owned()),
+                vec!["data".to_owned()],
+            )
+            .unwrap()],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn modis_shared_asset_band_provenance_round_trips_through_scoped_sqlite() {
+        let database = std::env::temp_dir().join(format!(
+            "cultureops-modis-ndvi-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&database).unwrap();
+        let scope = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("modis-user").unwrap(),
+            OrganizationId::parse("modis-org").unwrap(),
+            RequestId::parse("modis-roundtrip").unwrap(),
+        ));
+        let evidence = evidence();
+        let product = SatelliteNdviProduct::new_from_shared_asset(
+            &evidence,
+            "data",
+            "Nadir_Reflectance[1]",
+            "Nadir_Reflectance[2]",
+            80,
+            10,
+            2,
+            -0.2,
+            0.8,
+            0.35,
+        )
+        .unwrap();
+
+        let mut write = store.begin_local(&scope).unwrap();
+        write.put_satellite_scene_evidence(&evidence).unwrap();
+        write.put_satellite_ndvi_product(&product).unwrap();
+        write.commit().unwrap();
+
+        let read = store.begin_local(&scope).unwrap();
+        let restored = read
+            .load_satellite_ndvi_product("modis-sqlite-scene")
+            .unwrap()
+            .unwrap();
+        assert_eq!(restored, product);
+        assert_eq!(restored.red_band_id(), "Nadir_Reflectance[1]");
+        assert_eq!(restored.nir_band_id(), "Nadir_Reflectance[2]");
+        read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+}
