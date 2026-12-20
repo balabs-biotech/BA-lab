@@ -126,12 +126,30 @@ mod tests {
     fn mcd43a2_band_quality_classifies_only_full_inversions_as_full_quality() {
         use super::Mcd43a2BandQuality;
 
-        assert_eq!(Mcd43a2BandQuality::from_raw(0), Some(Mcd43a2BandQuality::BestFullInversion));
-        assert_eq!(Mcd43a2BandQuality::from_raw(1), Some(Mcd43a2BandQuality::GoodFullInversion));
-        assert_eq!(Mcd43a2BandQuality::from_raw(2), Some(Mcd43a2BandQuality::MagnitudeInversionWithSevenOrMoreObservations));
-        assert_eq!(Mcd43a2BandQuality::from_raw(3), Some(Mcd43a2BandQuality::MagnitudeInversionWithTwoToSixObservations));
-        assert_eq!(Mcd43a2BandQuality::from_raw(4), Some(Mcd43a2BandQuality::Fill));
-        assert_eq!(Mcd43a2BandQuality::from_raw(255), Some(Mcd43a2BandQuality::Fill));
+        assert_eq!(
+            Mcd43a2BandQuality::from_raw(0),
+            Some(Mcd43a2BandQuality::BestFullInversion)
+        );
+        assert_eq!(
+            Mcd43a2BandQuality::from_raw(1),
+            Some(Mcd43a2BandQuality::GoodFullInversion)
+        );
+        assert_eq!(
+            Mcd43a2BandQuality::from_raw(2),
+            Some(Mcd43a2BandQuality::MagnitudeInversionWithSevenOrMoreObservations)
+        );
+        assert_eq!(
+            Mcd43a2BandQuality::from_raw(3),
+            Some(Mcd43a2BandQuality::MagnitudeInversionWithTwoToSixObservations)
+        );
+        assert_eq!(
+            Mcd43a2BandQuality::from_raw(4),
+            Some(Mcd43a2BandQuality::Fill)
+        );
+        assert_eq!(
+            Mcd43a2BandQuality::from_raw(255),
+            Some(Mcd43a2BandQuality::Fill)
+        );
         assert_eq!(Mcd43a2BandQuality::from_raw(5), None);
     }
 
@@ -139,9 +157,21 @@ mod tests {
     fn mcd43a2_full_inversion_policy_requires_full_quality_for_both_ndvi_bands() {
         use super::{mcd43a2_ndvi_quality_is_acceptable, Mcd43a2QualityPolicy};
 
-        assert!(mcd43a2_ndvi_quality_is_acceptable(0, 1, Mcd43a2QualityPolicy::FullInversionsOnly));
-        assert!(!mcd43a2_ndvi_quality_is_acceptable(2, 0, Mcd43a2QualityPolicy::FullInversionsOnly));
-        assert!(!mcd43a2_ndvi_quality_is_acceptable(0, 255, Mcd43a2QualityPolicy::FullInversionsOnly));
+        assert!(mcd43a2_ndvi_quality_is_acceptable(
+            0,
+            1,
+            Mcd43a2QualityPolicy::FullInversionsOnly
+        ));
+        assert!(!mcd43a2_ndvi_quality_is_acceptable(
+            2,
+            0,
+            Mcd43a2QualityPolicy::FullInversionsOnly
+        ));
+        assert!(!mcd43a2_ndvi_quality_is_acceptable(
+            0,
+            255,
+            Mcd43a2QualityPolicy::FullInversionsOnly
+        ));
     }
 
     #[test]
