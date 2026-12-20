@@ -1,241 +1,163 @@
-/* BAL — Biotechnologie Appliquée | official identity layer */
+/* BAL — Biotechnologie Appliquée
+   Single public-site brand layer. Layout/interaction remain in component sheets.
+   Palette source of truth: BRAND-SYSTEM.md
+*/
 :root{
- --bal-navy:#071b36;
- --bal-blue-deep:#102b49;
- --bal-blue:#087eaa;
- --bal-blue-light:#16a6c6;
- --bal-gold:#c58a3e;
- --bal-gold-light:#e1b86d;
- --bal-ivory:#f3eee3;
- --bal-charcoal:#17212b;
+  --bal-navy:#071b36;
+  --bal-blue-deep:#102b49;
+  --bal-blue:#087eaa;
+  --bal-cyan:#16a6c6;
+  --bal-gold:#c58a3e;
+  --bal-gold-light:#e1b86d;
+  --bal-ivory:#f3eee3;
+  --bal-charcoal:#17212b;
+
+  /* Compatibility aliases consumed by retained layout/component sheets. */
+  --bg:var(--bal-navy);
+  --ink:var(--bal-ivory);
+  --line:rgba(197,138,62,.30);
+  --lime:var(--bal-gold-light);
+  --bio:var(--bal-cyan);
+  --myco:var(--bal-gold);
+  --soil:var(--bal-gold-light);
+  --lab:var(--bal-blue);
+  --products:var(--bal-gold);
+  --iot:var(--bal-cyan);
+  --work:var(--bal-blue);
+  --learn:var(--bal-gold-light);
+  --balabs-graphite:var(--bal-navy);
+  --balabs-forest:var(--bal-blue-deep);
+  --balabs-copper:var(--bal-gold);
+  --balabs-mineral:#e8e1d3;
+  --balabs-paper:var(--bal-ivory);
+  --balabs-muted:#a8b8c6;
+  --balabs-line:rgba(197,138,62,.30);
 }
+
+html{background:var(--bal-navy)!important;color-scheme:dark}
+body{
+  color:var(--bal-ivory)!important;
+  background:
+    radial-gradient(ellipse at 13% 0%,rgba(8,126,170,.18),transparent 36%),
+    radial-gradient(ellipse at 88% 12%,rgba(197,138,62,.09),transparent 32%),
+    radial-gradient(ellipse at 52% 80%,rgba(16,43,73,.72),transparent 58%),
+    linear-gradient(145deg,var(--bal-navy) 0%,#0b203b 48%,var(--bal-charcoal) 100%)!important;
+  background-attachment:fixed!important;
+}
+#app.balabs-ui{color:var(--bal-ivory)!important;background:transparent!important}
 #app.balabs-ui>.top{
- border-bottom:1px solid rgba(197,138,62,.52)!important;
- padding:12px 0 16px!important;
- gap:18px!important;
+  background:linear-gradient(105deg,rgba(7,27,54,.98),rgba(16,43,73,.96))!important;
+  border-bottom:1px solid rgba(197,138,62,.55)!important;
+  padding:12px 0 16px!important;gap:18px!important;
 }
-#app.balabs-ui>.top .brand{
- display:flex!important;align-items:center!important;gap:12px!important;
- min-width:0;
+#app.balabs-ui>.top .brand{display:flex!important;align-items:center!important;gap:14px!important;min-width:0}
+#app.balabs-ui>.top .brand-lockup,
+#app.balabs-ui>.foot .foot-home{
+  display:flex;align-items:center;justify-content:center;
+  background:var(--bal-ivory)!important;
+  border:1px solid rgba(197,138,62,.62)!important;
+  box-shadow:0 5px 18px rgba(0,0,0,.14);
 }
-#app.balabs-ui>.top .brand-lockup{
- display:flex;align-items:center;justify-content:center;
- width:clamp(190px,25vw,310px);
- min-width:0;padding:5px 9px;
- background:linear-gradient(135deg,#f8f4eb 0%,#ece5d7 100%);
- border:1px solid rgba(197,138,62,.45);
- border-radius:9px;
- box-shadow:0 5px 18px rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.8);
-}
-#app.balabs-ui>.top .brand-logo{
- display:block;width:100%;height:auto;max-height:72px;object-fit:contain;
-}
+#app.balabs-ui>.top .brand-lockup{width:clamp(190px,25vw,310px);min-width:0;padding:5px 9px;border-radius:9px}
+#app.balabs-ui .brand-logo,
+#app.balabs-ui .foot-brand-logo{display:block!important;width:100%;height:auto!important;max-height:none!important;object-fit:contain!important;opacity:1!important;visibility:visible!important}
 #app.balabs-ui>.top #brandSubtitle{
- display:block;margin:0!important;
- color:#d8c6a7!important;
- font:700 10px/1.4 Inter,system-ui,sans-serif!important;
- letter-spacing:.16em!important;text-transform:uppercase;
- white-space:nowrap;
+  display:block;margin:0!important;color:var(--bal-gold-light)!important;
+  font:700 10px/1.4 Inter,system-ui,sans-serif!important;
+  letter-spacing:.16em!important;text-transform:uppercase;white-space:nowrap;
 }
 #app.balabs-ui>.top .lang{
- border-color:rgba(197,138,62,.38)!important;
- color:#e9e4d9!important;background:rgba(7,27,54,.72)!important;
+  border-color:rgba(197,138,62,.38)!important;color:var(--bal-ivory)!important;
+  background:rgba(7,27,54,.72)!important;
 }
 #app.balabs-ui>.top .lang[aria-pressed=true]{
- color:#071b36!important;background:linear-gradient(135deg,#e1b86d,#c58a3e)!important;
- border-color:#e1b86d!important;
+  color:var(--bal-navy)!important;background:linear-gradient(135deg,var(--bal-gold-light),var(--bal-gold))!important;
+  border-color:var(--bal-gold-light)!important;
 }
 #app.balabs-ui>.site-nav{
- border-color:rgba(197,138,62,.24)!important;
+  background:rgba(7,27,54,.94)!important;border-color:rgba(197,138,62,.34)!important;
+  box-shadow:0 8px 26px rgba(0,0,0,.18)!important;
 }
-#app.balabs-ui>.site-nav a:hover,
-#app.balabs-ui>.site-nav a:focus-visible{
- color:var(--bal-gold-light)!important;
-}
-#app.balabs-ui .hero .eyebrow,
-#app.balabs-ui .scenehead small,
-#app.balabs-ui .feature-kicker,
-#app.balabs-ui .work-kicker,
-#app.balabs-ui .method-kicker{
- color:var(--bal-gold-light)!important;
-}
-#app.balabs-ui .hero h1 span,
-#app.balabs-ui .hero h1 em,
-#app.balabs-ui .feature-title em,
-#app.balabs-ui .about-title em{
- color:var(--bal-gold-light)!important;
-}
-#app.balabs-ui .hero-action-primary,
-#app.balabs-ui .hero-actions .hero-action-primary{
- color:#081d37!important;
- background:linear-gradient(135deg,#e2bd7b,#bd8037)!important;
- border-color:#d8a95e!important;
- box-shadow:0 8px 24px rgba(7,27,54,.28)!important;
-}
-#app.balabs-ui .hero-action-secondary{
- border-color:rgba(22,166,198,.65)!important;
-}
-#app.balabs-ui>.foot{
- border-top:1px solid rgba(197,138,62,.45)!important;
-}
-#app.balabs-ui>.foot .foot-brand{
- display:flex;align-items:center;gap:18px;flex-wrap:wrap;
-}
-#app.balabs-ui>.foot .foot-home{
- display:flex;align-items:center;justify-content:center;
- width:min(230px,62vw);padding:5px 9px;
- background:linear-gradient(135deg,#f8f4eb,#ece5d7);
- border:1px solid rgba(197,138,62,.48);border-radius:8px;
-}
-#app.balabs-ui>.foot .foot-brand-logo{display:block;width:100%;height:auto;object-fit:contain}
-#app.balabs-ui>.foot .foot-note{color:#c9c1b1!important}
-#app.balabs-ui>.foot .foot-nav a:hover{color:var(--bal-gold-light)!important}
-@media(max-width:760px){
- #app.balabs-ui>.top{align-items:center!important;flex-wrap:wrap!important;row-gap:10px!important}
- #app.balabs-ui>.top .brand{width:100%;justify-content:space-between}
- #app.balabs-ui>.top .brand-lockup{width:min(72vw,270px);padding:4px 7px}
- #app.balabs-ui>.top .brand-logo{max-height:58px}
- #app.balabs-ui>.top #brandSubtitle{font-size:9px!important;letter-spacing:.1em!important}
- #app.balabs-ui>.top .tools{width:100%;justify-content:flex-start}
- #app.balabs-ui>.foot .foot-brand{gap:10px}
-}
-@media(max-width:390px){
- #app.balabs-ui>.top .brand-lockup{width:min(68vw,230px)}
- #app.balabs-ui>.top #brandSubtitle{font-size:8px!important;letter-spacing:.06em!important}
-}
-
-
-/* --- BAL complete identity pass: replace legacy forest/lime/copper tokens --- */
-:root{
- --bg:#071b36;--ink:#f3eee3;--line:rgba(197,138,62,.32);
- --lime:#e1b86d;--bio:#16a6c6;--myco:#c58a3e;--soil:#b98d5b;
- --lab:#68a9c7;--products:#d1a15e;--iot:#7daec1;--work:#a89bc7;--learn:#d6bd8b;
- --balabs-graphite:#071b36;--balabs-forest:var(--bal-blue-deep);--balabs-copper:#c58a3e;
- --balabs-mineral:#e8e1d3;--balabs-paper:#f3eee3;--balabs-muted:#a8b8c6;
- --balabs-line:rgba(197,138,62,.30);
-}
-html{background:#071b36!important;color-scheme:dark}
-body{
- color:#f3eee3!important;
- background:
-  radial-gradient(ellipse at 13% 0%,rgba(8,126,170,.24),transparent 36%),
-  radial-gradient(ellipse at 88% 12%,rgba(197,138,62,.12),transparent 32%),
-  radial-gradient(ellipse at 52% 80%,rgba(16,43,73,.72),transparent 58%),
-  linear-gradient(145deg,#071b36 0%,#0b203b 48%,#101b2b 100%)!important;
- background-attachment:fixed!important;
-}
-#app.balabs-ui{color:#f3eee3!important;background:transparent!important}
-#app.balabs-ui>.top{
- background:linear-gradient(105deg,rgba(7,27,54,.98),rgba(12,39,66,.96))!important;
- border-bottom:1px solid rgba(197,138,62,.58)!important;
-}
-#app.balabs-ui>.site-nav{
- background:rgba(7,27,54,.94)!important;
- border-color:rgba(197,138,62,.34)!important;
- box-shadow:0 8px 26px rgba(0,0,0,.18)!important;
-}
-#app.balabs-ui>.site-nav a{color:#e8e1d3!important}
+#app.balabs-ui>.site-nav a{color:var(--bal-ivory)!important}
 #app.balabs-ui>.site-nav a[aria-current=page],
 #app.balabs-ui>.site-nav a.chapter-active{
- color:#f3eee3!important;background:rgba(8,126,170,.18)!important;
- border-color:rgba(22,166,198,.58)!important;
+  color:var(--bal-ivory)!important;background:rgba(8,126,170,.18)!important;
+  border-color:rgba(22,166,198,.58)!important;
 }
 #app.balabs-ui>.site-nav a:hover,
-#app.balabs-ui>.site-nav a:focus-visible{color:#e1b86d!important}
-#app.balabs-ui main{color:#e8e1d3}
-#app.balabs-ui .hero,
-#app.balabs-ui #chapter-home .hero{
- color:#e8e1d3!important;background:transparent!important;
-}
+#app.balabs-ui>.site-nav a:focus-visible{color:var(--bal-gold-light)!important}
+#app.balabs-ui main{color:var(--bal-ivory)}
+#app.balabs-ui .hero,#app.balabs-ui #chapter-home .hero{color:var(--bal-ivory)!important;background:transparent!important}
 #app.balabs-ui .hero .eyebrow,
 #app.balabs-ui .scenehead small,
 #app.balabs-ui .feature-kicker,
 #app.balabs-ui .work-kicker,
-#app.balabs-ui .method-kicker{color:#e1b86d!important}
-#app.balabs-ui .hero h1,
-#app.balabs-ui .hero h2,
-#app.balabs-ui .editorial-work h2,
-#app.balabs-ui .editorial-about h2,
-#app.balabs-ui .product-catalogue h2{color:#f3eee3!important}
-#app.balabs-ui .hero h1 span,
-#app.balabs-ui .hero h1 em,
-#app.balabs-ui .feature-title em,
-#app.balabs-ui .about-title em{color:#16a6c6!important}
-#app.balabs-ui .hero p,
-#app.balabs-ui .aside,
-#app.balabs-ui .work-card p,
-#app.balabs-ui .product-catalogue-intro{color:#c3cfda!important}
+#app.balabs-ui .method-kicker{color:var(--bal-gold-light)!important}
+#app.balabs-ui .hero h1,#app.balabs-ui .hero h2,
+#app.balabs-ui .editorial-work h2,#app.balabs-ui .editorial-about h2,
+#app.balabs-ui .product-catalogue h2{color:var(--bal-ivory)!important}
+#app.balabs-ui .hero h1 span,#app.balabs-ui .hero h1 em,
+#app.balabs-ui .feature-title em,#app.balabs-ui .about-title em{color:var(--bal-gold-light)!important}
+#app.balabs-ui .hero p,#app.balabs-ui .aside,
+#app.balabs-ui .work-card p,#app.balabs-ui .product-catalogue-intro{color:#c3cfda!important}
 #app.balabs-ui .hero-action-primary,
-#app.balabs-ui .hero-actions .hero-action-primary{
- color:#071b36!important;background:linear-gradient(135deg,#e1b86d,#c58a3e)!important;
- border:1px solid #e1b86d!important;
-}
-#app.balabs-ui .hero-action-secondary{
- color:#e8e1d3!important;background:rgba(8,126,170,.10)!important;
- border-color:rgba(22,166,198,.65)!important;
-}
-#app.balabs-ui .work-card,
-#app.balabs-ui .universe-index-card,
-#app.balabs-ui .product-catalogue-card,
-#app.balabs-ui .method-detail,
-#app.balabs-ui .editorial-feature,
-#app.balabs-ui .editorial-about{
- color:#e8e1d3!important;
- background:linear-gradient(145deg,rgba(16,43,73,.88),rgba(7,27,54,.94))!important;
- border-color:rgba(197,138,62,.28)!important;
- box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035)!important;
-}
-#app.balabs-ui .work-card:hover,
-#app.balabs-ui .universe-index-card:hover,
-#app.balabs-ui .product-catalogue-card:hover{
- border-color:rgba(22,166,198,.65)!important;
- box-shadow:0 18px 42px rgba(0,0,0,.26),0 0 0 1px rgba(22,166,198,.12)!important;
-}
-#app.balabs-ui .work-tag,
-#app.balabs-ui .product-kind,
-#app.balabs-ui .product-state{
- color:#e1b86d!important;border-color:rgba(197,138,62,.48)!important;
- background:rgba(197,138,62,.10)!important;
-}
-#app.balabs-ui .scene,
-#app.balabs-ui .network{
- background:linear-gradient(145deg,rgba(7,27,54,.94),rgba(12,39,66,.9))!important;
- border-color:rgba(197,138,62,.30)!important;
-}
-#app.balabs-ui .scenehead,
-#app.balabs-ui .cluster-key,
-#app.balabs-ui .universe-index-heading{
- color:#e8e1d3!important;border-color:rgba(197,138,62,.24)!important;
-}
-#app.balabs-ui .btn,
-#app.balabs-ui .product-filter{
- color:#e8e1d3!important;background:#102b49!important;
- border-color:rgba(197,138,62,.38)!important;
-}
+#app.balabs-ui .hero-actions .hero-action-primary,
 #app.balabs-ui .btn.primary,
 #app.balabs-ui .product-filter[aria-pressed=true]{
- color:#071b36!important;background:#e1b86d!important;border-color:#e1b86d!important;
+  color:var(--bal-navy)!important;background:linear-gradient(135deg,var(--bal-gold-light),var(--bal-gold))!important;
+  border:1px solid var(--bal-gold-light)!important;
+  box-shadow:0 8px 24px rgba(7,27,54,.24)!important;
 }
-#app.balabs-ui .foot{
- color:#c3cfda!important;background:rgba(7,27,54,.9)!important;
- border-top:1px solid rgba(197,138,62,.46)!important;
+#app.balabs-ui .hero-action-secondary{
+  color:var(--bal-ivory)!important;background:rgba(8,126,170,.10)!important;
+  border-color:rgba(22,166,198,.65)!important;
 }
-#app.balabs-ui .foot a{color:#e8e1d3!important}
-#app.balabs-ui .foot a:hover{color:#e1b86d!important}
+#app.balabs-ui .work-card,#app.balabs-ui .universe-index-card,
+#app.balabs-ui .product-catalogue-card,#app.balabs-ui .method-detail,
+#app.balabs-ui .editorial-feature,#app.balabs-ui .editorial-about{
+  color:var(--bal-ivory)!important;
+  background:linear-gradient(145deg,rgba(16,43,73,.90),rgba(7,27,54,.96))!important;
+  border-color:rgba(197,138,62,.28)!important;
+  box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.035)!important;
+}
+#app.balabs-ui .work-card:hover,#app.balabs-ui .universe-index-card:hover,
+#app.balabs-ui .product-catalogue-card:hover{
+  border-color:rgba(22,166,198,.65)!important;
+  box-shadow:0 18px 42px rgba(0,0,0,.26),0 0 0 1px rgba(22,166,198,.12)!important;
+}
+#app.balabs-ui .work-tag,#app.balabs-ui .product-kind,#app.balabs-ui .product-state{
+  color:var(--bal-gold-light)!important;border-color:rgba(197,138,62,.48)!important;
+  background:rgba(197,138,62,.10)!important;
+}
+#app.balabs-ui .scene,#app.balabs-ui .network{
+  background:linear-gradient(145deg,rgba(7,27,54,.94),rgba(16,43,73,.90))!important;
+  border-color:rgba(197,138,62,.30)!important;
+}
+#app.balabs-ui .scenehead,#app.balabs-ui .cluster-key,
+#app.balabs-ui .universe-index-heading{color:var(--bal-ivory)!important;border-color:rgba(197,138,62,.24)!important}
+#app.balabs-ui .btn,#app.balabs-ui .product-filter{
+  color:var(--bal-ivory)!important;background:var(--bal-blue-deep)!important;
+  border-color:rgba(197,138,62,.38)!important;
+}
+#app.balabs-ui>.foot{
+  color:#c3cfda!important;background:rgba(7,27,54,.94)!important;
+  border-top:1px solid rgba(197,138,62,.46)!important;
+}
+#app.balabs-ui .foot a{color:var(--bal-ivory)!important}
+#app.balabs-ui .foot a:hover{color:var(--bal-gold-light)!important}
 #app.balabs-ui .foot-note{color:#a8b8c6!important}
-#app.balabs-ui .brand-lockup,
-#app.balabs-ui .foot-home{
- background:#f3eee3!important;border:1px solid rgba(197,138,62,.62)!important;
-}
-#app.balabs-ui .brand-logo,
-#app.balabs-ui .foot-brand-logo{display:block!important;opacity:1!important;visibility:visible!important}
+#app.balabs-ui>.foot .foot-brand{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+#app.balabs-ui>.foot .foot-home{width:min(230px,62vw);padding:5px 9px;border-radius:8px}
 @media(max-width:760px){
- #app.balabs-ui>.top .brand{align-items:center!important}
- #app.balabs-ui>.top .brand-lockup{width:min(70vw,260px)!important}
- #app.balabs-ui .hero{gap:22px!important}
+  #app.balabs-ui>.top{align-items:center!important;flex-wrap:wrap!important;row-gap:10px!important}
+  #app.balabs-ui>.top .brand{width:100%;justify-content:space-between}
+  #app.balabs-ui>.top .brand-lockup{width:min(72vw,270px);padding:4px 7px}
+  #app.balabs-ui>.top #brandSubtitle{font-size:9px!important;letter-spacing:.1em!important}
+  #app.balabs-ui>.top .tools{width:100%;justify-content:flex-start}
+  #app.balabs-ui>.foot .foot-brand{gap:10px}
+  #app.balabs-ui .hero{gap:22px!important}
 }
-
-
-/* Official lockup: preserve its native proportions without cropping its wordmark. */
-#app.balabs-ui .brand-logo,
-#app.balabs-ui .foot-brand-logo{max-height:none!important;height:auto!important;object-fit:contain!important}
+@media(max-width:390px){
+  #app.balabs-ui>.top .brand-lockup{width:min(68vw,230px)}
+  #app.balabs-ui>.top #brandSubtitle{font-size:8px!important;letter-spacing:.06em!important}
+}
