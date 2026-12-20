@@ -748,7 +748,6 @@ mod satellite_scene_query_tests {
         );
     }
 }
-
 #[cfg(test)]
 mod modis_catalogue_tests {
     use super::{EnvironmentalProvider, SatelliteScene};
