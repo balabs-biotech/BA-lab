@@ -2753,9 +2753,7 @@ mod tests {
     #[test]
     fn modis_is_explicitly_rejected_until_a_real_stac_endpoint_is_configured() {
         assert!(matches!(
-            super::StacProviderConfig::for_provider(
-                EnvironmentalProvider::NasaModis
-            ),
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::NasaModis),
             Err(super::StacProviderConfigError::UnsupportedProvider)
         ));
     }
