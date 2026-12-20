@@ -300,6 +300,15 @@ mod tests {
     }
 
     #[test]
+    fn modis_provider_code_round_trips_through_environmental_observation_storage() {
+        assert_eq!(provider_code(EnvironmentalProvider::NasaModis), "nasa_modis");
+        assert_eq!(
+            parse_provider("nasa_modis").unwrap(),
+            EnvironmentalProvider::NasaModis
+        );
+    }
+
+    #[test]
     fn provider_ingestion_validates_and_persists_through_sqlite_as_one_application_flow() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
