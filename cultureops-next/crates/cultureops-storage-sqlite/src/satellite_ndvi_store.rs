@@ -848,18 +848,15 @@ mod tests {
         ] {
             let evidence = make_evidence(id, timestamp, bbox);
             write.put_satellite_scene_evidence(&evidence).unwrap();
-            let product = SatelliteNdviProduct::new(
-                &evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.3,
-            )
-            .unwrap();
+            let product =
+                SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.3)
+                    .unwrap();
             write.put_satellite_ndvi_product(&product).unwrap();
         }
         write.commit().unwrap();
 
         let read = store.begin_local(&owner).unwrap();
-        assert!(read
-            .summarize_satellite_ndvi_trend_chronological()
-            .is_err());
+        assert!(read.summarize_satellite_ndvi_trend_chronological().is_err());
         read.commit().unwrap();
 
         let other_scope = LocalStorageScope::from_context(&ApplicationContext::new(
