@@ -2763,6 +2763,6 @@ mod tests {
             config.endpoint(),
             "https://cmr.earthdata.nasa.gov/stac/LPCLOUD/search"
         );
-        assert_eq!(config.collections(), &["MCD43A4_061".to_owned()]);
+        assert_eq!(config.collections(), &["MCD43A4.v061".to_owned()]);
     }
 }
