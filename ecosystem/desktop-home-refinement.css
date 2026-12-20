@@ -95,7 +95,7 @@
   transform: translate(3px,-2px) !important;
 }
 #chapter-home #accueil.hero .aside .aside-link:focus-visible {
-  outline: 2px solid #d1d0c5 !important;
+  outline: 2px solid #f3eee3 !important;
   outline-offset: 5px !important;
 }
 @media (min-width: 1100px) {
@@ -138,7 +138,7 @@
   background:
     radial-gradient(ellipse at 82% 18%,rgba(121,154,139,.16),transparent 34%),
     radial-gradient(ellipse at 8% 88%,rgba(185,107,77,.09),transparent 30%),
-    linear-gradient(132deg,#1d302c 0%,#111b1d 62%,#172522 100%)!important;
+    linear-gradient(132deg,#1d302c 0%,#071b36 62%,#172522 100%)!important;
 }
 #app.balabs-ui .hero:after{
   content:"";position:absolute;z-index:-1;inset:12% 3% 12% 48%;
@@ -152,7 +152,7 @@
   text-wrap:balance!important;
 }
 #app.balabs-ui .hero h1 span{
-  color:#b96b4d!important;
+  color:#c58a3e!important;
   text-shadow:0 8px 36px rgba(185,107,77,.13)!important;
 }
 #app.balabs-ui .hero .eyebrow{
@@ -160,7 +160,7 @@
   color:#a7b8a4!important;letter-spacing:.19em!important;
 }
 #app.balabs-ui .hero .eyebrow:before{
-  content:"";width:26px;height:1px;background:#b96b4d;display:inline-block;
+  content:"";width:26px;height:1px;background:#c58a3e;display:inline-block;
 }
 #app.balabs-ui .hero>div>p{
   max-width:48ch!important;color:#c4cec4!important;
@@ -171,7 +171,7 @@
   box-shadow:0 28px 90px rgba(0,0,0,.28),0 0 0 8px rgba(167,184,164,.025)!important;
 }
 #app.balabs-ui .hero .hero-action-primary{
-  background:#b96b4d!important;border-color:#b96b4d!important;color:#111b1d!important;
+  background:#c58a3e!important;border-color:#c58a3e!important;color:#071b36!important;
   box-shadow:0 10px 30px rgba(185,107,77,.16)!important;
   transition:transform .24s cubic-bezier(.2,.8,.2,1),box-shadow .24s ease,background .24s ease!important;
 }
@@ -180,15 +180,15 @@
   box-shadow:0 16px 38px rgba(185,107,77,.24)!important;
 }
 #app.balabs-ui .hero .hero-action-secondary{
-  border-color:rgba(167,184,164,.3)!important;color:#d1d0c5!important;
+  border-color:rgba(167,184,164,.3)!important;color:#f3eee3!important;
   transition:border-color .2s ease,background .2s ease!important;
 }
 #app.balabs-ui .hero .hero-action-secondary:hover{
-  border-color:#9baea4!important;background:rgba(155,174,164,.08)!important;
+  border-color:#a8b8c6!important;background:rgba(155,174,164,.08)!important;
 }
 #app.balabs-ui .hero .aside{
   border:1px solid rgba(167,184,164,.2)!important;
-  border-left:2px solid #b96b4d!important;
+  border-left:2px solid #c58a3e!important;
   background:linear-gradient(115deg,rgba(38,59,56,.72),rgba(17,27,29,.38))!important;
   box-shadow:0 18px 46px rgba(0,0,0,.12)!important;
   backdrop-filter:blur(12px)!important;
@@ -588,11 +588,11 @@ html[lang="pt"] #app.balabs-ui > main #experienceTrack .experience-page[data-cha
   display:block!important;width:100%!important;min-width:0!important;
  }
  #app.balabs-ui #demarche.editorial-method .method-steps b{
-  display:block!important;font-size:17px!important;line-height:1.2!important;color:#263B38!important;
+  display:block!important;font-size:17px!important;line-height:1.2!important;color:#102B49!important;
  }
  #app.balabs-ui #demarche.editorial-method .method-steps p{
   max-width:54ch!important;width:100%!important;margin:5px 0 0!important;
-  font-size:12px!important;line-height:1.5!important;color:#263B38!important;
+  font-size:12px!important;line-height:1.5!important;color:#102B49!important;
  }
  #app.balabs-ui #demarche.editorial-method .method-no{color:#99563F!important}
 }
@@ -601,14 +601,14 @@ html[lang="pt"] #app.balabs-ui > main #experienceTrack .experience-page[data-cha
 /* PASS 71 — keep the mobile method chapter on its intended mineral-paper surface. */
 @media(max-width:760px){
  #app.balabs-ui #demarche.editorial-method{
-  background:#D1D0C5!important;color:#263B38!important;
+  background:#F3EEE3!important;color:#102B49!important;
  }
  #app.balabs-ui #demarche.editorial-method .method-top :is(.eyebrow,h2,p),
  #app.balabs-ui #demarche.editorial-method .method-steps :is(b,p){
-  color:#263B38!important;
+  color:#102B49!important;
  }
  #app.balabs-ui #demarche.editorial-method .method-trigger{
-  color:#263B38!important;background:transparent!important;
+  color:#102B49!important;background:transparent!important;
  }
  #app.balabs-ui #demarche.editorial-method .method-no{color:#99563F!important}
  #app.balabs-ui #demarche.editorial-method .method-arrow{color:#99563F!important}
