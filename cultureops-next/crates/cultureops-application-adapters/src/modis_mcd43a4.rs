@@ -202,15 +202,15 @@ mod accumulation_tests {
         assert_eq!(statistics.valid_pixels(), 3);
         assert_eq!(statistics.no_data_pixels(), 0);
         assert_eq!(statistics.zero_reflectance_pixels(), 0);
-        assert!((statistics.minimum() - 0.5).abs() < 1e-12);
-        assert!((statistics.maximum() - 0.625).abs() < 1e-12);
+        assert!((statistics.minimum() - 0.25).abs() < 1e-12);
+        assert!((statistics.maximum() - 0.5).abs() < 1e-12);
         assert!((statistics.mean() - (0.5 + 0.5 + 0.25) / 3.0).abs() < 1e-12);
     }
 
     #[test]
     fn accumulator_distinguishes_fill_samples_from_zero_reflectance() {
         let mut accumulator = Mcd43a4NdviAccumulator::new();
-        accumulator.push_window(&[32767, 0, 2000], &[6000, 0, -1]).unwrap();
+        accumulator.push_window(&[32767, 0, 2000], &[6000, 0, 6000]).unwrap();
 
         let statistics = accumulator.finish().unwrap();
         assert_eq!(statistics.valid_pixels(), 1);
