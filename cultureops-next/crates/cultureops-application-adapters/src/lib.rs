@@ -75,6 +75,10 @@ pub use mycology_composition::{
     MycologyObservationEventLinkError, MycologyTimelineEntry,
 };
 pub use mycology_relationships::MycologyCrossDomainReferenceResolver;
+pub use modis_mcd43a4::{
+    calculate_mcd43a4_ndvi, calibrate_mcd43a4_nbar, Mcd43a4Band,
+};
+
 pub use nasa_power::{
     build_nasa_power_daily_query, decode_nasa_power_daily_response, NasaPowerClientError,
     NasaPowerClock, NasaPowerDailyClient, NasaPowerDecodeError,
