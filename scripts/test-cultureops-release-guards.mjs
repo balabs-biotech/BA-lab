@@ -76,8 +76,8 @@ assert.match(workspace, /legacyDomainAdminPanel/);
 assert.match(workspace, /Copier le schéma JSON Schema/);
 assert.match(editorial, /html body\[data-domain="mycology"\] #measurementCard > \.section-kicker[\s\S]*?#D69A78/);
 
-assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\.css\?v=20261201-spatial-navigation-1/);
-for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\.css\?v=20261201-visual-experience-shell-1/);
+assert.match(read("batch-tracker/workspace-unified.css"), /horizontal-pages\\.css\\?v=20261215-composition-166/);
+for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /workspace-unified\\.css\\?v=20261215-composition-166/);
 
 for (const path of ["batch-tracker/green-tech/index.html","batch-tracker/mycology/index.html","batch-tracker/laboratory/index.html"]) assert.match(read(path), /editorial-harmonization\.css\?v=20261202-opaque-surfaces-1/);
 
