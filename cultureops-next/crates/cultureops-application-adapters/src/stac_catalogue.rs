@@ -1471,6 +1471,24 @@ mod tests {
             .iter()
             .all(|asset| { asset.key != "B04" && asset.key != "B08" }));
 
+        let mut missing_data_asset = records[0].clone();
+        missing_data_asset.assets.retain(|asset| asset.key != "data");
+        assert!(matches!(
+            super::select_mcd43a4_data_asset(&missing_data_asset),
+            Err(super::StacClientError::AssetNotFound)
+        ));
+
+        let unsupported_collection_response = response.replace("MCD43A4.v061", "MCD43A4_062");
+        let unsupported_collection_records = super::decode_stac_item_records(
+            EnvironmentalProvider::NasaModis,
+            &unsupported_collection_response,
+        )
+        .unwrap();
+        assert!(matches!(
+            super::select_mcd43a4_data_asset(&unsupported_collection_records[0]),
+            Err(super::StacClientError::UnsupportedProvider)
+        ));
+
         let sentinel_response = FEATURE_COLLECTION.to_owned();
         let sentinel_records = super::decode_stac_item_records(
             EnvironmentalProvider::CopernicusSentinel2,
