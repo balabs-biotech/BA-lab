@@ -709,7 +709,7 @@ impl StacProviderConfig {
             }
             EnvironmentalProvider::NasaModis => (
                 "https://cmr.earthdata.nasa.gov/stac/LPCLOUD/search",
-                "MCD43A4.v061",
+                "MCD43A4_061",
             ),
         };
         Ok(Self {
