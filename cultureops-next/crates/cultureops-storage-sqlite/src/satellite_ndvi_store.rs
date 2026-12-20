@@ -1,7 +1,8 @@
 //! Typed SQLite persistence for derived Sentinel-2 NDVI products.
 use crate::{SqliteStorageError, SqliteTransaction};
 use cultureops_green_tech::{
-    SatelliteNdviChangeRecord, SatelliteNdviProduct, SATELLITE_NDVI_CHANGE_ALGORITHM_VERSION,
+    summarize_ndvi_trend, SatelliteNdviChangeRecord, SatelliteNdviProduct, SatelliteNdviTrend,
+    SATELLITE_NDVI_CHANGE_ALGORITHM_VERSION,
 };
 use serde_json::{json, Value};
 
@@ -82,6 +83,20 @@ impl SqliteTransaction {
                 .then_with(|| left.scene_id().cmp(right.scene_id()))
         });
         Ok(products)
+    }
+
+    /// Summarizes the scoped, provenance-validated NDVI history in acquisition order.
+    /// Returns None until at least two compatible acquisitions are available.
+    pub fn summarize_satellite_ndvi_trend_chronological(
+        &self,
+    ) -> Result<Option<SatelliteNdviTrend>, SqliteStorageError> {
+        let products = self.list_satellite_ndvi_products_chronological()?;
+        if products.len() < 2 {
+            return Ok(None);
+        }
+        summarize_ndvi_trend(&products)
+            .map(Some)
+            .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)
     }
 
     /// Loads and revalidates an NDVI summary against its durable scene evidence.
