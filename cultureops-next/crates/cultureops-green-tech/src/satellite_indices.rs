@@ -792,7 +792,6 @@ impl SatelliteNdviChangeRecord {
     }
 }
 
-
 #[cfg(test)]
 mod ndvi_trend_tests {
     use super::{summarize_ndvi_trend, SatelliteNdviProduct};
