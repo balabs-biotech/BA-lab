@@ -1453,11 +1453,9 @@ mod tests {
         // CMR-STAC's current collection ID uses an underscore; older Items can
         // still carry the legacy dotted identifier in their collection field.
         let current_id_response = response.replace("MCD43A4.v061", "MCD43A4_061");
-        let current_id_records = super::decode_stac_item_records(
-            EnvironmentalProvider::NasaModis,
-            &current_id_response,
-        )
-        .unwrap();
+        let current_id_records =
+            super::decode_stac_item_records(EnvironmentalProvider::NasaModis, &current_id_response)
+                .unwrap();
         assert_eq!(current_id_records[0].scene.collection(), "MCD43A4_061");
         assert_eq!(
             super::select_mcd43a4_data_asset(&current_id_records[0])
