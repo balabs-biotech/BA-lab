@@ -35,6 +35,62 @@ impl Mcd43a4Band {
     }
 }
 
+/// Per-band MCD43A2 V6.1 inversion quality for one spectral band.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Mcd43a2BandQuality {
+    BestFullInversion,
+    GoodFullInversion,
+    MagnitudeInversionWithSevenOrMoreObservations,
+    MagnitudeInversionWithTwoToSixObservations,
+    Fill,
+}
+
+impl Mcd43a2BandQuality {
+    /// Decodes the V6.1 per-band quality byte; 255 is the SDS fill marker.
+    pub const fn from_raw(raw: u8) -> Option<Self> {
+        match raw {
+            0 => Some(Self::BestFullInversion),
+            1 => Some(Self::GoodFullInversion),
+            2 => Some(Self::MagnitudeInversionWithSevenOrMoreObservations),
+            3 => Some(Self::MagnitudeInversionWithTwoToSixObservations),
+            4 | 255 => Some(Self::Fill),
+            _ => None,
+        }
+    }
+
+    pub const fn is_full_inversion(self) -> bool {
+        matches!(self, Self::BestFullInversion | Self::GoodFullInversion)
+    }
+}
+
+/// Explicit quality policy applied to both Red (band 1) and NIR (band 2).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Mcd43a2QualityPolicy {
+    /// Keep only best/good full BRDF inversions; reject magnitude inversions.
+    FullInversionsOnly,
+}
+
+/// Returns whether both NDVI input bands satisfy the selected MCD43A2 policy.
+/// Unknown and fill quality codes are always rejected.
+pub fn mcd43a2_ndvi_quality_is_acceptable(
+    red_quality: u8,
+    nir_quality: u8,
+    policy: Mcd43a2QualityPolicy,
+) -> bool {
+    let (Some(red), Some(nir)) = (
+        Mcd43a2BandQuality::from_raw(red_quality),
+        Mcd43a2BandQuality::from_raw(nir_quality),
+    ) else {
+        return false;
+    };
+
+    match policy {
+        Mcd43a2QualityPolicy::FullInversionsOnly => {
+            red.is_full_inversion() && nir.is_full_inversion()
+        }
+    }
+}
+
 /// Converts one MCD43A4 signed 16-bit NBAR sample to unitless reflectance.
 ///
 /// Collection 6.1 Nadir_Reflectance uses valid samples 0..=32766, fill value
