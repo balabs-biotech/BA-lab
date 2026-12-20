@@ -746,3 +746,27 @@ mod satellite_scene_query_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod modis_catalogue_tests {
+    use super::{EnvironmentalProvider, SatelliteScene};
+
+    #[test]
+    fn catalogue_accepts_nasa_modis_surface_reflectance_scenes() {
+        let scene = SatelliteScene::new(
+            "MOD09GA.A2026001.h12v04.061",
+            EnvironmentalProvider::NasaModis,
+            "MODIS/061/MOD09GA",
+            1_767_225_600,
+            Some(18.0),
+            [3.0, 35.0, 4.0, 36.0],
+            "https://ladsweb.modaps.eosdis.nasa.gov/archive/allData/61/MOD09GA/2026/001",
+        )
+        .unwrap();
+
+        assert_eq!(scene.provider(), EnvironmentalProvider::NasaModis);
+        assert_eq!(scene.collection(), "MODIS/061/MOD09GA");
+        assert_eq!(scene.cloud_cover_pct(), Some(18.0));
+    }
+}
