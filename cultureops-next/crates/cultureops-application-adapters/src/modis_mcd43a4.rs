@@ -411,7 +411,6 @@ mod asset_pipeline_tests {
     }
 }
 
-
 /// Bounds the temporary decoded memory and work for one MCD43A4 scene.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Mcd43a4RasterWindowDecodeLimits {
@@ -683,14 +682,12 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
             accumulator
                 .push_window(&window.red_samples, &window.nir_samples)
                 .map_err(|error| {
-                    Mcd43a4RasterWindowStreamError::Consumer(
-                        match error {
-                            Mcd43a4NdviAccumulationError::NoValidPixels => {
-                                Mcd43a4AssetPipelineError::NoValidPixels
-                            }
-                            _ => Mcd43a4AssetPipelineError::InvalidWindow,
-                        },
-                    )
+                    Mcd43a4RasterWindowStreamError::Consumer(match error {
+                        Mcd43a4NdviAccumulationError::NoValidPixels => {
+                            Mcd43a4AssetPipelineError::NoValidPixels
+                        }
+                        _ => Mcd43a4AssetPipelineError::InvalidWindow,
+                    })
                 })?;
             Ok(())
         })
@@ -723,7 +720,10 @@ fn same_modis_grid(
     reference: &crate::Sentinel2RasterGrid,
     candidate: &crate::Sentinel2RasterGrid,
 ) -> bool {
-    reference.crs().trim().eq_ignore_ascii_case(candidate.crs().trim())
+    reference
+        .crs()
+        .trim()
+        .eq_ignore_ascii_case(candidate.crs().trim())
         && [0, 1, 3, 4].iter().all(|index| {
             let left = reference.transform()[*index];
             let right = candidate.transform()[*index];
