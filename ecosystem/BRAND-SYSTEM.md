@@ -1,6 +1,6 @@
 # BAL — système d’identité visuelle
 
-Référence active de l'identité du site public BAL — Biotechnologie Appliquée.
+Référence active de l'identité du site public BAL — Biotechnologie Appliquée, implanté à Sétif, Algérie.
 
 ## Logo officiel
 
@@ -21,9 +21,10 @@ Le fichier `assets/bal-biotechnologie-appliquee.svg` contient le lockup fourni p
 
 ## Source de vérité CSS
 
-- `bal-brand-identity.css` est la dernière couche de l'identité et porte les variables `--bal-*`.
-- `brand-system.css`, `site-overrides.css` et les feuilles de raffinement historiques assurent encore des règles de structure et de compatibilité. Leurs anciennes palettes ne doivent pas être considérées comme la charte officielle.
-- L'ordre de chargement des feuilles dans `ecosystem/index.html` est intentionnel : ne pas déplacer la couche d'identité finale avant les feuilles qu'elle doit harmoniser.
+- `bal-brand-identity.css` est l'unique source de vérité des tokens de marque `--bal-*` et des alias de compatibilité.
+- Les feuilles historiques chargées avant elle conservent les règles de structure, d'animation et de composants nécessaires. Elles ne définissent plus la palette de marque.
+- Les doublons de présentation de l'identité ont été retirés de la couche finale ; les alias historiques sont regroupés en tête du fichier pour faciliter leur migration.
+- Ne pas ajouter une nouvelle feuille de surcharges pour corriger un élément : corriger le composant propriétaire ou cette couche d'identité.
 
 ## Périmètre
 
