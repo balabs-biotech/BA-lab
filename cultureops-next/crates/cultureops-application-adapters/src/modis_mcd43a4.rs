@@ -43,7 +43,7 @@ pub fn calibrate_mcd43a4_nbar(raw: i16) -> Option<f64> {
     Some(f64::from(raw) * 0.0001)
 }
 
-/// Calculates NDVI from the MCD43A4 Red (band 2) and NIR (band 3) raw samples.
+/// Calculates NDVI from the MCD43A4 Red (band 1) and NIR (band 2) raw samples.
 ///
 /// The samples are calibrated before calculation. Fill/invalid samples and a
 /// non-positive reflectance sum produce no index.
