@@ -386,7 +386,10 @@ mod asset_pipeline_tests {
 
     #[test]
     fn modis_pipeline_rejects_wrong_scene_or_non_data_asset() {
-        let decoder = FixtureDecoder { windows: vec![], layout: layout(1) };
+        let decoder = FixtureDecoder {
+            windows: vec![],
+            layout: layout(1),
+        };
         let mut asset = downloaded();
         asset.key = "browse".to_owned();
         assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
@@ -589,7 +592,11 @@ impl Mcd43a4RasterSceneLayout {
         {
             return Err(Mcd43a4AssetPipelineError::InvalidWindow);
         }
-        Ok(Self { width, height, grid })
+        Ok(Self {
+            width,
+            height,
+            grid,
+        })
     }
 }
 
@@ -687,7 +694,7 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
             }
             decoded_windows += 1;
             let pixel_count = window.width.checked_mul(window.height).ok_or(
-                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
+                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow),
             )?;
             if pixel_count == 0
                 || pixel_count > limits.max_window_pixels()
@@ -740,21 +747,21 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
             let x = rounded_x as i64;
             let y = rounded_y as i64;
             let width = i64::try_from(window.width).map_err(|_| {
-                Mcd43a4RasterWindowStreamError::Consumer(
-                    Mcd43a4AssetPipelineError::InvalidWindow,
-                )
+                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
             })?;
             let height = i64::try_from(window.height).map_err(|_| {
-                Mcd43a4RasterWindowStreamError::Consumer(
-                    Mcd43a4AssetPipelineError::InvalidWindow,
-                )
+                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
             })?;
-            let right = x.checked_add(width).ok_or(
-                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
-            )?;
-            let bottom = y.checked_add(height).ok_or(
-                Mcd43a4RasterWindowStreamError::Consumer(Mcd43a4AssetPipelineError::InvalidWindow)
-            )?;
+            let right = x
+                .checked_add(width)
+                .ok_or(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::InvalidWindow,
+                ))?;
+            let bottom = y
+                .checked_add(height)
+                .ok_or(Mcd43a4RasterWindowStreamError::Consumer(
+                    Mcd43a4AssetPipelineError::InvalidWindow,
+                ))?;
             if right > scene_layout.width as i64 || bottom > scene_layout.height as i64 {
                 return Err(Mcd43a4RasterWindowStreamError::Consumer(
                     Mcd43a4AssetPipelineError::MismatchedSpatialGrid,
@@ -772,7 +779,12 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
                 .ok_or(Mcd43a4RasterWindowStreamError::Consumer(
                     Mcd43a4AssetPipelineError::InvalidWindow,
                 ))?;
-            footprints.push(WindowFootprint { x, y, right, bottom });
+            footprints.push(WindowFootprint {
+                x,
+                y,
+                right,
+                bottom,
+            });
 
             accumulator
                 .push_window(&window.red_samples, &window.nir_samples)
