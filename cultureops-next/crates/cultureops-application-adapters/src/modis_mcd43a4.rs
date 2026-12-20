@@ -587,6 +587,8 @@ impl Mcd43a4RasterSceneLayout {
         if width == 0
             || height == 0
             || width.checked_mul(height).is_none()
+            || i64::try_from(width).is_err()
+            || i64::try_from(height).is_err()
             || grid.crs().trim().is_empty()
             || grid.transform().iter().any(|value| !value.is_finite())
         {
