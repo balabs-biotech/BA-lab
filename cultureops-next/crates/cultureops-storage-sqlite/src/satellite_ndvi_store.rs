@@ -24,17 +24,32 @@ impl SqliteTransaction {
         let evidence = self
             .load_satellite_scene_evidence(product.scene_id())?
             .ok_or(SqliteStorageError::InvalidStoredSatelliteNdvi)?;
-        let validated = SatelliteNdviProduct::new(
-            &evidence,
-            product.red_asset_key(),
-            product.nir_asset_key(),
-            product.valid_pixels(),
-            product.no_data_pixels(),
-            product.zero_reflectance_pixels(),
-            product.minimum(),
-            product.maximum(),
-            product.mean(),
-        )
+        let validated = if product.red_asset_key() == product.nir_asset_key() {
+            SatelliteNdviProduct::new_from_shared_asset(
+                &evidence,
+                product.red_asset_key(),
+                product.red_band_id(),
+                product.nir_band_id(),
+                product.valid_pixels(),
+                product.no_data_pixels(),
+                product.zero_reflectance_pixels(),
+                product.minimum(),
+                product.maximum(),
+                product.mean(),
+            )
+        } else {
+            SatelliteNdviProduct::new(
+                &evidence,
+                product.red_asset_key(),
+                product.nir_asset_key(),
+                product.valid_pixels(),
+                product.no_data_pixels(),
+                product.zero_reflectance_pixels(),
+                product.minimum(),
+                product.maximum(),
+                product.mean(),
+            )
+        }
         .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
         if validated.acquired_at() != product.acquired_at()
             || validated.algorithm_version() != product.algorithm_version()
@@ -42,11 +57,13 @@ impl SqliteTransaction {
             return Err(SqliteStorageError::InvalidStoredSatelliteNdvi);
         }
         let payload = json!({
-            "schema_version": 1,
+            "schema_version": 2,
             "scene_id": validated.scene_id(),
             "acquired_at": validated.acquired_at(),
             "red_asset_key": validated.red_asset_key(),
             "nir_asset_key": validated.nir_asset_key(),
+            "red_band_id": validated.red_band_id(),
+            "nir_band_id": validated.nir_band_id(),
             "valid_pixels": validated.valid_pixels(),
             "no_data_pixels": validated.no_data_pixels(),
             "zero_reflectance_pixels": validated.zero_reflectance_pixels(),
@@ -110,7 +127,11 @@ impl SqliteTransaction {
         let value: Value = serde_json::from_str(&payload)
             .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdvi)?;
         let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
-        if value.get("schema_version").and_then(Value::as_u64) != Some(1) {
+        let schema_version = value
+            .get("schema_version")
+            .and_then(Value::as_u64)
+            .ok_or_else(invalid)?;
+        if schema_version != 1 && schema_version != 2 {
             return Err(invalid());
         }
         let stored_scene_id = value
@@ -146,19 +167,68 @@ impl SqliteTransaction {
             .get("algorithm_version")
             .and_then(Value::as_str)
             .ok_or_else(invalid)?;
-        let product = SatelliteNdviProduct::new(
-            &evidence,
-            red_asset_key,
-            nir_asset_key,
-            count("valid_pixels")?,
-            count("no_data_pixels")?,
-            count("zero_reflectance_pixels")?,
-            number("minimum")?,
-            number("maximum")?,
-            number("mean")?,
-        )
+        let valid_pixels = count("valid_pixels")?;
+        let no_data_pixels = count("no_data_pixels")?;
+        let zero_reflectance_pixels = count("zero_reflectance_pixels")?;
+        let minimum = number("minimum")?;
+        let maximum = number("maximum")?;
+        let mean = number("mean")?;
+        let product = if schema_version == 2 {
+            let red_band_id = value
+                .get("red_band_id")
+                .and_then(Value::as_str)
+                .ok_or_else(invalid)?;
+            let nir_band_id = value
+                .get("nir_band_id")
+                .and_then(Value::as_str)
+                .ok_or_else(invalid)?;
+            if red_asset_key == nir_asset_key {
+                SatelliteNdviProduct::new_from_shared_asset(
+                    &evidence,
+                    red_asset_key,
+                    red_band_id,
+                    nir_band_id,
+                    valid_pixels,
+                    no_data_pixels,
+                    zero_reflectance_pixels,
+                    minimum,
+                    maximum,
+                    mean,
+                )
+            } else {
+                SatelliteNdviProduct::new(
+                    &evidence,
+                    red_asset_key,
+                    nir_asset_key,
+                    valid_pixels,
+                    no_data_pixels,
+                    zero_reflectance_pixels,
+                    minimum,
+                    maximum,
+                    mean,
+                )
+            }
+        } else {
+            SatelliteNdviProduct::new(
+                &evidence,
+                red_asset_key,
+                nir_asset_key,
+                valid_pixels,
+                no_data_pixels,
+                zero_reflectance_pixels,
+                minimum,
+                maximum,
+                mean,
+            )
+        }
         .map_err(|_| invalid())?;
-        if product.acquired_at() != acquired_at || product.algorithm_version() != algorithm_version
+        if product.acquired_at() != acquired_at
+            || product.algorithm_version() != algorithm_version
+            || (schema_version == 2
+                && (value.get("red_band_id").and_then(Value::as_str)
+                    != Some(product.red_band_id())
+                    || value.get("nir_band_id").and_then(Value::as_str)
+                        != Some(product.nir_band_id())))
         {
             return Err(invalid());
         }
