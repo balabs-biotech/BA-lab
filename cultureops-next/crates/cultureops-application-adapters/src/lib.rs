@@ -44,7 +44,7 @@ pub use sentinel2_ndvi::{
 
 pub use stac_catalogue::{
     build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
-    decode_stac_item_records, search_and_persist_satellite_evidence,
+    decode_stac_item_records, search_and_persist_satellite_evidence, select_mcd43a4_data_asset,
     SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
     StacAssetHttpTransport, StacAssetMetadata, StacAssetProjectionMetadata, StacClientError,
     StacDecodeError, StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacHttpTransport,
