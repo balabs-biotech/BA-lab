@@ -901,3 +901,113 @@ mod ndvi_trend_tests {
         assert!(summarize_ndvi_trend(&[earlier, later]).is_err());
     }
 }
+
+
+#[cfg(test)]
+mod shared_asset_band_tests {
+    use super::{compare_ndvi_products, SatelliteNdviError, SatelliteNdviProduct};
+    use crate::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
+
+    fn modis_evidence(id: &str, acquired_at: i64) -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            id,
+            EnvironmentalProvider::NasaModis,
+            "MCD43A4_061",
+            acquired_at,
+            Some(0.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            format!("https://catalogue.example/items/{id}"),
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![SatelliteAssetDescriptor::new(
+                "data",
+                Some("application/x-hdf".to_owned()),
+                vec!["data".to_owned()],
+            )
+            .unwrap()],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn modis_red_and_nir_bands_can_share_one_physical_hdf_asset() {
+        let evidence = modis_evidence("modis-1", 1_800_000_000);
+        let product = SatelliteNdviProduct::new_from_shared_asset(
+            &evidence,
+            "data",
+            "Nadir_Reflectance[1]",
+            "Nadir_Reflectance[2]",
+            80,
+            10,
+            2,
+            -0.2,
+            0.8,
+            0.35,
+        )
+        .unwrap();
+
+        assert_eq!(product.red_asset_key(), "data");
+        assert_eq!(product.nir_asset_key(), "data");
+        assert_eq!(product.red_band_id(), "Nadir_Reflectance[1]");
+        assert_eq!(product.nir_band_id(), "Nadir_Reflectance[2]");
+        assert_eq!(product.valid_pixels(), 80);
+    }
+
+    #[test]
+    fn shared_asset_product_rejects_identical_internal_band_identifiers() {
+        assert_eq!(
+            SatelliteNdviProduct::new_from_shared_asset(
+                &modis_evidence("modis-2", 1_800_000_000),
+                "data",
+                "Nadir_Reflectance[1]",
+                "Nadir_Reflectance[1]",
+                1,
+                0,
+                0,
+                0.1,
+                0.2,
+                0.15,
+            ),
+            Err(SatelliteNdviError::DuplicateBandAsset)
+        );
+    }
+
+    #[test]
+    fn temporal_comparison_rejects_different_internal_band_mappings() {
+        let earlier = SatelliteNdviProduct::new_from_shared_asset(
+            &modis_evidence("modis-before", 1_700_000_000),
+            "data",
+            "Nadir_Reflectance[1]",
+            "Nadir_Reflectance[2]",
+            80,
+            10,
+            2,
+            -0.2,
+            0.8,
+            0.35,
+        )
+        .unwrap();
+        let later = SatelliteNdviProduct::new_from_shared_asset(
+            &modis_evidence("modis-after", 1_800_000_000),
+            "data",
+            "Nadir_Reflectance[2]",
+            "Nadir_Reflectance[1]",
+            80,
+            10,
+            2,
+            -0.2,
+            0.8,
+            0.40,
+        )
+        .unwrap();
+
+        assert_eq!(
+            compare_ndvi_products(&earlier, &later),
+            Err(SatelliteNdviError::InvalidTemporalComparison)
+        );
+    }
+}
