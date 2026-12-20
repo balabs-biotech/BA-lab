@@ -2751,10 +2751,14 @@ mod tests {
     }
 
     #[test]
-    fn modis_is_explicitly_rejected_until_a_real_stac_endpoint_is_configured() {
-        assert!(matches!(
-            super::StacProviderConfig::for_provider(EnvironmentalProvider::NasaModis),
-            Err(super::StacProviderConfigError::UnsupportedProvider)
-        ));
+    fn modis_uses_the_nasa_lpcloud_stac_catalogue_and_reflectance_collection() {
+        let config =
+            super::StacProviderConfig::for_provider(EnvironmentalProvider::NasaModis).unwrap();
+
+        assert_eq!(
+            config.endpoint(),
+            "https://cmr.earthdata.nasa.gov/stac/LPCLOUD/search"
+        );
+        assert_eq!(config.collections(), &["MCD43A4_061".to_owned()]);
     }
 }
