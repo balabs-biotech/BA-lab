@@ -41,6 +41,17 @@ assert.ok(css.includes('.product-catalogue-card'));
 assert.ok(css.includes('.editorial-feature'));
 assert.ok(css.includes('.editorial-about'));
 assert.ok(css.includes('.editorial-method'));
+assert.ok(css.includes('.product-catalogue-visuals{'));
+assert.ok(css.includes('.product-catalogue-grid{'));
+assert.ok(css.includes('.product-catalogue-card .product-ref'));
+assert.ok(css.includes('.product-filter[aria-pressed="true"]'));
+assert.ok(css.includes('.foot-brand-logo'));
+assert.ok(css.includes('.foot-nav'));
+assert.ok(css.includes('@media(max-width:560px)'));
+assert.equal((html.match(/class="product-catalogue-card"/g)||[]).length,12,'Public catalogue should expose 12 documented references');
+assert.ok(html.includes('Sétif, Algérie'));
+assert.ok(html.includes('Photographies documentaires des méthodes de culture'));
+
 
 const nav=html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
 const navOrder=['navHome','navExplore','navFeatured','navAbout','navWork','navMethod','navCatalogue','navStore'];
