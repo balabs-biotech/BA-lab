@@ -1406,19 +1406,19 @@ mod tests {
             .replace("S2A_20260101T103421", "MCD43A4.A2024071.h25v07.061.2024085192330")
             .replace("sentinel-2-l2a", "MCD43A4.v061")
             .replace(
-                "\\"links\\": [",
-                "\\"assets\\": {
-                    \\"data\\": {
-                        \\"href\\": \\"https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/MCD43A4.061/granule/MCD43A4.hdf\\",
-                        \\"title\\": \\"Download MCD43A4 HDF\\"
+                r#""links": ["#,
+                r#""assets": {
+                    "data": {
+                        "href": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-protected/MCD43A4.061/granule/MCD43A4.hdf",
+                        "title": "Download MCD43A4 HDF"
                     },
-                    \\"browse\\": {
-                        \\"href\\": \\"https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/MCD43A4.061/granule/BROWSE.jpg\\",
-                        \\"type\\": \\"image/jpeg\\",
-                        \\"roles\\": [\\"overview\\"]
+                    "browse": {
+                        "href": "https://data.lpdaac.earthdatacloud.nasa.gov/lp-prod-public/MCD43A4.061/granule/BROWSE.jpg",
+                        "type": "image/jpeg",
+                        "roles": ["overview"]
                     }
                 },
-                \\"links\\": [",
+                "links": ["#,
             );
 
         let records =
