@@ -29,6 +29,10 @@ for (const language of languages) {
     assert.ok(node.id && !ids.has(node.id), language + ': missing or duplicate node id ' + node.id);
     ids.add(node.id);
     assert.ok(typeof node.title === 'string' && node.title.trim(), language + ': missing localized title');
+    if (language === 'pt') {
+      assert.doesNotMatch(node.title, /CATALOGUE PUBLIC|Microorganismes d’intérêt agricole|Microorganismes d'int[eé]r[eê]t agricole/,
+        language + ': French source title must be translated and explicitly flagged at ' + node.id);
+    }
     if (language === 'en' || language === 'pt') {
       const frenchLeakage = [
         /Fiche publique d’organisme/i,
