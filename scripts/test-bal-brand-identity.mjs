@@ -35,6 +35,13 @@ assert.ok(!html.includes('>Crédits images</a>'));
 assert.ok(css.includes('Homepage composition — BAL institutional gateway.'));
 assert.ok(css.includes('grid-template-columns:minmax(0,1.08fr) minmax(320px,.92fr)'));
 assert.ok(css.includes('@media(max-width:680px)'));
+assert.ok(css.includes('.work-grid{'));
+assert.ok(css.includes('.universe-index-card'));
+assert.ok(css.includes('.product-catalogue-card'));
+assert.ok(css.includes('.editorial-feature'));
+assert.ok(css.includes('.editorial-about'));
+assert.ok(css.includes('.editorial-method'));
+
 const nav=html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
 const navOrder=['navHome','navExplore','navFeatured','navAbout','navWork','navMethod','navCatalogue','navStore'];
 let previous=-1;
