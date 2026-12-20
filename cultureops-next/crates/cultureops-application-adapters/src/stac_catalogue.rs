@@ -174,6 +174,24 @@ impl StacSceneRecord {
     }
 }
 
+/// Selects the native HDF data asset for the supported MODIS MCD43A4 product.
+/// The product exposes one container asset; its spectral bands live inside the
+/// HDF4 Nadir_Reflectance SDS and must not be fabricated as separate STAC assets.
+pub fn select_mcd43a4_data_asset(
+    record: &StacSceneRecord,
+) -> Result<&StacAssetMetadata, StacClientError> {
+    if record.scene.provider() != EnvironmentalProvider::NasaModis
+        || record.scene.collection() != "MCD43A4.v061"
+    {
+        return Err(StacClientError::UnsupportedProvider);
+    }
+    record
+        .assets
+        .iter()
+        .find(|asset| asset.key == "data")
+        .ok_or(StacClientError::AssetNotFound)
+}
+
 /// Minimal transport boundary for STAC ItemSearch and GET/POST pagination requests.
 pub trait StacHttpTransport {
     fn post_json(&self, url: &str, body: &str) -> Result<String, String>;
