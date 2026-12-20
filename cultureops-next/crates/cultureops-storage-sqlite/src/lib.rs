@@ -1407,6 +1407,7 @@ fn decode_satellite_scene_evidence(
     let provider = match satellite_json_string_field(scene_value, "provider")? {
         "copernicus_sentinel2" => EnvironmentalProvider::CopernicusSentinel2,
         "earth_search_aws" => EnvironmentalProvider::EarthSearchAws,
+        "nasa_modis" => EnvironmentalProvider::NasaModis,
         _ => return Err(SqliteStorageError::InvalidStoredSatelliteEvidence),
     };
     let acquired_at = scene_value
@@ -1797,6 +1798,7 @@ impl SqliteTransaction {
                 "copernicus_sentinel2"
             }
             cultureops_green_tech::EnvironmentalProvider::EarthSearchAws => "earth_search_aws",
+            cultureops_green_tech::EnvironmentalProvider::NasaModis => "nasa_modis",
             cultureops_green_tech::EnvironmentalProvider::NasaPower => {
                 return Err(SqliteStorageError::InvalidStoredSatelliteEvidence)
             }
