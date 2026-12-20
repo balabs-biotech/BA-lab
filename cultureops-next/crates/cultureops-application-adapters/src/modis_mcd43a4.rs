@@ -261,12 +261,11 @@ mod accumulation_tests {
     }
 }
 
-
 #[cfg(test)]
 mod asset_pipeline_tests {
     use super::{
         calculate_mcd43a4_ndvi_from_downloaded_asset, Mcd43a4RasterWindow,
-        Mcd43a4RasterWindowDecoder, Mcd43a4RasterWindowDecodeLimits,
+        Mcd43a4RasterWindowDecodeLimits, Mcd43a4RasterWindowDecoder,
         Mcd43a4RasterWindowStreamError,
     };
     use crate::{Sentinel2RasterGrid, StacDownloadedAsset};
