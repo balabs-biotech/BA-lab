@@ -1469,7 +1469,9 @@ mod tests {
             .all(|asset| { asset.key != "B04" && asset.key != "B08" }));
 
         let mut missing_data_asset = records[0].clone();
-        missing_data_asset.assets.retain(|asset| asset.key != "data");
+        missing_data_asset
+            .assets
+            .retain(|asset| asset.key != "data");
         assert!(matches!(
             super::select_mcd43a4_data_asset(&missing_data_asset),
             Err(super::StacClientError::AssetNotFound)
