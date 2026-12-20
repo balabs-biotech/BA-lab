@@ -278,9 +278,18 @@ mod asset_pipeline_tests {
 
     struct FixtureDecoder {
         windows: Vec<Mcd43a4RasterWindow>,
+        layout: super::Mcd43a4RasterSceneLayout,
     }
 
     impl Mcd43a4RasterWindowDecoder for FixtureDecoder {
+        fn scene_layout(
+            &self,
+            _asset: &StacDownloadedAsset,
+            _limits: Mcd43a4RasterWindowDecodeLimits,
+        ) -> Result<super::Mcd43a4RasterSceneLayout, String> {
+            Ok(self.layout.clone())
+        }
+
         fn decode_aligned_windows<F>(
             &self,
             _asset: &StacDownloadedAsset,
@@ -295,6 +304,15 @@ mod asset_pipeline_tests {
             }
             Ok(())
         }
+    }
+
+    fn layout(width: usize) -> super::Mcd43a4RasterSceneLayout {
+        super::Mcd43a4RasterSceneLayout::new(
+            width,
+            1,
+            Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0]),
+        )
+        .unwrap()
     }
 
     fn evidence() -> SatelliteSceneEvidence {
@@ -348,6 +366,7 @@ mod asset_pipeline_tests {
                 window(vec![2000, 1000], vec![6000, 3000], -1.0),
                 window(vec![3000], vec![5000], -0.9998),
             ],
+            layout: layout(3),
         };
         let product = calculate_mcd43a4_ndvi_from_downloaded_asset(
             &evidence(),
@@ -367,7 +386,7 @@ mod asset_pipeline_tests {
 
     #[test]
     fn modis_pipeline_rejects_wrong_scene_or_non_data_asset() {
-        let decoder = FixtureDecoder { windows: vec![] };
+        let decoder = FixtureDecoder { windows: vec![], layout: layout(1) };
         let mut asset = downloaded();
         asset.key = "browse".to_owned();
         assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
@@ -396,6 +415,7 @@ mod asset_pipeline_tests {
                 window(vec![2000], vec![6000], -1.0),
                 window(vec![2000], vec![6000], -0.9997),
             ],
+            layout: layout(4),
         };
         assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
             &evidence(),
@@ -417,6 +437,7 @@ mod asset_pipeline_tests {
                 Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0]),
             )
             .unwrap()],
+            layout: layout(2),
         };
         assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
             &evidence(),
