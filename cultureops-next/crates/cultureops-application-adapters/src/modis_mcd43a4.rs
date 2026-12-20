@@ -87,3 +87,151 @@ mod tests {
         assert_eq!(calculate_mcd43a4_ndvi(0, 0), None);
     }
 }
+
+
+/// Failures while accumulating NDVI from decoded MCD43A4 red/NIR sample windows.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Mcd43a4NdviAccumulationError {
+    MismatchedWindowLengths,
+    CounterOverflow,
+    NoValidPixels,
+}
+
+/// Bounded-memory statistics for a complete MCD43A4 scene.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Mcd43a4NdviStatistics {
+    valid_pixels: usize,
+    no_data_pixels: usize,
+    zero_reflectance_pixels: usize,
+    minimum: f64,
+    maximum: f64,
+    mean: f64,
+}
+
+impl Mcd43a4NdviStatistics {
+    pub fn valid_pixels(self) -> usize { self.valid_pixels }
+    pub fn no_data_pixels(self) -> usize { self.no_data_pixels }
+    pub fn zero_reflectance_pixels(self) -> usize { self.zero_reflectance_pixels }
+    pub fn minimum(self) -> f64 { self.minimum }
+    pub fn maximum(self) -> f64 { self.maximum }
+    pub fn mean(self) -> f64 { self.mean }
+}
+
+/// Streaming accumulator; decoded windows can be released immediately after
+/// push_window returns. It retains counters and running statistics only.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mcd43a4NdviAccumulator {
+    valid_pixels: usize,
+    no_data_pixels: usize,
+    zero_reflectance_pixels: usize,
+    minimum: Option<f64>,
+    maximum: Option<f64>,
+    mean: f64,
+}
+
+impl Mcd43a4NdviAccumulator {
+    pub fn new() -> Self { Self::default() }
+
+    /// Adds aligned raw Red (band 1) and NIR (band 2) samples from one HDF4 SDS
+    /// window. Invalid/fill samples are counted as NoData; valid zero-sum
+    /// reflectance is tracked separately and never divided.
+    pub fn push_window(
+        &mut self,
+        red_samples: &[i16],
+        nir_samples: &[i16],
+    ) -> Result<(), Mcd43a4NdviAccumulationError> {
+        if red_samples.len() != nir_samples.len() {
+            return Err(Mcd43a4NdviAccumulationError::MismatchedWindowLengths);
+        }
+
+        for (&red_raw, &nir_raw) in red_samples.iter().zip(nir_samples) {
+            let Some(red) = calibrate_mcd43a4_nbar(red_raw) else {
+                self.no_data_pixels = self.no_data_pixels.checked_add(1)
+                    .ok_or(Mcd43a4NdviAccumulationError::CounterOverflow)?;
+                continue;
+            };
+            let Some(nir) = calibrate_mcd43a4_nbar(nir_raw) else {
+                self.no_data_pixels = self.no_data_pixels.checked_add(1)
+                    .ok_or(Mcd43a4NdviAccumulationError::CounterOverflow)?;
+                continue;
+            };
+            let denominator = red + nir;
+            if denominator <= 0.0 {
+                self.zero_reflectance_pixels = self.zero_reflectance_pixels.checked_add(1)
+                    .ok_or(Mcd43a4NdviAccumulationError::CounterOverflow)?;
+                continue;
+            }
+
+            let ndvi = (nir - red) / denominator;
+            let next_count = self.valid_pixels.checked_add(1)
+                .ok_or(Mcd43a4NdviAccumulationError::CounterOverflow)?;
+            self.mean += (ndvi - self.mean) / next_count as f64;
+            self.minimum = Some(self.minimum.map_or(ndvi, |value| value.min(ndvi)));
+            self.maximum = Some(self.maximum.map_or(ndvi, |value| value.max(ndvi)));
+            self.valid_pixels = next_count;
+        }
+        Ok(())
+    }
+
+    pub fn finish(self) -> Result<Mcd43a4NdviStatistics, Mcd43a4NdviAccumulationError> {
+        if self.valid_pixels == 0 {
+            return Err(Mcd43a4NdviAccumulationError::NoValidPixels);
+        }
+        Ok(Mcd43a4NdviStatistics {
+            valid_pixels: self.valid_pixels,
+            no_data_pixels: self.no_data_pixels,
+            zero_reflectance_pixels: self.zero_reflectance_pixels,
+            minimum: self.minimum.unwrap_or(self.mean),
+            maximum: self.maximum.unwrap_or(self.mean),
+            mean: self.mean,
+        })
+    }
+}
+
+#[cfg(test)]
+mod accumulation_tests {
+    use super::{Mcd43a4NdviAccumulationError as Error, Mcd43a4NdviAccumulator};
+
+    #[test]
+    fn accumulator_combines_windows_without_retaining_pixel_arrays() {
+        let mut accumulator = Mcd43a4NdviAccumulator::new();
+        accumulator.push_window(&[2000, 1000], &[6000, 3000]).unwrap();
+        accumulator.push_window(&[3000], &[5000]).unwrap();
+
+        let statistics = accumulator.finish().unwrap();
+        assert_eq!(statistics.valid_pixels(), 3);
+        assert_eq!(statistics.no_data_pixels(), 0);
+        assert_eq!(statistics.zero_reflectance_pixels(), 0);
+        assert!((statistics.minimum() - 0.5).abs() < 1e-12);
+        assert!((statistics.maximum() - 0.625).abs() < 1e-12);
+        assert!((statistics.mean() - (0.5 + 0.5 + 0.25) / 3.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn accumulator_distinguishes_fill_samples_from_zero_reflectance() {
+        let mut accumulator = Mcd43a4NdviAccumulator::new();
+        accumulator.push_window(&[32767, 0, 2000], &[6000, 0, -1]).unwrap();
+
+        let statistics = accumulator.finish().unwrap();
+        assert_eq!(statistics.valid_pixels(), 1);
+        assert_eq!(statistics.no_data_pixels(), 1);
+        assert_eq!(statistics.zero_reflectance_pixels(), 1);
+        assert!((statistics.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn accumulator_rejects_misaligned_red_and_nir_windows() {
+        let mut accumulator = Mcd43a4NdviAccumulator::new();
+        assert_eq!(
+            accumulator.push_window(&[2000, 3000], &[6000]),
+            Err(Error::MismatchedWindowLengths)
+        );
+    }
+
+    #[test]
+    fn accumulator_requires_at_least_one_valid_pixel() {
+        let mut accumulator = Mcd43a4NdviAccumulator::new();
+        accumulator.push_window(&[32767, 0], &[6000, 0]).unwrap();
+        assert_eq!(accumulator.finish(), Err(Error::NoValidPixels));
+    }
+}
