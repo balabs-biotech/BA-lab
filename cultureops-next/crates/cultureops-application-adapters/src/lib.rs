@@ -15,6 +15,7 @@ mod measurement_composition;
 mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
+mod modis_mcd43a4;
 mod sentinel2_ndvi;
 pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
 mod sentinel2_asset_pipeline;
