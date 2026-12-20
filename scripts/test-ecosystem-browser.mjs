@@ -29,6 +29,25 @@ try {
     });
     await page.goto(base, { waitUntil: 'domcontentloaded' });
     await page.locator('#app .editorial-method').waitFor({ state: 'visible', timeout: 15000 });
+    if (viewport.name === 'mobile') {
+      const navLayout = await page.locator('#app>.site-nav').evaluate(nav => {
+        const links = [...nav.querySelectorAll('a')].filter(link => getComputedStyle(link).display !== 'none');
+        const tops = links.map(link => link.getBoundingClientRect().top);
+        const style = getComputedStyle(nav);
+        return {
+          flexWrap: style.flexWrap,
+          overflowX: style.overflowX,
+          clientWidth: nav.clientWidth,
+          scrollWidth: nav.scrollWidth,
+          linkTopSpread: tops.length ? Math.max(...tops) - Math.min(...tops) : 0,
+          linkCount: links.length
+        };
+      });
+      assert.equal(navLayout.flexWrap, 'nowrap', 'Mobile primary navigation must remain on one row');
+      assert.ok(['auto','scroll'].includes(navLayout.overflowX), 'Mobile primary navigation must scroll horizontally');
+      assert.ok(navLayout.scrollWidth > navLayout.clientWidth, 'Mobile primary navigation must preserve all links in its scrollable row');
+      assert.ok(navLayout.linkTopSpread <= 1, 'Mobile primary navigation links must share one baseline: ' + JSON.stringify(navLayout));
+    }
     // Verify the current organic mycelial hero field (the legacy Vanta renderer was removed).
     const motionEligibility = await page.evaluate(() => ({
       reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
