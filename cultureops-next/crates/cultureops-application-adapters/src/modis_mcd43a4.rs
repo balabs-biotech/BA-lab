@@ -204,6 +204,7 @@ mod tests {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Mcd43a4NdviAccumulationError {
     MismatchedWindowLengths,
+    MismatchedQualityWindowLengths,
     CounterOverflow,
     NoValidPixels,
 }
@@ -214,6 +215,7 @@ pub struct Mcd43a4NdviStatistics {
     valid_pixels: usize,
     no_data_pixels: usize,
     zero_reflectance_pixels: usize,
+    quality_rejected_pixels: usize,
     minimum: f64,
     maximum: f64,
     mean: f64,
@@ -228,6 +230,9 @@ impl Mcd43a4NdviStatistics {
     }
     pub fn zero_reflectance_pixels(self) -> usize {
         self.zero_reflectance_pixels
+    }
+    pub fn quality_rejected_pixels(self) -> usize {
+        self.quality_rejected_pixels
     }
     pub fn minimum(self) -> f64 {
         self.minimum
@@ -247,6 +252,7 @@ pub struct Mcd43a4NdviAccumulator {
     valid_pixels: usize,
     no_data_pixels: usize,
     zero_reflectance_pixels: usize,
+    quality_rejected_pixels: usize,
     minimum: Option<f64>,
     maximum: Option<f64>,
     mean: f64,
@@ -306,6 +312,41 @@ impl Mcd43a4NdviAccumulator {
         Ok(())
     }
 
+    /// Adds aligned NBAR and MCD43A2 per-band quality windows. Pixels are
+    /// retained only when both Red and NIR have accepted full inversions.
+    /// Rejected quality pixels are counted separately from NBAR NoData.
+    pub fn push_window_with_quality(
+        &mut self,
+        red_samples: &[i16],
+        nir_samples: &[i16],
+        red_quality: &[u8],
+        nir_quality: &[u8],
+        policy: Mcd43a2QualityPolicy,
+    ) -> Result<(), Mcd43a4NdviAccumulationError> {
+        if red_samples.len() != nir_samples.len()
+            || red_samples.len() != red_quality.len()
+            || red_samples.len() != nir_quality.len()
+        {
+            return Err(Mcd43a4NdviAccumulationError::MismatchedQualityWindowLengths);
+        }
+
+        for index in 0..red_samples.len() {
+            if !mcd43a2_ndvi_quality_is_acceptable(
+                red_quality[index],
+                nir_quality[index],
+                policy,
+            ) {
+                self.quality_rejected_pixels = self
+                    .quality_rejected_pixels
+                    .checked_add(1)
+                    .ok_or(Mcd43a4NdviAccumulationError::CounterOverflow)?;
+                continue;
+            }
+            self.push_window(&red_samples[index..=index], &nir_samples[index..=index])?;
+        }
+        Ok(())
+    }
+
     pub fn finish(self) -> Result<Mcd43a4NdviStatistics, Mcd43a4NdviAccumulationError> {
         if self.valid_pixels == 0 {
             return Err(Mcd43a4NdviAccumulationError::NoValidPixels);
@@ -314,6 +355,7 @@ impl Mcd43a4NdviAccumulator {
             valid_pixels: self.valid_pixels,
             no_data_pixels: self.no_data_pixels,
             zero_reflectance_pixels: self.zero_reflectance_pixels,
+            quality_rejected_pixels: self.quality_rejected_pixels,
             minimum: self.minimum.unwrap_or(self.mean),
             maximum: self.maximum.unwrap_or(self.mean),
             mean: self.mean,
