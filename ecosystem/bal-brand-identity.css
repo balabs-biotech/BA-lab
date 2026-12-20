@@ -391,7 +391,7 @@ body{
   #app.balabs-ui>.top .brand-lockup{width:min(66vw,250px)!important}
   #app.balabs-ui>.top #brandSubtitle{max-width:82px!important;font-size:8px!important}
   #app.balabs-ui>.top .tools{width:100%!important;justify-content:flex-start!important}
-  #app.balabs-ui>.site-nav{min-height:46px!important;gap:20px!important;padding-inline:16px!important}
+  #app.balabs-ui>.site-nav{min-height:46px!important;gap:20px!important;padding-inline:16px!important;flex-wrap:nowrap!important;white-space:nowrap!important;overflow-x:auto!important;overflow-y:hidden!important}
   #app.balabs-ui>.site-nav a{font-size:8px!important;letter-spacing:.08em!important}
   #app.balabs-ui #accueil.hero{
     display:flex!important;
