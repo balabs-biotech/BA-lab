@@ -861,7 +861,7 @@ mod ndvi_trend_tests {
         let later = product("trend-later", 1_700_086_400, 0.3);
         let earlier = product("trend-earlier", 1_699_913_600, 0.1);
 
-        assert!(summarize_ndvi_trend(&[first.clone()]).is_err());
+        assert!(summarize_ndvi_trend(std::slice::from_ref(&first)).is_err());
         assert!(summarize_ndvi_trend(&[later, earlier]).is_err());
     }
     #[test]
