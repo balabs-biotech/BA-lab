@@ -16,7 +16,7 @@
 #app.balabs-ui .brand{position:relative}
 #app.balabs-ui .brand:after{
  content:"";position:absolute;inset-inline-start:0;bottom:-19px;width:34px;height:2px;
- background:#b96b4d;transform-origin:left;transition:width .55s var(--bal-ease)
+ background:#c58a3e;transform-origin:left;transition:width .55s var(--bal-ease)
 }
 #app.balabs-ui .brand:hover:after{width:100%}
 #app.balabs-ui .site-nav{
@@ -30,18 +30,18 @@
  letter-spacing:.105em;text-transform:uppercase;text-decoration:none;
  transition:color var(--bal-motion-fast),background var(--bal-motion-fast),border-color var(--bal-motion-fast),transform var(--bal-motion-fast)
 }
-#app.balabs-ui .site-nav a:hover{color:#f2f1e9;background:#263b38;border-color:#52675d;transform:translateY(-1px)}
+#app.balabs-ui .site-nav a:hover{color:#f3eee3;background:#102b49;border-color:#52675d;transform:translateY(-1px)}
 #app.balabs-ui .site-nav a[aria-current=page],
-#app.balabs-ui .site-nav a.chapter-active{color:#f2f1e9;background:rgba(185,107,77,.1);border-color:rgba(185,107,77,.52)}
-#app.balabs-ui .site-nav a[aria-current=page]:after{content:"";position:absolute;inset:auto 10px -3px;height:2px;background:#b96b4d}
+#app.balabs-ui .site-nav a.chapter-active{color:#f3eee3;background:rgba(185,107,77,.1);border-color:rgba(185,107,77,.52)}
+#app.balabs-ui .site-nav a[aria-current=page]:after{content:"";position:absolute;inset:auto 10px -3px;height:2px;background:#c58a3e}
 #app.balabs-ui .experience-page{
- --chapter-accent:#b96b4d;position:relative;isolation:isolate;
+ --chapter-accent:#c58a3e;position:relative;isolation:isolate;
  background:
   radial-gradient(ellipse at 82% 4%,rgba(185,107,77,.075),transparent 32%),
   radial-gradient(ellipse at 4% 92%,rgba(126,170,163,.045),transparent 35%),
-  linear-gradient(160deg,#121e1d 0%,#111b1d 55%,#101819 100%)!important;
+  linear-gradient(160deg,#121e1d 0%,#071b36 55%,#101819 100%)!important;
 }
-#app.balabs-ui .experience-page[data-chapter=home]{--chapter-accent:#b96b4d}
+#app.balabs-ui .experience-page[data-chapter=home]{--chapter-accent:#c58a3e}
 #app.balabs-ui .experience-page[data-chapter=research]{--chapter-accent:#91a99a}
 #app.balabs-ui .experience-page[data-chapter=network]{--chapter-accent:#a6b99c}
 #app.balabs-ui .experience-page[data-chapter=catalogue]{--chapter-accent:#c18a72}
@@ -111,9 +111,9 @@
 #app.balabs-ui .experience-page .field-frame figcaption,
 #app.balabs-ui .experience-page .work-media figcaption{
  position:absolute;z-index:2;inset:auto 12px 11px;
- color:#f2f1e9;font:650 8px/1.45 ui-monospace,monospace;letter-spacing:.08em
+ color:#f3eee3;font:650 8px/1.45 ui-monospace,monospace;letter-spacing:.08em
 }
-#app.balabs-ui .experience-page .field-frame figcaption a{color:#f2f1e9;text-decoration:none}
+#app.balabs-ui .experience-page .field-frame figcaption a{color:#f3eee3;text-decoration:none}
 @media(hover:hover){
  #app.balabs-ui .experience-page .field-frame:hover img,
  #app.balabs-ui .experience-page .work-media:hover img,
@@ -155,7 +155,7 @@
 #app.balabs-ui .experience-page .editorial-method{position:relative}
 #app.balabs-ui .experience-page .method-steps li{border-color:var(--bal-line)!important}
 #app.balabs-ui .experience-page .method-steps li[aria-expanded=true],
-#app.balabs-ui .experience-page .method-steps li.is-active{border-inline-start:2px solid #b96b4d}
+#app.balabs-ui .experience-page .method-steps li.is-active{border-inline-start:2px solid #c58a3e}
 #app.balabs-ui .experience-page .universe-bridge{
  position:relative;overflow:hidden;border-block:1px solid var(--bal-line);
  background:linear-gradient(110deg,rgba(38,59,56,.54),rgba(17,27,29,.08))!important
@@ -168,8 +168,8 @@
 #app.balabs-ui .experience-page .experience-page-label,
 #app.balabs-ui .experience-page .eyebrow{transition:color .5s ease,letter-spacing .7s var(--bal-ease)}
 #app.balabs-ui .experience-controls{border:1px solid rgba(209,208,197,.22);background:rgba(17,27,29,.92);border-radius:3px;box-shadow:0 12px 36px rgba(0,0,0,.28)}
-#app.balabs-ui .experience-controls button{border-radius:2px;background:#263b38}
-#app.balabs-ui .experience-progress span{background:linear-gradient(90deg,#91a99a,#b96b4d)}
+#app.balabs-ui .experience-controls button{border-radius:2px;background:#102b49}
+#app.balabs-ui .experience-progress span{background:linear-gradient(90deg,#91a99a,#c58a3e)}
 @media(max-width:760px){
  #app.balabs-ui .site-nav{gap:3px;padding-block:5px 8px}
  #app.balabs-ui .site-nav a{min-height:32px;padding:6px 8px;font-size:8px}
@@ -243,9 +243,9 @@
  color:#d28c6e;font:700 8px/1.35 ui-monospace,monospace;letter-spacing:.13em
 }
 #app.balabs-ui .experience-page .field-frame figcaption a{
- color:#f2f1e9;font-size:10px;line-height:1.4;text-shadow:0 1px 8px #000;text-decoration:none
+ color:#f3eee3;font-size:10px;line-height:1.4;text-shadow:0 1px 8px #000;text-decoration:none
 }
-#app.balabs-ui .experience-page .field-frame figcaption a:hover{text-decoration:underline;text-decoration-color:#b96b4d}
+#app.balabs-ui .experience-page .field-frame figcaption a:hover{text-decoration:underline;text-decoration-color:#c58a3e}
 
 
 /* Responsive editorial rhythm: preserve the full canvas, never stack UI over content. */
