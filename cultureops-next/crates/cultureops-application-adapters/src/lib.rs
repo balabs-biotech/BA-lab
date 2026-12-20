@@ -74,6 +74,11 @@ pub use modis_mcd43a4::{
     calculate_mcd43a4_ndvi, calibrate_mcd43a4_nbar, Mcd43a4Band, Mcd43a4NdviAccumulationError,
     Mcd43a4NdviAccumulator, Mcd43a4NdviStatistics,
 };
+pub use modis_mcd43a4::{
+    calculate_mcd43a4_ndvi_from_downloaded_asset, Mcd43a4AssetPipelineError,
+    Mcd43a4RasterWindow, Mcd43a4RasterWindowDecodeLimits, Mcd43a4RasterWindowDecoder,
+    Mcd43a4RasterWindowStreamError,
+};
 pub use mycology_composition::{
     build_mycology_composition, MycologyComposition, MycologyCompositionError,
     MycologyObservationEventLinkError, MycologyTimelineEntry,
