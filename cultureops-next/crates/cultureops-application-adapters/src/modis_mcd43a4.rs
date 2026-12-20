@@ -427,6 +427,41 @@ mod asset_pipeline_tests {
     }
 
     #[test]
+    fn modis_pipeline_rejects_overlapping_windows() {
+        let decoder = FixtureDecoder {
+            windows: vec![
+                window(vec![2000, 2000], vec![6000, 6000], -1.0),
+                window(vec![2000], vec![6000], -0.9999),
+            ],
+            layout: layout(3),
+        };
+        assert!(matches!(
+            calculate_mcd43a4_ndvi_from_downloaded_asset(
+                &evidence(),
+                &downloaded(),
+                &decoder,
+                Mcd43a4RasterWindowDecodeLimits::default(),
+            ),
+            Err(super::Mcd43a4AssetPipelineError::OverlappingWindows)
+        ));
+    }
+
+    #[test]
+    fn modis_pipeline_rejects_windows_outside_scene_layout() {
+        let decoder = FixtureDecoder {
+            windows: vec![window(vec![2000], vec![6000], -0.9997)],
+            layout: layout(3),
+        };
+        assert!(calculate_mcd43a4_ndvi_from_downloaded_asset(
+            &evidence(),
+            &downloaded(),
+            &decoder,
+            Mcd43a4RasterWindowDecodeLimits::default(),
+        )
+        .is_err());
+    }
+
+    #[test]
     fn modis_pipeline_rejects_unaligned_windows() {
         let decoder = FixtureDecoder {
             windows: vec![Mcd43a4RasterWindow::new(
@@ -515,6 +550,8 @@ impl Mcd43a4RasterWindow {
         if width == 0
             || height == 0
             || width.checked_mul(height).is_none()
+            || i64::try_from(width).is_err()
+            || i64::try_from(height).is_err()
             || grid.crs().trim().is_empty()
             || grid.transform().iter().any(|value| !value.is_finite())
         {
