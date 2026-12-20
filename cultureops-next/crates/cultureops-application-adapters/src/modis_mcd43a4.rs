@@ -166,7 +166,9 @@ impl Mcd43a4NdviAccumulator {
                 continue;
             };
             let Some(nir) = calibrate_mcd43a4_nbar(nir_raw) else {
-                self.no_data_pixels = self.no_data_pixels.checked_add(1)
+                self.no_data_pixels = self
+                    .no_data_pixels
+                    .checked_add(1)
                     .ok_or(Mcd43a4NdviAccumulationError::CounterOverflow)?;
                 continue;
             };
