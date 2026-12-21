@@ -6,6 +6,11 @@ on:
       - "cultureops-next/**/*.rs"
       - ".github/workflows/cultureops-rust-format.yml"
   workflow_dispatch:
+  push:
+    branches: ["cultureops-next/**"]
+    paths:
+      - "cultureops-next/**/*.rs"
+      - ".github/workflows/cultureops-rust-format.yml"
 
 permissions:
   contents: write
@@ -16,7 +21,7 @@ concurrency:
 
 jobs:
   format:
-    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
