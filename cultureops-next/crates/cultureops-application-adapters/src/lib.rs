@@ -8,6 +8,8 @@ mod biological_reference;
 mod composed_relationships;
 mod culture_composition;
 mod environmental_devices;
+mod gibs_layers;
+pub use gibs_layers::{GibsLayerError, GibsRegionalLayer};
 mod environmental_ingestion;
 mod laboratory_relationships;
 mod material_catalog;
