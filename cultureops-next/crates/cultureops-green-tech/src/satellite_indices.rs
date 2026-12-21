@@ -171,6 +171,12 @@ impl SatelliteNdviProduct {
     pub fn acquired_at(&self) -> i64 {
         self.acquired_at
     }
+    pub fn provider(&self) -> crate::EnvironmentalProvider {
+        self.provider
+    }
+    pub fn collection(&self) -> &str {
+        &self.collection
+    }
     /// Geographic extent [west, south, east, north] of the source scene.
     pub fn bbox_wgs84(&self) -> [f64; 4] {
         self.bbox_wgs84
