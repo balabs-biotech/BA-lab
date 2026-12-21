@@ -15,8 +15,7 @@ pub use nasa_power_water_balance::{
 pub use refresh_schedule::*;
 pub use reference_evapotranspiration::{
     calculate_fao56_reference_evapotranspiration_mm, convert_wind_speed_to_two_metres,
-    Fao56DailyWeather,
-    ReferenceEvapotranspirationError,
+    Fao56DailyWeather, ReferenceEvapotranspirationError,
 };
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
