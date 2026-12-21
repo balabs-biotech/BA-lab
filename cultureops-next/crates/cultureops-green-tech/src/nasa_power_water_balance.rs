@@ -398,9 +398,20 @@ mod tests {
 
         assert_eq!(stress.day_count(), 3);
         assert_eq!(stress.dates(), vec!["20260101", "20260102", "20260103"]);
-        assert!((stress.assessments()[0].assessment().current_water_content_m3_m3() - 0.185).abs() < 1e-9);
         assert!(
-            (stress.assessments()[1].assessment().current_water_content_m3_m3() - (0.10 + 46.0 / 600.0)).abs()
+            (stress.assessments()[0]
+                .assessment()
+                .current_water_content_m3_m3()
+                - 0.185)
+                .abs()
+                < 1e-9
+        );
+        assert!(
+            (stress.assessments()[1]
+                .assessment()
+                .current_water_content_m3_m3()
+                - (0.10 + 46.0 / 600.0))
+                .abs()
                 < 1e-9
         );
         assert_eq!(
