@@ -451,6 +451,31 @@ pub fn compare_satellite_ndvi_products(
     })
 }
 
+/// Summarizes the authenticated local NDVI time series.
+/// The storage layer revalidates every product and requires at least two
+/// compatible acquisitions; no provider call or raster download is performed.
+pub fn summarize_authenticated_satellite_ndvi_trend<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Option<cultureops_green_tech::SatelliteNdviTrend>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let trend = transaction.summarize_satellite_ndvi_trend_chronological()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction.commit().map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(trend)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
