@@ -571,6 +571,80 @@ mod tests {
         }
     }
 
+    struct ModisQualityReader;
+
+    impl cultureops_application_adapters::Mcd43a2QualityWindowReader for ModisQualityReader {
+        fn read_quality_window(
+            &self,
+            _: &cultureops_application_adapters::StacDownloadedAsset,
+            _: &cultureops_application_adapters::Mcd43a4RasterWindow,
+            _: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+        ) -> Result<cultureops_application_adapters::Mcd43a2QualityRasterWindow, String> {
+            cultureops_application_adapters::Mcd43a2QualityRasterWindow::new(
+                1, 1, vec![0], vec![1],
+                cultureops_application_adapters::Sentinel2RasterGrid::new(
+                    "SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
+                ),
+            ).map_err(|e| format!("{e:?}"))
+        }
+    }
+
+    #[test]
+    fn authenticated_modis_quality_persists_both_scene_proofs() {
+        use cultureops_application_adapters::{Mcd43a2QualityPolicy, Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset};
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions { context: context("quality-owner") };
+        let credential = SessionCredential::new("verified-token");
+        let make_evidence = |id: &str, collection: &str| {
+            let scene = SatelliteScene::new(
+                id, EnvironmentalProvider::NasaModis, collection, 1_800_000_000, None,
+                [-1.0, 35.0, 2.0, 37.0], "https://catalogue.example/items/test",
+            ).unwrap();
+            SatelliteSceneEvidence::new(scene, vec![
+                SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap(),
+            ]).unwrap()
+        };
+        let asset = StacDownloadedAsset {
+            scene_id: "reflectance".to_owned(), key: "data".to_owned(),
+            media_type: None, content_type: None, bytes: vec![1],
+        };
+        let mut quality_asset = asset.clone();
+        quality_asset.scene_id = "quality".to_owned();
+        let limits = Mcd43a4RasterWindowDecodeLimits::default();
+        let policy = Mcd43a2QualityPolicy::FullInversionsOnly;
+        assert!(matches!(
+            calculate_and_save_authenticated_modis_ndvi_with_quality(
+                &sessions, &credential, &store, &asset, &quality_asset, &ModisDecoder,
+                &ModisQualityReader, limits, policy,
+            ),
+            Err(ModisNdviRuntimeError::SceneNotInLocalScope)
+        ));
+        let scope = LocalStorageScope::from_context(&context("quality-owner"));
+        let mut tx = store.begin_local(&scope).unwrap();
+        tx.put_satellite_scene_evidence(&make_evidence("reflectance", "MCD43A4_061")).unwrap();
+        tx.put_satellite_scene_evidence(&make_evidence("quality", "MCD43A2_061")).unwrap();
+        tx.commit().unwrap();
+        let result = calculate_and_save_authenticated_modis_ndvi_with_quality(
+            &sessions, &credential, &store, &asset, &quality_asset, &ModisDecoder,
+            &ModisQualityReader, limits, policy,
+        ).unwrap();
+        assert_eq!(result.product.valid_pixels(), 1);
+        let mut tx = store.begin_local(&scope).unwrap();
+        let provenance = tx.load_modis_ndvi_quality_provenance("reflectance").unwrap().unwrap();
+        assert_eq!(provenance.quality_scene_id, "quality");
+        assert_eq!(provenance.policy, "full-inversions-only");
+        assert_eq!(provenance.rejected_pixels, 0);
+        tx.commit().unwrap();
+        let other = LocalStorageScope::from_context(&context("quality-other"));
+        let mut tx = store.begin_local(&other).unwrap();
+        assert!(tx.load_modis_ndvi_quality_provenance("reflectance").unwrap().is_none());
+        tx.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
     #[test]
     fn modis_processing_requires_scoped_evidence_and_persists_product() {
         use cultureops_application_adapters::{Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset};
