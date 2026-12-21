@@ -78,6 +78,7 @@ pub use modis_mcd43a4::{
     calculate_mcd43a4_ndvi_from_downloaded_asset, Mcd43a4AssetPipelineError,
     Mcd43a4RasterSceneLayout, Mcd43a4RasterWindow, Mcd43a4RasterWindowDecodeLimits,
     Mcd43a4RasterWindowDecoder, Mcd43a4RasterWindowStreamError,
+    Mcd43a2QualityRasterWindow,
 };
 pub use mycology_composition::{
     build_mycology_composition, MycologyComposition, MycologyCompositionError,
