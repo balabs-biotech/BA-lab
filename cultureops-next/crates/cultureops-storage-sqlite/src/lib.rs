@@ -16,6 +16,7 @@ use cultureops_core::{
 mod cultivation_store;
 mod environmental_device_store;
 mod environmental_observation_store;
+mod satellite_ndmi_store;
 mod satellite_ndvi_store;
 
 use cultureops_laboratory::{
@@ -302,6 +303,7 @@ pub enum SqliteStorageError {
     InvalidStoredCultivationRegister,
     InvalidStockFulfillmentAppend,
     InvalidStoredSatelliteEvidence,
+    InvalidStoredSatelliteNdmi,
     InvalidStoredSatelliteNdvi,
     InvalidSatelliteAssetReference,
 }
