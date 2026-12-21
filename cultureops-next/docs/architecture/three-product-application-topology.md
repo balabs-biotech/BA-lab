@@ -52,6 +52,8 @@ cultureops-next/
       shared/                           # fondation CSS commune
   crates/
     cultureops-product-config/         # identité/capacités neutres des produits
+    cultureops-product-runtime/        # garde-fou d'accès aux capacités
+    cultureops-product-bridge/         # ABI C stable pour les shells natifs
 ```
 
 Cette arborescence est une cible logique, pas une instruction de déplacer immédiatement les crates existants. Les répertoires clients seront introduits progressivement après inspection des outils de build déjà présents.
@@ -102,7 +104,8 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 - [x] Ajouter un contrôle automatisé des identités Android et un build Gradle des trois APK debug dans la CI (validation en cours).
 - [x] Ajouter un garde-fou de capacités côté runtime Rust et des tests de refus inter-domaines.
 - [ ] Ajouter des cibles de publication indépendantes et des tests de non-dépendance entre les produits.
-- [ ] Raccorder les shells Android au garde-fou Rust via JNI/FFI, puis exposer les services partagés et métier autorisés.
+- [x] Définir un premier contrat ABI C stable (`cultureops-product-bridge`) : codes produit versionnés, profil JSON canonique, liste des capacités et fonction de libération mémoire.
+- [ ] Raccorder les shells Android à cette ABI via JNI/FFI, puis exposer les services partagés et métier autorisés.
 
 ### Phase C — Runtimes et persistance
 - [ ] Raccorder les trois clients au runtime Rust commun via des frontières explicites.
@@ -157,3 +160,14 @@ La phase d'architecture n'est terminée que lorsque :
 - la CI exécute les contrôles pertinents pour chaque cible.
 
 Une décision d'architecture ou un document seul ne vaut pas une application terminée. Les jalons de livraison seront cochés uniquement après preuve de build, tests et vérification des parcours concernés.
+
+### Contrat ABI natif — première tranche
+
+Le crate `cultureops-product-bridge` produit une bibliothèque Rust `cdylib` et expose un header C dans `crates/cultureops-product-bridge/include/cultureops_product_bridge.h`.
+
+- Codes ABI stables : `1 = Mycology`, `2 = Laboratory`, `3 = GreenTech`.
+- `cultureops_product_profile_json(code)` renvoie l'identité et les capacités du produit en JSON UTF-8 ; un code inconnu renvoie `NULL`.
+- `cultureops_string_free(pointer)` libère la chaîne allouée par Rust.
+- Les tests vérifient que les trois profils n'exposent pas les capacités des autres domaines.
+
+Ce premier contrat ne constitue pas encore une liaison JNI active : le chargement de la bibliothèque native dans Android, le wrapper Kotlin et le build multi-ABI restent des tâches ouvertes.
