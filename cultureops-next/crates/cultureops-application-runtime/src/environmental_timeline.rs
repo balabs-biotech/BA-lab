@@ -1,6 +1,8 @@
 //! One authenticated chronological feed for field observations and satellite-derived evidence.
 
-use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
 use cultureops_green_tech::{
     EnvironmentalContextQuery, EnvironmentalQueryError, EnvironmentalSiteRegister,
     ExternalEnvironmentalObservation, SatelliteNdviProduct,
