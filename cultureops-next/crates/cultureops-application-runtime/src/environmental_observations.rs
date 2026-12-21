@@ -52,6 +52,8 @@ where
             || observation.provider() != EnvironmentalProvider::NasaPower
             || observation.quality() != EnvironmentalQuality::Accepted
             || !REQUIRED.contains(&observation.parameter_code())
+            || observation.observed_from() % 86_400 != 0
+            || observation.observed_until() - observation.observed_from() != 86_400
         {
             continue;
         }
@@ -825,6 +827,65 @@ mod tests {
         ).unwrap();
         assert_eq!(series.day_count(), 1);
         assert!(series.reference_et0_mm_day().unwrap()[0] > 0.0);
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn fao56_pipeline_does_not_use_suspect_weather_observations() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "green-tech-fao56-quality-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("fao56-quality-user").unwrap(),
+            OrganizationId::parse("fao56-quality-org").unwrap(),
+            RequestId::parse("fao56-quality-request").unwrap(),
+        );
+        let sessions = Sessions(context);
+        let credential = SessionCredential::new("ok");
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("fao56-quality-field").unwrap(),
+            "FAO56 quality field", 36.75, 3.05, Some(100.0),
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let observed_from = 1_782_691_200_i64;
+        let records = [
+            ("T2M", "C", 24.0, EnvironmentalQuality::Suspect),
+            ("T2M_MIN", "C", 17.0, EnvironmentalQuality::Accepted),
+            ("T2M_MAX", "C", 30.0, EnvironmentalQuality::Accepted),
+            ("RH2M", "%", 55.0, EnvironmentalQuality::Accepted),
+            ("WS10M", "m/s", 2.0, EnvironmentalQuality::Accepted),
+            ("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", 6.0, EnvironmentalQuality::Accepted),
+        ].into_iter().enumerate().map(|(index, (parameter, unit, value, quality))| {
+            ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse(format!("fao56-quality-{index}")).unwrap(),
+                EnvironmentalLocationId::parse("fao56-quality-field").unwrap(),
+                EnvironmentalProvider::NasaPower, "POWER", parameter, value, unit,
+                observed_from, observed_from + 86_400, observed_from + 90_000,
+                Some(25_000.0), EnvironmentalObservationKind::GriddedEstimate,
+                quality, "https://power.larc.nasa.gov/api/",
+            ).unwrap()
+        }).collect::<Vec<_>>();
+        let register = EnvironmentalObservationRegister::new(records, &sites).unwrap();
+        upsert_authenticated_environmental_observations(
+            &sessions, &credential, &store, &sites, &register,
+        ).unwrap();
+
+        let result = load_authenticated_nasa_power_fao56_series(
+            &sessions, &credential, &store, &sites, &site,
+        );
+        assert!(matches!(
+            result,
+            Err(EnvironmentalObservationRuntimeError::Fao56(
+                NasaPowerFao56Error::MissingParameter
+            ))
+        ));
 
         drop(store);
         let _ = std::fs::remove_file(path);
