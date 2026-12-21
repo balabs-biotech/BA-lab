@@ -53,7 +53,7 @@ mod sensor_series_contract_tests {
         .unwrap();
 
         assert_eq!(series.latest_at_or_before(250).unwrap().observed_at(), 200);
-        assert_eq!(series.change_since_first_m3_m3(), Some(-0.04));
+        assert!((series.change_since_first_m3_m3().unwrap() + 0.04).abs() < 1e-12);
     }
 
     #[test]
