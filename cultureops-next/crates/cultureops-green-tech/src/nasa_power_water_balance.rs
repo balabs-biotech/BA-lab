@@ -256,8 +256,8 @@ impl NasaPowerWaterBalanceSeries {
             .iter()
             .zip(water_results)
             .map(|(date, result)| {
-                let water_content = wilting_point_m3_m3
-                    + result.soil_water_storage_mm() / effective_root_depth_mm;
+                let water_content =
+                    wilting_point_m3_m3 + result.soil_water_storage_mm() / effective_root_depth_mm;
                 let assessment = SoilWaterStressAssessment::assess(
                     field_capacity_m3_m3,
                     wilting_point_m3_m3,
