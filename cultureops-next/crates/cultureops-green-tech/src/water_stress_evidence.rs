@@ -170,13 +170,26 @@ impl CanopyMoistureEvidenceSeries {
         if products.is_empty() {
             return Err(WaterEvidenceError::InvalidSatelliteSeries);
         }
-        let mut observations = Vec::with_capacity(products.len());
-        for (index, product) in products.iter().enumerate() {
+        let mut ordered = products.iter().collect::<Vec<_>>();
+        ordered.sort_by(|left, right| {
+            left.acquired_at()
+                .cmp(&right.acquired_at())
+                .then_with(|| left.scene_id().cmp(right.scene_id()))
+        });
+        if ordered
+            .windows(2)
+            .any(|pair| pair[0].acquired_at() >= pair[1].acquired_at())
+        {
+            return Err(WaterEvidenceError::InvalidSatelliteSeries);
+        }
+
+        let mut observations = Vec::with_capacity(ordered.len());
+        for (index, product) in ordered.iter().enumerate() {
             let mean_delta = if index == 0 {
                 None
             } else {
                 Some(
-                    compare_ndmi_products(&products[index - 1], product)
+                    compare_ndmi_products(ordered[index - 1], product)
                         .map_err(|_| WaterEvidenceError::InvalidSatelliteSeries)?
                         .mean_delta(),
                 )
