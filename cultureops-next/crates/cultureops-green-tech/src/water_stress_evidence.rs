@@ -81,6 +81,48 @@ mod sensor_series_contract_tests {
     }
 }
 
+/// Ordered in-situ soil-moisture observations from one sensor stream.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SoilSensorEvidenceSeries {
+    observations: Vec<SoilSensorEvidence>,
+}
+
+impl SoilSensorEvidenceSeries {
+    pub fn new(
+        observations: Vec<SoilSensorEvidence>,
+    ) -> Result<Self, WaterEvidenceError> {
+        if observations.is_empty() {
+            return Err(WaterEvidenceError::EmptySensorSeries);
+        }
+        if observations
+            .windows(2)
+            .any(|pair| pair[0].observed_at() >= pair[1].observed_at())
+        {
+            return Err(WaterEvidenceError::NonChronologicalSensorSeries);
+        }
+        Ok(Self { observations })
+    }
+
+    pub fn observations(&self) -> &[SoilSensorEvidence] {
+        &self.observations
+    }
+
+    /// Returns the newest observation at or before the supplied timestamp.
+    pub fn latest_at_or_before(&self, reference_time: i64) -> Option<&SoilSensorEvidence> {
+        self.observations
+            .iter()
+            .rev()
+            .find(|observation| observation.observed_at() <= reference_time)
+    }
+
+    /// Net volumetric-water-content change from the first to last observation.
+    pub fn change_since_first_m3_m3(&self) -> Option<f64> {
+        let first = self.observations.first()?;
+        let last = self.observations.last()?;
+        Some(last.water_content_m3_m3() - first.water_content_m3_m3())
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CanopyMoistureEvidence {
     acquired_at: i64,
@@ -123,6 +165,8 @@ pub enum WaterEvidenceError {
     InvalidSatelliteValue,
     InvalidReferenceTime,
     InvalidFreshnessWindow,
+    EmptySensorSeries,
+    NonChronologicalSensorSeries,
 }
 
 /// Correlates independent evidence without treating NDMI as a soil sensor.
