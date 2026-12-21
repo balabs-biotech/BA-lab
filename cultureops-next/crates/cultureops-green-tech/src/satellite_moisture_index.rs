@@ -300,9 +300,9 @@ mod tests {
     #[test]
     fn ndmi_temporal_comparison_reports_signed_change_for_compatible_scenes() {
         let earlier_evidence = evidence();
-        let earlier = SatelliteNdmiProduct::new(
-            &earlier_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25
-        ).unwrap();
+        let earlier =
+            SatelliteNdmiProduct::new(&earlier_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25)
+                .unwrap();
         let later_scene = SatelliteScene::new(
             "scene-ndmi-later",
             EnvironmentalProvider::CopernicusSentinel2,
@@ -311,14 +311,13 @@ mod tests {
             Some(4.0),
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/scene-ndmi-later",
-        ).unwrap();
-        let later_evidence = SatelliteSceneEvidence::new(
-            later_scene,
-            earlier_evidence.assets().to_vec(),
-        ).unwrap();
-        let later = SatelliteNdmiProduct::new(
-            &later_evidence, "B08", "B11", 75, 15, -0.2, 0.8, 0.40
-        ).unwrap();
+        )
+        .unwrap();
+        let later_evidence =
+            SatelliteSceneEvidence::new(later_scene, earlier_evidence.assets().to_vec()).unwrap();
+        let later =
+            SatelliteNdmiProduct::new(&later_evidence, "B08", "B11", 75, 15, -0.2, 0.8, 0.40)
+                .unwrap();
         let change = compare_ndmi_products(&earlier, &later).unwrap();
         assert_eq!(change.earlier_scene_id(), "scene-ndmi-1");
         assert_eq!(change.later_scene_id(), "scene-ndmi-later");
@@ -329,9 +328,9 @@ mod tests {
     #[test]
     fn ndmi_temporal_comparison_rejects_incompatible_or_non_chronological_scenes() {
         let earlier_evidence = evidence();
-        let earlier = SatelliteNdmiProduct::new(
-            &earlier_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25
-        ).unwrap();
+        let earlier =
+            SatelliteNdmiProduct::new(&earlier_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25)
+                .unwrap();
         assert_eq!(
             compare_ndmi_products(&earlier, &earlier),
             Err(SatelliteNdmiError::InvalidTemporalComparison)
@@ -344,14 +343,13 @@ mod tests {
             Some(4.0),
             [-2.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/scene-ndmi-other-coverage",
-        ).unwrap();
-        let later_evidence = SatelliteSceneEvidence::new(
-            later_scene,
-            earlier_evidence.assets().to_vec(),
-        ).unwrap();
-        let later = SatelliteNdmiProduct::new(
-            &later_evidence, "B08", "B11", 80, 10, -0.3, 0.8, 0.3
-        ).unwrap();
+        )
+        .unwrap();
+        let later_evidence =
+            SatelliteSceneEvidence::new(later_scene, earlier_evidence.assets().to_vec()).unwrap();
+        let later =
+            SatelliteNdmiProduct::new(&later_evidence, "B08", "B11", 80, 10, -0.3, 0.8, 0.3)
+                .unwrap();
         assert_eq!(
             compare_ndmi_products(&earlier, &later),
             Err(SatelliteNdmiError::InvalidTemporalComparison)
