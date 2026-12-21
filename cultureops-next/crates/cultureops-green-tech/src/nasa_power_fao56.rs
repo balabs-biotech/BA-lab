@@ -280,6 +280,32 @@ mod tests {
     }
 
     #[test]
+    fn fao56_reference_et_is_converted_to_crop_demand_only_with_explicit_kc() {
+        let series = NasaPowerFao56Series::from_daily_values(&normalized(), 100.0, 36.75).unwrap();
+        let day = &series.days()[0];
+        let reference_et0 = day.reference_et0_mm_day().unwrap();
+        let crop_input = day.to_crop_water_balance_input(1.2, 2.0, 0.5).unwrap();
+
+        assert_eq!(crop_input.date(), day.date());
+        assert!((crop_input.potential_evapotranspiration_mm - reference_et0 * 1.2).abs() < 1e-9);
+        assert_eq!(crop_input.irrigation_mm, 2.0);
+        assert_eq!(crop_input.runoff_mm, 0.5);
+    }
+
+    #[test]
+    fn crop_water_balance_input_rejects_invalid_crop_coefficient() {
+        let series = NasaPowerFao56Series::from_daily_values(&normalized(), 100.0, 36.75).unwrap();
+        assert_eq!(
+            series.days()[0].to_crop_water_balance_input(f64::NAN, 0.0, 0.0),
+            Err(NasaPowerFao56Error::InvalidCropCoefficient)
+        );
+        assert_eq!(
+            series.days()[0].to_crop_water_balance_input(-0.1, 0.0, 0.0),
+            Err(NasaPowerFao56Error::InvalidCropCoefficient)
+        );
+    }
+
+    #[test]
     fn nasa_power_fao56_rejects_missing_parameters_values_and_wrong_units() {
         let mut values = normalized();
         values.retain(|value| value.parameter_code() != "RH2M");
