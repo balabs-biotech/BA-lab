@@ -242,6 +242,77 @@ where
     result
 }
 
+
+/// Computes NDVI/environment correlation from satellite products and environmental
+/// observations already persisted in the authenticated user's SQLite scope.
+/// Both datasets are read in the same transaction; callers cannot mix another
+/// user's cached scenes into the calculation.
+pub fn summarize_authenticated_stored_ndvi_environmental_correlation<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+    minimum_samples: usize,
+) -> Result<SatelliteEnvironmentalCorrelation, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let observations = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let products = transaction.list_satellite_ndvi_products_chronological()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let pairs = observations.ndvi_environmental_pairs(site, &products, provider, parameter_code);
+    let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
+        .map_err(EnvironmentalObservationRuntimeError::Analysis);
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    result
+}
+
+/// Computes NDMI/environment correlation from the authenticated user's persisted
+/// NDMI scenes and observations. NDMI is a canopy-water proxy, not direct soil moisture.
+pub fn summarize_authenticated_stored_ndmi_environmental_correlation<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+    minimum_samples: usize,
+) -> Result<SatelliteEnvironmentalCorrelation, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let observations = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let products = transaction.list_satellite_ndmi_products_chronological()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let pairs = observations.ndmi_environmental_pairs(site, &products, provider, parameter_code);
+    let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
+        .map_err(EnvironmentalObservationRuntimeError::Analysis);
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    result
+}
+
 /// Loads authenticated environmental evidence aligned to a satellite scene's
 /// acquisition instant and WGS84 footprint. The registered site must fall inside
 /// the footprint; observation quality and units are returned without alteration.
@@ -444,6 +515,55 @@ mod tests {
         assert!(matches!(
             unauthorized,
             Err(EnvironmentalObservationRuntimeError::MissingCredential)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn stored_satellite_correlation_reads_only_authenticated_scope_and_reports_empty_pair_set() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "green-tech-stored-correlation-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("stored-correlation-user").unwrap(),
+            OrganizationId::parse("stored-correlation-org").unwrap(),
+            RequestId::parse("stored-correlation-request").unwrap(),
+        );
+        let sessions = Sessions(context);
+        let credential = SessionCredential::new("ok");
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("stored-correlation-plot").unwrap(),
+            "Stored correlation plot", 36.75, 3.05, None,
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+
+        let ndvi = summarize_authenticated_stored_ndvi_environmental_correlation(
+            &sessions, &credential, &store, &sites, &site,
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+        );
+        assert!(matches!(
+            ndvi,
+            Err(EnvironmentalObservationRuntimeError::Analysis(
+                SatelliteEnvironmentalCorrelationError::InsufficientSamples
+            ))
+        ));
+
+        let ndmi = summarize_authenticated_stored_ndmi_environmental_correlation(
+            &sessions, &credential, &store, &sites, &site,
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+        );
+        assert!(matches!(
+            ndmi,
+            Err(EnvironmentalObservationRuntimeError::Analysis(
+                SatelliteEnvironmentalCorrelationError::InsufficientSamples
+            ))
         ));
 
         drop(store);
