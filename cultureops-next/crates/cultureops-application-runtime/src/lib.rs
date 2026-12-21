@@ -1032,9 +1032,19 @@ mod tests {
         let get = Arc::new(AtomicUsize::new(0));
         let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
         let result = refresh_nasa_power_when_due(
-            &sessions, &credential, refresher, reader, &store,
-            EnvironmentalContextRefreshRequest { query: &query, sites: &sites, force_refresh: false },
-            schedule, 159, Some(100),
+            &sessions,
+            &credential,
+            refresher,
+            reader,
+            &store,
+            EnvironmentalContextRefreshRequest {
+                query: &query,
+                sites: &sites,
+                force_refresh: false,
+            },
+            schedule,
+            159,
+            Some(100),
         ).unwrap();
         assert_eq!(result, ScheduledEnvironmentalRefresh::NotDue);
         assert_eq!(post.load(Ordering::SeqCst), 0);
@@ -1042,11 +1052,27 @@ mod tests {
 
         let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
         let result = refresh_nasa_power_when_due(
-            &sessions, &credential, refresher, reader, &store,
-            EnvironmentalContextRefreshRequest { query: &query, sites: &sites, force_refresh: false },
-            schedule, 160, Some(100),
+            &sessions,
+            &credential,
+            refresher,
+            reader,
+            &store,
+            EnvironmentalContextRefreshRequest {
+                query: &query,
+                sites: &sites,
+                force_refresh: false,
+            },
+            schedule,
+            160,
+            Some(100),
         ).unwrap();
-        assert!(matches!(result, ScheduledEnvironmentalRefresh::Refreshed { completed_at: 160, .. }));
+        assert!(matches!(
+            result,
+            ScheduledEnvironmentalRefresh::Refreshed {
+                completed_at: 160,
+                ..
+            }
+        ));
         assert_eq!(post.load(Ordering::SeqCst), 1);
         assert_eq!(get.load(Ordering::SeqCst), 1);
         drop(store);
@@ -1057,7 +1083,10 @@ mod tests {
     fn scheduled_refresh_rejects_invalid_clock_even_when_forced() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let sessions = FakeSessions { context: context(), reject: false };
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
         let credential = SessionCredential::new("verified-token");
         let sites = sites();
         let query = query();
@@ -1066,13 +1095,26 @@ mod tests {
             Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)),
         );
         let result = refresh_nasa_power_when_due(
-            &sessions, &credential, refresher, reader, &store,
-            EnvironmentalContextRefreshRequest { query: &query, sites: &sites, force_refresh: true },
-            schedule, 99, Some(100),
+            &sessions,
+            &credential,
+            refresher,
+            reader,
+            &store,
+            EnvironmentalContextRefreshRequest {
+                query: &query,
+                sites: &sites,
+                force_refresh: true,
+            },
+            schedule,
+            99,
+            Some(100),
         );
-        assert!(matches!(result, Err(ScheduledEnvironmentalRefreshError::Schedule(
-            cultureops_green_tech::RefreshScheduleError::ClockBeforeLastSuccess
-        ))));
+        assert!(matches!(
+            result,
+            Err(ScheduledEnvironmentalRefreshError::Schedule(
+                cultureops_green_tech::RefreshScheduleError::ClockBeforeLastSuccess
+            ))
+        ));
         assert_eq!(post.load(Ordering::SeqCst), 0);
         assert_eq!(get.load(Ordering::SeqCst), 0);
         drop(store);
