@@ -199,3 +199,79 @@ body.intro-active{overflow:hidden}
 [dir="rtl"] .intro-skip{right:auto;left:22px}
 @media(max-width:560px){.intro-skip{top:14px;right:14px}.intro-content{width:calc(100% - 28px)}.intro-network{width:min(440px,96vw)}.intro-wordmark>span{font-size:22px}.intro-tagline{font-size:7px;letter-spacing:.1em}}
 @media(prefers-reduced-motion:reduce){.biological-intro{display:none!important}.intro-hypha,.intro-spore-halo,.intro-spore-core,.intro-wordmark,.intro-tagline{animation:none!important}}
+
+
+/* BAL official identity alignment — storefront */
+:root{
+  --store-bg:#071b36;
+  --store-panel:#102b49;
+  --store-panel-2:#142f4d;
+  --store-ink:#f3eee3;
+  --store-muted:#c3cfda;
+  --store-dim:#a8b8c6;
+  --store-line:rgba(197,138,62,.34);
+  --store-copper:#c58a3e;
+  --store-green:#16a6c6;
+}
+html{background:#071b36!important}
+body.store-page{
+  background:
+    radial-gradient(ellipse at 14% 4%,rgba(8,126,170,.18) 0,transparent 34%),
+    radial-gradient(ellipse at 92% 18%,rgba(197,138,62,.10) 0,transparent 28%),
+    linear-gradient(145deg,#071b36 0%,#0b203b 52%,#17212b 100%)!important;
+  color:#f3eee3!important;
+}
+.store-header{
+  background:rgba(7,27,54,.96)!important;
+  border-bottom:1px solid rgba(197,138,62,.48)!important;
+  box-shadow:0 8px 26px rgba(0,0,0,.18);
+}
+.brand-lockup{gap:13px!important}
+.brand-mark-tile{
+  display:grid;place-items:center;
+  width:48px;height:48px;flex:0 0 48px;
+  padding:3px;border:1px solid rgba(197,138,62,.72);
+  border-radius:8px;background:#f3eee3;
+  box-shadow:0 5px 18px rgba(0,0,0,.18);
+}
+.brand-mark-tile img{display:block;width:100%;height:100%;object-fit:contain}
+.brand-name{color:#f3eee3!important;font-size:15px!important;font-weight:800!important;letter-spacing:.16em!important}
+.brand-name small{margin-top:4px!important;color:#e1b86d!important;font-size:8px!important;letter-spacing:.09em!important}
+.store-nav a{color:#f3eee3!important}
+.store-nav a:hover,.footer-legal a:hover,.footer-legal button:hover{color:#e1b86d!important}
+.store-hero{
+  background:
+    radial-gradient(ellipse at 72% 52%,rgba(8,126,170,.22) 0,transparent 38%),
+    linear-gradient(120deg,#071b36 10%,#102b49 58%,#17212b 100%)!important;
+  border-bottom-color:rgba(197,138,62,.32)!important;
+}
+.hero-copy .eyebrow,.section-heading .eyebrow,.process-heading .eyebrow{color:#e1b86d!important}
+.hero-copy .eyebrow span:first-child{background:#c58a3e!important}
+.hero-copy h1 em,.section-heading h2 em,.process-heading h2 em,.store-cta h2 em,.request-panel h2 em{color:#e1b86d!important}
+.hero-link{border-bottom-color:rgba(22,166,198,.7)!important;color:#f3eee3!important}
+.hero-link b,.cta-arrow b{color:#e1b86d!important}
+.orbit{border-color:rgba(22,166,198,.35)!important}
+.orbit:before,.orbit:after{background:#c58a3e!important;box-shadow:0 0 20px rgba(197,138,62,.55)!important}
+.orbit-core{
+  background:radial-gradient(circle at 35% 28%,#087eaa,#102b49 58%,#071b36 100%)!important;
+  border-color:rgba(197,138,62,.7)!important;
+  box-shadow:inset 0 0 35px rgba(243,238,227,.08),0 0 80px rgba(8,126,170,.2)!important;
+}
+.orbit-core span{color:#f3eee3!important;font-family:var(--store-sans)!important;font-weight:800!important;letter-spacing:.06em!important}
+.orbit-core i{background:#e1b86d!important;box-shadow:0 0 16px rgba(197,138,62,.7)!important}
+.hero-aside>p,.hero-index{color:#a8b8c6!important}
+.hero-index i{background:rgba(197,138,62,.55)!important}
+.store-intro,.catalogue-section,.store-process,.store-cta{border-color:rgba(197,138,62,.25)!important}
+.store-footer{background:#07172d!important;border-top-color:rgba(197,138,62,.48)!important}
+.footer-main>p,.footer-legal{color:#a8b8c6!important}
+.footer-legal{border-top-color:rgba(197,138,62,.25)!important}
+.back-ecosystem{color:#e1b86d!important}
+.cart-trigger{background:#102b49!important;border-color:rgba(197,138,62,.55)!important;color:#f3eee3!important}
+.cart-trigger:hover{border-color:#16a6c6!important}
+.cart-count{background:#c58a3e!important;color:#071b36!important}
+.filter-button.is-active,.filter-button:hover{border-color:#c58a3e!important;background:#102b49!important;color:#f3eee3!important}
+@media(max-width:700px){
+  .brand-mark-tile{width:42px;height:42px;flex-basis:42px}
+  .brand-name{font-size:13px!important}
+  .brand-name small{font-size:7px!important;letter-spacing:.045em!important}
+}
