@@ -736,6 +736,33 @@ impl EnvironmentalObservationRegister {
         series
     }
 
+    /// Returns observations whose inclusive validity interval contains an instant.
+    /// Intended to align a point acquisition (for example, a satellite scene)
+    /// with environmental context without interpolating or combining values.
+    pub fn observations_covering_timestamp(
+        &self,
+        location_id: &EnvironmentalLocationId,
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+        timestamp: i64,
+    ) -> Vec<&ExternalEnvironmentalObservation> {
+        let mut matches = self.observations.iter()
+            .filter(|observation| {
+                observation.location_id() == location_id
+                    && observation.provider() == provider
+                    && observation.parameter_code() == parameter_code
+                    && observation.observed_from() <= timestamp
+                    && observation.observed_until() >= timestamp
+            })
+            .collect::<Vec<_>>();
+        matches.sort_by_key(|observation| (
+            observation.observed_from(),
+            observation.observed_until(),
+            observation.id().as_str(),
+        ));
+        matches
+    }
+
     pub fn observation(
         &self,
         id: &EnvironmentalObservationId,
