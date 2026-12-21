@@ -52,7 +52,9 @@ impl DailyWaterBalance {
             potential_evapotranspiration_mm,
             storage_capacity_mm,
         ];
-        if values.iter().any(|value| !value.is_finite() || *value < 0.0)
+        if values
+            .iter()
+            .any(|value| !value.is_finite() || *value < 0.0)
             || storage_capacity_mm <= 0.0
             || initial_storage_mm > storage_capacity_mm
             || runoff_mm + deep_drainage_mm > initial_storage_mm + precipitation_mm + irrigation_mm
@@ -74,10 +76,10 @@ impl DailyWaterBalance {
     /// Calculates a conservative bucket balance without assuming soil texture,
     /// rooting depth, crop coefficient or a precipitation/runoff model.
     pub fn calculate(self) -> Result<SoilWaterBalanceResult, WaterBalanceError> {
-        let water_after_losses = self.initial_storage_mm + self.precipitation_mm
-            + self.irrigation_mm
-            - self.runoff_mm
-            - self.deep_drainage_mm;
+        let water_after_losses =
+            self.initial_storage_mm + self.precipitation_mm + self.irrigation_mm
+                - self.runoff_mm
+                - self.deep_drainage_mm;
         let actual_evapotranspiration_mm =
             self.potential_evapotranspiration_mm.min(water_after_losses);
         let unmet_evapotranspiration_mm =
