@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 NDK_VERSION="${ANDROID_NDK_VERSION:-27.2.12479018}"
 ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
-NDK_ROOT="${ANDROID_NDK_HOME:-${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}}"
+NDK_ROOT="${ANDROID_SDK_ROOT}/ndk/${NDK_VERSION}"
 
 if [[ -z "${ANDROID_SDK_ROOT}" || ! -d "${NDK_ROOT}" ]]; then
   echo "Android SDK/NDK not found. Expected NDK at: ${NDK_ROOT}" >&2
