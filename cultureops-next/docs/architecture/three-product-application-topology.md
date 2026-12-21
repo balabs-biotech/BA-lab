@@ -100,8 +100,9 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 - [x] Créer trois modules Android installables séparément, partageant uniquement `:shared-shell`.
 - [x] Attribuer à chaque module son application ID, son label, son activité de lancement et son icône vectorielle.
 - [x] Ajouter un contrôle automatisé des identités Android et un build Gradle des trois APK debug dans la CI (validation en cours).
+- [x] Ajouter un garde-fou de capacités côté runtime Rust et des tests de refus inter-domaines.
 - [ ] Ajouter des cibles de publication indépendantes et des tests de non-dépendance entre les produits.
-- [ ] Raccorder chaque client aux seules capacités de son domaine et aux services partagés nécessaires.
+- [ ] Raccorder les shells Android au garde-fou Rust via JNI/FFI, puis exposer les services partagés et métier autorisés.
 
 ### Phase C — Runtimes et persistance
 - [ ] Raccorder les trois clients au runtime Rust commun via des frontières explicites.
@@ -122,6 +123,17 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 - [ ] Construire l'interface GreenTech.
 - [ ] Tester chaque parcours métier séparément sur Android et Web.
 - [ ] Préparer trois fiches de distribution et trois pipelines de release.
+
+### Contrôle des capacités côté runtime Rust
+
+Le crate `cultureops-product-runtime` fournit une politique immuable par application :
+- toutes les applications peuvent demander les capacités partagées (authentification, stockage hors ligne, synchronisation) ;
+- Mycology ne peut demander que sa capacité métier ;
+- Laboratory ne peut demander que sa capacité métier ;
+- GreenTech ne peut demander que sa capacité métier ;
+- une demande hors périmètre renvoie une erreur typée `ProductAccessError`, sans ouvrir automatiquement l'accès à un autre domaine.
+
+Cette politique est dérivée de `cultureops-product-config`, la source canonique des identités/capacités. Les tests Rust couvrent l'accès partagé, les refus inter-domaines et l'identité de l'application. Elle constitue le contrat de garde côté Rust ; le pont JNI/FFI vers les shells Android reste à réaliser et n'est pas présenté comme déjà connecté.
 
 ## 5. Ordre de priorité
 
