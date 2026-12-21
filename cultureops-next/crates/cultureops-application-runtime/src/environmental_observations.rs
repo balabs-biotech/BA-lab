@@ -271,6 +271,21 @@ mod tests {
         assert_eq!(windowed.len(), 1);
         assert_eq!(windowed[0].unit_code(), "mm");
 
+        let at_acquisition = load_authenticated_environmental_evidence_at(
+            &sessions, &credential, &store, &sites,
+            &EnvironmentalLocationId::parse("plot-1").unwrap(),
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_400,
+        ).unwrap();
+        assert_eq!(at_acquisition.len(), 1);
+        assert_eq!(at_acquisition[0].id().as_str(), "nasa-power-1");
+        assert_eq!(at_acquisition[0].unit_code(), "mm");
+        let outside_interval = load_authenticated_environmental_evidence_at(
+            &sessions, &credential, &store, &sites,
+            &EnvironmentalLocationId::parse("plot-1").unwrap(),
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_401,
+        ).unwrap();
+        assert!(outside_interval.is_empty());
+
         let other_context = ApplicationContext::new(
             UserId::parse("env-user-2").unwrap(),
             OrganizationId::parse("env-org").unwrap(),
