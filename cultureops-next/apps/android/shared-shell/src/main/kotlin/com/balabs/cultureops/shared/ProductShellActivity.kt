@@ -8,6 +8,7 @@ import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
+import org.json.JSONObject
 
 /**
  * Minimal native shell shared by the three separately installed CultureOps products.
@@ -18,6 +19,7 @@ abstract class ProductShellActivity : Activity() {
     protected abstract val domainName: String
     protected abstract val accentColor: Int
     protected abstract val productDescription: String
+    protected abstract val productCode: Int
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -46,6 +48,22 @@ abstract class ProductShellActivity : Activity() {
         page.addView(text("Application autonome · noyau métier partagé", 12, Color.rgb(167, 169, 168), false).apply {
             setPadding(0, dp(36), 0, 0)
         })
+        val rustProfile = runCatching {
+            NativeProductBridge.nativeProfileJson(productCode)
+        }.getOrNull()
+        val rustConnected = runCatching {
+            rustProfile?.let { JSONObject(it).optString("display_name") == productName } == true
+        }.getOrDefault(false)
+        page.addView(
+            text(
+                if (rustConnected) "MOTEUR RUST  /  CONNECTÉ" else "MOTEUR RUST  /  INDISPONIBLE",
+                11,
+                if (rustConnected) Color.rgb(188, 163, 107) else Color.rgb(192, 120, 96),
+                true,
+            ).apply {
+                setPadding(0, dp(28), 0, 0)
+            },
+        )
         setContentView(page)
     }
 
