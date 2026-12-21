@@ -11,6 +11,7 @@ mod satellite_moisture_index;
 mod soil_water_stress;
 mod vapor_pressure_deficit;
 mod water_balance;
+mod water_stress_evidence;
 pub use multi_day_water_balance::{MultiDayWaterBalance, WaterBalanceDay};
 pub use nasa_power_fao56::{NasaPowerFao56Day, NasaPowerFao56Error, NasaPowerFao56Series};
 pub use nasa_power_water_balance::{
@@ -30,6 +31,10 @@ pub use soil_water_stress::{
 };
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
+pub use water_stress_evidence::{
+    CanopyMoistureEvidence, SoilSensorEvidence, WaterEvidenceAgreement, WaterEvidenceError,
+    WaterEvidenceFreshness, WaterStressEvidenceAssessment,
+};
 
 mod cultivation;
 pub use cultivation::*;
