@@ -17,8 +17,7 @@ pub fn calculate_vapor_pressure_deficit_kpa(
     if !temperature_celsius.is_finite() || !(-80.0..=80.0).contains(&temperature_celsius) {
         return Err(VaporPressureDeficitError::InvalidTemperature);
     }
-    if !relative_humidity_percent.is_finite()
-        || !(0.0..=100.0).contains(&relative_humidity_percent)
+    if !relative_humidity_percent.is_finite() || !(0.0..=100.0).contains(&relative_humidity_percent)
     {
         return Err(VaporPressureDeficitError::InvalidRelativeHumidity);
     }
