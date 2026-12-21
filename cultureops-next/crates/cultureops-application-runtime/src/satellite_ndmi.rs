@@ -103,7 +103,6 @@ where
     Ok(products)
 }
 
-
 /// Compares two persisted NDMI acquisitions inside one authenticated local scope.
 /// Returns None if either scene has no calculated NDMI product.
 pub fn compare_authenticated_satellite_ndmi_products<S>(
@@ -272,7 +271,6 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 
-
     #[test]
     fn authenticated_runtime_compares_persisted_ndmi_acquisitions() {
         let path = database_path();
@@ -283,16 +281,10 @@ mod tests {
         let credential = SessionCredential::new("verified-token");
         let scope = LocalStorageScope::from_context(&context("ndmi-runtime-comparison-user"));
         let mut seed = store.begin_local(&scope).unwrap();
-        seed.put_satellite_scene_evidence(&evidence(
-            "runtime-ndmi-compare-early",
-            1_700_000_000,
-        ))
-        .unwrap();
-        seed.put_satellite_scene_evidence(&evidence(
-            "runtime-ndmi-compare-late",
-            1_800_000_000,
-        ))
-        .unwrap();
+        seed.put_satellite_scene_evidence(&evidence("runtime-ndmi-compare-early", 1_700_000_000))
+            .unwrap();
+        seed.put_satellite_scene_evidence(&evidence("runtime-ndmi-compare-late", 1_800_000_000))
+            .unwrap();
         seed.commit().unwrap();
 
         save_satellite_ndmi_product(
