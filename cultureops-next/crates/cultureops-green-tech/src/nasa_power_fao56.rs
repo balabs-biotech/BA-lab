@@ -20,9 +20,7 @@ impl NasaPowerFao56Day {
         &self.weather
     }
 
-    pub fn reference_et0_mm_day(
-        &self,
-    ) -> Result<f64, ReferenceEvapotranspirationError> {
+    pub fn reference_et0_mm_day(&self) -> Result<f64, ReferenceEvapotranspirationError> {
         calculate_fao56_reference_evapotranspiration_mm(&self.weather)
     }
 }
@@ -93,7 +91,10 @@ impl NasaPowerFao56Series {
 
         let mut days = Vec::with_capacity(indexed.len());
         for (date, parameters) in indexed {
-            if expected.iter().any(|(code, _)| !parameters.contains_key(code)) {
+            if expected
+                .iter()
+                .any(|(code, _)| !parameters.contains_key(code))
+            {
                 return Err(NasaPowerFao56Error::MissingParameter);
             }
             let day_of_year = day_of_year(&date).ok_or(NasaPowerFao56Error::InvalidDate)?;
@@ -152,8 +153,22 @@ fn day_of_year(value: &str) -> Option<u16> {
     let month = value[4..6].parse::<u32>().ok()?;
     let day = value[6..8].parse::<u32>().ok()?;
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let month_days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    if year == 0 || !(1..=12).contains(&month) || day == 0 || day > month_days[(month - 1) as usize] {
+    let month_days = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
+    if year == 0 || !(1..=12).contains(&month) || day == 0 || day > month_days[(month - 1) as usize]
+    {
         return None;
     }
     Some(month_days[..(month - 1) as usize].iter().sum::<u32>() as u16 + day as u16)
@@ -164,7 +179,20 @@ fn next_date(value: &str) -> Option<String> {
     let month = value[4..6].parse::<u32>().ok()?;
     let day = value[6..8].parse::<u32>().ok()?;
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
-    let month_days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let month_days = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
     let max_day = *month_days.get((month.checked_sub(1)?) as usize)?;
     if day < max_day {
         Some(format!("{year:04}{month:02}{:02}", day + 1))
@@ -178,11 +206,18 @@ fn next_date(value: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{NasaPowerCommunity, NasaPowerDailyParameterSeries, NasaPowerDailyPointRequest, NasaPowerDailyResponse, NasaPowerParameter};
+    use crate::{
+        NasaPowerCommunity, NasaPowerDailyParameterSeries, NasaPowerDailyPointRequest,
+        NasaPowerDailyResponse, NasaPowerParameter,
+    };
 
     fn normalized() -> Vec<NasaPowerDailyValue> {
         let request = NasaPowerDailyPointRequest::new(
-            36.75, 3.05, "20260629", "20260701", NasaPowerCommunity::Ag,
+            36.75,
+            3.05,
+            "20260629",
+            "20260701",
+            NasaPowerCommunity::Ag,
             vec![
                 NasaPowerParameter::TemperatureAt2M,
                 NasaPowerParameter::TemperatureMinimumAt2M,
@@ -191,7 +226,8 @@ mod tests {
                 NasaPowerParameter::WindSpeedAt10M,
                 NasaPowerParameter::AllSkySurfaceShortwaveRadiation,
             ],
-        ).unwrap();
+        )
+        .unwrap();
         NasaPowerDailyResponse::new(vec![
             NasaPowerDailyParameterSeries::new("T2M", "C", [("20260629", 24.0), ("20260630", 25.0), ("20260701", 26.0)]),
             NasaPowerDailyParameterSeries::new("T2M_MIN", "C", [("20260629", 17.0), ("20260630", 18.0), ("20260701", 19.0)]),
@@ -199,7 +235,9 @@ mod tests {
             NasaPowerDailyParameterSeries::new("RH2M", "%", [("20260629", 55.0), ("20260630", 58.0), ("20260701", 60.0)]),
             NasaPowerDailyParameterSeries::new("WS10M", "m/s", [("20260629", 2.0), ("20260630", 2.5), ("20260701", 3.0)]),
             NasaPowerDailyParameterSeries::new("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", [("20260629", 6.0), ("20260630", 6.5), ("20260701", 7.0)]),
-        ]).normalize(&request).unwrap()
+        ])
+        .normalize(&request)
+        .unwrap()
     }
 
     #[test]
@@ -210,14 +248,21 @@ mod tests {
         assert_eq!(series.days()[0].weather().day_of_year(), 180);
         assert!((series.days()[0].weather().solar_radiation_mj_m2_day() - 21.6).abs() < 1e-9);
         assert!((series.days()[0].weather().wind_speed_2m_m_s() - 1.496).abs() < 0.002);
-        assert!(series.reference_et0_mm_day().unwrap().iter().all(|value| *value > 0.0));
+        assert!(series
+            .reference_et0_mm_day()
+            .unwrap()
+            .iter()
+            .all(|value| *value > 0.0));
     }
 
     #[test]
     fn nasa_power_fao56_rejects_missing_parameters_values_and_wrong_units() {
         let mut values = normalized();
         values.retain(|value| value.parameter_code() != "RH2M");
-        assert_eq!(NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75), Err(NasaPowerFao56Error::MissingParameter));
+        assert_eq!(
+            NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75),
+            Err(NasaPowerFao56Error::MissingParameter)
+        );
 
         let request = NasaPowerDailyPointRequest::new(
             36.75, 3.05, "20260629", "20260701", NasaPowerCommunity::Ag,
@@ -238,17 +283,26 @@ mod tests {
             NasaPowerDailyParameterSeries::new("WS10M", "km/h", [("20260629", 2.0)]),
             NasaPowerDailyParameterSeries::new("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", [("20260629", 6.0)]),
         ]).normalize(&request).unwrap();
-        assert_eq!(NasaPowerFao56Series::from_daily_values(&wrong_unit, 100.0, 36.75), Err(NasaPowerFao56Error::InvalidUnit));
+        assert_eq!(
+            NasaPowerFao56Series::from_daily_values(&wrong_unit, 100.0, 36.75),
+            Err(NasaPowerFao56Error::InvalidUnit)
+        );
     }
 
     #[test]
     fn nasa_power_fao56_rejects_missing_days_and_duplicate_parameter_dates() {
         let mut values = normalized();
         values.retain(|value| value.date() != "20260630");
-        assert_eq!(NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75), Err(NasaPowerFao56Error::MissingDailyObservation));
+        assert_eq!(
+            NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75),
+            Err(NasaPowerFao56Error::MissingDailyObservation)
+        );
 
         let mut values = normalized();
         values.push(values[0].clone());
-        assert_eq!(NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75), Err(NasaPowerFao56Error::DuplicateDate));
+        assert_eq!(
+            NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75),
+            Err(NasaPowerFao56Error::DuplicateDate)
+        );
     }
 }
