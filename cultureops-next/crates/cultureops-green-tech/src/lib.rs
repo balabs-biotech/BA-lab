@@ -1082,6 +1082,61 @@ mod tests {
     }
 
     #[test]
+    fn environmental_observations_align_directly_with_ndvi_and_ndmi_products() {
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            "Field", 36.75, 3.05, None,
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![observation()], &sites).unwrap();
+
+        let ndvi_scene = SatelliteScene::new(
+            "scene-ndvi-alignment",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_086_400,
+            Some(3.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-ndvi-alignment",
+        ).unwrap();
+        let ndvi_evidence = SatelliteSceneEvidence::new(ndvi_scene, vec![
+            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+        ]).unwrap();
+        let ndvi = SatelliteNdviProduct::new(
+            &ndvi_evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35,
+        ).unwrap();
+
+        let ndmi_scene = SatelliteScene::new(
+            "scene-ndmi-alignment",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_086_400,
+            Some(3.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-ndmi-alignment",
+        ).unwrap();
+        let ndmi_evidence = SatelliteSceneEvidence::new(ndmi_scene, vec![
+            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+            SatelliteAssetDescriptor::new("B11", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+        ]).unwrap();
+        let ndmi = SatelliteNdmiProduct::new(
+            &ndmi_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25,
+        ).unwrap();
+
+        let ndvi_matches = register.observations_aligned_with_ndvi(
+            &site, &ndvi, EnvironmentalProvider::NasaPower, "relative_humidity",
+        );
+        let ndmi_matches = register.observations_aligned_with_ndmi(
+            &site, &ndmi, EnvironmentalProvider::NasaPower, "relative_humidity",
+        );
+        assert_eq!(ndvi_matches.len(), 1);
+        assert_eq!(ndmi_matches.len(), 1);
+        assert_eq!(ndvi_matches[0].unit_code(), "%");
+        assert_eq!(ndmi_matches[0].quality(), EnvironmentalQuality::Accepted);
+    }
+
+    #[test]
     fn external_observation_rejects_non_finite_values() {
         let result = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("env-invalid-value").unwrap(),
