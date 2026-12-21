@@ -106,6 +106,7 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 - [ ] Ajouter des cibles de publication indépendantes et des tests de non-dépendance entre les produits.
 - [x] Définir un premier contrat ABI C stable (`cultureops-product-bridge`) : codes produit versionnés, profil JSON canonique, liste des capacités et fonction de libération mémoire.
 - [x] Ajouter le wrapper Kotlin partagé, l'export JNI Rust et le chargement de `libcultureops_product_bridge.so` dans les trois shells.
+- [x] Exposer le contrôle d'accès aux capacités depuis Rust via ABI C et JNI ; les codes inconnus sont refusés et les tests couvrent les autorisations partagées et les refus inter-domaines.
 - [x] Ajouter le script de cross-compilation Android arm64-v8a et l'étape CI de packaging de la bibliothèque JNI (validation CI en cours).
 - [ ] Étendre le pont aux opérations métier, à l'authentification et au stockage SQLite.
 
@@ -138,7 +139,7 @@ Le crate `cultureops-product-runtime` fournit une politique immuable par applica
 - GreenTech ne peut demander que sa capacité métier ;
 - une demande hors périmètre renvoie une erreur typée `ProductAccessError`, sans ouvrir automatiquement l'accès à un autre domaine.
 
-Cette politique est dérivée de `cultureops-product-config`, la source canonique des identités/capacités. Les tests Rust couvrent l'accès partagé, les refus inter-domaines et l'identité de l'application. Le pont JNI expose maintenant le profil canonique à chaque Activity Android ; le shell vérifie que le nom retourné correspond à son identité et affiche l'état de connexion du moteur Rust. Les opérations métier et les adaptateurs de persistance ne sont pas encore exposés par ce pont.
+Cette politique est dérivée de `cultureops-product-config`, la source canonique des identités/capacités. Les tests Rust couvrent l'accès partagé, les refus inter-domaines et l'identité de l'application. Le pont JNI expose maintenant le profil canonique à chaque Activity Android ; le shell vérifie que le nom retourné correspond à son identité et affiche l'état de connexion du moteur Rust. Le pont expose désormais la consultation du profil et la vérification des droits de capacité ; il n'expose toujours aucune opération métier ni adaptateur de persistance.
 
 ## 5. Ordre de priorité
 
@@ -172,4 +173,4 @@ Le crate `cultureops-product-bridge` produit une bibliothèque Rust `cdylib` et 
 - `cultureops_string_free(pointer)` libère la chaîne allouée par Rust.
 - Les tests vérifient que les trois profils n'exposent pas les capacités des autres domaines.
 
-Le wrapper Kotlin `NativeProductBridge` charge cette bibliothèque et appelle l'export JNI `nativeProfileJson`. Chaque Activity transmet son code produit stable (Mycology 1, Laboratory 2, GreenTech 3) et compare le profil retourné à son identité attendue. Le script `scripts/build-android-rust.sh` compile actuellement la cible Android `aarch64-linux-android` et place la bibliothèque dans `shared-shell/src/main/jniLibs/arm64-v8a`. Le workflow CI installe l'NDK, cross-compile le crate et construit les trois APK. Les autres ABI Android, les opérations métier, l'authentification et le stockage ne sont pas encore raccordés.
+Le wrapper Kotlin `NativeProductBridge` charge cette bibliothèque et appelle les exports JNI `nativeProfileJson` et `nativeCanAccess`. Le second délègue à `cultureops_product_can_access` : il retourne 1 uniquement si la politique Rust du produit autorise la capacité demandée ; tout code produit/capacité inconnu est refusé. Les codes de capacité sont stables : `1 = Authentication`, `2 = OfflineStorage`, `3 = Synchronization`, `4 = Mycology`, `5 = Laboratory`, `6 = GreenTech`. Les tests du pont couvrent les trois domaines, les capacités partagées et les codes invalides. Chaque Activity transmet son code produit stable (Mycology 1, Laboratory 2, GreenTech 3) et compare le profil retourné à son identité attendue. Le script `scripts/build-android-rust.sh` compile actuellement la cible Android `aarch64-linux-android` et place la bibliothèque dans `shared-shell/src/main/jniLibs/arm64-v8a`. Le workflow CI installe l'NDK, cross-compile le crate et construit les trois APK. Les autres ABI Android, les opérations métier, l'authentification et le stockage ne sont pas encore raccordés.
