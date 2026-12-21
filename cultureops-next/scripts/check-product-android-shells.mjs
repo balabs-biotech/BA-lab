@@ -13,6 +13,9 @@ const shared = new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/share
 const nativeBuild = new URL("../../scripts/build-android-rust.sh", root);
 assert.ok(existsSync(shared), "missing Kotlin JNI bridge wrapper");
 assert.ok(existsSync(nativeBuild), "missing Rust Android native build script");
+const sharedGradle = readFileSync(new URL("shared-shell/build.gradle.kts", root), "utf8");
+assert.ok(sharedGradle.includes("sourceCompatibility = JavaVersion.VERSION_17"), "shared shell Java source target must be 17");
+assert.ok(sharedGradle.includes('jvmTarget = "17"'), "shared shell Kotlin target must be 17");
 const bridgeText = readFileSync(shared, "utf8");
 assert.ok(bridgeText.includes('System.loadLibrary("cultureops_product_bridge")'), "Kotlin must load the Rust native library");
 assert.ok(bridgeText.includes("external fun nativeProfileJson(productCode: Int): String?"), "Kotlin must expose the Rust product profile method");
