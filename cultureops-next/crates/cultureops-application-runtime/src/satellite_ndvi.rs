@@ -615,6 +615,32 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_ndvi_trend_is_absent_until_two_acquisitions_exist() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions { context: context("ndvi-trend-owner") };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("ndvi-trend-owner"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence()).unwrap();
+        seed.commit().unwrap();
+        save_satellite_ndvi_product(&sessions, &credential, &store, &product()).unwrap();
+
+        assert!(summarize_authenticated_satellite_ndvi_trend(
+            &sessions, &credential, &store
+        ).unwrap().is_none());
+        assert!(matches!(
+            summarize_authenticated_satellite_ndvi_trend(
+                &sessions, &SessionCredential::new(""), &store
+            ),
+            Err(SatelliteNdviRuntimeError::MissingCredential)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn authenticated_modis_quality_persists_both_scene_proofs() {
         use cultureops_application_adapters::{Mcd43a2QualityPolicy, Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset};
 
