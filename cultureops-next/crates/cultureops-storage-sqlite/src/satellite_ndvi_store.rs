@@ -73,7 +73,12 @@ impl SqliteTransaction {
             "algorithm_version": validated.algorithm_version(),
         })
         .to_string();
-        self.put_record(RECORD_TYPE, validated.scene_id(), &payload)
+        // A replacement product must not inherit quality provenance from an older calculation.
+        self.connection.execute(
+            "DELETE FROM local_records WHERE user_id = ?1 AND organization_id = ?2 AND record_type = ?3 AND record_id = ?4",
+            rusqlite::params![self.user_id, self.organization_id, "green-tech.modis-ndvi-quality.v1", validated.scene_id()],
+        )?;
+        self.upsert_record(RECORD_TYPE, validated.scene_id(), &payload)
     }
 
     /// Lists validated NDVI products in acquisition order within this transaction's scope.
@@ -1361,7 +1366,7 @@ impl SqliteTransaction {
             "policy": record.policy,
             "rejected_pixels": record.rejected_pixels,
         }).to_string();
-        self.put_record("green-tech.modis-ndvi-quality.v1", &record.scene_id, &payload)
+        self.upsert_record("green-tech.modis-ndvi-quality.v1", &record.scene_id, &payload)
     }
 
     fn validate_modis_ndvi_quality_provenance(
