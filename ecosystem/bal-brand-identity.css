@@ -835,3 +835,33 @@ body{
 #app.balabs-ui>.foot .foot-home{width:64px!important;padding:3px!important;flex:0 0 auto!important}
 #app.balabs-ui .foot-brand-logo{aspect-ratio:1/1!important;object-fit:contain!important}
 @media(max-width:760px){#app.balabs-ui>.top .brand-lockup{width:58px!important;min-width:58px!important}#app.balabs-ui>.top .brand-copy strong{font-size:18px!important}}
+
+
+/* Visual QA correction — featured title must keep its first phrase together
+   on narrow screens; avoid a stranded comma and preserve the full reading width. */
+#app.balabs-ui > main .experience-page > #a-la-une .editorial-copy{
+  min-width:0!important;
+}
+#app.balabs-ui > main .experience-page > #a-la-une .editorial-copy h2{
+  width:100%!important;
+  max-width:14ch!important;
+  text-wrap:balance!important;
+  overflow-wrap:normal!important;
+  word-break:normal!important;
+}
+@media(max-width:760px){
+  #app.balabs-ui > main .experience-page > #a-la-une .editorial-copy{
+    padding:30px 20px 38px!important;
+  }
+  #app.balabs-ui > main .experience-page > #a-la-une .editorial-copy h2{
+    max-width:100%!important;
+    font-size:clamp(34px,9vw,42px)!important;
+    line-height:1.04!important;
+    letter-spacing:-.045em!important;
+    text-wrap:pretty!important;
+  }
+  #app.balabs-ui > main .experience-page > #a-la-une .editorial-copy h2 em{
+    display:block!important;
+    margin-top:2px!important;
+  }
+}
