@@ -220,6 +220,75 @@ pub fn compare_ndmi_products(
     })
 }
 
+/// Statistical summary of a chronological, spatially comparable NDMI series.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdmiTrend {
+    first_scene_id: String,
+    last_scene_id: String,
+    sample_count: usize,
+    elapsed_seconds: i64,
+    start_mean_ndmi: f64,
+    end_mean_ndmi: f64,
+    net_mean_delta: f64,
+    mean_delta_per_day: f64,
+    minimum_observed_mean: f64,
+    maximum_observed_mean: f64,
+}
+
+impl SatelliteNdmiTrend {
+    pub fn first_scene_id(&self) -> &str { &self.first_scene_id }
+    pub fn last_scene_id(&self) -> &str { &self.last_scene_id }
+    pub fn sample_count(&self) -> usize { self.sample_count }
+    pub fn elapsed_seconds(&self) -> i64 { self.elapsed_seconds }
+    pub fn start_mean_ndmi(&self) -> f64 { self.start_mean_ndmi }
+    pub fn end_mean_ndmi(&self) -> f64 { self.end_mean_ndmi }
+    pub fn net_mean_delta(&self) -> f64 { self.net_mean_delta }
+    pub fn mean_delta_per_day(&self) -> f64 { self.mean_delta_per_day }
+    pub fn minimum_observed_mean(&self) -> f64 { self.minimum_observed_mean }
+    pub fn maximum_observed_mean(&self) -> f64 { self.maximum_observed_mean }
+}
+
+/// Summarizes NDMI acquisitions without mixing providers, footprints or band mappings.
+pub fn summarize_ndmi_trend(
+    products: &[SatelliteNdmiProduct],
+) -> Result<SatelliteNdmiTrend, SatelliteNdmiError> {
+    if products.len() < 2 {
+        return Err(SatelliteNdmiError::InvalidTemporalComparison);
+    }
+    for pair in products.windows(2) {
+        compare_ndmi_products(&pair[0], &pair[1])?;
+    }
+    let first = products.first().ok_or(SatelliteNdmiError::InvalidTemporalComparison)?;
+    let last = products.last().ok_or(SatelliteNdmiError::InvalidTemporalComparison)?;
+    let elapsed_seconds = last.acquired_at.checked_sub(first.acquired_at)
+        .filter(|elapsed| *elapsed > 0)
+        .ok_or(SatelliteNdmiError::InvalidTemporalComparison)?;
+    let points = products.iter().map(|product| (
+        (product.acquired_at - first.acquired_at) as f64 / 86_400.0,
+        product.mean,
+    )).collect::<Vec<_>>();
+    let count = points.len() as f64;
+    let mean_x = points.iter().map(|(x, _)| x).sum::<f64>() / count;
+    let mean_y = points.iter().map(|(_, y)| y).sum::<f64>() / count;
+    let covariance = points.iter().map(|(x, y)| (x - mean_x) * (y - mean_y)).sum::<f64>();
+    let variance = points.iter().map(|(x, _)| (x - mean_x).powi(2)).sum::<f64>();
+    let mean_delta_per_day = covariance / variance;
+    let minimum_observed_mean = products.iter().map(|product| product.mean).fold(f64::INFINITY, f64::min);
+    let maximum_observed_mean = products.iter().map(|product| product.mean).fold(f64::NEG_INFINITY, f64::max);
+    Ok(SatelliteNdmiTrend {
+        first_scene_id: first.scene_id.clone(),
+        last_scene_id: last.scene_id.clone(),
+        sample_count: products.len(),
+        elapsed_seconds,
+        start_mean_ndmi: first.mean,
+        end_mean_ndmi: last.mean,
+        net_mean_delta: last.mean - first.mean,
+        mean_delta_per_day,
+        minimum_observed_mean,
+        maximum_observed_mean,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -293,6 +362,27 @@ mod tests {
         assert_eq!(product.no_data_pixels(), 10);
         assert_eq!(product.mean(), 0.25);
         assert_eq!(product.algorithm_version(), "ndmi-v1");
+    }
+
+    #[test]
+    fn ndmi_trend_requires_comparable_chronological_acquisitions_and_reports_regression() {
+        let first_evidence = evidence();
+        let first = SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.2).unwrap();
+        let second_scene = SatelliteScene::new(
+            "scene-ndmi-trend-second", EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a", 1_800_086_400, Some(4.0), [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-ndmi-trend-second",
+        ).unwrap();
+        let second_evidence = SatelliteSceneEvidence::new(second_scene, first_evidence.assets().to_vec()).unwrap();
+        let second = SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.3).unwrap();
+        let trend = summarize_ndmi_trend(&[first.clone(), second.clone()]).unwrap();
+        assert_eq!(trend.first_scene_id(), "scene-ndmi-1");
+        assert_eq!(trend.last_scene_id(), "scene-ndmi-trend-second");
+        assert_eq!(trend.sample_count(), 2);
+        assert_eq!(trend.elapsed_seconds(), 86_400);
+        assert!((trend.mean_delta_per_day() - 0.1).abs() < 1e-12);
+        assert!(summarize_ndmi_trend(std::slice::from_ref(&first)).is_err());
+        assert!(summarize_ndmi_trend(&[second, first]).is_err());
     }
 
     #[test]
