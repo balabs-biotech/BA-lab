@@ -867,60 +867,6 @@ body{
 }
 
 
-/* Final public-site coherence pass: retire retained botanical/forest overrides. */
-#app.balabs-ui .scene,
-#app.balabs-ui #mainView.webgl-ready{
-  background:radial-gradient(ellipse at 50% 42%,#173b59 0%,#102b49 52%,#071b36 100%)!important;
-  border-color:rgba(197,138,62,.42)!important;
-  box-shadow:0 24px 70px rgba(0,0,0,.34),inset 0 0 70px rgba(22,166,198,.045)!important;
-}
-#app.balabs-ui .scenehead,
-#app.balabs-ui .cluster-key{
-  color:var(--bal-ivory)!important;
-  background:linear-gradient(110deg,#102b49,#071b36)!important;
-  border-color:rgba(197,138,62,.30)!important;
-}
-#app.balabs-ui .scenehead strong,
-#app.balabs-ui .cluster-item b{color:var(--bal-ivory)!important}
-#app.balabs-ui .scenehead small,
-#app.balabs-ui .cluster-item small{color:var(--balabs-muted)!important}
-#app.balabs-ui .cluster-foundations i,
-#app.balabs-ui .cluster-applications i{background:var(--bal-gold)!important;color:var(--bal-gold)!important}
-#app.balabs-ui .cluster-applications{border-color:rgba(197,138,62,.35)!important}
-#app.balabs-ui .hub{
-  background:radial-gradient(circle at 32% 23%,#1b5270,#102b49 54%,#071b36 88%)!important;
-  border-color:var(--bal-gold-light)!important;
-  box-shadow:0 0 0 12px rgba(197,138,62,.035),0 0 0 30px rgba(8,126,170,.035),0 0 70px rgba(22,166,198,.12)!important;
-}
-#app.balabs-ui .btn,
-#app.balabs-ui #mainView .webgl-controls button{
-  color:var(--bal-ivory)!important;background:#102b49!important;
-  border-color:rgba(197,138,62,.42)!important;
-}
-#app.balabs-ui .btn.primary,
-#app.balabs-ui .btn:hover,
-#app.balabs-ui #mainView .webgl-controls button:hover{
-  color:var(--bal-navy)!important;background:var(--bal-gold-light)!important;
-  border-color:var(--bal-gold-light)!important;
-}
-#app.balabs-ui #mainView .webgl-focus,
-#app.balabs-ui #mainView .webgl-focus-link,
-#app.balabs-ui .mini,
-#app.balabs-ui #miniView{
-  background:linear-gradient(145deg,#102b49,#071b36)!important;
-  border-color:rgba(197,138,62,.32)!important;color:var(--bal-ivory)!important;
-}
-#app.balabs-ui #mainView .webgl-focus-kicker,
-#app.balabs-ui #mainView .webgl-focus-next,
-#app.balabs-ui #miniView .miniintro .eyebrow{color:var(--bal-gold-light)!important}
-#app.balabs-ui #mainView .webgl-focus-meta{background:rgba(8,126,170,.14)!important;border-color:rgba(22,166,198,.42)!important;color:#d8e7ef!important}
-#app.balabs-ui #miniView .linknode,
-#app.balabs-ui #miniView .sphere-hop{background:#102b49!important;border-color:rgba(197,138,62,.34)!important}
-#app.balabs-ui #miniView .linknode span{color:var(--bal-cyan)!important}
-#app.balabs-ui .webgl-network-legend{background:#071b36ee!important;border-color:rgba(197,138,62,.4)!important;color:var(--bal-ivory)!important}
-#app.balabs-ui .under{border-color:rgba(197,138,62,.30)!important}
-#app.balabs-ui .foot,#app.balabs-ui .foot strong{color:var(--balabs-muted)!important}
-
 /* The official Y becomes a quiet navigation motif, never a competing logo. */
 #app.balabs-ui .work-index,
 #app.balabs-ui .universe-index-heading .eyebrow,
