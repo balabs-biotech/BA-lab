@@ -1,5 +1,38 @@
 //! Derived atmospheric dryness indicators for GreenTech agronomic context.
 
+/// Validation errors for vapor pressure deficit inputs.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum VaporPressureDeficitError {
+    InvalidTemperature,
+    InvalidRelativeHumidity,
+}
+
+/// Calculates vapor pressure deficit (kPa) from air temperature (°C) and
+/// relative humidity (%), using the FAO-style saturation vapour pressure
+/// approximation. This is an atmospheric indicator, not a soil-water measure.
+pub fn calculate_vapor_pressure_deficit_kpa(
+    temperature_celsius: f64,
+    relative_humidity_percent: f64,
+) -> Result<f64, VaporPressureDeficitError> {
+    if !temperature_celsius.is_finite()
+        || !(-80.0..=80.0).contains(&temperature_celsius)
+    {
+        return Err(VaporPressureDeficitError::InvalidTemperature);
+    }
+    if !relative_humidity_percent.is_finite()
+        || !(0.0..=100.0).contains(&relative_humidity_percent)
+    {
+        return Err(VaporPressureDeficitError::InvalidRelativeHumidity);
+    }
+
+    let saturation_vapour_pressure_kpa = 0.6108
+        * ((17.27 * temperature_celsius) / (temperature_celsius + 237.3)).exp();
+    let deficit = saturation_vapour_pressure_kpa
+        * (1.0 - relative_humidity_percent / 100.0);
+
+    Ok(if deficit == 0.0 { 0.0 } else { deficit })
+}
+
 #[cfg(test)]
 mod tests {
     use super::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
