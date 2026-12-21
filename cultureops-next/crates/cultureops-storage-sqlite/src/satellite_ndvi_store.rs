@@ -1352,6 +1352,22 @@ impl SqliteTransaction {
         &mut self,
         record: &ModisNdviQualityProvenance,
     ) -> Result<(), SqliteStorageError> {
+        self.validate_modis_ndvi_quality_provenance(record)?;
+        let payload = json!({
+            "schema_version": 1,
+            "scene_id": record.scene_id,
+            "quality_scene_id": record.quality_scene_id,
+            "quality_asset_key": record.quality_asset_key,
+            "policy": record.policy,
+            "rejected_pixels": record.rejected_pixels,
+        }).to_string();
+        self.put_record("green-tech.modis-ndvi-quality.v1", &record.scene_id, &payload)
+    }
+
+    fn validate_modis_ndvi_quality_provenance(
+        &mut self,
+        record: &ModisNdviQualityProvenance,
+    ) -> Result<(), SqliteStorageError> {
         let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
         let product = self.load_satellite_ndvi_product(&record.scene_id)?.ok_or_else(invalid)?;
         let source = self.load_satellite_scene_evidence(&record.scene_id)?.ok_or_else(invalid)?;
@@ -1369,15 +1385,7 @@ impl SqliteTransaction {
         {
             return Err(invalid());
         }
-        let payload = json!({
-            "schema_version": 1,
-            "scene_id": record.scene_id,
-            "quality_scene_id": record.quality_scene_id,
-            "quality_asset_key": record.quality_asset_key,
-            "policy": record.policy,
-            "rejected_pixels": record.rejected_pixels,
-        }).to_string();
-        self.put_record("green-tech.modis-ndvi-quality.v1", &record.scene_id, &payload)
+        Ok(())
     }
 
     /// Restores and revalidates quality provenance in the current scope.
@@ -1402,7 +1410,7 @@ impl SqliteTransaction {
             rejected_pixels: usize::try_from(value["rejected_pixels"].as_u64().ok_or_else(invalid)?)
                 .map_err(|_| invalid())?,
         };
-        self.put_modis_ndvi_quality_provenance(&record)?;
+        self.validate_modis_ndvi_quality_provenance(&record)?;
         Ok(Some(record))
     }
 }
