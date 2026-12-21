@@ -30,6 +30,18 @@ jobs:
         run: node scripts/check-product-web-shells.mjs
       - name: Verify independent CultureOps Android product shells
         run: node scripts/check-product-android-shells.mjs
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: aarch64-linux-android
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Check bounded-context dependencies
+        run: bash scripts/check-domain-boundaries.sh
+      - name: Run domain tests
+        run: cargo test --workspace --all-targets
+      - name: Run Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -40,10 +52,6 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: ""
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt, clippy
-          targets: aarch64-linux-android
       - name: Install Android SDK, build tools and NDK
         run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
       - name: Build and stage the shared Rust JNI library
@@ -73,11 +81,3 @@ jobs:
           path: cultureops-next/apps/android/app/greentech/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-      - name: Check bounded-context dependencies
-        run: bash scripts/check-domain-boundaries.sh
-      - name: Run domain tests
-        run: cargo test --workspace --all-targets
-      - name: Run Clippy
-        run: cargo clippy --workspace --all-targets -- -D warnings
