@@ -5,6 +5,7 @@ use cultureops_core::{
 };
 use cultureops_green_tech::{
     compare_ndmi_products, SatelliteNdmiError, SatelliteNdmiProduct, SatelliteNdmiTemporalChange,
+    SatelliteNdmiTrend,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -101,6 +102,34 @@ where
         .commit()
         .map_err(SatelliteNdmiRuntimeError::Storage)?;
     Ok(products)
+}
+
+/// Summarizes the authenticated user's compatible NDMI acquisition history.
+pub fn summarize_authenticated_satellite_ndmi_trend<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Option<SatelliteNdmiTrend>, SatelliteNdmiRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdmiRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdmiRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdmiRuntimeError::Storage)?;
+    let trend = transaction
+        .summarize_satellite_ndmi_trend_chronological()
+        .map_err(SatelliteNdmiRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdmiRuntimeError::Storage)?;
+    Ok(trend)
 }
 
 /// Compares two persisted NDMI acquisitions inside one authenticated local scope.
