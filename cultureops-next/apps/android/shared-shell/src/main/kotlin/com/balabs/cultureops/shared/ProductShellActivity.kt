@@ -51,6 +51,9 @@ abstract class ProductShellActivity : Activity() {
         val rustProfile = runCatching {
             NativeProductBridge.nativeProfileJson(productCode)
         }.getOrNull()
+        val localStoreReady = runCatching {
+            NativeProductBridge.nativeOpenLocalStore(filesDir.resolve("cultureops-next.sqlite").absolutePath)
+        }.getOrDefault(false)
         val rustConnected = runCatching {
             rustProfile?.let { JSONObject(it).optString("display_name") == productName } == true
         }.getOrDefault(false)
@@ -63,6 +66,14 @@ abstract class ProductShellActivity : Activity() {
             ).apply {
                 setPadding(0, dp(28), 0, 0)
             },
+        )
+        page.addView(
+            text(
+                if (localStoreReady) "STOCKAGE LOCAL SQLITE  /  PRÊT" else "STOCKAGE LOCAL SQLITE  /  INDISPONIBLE",
+                11,
+                if (localStoreReady) Color.rgb(188, 163, 107) else Color.rgb(192, 120, 96),
+                true,
+            ).apply { setPadding(0, dp(12), 0, 0) },
         )
         setContentView(page)
     }
