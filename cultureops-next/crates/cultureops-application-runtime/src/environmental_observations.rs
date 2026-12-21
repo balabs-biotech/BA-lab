@@ -3,7 +3,11 @@
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
-use cultureops_green_tech::{EnvironmentalObservationRegister, EnvironmentalSiteRegister};
+use cultureops_green_tech::{
+    summarize_satellite_environmental_correlation, EnvironmentalObservationRegister,
+    EnvironmentalSiteRegister, SatelliteEnvironmentalCorrelation,
+    SatelliteEnvironmentalCorrelationError,
+};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
 #[derive(Debug)]
@@ -11,6 +15,7 @@ pub enum EnvironmentalObservationRuntimeError<E> {
     MissingCredential,
     Authentication(E),
     Storage(SqliteStorageError),
+    Analysis(SatelliteEnvironmentalCorrelationError),
 }
 
 /// Atomically upserts a validated provider batch in the authenticated user's scope.
@@ -168,6 +173,73 @@ where
     let series = register.ndmi_environmental_coverage_series(site, products, provider, parameter_code);
     transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(series)
+}
+
+
+/// Computes an authenticated NDVI/environment correlation from uniquely matched,
+/// accepted observations in the caller's local scope.
+pub fn summarize_authenticated_ndvi_environmental_correlation<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    products: &[cultureops_green_tech::SatelliteNdviProduct],
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+    minimum_samples: usize,
+) -> Result<SatelliteEnvironmentalCorrelation, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let pairs = register.ndvi_environmental_pairs(site, products, provider, parameter_code);
+    let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
+        .map_err(EnvironmentalObservationRuntimeError::Analysis);
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    result
+}
+
+/// Computes an authenticated NDMI/environment correlation. NDMI remains a
+/// canopy-water proxy; this result must not be interpreted as direct soil moisture.
+pub fn summarize_authenticated_ndmi_environmental_correlation<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    products: &[cultureops_green_tech::SatelliteNdmiProduct],
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+    minimum_samples: usize,
+) -> Result<SatelliteEnvironmentalCorrelation, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let pairs = register.ndmi_environmental_pairs(site, products, provider, parameter_code);
+    let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
+        .map_err(EnvironmentalObservationRuntimeError::Analysis);
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    result
 }
 
 /// Loads authenticated environmental evidence aligned to a satellite scene's
@@ -328,6 +400,54 @@ mod tests {
                 Err("unauthorized")
             }
         }
+    }
+
+    #[test]
+    fn authenticated_satellite_correlation_rejects_missing_pairs_without_leaking_scope() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "green-tech-correlation-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("correlation-user").unwrap(),
+            OrganizationId::parse("correlation-org").unwrap(),
+            RequestId::parse("correlation-request").unwrap(),
+        );
+        let sessions = Sessions(context);
+        let credential = SessionCredential::new("ok");
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("correlation-plot").unwrap(),
+            "Correlation plot", 36.75, 3.05, None,
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+
+        let result = summarize_authenticated_ndvi_environmental_correlation(
+            &sessions, &credential, &store, &sites, &site, &[],
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+        );
+        assert!(matches!(
+            result,
+            Err(EnvironmentalObservationRuntimeError::Analysis(
+                SatelliteEnvironmentalCorrelationError::InsufficientSamples
+            ))
+        ));
+
+        let missing_credential = SessionCredential::new("");
+        let unauthorized = summarize_authenticated_ndmi_environmental_correlation(
+            &sessions, &missing_credential, &store, &sites, &site, &[],
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+        );
+        assert!(matches!(
+            unauthorized,
+            Err(EnvironmentalObservationRuntimeError::MissingCredential)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
     }
 
     #[test]
