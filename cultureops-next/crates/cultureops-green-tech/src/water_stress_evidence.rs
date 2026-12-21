@@ -611,6 +611,24 @@ mod tests {
     }
 
     #[test]
+    fn canopy_series_sorts_unsorted_sentinel_products_before_computing_deltas() {
+        let first_evidence = satellite_evidence("scene-first", 900);
+        let second_evidence = satellite_evidence("scene-second", 990);
+        let first =
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25)
+                .unwrap();
+        let second =
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15)
+                .unwrap();
+
+        let series = CanopyMoistureEvidenceSeries::from_products(&[second, first]).unwrap();
+
+        assert_eq!(series.observations()[0].acquired_at(), 900);
+        assert_eq!(series.observations()[1].acquired_at(), 990);
+        assert!((series.observations()[1].mean_delta().unwrap() + 0.10).abs() < 1e-12);
+    }
+
+    #[test]
     fn rejects_invalid_values_and_future_evidence_is_stale() {
         assert_eq!(
             SoilSensorEvidence::new(10, 1.1),
