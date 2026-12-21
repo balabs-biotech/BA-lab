@@ -2,7 +2,7 @@ use super::{DailyWaterBalance, WaterBalanceError};
 
 #[test]
 fn water_balance_accounts_for_rain_irrigation_runoff_drainage_and_crop_demand() {
-    let balance = DailyWaterBalance::new(80.0, 120.0, 15.0, 10.0, 5.0, 35.0, 0.0)
+    let balance = DailyWaterBalance::new(80.0, 120.0, 15.0, 10.0, 5.0, 35.0, 500.0)
         .unwrap()
         .calculate()
         .unwrap();
@@ -28,7 +28,7 @@ fn water_balance_limits_storage_to_capacity_and_reports_overflow() {
 
 #[test]
 fn water_balance_reports_unmet_evapotranspiration_when_soil_water_is_exhausted() {
-    let balance = DailyWaterBalance::new(12.0, 0.0, 0.0, 0.0, 0.0, 20.0, 0.0)
+    let balance = DailyWaterBalance::new(12.0, 0.0, 0.0, 0.0, 0.0, 20.0, 500.0)
         .unwrap()
         .calculate()
         .unwrap();
@@ -49,7 +49,7 @@ fn water_balance_rejects_non_finite_negative_and_inconsistent_inputs() {
         Err(WaterBalanceError::InvalidInput)
     );
     assert_eq!(
-        DailyWaterBalance::new(10.0, 2.0, 0.0, 3.0, 0.0, 2.0, 100.0),
+        DailyWaterBalance::new(10.0, 2.0, 0.0, 13.0, 0.0, 2.0, 100.0),
         Err(WaterBalanceError::InvalidInput)
     );
     assert_eq!(
