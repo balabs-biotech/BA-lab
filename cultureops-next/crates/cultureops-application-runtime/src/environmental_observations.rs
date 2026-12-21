@@ -193,6 +193,15 @@ where
     let weather =
         NasaPowerFao56Series::from_daily_values(&weather_values, elevation, site.latitude())
             .map_err(EnvironmentalObservationRuntimeError::Fao56)?;
+    let mut management_dates = std::collections::BTreeSet::new();
+    if management
+        .iter()
+        .any(|input| !management_dates.insert(input.date.as_str()))
+    {
+        return Err(EnvironmentalObservationRuntimeError::WaterBalance(
+            NasaPowerWaterBalanceError::DuplicateDate,
+        ));
+    }
     if management.len() < weather.day_count() {
         return Err(EnvironmentalObservationRuntimeError::WaterBalance(
             NasaPowerWaterBalanceError::MissingDailyForcing,
