@@ -249,6 +249,35 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_water_balance_rejects_gaps_in_the_daily_precipitation_series() {
+        let request = NasaPowerDailyPointRequest::new(
+            36.75,
+            3.05,
+            "20260101",
+            "20260103",
+            NasaPowerCommunity::Ag,
+            vec![NasaPowerParameter::PrecipitationCorrected],
+        )
+        .unwrap();
+        let values = NasaPowerDailyResponse::new(vec![NasaPowerDailyParameterSeries::new(
+            "PRECTOTCORR",
+            "mm/day",
+            [("20260101", 4.0), ("20260103", 8.5)],
+        )])
+        .normalize(&request)
+        .unwrap();
+        let inputs = vec![
+            DailyWaterBalanceInputs::new("20260101", 0.0, 0.0, 0.0, 5.0),
+            DailyWaterBalanceInputs::new("20260103", 0.0, 0.0, 0.0, 5.0),
+        ];
+
+        assert_eq!(
+            NasaPowerWaterBalanceSeries::from_daily_values(&values, &inputs),
+            Err(NasaPowerWaterBalanceError::MissingPrecipitation)
+        );
+    }
+
+    #[test]
     fn nasa_power_water_balance_rejects_missing_or_duplicate_supplement_dates() {
         let values = normalized_precipitation();
         let mut missing = supplements();
