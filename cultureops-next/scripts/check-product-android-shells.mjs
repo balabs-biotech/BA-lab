@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+
+const root = new URL("../apps/android/", import.meta.url);
+const products = [
+  { module: "mycology", label: "CultureOps Mycology", applicationId: "com.balabs.cultureops.mycology", domain: "Mycology" },
+  { module: "laboratory", label: "CultureOps Laboratory", applicationId: "com.balabs.cultureops.laboratory", domain: "Laboratory" },
+  { module: "greentech", label: "CultureOps GreenTech", applicationId: "com.balabs.cultureops.greentech", domain: "GreenTech" },
+];
+
+const ids = new Set();
+for (const product of products) {
+  const app = new URL(`app/${product.module}/`, root);
+  const gradle = new URL("build.gradle.kts", app);
+  const manifest = new URL("src/main/AndroidManifest.xml", app);
+  const activity = new URL(`src/main/kotlin/com/balabs/cultureops/${product.module}/MainActivity.kt`, app);
+  const icon = new URL("src/main/res/drawable/ic_product.xml", app);
+  for (const [file, description] of [[gradle, "Gradle app module"], [manifest, "Android manifest"], [activity, "product activity"], [icon, "product icon"]]) {
+    assert.ok(existsSync(file), `missing ${description} for ${product.module}`);
+  }
+  const gradleText = readFileSync(gradle, "utf8");
+  const manifestText = readFileSync(manifest, "utf8");
+  const activityText = readFileSync(activity, "utf8");
+  assert.ok(gradleText.includes(`applicationId = "${product.applicationId}"`), `wrong applicationId for ${product.module}`);
+  assert.ok(manifestText.includes(`android:label="${product.label}"`), `wrong app label for ${product.module}`);
+  assert.ok(activityText.includes(`"${product.domain}"`), `wrong domain binding for ${product.module}`);
+  ids.add(product.applicationId);
+}
+assert.equal(ids.size, 3, "Android application IDs must be unique");
+
+const settings = readFileSync(new URL("settings.gradle.kts", root), "utf8");
+for (const module of [":shared-shell", ":app:mycology", ":app:laboratory", ":app:greentech"]) {
+  assert.ok(settings.includes(`"${module}"`), `missing Gradle project ${module}`);
+}
+console.log("CultureOps: three independent Android application modules verified.");
