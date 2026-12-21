@@ -3,12 +3,14 @@
 use std::fmt;
 
 mod multi_day_water_balance;
+mod nasa_power_fao56;
 mod nasa_power_water_balance;
 mod reference_evapotranspiration;
 mod refresh_schedule;
 mod vapor_pressure_deficit;
 mod water_balance;
 pub use multi_day_water_balance::{MultiDayWaterBalance, WaterBalanceDay};
+pub use nasa_power_fao56::{NasaPowerFao56Day, NasaPowerFao56Error, NasaPowerFao56Series};
 pub use nasa_power_water_balance::{
     DailyWaterBalanceInputs, NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries,
 };
