@@ -48,7 +48,7 @@ mod tests {
                 .unwrap();
 
         assert_eq!(series.day_count(), 3);
-        assert_eq!(series.dates(), &["20260101", "20260102", "20260103"]);
+        assert_eq!(\n            series.dates().iter().map(String::as_str).collect::<Vec<_>>(),\n            vec!["20260101", "20260102", "20260103"]\n        );
         let results = series.calculate(10.0, 100.0).unwrap();
         assert_eq!(results[0].soil_water_storage_mm(), 11.0);
         assert_eq!(results[1].soil_water_storage_mm(), 6.0);
