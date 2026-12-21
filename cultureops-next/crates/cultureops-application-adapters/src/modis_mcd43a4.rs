@@ -938,6 +938,90 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
     decoder: &D,
     limits: Mcd43a4RasterWindowDecodeLimits,
 ) -> Result<SatelliteNdviProduct, Mcd43a4AssetPipelineError> {
+    calculate_mcd43a4_ndvi_internal(evidence, asset, decoder, limits, |window, accumulator| {
+        accumulator.push_window(&window.red_samples, &window.nir_samples)
+            .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)
+    })
+}
+
+/// A paired quality reader must return the MCD43A2 window corresponding to
+/// the supplied MCD43A4 window, not merely a window of the same dimensions.
+pub trait Mcd43a2QualityWindowReader {
+    fn read_quality_window(
+        &self,
+        asset: &StacDownloadedAsset,
+        reflectance: &Mcd43a4RasterWindow,
+        limits: Mcd43a4RasterWindowDecodeLimits,
+    ) -> Result<Mcd43a2QualityRasterWindow, String>;
+}
+
+/// Quality-filtered NDVI with a separately reported quality rejection count.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Mcd43a4QualityFilteredProduct {
+    pub product: SatelliteNdviProduct,
+    pub quality_rejected_pixels: usize,
+}
+
+/// Requires matching acquisition time and footprint for the two MODIS products.
+/// The quality reader must decode the per-band MCD43A2 quality SDS for bands 1 and 2.
+pub fn calculate_mcd43a4_ndvi_with_quality<D: Mcd43a4RasterWindowDecoder, Q: Mcd43a2QualityWindowReader>(
+    evidence: &SatelliteSceneEvidence,
+    asset: &StacDownloadedAsset,
+    quality_evidence: &SatelliteSceneEvidence,
+    quality_asset: &StacDownloadedAsset,
+    decoder: &D,
+    quality_reader: &Q,
+    limits: Mcd43a4RasterWindowDecodeLimits,
+    policy: Mcd43a2QualityPolicy,
+) -> Result<Mcd43a4QualityFilteredProduct, Mcd43a4AssetPipelineError> {
+    let scene = evidence.scene();
+    let quality_scene = quality_evidence.scene();
+    if quality_scene.provider() != cultureops_green_tech::EnvironmentalProvider::NasaModis
+        || !matches!(quality_scene.collection(), "MCD43A2.v061" | "MCD43A2_061")
+    {
+        return Err(Mcd43a4AssetPipelineError::UnsupportedProvider);
+    }
+    if quality_asset.scene_id != quality_scene.id().as_str()
+        || quality_asset.key != "data"
+        || !quality_evidence.assets().iter().any(|candidate| candidate.key() == "data")
+    {
+        return Err(Mcd43a4AssetPipelineError::AssetIdentityMismatch);
+    }
+    if scene.acquired_at() != quality_scene.acquired_at()
+        || scene.bbox() != quality_scene.bbox()
+    {
+        return Err(Mcd43a4AssetPipelineError::SceneMismatch);
+    }
+    let mut rejected = 0usize;
+    let product = calculate_mcd43a4_ndvi_internal(evidence, asset, decoder, limits, |window, accumulator| {
+        let quality = quality_reader.read_quality_window(quality_asset, window, limits)
+            .map_err(Mcd43a4AssetPipelineError::Decode)?;
+        quality.validate_alignment(window)?;
+        let mut counts = Mcd43a4NdviAccumulator::new();
+        quality.accumulate_aligned_window(window, &mut counts, policy)
+            .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)?;
+        // Accumulate directly into the scene accumulator; quality rejections are
+        // included in its no-data count, and also reported separately.
+        quality.accumulate_aligned_window(window, accumulator, policy)
+            .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)?;
+        rejected = rejected.checked_add(counts.quality_rejected_pixels)
+            .ok_or(Mcd43a4AssetPipelineError::InvalidWindow)?;
+        Ok(())
+    })?;
+    Ok(Mcd43a4QualityFilteredProduct { product, quality_rejected_pixels: rejected })
+}
+
+fn calculate_mcd43a4_ndvi_internal<D, F>(
+    evidence: &SatelliteSceneEvidence,
+    asset: &StacDownloadedAsset,
+    decoder: &D,
+    limits: Mcd43a4RasterWindowDecodeLimits,
+    mut accumulate: F,
+) -> Result<SatelliteNdviProduct, Mcd43a4AssetPipelineError>
+where
+    D: Mcd43a4RasterWindowDecoder,
+    F: FnMut(&Mcd43a4RasterWindow, &mut Mcd43a4NdviAccumulator) -> Result<(), Mcd43a4AssetPipelineError>,
+{
     if asset.scene_id != evidence.scene().id().as_str() {
         return Err(Mcd43a4AssetPipelineError::SceneMismatch);
     }
@@ -1067,16 +1151,8 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
                 bottom,
             });
 
-            accumulator
-                .push_window(&window.red_samples, &window.nir_samples)
-                .map_err(|error| {
-                    Mcd43a4RasterWindowStreamError::Consumer(match error {
-                        Mcd43a4NdviAccumulationError::NoValidPixels => {
-                            Mcd43a4AssetPipelineError::NoValidPixels
-                        }
-                        _ => Mcd43a4AssetPipelineError::InvalidWindow,
-                    })
-                })?;
+            accumulate(&window, &mut accumulator)
+                .map_err(Mcd43a4RasterWindowStreamError::Consumer)?;
             Ok(())
         })
         .map_err(|error| match error {
