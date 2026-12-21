@@ -1,3 +1,55 @@
+//! Authenticated STAC scene discovery and scoped SQLite persistence.
+
+use cultureops_application_adapters::{
+    search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError,
+    StacHttpTransport, StacItemSearchClient,
+};
+use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
+use cultureops_green_tech::{SatelliteSceneEvidence, SatelliteSceneQuery};
+use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
+
+/// Authentication and ingestion failures for satellite scene discovery.
+#[derive(Debug)]
+pub enum SatelliteCatalogueRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Ingestion(SatelliteEvidenceIngestionError<SqliteStorageError>),
+}
+
+/// Searches the configured provider catalogue and persists the complete validated
+/// evidence batch in the authenticated user's local scope.
+///
+/// Provider access starts only after session authentication. The storage callback
+/// commits all returned scene evidence in one SQLite transaction; a failed write
+/// leaves no partial batch visible.
+pub fn search_satellite_scenes_and_persist<S, T>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    client: &StacItemSearchClient<T>,
+    query: &SatelliteSceneQuery,
+    limit: u32,
+) -> Result<Vec<SatelliteSceneEvidence>, SatelliteCatalogueRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    T: StacHttpTransport,
+{
+    if credential.is_empty() {
+        return Err(SatelliteCatalogueRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteCatalogueRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+
+    search_and_persist_satellite_evidence(client, query, limit, |batch| {
+        let mut transaction = store.begin_local(&scope)?;
+        transaction.put_satellite_scene_evidence_batch(batch)?;
+        transaction.commit()
+    })
+    .map_err(SatelliteCatalogueRuntimeError::Ingestion)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
