@@ -6,7 +6,8 @@ use cultureops_core::{
 use cultureops_green_tech::{
     summarize_satellite_environmental_correlation, EnvironmentalObservationRegister,
     EnvironmentalSiteRegister, SatelliteEnvironmentalCorrelation,
-    SatelliteEnvironmentalCorrelationError,
+    SatelliteEnvironmentalCorrelationError, EnvironmentalProvider, EnvironmentalQuality,
+    NasaPowerFao56Error, NasaPowerFao56Series, NasaPowerDailyValue,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -16,6 +17,79 @@ pub enum EnvironmentalObservationRuntimeError<E> {
     Authentication(E),
     Storage(SqliteStorageError),
     Analysis(SatelliteEnvironmentalCorrelationError),
+    Fao56(NasaPowerFao56Error),
+}
+
+/// Rebuilds a FAO-56 weather series exclusively from accepted NASA POWER
+/// observations in the authenticated user's local storage scope.
+pub fn load_authenticated_nasa_power_fao56_series<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+) -> Result<NasaPowerFao56Series, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+
+    const REQUIRED: [&str; 6] = [
+        "T2M", "T2M_MIN", "T2M_MAX", "RH2M", "WS10M", "ALLSKY_SFC_SW_DWN",
+    ];
+    let mut values = Vec::new();
+    for observation in register.observations() {
+        if observation.location_id() != site.id()
+            || observation.provider() != EnvironmentalProvider::NasaPower
+            || observation.quality() != EnvironmentalQuality::Accepted
+            || !REQUIRED.contains(&observation.parameter_code())
+        {
+            continue;
+        }
+        let date = unix_day_to_power_date(observation.observed_from())
+            .ok_or(EnvironmentalObservationRuntimeError::Fao56(NasaPowerFao56Error::InvalidDate))?;
+        values.push(NasaPowerDailyValue::from_observation(
+            date,
+            observation.parameter_code(),
+            observation.unit_code(),
+            Some(observation.value()),
+        ));
+    }
+
+    let result = NasaPowerFao56Series::from_daily_values(
+        &values,
+        site.elevation_m().unwrap_or(0.0),
+        site.latitude(),
+    ).map_err(EnvironmentalObservationRuntimeError::Fao56);
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    result
+}
+
+/// Converts a Unix timestamp to NASA POWER's YYYYMMDD date without external crates.
+fn unix_day_to_power_date(timestamp: i64) -> Option<String> {
+    if timestamp < 0 { return None; }
+    let days = timestamp / 86_400;
+    let z = days.checked_add(719_468)?;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let mut year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = mp + if mp < 10 { 3 } else { -9 };
+    year += if month <= 2 { 1 } else { 0 };
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) { return None; }
+    Some(format!("{year:04}{month:02}{day:02}"))
 }
 
 /// Atomically upserts a validated provider batch in the authenticated user's scope.
