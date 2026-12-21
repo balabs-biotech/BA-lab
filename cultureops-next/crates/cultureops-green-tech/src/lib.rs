@@ -799,6 +799,34 @@ impl EnvironmentalObservationRegister {
         )
     }
 
+    /// Aligns a NASA POWER (or other provider) observation series to an NDVI
+    /// acquisition using the product's own timestamp and scene footprint.
+    pub fn observations_aligned_with_ndvi<'a>(
+        &'a self,
+        site: &EnvironmentalSite,
+        product: &crate::SatelliteNdviProduct,
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+    ) -> Vec<&'a ExternalEnvironmentalObservation> {
+        self.observations_aligned_with_satellite_footprint(
+            site, product.bbox_wgs84(), provider, parameter_code, product.acquired_at(),
+        )
+    }
+
+    /// Aligns environmental observations to an NDMI acquisition. NDMI remains a
+    /// canopy-water proxy; this method does not reinterpret it as soil moisture.
+    pub fn observations_aligned_with_ndmi<'a>(
+        &'a self,
+        site: &EnvironmentalSite,
+        product: &crate::SatelliteNdmiProduct,
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+    ) -> Vec<&'a ExternalEnvironmentalObservation> {
+        self.observations_aligned_with_satellite_footprint(
+            site, product.bbox_wgs84(), provider, parameter_code, product.acquired_at(),
+        )
+    }
+
     pub fn observation(
         &self,
         id: &EnvironmentalObservationId,
