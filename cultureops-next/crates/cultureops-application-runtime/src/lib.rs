@@ -788,6 +788,69 @@ where
     EnvironmentalContextSummary::build(query, &matching).map_err(EnvironmentalRuntimeError::Query)
 }
 
+/// Scheduled NASA POWER refresh outcome. A skipped run never contacts the provider.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ScheduledEnvironmentalRefresh {
+    NotDue,
+    Refreshed {
+        completed_at: i64,
+        result: EnvironmentalContextRefreshResult,
+    },
+}
+
+/// Errors from the refresh schedule or the underlying authenticated refresh.
+#[derive(Debug)]
+pub enum ScheduledEnvironmentalRefreshError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    Schedule(cultureops_green_tech::RefreshScheduleError),
+    Refresh(EnvironmentalRuntimeError<AuthenticationError>),
+}
+
+/// Runs the existing refresh only when due. The caller supplies the last
+/// successful completion for this user, site and query, and persists the
+/// returned completion time only after a successful refresh. Failures never
+/// advance the checkpoint. A forced refresh bypasses the interval, not clock
+/// validation or authentication.
+#[allow(clippy::too_many_arguments)]
+pub fn refresh_nasa_power_when_due<S, P, R>(
+    sessions: &S,
+    credential: &SessionCredential,
+    refresher: NasaPowerEdgeFunctionClient<P>,
+    reader: SupabaseEnvironmentalObservationReader<R>,
+    store: &SqliteLocalStore,
+    request: EnvironmentalContextRefreshRequest<'_>,
+    schedule: cultureops_green_tech::EnvironmentalRefreshSchedule,
+    now: i64,
+    last_success: Option<i64>,
+) -> Result<ScheduledEnvironmentalRefresh, ScheduledEnvironmentalRefreshError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    P: SupabaseEdgeFunctionTransport,
+    R: SupabaseRestTransport,
+{
+    if credential.is_empty() {
+        return Err(ScheduledEnvironmentalRefreshError::MissingCredential);
+    }
+    sessions
+        .authenticate(credential)
+        .map_err(ScheduledEnvironmentalRefreshError::Authentication)?;
+    let due = schedule
+        .is_due(now, last_success)
+        .map_err(ScheduledEnvironmentalRefreshError::Schedule)?;
+    if !due && !request.force_refresh {
+        return Ok(ScheduledEnvironmentalRefresh::NotDue);
+    }
+    let result = refresh_and_cache_nasa_power(
+        sessions, credential, refresher, reader, store, request,
+    )
+    .map_err(ScheduledEnvironmentalRefreshError::Refresh)?;
+    Ok(ScheduledEnvironmentalRefresh::Refreshed {
+        completed_at: now,
+        result,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
