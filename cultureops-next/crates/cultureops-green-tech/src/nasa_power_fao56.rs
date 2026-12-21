@@ -207,9 +207,9 @@ mod tests {
         let series = NasaPowerFao56Series::from_daily_values(&normalized(), 100.0, 36.75).unwrap();
         assert_eq!(series.day_count(), 3);
         assert_eq!(series.days()[0].date(), "20260629");
-        assert_eq!(series.days()[0].weather().day_of_year, 180);
-        assert!((series.days()[0].weather().solar_radiation_mj_m2_day - 21.6).abs() < 1e-9);
-        assert!((series.days()[0].weather().wind_speed_2m_m_s - 1.496).abs() < 0.002);
+        assert_eq!(series.days()[0].weather().day_of_year(), 180);
+        assert!((series.days()[0].weather().solar_radiation_mj_m2_day() - 21.6).abs() < 1e-9);
+        assert!((series.days()[0].weather().wind_speed_2m_m_s() - 1.496).abs() < 0.002);
         assert!(series.reference_et0_mm_day().unwrap().iter().all(|value| *value > 0.0));
     }
 
@@ -219,14 +219,26 @@ mod tests {
         values.retain(|value| value.parameter_code() != "RH2M");
         assert_eq!(NasaPowerFao56Series::from_daily_values(&values, 100.0, 36.75), Err(NasaPowerFao56Error::MissingParameter));
 
-        let mut values = normalized();
-        values[0].value();
-        let wrong = values.iter().map(|value| NasaPowerDailyValue {
-            date: value.date().to_owned(), parameter_code: value.parameter_code().to_owned(),
-            unit_code: if value.parameter_code() == "WS10M" { "km/h".to_owned() } else { value.unit_code().to_owned() },
-            value: value.value(),
-        }).collect::<Vec<_>>();
-        assert_eq!(NasaPowerFao56Series::from_daily_values(&wrong, 100.0, 36.75), Err(NasaPowerFao56Error::InvalidUnit));
+        let request = NasaPowerDailyPointRequest::new(
+            36.75, 3.05, "20260629", "20260701", NasaPowerCommunity::Ag,
+            vec![
+                NasaPowerParameter::TemperatureAt2M,
+                NasaPowerParameter::TemperatureMinimumAt2M,
+                NasaPowerParameter::TemperatureMaximumAt2M,
+                NasaPowerParameter::RelativeHumidityAt2M,
+                NasaPowerParameter::WindSpeedAt10M,
+                NasaPowerParameter::AllSkySurfaceShortwaveRadiation,
+            ],
+        ).unwrap();
+        let wrong_unit = NasaPowerDailyResponse::new(vec![
+            NasaPowerDailyParameterSeries::new("T2M", "C", [("20260629", 24.0)]),
+            NasaPowerDailyParameterSeries::new("T2M_MIN", "C", [("20260629", 17.0)]),
+            NasaPowerDailyParameterSeries::new("T2M_MAX", "C", [("20260629", 30.0)]),
+            NasaPowerDailyParameterSeries::new("RH2M", "%", [("20260629", 55.0)]),
+            NasaPowerDailyParameterSeries::new("WS10M", "km/h", [("20260629", 2.0)]),
+            NasaPowerDailyParameterSeries::new("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", [("20260629", 6.0)]),
+        ]).normalize(&request).unwrap();
+        assert_eq!(NasaPowerFao56Series::from_daily_values(&wrong_unit, 100.0, 36.75), Err(NasaPowerFao56Error::InvalidUnit));
     }
 
     #[test]
