@@ -14,6 +14,17 @@
 
 Chaque application possède son propre nom d'installation, icône, identifiant de package Android, identité de lancement, navigation, configuration de capacités, version et pipeline de publication. Les utilisateurs peuvent n'en installer qu'une.
 
+## 1 bis. Inventaire de l'existant — réutiliser sans confondre ancien et Next
+
+L'ancien client statique possède déjà trois pages d'entrée :
+- `batch-tracker/mycology/index.html` avec `data-domain="mycology"` ;
+- `batch-tracker/laboratory/index.html` avec `data-domain="laboratory"` ;
+- `batch-tracker/green-tech/index.html` avec `data-domain="agronomy"`.
+
+Ces pages fixent le domaine à l'entrée et réutilisent toutefois `workspace.html`, `tracker.css`, `tracker.js` et `workspace-entry.js`. Le README confirme que les données existantes restent organisation-scoped : aucune isolation base de données par workspace n'est acquise. Les tests de release vérifient certaines frontières de domaine côté client, mais cela ne remplace ni les politiques RLS ni une séparation serveur.
+
+**Conséquence :** ces trois pages et leurs parcours métier sont des références fonctionnelles et des sources de migration. Elles ne sont pas comptées comme trois applications autonomes CultureOps Next, car elles ne possèdent pas encore leurs propres binaires Android, identifiants de package, icônes, bundles Web ni cycles de release. Ne pas déplacer ou supprimer le client historique avant que les parcours équivalents Next soient testés et acceptés.
+
 ## 2. Architecture technique cible
 
 ```
