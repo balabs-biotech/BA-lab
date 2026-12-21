@@ -34,8 +34,8 @@ impl DailyWaterBalanceInputs {
     }
 }
 
-/// Provenance-preserving date alignment between NASA POWER precipitation and
-/// explicit daily field/model inputs. Missing provider values are never zero-filled.
+/// Date alignment between NASA POWER precipitation and explicit daily field/model
+/// inputs. Missing provider values are never zero-filled.
 #[derive(Clone, Debug, PartialEq)]
 pub struct NasaPowerWaterBalanceSeries {
     dates: Vec<String>,
