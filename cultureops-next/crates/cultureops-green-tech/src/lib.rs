@@ -682,6 +682,29 @@ impl EnvironmentalObservationRegister {
         &self.observations
     }
 
+    /// Returns one provider/parameter series for a site, ordered by observation
+    /// end time. Units and source records are deliberately not normalized or merged.
+    pub fn series_for(
+        &self,
+        location_id: &EnvironmentalLocationId,
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+    ) -> Vec<&ExternalEnvironmentalObservation> {
+        let mut series = self.observations.iter()
+            .filter(|observation| {
+                observation.location_id() == location_id
+                    && observation.provider() == provider
+                    && observation.parameter_code() == parameter_code
+            })
+            .collect::<Vec<_>>();
+        series.sort_by_key(|observation| (
+            observation.observed_until(),
+            observation.observed_from(),
+            observation.id().as_str(),
+        ));
+        series
+    }
+
     pub fn observation(
         &self,
         id: &EnvironmentalObservationId,
@@ -769,6 +792,60 @@ mod tests {
             record.source_url(),
             "https://power.larc.nasa.gov/api/temporal/daily"
         );
+    }
+
+    #[test]
+    fn environmental_series_keeps_provider_parameter_and_unit_boundaries() {
+        let first = observation();
+        let later = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-observation-2").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            58.0,
+            "%",
+            1_800_086_400,
+            1_800_172_800,
+            1_800_200_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+        let other_parameter = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-observation-3").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "PRECTOTCORR",
+            2.5,
+            "mm",
+            1_800_000_000,
+            1_800_086_400,
+            1_800_100_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            "Field", 36.75, 3.05, None,
+        ).unwrap()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(
+            vec![later, other_parameter, first], &sites,
+        ).unwrap();
+        let series = register.series_for(
+            &EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "relative_humidity",
+        );
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].id().as_str(), "env-observation-1");
+        assert_eq!(series[1].id().as_str(), "env-observation-2");
+        assert_eq!(series[0].unit_code(), "%");
+        assert_eq!(series[1].unit_code(), "%");
     }
 
     #[test]
