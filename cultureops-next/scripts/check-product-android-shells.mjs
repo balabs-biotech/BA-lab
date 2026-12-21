@@ -3,12 +3,20 @@ import { readFileSync, existsSync } from "node:fs";
 
 const root = new URL("../apps/android/", import.meta.url);
 const products = [
-  { module: "mycology", label: "CultureOps Mycology", applicationId: "com.balabs.cultureops.mycology", domain: "Mycology" },
-  { module: "laboratory", label: "CultureOps Laboratory", applicationId: "com.balabs.cultureops.laboratory", domain: "Laboratory" },
-  { module: "greentech", label: "CultureOps GreenTech", applicationId: "com.balabs.cultureops.greentech", domain: "GreenTech" },
+  { module: "mycology", label: "CultureOps Mycology", applicationId: "com.balabs.cultureops.mycology", domain: "Mycology", productCode: 1 },
+  { module: "laboratory", label: "CultureOps Laboratory", applicationId: "com.balabs.cultureops.laboratory", domain: "Laboratory", productCode: 2 },
+  { module: "greentech", label: "CultureOps GreenTech", applicationId: "com.balabs.cultureops.greentech", domain: "GreenTech", productCode: 3 },
 ];
 
 const ids = new Set();
+const shared = new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/NativeProductBridge.kt", root);
+const nativeBuild = new URL("../../scripts/build-android-rust.sh", root);
+assert.ok(existsSync(shared), "missing Kotlin JNI bridge wrapper");
+assert.ok(existsSync(nativeBuild), "missing Rust Android native build script");
+const bridgeText = readFileSync(shared, "utf8");
+assert.ok(bridgeText.includes('System.loadLibrary("cultureops_product_bridge")'), "Kotlin must load the Rust native library");
+assert.ok(bridgeText.includes("external fun nativeProfileJson(productCode: Int): String?"), "Kotlin must expose the Rust product profile method");
+
 for (const product of products) {
   const app = new URL(`app/${product.module}/`, root);
   const gradle = new URL("build.gradle.kts", app);
@@ -28,6 +36,7 @@ for (const product of products) {
   assert.match(manifestText, /android:exported="true"/);
   assert.match(manifestText, /android.intent.action.MAIN/);
   assert.ok(activityText.includes(`"${product.domain}"`), `wrong domain binding for ${product.module}`);
+  assert.ok(activityText.includes(`productCode = ${product.productCode}`), `wrong Rust product code for ${product.module}`);
   ids.add(product.applicationId);
 }
 assert.equal(ids.size, 3, "Android application IDs must be unique");
