@@ -763,6 +763,42 @@ impl EnvironmentalObservationRegister {
         matches
     }
 
+    /// Aligns provider observations with a satellite acquisition only when the
+    /// registered site lies inside the scene footprint and the observation interval
+    /// contains the acquisition instant. Quality and source units are preserved.
+    /// The footprint uses [west, south, east, north] WGS84 coordinates.
+    pub fn observations_aligned_with_satellite_footprint(
+        &self,
+        site: &EnvironmentalSite,
+        footprint_wgs84: [f64; 4],
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+        acquired_at: i64,
+    ) -> Vec<&ExternalEnvironmentalObservation> {
+        let [west, south, east, north] = footprint_wgs84;
+        if !west.is_finite()
+            || !south.is_finite()
+            || !east.is_finite()
+            || !north.is_finite()
+            || west < -180.0
+            || east > 180.0
+            || south < -90.0
+            || north > 90.0
+            || west > east
+            || south > north
+            || site.longitude() < west
+            || site.longitude() > east
+            || site.latitude() < south
+            || site.latitude() > north
+        {
+            return Vec::new();
+        }
+
+        self.observations_covering_timestamp(
+            site.id(), provider, parameter_code, acquired_at,
+        )
+    }
+
     pub fn observation(
         &self,
         id: &EnvironmentalObservationId,
@@ -971,6 +1007,49 @@ mod tests {
             &EnvironmentalLocationId::parse("location-field-1").unwrap(),
             EnvironmentalProvider::NasaPower, "relative_humidity",
             1_800_086_401, 1_800_086_400,
+        ).is_empty());
+    }
+
+    #[test]
+    fn satellite_alignment_requires_site_inside_scene_footprint_and_keeps_quality() {
+        let record = observation();
+        let suspect = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("env-suspect").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            70.0,
+            "%",
+            1_800_000_000,
+            1_800_086_400,
+            1_800_100_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Suspect,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            "Field", 36.75, 3.05, None,
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![record, suspect], &sites).unwrap();
+
+        let aligned = register.observations_aligned_with_satellite_footprint(
+            &site, [3.0, 36.7, 3.1, 36.8],
+            EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_400,
+        );
+        assert_eq!(aligned.len(), 2);
+        assert_eq!(aligned[0].quality(), EnvironmentalQuality::Accepted);
+        assert_eq!(aligned[1].quality(), EnvironmentalQuality::Suspect);
+        assert!(register.observations_aligned_with_satellite_footprint(
+            &site, [3.1, 36.7, 3.2, 36.8],
+            EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_400,
+        ).is_empty());
+        assert!(register.observations_aligned_with_satellite_footprint(
+            &site, [3.0, 36.7, 3.1, 36.8],
+            EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_401,
         ).is_empty());
     }
 
