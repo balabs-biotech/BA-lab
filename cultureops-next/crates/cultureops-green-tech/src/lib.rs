@@ -28,6 +28,9 @@ pub use satellite_moisture_index::{
 pub use soil_water_stress::{
     SoilWaterStressAssessment, SoilWaterStressError, SoilWaterStressLevel,
 };
+pub use soil_water_stress::{
+    SoilWaterStressAssessment, SoilWaterStressError, SoilWaterStressLevel,
+};
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
 
