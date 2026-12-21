@@ -5,7 +5,7 @@ use cultureops_core::{
 };
 use cultureops_green_tech::{
     EnvironmentalContextQuery, EnvironmentalQueryError, EnvironmentalSiteRegister,
-    ExternalEnvironmentalObservation, SatelliteNdviProduct,
+    ExternalEnvironmentalObservation, SatelliteNdmiProduct, SatelliteNdviProduct,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -14,6 +14,7 @@ use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 pub enum EnvironmentalEvidenceTimelineEntry {
     Observation(ExternalEnvironmentalObservation),
     SatelliteNdvi(SatelliteNdviProduct),
+    SatelliteNdmi(SatelliteNdmiProduct),
 }
 
 impl EnvironmentalEvidenceTimelineEntry {
@@ -22,6 +23,7 @@ impl EnvironmentalEvidenceTimelineEntry {
         match self {
             Self::Observation(observation) => observation.observed_from(),
             Self::SatelliteNdvi(product) => product.acquired_at(),
+            Self::SatelliteNdmi(product) => product.acquired_at(),
         }
     }
 
@@ -29,6 +31,7 @@ impl EnvironmentalEvidenceTimelineEntry {
         match self {
             Self::Observation(_) => 0,
             Self::SatelliteNdvi(_) => 1,
+            Self::SatelliteNdmi(_) => 2,
         }
     }
 }
@@ -73,6 +76,9 @@ where
     let satellite_products = transaction
         .list_satellite_ndvi_products_chronological()
         .map_err(EnvironmentalTimelineRuntimeError::Storage)?;
+    let moisture_products = transaction
+        .list_satellite_ndmi_products_chronological()
+        .map_err(EnvironmentalTimelineRuntimeError::Storage)?;
     transaction
         .commit()
         .map_err(EnvironmentalTimelineRuntimeError::Storage)?;
@@ -87,6 +93,11 @@ where
         satellite_products
             .into_iter()
             .map(EnvironmentalEvidenceTimelineEntry::SatelliteNdvi),
+    );
+    timeline.extend(
+        moisture_products
+            .into_iter()
+            .map(EnvironmentalEvidenceTimelineEntry::SatelliteNdmi),
     );
     timeline.sort_by_key(|entry| (entry.timestamp(), entry.source_order()));
     Ok(timeline)
@@ -145,6 +156,13 @@ where
                     && (west..=east).contains(&site.longitude())
                     && (south..=north).contains(&site.latitude())
             }
+            EnvironmentalEvidenceTimelineEntry::SatelliteNdmi(product) => {
+                let [west, south, east, north] = product.bbox_wgs84();
+                product.acquired_at() >= query.observed_from()
+                    && product.acquired_at() < query.observed_until()
+                    && (west..=east).contains(&site.longitude())
+                    && (south..=north).contains(&site.latitude())
+            }
         })
         .collect::<Vec<_>>();
     selected.sort_by_key(|entry| (entry.timestamp(), entry.source_order()));
@@ -161,7 +179,7 @@ mod tests {
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
         EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
-        EnvironmentalSite, ExternalEnvironmentalObservation, SatelliteAssetDescriptor,
+        EnvironmentalSite, ExternalEnvironmentalObservation, SatelliteAssetDescriptor, SatelliteNdmiProduct,
         SatelliteScene, SatelliteSceneEvidence,
     };
     use cultureops_storage_sqlite::SqliteLocalStore;
@@ -260,6 +278,12 @@ mod tests {
                     vec!["data".to_owned()],
                 )
                 .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
             ],
         )
         .unwrap()
@@ -294,6 +318,10 @@ mod tests {
         )
         .unwrap();
         seed.put_satellite_ndvi_product(&product).unwrap();
+        let moisture_product = SatelliteNdmiProduct::new(
+            &satellite_evidence(), "B08", "B11", 75, 15, -0.5, 0.6, 0.2,
+        ).unwrap();
+        seed.put_satellite_ndmi_product(&moisture_product).unwrap();
         seed.upsert_environmental_observations(&observations)
             .unwrap();
         seed.commit().unwrap();
@@ -301,7 +329,7 @@ mod tests {
         let timeline =
             load_authenticated_environmental_evidence_timeline(&owner, &credential, &store, &sites)
                 .unwrap();
-        assert_eq!(timeline.len(), 3);
+        assert_eq!(timeline.len(), 4);
         assert_eq!(timeline[0].timestamp(), 1_700_000_000);
         assert!(matches!(
             &timeline[0],
@@ -312,9 +340,14 @@ mod tests {
             &timeline[1],
             EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)
         ));
-        assert_eq!(timeline[2].timestamp(), 1_900_000_000);
+        assert_eq!(timeline[2].timestamp(), 1_800_000_000);
         assert!(matches!(
             &timeline[2],
+            EnvironmentalEvidenceTimelineEntry::SatelliteNdmi(_)
+        ));
+        assert_eq!(timeline[3].timestamp(), 1_900_000_000);
+        assert!(matches!(
+            &timeline[3],
             EnvironmentalEvidenceTimelineEntry::Observation(_)
         ));
 
@@ -332,10 +365,14 @@ mod tests {
             &query,
         )
         .unwrap();
-        assert_eq!(queried.len(), 1);
+        assert_eq!(queried.len(), 2);
         assert!(matches!(
             &queried[0],
             EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)
+        ));
+        assert!(matches!(
+            &queried[1],
+            EnvironmentalEvidenceTimelineEntry::SatelliteNdmi(_)
         ));
 
         let offsite = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
