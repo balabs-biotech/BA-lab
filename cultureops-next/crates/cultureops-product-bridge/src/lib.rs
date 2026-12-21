@@ -111,7 +111,7 @@ pub unsafe extern "C" fn cultureops_string_free(value: *mut c_char) {
 #[no_mangle]
 pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeProfileJson(
     mut env: jni::JNIEnv<'_>,
-    _class: jni::objects::JClass<'_>,
+    _this: jni::objects::JObject<'_>,
     product_code: jni::sys::jint,
 ) -> jni::sys::jstring {
     let Some(code) = u32::try_from(product_code)
