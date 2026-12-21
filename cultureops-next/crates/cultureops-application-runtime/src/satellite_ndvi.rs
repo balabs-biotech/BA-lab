@@ -1111,3 +1111,54 @@ mod tests {
         let _ = std::fs::remove_file(path);
     }
 }
+
+
+/// Failures in the authenticated MODIS download-to-local-product use case.
+#[derive(Debug)]
+pub enum ModisNdviRuntimeError<AuthenticationError> {
+    MissingCredential,
+    Authentication(AuthenticationError),
+    SceneNotInLocalScope,
+    Storage(SqliteStorageError),
+    Pipeline(cultureops_application_adapters::Mcd43a4AssetPipelineError),
+}
+
+/// Calculates a MODIS NDVI product using the scene evidence already stored in
+/// the caller's scope. Authentication and evidence lookup precede decoding.
+/// Only a successfully completed product is written to the local store.
+pub fn calculate_and_save_authenticated_modis_ndvi<S, D>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    asset: &cultureops_application_adapters::StacDownloadedAsset,
+    decoder: &D,
+    limits: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+) -> Result<SatelliteNdviProduct, ModisNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    D: cultureops_application_adapters::Mcd43a4RasterWindowDecoder,
+{
+    if credential.is_empty() {
+        return Err(ModisNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(ModisNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let read = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
+    let evidence = read
+        .load_satellite_scene_evidence(&asset.scene_id)
+        .map_err(ModisNdviRuntimeError::Storage)?;
+    read.commit().map_err(ModisNdviRuntimeError::Storage)?;
+    let evidence = evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
+    let product = cultureops_application_adapters::calculate_mcd43a4_ndvi_from_downloaded_asset(
+        &evidence, asset, decoder, limits,
+    )
+    .map_err(ModisNdviRuntimeError::Pipeline)?;
+    let mut write = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
+    write
+        .put_satellite_ndvi_product(&product)
+        .map_err(ModisNdviRuntimeError::Storage)?;
+    write.commit().map_err(ModisNdviRuntimeError::Storage)?;
+    Ok(product)
+}
