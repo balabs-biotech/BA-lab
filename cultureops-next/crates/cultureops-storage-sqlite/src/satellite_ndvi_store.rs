@@ -1383,6 +1383,10 @@ impl SqliteTransaction {
             || !matches!(quality.scene().collection(), "MCD43A2.v061" | "MCD43A2_061")
             || source.scene().acquired_at() != quality.scene().acquired_at()
             || source.scene().bbox_wgs84() != quality.scene().bbox_wgs84()
+            || product.red_asset_key() != "data"
+            || product.nir_asset_key() != "data"
+            || product.red_band_id() != "Nadir_Reflectance[1]"
+            || product.nir_band_id() != "Nadir_Reflectance[2]"
             || record.quality_asset_key != "data"
             || !quality.assets().iter().any(|a| a.key() == record.quality_asset_key)
             || record.policy != "full-inversions-only"
