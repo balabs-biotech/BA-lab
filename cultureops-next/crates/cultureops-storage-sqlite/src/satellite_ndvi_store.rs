@@ -1419,3 +1419,68 @@ impl SqliteTransaction {
         Ok(Some(record))
     }
 }
+
+
+#[cfg(test)]
+mod modis_quality_provenance_tests {
+    use super::ModisNdviQualityProvenance;
+    use crate::SqliteLocalStore;
+    use cultureops_core::{ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId, UserId};
+    use cultureops_green_tech::{EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdviProduct, SatelliteScene, SatelliteSceneEvidence};
+
+    fn scope(user: &str) -> LocalStorageScope {
+        LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse(user).unwrap(), OrganizationId::parse("org").unwrap(),
+            RequestId::parse("quality-test").unwrap(),
+        ))
+    }
+
+    fn evidence(id: &str, collection: &str, time: i64) -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            id, EnvironmentalProvider::NasaModis, collection, time, None,
+            [-1.0, 35.0, 2.0, 37.0], "https://catalogue.example/items/test",
+        ).unwrap();
+        SatelliteSceneEvidence::new(scene, vec![
+            SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap(),
+        ]).unwrap()
+    }
+
+    #[test]
+    fn quality_provenance_round_trips_and_is_cleared_on_product_replacement() {
+        let path = std::env::temp_dir().join(format!("cultureops-modis-quality-{}.sqlite", std::process::id()));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let source = evidence("reflectance", "MCD43A4_061", 1_800_000_000);
+        let quality = evidence("quality", "MCD43A2_061", 1_800_000_000);
+        let product = SatelliteNdviProduct::new_from_shared_asset(
+            &source, "data", "Nadir_Reflectance[1]", "Nadir_Reflectance[2]",
+            10, 3, 0, 0.2, 0.5, 0.3,
+        ).unwrap();
+        let record = ModisNdviQualityProvenance {
+            scene_id: "reflectance".to_owned(), quality_scene_id: "quality".to_owned(),
+            quality_asset_key: "data".to_owned(), policy: "full-inversions-only".to_owned(),
+            rejected_pixels: 2,
+        };
+        let mut tx = store.begin_local(&scope("owner")).unwrap();
+        tx.put_satellite_scene_evidence(&source).unwrap();
+        tx.put_satellite_scene_evidence(&quality).unwrap();
+        tx.put_satellite_ndvi_product(&product).unwrap();
+        tx.put_modis_ndvi_quality_provenance(&record).unwrap();
+        tx.commit().unwrap();
+
+        let mut tx = store.begin_local(&scope("owner")).unwrap();
+        assert_eq!(tx.load_modis_ndvi_quality_provenance("reflectance").unwrap(), Some(record.clone()));
+        let mut invalid = record.clone();
+        invalid.rejected_pixels = 4;
+        assert!(tx.put_modis_ndvi_quality_provenance(&invalid).is_err());
+        tx.put_satellite_ndvi_product(&product).unwrap();
+        assert!(tx.load_modis_ndvi_quality_provenance("reflectance").unwrap().is_none());
+        tx.commit().unwrap();
+
+        let mut other = store.begin_local(&scope("other")).unwrap();
+        assert!(other.load_modis_ndvi_quality_provenance("reflectance").unwrap().is_none());
+        assert!(other.put_modis_ndvi_quality_provenance(&record).is_err());
+        other.commit().unwrap();
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+}
