@@ -112,6 +112,40 @@ where
     Ok(series)
 }
 
+/// Loads authenticated environmental evidence aligned to a satellite scene's
+/// acquisition instant and WGS84 footprint. The registered site must fall inside
+/// the footprint; observation quality and units are returned without alteration.
+pub fn load_authenticated_environmental_evidence_for_satellite<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    footprint_wgs84: [f64; 4],
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+    acquired_at: i64,
+) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let evidence = register.observations_aligned_with_satellite_footprint(
+        site, footprint_wgs84, provider, parameter_code, acquired_at,
+    ).into_iter().cloned().collect();
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    Ok(evidence)
+}
+
 /// Loads authenticated provider observations covering one acquisition instant.
 pub fn load_authenticated_environmental_evidence_at<S>(
     sessions: &S,
@@ -285,6 +319,22 @@ mod tests {
             EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_401,
         ).unwrap();
         assert!(outside_interval.is_empty());
+
+        let aligned = load_authenticated_environmental_evidence_for_satellite(
+            &sessions, &credential, &store, &sites,
+            sites.site(&EnvironmentalLocationId::parse("plot-1").unwrap()).unwrap(),
+            [3.0, 36.7, 3.1, 36.8],
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_400,
+        ).unwrap();
+        assert_eq!(aligned.len(), 1);
+        assert_eq!(aligned[0].id().as_str(), "nasa-power-1");
+        let outside_footprint = load_authenticated_environmental_evidence_for_satellite(
+            &sessions, &credential, &store, &sites,
+            sites.site(&EnvironmentalLocationId::parse("plot-1").unwrap()).unwrap(),
+            [3.1, 36.7, 3.2, 36.8],
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_400,
+        ).unwrap();
+        assert!(outside_footprint.is_empty());
 
         let other_context = ApplicationContext::new(
             UserId::parse("env-user-2").unwrap(),
