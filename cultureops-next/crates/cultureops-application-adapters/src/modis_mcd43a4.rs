@@ -1147,6 +1147,33 @@ mod paired_quality_window_tests {
     }
 
     #[test]
+    fn paired_quality_window_filters_reflectance_pixels_before_ndvi_accumulation() {
+        let reflectance = reflectance_window();
+        let quality = Mcd43a2QualityRasterWindow::new(
+            2,
+            1,
+            vec![0, 2],
+            vec![1, 0],
+            Sentinel2RasterGrid::new("SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0]),
+        )
+        .unwrap();
+        let mut accumulator = super::Mcd43a4NdviAccumulator::new();
+
+        quality
+            .accumulate_aligned_window(
+                &reflectance,
+                &mut accumulator,
+                super::Mcd43a2QualityPolicy::FullInversionsOnly,
+            )
+            .unwrap();
+
+        let statistics = accumulator.finish().unwrap();
+        assert_eq!(statistics.valid_pixels(), 1);
+        assert_eq!(statistics.quality_rejected_pixels(), 1);
+        assert!((statistics.mean() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
     fn paired_mcd43a2_quality_window_rejects_different_dimensions() {
         let reflectance = reflectance_window();
         let quality = Mcd43a2QualityRasterWindow::new(
