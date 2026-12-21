@@ -1,5 +1,8 @@
 //! Authenticated application composition for provider-backed environmental context.
 
+mod environmental_observations;
+pub use environmental_observations::*;
+
 mod satellite_ndvi;
 pub use satellite_ndvi::*;
 
