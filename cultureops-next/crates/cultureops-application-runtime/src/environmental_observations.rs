@@ -1,6 +1,8 @@
 //! Authenticated access to provider-sourced environmental observations.
 
-use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
 use cultureops_green_tech::{EnvironmentalObservationRegister, EnvironmentalSiteRegister};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
