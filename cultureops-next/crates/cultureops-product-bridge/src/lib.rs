@@ -132,9 +132,17 @@ pub extern "C" fn cultureops_product_profile_json(product_code: u32) -> *mut c_c
 /// the C ABI independent of Rust's bool representation.
 #[no_mangle]
 pub extern "C" fn cultureops_product_can_access(product_code: u32, capability_code: u32) -> u8 {
-    let Some(product) = ProductIdCode::from_code(product_code) else { return 0; };
-    let Some(capability) = CapabilityCode::from_code(capability_code) else { return 0; };
-    u8::from(ProductRuntimePolicy::for_product(product.product_id()).require(capability.capability()).is_ok())
+    let Some(product) = ProductIdCode::from_code(product_code) else {
+        return 0;
+    };
+    let Some(capability) = CapabilityCode::from_code(capability_code) else {
+        return 0;
+    };
+    u8::from(
+        ProductRuntimePolicy::for_product(product.product_id())
+            .require(capability.capability())
+            .is_ok(),
+    )
 }
 
 /// Releases a string allocated by this library.
@@ -201,6 +209,7 @@ mod tests {
     #[test]
     fn native_capability_check_allows_shared_and_own_domain_but_denies_other_domains() {
         use super::cultureops_product_can_access;
+
         assert_eq!(cultureops_product_can_access(1, 1), 1);
         assert_eq!(cultureops_product_can_access(1, 2), 1);
         assert_eq!(cultureops_product_can_access(1, 3), 1);
@@ -216,6 +225,7 @@ mod tests {
     #[test]
     fn native_capability_check_denies_unknown_product_and_capability_codes() {
         use super::cultureops_product_can_access;
+
         assert_eq!(cultureops_product_can_access(0, 1), 0);
         assert_eq!(cultureops_product_can_access(4, 1), 0);
         assert_eq!(cultureops_product_can_access(1, 0), 0);
@@ -228,10 +238,18 @@ mod tests {
         let profile: serde_json::Value = serde_json::from_str(&json).unwrap();
 
         assert_eq!(profile["display_name"], "CultureOps Mycology");
-        assert_eq!(profile["android_application_id"], "com.balabs.cultureops.mycology");
+        assert_eq!(
+            profile["android_application_id"],
+            "com.balabs.cultureops.mycology"
+        );
         assert_eq!(
             profile["capabilities"],
-            serde_json::json!(["authentication", "offline_storage", "synchronization", "mycology"])
+            serde_json::json!([
+                "authentication",
+                "offline_storage",
+                "synchronization",
+                "mycology"
+            ])
         );
     }
 
@@ -243,7 +261,12 @@ mod tests {
         assert_eq!(profile["display_name"], "CultureOps Laboratory");
         assert_eq!(
             profile["capabilities"],
-            serde_json::json!(["authentication", "offline_storage", "synchronization", "laboratory"])
+            serde_json::json!([
+                "authentication",
+                "offline_storage",
+                "synchronization",
+                "laboratory"
+            ])
         );
     }
 
@@ -255,9 +278,15 @@ mod tests {
         assert_eq!(profile["display_name"], "CultureOps GreenTech");
         assert_eq!(
             profile["capabilities"],
-            serde_json::json!(["authentication", "offline_storage", "synchronization", "greentech"])
+            serde_json::json!([
+                "authentication",
+                "offline_storage",
+                "synchronization",
+                "greentech"
+            ])
         );
     }
+
     #[test]
     fn exported_c_abi_returns_owned_json_and_releases_it_with_the_matching_function() {
         use super::{cultureops_product_profile_json, cultureops_string_free};
@@ -280,5 +309,4 @@ mod tests {
         assert!(super::cultureops_product_profile_json(0).is_null());
         assert!(super::cultureops_product_profile_json(4).is_null());
     }
-
 }
