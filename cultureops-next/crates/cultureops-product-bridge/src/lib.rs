@@ -1,4 +1,106 @@
 //! Stable C ABI for native shells to query their product-scoped Rust runtime.
+//!
+//! Product codes are stable ABI values: 1 = Mycology, 2 = Laboratory, 3 = GreenTech.
+//! Returned strings are allocated by Rust and must be released with
+//! `cultureops_string_free`. A null pointer indicates an invalid product code.
+
+use cultureops_product_config::{Capability, ProductId, ProductProfile};
+use cultureops_product_runtime::ProductRuntimePolicy;
+use std::ffi::{c_char, CString};
+
+/// Stable numeric product identifiers shared with native clients.
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ProductIdCode {
+    Mycology = 1,
+    Laboratory = 2,
+    GreenTech = 3,
+}
+
+impl ProductIdCode {
+    fn product_id(self) -> ProductId {
+        match self {
+            Self::Mycology => ProductId::Mycology,
+            Self::Laboratory => ProductId::Laboratory,
+            Self::GreenTech => ProductId::GreenTech,
+        }
+    }
+
+    fn from_code(code: u32) -> Option<Self> {
+        match code {
+            1 => Some(Self::Mycology),
+            2 => Some(Self::Laboratory),
+            3 => Some(Self::GreenTech),
+            _ => None,
+        }
+    }
+}
+
+fn capability_name(capability: Capability) -> &'static str {
+    match capability {
+        Capability::Authentication => "authentication",
+        Capability::OfflineStorage => "offline_storage",
+        Capability::Synchronization => "synchronization",
+        Capability::Mycology => "mycology",
+        Capability::Laboratory => "laboratory",
+        Capability::GreenTech => "greentech",
+    }
+}
+
+fn profile_json(code: ProductIdCode) -> Option<String> {
+    let product = code.product_id();
+    let profile = ProductProfile::for_product(product);
+    let policy = ProductRuntimePolicy::for_product(product);
+    let capabilities = policy
+        .capabilities()
+        .iter()
+        .copied()
+        .map(capability_name)
+        .collect::<Vec<_>>();
+
+    serde_json::to_string(&serde_json::json!({
+        "product_id": match product {
+            ProductId::Mycology => "mycology",
+            ProductId::Laboratory => "laboratory",
+            ProductId::GreenTech => "greentech",
+        },
+        "display_name": profile.display_name,
+        "android_application_id": profile.android_application_id,
+        "web_base_path": profile.web_base_path,
+        "capabilities": capabilities,
+    }))
+    .ok()
+}
+
+/// Returns the canonical product profile as UTF-8 JSON.
+///
+/// The caller owns the returned string and must pass it to `cultureops_string_free`.
+/// Returns null when `product_code` is not one of 1, 2, or 3.
+#[no_mangle]
+pub extern "C" fn cultureops_product_profile_json(product_code: u32) -> *mut c_char {
+    let Some(code) = ProductIdCode::from_code(product_code) else {
+        return std::ptr::null_mut();
+    };
+    let Some(json) = profile_json(code) else {
+        return std::ptr::null_mut();
+    };
+    CString::new(json)
+        .map(CString::into_raw)
+        .unwrap_or(std::ptr::null_mut())
+}
+
+/// Releases a string allocated by this library.
+///
+/// # Safety
+/// `value` must be null or a pointer previously returned by
+/// `cultureops_product_profile_json` and not already released.
+#[no_mangle]
+pub unsafe extern "C" fn cultureops_string_free(value: *mut c_char) {
+    if !value.is_null() {
+        // SAFETY: upheld by the caller contract documented above.
+        drop(unsafe { CString::from_raw(value) });
+    }
+}
 
 #[cfg(test)]
 mod tests {
