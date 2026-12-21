@@ -1520,7 +1520,7 @@ mod tests {
             "sentinel-2-l2a",
             1_800_086_400,
             Some(3.0),
-            [-1.0, 35.0, 2.0, 37.0],
+            [2.9, 36.7, 3.2, 36.8],
             "https://catalogue.example/items/scene-ndvi-alignment",
         )
         .unwrap();
@@ -1552,7 +1552,7 @@ mod tests {
             "sentinel-2-l2a",
             1_800_086_400,
             Some(3.0),
-            [-1.0, 35.0, 2.0, 37.0],
+            [2.9, 36.7, 3.2, 36.8],
             "https://catalogue.example/items/scene-ndmi-alignment",
         )
         .unwrap();
