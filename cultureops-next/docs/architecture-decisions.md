@@ -296,3 +296,53 @@ Les deux familles de fichiers suivent des chemins distincts :
 **État**
 
 Le contrat d'entrée f32 du chemin de calibration STAC est préparé dans `StacRasterBandMetadata::calibrate_f32_samples`, avec test des valeurs représentant la plage 16 bits. Le décodeur de fichiers lui-même reste à intégrer. Aucun jalon GreenTech ou télédétection n'est gagné par cette étape.
+
+
+## ADR-012 — Trois produits CultureOps autonomes sur un socle partagé
+
+**Statut :** accepté — décision de périmètre produit et d'architecture, 21 décembre 2026.
+
+### Décision
+
+CultureOps est développé et distribué comme une famille de trois applications autonomes, et non comme une application unique à trois espaces :
+
+1. **CultureOps Mycology** — produit destiné aux producteurs et opérateurs mycicoles.
+2. **CultureOps Laboratory** — produit destiné aux laboratoires, équipes de recherche et activités de R&D.
+3. **CultureOps GreenTech** — produit destiné aux acteurs agricoles, agronomiques et environnementaux.
+
+Chaque produit possède sa propre identité applicative, son icône, son nom d'installation, son interface, sa navigation, son manifeste de capacités, ses versions et son cycle de publication. Les trois produits peuvent être installés, utilisés, présentés et commercialisés indépendamment. Aucun produit ne doit imposer l'installation des deux autres.
+
+### Socle partagé
+
+Les applications réutilisent le même dépôt et les mêmes composants techniques lorsque cela est pertinent :
+
+- noyau et contrats Rust neutres ;
+- crates métier indépendants et services applicatifs partagés ;
+- bibliothèques UI et composants transverses, sans imposer une interface commune ;
+- mécanismes de stockage local, synchronisation et gestion de session ;
+- un projet Supabase partagé, avec séparation explicite des ressources, politiques RLS et permissions par produit/domaine.
+
+Le partage du projet Supabase ne signifie pas que les trois produits partagent indistinctement leurs données. Chaque opération doit être autorisée dans son contexte et chaque table/ressource doit avoir un propriétaire métier identifié.
+
+### Livraison
+
+- Android : trois identifiants d'application distincts, trois icônes et trois fiches de distribution. Chaque binaire embarque uniquement les capacités et écrans nécessaires au produit correspondant, dans la mesure permise par les dépendances partagées.
+- Web : trois applications ou points d'entrée déployables indépendamment, avec routes, configuration et présentation propres à chaque produit.
+- Backend : services et infrastructure mutualisés, avec versionnement des contrats et compatibilité ascendante entre les clients publiés.
+- Compte : identité et authentification communes possibles ; l'accès à un produit, ses données et ses fonctions reste contrôlé par des droits explicites.
+
+### Contraintes d'architecture
+
+1. Aucun crate métier ne dépend d'un autre domaine métier.
+2. Les règles métier restent dans Rust ; les clients ne réimplémentent pas les invariants.
+3. Une bibliothèque partagée ne doit pas forcer les trois produits à adopter la même navigation ou le même langage visuel.
+4. Les migrations et contrats serveur doivent préserver la compatibilité des versions Android/Web encore supportées.
+5. Le développement d'un produit ne doit pas rendre les deux autres obligatoires pour compiler, tester, installer ou publier le premier.
+6. Les identifiants de package, schémas de configuration, permissions et capacités de chaque produit sont explicites et testés.
+7. Le partage de compte ne donne jamais automatiquement accès aux données d'un autre domaine.
+
+### Conséquences et migration
+
+La structure actuelle des crates métier est conservée. Le chantier doit maintenant introduire les cibles de livraison produit et les frontières de configuration avant la conception détaillée des interfaces. Les plans d'extraction Mycology, Laboratory et GreenTech deviennent les fondations métier de trois produits, et non de simples onglets d'une application commune.
+
+Aucune migration Supabase, modification de données utilisateur, publication Play Store ou déploiement Web n'est autorisé par cette décision seule. Ces opérations nécessiteront leurs propres contrats, tests et validations.
