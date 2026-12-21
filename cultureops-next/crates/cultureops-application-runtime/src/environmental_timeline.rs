@@ -1,7 +1,9 @@
 //! One authenticated chronological feed for field observations and satellite-derived evidence.
 
 use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
-use cultureops_green_tech::{ExternalEnvironmentalObservation, EnvironmentalSiteRegister, SatelliteNdviProduct};
+use cultureops_green_tech::{
+    EnvironmentalSiteRegister, ExternalEnvironmentalObservation, SatelliteNdviProduct,
+};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
 /// A typed timeline item. Satellite summaries remain distinct from field observations.
@@ -94,8 +96,9 @@ mod tests {
     };
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
-        EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite, EnvironmentalObservationRegister,
-        ExternalEnvironmentalObservation, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+        EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
+        EnvironmentalSite, ExternalEnvironmentalObservation, SatelliteAssetDescriptor,
+        SatelliteScene, SatelliteSceneEvidence,
     };
     use cultureops_storage_sqlite::SqliteLocalStore;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -238,11 +241,11 @@ mod tests {
         .unwrap();
         assert_eq!(timeline.len(), 3);
         assert_eq!(timeline[0].timestamp(), 1_700_000_000);
-        assert!(matches!(timeline[0], EnvironmentalEvidenceTimelineEntry::Observation(_)));
+        assert!(matches!(&timeline[0], EnvironmentalEvidenceTimelineEntry::Observation(_)));
         assert_eq!(timeline[1].timestamp(), 1_800_000_000);
-        assert!(matches!(timeline[1], EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)));
+        assert!(matches!(&timeline[1], EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)));
         assert_eq!(timeline[2].timestamp(), 1_900_000_000);
-        assert!(matches!(timeline[2], EnvironmentalEvidenceTimelineEntry::Observation(_)));
+        assert!(matches!(&timeline[2], EnvironmentalEvidenceTimelineEntry::Observation(_)));
 
         let other = Sessions(context("timeline-other-user"));
         assert!(load_authenticated_environmental_evidence_timeline(
