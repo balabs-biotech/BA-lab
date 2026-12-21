@@ -216,13 +216,8 @@ mod tests {
         save_satellite_ndmi_product(&sessions, &credential, &store, &earlier_product).unwrap();
 
         assert_eq!(
-            load_satellite_ndmi_product(
-                &sessions,
-                &credential,
-                &store,
-                "runtime-ndmi-earlier"
-            )
-            .unwrap(),
+            load_satellite_ndmi_product(&sessions, &credential, &store, "runtime-ndmi-earlier")
+                .unwrap(),
             Some(earlier_product.clone())
         );
         assert_eq!(
@@ -253,20 +248,13 @@ mod tests {
         let expected = product("runtime-ndmi-private", 1_800_000_000);
         save_satellite_ndmi_product(&owner, &credential, &store, &expected).unwrap();
 
-        assert!(load_satellite_ndmi_product(
-            &other,
-            &credential,
-            &store,
-            "runtime-ndmi-private"
-        )
-        .unwrap()
-        .is_none());
+        assert!(
+            load_satellite_ndmi_product(&other, &credential, &store, "runtime-ndmi-private")
+                .unwrap()
+                .is_none()
+        );
         assert!(matches!(
-            list_authenticated_satellite_ndmi_products(
-                &owner,
-                &SessionCredential::new(""),
-                &store
-            ),
+            list_authenticated_satellite_ndmi_products(&owner, &SessionCredential::new(""), &store),
             Err(SatelliteNdmiRuntimeError::MissingCredential)
         ));
 
