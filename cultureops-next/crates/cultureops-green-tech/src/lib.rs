@@ -21,10 +21,12 @@ pub use reference_evapotranspiration::{
     Fao56DailyWeather, ReferenceEvapotranspirationError,
 };
 pub use refresh_schedule::*;
-pub use soil_water_stress::{SoilWaterStressAssessment, SoilWaterStressError, SoilWaterStressLevel};
 pub use satellite_moisture_index::{
     calculate_normalized_difference_moisture_index, compare_ndmi_products, SatelliteNdmiError,
     SatelliteNdmiProduct, SatelliteNdmiTemporalChange, SATELLITE_NDMI_ALGORITHM_VERSION,
+};
+pub use soil_water_stress::{
+    SoilWaterStressAssessment, SoilWaterStressError, SoilWaterStressLevel,
 };
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
