@@ -158,7 +158,6 @@ pub unsafe extern "C" fn cultureops_string_free(value: *mut c_char) {
     }
 }
 
-
 /// JNI entry point used by the shared Android shell.
 ///
 /// The Kotlin declaration lives in
