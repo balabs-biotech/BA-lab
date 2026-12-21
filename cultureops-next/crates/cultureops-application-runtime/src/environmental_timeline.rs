@@ -2,7 +2,8 @@
 
 use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
 use cultureops_green_tech::{
-    EnvironmentalSiteRegister, ExternalEnvironmentalObservation, SatelliteNdviProduct,
+    EnvironmentalContextQuery, EnvironmentalQueryError, EnvironmentalSiteRegister,
+    ExternalEnvironmentalObservation, SatelliteNdviProduct,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -36,6 +37,8 @@ pub enum EnvironmentalTimelineRuntimeError<E> {
     MissingCredential,
     Authentication(E),
     Storage(SqliteStorageError),
+    Query(EnvironmentalQueryError),
+    UnknownSite,
 }
 
 /// Loads environmental observations and persisted satellite-index products in one
@@ -85,6 +88,66 @@ where
     );
     timeline.sort_by_key(|entry| (entry.timestamp(), entry.source_order()));
     Ok(timeline)
+}
+
+
+/// Loads a location- and time-bounded environmental feed. Field observations
+/// must be fully contained in the requested half-open interval; satellite NDVI
+/// products must be acquired in that interval and cover the registered site.
+pub fn load_authenticated_environmental_evidence_for_query<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    query: &EnvironmentalContextQuery,
+) -> Result<Vec<EnvironmentalEvidenceTimelineEntry>, EnvironmentalTimelineRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let site = sites
+        .site(query.location_id())
+        .map_err(|_| EnvironmentalTimelineRuntimeError::UnknownSite)?;
+    let timeline =
+        load_authenticated_environmental_evidence_timeline(sessions, credential, store, sites)?;
+
+    let observations = timeline
+        .iter()
+        .filter_map(|entry| match entry {
+            EnvironmentalEvidenceTimelineEntry::Observation(observation)
+                if observation.location_id() == query.location_id()
+                    && observation.observed_from() >= query.observed_from()
+                    && observation.observed_from() < query.observed_until()
+                    && observation.observed_until() <= query.observed_until() =>
+            {
+                Some(observation.clone())
+            }
+            _ => None,
+        })
+        .collect::<Vec<_>>();
+    query
+        .validate_results(&observations)
+        .map_err(EnvironmentalTimelineRuntimeError::Query)?;
+
+    let mut selected = timeline
+        .into_iter()
+        .filter(|entry| match entry {
+            EnvironmentalEvidenceTimelineEntry::Observation(observation) => {
+                observation.location_id() == query.location_id()
+                    && observation.observed_from() >= query.observed_from()
+                    && observation.observed_from() < query.observed_until()
+                    && observation.observed_until() <= query.observed_until()
+            }
+            EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(product) => {
+                let [west, south, east, north] = product.bbox_wgs84();
+                product.acquired_at() >= query.observed_from()
+                    && product.acquired_at() < query.observed_until()
+                    && (west..=east).contains(&site.longitude())
+                    && (south..=north).contains(&site.latitude())
+            }
+        })
+        .collect::<Vec<_>>();
+    selected.sort_by_key(|entry| (entry.timestamp(), entry.source_order()));
+    Ok(selected)
 }
 
 #[cfg(test)]
@@ -255,6 +318,45 @@ mod tests {
             &timeline[2],
             EnvironmentalEvidenceTimelineEntry::Observation(_)
         ));
+
+        let query = EnvironmentalContextQuery::new(
+            EnvironmentalLocationId::parse("timeline-plot").unwrap(),
+            1_750_000_000,
+            1_850_000_000,
+        )
+        .unwrap();
+        let queried = load_authenticated_environmental_evidence_for_query(
+            &owner,
+            &credential,
+            &store,
+            &sites,
+            &query,
+        )
+        .unwrap();
+        assert_eq!(queried.len(), 1);
+        assert!(matches!(
+            &queried[0],
+            EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)
+        ));
+
+        let offsite = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("timeline-plot").unwrap(),
+            "Offsite",
+            0.0,
+            0.0,
+            None,
+        )
+        .unwrap()])
+        .unwrap();
+        assert!(load_authenticated_environmental_evidence_for_query(
+            &owner,
+            &credential,
+            &store,
+            &offsite,
+            &query,
+        )
+        .unwrap()
+        .is_empty());
 
         let other = Sessions(context("timeline-other-user"));
         assert!(load_authenticated_environmental_evidence_timeline(
