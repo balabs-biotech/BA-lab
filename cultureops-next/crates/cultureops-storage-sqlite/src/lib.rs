@@ -438,6 +438,9 @@ impl std::fmt::Display for SqliteStorageError {
             Self::InvalidStoredSatelliteEvidence => {
                 formatter.write_str("stored satellite scene evidence failed domain validation")
             },
+            Self::InvalidStoredSatelliteNdmi => {
+                formatter.write_str("stored satellite NDMI product failed domain validation")
+            }
             Self::InvalidStoredSatelliteNdvi => {
                 formatter.write_str("stored satellite NDVI product failed domain validation")
             },
