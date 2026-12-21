@@ -835,6 +835,14 @@ where
     sessions
         .authenticate(credential)
         .map_err(ScheduledEnvironmentalRefreshError::Authentication)?;
+    request
+        .sites
+        .site(request.query.location_id())
+        .map_err(|error| {
+            ScheduledEnvironmentalRefreshError::Refresh(EnvironmentalRuntimeError::SiteNotRegistered(
+                error,
+            ))
+        })?;
     let due = schedule
         .is_due(now, last_success)
         .map_err(ScheduledEnvironmentalRefreshError::Schedule)?;
