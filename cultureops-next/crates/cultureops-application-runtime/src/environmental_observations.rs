@@ -5,9 +5,9 @@ use cultureops_core::{
 };
 use cultureops_green_tech::{
     summarize_satellite_environmental_correlation, EnvironmentalObservationRegister,
-    EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSiteRegister,
-    NasaPowerDailyValue, NasaPowerFao56Error, NasaPowerFao56Series,
-    SatelliteEnvironmentalCorrelation, SatelliteEnvironmentalCorrelationError,
+    EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSiteRegister, NasaPowerDailyValue,
+    NasaPowerFao56Error, NasaPowerFao56Series, SatelliteEnvironmentalCorrelation,
+    SatelliteEnvironmentalCorrelationError,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -157,23 +157,34 @@ pub fn load_authenticated_environmental_series<S>(
     location_id: &cultureops_green_tech::EnvironmentalLocationId,
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
-) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::ExternalEnvironmentalObservation>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let series = register.series_for(location_id, provider, parameter_code)
-        .into_iter().cloned().collect();
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series = register
+        .series_for(location_id, provider, parameter_code)
+        .into_iter()
+        .cloned()
+        .collect();
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(series)
 }
 
@@ -188,24 +199,40 @@ pub fn load_authenticated_environmental_series_in_window<S>(
     parameter_code: &str,
     window_from: i64,
     window_until: i64,
-) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::ExternalEnvironmentalObservation>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let series = register.series_overlapping_window(
-        location_id, provider, parameter_code, window_from, window_until,
-    ).into_iter().cloned().collect();
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series = register
+        .series_overlapping_window(
+            location_id,
+            provider,
+            parameter_code,
+            window_from,
+            window_until,
+        )
+        .into_iter()
+        .cloned()
+        .collect();
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(series)
 }
 
@@ -219,22 +246,31 @@ pub fn load_authenticated_ndvi_environmental_coverage<S>(
     products: &[cultureops_green_tech::SatelliteNdviProduct],
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
-) -> Result<Vec<cultureops_green_tech::SatelliteEnvironmentalCoveragePoint>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::SatelliteEnvironmentalCoveragePoint>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let series = register.ndvi_environmental_coverage_series(site, products, provider, parameter_code);
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series =
+        register.ndvi_environmental_coverage_series(site, products, provider, parameter_code);
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(series)
 }
 
@@ -248,25 +284,33 @@ pub fn load_authenticated_ndmi_environmental_coverage<S>(
     products: &[cultureops_green_tech::SatelliteNdmiProduct],
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
-) -> Result<Vec<cultureops_green_tech::SatelliteEnvironmentalCoveragePoint>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::SatelliteEnvironmentalCoveragePoint>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let series = register.ndmi_environmental_coverage_series(site, products, provider, parameter_code);
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series =
+        register.ndmi_environmental_coverage_series(site, products, provider, parameter_code);
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(series)
 }
-
 
 /// Computes an authenticated NDVI/environment correlation from uniquely matched,
 /// accepted observations in the caller's local scope.
@@ -287,17 +331,22 @@ where
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     let pairs = register.ndvi_environmental_pairs(site, products, provider, parameter_code);
     let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
         .map_err(EnvironmentalObservationRuntimeError::Analysis);
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     result
 }
 
@@ -320,20 +369,24 @@ where
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     let pairs = register.ndmi_environmental_pairs(site, products, provider, parameter_code);
     let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
         .map_err(EnvironmentalObservationRuntimeError::Analysis);
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     result
 }
-
 
 /// Computes NDVI/environment correlation from satellite products and environmental
 /// observations already persisted in the authenticated user's SQLite scope.
@@ -355,19 +408,25 @@ where
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let observations = transaction.load_environmental_observations(sites)
+    let observations = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let products = transaction.list_satellite_ndvi_products_chronological()
+    let products = transaction
+        .list_satellite_ndvi_products_chronological()
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     let pairs = observations.ndvi_environmental_pairs(site, &products, provider, parameter_code);
     let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
         .map_err(EnvironmentalObservationRuntimeError::Analysis);
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     result
 }
 
@@ -389,19 +448,25 @@ where
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let observations = transaction.load_environmental_observations(sites)
+    let observations = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let products = transaction.list_satellite_ndmi_products_chronological()
+    let products = transaction
+        .list_satellite_ndmi_products_chronological()
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     let pairs = observations.ndmi_environmental_pairs(site, &products, provider, parameter_code);
     let result = summarize_satellite_environmental_correlation(&pairs, minimum_samples)
         .map_err(EnvironmentalObservationRuntimeError::Analysis);
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     result
 }
 
@@ -418,24 +483,40 @@ pub fn load_authenticated_environmental_evidence_for_satellite<S>(
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
     acquired_at: i64,
-) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::ExternalEnvironmentalObservation>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let evidence = register.observations_aligned_with_satellite_footprint(
-        site, footprint_wgs84, provider, parameter_code, acquired_at,
-    ).into_iter().cloned().collect();
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let evidence = register
+        .observations_aligned_with_satellite_footprint(
+            site,
+            footprint_wgs84,
+            provider,
+            parameter_code,
+            acquired_at,
+        )
+        .into_iter()
+        .cloned()
+        .collect();
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(evidence)
 }
 
@@ -449,13 +530,23 @@ pub fn load_authenticated_environmental_evidence_for_ndvi<S>(
     product: &cultureops_green_tech::SatelliteNdviProduct,
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
-) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::ExternalEnvironmentalObservation>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     load_authenticated_environmental_evidence_for_satellite(
-        sessions, credential, store, sites, site, product.bbox_wgs84(),
-        provider, parameter_code, product.acquired_at(),
+        sessions,
+        credential,
+        store,
+        sites,
+        site,
+        product.bbox_wgs84(),
+        provider,
+        parameter_code,
+        product.acquired_at(),
     )
 }
 
@@ -470,13 +561,23 @@ pub fn load_authenticated_environmental_evidence_for_ndmi<S>(
     product: &cultureops_green_tech::SatelliteNdmiProduct,
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
-) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::ExternalEnvironmentalObservation>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     load_authenticated_environmental_evidence_for_satellite(
-        sessions, credential, store, sites, site, product.bbox_wgs84(),
-        provider, parameter_code, product.acquired_at(),
+        sessions,
+        credential,
+        store,
+        sites,
+        site,
+        product.bbox_wgs84(),
+        provider,
+        parameter_code,
+        product.acquired_at(),
     )
 }
 
@@ -490,24 +591,34 @@ pub fn load_authenticated_environmental_evidence_at<S>(
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
     timestamp: i64,
-) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+) -> Result<
+    Vec<cultureops_green_tech::ExternalEnvironmentalObservation>,
+    EnvironmentalObservationRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
 {
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let evidence = register.observations_covering_timestamp(
-        location_id, provider, parameter_code, timestamp,
-    ).into_iter().cloned().collect();
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let evidence = register
+        .observations_covering_timestamp(location_id, provider, parameter_code, timestamp)
+        .into_iter()
+        .cloned()
+        .collect();
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(evidence)
 }
 
@@ -584,13 +695,24 @@ mod tests {
         let credential = SessionCredential::new("ok");
         let site = EnvironmentalSite::new(
             EnvironmentalLocationId::parse("correlation-plot").unwrap(),
-            "Correlation plot", 36.75, 3.05, None,
-        ).unwrap();
+            "Correlation plot",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
 
         let result = summarize_authenticated_ndvi_environmental_correlation(
-            &sessions, &credential, &store, &sites, &site, &[],
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &site,
+            &[],
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            3,
         );
         assert!(matches!(
             result,
@@ -601,8 +723,15 @@ mod tests {
 
         let missing_credential = SessionCredential::new("");
         let unauthorized = summarize_authenticated_ndmi_environmental_correlation(
-            &sessions, &missing_credential, &store, &sites, &site, &[],
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+            &sessions,
+            &missing_credential,
+            &store,
+            &sites,
+            &site,
+            &[],
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            3,
         );
         assert!(matches!(
             unauthorized,
@@ -632,13 +761,23 @@ mod tests {
         let credential = SessionCredential::new("ok");
         let site = EnvironmentalSite::new(
             EnvironmentalLocationId::parse("stored-correlation-plot").unwrap(),
-            "Stored correlation plot", 36.75, 3.05, None,
-        ).unwrap();
+            "Stored correlation plot",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
 
         let ndvi = summarize_authenticated_stored_ndvi_environmental_correlation(
-            &sessions, &credential, &store, &sites, &site,
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &site,
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            3,
         );
         assert!(matches!(
             ndvi,
@@ -648,8 +787,14 @@ mod tests {
         ));
 
         let ndmi = summarize_authenticated_stored_ndmi_environmental_correlation(
-            &sessions, &credential, &store, &sites, &site,
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 3,
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &site,
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            3,
         );
         assert!(matches!(
             ndmi,
@@ -728,43 +873,77 @@ mod tests {
             "https://power.larc.nasa.gov/api/"
         );
         let windowed = load_authenticated_environmental_series_in_window(
-            &sessions, &credential, &store, &sites,
+            &sessions,
+            &credential,
+            &store,
+            &sites,
             &EnvironmentalLocationId::parse("plot-1").unwrap(),
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR",
-            1_700_086_400, 1_700_086_400,
-        ).unwrap();
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            1_700_086_400,
+            1_700_086_400,
+        )
+        .unwrap();
         assert_eq!(windowed.len(), 1);
         assert_eq!(windowed[0].unit_code(), "mm");
 
         let at_acquisition = load_authenticated_environmental_evidence_at(
-            &sessions, &credential, &store, &sites,
+            &sessions,
+            &credential,
+            &store,
+            &sites,
             &EnvironmentalLocationId::parse("plot-1").unwrap(),
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_400,
-        ).unwrap();
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            1_700_086_400,
+        )
+        .unwrap();
         assert_eq!(at_acquisition.len(), 1);
         assert_eq!(at_acquisition[0].id().as_str(), "nasa-power-1");
         assert_eq!(at_acquisition[0].unit_code(), "mm");
         let outside_interval = load_authenticated_environmental_evidence_at(
-            &sessions, &credential, &store, &sites,
+            &sessions,
+            &credential,
+            &store,
+            &sites,
             &EnvironmentalLocationId::parse("plot-1").unwrap(),
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_401,
-        ).unwrap();
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            1_700_086_401,
+        )
+        .unwrap();
         assert!(outside_interval.is_empty());
 
         let aligned = load_authenticated_environmental_evidence_for_satellite(
-            &sessions, &credential, &store, &sites,
-            sites.site(&EnvironmentalLocationId::parse("plot-1").unwrap()).unwrap(),
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            sites
+                .site(&EnvironmentalLocationId::parse("plot-1").unwrap())
+                .unwrap(),
             [3.0, 36.7, 3.1, 36.8],
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_400,
-        ).unwrap();
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            1_700_086_400,
+        )
+        .unwrap();
         assert_eq!(aligned.len(), 1);
         assert_eq!(aligned[0].id().as_str(), "nasa-power-1");
         let outside_footprint = load_authenticated_environmental_evidence_for_satellite(
-            &sessions, &credential, &store, &sites,
-            sites.site(&EnvironmentalLocationId::parse("plot-1").unwrap()).unwrap(),
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            sites
+                .site(&EnvironmentalLocationId::parse("plot-1").unwrap())
+                .unwrap(),
             [3.1, 36.7, 3.2, 36.8],
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR", 1_700_086_400,
-        ).unwrap();
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+            1_700_086_400,
+        )
+        .unwrap();
         assert!(outside_footprint.is_empty());
 
         let other_context = ApplicationContext::new(
@@ -853,8 +1032,13 @@ mod tests {
         .unwrap();
 
         let series = load_authenticated_nasa_power_fao56_series(
-            &sessions, &credential, &store, &sites, &site,
-        ).unwrap();
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &site,
+        )
+        .unwrap();
         assert_eq!(series.day_count(), 1);
         assert!(series.reference_et0_mm_day().unwrap()[0] > 0.0);
 
@@ -926,11 +1110,20 @@ mod tests {
         .collect::<Vec<_>>();
         let register = EnvironmentalObservationRegister::new(records, &sites).unwrap();
         upsert_authenticated_environmental_observations(
-            &sessions, &credential, &store, &sites, &register,
-        ).unwrap();
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &register,
+        )
+        .unwrap();
 
         let result = load_authenticated_nasa_power_fao56_series(
-            &sessions, &credential, &store, &sites, &site,
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &site,
         );
         assert!(matches!(
             result,
@@ -942,5 +1135,4 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }

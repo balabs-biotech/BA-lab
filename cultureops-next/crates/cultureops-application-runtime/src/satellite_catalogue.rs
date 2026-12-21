@@ -64,22 +64,38 @@ where
     if credential.is_empty() {
         return Err(SatelliteCatalogueRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(SatelliteCatalogueRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let storage_error = |error| SatelliteCatalogueRuntimeError::Ingestion(
-        SatelliteEvidenceIngestionError::Persistence(error));
+    let storage_error = |error| {
+        SatelliteCatalogueRuntimeError::Ingestion(SatelliteEvidenceIngestionError::Persistence(
+            error,
+        ))
+    };
     let read = store.begin_local(&scope).map_err(storage_error)?;
-    let evidence = read.list_satellite_scene_evidence().map_err(storage_error)?;
+    let evidence = read
+        .list_satellite_scene_evidence()
+        .map_err(storage_error)?;
     let catalogue = cultureops_green_tech::SatelliteSceneCatalogue::new(
-        evidence.iter().map(|item| item.scene().clone()).collect()
-    ).map_err(|_| storage_error(SqliteStorageError::InvalidStoredSatelliteEvidence))?;
-    let matching_ids: std::collections::HashSet<_> = catalogue.query(query)
-        .into_iter().map(|scene| scene.id().clone()).collect();
-    let mut matches: Vec<_> = evidence.into_iter()
-        .filter(|item| matching_ids.contains(item.scene().id())).collect();
-    matches.sort_by(|a, b| b.scene().acquired_at().cmp(&a.scene().acquired_at())
-        .then_with(|| a.scene().id().as_str().cmp(b.scene().id().as_str())));
+        evidence.iter().map(|item| item.scene().clone()).collect(),
+    )
+    .map_err(|_| storage_error(SqliteStorageError::InvalidStoredSatelliteEvidence))?;
+    let matching_ids: std::collections::HashSet<_> = catalogue
+        .query(query)
+        .into_iter()
+        .map(|scene| scene.id().clone())
+        .collect();
+    let mut matches: Vec<_> = evidence
+        .into_iter()
+        .filter(|item| matching_ids.contains(item.scene().id()))
+        .collect();
+    matches.sort_by(|a, b| {
+        b.scene()
+            .acquired_at()
+            .cmp(&a.scene().acquired_at())
+            .then_with(|| a.scene().id().as_str().cmp(b.scene().id().as_str()))
+    });
     read.commit().map_err(storage_error)?;
     Ok(matches)
 }
@@ -98,8 +114,10 @@ where
     S: SessionAuthenticationPort,
 {
     let mut evidence = query_cached_satellite_scenes(sessions, credential, store, query)?;
-    evidence.retain(|item| item.scene().provider() == provider
-        && collection.map_or(true, |name| item.scene().collection() == name));
+    evidence.retain(|item| {
+        item.scene().provider() == provider
+            && collection.map_or(true, |name| item.scene().collection() == name)
+    });
     Ok(evidence)
 }
 
@@ -218,28 +236,63 @@ mod tests {
         other_read.commit().unwrap();
 
         let cached = query_cached_satellite_scenes(
-            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query
-        ).unwrap();
+            &TrustedSessions,
+            &SessionCredential::new("valid-session"),
+            &store,
+            &query,
+        )
+        .unwrap();
         assert_eq!(cached, scenes);
-        assert_eq!(query_cached_satellite_provider(
-            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query,
-            EnvironmentalProvider::CopernicusSentinel2, Some("sentinel-2-l2a")
-        ).unwrap(), scenes);
+        assert_eq!(
+            query_cached_satellite_provider(
+                &TrustedSessions,
+                &SessionCredential::new("valid-session"),
+                &store,
+                &query,
+                EnvironmentalProvider::CopernicusSentinel2,
+                Some("sentinel-2-l2a")
+            )
+            .unwrap(),
+            scenes
+        );
         assert!(query_cached_satellite_provider(
-            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query,
-            EnvironmentalProvider::NasaModis, None
-        ).unwrap().is_empty());
+            &TrustedSessions,
+            &SessionCredential::new("valid-session"),
+            &store,
+            &query,
+            EnvironmentalProvider::NasaModis,
+            None
+        )
+        .unwrap()
+        .is_empty());
         assert!(query_cached_satellite_provider(
-            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query,
-            EnvironmentalProvider::CopernicusSentinel2, Some("other")
-        ).unwrap().is_empty());
+            &TrustedSessions,
+            &SessionCredential::new("valid-session"),
+            &store,
+            &query,
+            EnvironmentalProvider::CopernicusSentinel2,
+            Some("other")
+        )
+        .unwrap()
+        .is_empty());
         let excluded = SatelliteSceneQuery::new(None, None, None, Some(5.0)).unwrap();
         assert!(query_cached_satellite_scenes(
-            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &excluded
-        ).unwrap().is_empty());
-        assert!(matches!(query_cached_satellite_scenes(
-            &TrustedSessions, &SessionCredential::new(""), &store, &query
-        ), Err(SatelliteCatalogueRuntimeError::MissingCredential)));
+            &TrustedSessions,
+            &SessionCredential::new("valid-session"),
+            &store,
+            &excluded
+        )
+        .unwrap()
+        .is_empty());
+        assert!(matches!(
+            query_cached_satellite_scenes(
+                &TrustedSessions,
+                &SessionCredential::new(""),
+                &store,
+                &query
+            ),
+            Err(SatelliteCatalogueRuntimeError::MissingCredential)
+        ));
 
         drop(store);
         let _ = std::fs::remove_file(database);

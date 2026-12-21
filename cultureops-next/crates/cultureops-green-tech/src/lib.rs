@@ -24,8 +24,8 @@ pub use reference_evapotranspiration::{
 };
 pub use refresh_schedule::*;
 pub use satellite_moisture_index::{
-    calculate_normalized_difference_moisture_index, compare_ndmi_products, SatelliteNdmiError,
-    SatelliteNdmiProduct, SatelliteNdmiTemporalChange, SatelliteNdmiTrend, summarize_ndmi_trend,
+    calculate_normalized_difference_moisture_index, compare_ndmi_products, summarize_ndmi_trend,
+    SatelliteNdmiError, SatelliteNdmiProduct, SatelliteNdmiTemporalChange, SatelliteNdmiTrend,
     SATELLITE_NDMI_ALGORITHM_VERSION,
 };
 pub use soil_water_stress::{
@@ -668,15 +668,33 @@ pub struct SatelliteEnvironmentalCoveragePoint {
 }
 
 impl SatelliteEnvironmentalCoveragePoint {
-    pub fn scene_id(&self) -> &str { &self.scene_id }
-    pub fn acquired_at(&self) -> i64 { self.acquired_at }
-    pub fn index_code(&self) -> &'static str { self.index_code }
-    pub fn index_mean(&self) -> f64 { self.index_mean }
-    pub fn observation_count(&self) -> usize { self.observation_count }
-    pub fn accepted_count(&self) -> usize { self.accepted_count }
-    pub fn suspect_count(&self) -> usize { self.suspect_count }
-    pub fn no_data_count(&self) -> usize { self.no_data_count }
-    pub fn cloud_contaminated_count(&self) -> usize { self.cloud_contaminated_count }
+    pub fn scene_id(&self) -> &str {
+        &self.scene_id
+    }
+    pub fn acquired_at(&self) -> i64 {
+        self.acquired_at
+    }
+    pub fn index_code(&self) -> &'static str {
+        self.index_code
+    }
+    pub fn index_mean(&self) -> f64 {
+        self.index_mean
+    }
+    pub fn observation_count(&self) -> usize {
+        self.observation_count
+    }
+    pub fn accepted_count(&self) -> usize {
+        self.accepted_count
+    }
+    pub fn suspect_count(&self) -> usize {
+        self.suspect_count
+    }
+    pub fn no_data_count(&self) -> usize {
+        self.no_data_count
+    }
+    pub fn cloud_contaminated_count(&self) -> usize {
+        self.cloud_contaminated_count
+    }
 }
 
 /// A quality-screened pair between one satellite index acquisition and one
@@ -694,13 +712,27 @@ pub struct SatelliteEnvironmentalPair {
 }
 
 impl SatelliteEnvironmentalPair {
-    pub fn scene_id(&self) -> &str { &self.scene_id }
-    pub fn acquired_at(&self) -> i64 { self.acquired_at }
-    pub fn index_code(&self) -> &'static str { self.index_code }
-    pub fn index_mean(&self) -> f64 { self.index_mean }
-    pub fn observation_id(&self) -> &str { &self.observation_id }
-    pub fn environmental_value(&self) -> f64 { self.environmental_value }
-    pub fn environmental_unit(&self) -> &str { &self.environmental_unit }
+    pub fn scene_id(&self) -> &str {
+        &self.scene_id
+    }
+    pub fn acquired_at(&self) -> i64 {
+        self.acquired_at
+    }
+    pub fn index_code(&self) -> &'static str {
+        self.index_code
+    }
+    pub fn index_mean(&self) -> f64 {
+        self.index_mean
+    }
+    pub fn observation_id(&self) -> &str {
+        &self.observation_id
+    }
+    pub fn environmental_value(&self) -> f64 {
+        self.environmental_value
+    }
+    pub fn environmental_unit(&self) -> &str {
+        &self.environmental_unit
+    }
 }
 
 /// Result of a Pearson comparison between a satellite index and one
@@ -713,9 +745,15 @@ pub struct SatelliteEnvironmentalCorrelation {
 }
 
 impl SatelliteEnvironmentalCorrelation {
-    pub fn sample_count(&self) -> usize { self.sample_count }
-    pub fn environmental_unit(&self) -> &str { &self.environmental_unit }
-    pub fn pearson_r(&self) -> f64 { self.pearson_r }
+    pub fn sample_count(&self) -> usize {
+        self.sample_count
+    }
+    pub fn environmental_unit(&self) -> &str {
+        &self.environmental_unit
+    }
+    pub fn pearson_r(&self) -> f64 {
+        self.pearson_r
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -743,7 +781,11 @@ pub fn summarize_satellite_environmental_correlation(
 
     let n = pairs.len() as f64;
     let mean_x = pairs.iter().map(|pair| pair.index_mean).sum::<f64>() / n;
-    let mean_y = pairs.iter().map(|pair| pair.environmental_value).sum::<f64>() / n;
+    let mean_y = pairs
+        .iter()
+        .map(|pair| pair.environmental_value)
+        .sum::<f64>()
+        / n;
     let mut covariance = 0.0;
     let mut variance_x = 0.0;
     let mut variance_y = 0.0;
@@ -809,13 +851,24 @@ impl EnvironmentalObservationRegister {
     ) -> Vec<SatelliteEnvironmentalCoveragePoint> {
         let mut products = products.iter().collect::<Vec<_>>();
         products.sort_by(|left, right| {
-            left.acquired_at().cmp(&right.acquired_at())
+            left.acquired_at()
+                .cmp(&right.acquired_at())
                 .then_with(|| left.scene_id().cmp(right.scene_id()))
         });
-        products.into_iter().map(|product| {
-            let matches = self.observations_aligned_with_ndvi(site, product, provider, parameter_code);
-            Self::coverage_point(product.scene_id(), product.acquired_at(), "NDVI", product.mean(), matches)
-        }).collect()
+        products
+            .into_iter()
+            .map(|product| {
+                let matches =
+                    self.observations_aligned_with_ndvi(site, product, provider, parameter_code);
+                Self::coverage_point(
+                    product.scene_id(),
+                    product.acquired_at(),
+                    "NDVI",
+                    product.mean(),
+                    matches,
+                )
+            })
+            .collect()
     }
 
     /// Builds an acquisition-ordered NDMI coverage series. NDMI is an indicator
@@ -829,10 +882,20 @@ impl EnvironmentalObservationRegister {
     ) -> Vec<SatelliteEnvironmentalCoveragePoint> {
         let mut products = products.iter().collect::<Vec<_>>();
         products.sort_by_key(|product| (product.acquired_at(), product.scene_id()));
-        products.into_iter().map(|product| {
-            let matches = self.observations_aligned_with_ndmi(site, product, provider, parameter_code);
-            Self::coverage_point(product.scene_id(), product.acquired_at(), "NDMI", product.mean(), matches)
-        }).collect()
+        products
+            .into_iter()
+            .map(|product| {
+                let matches =
+                    self.observations_aligned_with_ndmi(site, product, provider, parameter_code);
+                Self::coverage_point(
+                    product.scene_id(),
+                    product.acquired_at(),
+                    "NDMI",
+                    product.mean(),
+                    matches,
+                )
+            })
+            .collect()
     }
 
     fn coverage_point(
@@ -877,11 +940,11 @@ impl EnvironmentalObservationRegister {
     ) -> Vec<SatelliteEnvironmentalPair> {
         let mut pairs = Vec::new();
         for product in products {
-            let accepted = self.observations_aligned_with_ndvi(
-                site, product, provider, parameter_code,
-            ).into_iter().filter(|observation| {
-                observation.quality() == EnvironmentalQuality::Accepted
-            }).collect::<Vec<_>>();
+            let accepted = self
+                .observations_aligned_with_ndvi(site, product, provider, parameter_code)
+                .into_iter()
+                .filter(|observation| observation.quality() == EnvironmentalQuality::Accepted)
+                .collect::<Vec<_>>();
             if accepted.len() == 1 {
                 let observation = accepted[0];
                 pairs.push(SatelliteEnvironmentalPair {
@@ -895,8 +958,11 @@ impl EnvironmentalObservationRegister {
                 });
             }
         }
-        pairs.sort_by(|left, right| left.acquired_at.cmp(&right.acquired_at)
-            .then_with(|| left.scene_id.cmp(&right.scene_id)));
+        pairs.sort_by(|left, right| {
+            left.acquired_at
+                .cmp(&right.acquired_at)
+                .then_with(|| left.scene_id.cmp(&right.scene_id))
+        });
         pairs
     }
 
@@ -911,11 +977,11 @@ impl EnvironmentalObservationRegister {
     ) -> Vec<SatelliteEnvironmentalPair> {
         let mut pairs = Vec::new();
         for product in products {
-            let accepted = self.observations_aligned_with_ndmi(
-                site, product, provider, parameter_code,
-            ).into_iter().filter(|observation| {
-                observation.quality() == EnvironmentalQuality::Accepted
-            }).collect::<Vec<_>>();
+            let accepted = self
+                .observations_aligned_with_ndmi(site, product, provider, parameter_code)
+                .into_iter()
+                .filter(|observation| observation.quality() == EnvironmentalQuality::Accepted)
+                .collect::<Vec<_>>();
             if accepted.len() == 1 {
                 let observation = accepted[0];
                 pairs.push(SatelliteEnvironmentalPair {
@@ -929,8 +995,11 @@ impl EnvironmentalObservationRegister {
                 });
             }
         }
-        pairs.sort_by(|left, right| left.acquired_at.cmp(&right.acquired_at)
-            .then_with(|| left.scene_id.cmp(&right.scene_id)));
+        pairs.sort_by(|left, right| {
+            left.acquired_at
+                .cmp(&right.acquired_at)
+                .then_with(|| left.scene_id.cmp(&right.scene_id))
+        });
         pairs
     }
 
@@ -942,18 +1011,22 @@ impl EnvironmentalObservationRegister {
         provider: EnvironmentalProvider,
         parameter_code: &str,
     ) -> Vec<&ExternalEnvironmentalObservation> {
-        let mut series = self.observations.iter()
+        let mut series = self
+            .observations
+            .iter()
             .filter(|observation| {
                 observation.location_id() == location_id
                     && observation.provider() == provider
                     && observation.parameter_code() == parameter_code
             })
             .collect::<Vec<_>>();
-        series.sort_by_key(|observation| (
-            observation.observed_until(),
-            observation.observed_from(),
-            observation.id().as_str(),
-        ));
+        series.sort_by_key(|observation| {
+            (
+                observation.observed_until(),
+                observation.observed_from(),
+                observation.id().as_str(),
+            )
+        });
         series
     }
 
@@ -971,7 +1044,9 @@ impl EnvironmentalObservationRegister {
         if window_from > window_until {
             return Vec::new();
         }
-        let mut series = self.observations.iter()
+        let mut series = self
+            .observations
+            .iter()
             .filter(|observation| {
                 observation.location_id() == location_id
                     && observation.provider() == provider
@@ -980,11 +1055,13 @@ impl EnvironmentalObservationRegister {
                     && observation.observed_until() >= window_from
             })
             .collect::<Vec<_>>();
-        series.sort_by_key(|observation| (
-            observation.observed_until(),
-            observation.observed_from(),
-            observation.id().as_str(),
-        ));
+        series.sort_by_key(|observation| {
+            (
+                observation.observed_until(),
+                observation.observed_from(),
+                observation.id().as_str(),
+            )
+        });
         series
     }
 
@@ -998,7 +1075,9 @@ impl EnvironmentalObservationRegister {
         parameter_code: &str,
         timestamp: i64,
     ) -> Vec<&ExternalEnvironmentalObservation> {
-        let mut matches = self.observations.iter()
+        let mut matches = self
+            .observations
+            .iter()
             .filter(|observation| {
                 observation.location_id() == location_id
                     && observation.provider() == provider
@@ -1007,11 +1086,13 @@ impl EnvironmentalObservationRegister {
                     && observation.observed_until() >= timestamp
             })
             .collect::<Vec<_>>();
-        matches.sort_by_key(|observation| (
-            observation.observed_from(),
-            observation.observed_until(),
-            observation.id().as_str(),
-        ));
+        matches.sort_by_key(|observation| {
+            (
+                observation.observed_from(),
+                observation.observed_until(),
+                observation.id().as_str(),
+            )
+        });
         matches
     }
 
@@ -1046,9 +1127,7 @@ impl EnvironmentalObservationRegister {
             return Vec::new();
         }
 
-        self.observations_covering_timestamp(
-            site.id(), provider, parameter_code, acquired_at,
-        )
+        self.observations_covering_timestamp(site.id(), provider, parameter_code, acquired_at)
     }
 
     /// Aligns a NASA POWER (or other provider) observation series to an NDVI
@@ -1061,7 +1140,11 @@ impl EnvironmentalObservationRegister {
         parameter_code: &str,
     ) -> Vec<&'a ExternalEnvironmentalObservation> {
         self.observations_aligned_with_satellite_footprint(
-            site, product.bbox_wgs84(), provider, parameter_code, product.acquired_at(),
+            site,
+            product.bbox_wgs84(),
+            provider,
+            parameter_code,
+            product.acquired_at(),
         )
     }
 
@@ -1075,7 +1158,11 @@ impl EnvironmentalObservationRegister {
         parameter_code: &str,
     ) -> Vec<&'a ExternalEnvironmentalObservation> {
         self.observations_aligned_with_satellite_footprint(
-            site, product.bbox_wgs84(), provider, parameter_code, product.acquired_at(),
+            site,
+            product.bbox_wgs84(),
+            provider,
+            parameter_code,
+            product.acquired_at(),
         )
     }
 
@@ -1186,7 +1273,8 @@ mod tests {
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Accepted,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
         let other_parameter = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("env-observation-3").unwrap(),
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
@@ -1202,14 +1290,20 @@ mod tests {
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Accepted,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            "Field", 36.75, 3.05, None,
-        ).unwrap()]).unwrap();
-        let register = EnvironmentalObservationRegister::new(
-            vec![later, other_parameter, first], &sites,
-        ).unwrap();
+            "Field",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()])
+        .unwrap();
+        let register =
+            EnvironmentalObservationRegister::new(vec![later, other_parameter, first], &sites)
+                .unwrap();
         let series = register.series_for(
             &EnvironmentalLocationId::parse("location-field-1").unwrap(),
             EnvironmentalProvider::NasaPower,
@@ -1227,21 +1321,49 @@ mod tests {
         let mut record = observation();
         let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            "Field", 36.75, 3.05, None,
-        ).unwrap()]).unwrap();
+            "Field",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()])
+        .unwrap();
         let register = EnvironmentalObservationRegister::new(vec![record.clone()], &sites).unwrap();
         let location = EnvironmentalLocationId::parse("location-field-1").unwrap();
 
-        assert_eq!(register.observations_covering_timestamp(
-            &location, EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_000_000,
-        ).len(), 1);
-        assert_eq!(register.observations_covering_timestamp(
-            &location, EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_400,
-        ).len(), 1);
-        assert!(register.observations_covering_timestamp(
-            &location, EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_401,
-        ).is_empty());
-        record = record.with_source_metadata_json("{\"fixture\":true}").unwrap();
+        assert_eq!(
+            register
+                .observations_covering_timestamp(
+                    &location,
+                    EnvironmentalProvider::NasaPower,
+                    "relative_humidity",
+                    1_800_000_000,
+                )
+                .len(),
+            1
+        );
+        assert_eq!(
+            register
+                .observations_covering_timestamp(
+                    &location,
+                    EnvironmentalProvider::NasaPower,
+                    "relative_humidity",
+                    1_800_086_400,
+                )
+                .len(),
+            1
+        );
+        assert!(register
+            .observations_covering_timestamp(
+                &location,
+                EnvironmentalProvider::NasaPower,
+                "relative_humidity",
+                1_800_086_401,
+            )
+            .is_empty());
+        record = record
+            .with_source_metadata_json("{\"fixture\":true}")
+            .unwrap();
         assert_eq!(record.unit_code(), "%");
     }
 
@@ -1250,27 +1372,50 @@ mod tests {
         let earlier = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("window-before").unwrap(),
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            EnvironmentalProvider::NasaPower, "POWER", "relative_humidity", 60.0, "%",
-            1_700_000_000, 1_700_086_400, 1_700_100_000, Some(55_000.0),
-            EnvironmentalObservationKind::GriddedEstimate, EnvironmentalQuality::Accepted,
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            60.0,
+            "%",
+            1_700_000_000,
+            1_700_086_400,
+            1_700_100_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
         let overlapping = observation();
         let later = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("window-after").unwrap(),
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            EnvironmentalProvider::NasaPower, "POWER", "relative_humidity", 55.0, "%",
-            1_800_086_400, 1_800_172_800, 1_800_200_000, Some(55_000.0),
-            EnvironmentalObservationKind::GriddedEstimate, EnvironmentalQuality::Accepted,
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "relative_humidity",
+            55.0,
+            "%",
+            1_800_086_400,
+            1_800_172_800,
+            1_800_200_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            "Field", 36.75, 3.05, None,
-        ).unwrap()]).unwrap();
-        let register = EnvironmentalObservationRegister::new(
-            vec![later, overlapping, earlier], &sites,
-        ).unwrap();
+            "Field",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()])
+        .unwrap();
+        let register =
+            EnvironmentalObservationRegister::new(vec![later, overlapping, earlier], &sites)
+                .unwrap();
 
         let series = register.series_overlapping_window(
             &EnvironmentalLocationId::parse("location-field-1").unwrap(),
@@ -1283,11 +1428,15 @@ mod tests {
         assert_eq!(series[0].id().as_str(), "env-observation-1");
         assert_eq!(series[1].id().as_str(), "window-after");
         assert!(series.iter().all(|record| record.unit_code() == "%"));
-        assert!(register.series_overlapping_window(
-            &EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            EnvironmentalProvider::NasaPower, "relative_humidity",
-            1_800_086_401, 1_800_086_400,
-        ).is_empty());
+        assert!(register
+            .series_overlapping_window(
+                &EnvironmentalLocationId::parse("location-field-1").unwrap(),
+                EnvironmentalProvider::NasaPower,
+                "relative_humidity",
+                1_800_086_401,
+                1_800_086_400,
+            )
+            .is_empty());
     }
 
     #[test]
@@ -1308,37 +1457,60 @@ mod tests {
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Suspect,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap();
+        )
+        .unwrap();
         let site = EnvironmentalSite::new(
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            "Field", 36.75, 3.05, None,
-        ).unwrap();
+            "Field",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
-        let register = EnvironmentalObservationRegister::new(vec![record, suspect], &sites).unwrap();
+        let register =
+            EnvironmentalObservationRegister::new(vec![record, suspect], &sites).unwrap();
 
         let aligned = register.observations_aligned_with_satellite_footprint(
-            &site, [3.0, 36.7, 3.1, 36.8],
-            EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_400,
+            &site,
+            [3.0, 36.7, 3.1, 36.8],
+            EnvironmentalProvider::NasaPower,
+            "relative_humidity",
+            1_800_086_400,
         );
         assert_eq!(aligned.len(), 2);
         assert_eq!(aligned[0].quality(), EnvironmentalQuality::Accepted);
         assert_eq!(aligned[1].quality(), EnvironmentalQuality::Suspect);
-        assert!(register.observations_aligned_with_satellite_footprint(
-            &site, [3.1, 36.7, 3.2, 36.8],
-            EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_400,
-        ).is_empty());
-        assert!(register.observations_aligned_with_satellite_footprint(
-            &site, [3.0, 36.7, 3.1, 36.8],
-            EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_401,
-        ).is_empty());
+        assert!(register
+            .observations_aligned_with_satellite_footprint(
+                &site,
+                [3.1, 36.7, 3.2, 36.8],
+                EnvironmentalProvider::NasaPower,
+                "relative_humidity",
+                1_800_086_400,
+            )
+            .is_empty());
+        assert!(register
+            .observations_aligned_with_satellite_footprint(
+                &site,
+                [3.0, 36.7, 3.1, 36.8],
+                EnvironmentalProvider::NasaPower,
+                "relative_humidity",
+                1_800_086_401,
+            )
+            .is_empty());
     }
 
     #[test]
     fn environmental_observations_align_directly_with_ndvi_and_ndmi_products() {
         let site = EnvironmentalSite::new(
             EnvironmentalLocationId::parse("location-field-1").unwrap(),
-            "Field", 36.75, 3.05, None,
-        ).unwrap();
+            "Field",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
         let register = EnvironmentalObservationRegister::new(vec![observation()], &sites).unwrap();
 
@@ -1350,14 +1522,29 @@ mod tests {
             Some(3.0),
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/scene-ndvi-alignment",
-        ).unwrap();
-        let ndvi_evidence = SatelliteSceneEvidence::new(ndvi_scene, vec![
-            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-        ]).unwrap();
-        let ndvi = SatelliteNdviProduct::new(
-            &ndvi_evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35,
-        ).unwrap();
+        )
+        .unwrap();
+        let ndvi_evidence = SatelliteSceneEvidence::new(
+            ndvi_scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let ndvi =
+            SatelliteNdviProduct::new(&ndvi_evidence, "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35)
+                .unwrap();
 
         let ndmi_scene = SatelliteScene::new(
             "scene-ndmi-alignment",
@@ -1367,20 +1554,40 @@ mod tests {
             Some(3.0),
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/scene-ndmi-alignment",
-        ).unwrap();
-        let ndmi_evidence = SatelliteSceneEvidence::new(ndmi_scene, vec![
-            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-            SatelliteAssetDescriptor::new("B11", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-        ]).unwrap();
-        let ndmi = SatelliteNdmiProduct::new(
-            &ndmi_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25,
-        ).unwrap();
+        )
+        .unwrap();
+        let ndmi_evidence = SatelliteSceneEvidence::new(
+            ndmi_scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let ndmi = SatelliteNdmiProduct::new(&ndmi_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25)
+            .unwrap();
 
         let ndvi_matches = register.observations_aligned_with_ndvi(
-            &site, &ndvi, EnvironmentalProvider::NasaPower, "relative_humidity",
+            &site,
+            &ndvi,
+            EnvironmentalProvider::NasaPower,
+            "relative_humidity",
         );
         let ndmi_matches = register.observations_aligned_with_ndmi(
-            &site, &ndmi, EnvironmentalProvider::NasaPower, "relative_humidity",
+            &site,
+            &ndmi,
+            EnvironmentalProvider::NasaPower,
+            "relative_humidity",
         );
         assert_eq!(ndvi_matches.len(), 1);
         assert_eq!(ndmi_matches.len(), 1);
@@ -2261,8 +2468,12 @@ mod satellite_environmental_coverage_series_tests {
     fn site() -> EnvironmentalSite {
         EnvironmentalSite::new(
             EnvironmentalLocationId::parse("coverage-site").unwrap(),
-            "Coverage site", 36.75, 3.05, None,
-        ).unwrap()
+            "Coverage site",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()
     }
 
     fn observation(quality: EnvironmentalQuality, id: &str) -> ExternalEnvironmentalObservation {
@@ -2281,19 +2492,39 @@ mod satellite_environmental_coverage_series_tests {
             EnvironmentalObservationKind::GriddedEstimate,
             quality,
             "https://power.larc.nasa.gov/api/temporal/daily",
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     fn ndvi(id: &str, acquired_at: i64) -> SatelliteNdviProduct {
         let scene = SatelliteScene::new(
-            id, EnvironmentalProvider::CopernicusSentinel2, "sentinel-2-l2a",
-            acquired_at, Some(2.0), [3.0, 36.7, 3.1, 36.8],
+            id,
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            acquired_at,
+            Some(2.0),
+            [3.0, 36.7, 3.1, 36.8],
             format!("https://catalogue.example/items/{id}"),
-        ).unwrap();
-        let evidence = SatelliteSceneEvidence::new(scene, vec![
-            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-        ]).unwrap();
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap();
         SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 0, -0.2, 0.8, 0.42).unwrap()
     }
 
@@ -2301,14 +2532,21 @@ mod satellite_environmental_coverage_series_tests {
     fn ndvi_pairs_require_one_accepted_spatially_and_temporally_aligned_record() {
         let site = site();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
-        let register = EnvironmentalObservationRegister::new(vec![
-            observation(EnvironmentalQuality::Accepted, "accepted-rain"),
-            observation(EnvironmentalQuality::Suspect, "suspect-rain"),
-        ], &sites).unwrap();
+        let register = EnvironmentalObservationRegister::new(
+            vec![
+                observation(EnvironmentalQuality::Accepted, "accepted-rain"),
+                observation(EnvironmentalQuality::Suspect, "suspect-rain"),
+            ],
+            &sites,
+        )
+        .unwrap();
 
         let pairs = register.ndvi_environmental_pairs(
             &site,
-            &[ndvi("matched-scene", 1_700_086_400), ndvi("gap-scene", 1_700_000_000)],
+            &[
+                ndvi("matched-scene", 1_700_086_400),
+                ndvi("gap-scene", 1_700_000_000),
+            ],
             EnvironmentalProvider::NasaPower,
             "PRECTOTCORR",
         );
@@ -2325,14 +2563,20 @@ mod satellite_environmental_coverage_series_tests {
     fn ndvi_pairs_reject_ambiguous_accepted_matches() {
         let site = site();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
-        let register = EnvironmentalObservationRegister::new(vec![
-            observation(EnvironmentalQuality::Accepted, "accepted-rain-a"),
-            observation(EnvironmentalQuality::Accepted, "accepted-rain-b"),
-        ], &sites).unwrap();
+        let register = EnvironmentalObservationRegister::new(
+            vec![
+                observation(EnvironmentalQuality::Accepted, "accepted-rain-a"),
+                observation(EnvironmentalQuality::Accepted, "accepted-rain-b"),
+            ],
+            &sites,
+        )
+        .unwrap();
 
         let pairs = register.ndvi_environmental_pairs(
-            &site, &[ndvi("ambiguous-scene", 1_700_086_400)],
-            EnvironmentalProvider::NasaPower, "PRECTOTCORR",
+            &site,
+            &[ndvi("ambiguous-scene", 1_700_086_400)],
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
         );
         assert!(pairs.is_empty());
     }
@@ -2352,8 +2596,10 @@ mod satellite_environmental_coverage_series_tests {
     #[test]
     fn correlation_reports_strong_positive_association_with_sample_metadata() {
         let pairs = vec![
-            pair(0.1, 1.0, "mm"), pair(0.2, 2.0, "mm"),
-            pair(0.3, 3.0, "mm"), pair(0.4, 4.0, "mm"),
+            pair(0.1, 1.0, "mm"),
+            pair(0.2, 2.0, "mm"),
+            pair(0.3, 3.0, "mm"),
+            pair(0.4, 4.0, "mm"),
         ];
         let result = summarize_satellite_environmental_correlation(&pairs, 3).unwrap();
         assert_eq!(result.sample_count(), 4);
@@ -2364,11 +2610,15 @@ mod satellite_environmental_coverage_series_tests {
     #[test]
     fn correlation_rejects_mixed_units_insufficient_samples_and_constant_axes() {
         assert_eq!(
-            summarize_satellite_environmental_correlation(&[pair(0.1, 1.0, "mm"), pair(0.2, 2.0, "%")], 2),
+            summarize_satellite_environmental_correlation(
+                &[pair(0.1, 1.0, "mm"), pair(0.2, 2.0, "%")],
+                2
+            ),
             Err(SatelliteEnvironmentalCorrelationError::InsufficientSamples)
         );
         let mixed = vec![
-            pair(0.1, 1.0, "mm"), pair(0.2, 2.0, "mm"),
+            pair(0.1, 1.0, "mm"),
+            pair(0.2, 2.0, "mm"),
             pair(0.3, 3.0, "%"),
         ];
         assert_eq!(
@@ -2376,7 +2626,8 @@ mod satellite_environmental_coverage_series_tests {
             Err(SatelliteEnvironmentalCorrelationError::InconsistentUnits)
         );
         let constant = vec![
-            pair(0.2, 1.0, "mm"), pair(0.2, 2.0, "mm"),
+            pair(0.2, 1.0, "mm"),
+            pair(0.2, 2.0, "mm"),
             pair(0.2, 3.0, "mm"),
         ];
         assert_eq!(
@@ -2389,14 +2640,21 @@ mod satellite_environmental_coverage_series_tests {
     fn coverage_series_preserves_gaps_and_separates_quality_counts() {
         let site = site();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
-        let register = EnvironmentalObservationRegister::new(vec![
-            observation(EnvironmentalQuality::Accepted, "accepted-rain"),
-            observation(EnvironmentalQuality::Suspect, "suspect-rain"),
-        ], &sites).unwrap();
+        let register = EnvironmentalObservationRegister::new(
+            vec![
+                observation(EnvironmentalQuality::Accepted, "accepted-rain"),
+                observation(EnvironmentalQuality::Suspect, "suspect-rain"),
+            ],
+            &sites,
+        )
+        .unwrap();
 
         let series = register.ndvi_environmental_coverage_series(
             &site,
-            &[ndvi("later-scene", 1_700_086_400), ndvi("earlier-scene", 1_700_000_000)],
+            &[
+                ndvi("later-scene", 1_700_086_400),
+                ndvi("earlier-scene", 1_700_000_000),
+            ],
             EnvironmentalProvider::NasaPower,
             "PRECTOTCORR",
         );

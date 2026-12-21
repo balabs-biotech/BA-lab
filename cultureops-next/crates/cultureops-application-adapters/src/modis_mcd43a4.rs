@@ -557,24 +557,40 @@ mod asset_pipeline_tests {
             _: Mcd43a4RasterWindowDecodeLimits,
         ) -> Result<super::Mcd43a2QualityRasterWindow, String> {
             super::Mcd43a2QualityRasterWindow::new(
-                2, 1, vec![0, 0], vec![1, 2],
+                2,
+                1,
+                vec![0, 0],
+                vec![1, 2],
                 Sentinel2RasterGrid::new(
-                    "EPSG:4326", [0.0001, 0.0, -1.0 + self.grid_shift, 0.0, -0.0001, 37.0],
+                    "EPSG:4326",
+                    [0.0001, 0.0, -1.0 + self.grid_shift, 0.0, -0.0001, 37.0],
                 ),
-            ).map_err(|e| format!("{e:?}"))
+            )
+            .map_err(|e| format!("{e:?}"))
         }
     }
 
     fn quality_evidence() -> SatelliteSceneEvidence {
         let scene = SatelliteScene::new(
-            "modis-quality-scene", EnvironmentalProvider::NasaModis, "MCD43A2_061",
-            1_800_000_000, Some(0.0), [-1.0, 35.0, 2.0, 37.0],
+            "modis-quality-scene",
+            EnvironmentalProvider::NasaModis,
+            "MCD43A2_061",
+            1_800_000_000,
+            Some(0.0),
+            [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/modis-quality-scene",
-        ).unwrap();
-        SatelliteSceneEvidence::new(scene, vec![
-            SatelliteAssetDescriptor::new("data", Some("application/x-hdf".to_owned()),
-                vec!["data".to_owned()]).unwrap(),
-        ]).unwrap()
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![SatelliteAssetDescriptor::new(
+                "data",
+                Some("application/x-hdf".to_owned()),
+                vec!["data".to_owned()],
+            )
+            .unwrap()],
+        )
+        .unwrap()
     }
 
     #[test]
@@ -585,27 +601,48 @@ mod asset_pipeline_tests {
         };
         let mut quality_asset = downloaded();
         quality_asset.scene_id = "modis-quality-scene".to_owned();
-        let run = |shift| super::calculate_mcd43a4_ndvi_with_quality(
-            &evidence(), &downloaded(), &quality_evidence(), &quality_asset,
-            &decoder, &QualityReader { grid_shift: shift },
-            Mcd43a4RasterWindowDecodeLimits::default(), super::Mcd43a2QualityPolicy::FullInversionsOnly,
-        );
+        let run = |shift| {
+            super::calculate_mcd43a4_ndvi_with_quality(
+                &evidence(),
+                &downloaded(),
+                &quality_evidence(),
+                &quality_asset,
+                &decoder,
+                &QualityReader { grid_shift: shift },
+                Mcd43a4RasterWindowDecodeLimits::default(),
+                super::Mcd43a2QualityPolicy::FullInversionsOnly,
+            )
+        };
         let result = run(0.0).unwrap();
         assert_eq!(result.product.valid_pixels(), 1);
         assert_eq!(result.product.no_data_pixels(), 1);
         assert_eq!(result.quality_rejected_pixels, 1);
         assert!((result.product.mean() - 0.5).abs() < 1e-12);
-        assert!(matches!(run(0.001), Err(super::Mcd43a4AssetPipelineError::MismatchedQualityGrid)));
+        assert!(matches!(
+            run(0.001),
+            Err(super::Mcd43a4AssetPipelineError::MismatchedQualityGrid)
+        ));
     }
 
     #[test]
     fn paired_quality_rejects_wrong_scene_identity() {
-        let decoder = FixtureDecoder { windows: vec![], layout: layout(1) };
-        assert!(matches!(super::calculate_mcd43a4_ndvi_with_quality(
-            &evidence(), &downloaded(), &quality_evidence(), &downloaded(),
-            &decoder, &QualityReader { grid_shift: 0.0 },
-            Mcd43a4RasterWindowDecodeLimits::default(), super::Mcd43a2QualityPolicy::FullInversionsOnly,
-        ), Err(super::Mcd43a4AssetPipelineError::AssetIdentityMismatch)));
+        let decoder = FixtureDecoder {
+            windows: vec![],
+            layout: layout(1),
+        };
+        assert!(matches!(
+            super::calculate_mcd43a4_ndvi_with_quality(
+                &evidence(),
+                &downloaded(),
+                &quality_evidence(),
+                &downloaded(),
+                &decoder,
+                &QualityReader { grid_shift: 0.0 },
+                Mcd43a4RasterWindowDecodeLimits::default(),
+                super::Mcd43a2QualityPolicy::FullInversionsOnly,
+            ),
+            Err(super::Mcd43a4AssetPipelineError::AssetIdentityMismatch)
+        ));
     }
 
     #[test]
@@ -1002,7 +1039,8 @@ pub fn calculate_mcd43a4_ndvi_from_downloaded_asset<D: Mcd43a4RasterWindowDecode
     limits: Mcd43a4RasterWindowDecodeLimits,
 ) -> Result<SatelliteNdviProduct, Mcd43a4AssetPipelineError> {
     calculate_mcd43a4_ndvi_internal(evidence, asset, decoder, limits, |window, accumulator| {
-        accumulator.push_window(&window.red_samples, &window.nir_samples)
+        accumulator
+            .push_window(&window.red_samples, &window.nir_samples)
             .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)
     })
 }
@@ -1027,7 +1065,10 @@ pub struct Mcd43a4QualityFilteredProduct {
 
 /// Requires matching acquisition time and footprint for the two MODIS products.
 /// The quality reader must decode the per-band MCD43A2 quality SDS for bands 1 and 2.
-pub fn calculate_mcd43a4_ndvi_with_quality<D: Mcd43a4RasterWindowDecoder, Q: Mcd43a2QualityWindowReader>(
+pub fn calculate_mcd43a4_ndvi_with_quality<
+    D: Mcd43a4RasterWindowDecoder,
+    Q: Mcd43a2QualityWindowReader,
+>(
     evidence: &SatelliteSceneEvidence,
     asset: &StacDownloadedAsset,
     quality_evidence: &SatelliteSceneEvidence,
@@ -1046,7 +1087,10 @@ pub fn calculate_mcd43a4_ndvi_with_quality<D: Mcd43a4RasterWindowDecoder, Q: Mcd
     }
     if quality_asset.scene_id != quality_scene.id().as_str()
         || quality_asset.key != "data"
-        || !quality_evidence.assets().iter().any(|candidate| candidate.key() == "data")
+        || !quality_evidence
+            .assets()
+            .iter()
+            .any(|candidate| candidate.key() == "data")
     {
         return Err(Mcd43a4AssetPipelineError::AssetIdentityMismatch);
     }
@@ -1056,18 +1100,30 @@ pub fn calculate_mcd43a4_ndvi_with_quality<D: Mcd43a4RasterWindowDecoder, Q: Mcd
         return Err(Mcd43a4AssetPipelineError::SceneMismatch);
     }
     let mut rejected = 0usize;
-    let product = calculate_mcd43a4_ndvi_internal(evidence, asset, decoder, limits, |window, accumulator| {
-        let quality = quality_reader.read_quality_window(quality_asset, window, limits)
-            .map_err(Mcd43a4AssetPipelineError::Decode)?;
-        quality.validate_alignment(window)?;
-        let before = accumulator.quality_rejected_pixels;
-        quality.accumulate_aligned_window(window, accumulator, policy)
-            .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)?;
-        rejected = rejected.checked_add(accumulator.quality_rejected_pixels - before)
-            .ok_or(Mcd43a4AssetPipelineError::InvalidWindow)?;
-        Ok(())
-    })?;
-    Ok(Mcd43a4QualityFilteredProduct { product, quality_rejected_pixels: rejected })
+    let product = calculate_mcd43a4_ndvi_internal(
+        evidence,
+        asset,
+        decoder,
+        limits,
+        |window, accumulator| {
+            let quality = quality_reader
+                .read_quality_window(quality_asset, window, limits)
+                .map_err(Mcd43a4AssetPipelineError::Decode)?;
+            quality.validate_alignment(window)?;
+            let before = accumulator.quality_rejected_pixels;
+            quality
+                .accumulate_aligned_window(window, accumulator, policy)
+                .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)?;
+            rejected = rejected
+                .checked_add(accumulator.quality_rejected_pixels - before)
+                .ok_or(Mcd43a4AssetPipelineError::InvalidWindow)?;
+            Ok(())
+        },
+    )?;
+    Ok(Mcd43a4QualityFilteredProduct {
+        product,
+        quality_rejected_pixels: rejected,
+    })
 }
 
 fn calculate_mcd43a4_ndvi_internal<D, F>(
@@ -1079,7 +1135,10 @@ fn calculate_mcd43a4_ndvi_internal<D, F>(
 ) -> Result<SatelliteNdviProduct, Mcd43a4AssetPipelineError>
 where
     D: Mcd43a4RasterWindowDecoder,
-    F: FnMut(&Mcd43a4RasterWindow, &mut Mcd43a4NdviAccumulator) -> Result<(), Mcd43a4AssetPipelineError>,
+    F: FnMut(
+        &Mcd43a4RasterWindow,
+        &mut Mcd43a4NdviAccumulator,
+    ) -> Result<(), Mcd43a4AssetPipelineError>,
 {
     if asset.scene_id != evidence.scene().id().as_str() {
         return Err(Mcd43a4AssetPipelineError::SceneMismatch);
@@ -1235,7 +1294,9 @@ where
         "Nadir_Reflectance[1]",
         "Nadir_Reflectance[2]",
         statistics.valid_pixels(),
-        statistics.no_data_pixels().checked_add(statistics.quality_rejected_pixels())
+        statistics
+            .no_data_pixels()
+            .checked_add(statistics.quality_rejected_pixels())
             .ok_or(Mcd43a4AssetPipelineError::InvalidWindow)?,
         statistics.zero_reflectance_pixels(),
         statistics.minimum(),

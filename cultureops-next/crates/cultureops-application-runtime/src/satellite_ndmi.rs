@@ -295,9 +295,9 @@ mod tests {
             list_authenticated_satellite_ndmi_products(&sessions, &credential, &store).unwrap(),
             vec![earlier_product, later_product]
         );
-        let trend = summarize_authenticated_satellite_ndmi_trend(
-            &sessions, &credential, &store,
-        ).unwrap().unwrap();
+        let trend = summarize_authenticated_satellite_ndmi_trend(&sessions, &credential, &store)
+            .unwrap()
+            .unwrap();
         assert_eq!(trend.sample_count(), 2);
         assert_eq!(trend.first_scene_id(), "runtime-ndmi-earlier");
         assert_eq!(trend.last_scene_id(), "runtime-ndmi-later");

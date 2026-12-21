@@ -1,8 +1,8 @@
 //! Typed SQLite persistence for provenance-bound Sentinel-2 NDMI products.
 
 use crate::{SqliteStorageError, SqliteTransaction};
-use cultureops_green_tech::{summarize_ndmi_trend, SatelliteNdmiProduct, SatelliteNdmiTrend};
 use cultureops_green_tech::SatelliteSceneEvidence;
+use cultureops_green_tech::{summarize_ndmi_trend, SatelliteNdmiProduct, SatelliteNdmiTrend};
 use serde_json::{json, Value};
 
 const RECORD_TYPE: &str = "green-tech.satellite-ndmi.v1";

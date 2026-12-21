@@ -465,14 +465,19 @@ where
     if credential.is_empty() {
         return Err(SatelliteNdviRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(SatelliteNdviRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(SatelliteNdviRuntimeError::Storage)?;
-    let trend = transaction.summarize_satellite_ndvi_trend_chronological()
+    let trend = transaction
+        .summarize_satellite_ndvi_trend_chronological()
         .map_err(SatelliteNdviRuntimeError::Storage)?;
-    transaction.commit().map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
     Ok(trend)
 }
 
@@ -570,10 +575,14 @@ mod tests {
             _: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
         ) -> Result<cultureops_application_adapters::Mcd43a4RasterSceneLayout, String> {
             cultureops_application_adapters::Mcd43a4RasterSceneLayout::new(
-                1, 1, cultureops_application_adapters::Sentinel2RasterGrid::new(
-                    "SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
+                1,
+                1,
+                cultureops_application_adapters::Sentinel2RasterGrid::new(
+                    "SR-ORG:6974",
+                    [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
                 ),
-            ).map_err(|error| format!("{error:?}"))
+            )
+            .map_err(|error| format!("{error:?}"))
         }
 
         fn decode_aligned_windows<F>(
@@ -583,15 +592,22 @@ mod tests {
             mut consume: F,
         ) -> Result<(), cultureops_application_adapters::Mcd43a4RasterWindowStreamError>
         where
-            F: FnMut(cultureops_application_adapters::Mcd43a4RasterWindow)
+            F: FnMut(
+                cultureops_application_adapters::Mcd43a4RasterWindow,
+            )
                 -> Result<(), cultureops_application_adapters::Mcd43a4RasterWindowStreamError>,
         {
             let window = cultureops_application_adapters::Mcd43a4RasterWindow::new(
-                1, 1, vec![2000], vec![6000],
+                1,
+                1,
+                vec![2000],
+                vec![6000],
                 cultureops_application_adapters::Sentinel2RasterGrid::new(
-                    "SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
+                    "SR-ORG:6974",
+                    [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
                 ),
-            ).map_err(cultureops_application_adapters::Mcd43a4RasterWindowStreamError::Consumer)?;
+            )
+            .map_err(cultureops_application_adapters::Mcd43a4RasterWindowStreamError::Consumer)?;
             consume(window)
         }
     }
@@ -606,11 +622,16 @@ mod tests {
             _: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
         ) -> Result<cultureops_application_adapters::Mcd43a2QualityRasterWindow, String> {
             cultureops_application_adapters::Mcd43a2QualityRasterWindow::new(
-                1, 1, vec![0], vec![1],
+                1,
+                1,
+                vec![0],
+                vec![1],
                 cultureops_application_adapters::Sentinel2RasterGrid::new(
-                    "SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
+                    "SR-ORG:6974",
+                    [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
                 ),
-            ).map_err(|e| format!("{e:?}"))
+            )
+            .map_err(|e| format!("{e:?}"))
         }
     }
 
@@ -618,7 +639,9 @@ mod tests {
     fn authenticated_ndvi_trend_is_absent_until_two_acquisitions_exist() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let sessions = FakeSessions { context: context("ndvi-trend-owner") };
+        let sessions = FakeSessions {
+            context: context("ndvi-trend-owner"),
+        };
         let credential = SessionCredential::new("verified-token");
         let scope = LocalStorageScope::from_context(&context("ndvi-trend-owner"));
         let mut seed = store.begin_local(&scope).unwrap();
@@ -626,12 +649,16 @@ mod tests {
         seed.commit().unwrap();
         save_satellite_ndvi_product(&sessions, &credential, &store, &product()).unwrap();
 
-        assert!(summarize_authenticated_satellite_ndvi_trend(
-            &sessions, &credential, &store
-        ).unwrap().is_none());
+        assert!(
+            summarize_authenticated_satellite_ndvi_trend(&sessions, &credential, &store)
+                .unwrap()
+                .is_none()
+        );
         assert!(matches!(
             summarize_authenticated_satellite_ndvi_trend(
-                &sessions, &SessionCredential::new(""), &store
+                &sessions,
+                &SessionCredential::new(""),
+                &store
             ),
             Err(SatelliteNdviRuntimeError::MissingCredential)
         ));
@@ -642,24 +669,39 @@ mod tests {
 
     #[test]
     fn authenticated_modis_quality_persists_both_scene_proofs() {
-        use cultureops_application_adapters::{Mcd43a2QualityPolicy, Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset};
+        use cultureops_application_adapters::{
+            Mcd43a2QualityPolicy, Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset,
+        };
 
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let sessions = FakeSessions { context: context("quality-owner") };
+        let sessions = FakeSessions {
+            context: context("quality-owner"),
+        };
         let credential = SessionCredential::new("verified-token");
         let make_evidence = |id: &str, collection: &str| {
             let scene = SatelliteScene::new(
-                id, EnvironmentalProvider::NasaModis, collection, 1_800_000_000, None,
-                [-1.0, 35.0, 2.0, 37.0], "https://catalogue.example/items/test",
-            ).unwrap();
-            SatelliteSceneEvidence::new(scene, vec![
-                SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap(),
-            ]).unwrap()
+                id,
+                EnvironmentalProvider::NasaModis,
+                collection,
+                1_800_000_000,
+                None,
+                [-1.0, 35.0, 2.0, 37.0],
+                "https://catalogue.example/items/test",
+            )
+            .unwrap();
+            SatelliteSceneEvidence::new(
+                scene,
+                vec![SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap()],
+            )
+            .unwrap()
         };
         let asset = StacDownloadedAsset {
-            scene_id: "reflectance".to_owned(), key: "data".to_owned(),
-            media_type: None, content_type: None, bytes: vec![1],
+            scene_id: "reflectance".to_owned(),
+            key: "data".to_owned(),
+            media_type: None,
+            content_type: None,
+            bytes: vec![1],
         };
         let mut quality_asset = asset.clone();
         quality_asset.scene_id = "quality".to_owned();
@@ -667,30 +709,53 @@ mod tests {
         let policy = Mcd43a2QualityPolicy::FullInversionsOnly;
         assert!(matches!(
             calculate_and_save_authenticated_modis_ndvi_with_quality(
-                &sessions, &credential, &store, &asset, &quality_asset, &ModisDecoder,
-                &ModisQualityReader, limits, policy,
+                &sessions,
+                &credential,
+                &store,
+                &asset,
+                &quality_asset,
+                &ModisDecoder,
+                &ModisQualityReader,
+                limits,
+                policy,
             ),
             Err(ModisNdviRuntimeError::SceneNotInLocalScope)
         ));
         let scope = LocalStorageScope::from_context(&context("quality-owner"));
         let mut tx = store.begin_local(&scope).unwrap();
-        tx.put_satellite_scene_evidence(&make_evidence("reflectance", "MCD43A4_061")).unwrap();
-        tx.put_satellite_scene_evidence(&make_evidence("quality", "MCD43A2_061")).unwrap();
+        tx.put_satellite_scene_evidence(&make_evidence("reflectance", "MCD43A4_061"))
+            .unwrap();
+        tx.put_satellite_scene_evidence(&make_evidence("quality", "MCD43A2_061"))
+            .unwrap();
         tx.commit().unwrap();
         let result = calculate_and_save_authenticated_modis_ndvi_with_quality(
-            &sessions, &credential, &store, &asset, &quality_asset, &ModisDecoder,
-            &ModisQualityReader, limits, policy,
-        ).unwrap();
+            &sessions,
+            &credential,
+            &store,
+            &asset,
+            &quality_asset,
+            &ModisDecoder,
+            &ModisQualityReader,
+            limits,
+            policy,
+        )
+        .unwrap();
         assert_eq!(result.product.valid_pixels(), 1);
         let mut tx = store.begin_local(&scope).unwrap();
-        let provenance = tx.load_modis_ndvi_quality_provenance("reflectance").unwrap().unwrap();
+        let provenance = tx
+            .load_modis_ndvi_quality_provenance("reflectance")
+            .unwrap()
+            .unwrap();
         assert_eq!(provenance.quality_scene_id, "quality");
         assert_eq!(provenance.policy, "full-inversions-only");
         assert_eq!(provenance.rejected_pixels, 0);
         tx.commit().unwrap();
         let other = LocalStorageScope::from_context(&context("quality-other"));
         let mut tx = store.begin_local(&other).unwrap();
-        assert!(tx.load_modis_ndvi_quality_provenance("reflectance").unwrap().is_none());
+        assert!(tx
+            .load_modis_ndvi_quality_provenance("reflectance")
+            .unwrap()
+            .is_none());
         tx.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(path);
@@ -698,11 +763,15 @@ mod tests {
 
     #[test]
     fn modis_processing_requires_scoped_evidence_and_persists_product() {
-        use cultureops_application_adapters::{Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset};
+        use cultureops_application_adapters::{
+            Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset,
+        };
 
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
-        let sessions = FakeSessions { context: context("modis-owner") };
+        let sessions = FakeSessions {
+            context: context("modis-owner"),
+        };
         let credential = SessionCredential::new("verified-token");
         let asset = StacDownloadedAsset {
             scene_id: "modis-scene".to_owned(),
@@ -714,41 +783,71 @@ mod tests {
         let limits = Mcd43a4RasterWindowDecodeLimits::default();
         assert!(matches!(
             calculate_and_save_authenticated_modis_ndvi(
-                &sessions, &SessionCredential::new(""), &store, &asset, &ModisDecoder, limits,
+                &sessions,
+                &SessionCredential::new(""),
+                &store,
+                &asset,
+                &ModisDecoder,
+                limits,
             ),
             Err(ModisNdviRuntimeError::MissingCredential)
         ));
         assert!(matches!(
             calculate_and_save_authenticated_modis_ndvi(
-                &sessions, &credential, &store, &asset, &ModisDecoder, limits,
+                &sessions,
+                &credential,
+                &store,
+                &asset,
+                &ModisDecoder,
+                limits,
             ),
             Err(ModisNdviRuntimeError::SceneNotInLocalScope)
         ));
         let scene = SatelliteScene::new(
-            "modis-scene", EnvironmentalProvider::NasaModis, "MCD43A4.v061",
-            1_800_000_000, None, [-1.0, 35.0, 2.0, 37.0],
+            "modis-scene",
+            EnvironmentalProvider::NasaModis,
+            "MCD43A4.v061",
+            1_800_000_000,
+            None,
+            [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/modis-scene",
-        ).unwrap();
-        let evidence = SatelliteSceneEvidence::new(scene, vec![
-            SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap(),
-        ]).unwrap();
+        )
+        .unwrap();
+        let evidence = SatelliteSceneEvidence::new(
+            scene,
+            vec![SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap()],
+        )
+        .unwrap();
         let scope = LocalStorageScope::from_context(&context("modis-owner"));
         let mut seed = store.begin_local(&scope).unwrap();
         seed.put_satellite_scene_evidence(&evidence).unwrap();
         seed.commit().unwrap();
         let product = calculate_and_save_authenticated_modis_ndvi(
-            &sessions, &credential, &store, &asset, &ModisDecoder, limits,
-        ).unwrap();
+            &sessions,
+            &credential,
+            &store,
+            &asset,
+            &ModisDecoder,
+            limits,
+        )
+        .unwrap();
         assert_eq!(product.valid_pixels(), 1);
         assert!((product.mean() - 0.5).abs() < 1e-12);
         assert_eq!(
             load_satellite_ndvi_product(&sessions, &credential, &store, "modis-scene").unwrap(),
             Some(product)
         );
-        let other = FakeSessions { context: context("modis-other") };
+        let other = FakeSessions {
+            context: context("modis-other"),
+        };
         assert!(matches!(
             calculate_and_save_authenticated_modis_ndvi(
-                &other, &credential, &store, &asset, &ModisDecoder, limits,
+                &other,
+                &credential,
+                &store,
+                &asset,
+                &ModisDecoder,
+                limits,
             ),
             Err(ModisNdviRuntimeError::SceneNotInLocalScope)
         ));
@@ -1332,7 +1431,6 @@ mod tests {
     }
 }
 
-
 /// Failures in the authenticated MODIS download-to-local-product use case.
 #[derive(Debug)]
 pub enum ModisNdviRuntimeError<AuthenticationError> {
@@ -1365,7 +1463,9 @@ where
         .authenticate(credential)
         .map_err(ModisNdviRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let read = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
+    let read = store
+        .begin_local(&scope)
+        .map_err(ModisNdviRuntimeError::Storage)?;
     let evidence = read
         .load_satellite_scene_evidence(&asset.scene_id)
         .map_err(ModisNdviRuntimeError::Storage)?;
@@ -1375,14 +1475,15 @@ where
         &evidence, asset, decoder, limits,
     )
     .map_err(ModisNdviRuntimeError::Pipeline)?;
-    let mut write = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
+    let mut write = store
+        .begin_local(&scope)
+        .map_err(ModisNdviRuntimeError::Storage)?;
     write
         .put_satellite_ndvi_product(&product)
         .map_err(ModisNdviRuntimeError::Storage)?;
     write.commit().map_err(ModisNdviRuntimeError::Storage)?;
     Ok(product)
 }
-
 
 /// Processes paired MODIS reflectance and quality evidence in the caller's scope.
 /// The returned rejection count is not stored separately by the current product schema.
@@ -1396,7 +1497,10 @@ pub fn calculate_and_save_authenticated_modis_ndvi_with_quality<S, D, Q>(
     quality_reader: &Q,
     limits: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
     policy: cultureops_application_adapters::Mcd43a2QualityPolicy,
-) -> Result<cultureops_application_adapters::Mcd43a4QualityFilteredProduct, ModisNdviRuntimeError<S::Error>>
+) -> Result<
+    cultureops_application_adapters::Mcd43a4QualityFilteredProduct,
+    ModisNdviRuntimeError<S::Error>,
+>
 where
     S: SessionAuthenticationPort,
     D: cultureops_application_adapters::Mcd43a4RasterWindowDecoder,
@@ -1405,30 +1509,52 @@ where
     if credential.is_empty() {
         return Err(ModisNdviRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential).map_err(ModisNdviRuntimeError::Authentication)?;
+    let context = sessions
+        .authenticate(credential)
+        .map_err(ModisNdviRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let read = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
-    let evidence = read.load_satellite_scene_evidence(&asset.scene_id).map_err(ModisNdviRuntimeError::Storage)?;
-    let quality_evidence = read.load_satellite_scene_evidence(&quality_asset.scene_id).map_err(ModisNdviRuntimeError::Storage)?;
+    let read = store
+        .begin_local(&scope)
+        .map_err(ModisNdviRuntimeError::Storage)?;
+    let evidence = read
+        .load_satellite_scene_evidence(&asset.scene_id)
+        .map_err(ModisNdviRuntimeError::Storage)?;
+    let quality_evidence = read
+        .load_satellite_scene_evidence(&quality_asset.scene_id)
+        .map_err(ModisNdviRuntimeError::Storage)?;
     read.commit().map_err(ModisNdviRuntimeError::Storage)?;
     let evidence = evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
     let quality_evidence = quality_evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
     let result = cultureops_application_adapters::calculate_mcd43a4_ndvi_with_quality(
-        &evidence, asset, &quality_evidence, quality_asset, decoder, quality_reader, limits, policy,
-    ).map_err(ModisNdviRuntimeError::Pipeline)?;
-    let mut write = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
-    write.put_satellite_ndvi_product(&result.product).map_err(ModisNdviRuntimeError::Storage)?;
+        &evidence,
+        asset,
+        &quality_evidence,
+        quality_asset,
+        decoder,
+        quality_reader,
+        limits,
+        policy,
+    )
+    .map_err(ModisNdviRuntimeError::Pipeline)?;
+    let mut write = store
+        .begin_local(&scope)
+        .map_err(ModisNdviRuntimeError::Storage)?;
+    write
+        .put_satellite_ndvi_product(&result.product)
+        .map_err(ModisNdviRuntimeError::Storage)?;
     let provenance = cultureops_storage_sqlite::ModisNdviQualityProvenance {
         scene_id: asset.scene_id.clone(),
         quality_scene_id: quality_asset.scene_id.clone(),
         quality_asset_key: quality_asset.key.clone(),
         policy: match policy {
-            cultureops_application_adapters::Mcd43a2QualityPolicy::FullInversionsOnly =>
-                "full-inversions-only".to_owned(),
+            cultureops_application_adapters::Mcd43a2QualityPolicy::FullInversionsOnly => {
+                "full-inversions-only".to_owned()
+            }
         },
         rejected_pixels: result.quality_rejected_pixels,
     };
-    write.put_modis_ndvi_quality_provenance(&provenance)
+    write
+        .put_modis_ndvi_quality_provenance(&provenance)
         .map_err(ModisNdviRuntimeError::Storage)?;
     write.commit().map_err(ModisNdviRuntimeError::Storage)?;
     Ok(result)
