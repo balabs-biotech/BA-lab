@@ -8,6 +8,7 @@ mod nasa_power_water_balance;
 mod reference_evapotranspiration;
 mod refresh_schedule;
 mod satellite_moisture_index;
+mod soil_water_stress;
 mod vapor_pressure_deficit;
 mod water_balance;
 pub use multi_day_water_balance::{MultiDayWaterBalance, WaterBalanceDay};
@@ -20,6 +21,7 @@ pub use reference_evapotranspiration::{
     Fao56DailyWeather, ReferenceEvapotranspirationError,
 };
 pub use refresh_schedule::*;
+pub use soil_water_stress::{SoilWaterStressAssessment, SoilWaterStressError, SoilWaterStressLevel};
 pub use satellite_moisture_index::{
     calculate_normalized_difference_moisture_index, compare_ndmi_products, SatelliteNdmiError,
     SatelliteNdmiProduct, SatelliteNdmiTemporalChange, SATELLITE_NDMI_ALGORITHM_VERSION,
