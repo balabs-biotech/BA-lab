@@ -4,19 +4,19 @@ use std::fmt;
 
 mod multi_day_water_balance;
 mod nasa_power_water_balance;
-mod refresh_schedule;
 mod reference_evapotranspiration;
+mod refresh_schedule;
 mod vapor_pressure_deficit;
 mod water_balance;
 pub use multi_day_water_balance::{MultiDayWaterBalance, WaterBalanceDay};
 pub use nasa_power_water_balance::{
     DailyWaterBalanceInputs, NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries,
 };
-pub use refresh_schedule::*;
 pub use reference_evapotranspiration::{
     calculate_fao56_reference_evapotranspiration_mm, convert_wind_speed_to_two_metres,
     Fao56DailyWeather, ReferenceEvapotranspirationError,
 };
+pub use refresh_schedule::*;
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
 
