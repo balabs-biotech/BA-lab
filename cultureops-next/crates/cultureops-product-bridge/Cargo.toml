@@ -1,0 +1,15 @@
+[package]
+name = "cultureops-product-bridge"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Stable C ABI contract for native CultureOps product shells"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+cultureops-product-runtime = { path = "../cultureops-product-runtime" }
+cultureops-product-config = { path = "../cultureops-product-config" }
+serde_json = "1"
