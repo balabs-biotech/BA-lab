@@ -86,13 +86,14 @@ Cette arborescence est une cible logique, pas une instruction de déplacer immé
 - [x] Décider trois produits autonomes, pas trois onglets.
 - [x] Définir le socle commun et les frontières d'isolation.
 - [x] Définir les livraisons Android et Web indépendantes.
-- [ ] Inventorier les frameworks, outils de build, manifests et pipelines déjà présents dans le dépôt.
+- [x] Inventorier les frameworks, outils de build, manifests et pipelines déjà présents dans le dépôt : aucun shell Android ou Web CultureOps Next, aucun manifest Gradle/Android, aucun `package.json`/Vite/Tauri dans `cultureops-next/`; le workspace ne contient que des crates Rust. Le client historique `batch-tracker/` a trois pages Web mais partage son runtime JavaScript et n'est pas une cible Next indépendante. La CI actuelle valide le Rust et les parcours historiques, sans construire de client Next.
 - [ ] Définir les identifiants Android définitifs et les domaines/URLs Web.
 - [x] Ajouter les contrats de configuration et de capacités par produit (`cultureops-product-config`) : identités Android distinctes, chemins Web distincts et capacités métier strictement séparées ; authentification, stockage hors ligne et synchronisation partagés.
 
 Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory/`, `/greentech/` sont des valeurs initiales de développement. Leur disponibilité et les noms de domaine définitifs devront être confirmés avant publication.
 
 ### Phase B — Cibles applicatives minimales
+- [ ] Arrêter et documenter le choix des toolchains clients Web et Android à partir des contraintes de livraison et du runtime Rust.
 - [ ] Créer trois shells clients compilables indépendamment.
 - [ ] Ajouter une icône, un nom et un écran de lancement distincts à chaque cible.
 - [ ] Ajouter les tests empêchant une dépendance obligatoire entre les trois clients.
@@ -120,8 +121,8 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 
 ## 5. Ordre de priorité
 
-1. Terminer l'inventaire technique et fixer les contrats de livraison.
-2. Construire les trois cibles minimales et prouver leur indépendance.
+1. Terminer l'inventaire technique et fixer les contrats de livraison. **Inventaire terminé : aucun framework client Next préexistant à réutiliser.**
+2. Fixer les toolchains clients sans introduire de framework arbitraire, puis construire les trois cibles minimales et prouver leur indépendance.
 3. Terminer les runtimes Android/Web, stockage local et synchronisation.
 4. Sécuriser et connecter Supabase.
 5. Développer les interfaces spécialisées, en commençant par un shell réellement installable plutôt qu'une maquette isolée.
