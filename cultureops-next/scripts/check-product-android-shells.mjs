@@ -22,7 +22,11 @@ for (const product of products) {
   const manifestText = readFileSync(manifest, "utf8");
   const activityText = readFileSync(activity, "utf8");
   assert.ok(gradleText.includes(`applicationId = "${product.applicationId}"`), `wrong applicationId for ${product.module}`);
+  assert.ok(gradleText.includes('implementation(project(":shared-shell"))'), `${product.module} must reuse only the shared shell`);
+  assert.ok(!gradleText.includes(":app:"), `${product.module} must not depend on another product application`);
   assert.ok(manifestText.includes(`android:label="${product.label}"`), `wrong app label for ${product.module}`);
+  assert.match(manifestText, /android:exported="true"/);
+  assert.match(manifestText, /android.intent.action.MAIN/);
   assert.ok(activityText.includes(`"${product.domain}"`), `wrong domain binding for ${product.module}`);
   ids.add(product.applicationId);
 }
