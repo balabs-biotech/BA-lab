@@ -1,8 +1,8 @@
 //! Authenticated STAC scene discovery and scoped SQLite persistence.
 
 use cultureops_application_adapters::{
-    search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError,
-    StacHttpTransport, StacItemSearchClient,
+    search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError, StacHttpTransport,
+    StacItemSearchClient,
 };
 use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
 use cultureops_green_tech::{SatelliteSceneEvidence, SatelliteSceneQuery};
@@ -120,16 +120,13 @@ mod tests {
             "https://catalogue.example/search",
             EnvironmentalProvider::CopernicusSentinel2,
             vec!["sentinel-2-l2a".to_owned()],
-            FixtureTransport { response: response.to_owned() },
+            FixtureTransport {
+                response: response.to_owned(),
+            },
         )
         .unwrap();
-        let query = SatelliteSceneQuery::new(
-            Some([0.0, 34.0, 3.0, 37.0]),
-            None,
-            None,
-            Some(30.0),
-        )
-        .unwrap();
+        let query =
+            SatelliteSceneQuery::new(Some([0.0, 34.0, 3.0, 37.0]), None, None, Some(30.0)).unwrap();
         let database = database_path();
         let store = SqliteLocalStore::open(&database).unwrap();
 
@@ -161,7 +158,10 @@ mod tests {
             RequestId::parse("other-request").unwrap(),
         ));
         let other_read = store.begin_local(&other_scope).unwrap();
-        assert!(other_read.list_satellite_scene_evidence().unwrap().is_empty());
+        assert!(other_read
+            .list_satellite_scene_evidence()
+            .unwrap()
+            .is_empty());
         other_read.commit().unwrap();
 
         drop(store);
@@ -174,7 +174,9 @@ mod tests {
             "https://catalogue.example/search",
             EnvironmentalProvider::CopernicusSentinel2,
             vec!["sentinel-2-l2a".to_owned()],
-            FixtureTransport { response: r#"{"type":"FeatureCollection","features":[]}"#.to_owned() },
+            FixtureTransport {
+                response: r#"{"type":"FeatureCollection","features":[]}"#.to_owned(),
+            },
         )
         .unwrap();
         let query = SatelliteSceneQuery::new(None, None, None, None).unwrap();
