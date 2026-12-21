@@ -5,9 +5,9 @@ use cultureops_core::{
 };
 use cultureops_green_tech::{
     summarize_satellite_environmental_correlation, EnvironmentalObservationRegister,
-    EnvironmentalSiteRegister, SatelliteEnvironmentalCorrelation,
-    SatelliteEnvironmentalCorrelationError, EnvironmentalProvider, EnvironmentalQuality,
-    NasaPowerFao56Error, NasaPowerFao56Series, NasaPowerDailyValue,
+    EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSiteRegister,
+    NasaPowerDailyValue, NasaPowerFao56Error, NasaPowerFao56Series,
+    SatelliteEnvironmentalCorrelation, SatelliteEnvironmentalCorrelationError,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -35,16 +35,24 @@ where
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
-    let transaction = store.begin_local(&scope)
+    let transaction = store
+        .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    let register = transaction.load_environmental_observations(sites)
+    let register = transaction
+        .load_environmental_observations(sites)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
 
     const REQUIRED: [&str; 6] = [
-        "T2M", "T2M_MIN", "T2M_MAX", "RH2M", "WS10M", "ALLSKY_SFC_SW_DWN",
+        "T2M",
+        "T2M_MIN",
+        "T2M_MAX",
+        "RH2M",
+        "WS10M",
+        "ALLSKY_SFC_SW_DWN",
     ];
     let mut values = Vec::new();
     for observation in register.observations() {
@@ -57,8 +65,9 @@ where
         {
             continue;
         }
-        let date = unix_day_to_power_date(observation.observed_from())
-            .ok_or(EnvironmentalObservationRuntimeError::Fao56(NasaPowerFao56Error::InvalidDate))?;
+        let date = unix_day_to_power_date(observation.observed_from()).ok_or(
+            EnvironmentalObservationRuntimeError::Fao56(NasaPowerFao56Error::InvalidDate),
+        )?;
         values.push(NasaPowerDailyValue::from_observation(
             date,
             observation.parameter_code(),
@@ -71,14 +80,19 @@ where
         &values,
         site.elevation_m().unwrap_or(0.0),
         site.latitude(),
-    ).map_err(EnvironmentalObservationRuntimeError::Fao56);
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    )
+    .map_err(EnvironmentalObservationRuntimeError::Fao56);
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
     result
 }
 
 /// Converts a Unix timestamp to NASA POWER's YYYYMMDD date without external crates.
 fn unix_day_to_power_date(timestamp: i64) -> Option<String> {
-    if timestamp < 0 { return None; }
+    if timestamp < 0 {
+        return None;
+    }
     let days = timestamp / 86_400;
     let z = days.checked_add(719_468)?;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
@@ -90,7 +104,9 @@ fn unix_day_to_power_date(timestamp: i64) -> Option<String> {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = mp + if mp < 10 { 3 } else { -9 };
     year += if month <= 2 { 1 } else { 0 };
-    if !(1..=12).contains(&month) || !(1..=31).contains(&day) { return None; }
+    if !(1..=12).contains(&month) || !(1..=31).contains(&day) {
+        return None;
+    }
     Some(format!("{year:04}{month:02}{day:02}"))
 }
 
@@ -788,8 +804,12 @@ mod tests {
         let credential = SessionCredential::new("ok");
         let site = EnvironmentalSite::new(
             EnvironmentalLocationId::parse("fao56-field").unwrap(),
-            "FAO56 field", 36.75, 3.05, Some(100.0),
-        ).unwrap();
+            "FAO56 field",
+            36.75,
+            3.05,
+            Some(100.0),
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
         let observed_from = 1_782_691_200_i64;
         let records = [
@@ -799,7 +819,10 @@ mod tests {
             ("RH2M", "%", 55.0),
             ("WS10M", "m/s", 2.0),
             ("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", 6.0),
-        ].into_iter().enumerate().map(|(index, (parameter, unit, value))| {
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, (parameter, unit, value))| {
             ExternalEnvironmentalObservation::new(
                 EnvironmentalObservationId::parse(format!("fao56-{index}")).unwrap(),
                 EnvironmentalLocationId::parse("fao56-field").unwrap(),
@@ -815,12 +838,19 @@ mod tests {
                 EnvironmentalObservationKind::GriddedEstimate,
                 EnvironmentalQuality::Accepted,
                 "https://power.larc.nasa.gov/api/",
-            ).unwrap()
-        }).collect::<Vec<_>>();
+            )
+            .unwrap()
+        })
+        .collect::<Vec<_>>();
         let register = EnvironmentalObservationRegister::new(records, &sites).unwrap();
         upsert_authenticated_environmental_observations(
-            &sessions, &credential, &store, &sites, &register,
-        ).unwrap();
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &register,
+        )
+        .unwrap();
 
         let series = load_authenticated_nasa_power_fao56_series(
             &sessions, &credential, &store, &sites, &site,
@@ -851,8 +881,12 @@ mod tests {
         let credential = SessionCredential::new("ok");
         let site = EnvironmentalSite::new(
             EnvironmentalLocationId::parse("fao56-quality-field").unwrap(),
-            "FAO56 quality field", 36.75, 3.05, Some(100.0),
-        ).unwrap();
+            "FAO56 quality field",
+            36.75,
+            3.05,
+            Some(100.0),
+        )
+        .unwrap();
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
         let observed_from = 1_782_691_200_i64;
         let records = [
@@ -861,17 +895,35 @@ mod tests {
             ("T2M_MAX", "C", 30.0, EnvironmentalQuality::Accepted),
             ("RH2M", "%", 55.0, EnvironmentalQuality::Accepted),
             ("WS10M", "m/s", 2.0, EnvironmentalQuality::Accepted),
-            ("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", 6.0, EnvironmentalQuality::Accepted),
-        ].into_iter().enumerate().map(|(index, (parameter, unit, value, quality))| {
+            (
+                "ALLSKY_SFC_SW_DWN",
+                "kW-hr/m^2/day",
+                6.0,
+                EnvironmentalQuality::Accepted,
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, (parameter, unit, value, quality))| {
             ExternalEnvironmentalObservation::new(
                 EnvironmentalObservationId::parse(format!("fao56-quality-{index}")).unwrap(),
                 EnvironmentalLocationId::parse("fao56-quality-field").unwrap(),
-                EnvironmentalProvider::NasaPower, "POWER", parameter, value, unit,
-                observed_from, observed_from + 86_400, observed_from + 90_000,
-                Some(25_000.0), EnvironmentalObservationKind::GriddedEstimate,
-                quality, "https://power.larc.nasa.gov/api/",
-            ).unwrap()
-        }).collect::<Vec<_>>();
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                parameter,
+                value,
+                unit,
+                observed_from,
+                observed_from + 86_400,
+                observed_from + 90_000,
+                Some(25_000.0),
+                EnvironmentalObservationKind::GriddedEstimate,
+                quality,
+                "https://power.larc.nasa.gov/api/",
+            )
+            .unwrap()
+        })
+        .collect::<Vec<_>>();
         let register = EnvironmentalObservationRegister::new(records, &sites).unwrap();
         upsert_authenticated_environmental_observations(
             &sessions, &credential, &store, &sites, &register,
