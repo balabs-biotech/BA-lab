@@ -1,0 +1,147 @@
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
+    use cultureops_green_tech::{EnvironmentalProvider, SatelliteSceneQuery};
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct TrustedSessions;
+
+    impl SessionAuthenticationPort for TrustedSessions {
+        type Error = &'static str;
+
+        fn authenticate(
+            &self,
+            credential: &SessionCredential,
+        ) -> Result<ApplicationContext, Self::Error> {
+            if credential.expose_to_authenticator() != "valid-session" {
+                return Err("invalid session");
+            }
+            Ok(ApplicationContext::new(
+                UserId::parse("satellite-user").unwrap(),
+                OrganizationId::parse("satellite-org").unwrap(),
+                RequestId::parse("satellite-request").unwrap(),
+            ))
+        }
+    }
+
+    struct FixtureTransport {
+        response: String,
+    }
+
+    impl StacHttpTransport for FixtureTransport {
+        fn post_json(&self, _url: &str, _body: &str) -> Result<String, String> {
+            Ok(self.response.clone())
+        }
+
+        fn get_json(&self, _url: &str) -> Result<String, String> {
+            Err("unexpected pagination request".to_owned())
+        }
+    }
+
+    fn database_path() -> std::path::PathBuf {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        std::env::temp_dir().join(format!("cultureops-satellite-runtime-{nonce}.sqlite"))
+    }
+
+    #[test]
+    fn authenticated_stac_search_persists_scene_evidence_in_the_callers_scope() {
+        let response = r#"{
+            "type":"FeatureCollection",
+            "features":[{
+                "type":"Feature",
+                "id":"S2A_RUNTIME_20260101",
+                "collection":"sentinel-2-l2a",
+                "bbox":[1.0,35.0,2.0,36.0],
+                "properties":{"datetime":"2026-01-01T10:34:21Z","eo:cloud_cover":12.5},
+                "assets":{
+                    "B04":{"href":"https://assets.example.com/B04.tif","type":"image/tiff","roles":["data"]},
+                    "B08":{"href":"https://assets.example.com/B08.tif","type":"image/tiff","roles":["data"]}
+                },
+                "links":[{"rel":"self","href":"https://catalogue.example/items/S2A_RUNTIME_20260101"}]
+            }]
+        }"#;
+        let client = StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FixtureTransport { response: response.to_owned() },
+        )
+        .unwrap();
+        let query = SatelliteSceneQuery::new(
+            Some([0.0, 34.0, 3.0, 37.0]),
+            None,
+            None,
+            Some(30.0),
+        )
+        .unwrap();
+        let database = database_path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+
+        let scenes = search_satellite_scenes_and_persist(
+            &TrustedSessions,
+            &SessionCredential::new("valid-session"),
+            &store,
+            &client,
+            &query,
+            20,
+        )
+        .unwrap();
+
+        assert_eq!(scenes.len(), 1);
+        assert_eq!(scenes[0].scene().id().as_str(), "S2A_RUNTIME_20260101");
+
+        let context = TrustedSessions
+            .authenticate(&SessionCredential::new("valid-session"))
+            .unwrap();
+        let scope = LocalStorageScope::from_context(&context);
+        let read = store.begin_local(&scope).unwrap();
+        let stored = read.list_satellite_scene_evidence().unwrap();
+        assert_eq!(stored, scenes);
+        read.commit().unwrap();
+
+        let other_scope = LocalStorageScope::from_context(&ApplicationContext::new(
+            UserId::parse("other-user").unwrap(),
+            OrganizationId::parse("satellite-org").unwrap(),
+            RequestId::parse("other-request").unwrap(),
+        ));
+        let other_read = store.begin_local(&other_scope).unwrap();
+        assert!(other_read.list_satellite_scene_evidence().unwrap().is_empty());
+        other_read.commit().unwrap();
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+
+    #[test]
+    fn satellite_search_rejects_missing_credentials_before_provider_access() {
+        let client = StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            FixtureTransport { response: r#"{"type":"FeatureCollection","features":[]}"#.to_owned() },
+        )
+        .unwrap();
+        let query = SatelliteSceneQuery::new(None, None, None, None).unwrap();
+        let database = database_path();
+        let store = SqliteLocalStore::open(&database).unwrap();
+
+        assert!(matches!(
+            search_satellite_scenes_and_persist(
+                &TrustedSessions,
+                &SessionCredential::new(""),
+                &store,
+                &client,
+                &query,
+                10,
+            ),
+            Err(SatelliteCatalogueRuntimeError::MissingCredential)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(database);
+    }
+}
