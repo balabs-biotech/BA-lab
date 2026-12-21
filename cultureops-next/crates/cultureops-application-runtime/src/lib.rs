@@ -1017,6 +1017,69 @@ mod tests {
     }
 
     #[test]
+    fn scheduled_refresh_skips_then_runs_and_only_returns_success_checkpoint() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
+        let credential = SessionCredential::new("verified-token");
+        let sites = sites();
+        let query = query();
+        let schedule = cultureops_green_tech::EnvironmentalRefreshSchedule::new(60).unwrap();
+        let post = Arc::new(AtomicUsize::new(0));
+        let get = Arc::new(AtomicUsize::new(0));
+        let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
+        let result = refresh_nasa_power_when_due(
+            &sessions, &credential, refresher, reader, &store,
+            EnvironmentalContextRefreshRequest { query: &query, sites: &sites, force_refresh: false },
+            schedule, 159, Some(100),
+        ).unwrap();
+        assert_eq!(result, ScheduledEnvironmentalRefresh::NotDue);
+        assert_eq!(post.load(Ordering::SeqCst), 0);
+        assert_eq!(get.load(Ordering::SeqCst), 0);
+
+        let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
+        let result = refresh_nasa_power_when_due(
+            &sessions, &credential, refresher, reader, &store,
+            EnvironmentalContextRefreshRequest { query: &query, sites: &sites, force_refresh: false },
+            schedule, 160, Some(100),
+        ).unwrap();
+        assert!(matches!(result, ScheduledEnvironmentalRefresh::Refreshed { completed_at: 160, .. }));
+        assert_eq!(post.load(Ordering::SeqCst), 1);
+        assert_eq!(get.load(Ordering::SeqCst), 1);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn scheduled_refresh_rejects_invalid_clock_even_when_forced() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions { context: context(), reject: false };
+        let credential = SessionCredential::new("verified-token");
+        let sites = sites();
+        let query = query();
+        let schedule = cultureops_green_tech::EnvironmentalRefreshSchedule::new(60).unwrap();
+        let (refresher, reader, post, get) = clients(
+            Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)),
+        );
+        let result = refresh_nasa_power_when_due(
+            &sessions, &credential, refresher, reader, &store,
+            EnvironmentalContextRefreshRequest { query: &query, sites: &sites, force_refresh: true },
+            schedule, 99, Some(100),
+        );
+        assert!(matches!(result, Err(ScheduledEnvironmentalRefreshError::Schedule(
+            cultureops_green_tech::RefreshScheduleError::ClockBeforeLastSuccess
+        ))));
+        assert_eq!(post.load(Ordering::SeqCst), 0);
+        assert_eq!(get.load(Ordering::SeqCst), 0);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn authenticated_cultivation_register_round_trips_through_local_sqlite() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
