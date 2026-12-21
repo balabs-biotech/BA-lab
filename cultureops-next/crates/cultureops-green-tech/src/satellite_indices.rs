@@ -171,6 +171,10 @@ impl SatelliteNdviProduct {
     pub fn acquired_at(&self) -> i64 {
         self.acquired_at
     }
+    /// Geographic extent [west, south, east, north] of the source scene.
+    pub fn bbox_wgs84(&self) -> [f64; 4] {
+        self.bbox_wgs84
+    }
     pub fn red_asset_key(&self) -> &str {
         &self.red_asset_key
     }
