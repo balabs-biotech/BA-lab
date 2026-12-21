@@ -651,6 +651,34 @@ impl ExternalEnvironmentalObservation {
     }
 }
 
+/// Coverage diagnostics for one satellite index acquisition and one
+/// provider/parameter series. Counts are kept separate by quality; values are
+/// never averaged across units or quality classes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteEnvironmentalCoveragePoint {
+    scene_id: String,
+    acquired_at: i64,
+    index_code: &'static str,
+    index_mean: f64,
+    observation_count: usize,
+    accepted_count: usize,
+    suspect_count: usize,
+    no_data_count: usize,
+    cloud_contaminated_count: usize,
+}
+
+impl SatelliteEnvironmentalCoveragePoint {
+    pub fn scene_id(&self) -> &str { &self.scene_id }
+    pub fn acquired_at(&self) -> i64 { self.acquired_at }
+    pub fn index_code(&self) -> &'static str { self.index_code }
+    pub fn index_mean(&self) -> f64 { self.index_mean }
+    pub fn observation_count(&self) -> usize { self.observation_count }
+    pub fn accepted_count(&self) -> usize { self.accepted_count }
+    pub fn suspect_count(&self) -> usize { self.suspect_count }
+    pub fn no_data_count(&self) -> usize { self.no_data_count }
+    pub fn cloud_contaminated_count(&self) -> usize { self.cloud_contaminated_count }
+}
+
 /// Validated catalogue of provider-sourced environmental observations.
 ///
 /// Every observation must reference a registered site and have a unique
@@ -680,6 +708,70 @@ impl EnvironmentalObservationRegister {
 
     pub fn observations(&self) -> &[ExternalEnvironmentalObservation] {
         &self.observations
+    }
+
+    /// Builds an acquisition-ordered NDVI coverage series for a single provider
+    /// parameter. Each scene remains present, including scenes with no matching
+    /// observation, so missing temporal coverage is measurable rather than hidden.
+    pub fn ndvi_environmental_coverage_series(
+        &self,
+        site: &EnvironmentalSite,
+        products: &[crate::SatelliteNdviProduct],
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+    ) -> Vec<SatelliteEnvironmentalCoveragePoint> {
+        let mut products = products.iter().collect::<Vec<_>>();
+        products.sort_by_key(|product| (product.acquired_at(), product.scene_id()));
+        products.into_iter().map(|product| {
+            let matches = self.observations_aligned_with_ndvi(site, product, provider, parameter_code);
+            Self::coverage_point(product.scene_id(), product.acquired_at(), "NDVI", product.mean(), matches)
+        }).collect()
+    }
+
+    /// Builds an acquisition-ordered NDMI coverage series. NDMI is an indicator
+    /// of canopy water content, not a direct measurement of soil moisture.
+    pub fn ndmi_environmental_coverage_series(
+        &self,
+        site: &EnvironmentalSite,
+        products: &[crate::SatelliteNdmiProduct],
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+    ) -> Vec<SatelliteEnvironmentalCoveragePoint> {
+        let mut products = products.iter().collect::<Vec<_>>();
+        products.sort_by_key(|product| (product.acquired_at(), product.scene_id()));
+        products.into_iter().map(|product| {
+            let matches = self.observations_aligned_with_ndmi(site, product, provider, parameter_code);
+            Self::coverage_point(product.scene_id(), product.acquired_at(), "NDMI", product.mean(), matches)
+        }).collect()
+    }
+
+    fn coverage_point(
+        scene_id: &str,
+        acquired_at: i64,
+        index_code: &'static str,
+        index_mean: f64,
+        observations: Vec<&ExternalEnvironmentalObservation>,
+    ) -> SatelliteEnvironmentalCoveragePoint {
+        let mut point = SatelliteEnvironmentalCoveragePoint {
+            scene_id: scene_id.to_owned(),
+            acquired_at,
+            index_code,
+            index_mean,
+            observation_count: observations.len(),
+            accepted_count: 0,
+            suspect_count: 0,
+            no_data_count: 0,
+            cloud_contaminated_count: 0,
+        };
+        for observation in observations {
+            match observation.quality() {
+                EnvironmentalQuality::Accepted => point.accepted_count += 1,
+                EnvironmentalQuality::Suspect => point.suspect_count += 1,
+                EnvironmentalQuality::NoData => point.no_data_count += 1,
+                EnvironmentalQuality::CloudContaminated => point.cloud_contaminated_count += 1,
+            }
+        }
+        point
     }
 
     /// Returns one provider/parameter series for a site, ordered by observation
