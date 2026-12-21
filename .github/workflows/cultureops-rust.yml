@@ -38,6 +38,8 @@ jobs:
         with:
           gradle-version: "8.9"
       - uses: android-actions/setup-android@v3
+      - name: Install Android SDK platform and build tools
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
       - name: Build three independent Android applications
         run: gradle -p apps/android :app:mycology:assembleDebug :app:laboratory:assembleDebug :app:greentech:assembleDebug
       - uses: dtolnay/rust-toolchain@stable
