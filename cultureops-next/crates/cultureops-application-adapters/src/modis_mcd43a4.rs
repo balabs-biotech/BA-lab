@@ -605,12 +605,14 @@ mod asset_pipeline_tests {
             super::calculate_mcd43a4_ndvi_with_quality(
                 &evidence(),
                 &downloaded(),
-                &quality_evidence(),
-                &quality_asset,
                 &decoder,
-                &QualityReader { grid_shift: shift },
                 Mcd43a4RasterWindowDecodeLimits::default(),
-                super::Mcd43a2QualityPolicy::FullInversionsOnly,
+                super::Mcd43a2QualityInput::new(
+                    &quality_evidence(),
+                    &quality_asset,
+                    &QualityReader { grid_shift: shift },
+                    super::Mcd43a2QualityPolicy::FullInversionsOnly,
+                ),
             )
         };
         let result = run(0.0).unwrap();
@@ -634,12 +636,14 @@ mod asset_pipeline_tests {
             super::calculate_mcd43a4_ndvi_with_quality(
                 &evidence(),
                 &downloaded(),
-                &quality_evidence(),
-                &downloaded(),
                 &decoder,
-                &QualityReader { grid_shift: 0.0 },
                 Mcd43a4RasterWindowDecodeLimits::default(),
-                super::Mcd43a2QualityPolicy::FullInversionsOnly,
+                super::Mcd43a2QualityInput::new(
+                    &quality_evidence(),
+                    &downloaded(),
+                    &QualityReader { grid_shift: 0.0 },
+                    super::Mcd43a2QualityPolicy::FullInversionsOnly,
+                ),
             ),
             Err(super::Mcd43a4AssetPipelineError::AssetIdentityMismatch)
         ));
@@ -1063,6 +1067,25 @@ pub struct Mcd43a4QualityFilteredProduct {
     pub quality_rejected_pixels: usize,
 }
 
+/// Inputs for the paired MCD43A2 quality product and its decoder.
+pub struct Mcd43a2QualityInput<'a, Q: Mcd43a2QualityWindowReader> {
+    evidence: &'a SatelliteSceneEvidence,
+    asset: &'a StacDownloadedAsset,
+    reader: &'a Q,
+    policy: Mcd43a2QualityPolicy,
+}
+
+impl<'a, Q: Mcd43a2QualityWindowReader> Mcd43a2QualityInput<'a, Q> {
+    pub fn new(
+        evidence: &'a SatelliteSceneEvidence,
+        asset: &'a StacDownloadedAsset,
+        reader: &'a Q,
+        policy: Mcd43a2QualityPolicy,
+    ) -> Self {
+        Self { evidence, asset, reader, policy }
+    }
+}
+
 /// Requires matching acquisition time and footprint for the two MODIS products.
 /// The quality reader must decode the per-band MCD43A2 quality SDS for bands 1 and 2.
 pub fn calculate_mcd43a4_ndvi_with_quality<
@@ -1071,13 +1094,14 @@ pub fn calculate_mcd43a4_ndvi_with_quality<
 >(
     evidence: &SatelliteSceneEvidence,
     asset: &StacDownloadedAsset,
-    quality_evidence: &SatelliteSceneEvidence,
-    quality_asset: &StacDownloadedAsset,
     decoder: &D,
-    quality_reader: &Q,
     limits: Mcd43a4RasterWindowDecodeLimits,
-    policy: Mcd43a2QualityPolicy,
+    quality: Mcd43a2QualityInput<'_, Q>,
 ) -> Result<Mcd43a4QualityFilteredProduct, Mcd43a4AssetPipelineError> {
+    let quality_evidence = quality.evidence;
+    let quality_asset = quality.asset;
+    let quality_reader = quality.reader;
+    let policy = quality.policy;
     let scene = evidence.scene();
     let quality_scene = quality_evidence.scene();
     if quality_scene.provider() != cultureops_green_tech::EnvironmentalProvider::NasaModis
