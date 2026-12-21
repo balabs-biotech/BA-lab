@@ -52,6 +52,27 @@ jobs:
         run: bash scripts/build-android-rust.sh
       - name: Build three independent Android applications
         run: gradle -p apps/android :app:mycology:assembleDebug :app:laboratory:assembleDebug :app:greentech:assembleDebug
+      - name: Publish Mycology debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cultureops-mycology-debug
+          path: cultureops-next/apps/android/app/mycology/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish Laboratory debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cultureops-laboratory-debug
+          path: cultureops-next/apps/android/app/laboratory/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish GreenTech debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: cultureops-greentech-debug
+          path: cultureops-next/apps/android/app/greentech/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
       - name: Check formatting
         run: cargo fmt --all -- --check
       - name: Check bounded-context dependencies
