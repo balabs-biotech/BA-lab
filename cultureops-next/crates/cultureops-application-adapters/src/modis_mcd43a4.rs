@@ -806,6 +806,24 @@ impl Mcd43a2QualityRasterWindow {
 
     pub fn red_quality(&self) -> &[u8] { &self.red_quality }
     pub fn nir_quality(&self) -> &[u8] { &self.nir_quality }
+
+    /// Applies this aligned MCD43A2 window before adding reflectance pixels to NDVI statistics.
+    pub fn accumulate_aligned_window(
+        &self,
+        reflectance: &Mcd43a4RasterWindow,
+        accumulator: &mut Mcd43a4NdviAccumulator,
+        policy: Mcd43a2QualityPolicy,
+    ) -> Result<(), Mcd43a4NdviAccumulationError> {
+        self.validate_alignment(reflectance)
+            .map_err(|_| Mcd43a4NdviAccumulationError::MismatchedQualityWindowLengths)?;
+        accumulator.push_window_with_quality(
+            &reflectance.red_samples,
+            &reflectance.nir_samples,
+            &self.red_quality,
+            &self.nir_quality,
+            policy,
+        )
+    }
 }
 
 /// Expected dimensions and geospatial grid of the complete decoded MCD43A4 scene.
