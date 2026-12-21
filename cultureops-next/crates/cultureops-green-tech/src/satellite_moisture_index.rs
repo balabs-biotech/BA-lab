@@ -58,6 +58,7 @@ pub struct SatelliteNdmiProduct {
 }
 
 impl SatelliteNdmiProduct {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         evidence: &SatelliteSceneEvidence,
         nir_asset_key: impl Into<String>,
