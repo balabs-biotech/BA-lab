@@ -90,7 +90,6 @@ where
     Ok(timeline)
 }
 
-
 /// Loads a location- and time-bounded environmental feed. Field observations
 /// must be fully contained in the requested half-open interval; satellite NDVI
 /// products must be acquired in that interval and cover the registered site.
@@ -278,7 +277,8 @@ mod tests {
         let observations =
             EnvironmentalObservationRegister::new(vec![early, late], &sites).unwrap();
         let mut seed = store.begin_local(&scope).unwrap();
-        seed.put_satellite_scene_evidence(&satellite_evidence()).unwrap();
+        seed.put_satellite_scene_evidence(&satellite_evidence())
+            .unwrap();
         let product = SatelliteNdviProduct::new(
             &satellite_evidence(),
             "B04",
@@ -292,16 +292,13 @@ mod tests {
         )
         .unwrap();
         seed.put_satellite_ndvi_product(&product).unwrap();
-        seed.upsert_environmental_observations(&observations).unwrap();
+        seed.upsert_environmental_observations(&observations)
+            .unwrap();
         seed.commit().unwrap();
 
-        let timeline = load_authenticated_environmental_evidence_timeline(
-            &owner,
-            &credential,
-            &store,
-            &sites,
-        )
-        .unwrap();
+        let timeline =
+            load_authenticated_environmental_evidence_timeline(&owner, &credential, &store, &sites)
+                .unwrap();
         assert_eq!(timeline.len(), 3);
         assert_eq!(timeline[0].timestamp(), 1_700_000_000);
         assert!(matches!(
