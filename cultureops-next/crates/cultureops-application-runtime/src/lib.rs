@@ -1025,6 +1025,46 @@ mod tests {
     }
 
     #[test]
+    fn scheduled_refresh_requires_authentication_before_skipping() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context(),
+            reject: true,
+        };
+        let sites = sites();
+        let query = query();
+        let schedule = cultureops_green_tech::EnvironmentalRefreshSchedule::new(60).unwrap();
+        let (refresher, reader, post, get) = clients(
+            Arc::new(AtomicUsize::new(0)),
+            Arc::new(AtomicUsize::new(0)),
+        );
+        let result = refresh_nasa_power_when_due(
+            &sessions,
+            &SessionCredential::new("invalid-token"),
+            refresher,
+            reader,
+            &store,
+            EnvironmentalContextRefreshRequest {
+                query: &query,
+                sites: &sites,
+                force_refresh: false,
+            },
+            schedule,
+            101,
+            Some(100),
+        );
+        assert!(matches!(
+            result,
+            Err(ScheduledEnvironmentalRefreshError::Authentication(_))
+        ));
+        assert_eq!(post.load(Ordering::SeqCst), 0);
+        assert_eq!(get.load(Ordering::SeqCst), 0);
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn scheduled_refresh_skips_then_runs_and_only_returns_success_checkpoint() {
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
