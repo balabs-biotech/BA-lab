@@ -75,10 +75,10 @@ impl Fao56DailyWeather {
 }
 
 /// Converts wind speed measured at a known height to the FAO-56 2 m height.
- ///
- /// Uses the logarithmic wind profile in FAO-56 equation 47. The measurement
- /// height must be above the surface roughness domain represented by the
- /// standard equation; supported input heights are 0.1 to 100 metres.
+///
+/// Uses the logarithmic wind profile in FAO-56 equation 47. The measurement
+/// height must be above the surface roughness domain represented by the
+/// standard equation; supported input heights are 0.1 to 100 metres.
 pub fn convert_wind_speed_to_two_metres(
     wind_speed_m_s: f64,
     measurement_height_m: f64,
