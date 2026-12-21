@@ -390,6 +390,11 @@ pub enum NasaPowerParameter {
     TopLayerSoilWetness,
     RootZoneSoilWetness,
     ProfileSoilWetness,
+    SurfaceSoilMoistureContent,
+    RootZoneSoilMoistureContent,
+    ProfileSoilMoistureContent,
+    Transpiration,
+    LandEvaporation,
     AllSkySurfaceShortwaveRadiation,
 }
 
@@ -405,6 +410,11 @@ impl NasaPowerParameter {
             Self::TopLayerSoilWetness => "GWETTOP",
             Self::RootZoneSoilWetness => "GWETROOT",
             Self::ProfileSoilWetness => "GWETPROF",
+            Self::SurfaceSoilMoistureContent => "SFMC",
+            Self::RootZoneSoilMoistureContent => "RZMC",
+            Self::ProfileSoilMoistureContent => "PRMC",
+            Self::Transpiration => "EVPTRNS",
+            Self::LandEvaporation => "EVLAND",
             Self::AllSkySurfaceShortwaveRadiation => "ALLSKY_SFC_SW_DWN",
         }
     }
