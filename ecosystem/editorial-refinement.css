@@ -42,7 +42,7 @@
   position:relative;isolation:isolate;
   background:
     radial-gradient(ellipse at 92% 0%,rgba(185,107,77,.1),transparent 34%),
-    linear-gradient(145deg,#172522 0%,#071b36 68%,#101819 100%)!important;
+    linear-gradient(145deg,#071b36 0%,#071b36 68%,#101819 100%)!important;
   color:#f3eee3!important;
 }
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work:before{
@@ -118,7 +118,7 @@
   position:relative;isolation:isolate;
   background:
     radial-gradient(ellipse at 8% 18%,rgba(185,107,77,.08),transparent 30%),
-    linear-gradient(145deg,#071b36,#172522 70%,#071b36)!important;
+    linear-gradient(145deg,#071b36,#071b36 70%,#071b36)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="network"]>.universe-index .universe-index-heading{
   align-items:end;padding-bottom:clamp(24px,4vw,48px);
@@ -191,7 +191,7 @@
 }
 #app.balabs-ui .experience-page[data-chapter="catalogue"] .product-catalogue-card:hover,
 #app.balabs-ui .experience-page[data-chapter="catalogue"] .product-catalogue-card:focus-visible{
-  background:linear-gradient(145deg,#20332e,#172522);
+  background:linear-gradient(145deg,#20332e,#071b36);
   box-shadow:inset 0 0 0 1px rgba(185,107,77,.2);
 }
 #app.balabs-ui .experience-page[data-chapter="catalogue"] .product-catalogue-card:hover:before,
@@ -298,7 +298,7 @@
    Strengthens hierarchy and transitions around the 2D network without touching its canvas or data. */
 #app.balabs-ui>.top{
   position:relative!important;
-  background:linear-gradient(100deg,#071b36 0%,#172522 58%,#071b36 100%)!important;
+  background:linear-gradient(100deg,#071b36 0%,#071b36 58%,#071b36 100%)!important;
 }
 #app.balabs-ui>.top:before{
   content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;
@@ -793,7 +793,7 @@
 }
 #app.balabs-ui .experience-page .editorial-art{
   border:1px solid rgba(209,208,197,.16);
-  background:#172522;overflow:hidden;
+  background:#071b36;overflow:hidden;
 }
 #app.balabs-ui .experience-page .editorial-art img{
   display:block;width:100%;height:100%;object-fit:cover;
@@ -1089,7 +1089,7 @@
 }
 #app.balabs-ui > main .field-frame{
   position:relative;min-width:0;margin:0;overflow:hidden;
-  background:#172321;border:1px solid rgba(209,208,197,.16);
+  background:#071b36;border:1px solid rgba(209,208,197,.16);
 }
 #app.balabs-ui > main .field-frame:nth-child(even){transform:translateY(18px)}
 #app.balabs-ui > main .field-frame img{
@@ -1349,7 +1349,7 @@
 #app.balabs-ui > main .universe-index-card{
  position:relative;isolation:isolate;overflow:hidden;
  min-height:278px!important;padding:132px 22px 24px!important;
- background:linear-gradient(180deg,rgba(17,27,29,.06) 0 104px,#172321 136px,#071b36 100%)!important;
+ background:linear-gradient(180deg,rgba(17,27,29,.06) 0 104px,#071b36 136px,#071b36 100%)!important;
  border:1px solid rgba(209,208,197,.17)!important;
  transition:transform .48s cubic-bezier(.2,.7,.2,1),border-color .35s ease,background .35s ease;
 }
@@ -1361,7 +1361,7 @@
 }
 #app.balabs-ui > main .universe-index-card:after{
  content:"";position:absolute;z-index:-1;inset:0 0 auto;height:145px;
- background:linear-gradient(180deg,rgba(17,27,29,.04),rgba(17,27,29,.25) 48%,#172321 100%);
+ background:linear-gradient(180deg,rgba(17,27,29,.04),rgba(17,27,29,.25) 48%,#071b36 100%);
  pointer-events:none;
 }
 #app.balabs-ui > main .universe-index-card:nth-child(1):before{
@@ -1419,8 +1419,8 @@
 /* PHASE 39 — eight distinct image stories + living image movement. */
 #app.balabs-ui > main .universe-index-card{display:flex!important;flex-direction:column!important;align-items:flex-start!important;overflow:hidden!important;isolation:isolate!important;padding-top:clamp(190px,18vw,238px)!important}
 #app.balabs-ui > main .universe-index-card:before,#app.balabs-ui > main .universe-index-card:after{display:none!important}
-#app.balabs-ui > main .universe-index-card .universe-visual{position:absolute;inset:0 0 auto;height:clamp(172px,16vw,214px);margin:0;overflow:hidden;z-index:-1;background:#172522;-webkit-mask-image:linear-gradient(#000 0%,#000 62%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 62%,transparent 100%)}
-#app.balabs-ui > main .universe-index-card .universe-visual:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,rgba(17,27,29,.12),rgba(17,27,29,.04) 48%,rgba(17,27,29,.62)),linear-gradient(0deg,#172321 0%,transparent 64%)}
+#app.balabs-ui > main .universe-index-card .universe-visual{position:absolute;inset:0 0 auto;height:clamp(172px,16vw,214px);margin:0;overflow:hidden;z-index:-1;background:#071b36;-webkit-mask-image:linear-gradient(#000 0%,#000 62%,transparent 100%);mask-image:linear-gradient(#000 0%,#000 62%,transparent 100%)}
+#app.balabs-ui > main .universe-index-card .universe-visual:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,rgba(17,27,29,.12),rgba(17,27,29,.04) 48%,rgba(17,27,29,.62)),linear-gradient(0deg,#071b36 0%,transparent 64%)}
 #app.balabs-ui > main .universe-index-card .universe-visual img{width:100%;height:100%;display:block;object-fit:cover;filter:saturate(.78) contrast(1.08) brightness(.78);transform:scale(1.08);transform-origin:var(--image-origin,50% 50%);transition:transform 1.4s cubic-bezier(.16,1,.3,1),filter 1s ease;animation:universe-image-breath 19s ease-in-out infinite alternate}
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption{position:absolute;z-index:2;left:16px;bottom:25px;color:rgba(232,232,219,.76);font:600 7px/1.3 ui-monospace,monospace;letter-spacing:.16em;text-transform:uppercase}
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption a{color:inherit;text-decoration:none}
@@ -1513,7 +1513,7 @@
 #app.balabs-ui > main .universe-index-card .universe-visual{pointer-events:none!important}
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption{left:16px;right:12px;align-items:flex-start;gap:4px}
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption small{display:block;color:#f3eee3;font-size:6px;letter-spacing:.06em;text-shadow:0 1px 8px #000}
-#app.balabs-ui > main .universe-index-card.visual-fallback .universe-visual{background:radial-gradient(ellipse at 45% 35%,#405b50,#172522 68%,#071b36)}
+#app.balabs-ui > main .universe-index-card.visual-fallback .universe-visual{background:radial-gradient(ellipse at 45% 35%,#405b50,#071b36 68%,#071b36)}
 @media(max-width:760px){#app.balabs-ui .experience-page>.chapter-atmosphere{opacity:.56}}
 
 
@@ -1536,7 +1536,7 @@
 @keyframes universe-culture-growth{from{transform:scale(1.04) translate3d(-.7%,0,0)}to{transform:scale(1.15) translate3d(.8%,-.6%,0)}}
 @keyframes universe-micrograph-scan{from{transform:scale(1.03) translate3d(.3%,.4%,0)}to{transform:scale(1.14) translate3d(-.5%,-.5%,0)}}
 #app.balabs-ui > main .universe-index-card .universe-visual.is-unavailable img{display:none}
-#app.balabs-ui > main .universe-index-card .universe-visual.is-unavailable{background:radial-gradient(ellipse at 48% 38%,#405b50,#172522 68%,#071b36)}
+#app.balabs-ui > main .universe-index-card .universe-visual.is-unavailable{background:radial-gradient(ellipse at 48% 38%,#405b50,#071b36 68%,#071b36)}
 @media(prefers-reduced-motion:reduce){#app.balabs-ui > main .universe-index-card .universe-visual img{animation:none!important;will-change:auto}}
 
 
@@ -1616,7 +1616,7 @@
 }
 #app.balabs-ui > main .product-catalogue-visual{
  position:relative!important;min-width:0!important;margin:0!important;overflow:hidden!important;
- border:1px solid rgba(209,208,197,.22)!important;background:#172522!important;
+ border:1px solid rgba(209,208,197,.22)!important;background:#071b36!important;
 }
 #app.balabs-ui > main .product-catalogue-visual-img{
  display:block!important;width:100%!important;height:clamp(150px,18vw,230px)!important;
