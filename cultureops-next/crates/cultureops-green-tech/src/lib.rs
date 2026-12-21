@@ -15,7 +15,8 @@ mod water_stress_evidence;
 pub use multi_day_water_balance::{MultiDayWaterBalance, WaterBalanceDay};
 pub use nasa_power_fao56::{NasaPowerFao56Day, NasaPowerFao56Error, NasaPowerFao56Series};
 pub use nasa_power_water_balance::{
-    DailyWaterBalanceInputs, NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries,
+    DailyWaterBalanceInputs, DatedRootZoneStressAssessment, NasaPowerRootZoneStressError,
+    NasaPowerRootZoneStressSeries, NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries,
 };
 pub use reference_evapotranspiration::{
     calculate_fao56_reference_evapotranspiration_mm, convert_wind_speed_to_two_metres,
