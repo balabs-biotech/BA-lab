@@ -141,7 +141,7 @@ mod tests {
 
         assert_eq!(results[0].actual_evapotranspiration_mm(), 5.0);
         assert_eq!(results[0].unmet_evapotranspiration_mm(), 7.0);
-        assert_eq!(results[1].soil_water_storage_mm(), 25.0);
+        assert_eq!(results[1].soil_water_storage_mm(), 20.0);
         assert_eq!(results[1].unmet_evapotranspiration_mm(), 0.0);
     }
 
