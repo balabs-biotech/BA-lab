@@ -30,6 +30,8 @@ for (const product of products) {
     assert.ok(existsSync(file), `missing ${description} for ${product.module}`);
   }
   const gradleText = readFileSync(gradle, "utf8");
+  assert.ok(gradleText.includes("sourceCompatibility = JavaVersion.VERSION_17"), `${product.module} Java source target must be 17`);
+  assert.ok(gradleText.includes('jvmTarget = "17"'), `${product.module} Kotlin target must be 17`);
   const manifestText = readFileSync(manifest, "utf8");
   const activityText = readFileSync(activity, "utf8");
   assert.ok(gradleText.includes(`applicationId = "${product.applicationId}"`), `wrong applicationId for ${product.module}`);
