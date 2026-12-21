@@ -2,7 +2,6 @@
 
 use crate::{SqliteStorageError, SqliteTransaction};
 use cultureops_green_tech::SatelliteNdmiProduct;
-use cultureops_green_tech::SatelliteNdmiError;
 use cultureops_green_tech::SatelliteSceneEvidence;
 use serde_json::{json, Value};
 
@@ -70,9 +69,18 @@ impl SqliteTransaction {
         let evidence: SatelliteSceneEvidence = self
             .load_satellite_scene_evidence(scene_id)?
             .ok_or_else(invalid)?;
-        let acquired_at = value.get("acquired_at").and_then(Value::as_i64).ok_or_else(invalid)?;
-        let nir_asset_key = value.get("nir_asset_key").and_then(Value::as_str).ok_or_else(invalid)?;
-        let swir_asset_key = value.get("swir_asset_key").and_then(Value::as_str).ok_or_else(invalid)?;
+        let acquired_at = value
+            .get("acquired_at")
+            .and_then(Value::as_i64)
+            .ok_or_else(invalid)?;
+        let nir_asset_key = value
+            .get("nir_asset_key")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
+        let swir_asset_key = value
+            .get("swir_asset_key")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
         let count = |key: &str| -> Result<usize, SqliteStorageError> {
             let count = value.get(key).and_then(Value::as_u64).ok_or_else(invalid)?;
             usize::try_from(count).map_err(|_| invalid())
@@ -80,7 +88,10 @@ impl SqliteTransaction {
         let number = |key: &str| -> Result<f64, SqliteStorageError> {
             value.get(key).and_then(Value::as_f64).ok_or_else(invalid)
         };
-        let algorithm_version = value.get("algorithm_version").and_then(Value::as_str).ok_or_else(invalid)?;
+        let algorithm_version = value
+            .get("algorithm_version")
+            .and_then(Value::as_str)
+            .ok_or_else(invalid)?;
         let product = SatelliteNdmiProduct::new(
             &evidence,
             nir_asset_key,
@@ -92,7 +103,8 @@ impl SqliteTransaction {
             number("mean")?,
         )
         .map_err(|_| invalid())?;
-        if product.acquired_at() != acquired_at || product.algorithm_version() != algorithm_version {
+        if product.acquired_at() != acquired_at || product.algorithm_version() != algorithm_version
+        {
             return Err(invalid());
         }
         Ok(Some(product))
@@ -132,9 +144,7 @@ mod tests {
         ApplicationContext, ApplicationTransaction, LocalStorageScope, OrganizationId, RequestId,
         UserId,
     };
-    use cultureops_green_tech::{
-        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
-    };
+    use cultureops_green_tech::{EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene};
     use std::sync::atomic::{AtomicU64, Ordering};
 
     static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
@@ -169,8 +179,18 @@ mod tests {
         SatelliteSceneEvidence::new(
             scene,
             vec![
-                SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-                SatelliteAssetDescriptor::new("B11", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
             ],
         )
         .unwrap()
@@ -191,14 +211,22 @@ mod tests {
 
         let mut write = store.begin_local(&scope()).unwrap();
         write.put_satellite_scene_evidence(&later_evidence).unwrap();
-        write.put_satellite_scene_evidence(&earlier_evidence).unwrap();
+        write
+            .put_satellite_scene_evidence(&earlier_evidence)
+            .unwrap();
         write.put_satellite_ndmi_product(&later).unwrap();
         write.put_satellite_ndmi_product(&earlier).unwrap();
         write.commit().unwrap();
 
         let read = store.begin_local(&scope()).unwrap();
-        assert_eq!(read.load_satellite_ndmi_product("ndmi-earlier").unwrap(), Some(earlier.clone()));
-        assert_eq!(read.list_satellite_ndmi_products_chronological().unwrap(), vec![earlier, later]);
+        assert_eq!(
+            read.load_satellite_ndmi_product("ndmi-earlier").unwrap(),
+            Some(earlier.clone())
+        );
+        assert_eq!(
+            read.list_satellite_ndmi_products_chronological().unwrap(),
+            vec![earlier, later]
+        );
         read.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(database);
