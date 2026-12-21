@@ -170,12 +170,24 @@ pub struct SatelliteNdmiTemporalChange {
 }
 
 impl SatelliteNdmiTemporalChange {
-    pub fn earlier_scene_id(&self) -> &str { &self.earlier_scene_id }
-    pub fn later_scene_id(&self) -> &str { &self.later_scene_id }
-    pub fn elapsed_seconds(&self) -> i64 { self.elapsed_seconds }
-    pub fn minimum_delta(&self) -> f64 { self.minimum_delta }
-    pub fn maximum_delta(&self) -> f64 { self.maximum_delta }
-    pub fn mean_delta(&self) -> f64 { self.mean_delta }
+    pub fn earlier_scene_id(&self) -> &str {
+        &self.earlier_scene_id
+    }
+    pub fn later_scene_id(&self) -> &str {
+        &self.later_scene_id
+    }
+    pub fn elapsed_seconds(&self) -> i64 {
+        self.elapsed_seconds
+    }
+    pub fn minimum_delta(&self) -> f64 {
+        self.minimum_delta
+    }
+    pub fn maximum_delta(&self) -> f64 {
+        self.maximum_delta
+    }
+    pub fn mean_delta(&self) -> f64 {
+        self.mean_delta
+    }
 }
 
 /// Compares NDMI summaries only when source bands, scene coverage, provider,
@@ -194,7 +206,8 @@ pub fn compare_ndmi_products(
     {
         return Err(SatelliteNdmiError::InvalidTemporalComparison);
     }
-    let elapsed_seconds = later.acquired_at
+    let elapsed_seconds = later
+        .acquired_at
         .checked_sub(earlier.acquired_at)
         .filter(|elapsed| *elapsed > 0)
         .ok_or(SatelliteNdmiError::InvalidTemporalComparison)?;
