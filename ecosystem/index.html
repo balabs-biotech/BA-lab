@@ -40,13 +40,13 @@
 .relation-legend{display:flex;flex-wrap:wrap;gap:7px 12px;margin-top:12px;max-width:390px;pointer-events:none}
 .relation-legend span{display:inline-flex;align-items:center;gap:6px;color:#aebbb1;font:600 8px/1.3 ui-monospace,monospace;letter-spacing:.04em;text-transform:uppercase}
 .relation-legend i{display:inline-block;width:18px;height:2px;border-radius:2px;background:#c58a3e;box-shadow:0 0 7px #c58a3e55}
-.relation-legend .content i{background:#7eaaa3;box-shadow:0 0 7px #7eaaa355}
+.relation-legend .content i{background:#16a6c6;box-shadow:0 0 7px #16a6c655}
 .relation-legend .hypha i{background:#b5c3b6;opacity:.65}
 @media(max-width:700px){.page-index{left:8px;right:8px;top:8px;bottom:8px;width:auto;padding:12px}.page-index-head h3{font-size:16px}.relation-legend{gap:5px 8px;margin-top:8px}.relation-legend span{font-size:7px}}
 .universe-rail{position:absolute;left:clamp(10px,1.6vw,22px);top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:7px;padding:8px 6px;border:1px solid #48627e26;border-radius:999px;background:#101a1ad9;backdrop-filter:blur(12px)}
 .universe-rail button{display:flex;align-items:center;gap:7px;min-width:34px;height:27px;padding:0 7px;border:0;border-radius:999px;background:transparent;color:#aebbb1;font:600 8px/1 Inter,system-ui,sans-serif;letter-spacing:.07em;cursor:pointer;transition:background .18s,color .18s,transform .18s}
 .universe-rail button i{display:block;width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--dot);box-shadow:0 0 9px color-mix(in srgb,var(--dot) 55%,transparent)}
-.universe-rail button[data-universe="microbiology"]{--dot:#79a991}.universe-rail button[data-universe="plants"]{--dot:#8fb58c}.universe-rail button[data-universe="ecology"]{--dot:#c19b73}.universe-rail button[data-universe="bioprocesses"]{--dot:#b58d73}.universe-rail button[data-universe="biomaterials"]{--dot:#c88773}.universe-rail button[data-universe="instrumentation"]{--dot:#7eaaa3}.universe-rail button[data-universe="digital"]{--dot:#aa9cbb}.universe-rail button[data-universe="physical"]{--dot:#b5b58d}
+.universe-rail button[data-universe="microbiology"]{--dot:#16a6c6}.universe-rail button[data-universe="plants"]{--dot:#e1b86d}.universe-rail button[data-universe="ecology"]{--dot:#c19b73}.universe-rail button[data-universe="bioprocesses"]{--dot:#b58d73}.universe-rail button[data-universe="biomaterials"]{--dot:#c88773}.universe-rail button[data-universe="instrumentation"]{--dot:#16a6c6}.universe-rail button[data-universe="digital"]{--dot:#aa9cbb}.universe-rail button[data-universe="physical"]{--dot:#c58a3e}
 .universe-rail button:hover,.universe-rail button:focus-visible{background:#102b49;color:#f0eee3;transform:translateX(2px);outline:1px solid #c58a3e}
 @media(max-width:700px){.universe-rail{left:7px;gap:4px;padding:6px 4px}.universe-rail button{height:25px;min-width:26px;padding:0 5px;gap:5px;font-size:7px}.universe-rail button i{width:6px;height:6px;flex-basis:6px}}
 .inline-explorer-controls{position:absolute;right:clamp(12px,2.5vw,28px);top:clamp(14px,2.5vw,26px);z-index:3;display:grid;gap:6px}
@@ -73,9 +73,9 @@
 #loading .loading-spinner{width:2rem;height:2rem;border:3px solid #50657e;border-top-color:#c18a54;border-radius:50%;animation:bal-spin .8s linear infinite}
 @keyframes bal-spin{to{transform:rotate(360deg)}}
 .inline-explorer-accessible{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-.inline-explorer .breadcrumb-link{border:0;background:transparent;color:#b9c8bd;font:inherit;font-size:11px;cursor:pointer;padding:3px 5px;border-radius:5px}
+.inline-explorer .breadcrumb-link{border:0;background:transparent;color:#a8b8c6;font:inherit;font-size:11px;cursor:pointer;padding:3px 5px;border-radius:5px}
 .inline-explorer .child-branches{display:flex;flex-wrap:wrap;gap:5px;max-height:104px;overflow:auto;padding-top:2px;border-top:1px solid #48627e24}
-.inline-explorer .child-branches .btn{max-width:100%;height:auto;min-height:27px;padding:5px 8px;line-height:1.25;text-align:left;white-space:normal;font-size:10px;color:#c3cec4}
+.inline-explorer .child-branches .btn{max-width:100%;height:auto;min-height:27px;padding:5px 8px;line-height:1.25;text-align:left;white-space:normal;font-size:10px;color:#a8b8c6}
 @media(max-width:700px){.inline-explorer{margin-top:12px;border-radius:12px}.inline-explorer-stage{height:68vh;min-height:490px}.inline-explorer-title{top:14px;left:13px;max-width:calc(100% - 112px)}.inline-explorer-title p{font-size:10px}.inline-explorer-controls{top:13px;right:12px}.inline-explorer-controls .btn{width:34px;height:34px;min-height:34px}#hint{display:none}#selection{bottom:12px;left:12px;width:min(330px,calc(100% - 24px));max-height:33%}}
 @media(prefers-reduced-motion:reduce){.inline-explorer *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
