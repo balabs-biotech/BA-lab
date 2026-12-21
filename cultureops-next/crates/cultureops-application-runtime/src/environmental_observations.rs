@@ -4,7 +4,7 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    summarize_satellite_environmental_correlation, DailyWaterBalanceInputs,
+    summarize_satellite_environmental_correlation,
     EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
     EnvironmentalSiteRegister, NasaPowerDailyValue, NasaPowerFao56Error, NasaPowerFao56Series,
     NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries, SatelliteEnvironmentalCorrelation,
