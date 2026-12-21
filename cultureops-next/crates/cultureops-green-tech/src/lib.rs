@@ -4,8 +4,10 @@ use std::fmt;
 
 mod refresh_schedule;
 mod vapor_pressure_deficit;
+mod water_balance;
 pub use refresh_schedule::*;
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
+pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
 
 mod cultivation;
 pub use cultivation::*;
