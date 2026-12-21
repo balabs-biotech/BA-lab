@@ -147,6 +147,24 @@ mod tests {
     }
 
     #[test]
+    fn converts_nasa_power_ten_metre_wind_to_two_metres() {
+        let converted = convert_wind_speed_to_two_metres(2.0, 10.0).unwrap();
+        assert!((converted - 1.496).abs() < 0.002);
+    }
+
+    #[test]
+    fn wind_conversion_rejects_invalid_measurement_height_and_speed() {
+        assert_eq!(
+            convert_wind_speed_to_two_metres(-1.0, 10.0),
+            Err(ReferenceEvapotranspirationError::InvalidInput)
+        );
+        assert_eq!(
+            convert_wind_speed_to_two_metres(2.0, 0.0),
+            Err(ReferenceEvapotranspirationError::InvalidInput)
+        );
+    }
+
+    #[test]
     fn fao56_reference_et_is_positive_for_warm_sunny_conditions() {
         let et0 = calculate_fao56_reference_evapotranspiration_mm(&weather()).unwrap();
         assert!(et0 > 0.0 && et0 < 15.0);
