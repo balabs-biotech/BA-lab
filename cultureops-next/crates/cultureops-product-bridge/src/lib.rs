@@ -36,6 +36,43 @@ impl ProductIdCode {
     }
 }
 
+/// Stable numeric capability identifiers shared with native clients.
+#[repr(u32)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CapabilityCode {
+    Authentication = 1,
+    OfflineStorage = 2,
+    Synchronization = 3,
+    Mycology = 4,
+    Laboratory = 5,
+    GreenTech = 6,
+}
+
+impl CapabilityCode {
+    fn capability(self) -> Capability {
+        match self {
+            Self::Authentication => Capability::Authentication,
+            Self::OfflineStorage => Capability::OfflineStorage,
+            Self::Synchronization => Capability::Synchronization,
+            Self::Mycology => Capability::Mycology,
+            Self::Laboratory => Capability::Laboratory,
+            Self::GreenTech => Capability::GreenTech,
+        }
+    }
+
+    fn from_code(code: u32) -> Option<Self> {
+        match code {
+            1 => Some(Self::Authentication),
+            2 => Some(Self::OfflineStorage),
+            3 => Some(Self::Synchronization),
+            4 => Some(Self::Mycology),
+            5 => Some(Self::Laboratory),
+            6 => Some(Self::GreenTech),
+            _ => None,
+        }
+    }
+}
+
 fn capability_name(capability: Capability) -> &'static str {
     match capability {
         Capability::Authentication => "authentication",
@@ -89,6 +126,17 @@ pub extern "C" fn cultureops_product_profile_json(product_code: u32) -> *mut c_c
         .unwrap_or(std::ptr::null_mut())
 }
 
+/// Returns 1 when a product is allowed to use a capability, otherwise 0.
+///
+/// Unknown product or capability codes are denied. A byte-sized result keeps
+/// the C ABI independent of Rust's bool representation.
+#[no_mangle]
+pub extern "C" fn cultureops_product_can_access(product_code: u32, capability_code: u32) -> u8 {
+    let Some(product) = ProductIdCode::from_code(product_code) else { return 0; };
+    let Some(capability) = CapabilityCode::from_code(capability_code) else { return 0; };
+    u8::from(ProductRuntimePolicy::for_product(product.product_id()).require(capability.capability()).is_ok())
+}
+
 /// Releases a string allocated by this library.
 ///
 /// # Safety
@@ -129,9 +177,50 @@ pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nat
     }
 }
 
+/// JNI capability check used by native Android product clients.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeCanAccess(
+    _env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    product_code: jni::sys::jint,
+    capability_code: jni::sys::jint,
+) -> jni::sys::jboolean {
+    let allowed = u32::try_from(product_code)
+        .ok()
+        .zip(u32::try_from(capability_code).ok())
+        .map(|(product, capability)| cultureops_product_can_access(product, capability) == 1)
+        .unwrap_or(false);
+    jni::sys::jboolean::from(allowed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::{profile_json, ProductIdCode};
+
+    #[test]
+    fn native_capability_check_allows_shared_and_own_domain_but_denies_other_domains() {
+        use super::cultureops_product_can_access;
+        assert_eq!(cultureops_product_can_access(1, 1), 1);
+        assert_eq!(cultureops_product_can_access(1, 2), 1);
+        assert_eq!(cultureops_product_can_access(1, 3), 1);
+        assert_eq!(cultureops_product_can_access(1, 4), 1);
+        assert_eq!(cultureops_product_can_access(1, 5), 0);
+        assert_eq!(cultureops_product_can_access(1, 6), 0);
+        assert_eq!(cultureops_product_can_access(2, 5), 1);
+        assert_eq!(cultureops_product_can_access(2, 4), 0);
+        assert_eq!(cultureops_product_can_access(3, 6), 1);
+        assert_eq!(cultureops_product_can_access(3, 4), 0);
+    }
+
+    #[test]
+    fn native_capability_check_denies_unknown_product_and_capability_codes() {
+        use super::cultureops_product_can_access;
+        assert_eq!(cultureops_product_can_access(0, 1), 0);
+        assert_eq!(cultureops_product_can_access(4, 1), 0);
+        assert_eq!(cultureops_product_can_access(1, 0), 0);
+        assert_eq!(cultureops_product_can_access(1, 7), 0);
+    }
 
     #[test]
     fn mycology_profile_json_contains_only_its_own_domain_capability() {
