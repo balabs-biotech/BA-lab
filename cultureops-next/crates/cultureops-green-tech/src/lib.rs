@@ -4,9 +4,7 @@ use std::fmt;
 
 mod refresh_schedule;
 mod vapor_pressure_deficit;
-pub use vapor_pressure_deficit::{
-    calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError,
-};
+pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use refresh_schedule::*;
 
 mod cultivation;
