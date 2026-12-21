@@ -30,11 +30,21 @@ pub struct Sentinel2NdmiStatistics {
 }
 
 impl Sentinel2NdmiStatistics {
-    pub fn valid_pixels(&self) -> usize { self.valid_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
-    pub fn minimum(&self) -> f64 { self.minimum }
-    pub fn maximum(&self) -> f64 { self.maximum }
-    pub fn mean(&self) -> f64 { self.mean }
+    pub fn valid_pixels(&self) -> usize {
+        self.valid_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
+    pub fn minimum(&self) -> f64 {
+        self.minimum
+    }
+    pub fn maximum(&self) -> f64 {
+        self.maximum
+    }
+    pub fn mean(&self) -> f64 {
+        self.mean
+    }
 }
 
 /// Calculates NDMI from aligned Sentinel-2 B08 (NIR) and B11 (SWIR) samples.
@@ -49,9 +59,13 @@ pub fn calculate_sentinel2_ndmi_from_bands(
     if nir.width() == 0 || nir.height() == 0 || swir.width() == 0 || swir.height() == 0 {
         return Err(Sentinel2NdmiError::InvalidRasterWindow);
     }
-    let nir_count = nir.width().checked_mul(nir.height())
+    let nir_count = nir
+        .width()
+        .checked_mul(nir.height())
         .ok_or(Sentinel2NdmiError::InvalidRasterWindow)?;
-    let swir_count = swir.width().checked_mul(swir.height())
+    let swir_count = swir
+        .width()
+        .checked_mul(swir.height())
         .ok_or(Sentinel2NdmiError::InvalidRasterWindow)?;
     if nir.samples().len() != nir_count || swir.samples().len() != swir_count {
         return Err(Sentinel2NdmiError::InvalidRasterWindow);
@@ -66,7 +80,10 @@ pub fn calculate_sentinel2_ndmi_from_bands(
             {
                 return Err(Sentinel2NdmiError::InvalidSpatialGrid);
             }
-            let same_transform = nir_grid.transform().iter().zip(swir_grid.transform())
+            let same_transform = nir_grid
+                .transform()
+                .iter()
+                .zip(swir_grid.transform())
                 .all(|(left, right)| (left - right).abs() <= 1e-9);
             if !nir_grid.crs().eq_ignore_ascii_case(swir_grid.crs()) || !same_transform {
                 return Err(Sentinel2NdmiError::MismatchedBandGrid);
@@ -84,20 +101,23 @@ pub fn calculate_sentinel2_ndmi_from_bands(
 
     for (nir_sample, swir_sample) in nir.samples().iter().zip(swir.samples()) {
         let (Some(nir_value), Some(swir_value)) = (nir_sample, swir_sample) else {
-            no_data_pixels = no_data_pixels.checked_add(1)
+            no_data_pixels = no_data_pixels
+                .checked_add(1)
                 .ok_or(Sentinel2NdmiError::StatisticsOverflow)?;
             continue;
         };
         let index = match calculate_normalized_difference_moisture_index(*nir_value, *swir_value) {
             Ok(value) => value,
             Err(SatelliteNdmiError::ZeroReflectanceSum) => {
-                no_data_pixels = no_data_pixels.checked_add(1)
+                no_data_pixels = no_data_pixels
+                    .checked_add(1)
                     .ok_or(Sentinel2NdmiError::StatisticsOverflow)?;
                 continue;
             }
             Err(_) => return Err(Sentinel2NdmiError::InvalidReflectance),
         };
-        valid_pixels = valid_pixels.checked_add(1)
+        valid_pixels = valid_pixels
+            .checked_add(1)
             .ok_or(Sentinel2NdmiError::StatisticsOverflow)?;
         sum += index;
         if !sum.is_finite() {
@@ -138,26 +158,19 @@ pub fn build_sentinel2_ndmi_product_from_statistics(
 }
 
 fn valid_grid(grid: &Sentinel2RasterGrid, width: usize, height: usize) -> bool {
-    if grid.crs().trim().is_empty()
-        || !grid.transform().iter().all(|value| value.is_finite())
-    {
+    if grid.crs().trim().is_empty() || !grid.transform().iter().all(|value| value.is_finite()) {
         return false;
     }
     let transform = grid.transform();
     let determinant = transform[0] * transform[4] - transform[1] * transform[3];
-    determinant.is_finite()
-        && determinant.abs() > f64::EPSILON
-        && width > 0
-        && height > 0
+    determinant.is_finite() && determinant.abs() > f64::EPSILON && width > 0 && height > 0
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::Sentinel2RasterGrid;
-    use cultureops_green_tech::{
-        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene,
-    };
+    use cultureops_green_tech::{EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteScene};
 
     fn evidence() -> SatelliteSceneEvidence {
         let scene = SatelliteScene::new(
@@ -168,7 +181,8 @@ mod tests {
             Some(2.0),
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/sentinel-ndmi-scene",
-        ).unwrap();
+        )
+        .unwrap();
         SatelliteSceneEvidence::new(
             scene,
             vec![
