@@ -1,4 +1,69 @@
 //! Product-scoped runtime policy for independent CultureOps application clients.
+//!
+//! Each installed client receives a policy derived from its immutable product profile.
+//! Shared services remain available to all clients; domain capabilities remain isolated.
+
+use cultureops_product_config::{Capability, ProductId, ProductProfile};
+use std::fmt;
+
+/// A request for a capability that is not part of the current product.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ProductAccessError {
+    pub product: ProductId,
+    pub requested: Capability,
+}
+
+impl fmt::Display for ProductAccessError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            formatter,
+            "product {:?} does not enable capability {:?}",
+            self.product, self.requested
+        )
+    }
+}
+
+impl std::error::Error for ProductAccessError {}
+
+/// Immutable capability boundary attached to one independently installed product.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ProductRuntimePolicy {
+    product: ProductId,
+    capabilities: &'static [Capability],
+}
+
+impl ProductRuntimePolicy {
+    /// Builds a policy from the canonical, platform-neutral product profile.
+    pub const fn for_product(product: ProductId) -> Self {
+        let profile: ProductProfile = ProductProfile::for_product(product);
+        Self {
+            product,
+            capabilities: profile.capabilities,
+        }
+    }
+
+    /// Returns the identity of this application.
+    pub const fn product(&self) -> ProductId {
+        self.product
+    }
+
+    /// Returns the immutable capabilities enabled for this product.
+    pub const fn capabilities(&self) -> &'static [Capability] {
+        self.capabilities
+    }
+
+    /// Allows shared capabilities and this product's own domain only.
+    pub fn require(&self, requested: Capability) -> Result<(), ProductAccessError> {
+        if self.capabilities.contains(&requested) {
+            Ok(())
+        } else {
+            Err(ProductAccessError {
+                product: self.product,
+                requested,
+            })
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {
