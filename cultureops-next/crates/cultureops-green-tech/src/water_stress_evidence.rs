@@ -235,8 +235,7 @@ impl WaterStressEvidenceAssessment {
             match (fresh, value.mean_delta) {
                 (WaterEvidenceFreshness::Current, Some(delta))
                     if (delta < 0.0 && root_zone.level() != SoilWaterStressLevel::NoStress)
-                        || (delta > 0.0
-                            && root_zone.level() == SoilWaterStressLevel::NoStress) =>
+                        || (delta > 0.0 && root_zone.level() == SoilWaterStressLevel::NoStress) =>
                 {
                     WaterEvidenceAgreement::Consistent
                 }
@@ -353,10 +352,9 @@ mod tests {
 
     #[test]
     fn correlation_reports_insufficient_when_series_has_no_prior_reading() {
-        let series = SoilSensorEvidenceSeries::new(vec![
-            SoilSensorEvidence::new(1_010, 0.16).unwrap(),
-        ])
-        .unwrap();
+        let series =
+            SoilSensorEvidenceSeries::new(vec![SoilSensorEvidence::new(1_010, 0.16).unwrap()])
+                .unwrap();
 
         let result = WaterStressEvidenceAssessment::correlate_series(
             &root_zone(),
