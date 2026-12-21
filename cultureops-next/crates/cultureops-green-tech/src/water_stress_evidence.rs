@@ -576,8 +576,10 @@ mod tests {
         let second_evidence =
             SatelliteSceneEvidence::new(second_scene, first_evidence.assets().to_vec()).unwrap();
         let products = vec![
-            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25).unwrap(),
-            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15).unwrap(),
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25)
+                .unwrap(),
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15)
+                .unwrap(),
         ];
 
         assert_eq!(
