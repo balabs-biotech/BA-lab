@@ -90,21 +90,19 @@ pub fn calculate_fao56_reference_evapotranspiration_mm(
     let u2 = weather.wind_speed_2m_m_s;
     let rs = weather.solar_radiation_mj_m2_day;
 
-    let saturation_vapour_pressure = |temperature_c: f64| {
-        0.6108 * (17.27 * temperature_c / (temperature_c + 237.3)).exp()
-    };
+    let saturation_vapour_pressure =
+        |temperature_c: f64| 0.6108 * (17.27 * temperature_c / (temperature_c + 237.3)).exp();
     let es = (saturation_vapour_pressure(t_min) + saturation_vapour_pressure(t_max)) / 2.0;
     let ea = es * rh;
-    let delta = 4098.0 * saturation_vapour_pressure(t_mean)
-        / (t_mean + 237.3).powi(2);
+    let delta = 4098.0 * saturation_vapour_pressure(t_mean) / (t_mean + 237.3).powi(2);
     let pressure = 101.3 * ((293.0 - 0.0065 * weather.elevation_m) / 293.0).powf(5.26);
     let gamma = 0.000665 * pressure;
 
     let latitude = weather.latitude_degrees.to_radians();
-    let inverse_distance = 1.0
-        + 0.033 * (2.0 * std::f64::consts::PI * weather.day_of_year as f64 / 365.0).cos();
-    let solar_declination = 0.409
-        * (2.0 * std::f64::consts::PI * weather.day_of_year as f64 / 365.0 - 1.39).sin();
+    let inverse_distance =
+        1.0 + 0.033 * (2.0 * std::f64::consts::PI * weather.day_of_year as f64 / 365.0).cos();
+    let solar_declination =
+        0.409 * (2.0 * std::f64::consts::PI * weather.day_of_year as f64 / 365.0 - 1.39).sin();
     let sunset_argument = (-latitude.tan() * solar_declination.tan()).clamp(-1.0, 1.0);
     let sunset_angle = sunset_argument.acos();
     let extraterrestrial_radiation = (24.0 * 60.0 / std::f64::consts::PI)
@@ -145,9 +143,7 @@ mod tests {
     use super::*;
 
     fn weather() -> Fao56DailyWeather {
-        Fao56DailyWeather::new(
-            20.6, 12.3, 28.9, 64.0, 2.0, 22.07, 100.0, 45.0, 180,
-        ).unwrap()
+        Fao56DailyWeather::new(20.6, 12.3, 28.9, 64.0, 2.0, 22.07, 100.0, 45.0, 180).unwrap()
     }
 
     #[test]
@@ -159,11 +155,12 @@ mod tests {
     #[test]
     fn fao56_reference_et_increases_with_solar_radiation() {
         let baseline = weather();
-        let sunny = Fao56DailyWeather::new(
-            20.6, 12.3, 28.9, 64.0, 2.0, 28.0, 100.0, 45.0, 180,
-        ).unwrap();
-        assert!(calculate_fao56_reference_evapotranspiration_mm(&sunny).unwrap()
-            > calculate_fao56_reference_evapotranspiration_mm(&baseline).unwrap());
+        let sunny =
+            Fao56DailyWeather::new(20.6, 12.3, 28.9, 64.0, 2.0, 28.0, 100.0, 45.0, 180).unwrap();
+        assert!(
+            calculate_fao56_reference_evapotranspiration_mm(&sunny).unwrap()
+                > calculate_fao56_reference_evapotranspiration_mm(&baseline).unwrap()
+        );
     }
 
     #[test]
@@ -184,9 +181,7 @@ mod tests {
 
     #[test]
     fn fao56_reference_et_handles_polar_day_length_and_zero_radiation() {
-        let polar = Fao56DailyWeather::new(
-            5.0, 0.0, 10.0, 70.0, 1.0, 0.0, 0.0, 69.0, 172,
-        ).unwrap();
+        let polar = Fao56DailyWeather::new(5.0, 0.0, 10.0, 70.0, 1.0, 0.0, 0.0, 69.0, 172).unwrap();
         let et0 = calculate_fao56_reference_evapotranspiration_mm(&polar).unwrap();
         assert!(et0.is_finite() && et0 >= 0.0);
     }
