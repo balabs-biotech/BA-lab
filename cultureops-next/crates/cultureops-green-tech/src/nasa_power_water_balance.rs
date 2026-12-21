@@ -1,6 +1,177 @@
-use super::{
-    DailyWaterBalanceInputs, NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries,
-};
+use std::collections::BTreeMap;
+
+use super::{MultiDayWaterBalance, NasaPowerDailyValue, SoilWaterBalanceResult, WaterBalanceDay};
+
+/// Field/model inputs that NASA POWER does not provide as precipitation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DailyWaterBalanceInputs {
+    date: String,
+    irrigation_mm: f64,
+    runoff_mm: f64,
+    deep_drainage_mm: f64,
+    potential_evapotranspiration_mm: f64,
+}
+
+impl DailyWaterBalanceInputs {
+    pub fn new(
+        date: impl Into<String>,
+        irrigation_mm: f64,
+        runoff_mm: f64,
+        deep_drainage_mm: f64,
+        potential_evapotranspiration_mm: f64,
+    ) -> Self {
+        Self {
+            date: date.into(),
+            irrigation_mm,
+            runoff_mm,
+            deep_drainage_mm,
+            potential_evapotranspiration_mm,
+        }
+    }
+
+    pub fn date(&self) -> &str {
+        &self.date
+    }
+}
+
+/// Provenance-preserving date alignment between NASA POWER precipitation and
+/// explicit daily field/model inputs. Missing provider values are never zero-filled.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NasaPowerWaterBalanceSeries {
+    dates: Vec<String>,
+    days: Vec<WaterBalanceDay>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NasaPowerWaterBalanceError {
+    MissingPrecipitation,
+    InvalidPrecipitationUnit,
+    DuplicateDate,
+    MissingDailyForcing,
+    UnexpectedDailyForcing,
+    InvalidDate,
+    InvalidValue,
+}
+
+impl NasaPowerWaterBalanceSeries {
+    pub fn from_daily_values(
+        precipitation_values: &[NasaPowerDailyValue],
+        daily_inputs: &[DailyWaterBalanceInputs],
+    ) -> Result<Self, NasaPowerWaterBalanceError> {
+        let mut precipitation_by_date = BTreeMap::new();
+        for value in precipitation_values
+            .iter()
+            .filter(|value| value.parameter_code() == "PRECTOTCORR")
+        {
+            if !valid_power_date(value.date()) {
+                return Err(NasaPowerWaterBalanceError::InvalidDate);
+            }
+            if value.unit_code() != "mm/day" {
+                return Err(NasaPowerWaterBalanceError::InvalidPrecipitationUnit);
+            }
+            let amount = value
+                .value()
+                .ok_or(NasaPowerWaterBalanceError::MissingPrecipitation)?;
+            if !amount.is_finite() || amount < 0.0 {
+                return Err(NasaPowerWaterBalanceError::InvalidValue);
+            }
+            if precipitation_by_date
+                .insert(value.date().to_owned(), amount)
+                .is_some()
+            {
+                return Err(NasaPowerWaterBalanceError::DuplicateDate);
+            }
+        }
+        if precipitation_by_date.is_empty() {
+            return Err(NasaPowerWaterBalanceError::MissingPrecipitation);
+        }
+
+        let mut inputs_by_date = BTreeMap::new();
+        for input in daily_inputs {
+            if !valid_power_date(input.date()) {
+                return Err(NasaPowerWaterBalanceError::InvalidDate);
+            }
+            let values = [
+                input.irrigation_mm,
+                input.runoff_mm,
+                input.deep_drainage_mm,
+                input.potential_evapotranspiration_mm,
+            ];
+            if values.iter().any(|value| !value.is_finite() || *value < 0.0) {
+                return Err(NasaPowerWaterBalanceError::InvalidValue);
+            }
+            if inputs_by_date.insert(input.date.clone(), input).is_some() {
+                return Err(NasaPowerWaterBalanceError::DuplicateDate);
+            }
+        }
+
+        let mut dates = Vec::with_capacity(precipitation_by_date.len());
+        let mut days = Vec::with_capacity(precipitation_by_date.len());
+        for (date, precipitation_mm) in precipitation_by_date {
+            let input = inputs_by_date
+                .remove(&date)
+                .ok_or(NasaPowerWaterBalanceError::MissingDailyForcing)?;
+            dates.push(date);
+            days.push(WaterBalanceDay::new(
+                precipitation_mm,
+                input.irrigation_mm,
+                input.runoff_mm,
+                input.deep_drainage_mm,
+                input.potential_evapotranspiration_mm,
+            ));
+        }
+        if !inputs_by_date.is_empty() {
+            return Err(NasaPowerWaterBalanceError::UnexpectedDailyForcing);
+        }
+
+        Ok(Self { dates, days })
+    }
+
+    pub fn dates(&self) -> &[String] {
+        &self.dates
+    }
+
+    pub fn day_count(&self) -> usize {
+        self.days.len()
+    }
+
+    pub fn calculate(
+        &self,
+        initial_storage_mm: f64,
+        storage_capacity_mm: f64,
+    ) -> Result<Vec<SoilWaterBalanceResult>, super::WaterBalanceError> {
+        MultiDayWaterBalance::new(
+            initial_storage_mm,
+            storage_capacity_mm,
+            self.days.clone(),
+        )?
+        .calculate()
+    }
+}
+
+fn valid_power_date(value: &str) -> bool {
+    if value.len() != 8 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return false;
+    }
+    let year = value[0..4].parse::<u32>().ok();
+    let month = value[4..6].parse::<u32>().ok();
+    let day = value[6..8].parse::<u32>().ok();
+    let (Some(year), Some(month), Some(day)) = (year, month, day) else {
+        return false;
+    };
+    if year == 0 || !(1..=12).contains(&month) {
+        return false;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return false,
+    };
+    (1..=days).contains(&day)
+}
 
 #[cfg(test)]
 mod tests {
@@ -10,7 +181,7 @@ mod tests {
         NasaPowerDailyResponse, NasaPowerParameter,
     };
 
-    fn normalized_precipitation() -> Vec<crate::NasaPowerDailyValue> {
+    fn normalized_precipitation() -> Vec<NasaPowerDailyValue> {
         let request = NasaPowerDailyPointRequest::new(
             36.75,
             3.05,
@@ -48,7 +219,10 @@ mod tests {
                 .unwrap();
 
         assert_eq!(series.day_count(), 3);
-        assert_eq!(\n            series.dates().iter().map(String::as_str).collect::<Vec<_>>(),\n            vec!["20260101", "20260102", "20260103"]\n        );
+        assert_eq!(
+            series.dates().iter().map(String::as_str).collect::<Vec<_>>(),
+            vec!["20260101", "20260102", "20260103"]
+        );
         let results = series.calculate(10.0, 100.0).unwrap();
         assert_eq!(results[0].soil_water_storage_mm(), 11.0);
         assert_eq!(results[1].soil_water_storage_mm(), 6.0);
@@ -76,9 +250,7 @@ mod tests {
         );
 
         let mut duplicate = supplements();
-        duplicate.push(DailyWaterBalanceInputs::new(
-            "20260101", 0.0, 0.0, 0.0, 1.0,
-        ));
+        duplicate.push(DailyWaterBalanceInputs::new("20260101", 0.0, 0.0, 0.0, 1.0));
         assert_eq!(
             NasaPowerWaterBalanceSeries::from_daily_values(&values, &duplicate),
             Err(NasaPowerWaterBalanceError::DuplicateDate)
