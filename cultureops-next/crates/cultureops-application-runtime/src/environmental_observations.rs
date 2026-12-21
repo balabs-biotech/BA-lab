@@ -767,4 +767,67 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
+    #[test]
+    fn authenticated_fao56_series_is_built_from_accepted_persisted_nasa_power_values() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "green-tech-fao56-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("fao56-user").unwrap(),
+            OrganizationId::parse("fao56-org").unwrap(),
+            RequestId::parse("fao56-request").unwrap(),
+        );
+        let sessions = Sessions(context);
+        let credential = SessionCredential::new("ok");
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("fao56-field").unwrap(),
+            "FAO56 field", 36.75, 3.05, Some(100.0),
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let observed_from = 1_782_691_200_i64;
+        let records = [
+            ("T2M", "C", 24.0),
+            ("T2M_MIN", "C", 17.0),
+            ("T2M_MAX", "C", 30.0),
+            ("RH2M", "%", 55.0),
+            ("WS10M", "m/s", 2.0),
+            ("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", 6.0),
+        ].into_iter().enumerate().map(|(index, (parameter, unit, value))| {
+            ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse(format!("fao56-{index}")).unwrap(),
+                EnvironmentalLocationId::parse("fao56-field").unwrap(),
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                parameter,
+                value,
+                unit,
+                observed_from,
+                observed_from + 86_400,
+                observed_from + 90_000,
+                Some(25_000.0),
+                EnvironmentalObservationKind::GriddedEstimate,
+                EnvironmentalQuality::Accepted,
+                "https://power.larc.nasa.gov/api/",
+            ).unwrap()
+        }).collect::<Vec<_>>();
+        let register = EnvironmentalObservationRegister::new(records, &sites).unwrap();
+        upsert_authenticated_environmental_observations(
+            &sessions, &credential, &store, &sites, &register,
+        ).unwrap();
+
+        let series = load_authenticated_nasa_power_fao56_series(
+            &sessions, &credential, &store, &sites, &site,
+        ).unwrap();
+        assert_eq!(series.day_count(), 1);
+        assert!(series.reference_et0_mm_day().unwrap()[0] > 0.0);
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
 }
