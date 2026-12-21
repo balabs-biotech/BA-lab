@@ -6,8 +6,8 @@
 
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
-use std::ffi::{c_char, CStr, CString};
 use cultureops_storage_sqlite::SqliteLocalStore;
+use std::ffi::{c_char, CStr, CString};
 use std::path::Path;
 
 /// Stable numeric product identifiers shared with native clients.
@@ -147,7 +147,6 @@ pub extern "C" fn cultureops_product_can_access(product_code: u32, capability_co
     )
 }
 
-
 /// Opens or initializes the product's private local SQLite database.
 ///
 /// The host must provide a path inside its private application-data directory.
@@ -210,7 +209,6 @@ pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nat
         Err(_) => std::ptr::null_mut(),
     }
 }
-
 
 /// JNI entry point that initializes SQLite in the app-private files directory.
 #[cfg(target_os = "android")]
