@@ -6,7 +6,9 @@
 
 use cultureops_product_config::{Capability, ProductId, ProductProfile};
 use cultureops_product_runtime::ProductRuntimePolicy;
-use std::ffi::{c_char, CString};
+use std::ffi::{c_char, CStr, CString};
+use cultureops_storage_sqlite::SqliteLocalStore;
+use std::path::Path;
 
 /// Stable numeric product identifiers shared with native clients.
 #[repr(u32)]
@@ -145,6 +147,31 @@ pub extern "C" fn cultureops_product_can_access(product_code: u32, capability_co
     )
 }
 
+
+/// Opens or initializes the product's private local SQLite database.
+///
+/// The host must provide a path inside its private application-data directory.
+/// Returns 1 on success and 0 for invalid paths or storage errors.
+fn open_local_store(path: &str) -> bool {
+    !path.trim().is_empty() && SqliteLocalStore::open(Path::new(path)).is_ok()
+}
+
+/// C ABI for initializing the device-local SQLite store.
+///
+/// # Safety
+/// `path` must be null or point to a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn cultureops_sqlite_open(path: *const c_char) -> u8 {
+    if path.is_null() {
+        return 0;
+    }
+    // SAFETY: the caller guarantees a valid NUL-terminated string.
+    let Ok(path) = unsafe { CStr::from_ptr(path) }.to_str() else {
+        return 0;
+    };
+    u8::from(open_local_store(path))
+}
+
 /// Releases a string allocated by this library.
 ///
 /// # Safety
@@ -182,6 +209,22 @@ pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nat
         Ok(value) => value.into_raw(),
         Err(_) => std::ptr::null_mut(),
     }
+}
+
+
+/// JNI entry point that initializes SQLite in the app-private files directory.
+#[cfg(target_os = "android")]
+#[no_mangle]
+pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeOpenLocalStore(
+    mut env: jni::JNIEnv<'_>,
+    _this: jni::objects::JObject<'_>,
+    path: jni::objects::JString<'_>,
+) -> jni::sys::jboolean {
+    let Ok(path) = env.get_string(&path) else {
+        return jni::sys::jboolean::from(false);
+    };
+    let path: String = path.into();
+    jni::sys::jboolean::from(open_local_store(&path))
 }
 
 /// JNI capability check used by native Android product clients.
