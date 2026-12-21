@@ -6,6 +6,8 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.Button
+import android.widget.ScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.json.JSONObject
@@ -21,22 +23,58 @@ abstract class ProductShellActivity : Activity() {
     protected abstract val productDescription: String
     protected abstract val productCode: Int
 
+    protected abstract val sections: List<ProductSection>
+    private var selectedSection: Int? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.statusBarColor = Color.rgb(11, 17, 27)
         window.navigationBarColor = Color.rgb(11, 17, 27)
         window.decorView.setBackgroundColor(Color.rgb(11, 17, 27))
 
+        selectedSection = savedInstanceState?.takeIf { it.containsKey("section") }?.getInt("section")
+        showPage()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        selectedSection?.let { outState.putInt("section", it) }
+    }
+
+    @Deprecated("Legacy Android back navigation")
+    override fun onBackPressed() {
+        if (selectedSection != null) {
+            selectedSection = null
+            showPage()
+        } else super.onBackPressed()
+    }
+
+    private fun showPage() {
         val page = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(28), dp(36), dp(28), dp(28))
-            gravity = Gravity.CENTER_VERTICAL
+            gravity = Gravity.TOP
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT,
             )
         }
 
+        val section = selectedSection?.let { sections.getOrNull(it) }
+        if (section != null) {
+            page.addView(button("←  Retour") { selectedSection = null; showPage() })
+            page.addView(text(section.title, 30, Color.rgb(238, 233, 223), true).apply {
+                setPadding(0, dp(20), 0, dp(12))
+            })
+            page.addView(text(section.description, 16, Color.rgb(192, 193, 189), false))
+            page.addView(text("PARCOURS EN PRÉPARATION", 12, accentColor, true).apply {
+                setPadding(0, dp(28), 0, 0)
+            })
+            page.addView(text("Ce module n'est pas encore connecté aux opérations métier.", 14, Color.rgb(192, 193, 189), false))
+            setContentView(ScrollView(this).apply { addView(page) })
+            return
+        }
+        selectedSection = null
         page.addView(text("BA LABS  /  CULTUREOPS", 12, Color.rgb(188, 163, 107), true))
         page.addView(text(productName, 32, Color.rgb(238, 233, 223), true).apply {
             setPadding(0, dp(18), 0, dp(8))
@@ -75,7 +113,23 @@ abstract class ProductShellActivity : Activity() {
                 true,
             ).apply { setPadding(0, dp(12), 0, 0) },
         )
-        setContentView(page)
+        page.addView(text("ESPACES MÉTIER", 12, accentColor, true).apply {
+            setPadding(0, dp(28), 0, dp(8))
+        })
+        sections.forEachIndexed { index, section ->
+            page.addView(button(section.title) { selectedSection = index; showPage() })
+        }
+        setContentView(ScrollView(this).apply { addView(page) })
+    }
+
+    private fun button(label: String, action: () -> Unit) = Button(this).apply {
+        text = label
+        isAllCaps = false
+        setTextColor(Color.rgb(238, 233, 223))
+        setBackgroundColor(Color.rgb(35, 42, 52))
+        gravity = Gravity.START or Gravity.CENTER_VERTICAL
+        setPadding(dp(16), dp(8), dp(16), dp(8))
+        setOnClickListener { action() }
     }
 
     private fun text(value: String, sizeSp: Int, color: Int, bold: Boolean) =
@@ -89,3 +143,6 @@ abstract class ProductShellActivity : Activity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }
+
+/** A product-specific navigation destination. */
+data class ProductSection(val title: String, val description: String)
