@@ -229,6 +229,29 @@ pub struct WaterStressEvidenceAssessment {
 }
 
 impl WaterStressEvidenceAssessment {
+    /// Correlates the latest sensor and satellite evidence available at one
+    /// reference time. The two source streams retain independent freshness.
+    pub fn correlate_evidence_series(
+        root_zone: &SoilWaterStressAssessment,
+        sensor_series: Option<&SoilSensorEvidenceSeries>,
+        satellite_series: Option<&CanopyMoistureEvidenceSeries>,
+        reference_time: i64,
+        maximum_age_seconds: i64,
+        sensor_tolerance_m3_m3: f64,
+    ) -> Result<Self, WaterEvidenceError> {
+        let sensor = sensor_series.and_then(|series| series.latest_at_or_before(reference_time));
+        let satellite =
+            satellite_series.and_then(|series| series.latest_at_or_before(reference_time));
+        Self::correlate(
+            root_zone,
+            sensor,
+            satellite,
+            reference_time,
+            maximum_age_seconds,
+            sensor_tolerance_m3_m3,
+        )
+    }
+
     /// Correlates the latest sensor observation available at the reference time.
     /// Future sensor observations are never selected.
     pub fn correlate_series(
@@ -456,8 +479,14 @@ mod tests {
         let series = CanopyMoistureEvidenceSeries::from_products(&products).unwrap();
         assert_eq!(series.observations().len(), 3);
         assert_eq!(series.latest_at_or_before(1_000).unwrap().acquired_at(), 990);
-        assert_eq!(series.latest_at_or_before(1_000).unwrap().mean_delta(), Some(-0.10));
-        assert_eq!(series.latest_at_or_before(1_020).unwrap().mean_delta(), Some(0.15));
+        assert!(
+            (series.latest_at_or_before(1_000).unwrap().mean_delta().unwrap() + 0.10).abs()
+                < 1e-12
+        );
+        assert!(
+            (series.latest_at_or_before(1_020).unwrap().mean_delta().unwrap() - 0.15).abs()
+                < 1e-12
+        );
     }
 
     #[test]
