@@ -146,6 +146,47 @@ where
     Ok(evidence)
 }
 
+/// Loads authenticated observations aligned directly to an NDVI product.
+pub fn load_authenticated_environmental_evidence_for_ndvi<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    product: &cultureops_green_tech::SatelliteNdviProduct,
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    load_authenticated_environmental_evidence_for_satellite(
+        sessions, credential, store, sites, site, product.bbox_wgs84(),
+        provider, parameter_code, product.acquired_at(),
+    )
+}
+
+/// Loads authenticated observations aligned directly to an NDMI product.
+/// NDMI is retained as a canopy-water proxy, not a direct soil-moisture measure.
+pub fn load_authenticated_environmental_evidence_for_ndmi<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    product: &cultureops_green_tech::SatelliteNdmiProduct,
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    load_authenticated_environmental_evidence_for_satellite(
+        sessions, credential, store, sites, site, product.bbox_wgs84(),
+        provider, parameter_code, product.acquired_at(),
+    )
+}
+
 /// Loads authenticated provider observations covering one acquisition instant.
 pub fn load_authenticated_environmental_evidence_at<S>(
     sessions: &S,
