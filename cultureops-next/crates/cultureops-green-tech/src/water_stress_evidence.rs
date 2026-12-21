@@ -304,6 +304,56 @@ mod tests {
     }
 
     #[test]
+    fn correlation_uses_latest_sensor_reading_at_or_before_reference_time() {
+        let series = SoilSensorEvidenceSeries::new(vec![
+            SoilSensorEvidence::new(900, 0.25).unwrap(),
+            SoilSensorEvidence::new(990, 0.16).unwrap(),
+            SoilSensorEvidence::new(1_010, 0.30).unwrap(),
+        ])
+        .unwrap();
+
+        let result = WaterStressEvidenceAssessment::correlate_series(
+            &root_zone(),
+            Some(&series),
+            None,
+            1_000,
+            100,
+            0.01,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result.sensor_freshness(),
+            Some(WaterEvidenceFreshness::Current)
+        );
+        assert_eq!(
+            result.sensor_agreement(),
+            Some(WaterEvidenceAgreement::Consistent)
+        );
+    }
+
+    #[test]
+    fn correlation_reports_insufficient_when_series_has_no_prior_reading() {
+        let series = SoilSensorEvidenceSeries::new(vec![
+            SoilSensorEvidence::new(1_010, 0.16).unwrap(),
+        ])
+        .unwrap();
+
+        let result = WaterStressEvidenceAssessment::correlate_series(
+            &root_zone(),
+            Some(&series),
+            None,
+            1_000,
+            100,
+            0.01,
+        )
+        .unwrap();
+
+        assert_eq!(result.sensor_freshness(), None);
+        assert_eq!(result.sensor_agreement(), None);
+    }
+
+    #[test]
     fn stale_or_missing_sources_do_not_become_zero_values() {
         let sensor = SoilSensorEvidence::new(100, 0.16).unwrap();
         let result = WaterStressEvidenceAssessment::correlate(
