@@ -1003,6 +1003,29 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_daily_request_exposes_agricultural_soil_moisture_and_solar_parameters() {
+        let request = NasaPowerDailyPointRequest::new(
+            36.75,
+            3.05,
+            "20260101",
+            "20260131",
+            NasaPowerCommunity::Ag,
+            vec![
+                NasaPowerParameter::TopLayerSoilWetness,
+                NasaPowerParameter::RootZoneSoilWetness,
+                NasaPowerParameter::ProfileSoilWetness,
+                NasaPowerParameter::AllSkySurfaceShortwaveRadiation,
+            ],
+        )
+        .unwrap();
+
+        assert_eq!(
+            request.url(),
+            "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=GWETTOP,GWETROOT,GWETPROF,ALLSKY_SFC_SW_DWN&community=AG&longitude=3.05&latitude=36.75&start=20260101&end=20260131&format=JSON"
+        );
+    }
+
+    #[test]
     fn nasa_power_daily_request_rejects_invalid_coordinates_and_calendar_dates() {
         assert!(matches!(
             NasaPowerDailyPointRequest::new(
