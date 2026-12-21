@@ -1137,7 +1137,6 @@ fn same_modis_grid(
         })
 }
 
-
 #[cfg(test)]
 mod paired_quality_window_tests {
     use super::{Mcd43a2QualityRasterWindow, Mcd43a4AssetPipelineError, Mcd43a4RasterWindow};
