@@ -239,10 +239,10 @@ mod tests {
         let missing = evidence("ndmi-missing", 1_800_000_000);
         let product = product(&missing);
         let mut write = store.begin_local(&scope()).unwrap();
-        assert_eq!(
+        assert!(matches!(
             write.put_satellite_ndmi_product(&product),
             Err(SqliteStorageError::InvalidStoredSatelliteNdmi)
-        );
+        ));
         write.commit().unwrap();
         drop(store);
         let _ = std::fs::remove_file(database);
