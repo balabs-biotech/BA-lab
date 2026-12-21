@@ -349,4 +349,27 @@ mod tests {
         assert!(super::cultureops_product_profile_json(0).is_null());
         assert!(super::cultureops_product_profile_json(4).is_null());
     }
+
+    #[test]
+    fn sqlite_bridge_creates_and_reopens_the_requested_local_database() {
+        let path = std::env::temp_dir().join(format!(
+            "cultureops-native-bridge-{}.sqlite",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let path_string = path.to_string_lossy();
+
+        assert!(super::open_local_store(&path_string));
+        assert!(path.exists());
+        assert!(super::open_local_store(&path_string));
+
+        drop(path_string);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn sqlite_bridge_rejects_empty_or_whitespace_paths() {
+        assert!(!super::open_local_store(""));
+        assert!(!super::open_local_store("   "));
+    }
 }
