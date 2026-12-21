@@ -124,6 +124,14 @@ impl NasaPowerWaterBalanceSeries {
             ));
         }
         if !inputs_by_date.is_empty() {
+            let first = dates.first().expect("precipitation series is non-empty");
+            let last = dates.last().expect("precipitation series is non-empty");
+            if inputs_by_date
+                .keys()
+                .any(|date| date.as_str() >= first.as_str() && date.as_str() <= last.as_str())
+            {
+                return Err(NasaPowerWaterBalanceError::MissingPrecipitation);
+            }
             return Err(NasaPowerWaterBalanceError::UnexpectedDailyForcing);
         }
 
