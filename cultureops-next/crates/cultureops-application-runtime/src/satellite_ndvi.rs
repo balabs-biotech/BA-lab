@@ -1257,3 +1257,42 @@ where
     write.commit().map_err(ModisNdviRuntimeError::Storage)?;
     Ok(product)
 }
+
+
+/// Processes paired MODIS reflectance and quality evidence in the caller's scope.
+/// The returned rejection count is not stored separately by the current product schema.
+pub fn calculate_and_save_authenticated_modis_ndvi_with_quality<S, D, Q>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    asset: &cultureops_application_adapters::StacDownloadedAsset,
+    quality_asset: &cultureops_application_adapters::StacDownloadedAsset,
+    decoder: &D,
+    quality_reader: &Q,
+    limits: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+    policy: cultureops_application_adapters::Mcd43a2QualityPolicy,
+) -> Result<cultureops_application_adapters::Mcd43a4QualityFilteredProduct, ModisNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    D: cultureops_application_adapters::Mcd43a4RasterWindowDecoder,
+    Q: cultureops_application_adapters::Mcd43a2QualityWindowReader,
+{
+    if credential.is_empty() {
+        return Err(ModisNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential).map_err(ModisNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let read = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
+    let evidence = read.load_satellite_scene_evidence(&asset.scene_id).map_err(ModisNdviRuntimeError::Storage)?;
+    let quality_evidence = read.load_satellite_scene_evidence(&quality_asset.scene_id).map_err(ModisNdviRuntimeError::Storage)?;
+    read.commit().map_err(ModisNdviRuntimeError::Storage)?;
+    let evidence = evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
+    let quality_evidence = quality_evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
+    let result = cultureops_application_adapters::calculate_mcd43a4_ndvi_with_quality(
+        &evidence, asset, &quality_evidence, quality_asset, decoder, quality_reader, limits, policy,
+    ).map_err(ModisNdviRuntimeError::Pipeline)?;
+    let mut write = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
+    write.put_satellite_ndvi_product(&result.product).map_err(ModisNdviRuntimeError::Storage)?;
+    write.commit().map_err(ModisNdviRuntimeError::Storage)?;
+    Ok(result)
+}
