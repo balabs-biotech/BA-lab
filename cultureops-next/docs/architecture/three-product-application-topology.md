@@ -40,18 +40,18 @@ cultureops-next/
     cultureops-sync-runtime/           # synchronisation hors ligne
     cultureops-supabase-adapter/       # backend partagé
   apps/
-    mycology/
-      android/
-      web/
-    laboratory/
-      android/
-      web/
-    greentech/
-      android/
-      web/
-  shared/
-    ui/                                # composants communs, sans shell imposé
-    app-contracts/                     # configuration/capacités par produit
+    android/
+      app/mycology/                    # module Android installable indépendant
+      app/laboratory/
+      app/greentech/
+      shared-shell/                    # Activity native commune
+    web/
+      mycology/                         # entrée Web indépendante
+      laboratory/
+      greentech/
+      shared/                           # fondation CSS commune
+  crates/
+    cultureops-product-config/         # identité/capacités neutres des produits
 ```
 
 Cette arborescence est une cible logique, pas une instruction de déplacer immédiatement les crates existants. Les répertoires clients seront introduits progressivement après inspection des outils de build déjà présents.
@@ -96,11 +96,12 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 - [x] Créer trois premiers points d'entrée Web autonomes (`apps/web/mycology`, `apps/web/laboratory`, `apps/web/greentech`), chacun avec son titre, son identité de domaine, son icône et son parcours d'accueil spécialisé.
 - [x] Mutualiser uniquement la fondation visuelle Web, avec une signature chromatique distincte par produit et sans dépendance à un framework tiers.
 - [x] Ajouter un contrôle automatisé des trois identités Web dans la CI.
-- [ ] Arrêter et documenter le choix des toolchains clients Web avancées et Android à partir des contraintes de livraison et du runtime Rust.
-- [ ] Rendre les trois shells compilables et publiables indépendamment sur Android et Web.
-- [ ] Ajouter une icône, un nom et un écran de lancement distincts à chaque cible.
-- [ ] Ajouter les tests empêchant une dépendance obligatoire entre les trois clients.
-- [ ] Vérifier qu'un client ne référence que les capacités de son domaine et les services partagés nécessaires.
+- [x] Choisir une base Android native Gradle/Kotlin (AGP 8.7.3, Kotlin 2.0.21, JDK 17, Gradle 8.9) sans framework UI tiers ; le Web commence par des shells HTML/CSS statiques.
+- [x] Créer trois modules Android installables séparément, partageant uniquement `:shared-shell`.
+- [x] Attribuer à chaque module son application ID, son label, son activité de lancement et son icône vectorielle.
+- [x] Ajouter un contrôle automatisé des identités Android et un build Gradle des trois APK debug dans la CI (validation en cours).
+- [ ] Ajouter des cibles de publication indépendantes et des tests de non-dépendance entre les produits.
+- [ ] Raccorder chaque client aux seules capacités de son domaine et aux services partagés nécessaires.
 
 ### Phase C — Runtimes et persistance
 - [ ] Raccorder les trois clients au runtime Rust commun via des frontières explicites.
@@ -125,7 +126,7 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 ## 5. Ordre de priorité
 
 1. Terminer l'inventaire technique et fixer les contrats de livraison. **Inventaire terminé : aucun framework client Next préexistant à réutiliser.**
-2. Les trois premiers shells Web sont maintenant présents et soumis à un contrôle CI dédié ; fixer ensuite les toolchains de publication Web/Android et prouver leur indépendance de build.
+2. Les trois shells Web et les trois modules Android sont présents ; le contrôle CI inclut maintenant le build des trois APK debug. Le raccordement au runtime Rust et les interfaces métier restent à construire.
 3. Terminer les runtimes Android/Web, stockage local et synchronisation.
 4. Sécuriser et connecter Supabase.
 5. Développer les interfaces spécialisées, en commençant par un shell réellement installable plutôt qu'une maquette isolée.
