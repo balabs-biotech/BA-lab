@@ -10,12 +10,18 @@ This Gradle workspace produces three separately installable Android applications
 
 ## Build
 
-From `cultureops-next/` with JDK 17, Gradle 8.9 and Android SDK platform 35:
+From `cultureops-next/` with Rust stable, JDK 17, Gradle 8.9, Android SDK platform 35 and Android NDK 27.2:
 
 ```sh
 gradle -p apps/android :app:mycology:assembleDebug
 gradle -p apps/android :app:laboratory:assembleDebug
 gradle -p apps/android :app:greentech:assembleDebug
+```
+
+Before building the APKs, compile and stage the shared Rust JNI library for arm64-v8a:
+
+```sh
+bash scripts/build-android-rust.sh
 ```
 
 Build all three in one invocation:
@@ -24,8 +30,8 @@ Build all three in one invocation:
 gradle -p apps/android :app:mycology:assembleDebug :app:laboratory:assembleDebug :app:greentech:assembleDebug
 ```
 
-The CI executes the three-module build and checks each manifest, package identity, activity and product icon.
+The CI cross-compiles the Rust JNI library, packages it in the shared shell, executes the three-module build and checks each manifest, package identity, product code, activity and icon.
 
 ## Current scope
 
-These are native installable product shells, not completed métier screens. The common Activity renders the product identity and description; each module owns its launcher entry point and icon. Rust FFI/JNI integration, authentication, offline database wiring, synchronization and domain screens are subsequent milestones. Application IDs are development identifiers and must be confirmed before store publication.
+These are native installable product shells, not completed métier screens. The common Activity calls the Rust JNI bridge to verify its canonical product profile and displays whether the Rust runtime is connected. Each module owns its launcher entry point, product code and icon. Authentication, offline database wiring, synchronization and domain screens are subsequent milestones. Application IDs are development identifiers and must be confirmed before store publication.
