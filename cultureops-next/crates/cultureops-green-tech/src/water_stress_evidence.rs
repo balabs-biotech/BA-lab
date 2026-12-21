@@ -188,8 +188,7 @@ impl WaterStressEvidenceAssessment {
         maximum_age_seconds: i64,
         sensor_tolerance_m3_m3: f64,
     ) -> Result<Self, WaterEvidenceError> {
-        let sensor = sensor_series
-            .and_then(|series| series.latest_at_or_before(reference_time));
+        let sensor = sensor_series.and_then(|series| series.latest_at_or_before(reference_time));
         Self::correlate(
             root_zone,
             sensor,
