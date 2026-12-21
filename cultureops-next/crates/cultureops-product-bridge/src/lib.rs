@@ -142,4 +142,27 @@ mod tests {
             serde_json::json!(["authentication", "offline_storage", "synchronization", "greentech"])
         );
     }
+    #[test]
+    fn exported_c_abi_returns_owned_json_and_releases_it_with_the_matching_function() {
+        use super::{cultureops_product_profile_json, cultureops_string_free};
+        use std::ffi::CStr;
+
+        let pointer = cultureops_product_profile_json(1);
+        assert!(!pointer.is_null());
+
+        // SAFETY: the pointer is a live, NUL-terminated string returned by the bridge.
+        let json = unsafe { CStr::from_ptr(pointer) }.to_str().unwrap();
+        let profile: serde_json::Value = serde_json::from_str(json).unwrap();
+        assert_eq!(profile["product_id"], "mycology");
+
+        // SAFETY: pointer was returned by cultureops_product_profile_json and is freed once.
+        unsafe { cultureops_string_free(pointer) };
+    }
+
+    #[test]
+    fn exported_c_abi_rejects_unknown_product_codes_with_null() {
+        assert!(super::cultureops_product_profile_json(0).is_null());
+        assert!(super::cultureops_product_profile_json(4).is_null());
+    }
+
 }
