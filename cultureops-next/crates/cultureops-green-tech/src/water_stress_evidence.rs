@@ -42,6 +42,7 @@ impl SoilSensorEvidence {
 #[cfg(test)]
 mod sensor_series_contract_tests {
     use super::*;
+    use crate::{EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdmiProduct, SatelliteScene, SatelliteSceneEvidence};
 
     #[test]
     fn sensor_series_selects_latest_observation_not_after_reference_time() {
@@ -286,6 +287,27 @@ fn freshness(
 mod tests {
     use super::*;
 
+    fn satellite_evidence(scene_id: &str, acquired_at: i64) -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            scene_id,
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            acquired_at,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            format!("https://catalogue.example/items/{scene_id}"),
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+                SatelliteAssetDescriptor::new("B11", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+            ],
+        )
+        .unwrap()
+    }
+
     fn root_zone() -> SoilWaterStressAssessment {
         SoilWaterStressAssessment::assess(0.30, 0.10, 0.16, 600.0, 0.5).unwrap()
     }
@@ -368,6 +390,50 @@ mod tests {
 
         assert_eq!(result.sensor_freshness(), None);
         assert_eq!(result.sensor_agreement(), None);
+    }
+
+    #[test]
+    fn sentinel_products_form_dated_canopy_series_with_pairwise_ndmi_changes() {
+        let first_evidence = satellite_evidence("scene-first", 900);
+        let second_evidence = satellite_evidence("scene-second", 990);
+        let third_evidence = satellite_evidence("scene-third", 1_010);
+        let products = vec![
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25).unwrap(),
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15).unwrap(),
+            SatelliteNdmiProduct::new(&third_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.30).unwrap(),
+        ];
+
+        let series = CanopyMoistureEvidenceSeries::from_products(&products).unwrap();
+        assert_eq!(series.observations().len(), 3);
+        assert_eq!(series.latest_at_or_before(1_000).unwrap().acquired_at(), 990);
+        assert_eq!(series.latest_at_or_before(1_000).unwrap().mean_delta(), Some(-0.10));
+        assert_eq!(series.latest_at_or_before(1_020).unwrap().mean_delta(), Some(0.15));
+    }
+
+    #[test]
+    fn sentinel_series_rejects_incompatible_scene_coverage() {
+        let first_evidence = satellite_evidence("scene-first", 900);
+        let second_scene = SatelliteScene::new(
+            "scene-other-area",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            990,
+            Some(4.0),
+            [-2.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-other-area",
+        )
+        .unwrap();
+        let second_evidence =
+            SatelliteSceneEvidence::new(second_scene, first_evidence.assets().to_vec()).unwrap();
+        let products = vec![
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25).unwrap(),
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15).unwrap(),
+        ];
+
+        assert_eq!(
+            CanopyMoistureEvidenceSeries::from_products(&products),
+            Err(WaterEvidenceError::InvalidSatelliteSeries)
+        );
     }
 
     #[test]
