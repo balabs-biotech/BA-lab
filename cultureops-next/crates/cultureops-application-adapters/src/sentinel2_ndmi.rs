@@ -186,17 +186,43 @@ mod tests {
         SatelliteSceneEvidence::new(
             scene,
             vec![
-                SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-                SatelliteAssetDescriptor::new("B11", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
             ],
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
     fn aligned_b08_b11_samples_produce_ndmi_statistics_and_scene_product() {
-        let grid = Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_000_000.0]);
-        let nir = Sentinel2RasterBand::new_georeferenced("B08", 2, 2, vec![Some(0.6), Some(0.4), None, Some(0.2)], grid.clone());
-        let swir = Sentinel2RasterBand::new_georeferenced("B11", 2, 2, vec![Some(0.2), Some(0.4), Some(0.1), Some(0.1)], grid);
+        let grid = Sentinel2RasterGrid::new(
+            "EPSG:32631",
+            [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_000_000.0],
+        );
+        let nir = Sentinel2RasterBand::new_georeferenced(
+            "B08",
+            2,
+            2,
+            vec![Some(0.6), Some(0.4), None, Some(0.2)],
+            grid.clone(),
+        );
+        let swir = Sentinel2RasterBand::new_georeferenced(
+            "B11",
+            2,
+            2,
+            vec![Some(0.2), Some(0.4), Some(0.1), Some(0.1)],
+            grid,
+        );
         let stats = calculate_sentinel2_ndmi_from_bands(&nir, &swir).unwrap();
         assert_eq!(stats.valid_pixels(), 3);
         assert_eq!(stats.no_data_pixels(), 1);
@@ -216,12 +242,24 @@ mod tests {
             Err(Sentinel2NdmiError::UnexpectedBandIdentity)
         );
         let nir = Sentinel2RasterBand::new_georeferenced(
-            "B08", 1, 1, vec![Some(0.5)],
-            Sentinel2RasterGrid::new("EPSG:32631", [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_000_000.0]),
+            "B08",
+            1,
+            1,
+            vec![Some(0.5)],
+            Sentinel2RasterGrid::new(
+                "EPSG:32631",
+                [10.0, 0.0, 500_000.0, 0.0, -10.0, 4_000_000.0],
+            ),
         );
         let swir = Sentinel2RasterBand::new_georeferenced(
-            "B11", 1, 1, vec![Some(0.2)],
-            Sentinel2RasterGrid::new("EPSG:32631", [20.0, 0.0, 500_000.0, 0.0, -20.0, 4_000_000.0]),
+            "B11",
+            1,
+            1,
+            vec![Some(0.2)],
+            Sentinel2RasterGrid::new(
+                "EPSG:32631",
+                [20.0, 0.0, 500_000.0, 0.0, -20.0, 4_000_000.0],
+            ),
         );
         assert_eq!(
             calculate_sentinel2_ndmi_from_bands(&nir, &swir),
