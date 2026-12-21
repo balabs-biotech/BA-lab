@@ -15,7 +15,7 @@ assert.ok(html.includes('src="./assets/bal-mark.svg?v=1"'));
 assert.ok(html.includes('alt="Symbole officiel BAL"'));
 assert.ok(html.includes('<strong>BAL</strong>'));
 assert.ok(html.includes('class="foot-brand-logo"'));
-assert.ok(html.includes('bal-brand-identity.css?v=3'));
+assert.ok(html.includes('bal-brand-identity.css?v=4'));
 assert.ok(mark.includes('<svg') && mark.includes('viewBox="0 0 256 256"'));
 assert.ok(mark.includes('href="data:image/webp;base64,'));
 assert.ok(mark.includes('Symbole officiel BAL'));
