@@ -319,6 +319,44 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_weather_and_rainfall_feed_the_sequential_crop_water_balance() {
+        let weather = NasaPowerFao56Series::from_daily_values(&normalized(), 100.0, 36.75).unwrap();
+        let crop_inputs = weather
+            .days()
+            .iter()
+            .map(|day| day.to_crop_water_balance_input(1.1, 2.0, 0.0, 0.0).unwrap())
+            .collect::<Vec<_>>();
+
+        let request = NasaPowerDailyPointRequest::new(
+            36.75,
+            3.05,
+            "20260629",
+            "20260701",
+            NasaPowerCommunity::Ag,
+            vec![NasaPowerParameter::PrecipitationCorrected],
+        )
+        .unwrap();
+        let rainfall = NasaPowerDailyResponse::new(vec![
+            NasaPowerDailyParameterSeries::new(
+                "PRECTOTCORR",
+                "mm/day",
+                [("20260629", 4.0), ("20260630", 0.0), ("20260701", 8.0)],
+            ),
+        ])
+        .normalize(&request)
+        .unwrap();
+
+        let forcing =
+            super::super::NasaPowerWaterBalanceSeries::from_daily_values(&rainfall, &crop_inputs)
+                .unwrap();
+        let results = forcing.calculate(50.0, 120.0).unwrap();
+
+        assert_eq!(forcing.day_count(), 3);
+        assert_eq!(results.len(), 3);
+        assert!(results.iter().all(|result| result.soil_water_storage_mm() >= 0.0));
+    }
+
+    #[test]
     fn crop_water_balance_input_rejects_invalid_crop_coefficient() {
         let series = NasaPowerFao56Series::from_daily_values(&normalized(), 100.0, 36.75).unwrap();
         assert_eq!(
