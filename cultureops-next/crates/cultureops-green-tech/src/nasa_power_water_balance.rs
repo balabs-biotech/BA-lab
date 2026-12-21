@@ -286,6 +286,44 @@ mod tests {
     }
 
     #[test]
+    fn nasa_power_series_produces_dated_root_zone_stress_from_simulated_storage() {
+        let series = NasaPowerWaterBalanceSeries::from_daily_values(
+            &normalized_precipitation(),
+            &supplements(),
+        )
+        .unwrap();
+
+        let stress = series
+            .assess_root_zone_stress(50.0, 0.30, 0.10, 600.0, 0.5)
+            .unwrap();
+
+        assert_eq!(stress.day_count(), 3);
+        assert_eq!(stress.dates(), series.dates());
+        assert!((stress.assessments()[0].current_water_content_m3_m3() - 0.185).abs() < 1e-9);
+        assert!((stress.assessments()[1].current_water_content_m3_m3() - (0.10 + 46.0 / 600.0)).abs() < 1e-9);
+        assert_eq!(
+            stress.assessments()[0].level(),
+            crate::SoilWaterStressLevel::DevelopingStress
+        );
+    }
+
+    #[test]
+    fn nasa_power_root_zone_stress_rejects_invalid_soil_parameters() {
+        let series = NasaPowerWaterBalanceSeries::from_daily_values(
+            &normalized_precipitation(),
+            &supplements(),
+        )
+        .unwrap();
+
+        assert!(series
+            .assess_root_zone_stress(50.0, 0.10, 0.30, 600.0, 0.5)
+            .is_err());
+        assert!(series
+            .assess_root_zone_stress(121.0, 0.30, 0.10, 600.0, 0.5)
+            .is_err());
+    }
+
+    #[test]
     fn nasa_power_water_balance_rejects_missing_daily_precipitation() {
         let mut values = normalized_precipitation();
         values.remove(1);
