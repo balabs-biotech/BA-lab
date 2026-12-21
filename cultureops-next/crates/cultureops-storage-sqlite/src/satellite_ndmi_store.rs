@@ -1,7 +1,7 @@
 //! Typed SQLite persistence for provenance-bound Sentinel-2 NDMI products.
 
 use crate::{SqliteStorageError, SqliteTransaction};
-use cultureops_green_tech::SatelliteNdmiProduct;
+use cultureops_green_tech::{summarize_ndmi_trend, SatelliteNdmiProduct, SatelliteNdmiTrend};
 use cultureops_green_tech::SatelliteSceneEvidence;
 use serde_json::{json, Value};
 
@@ -48,6 +48,20 @@ impl SqliteTransaction {
         })
         .to_string();
         self.put_record(RECORD_TYPE, validated.scene_id(), &payload)
+    }
+
+    /// Summarizes the scoped, provenance-validated NDMI history chronologically.
+    /// Returns None until two compatible acquisitions are available.
+    pub fn summarize_satellite_ndmi_trend_chronological(
+        &self,
+    ) -> Result<Option<SatelliteNdmiTrend>, SqliteStorageError> {
+        let products = self.list_satellite_ndmi_products_chronological()?;
+        if products.len() < 2 {
+            return Ok(None);
+        }
+        summarize_ndmi_trend(&products)
+            .map(Some)
+            .map_err(|_| SqliteStorageError::InvalidStoredSatelliteNdmi)
     }
 
     /// Loads and revalidates an NDMI product against its durable scene evidence.
