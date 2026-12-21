@@ -338,13 +338,11 @@ mod tests {
             vec![NasaPowerParameter::PrecipitationCorrected],
         )
         .unwrap();
-        let rainfall = NasaPowerDailyResponse::new(vec![
-            NasaPowerDailyParameterSeries::new(
-                "PRECTOTCORR",
-                "mm/day",
-                [("20260629", 4.0), ("20260630", 0.0), ("20260701", 8.0)],
-            ),
-        ])
+        let rainfall = NasaPowerDailyResponse::new(vec![NasaPowerDailyParameterSeries::new(
+            "PRECTOTCORR",
+            "mm/day",
+            [("20260629", 4.0), ("20260630", 0.0), ("20260701", 8.0)],
+        )])
         .normalize(&request)
         .unwrap();
 
@@ -355,7 +353,9 @@ mod tests {
 
         assert_eq!(forcing.day_count(), 3);
         assert_eq!(results.len(), 3);
-        assert!(results.iter().all(|result| result.soil_water_storage_mm() >= 0.0));
+        assert!(results
+            .iter()
+            .all(|result| result.soil_water_storage_mm() >= 0.0));
     }
 
     #[test]
