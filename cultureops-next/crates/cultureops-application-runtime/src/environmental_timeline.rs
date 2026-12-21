@@ -241,11 +241,20 @@ mod tests {
         .unwrap();
         assert_eq!(timeline.len(), 3);
         assert_eq!(timeline[0].timestamp(), 1_700_000_000);
-        assert!(matches!(&timeline[0], EnvironmentalEvidenceTimelineEntry::Observation(_)));
+        assert!(matches!(
+            &timeline[0],
+            EnvironmentalEvidenceTimelineEntry::Observation(_)
+        ));
         assert_eq!(timeline[1].timestamp(), 1_800_000_000);
-        assert!(matches!(&timeline[1], EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)));
+        assert!(matches!(
+            &timeline[1],
+            EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)
+        ));
         assert_eq!(timeline[2].timestamp(), 1_900_000_000);
-        assert!(matches!(&timeline[2], EnvironmentalEvidenceTimelineEntry::Observation(_)));
+        assert!(matches!(
+            &timeline[2],
+            EnvironmentalEvidenceTimelineEntry::Observation(_)
+        ));
 
         let other = Sessions(context("timeline-other-user"));
         assert!(load_authenticated_environmental_evidence_timeline(
