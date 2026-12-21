@@ -10,4 +10,5 @@ internal object NativeProductBridge {
     }
 
     external fun nativeProfileJson(productCode: Int): String?
+    external fun nativeCanAccess(productCode: Int, capabilityCode: Int): Boolean
 }
