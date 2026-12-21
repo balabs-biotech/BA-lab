@@ -87,10 +87,8 @@ impl WaterStressEvidenceAssessment {
         let sensor_freshness = sensor.map(|value| freshness(reference_time, value.observed_at, maximum_age_seconds));
         let sensor_agreement = sensor.zip(sensor_freshness).map(|(value, fresh)| {
             if fresh == WaterEvidenceFreshness::Stale { return WaterEvidenceAgreement::Insufficient; }
-            let modelled = root_zone.current_depletion_mm();
-            let sensor_depletion = (root_zone.total_available_water_mm()
-                * (1.0 - ((value.water_content_m3_m3() - 0.0).max(0.0))));
-            if (modelled - sensor_depletion).abs() <= sensor_tolerance_m3_m3 {
+            let modelled = root_zone.current_water_content_m3_m3();
+            if (modelled - value.water_content_m3_m3()).abs() <= sensor_tolerance_m3_m3 {
                 WaterEvidenceAgreement::Consistent
             } else { WaterEvidenceAgreement::Divergent }
         });
