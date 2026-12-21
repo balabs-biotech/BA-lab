@@ -25,7 +25,8 @@ pub use reference_evapotranspiration::{
 pub use refresh_schedule::*;
 pub use satellite_moisture_index::{
     calculate_normalized_difference_moisture_index, compare_ndmi_products, SatelliteNdmiError,
-    SatelliteNdmiProduct, SatelliteNdmiTemporalChange, SATELLITE_NDMI_ALGORITHM_VERSION,
+    SatelliteNdmiProduct, SatelliteNdmiTemporalChange, SatelliteNdmiTrend, summarize_ndmi_trend,
+    SATELLITE_NDMI_ALGORITHM_VERSION,
 };
 pub use soil_water_stress::{
     SoilWaterStressAssessment, SoilWaterStressError, SoilWaterStressLevel,
