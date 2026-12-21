@@ -6,6 +6,9 @@ pub use environmental_observations::*;
 mod environmental_timeline;
 pub use environmental_timeline::*;
 
+mod satellite_ndmi;
+pub use satellite_ndmi::*;
+
 mod satellite_ndvi;
 pub use satellite_ndvi::*;
 
