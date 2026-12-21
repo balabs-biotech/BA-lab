@@ -19,17 +19,17 @@
 }
 .experience-page>.chapter-atmosphere svg{
  position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;
- fill:none;stroke:#d1d0c5;stroke-width:1.15;stroke-linecap:round;
- opacity:.72;filter:drop-shadow(0 0 5px #b96b4d88);
+ fill:none;stroke:#f3eee3;stroke-width:1.15;stroke-linecap:round;
+ opacity:.72;filter:drop-shadow(0 0 5px #c58a3e88);
 }
 .experience-page>.chapter-atmosphere svg path{stroke-dasharray:420;stroke-dashoffset:420}
 .experience-page>.chapter-atmosphere figcaption{
  position:absolute;z-index:2;inset:auto 14px 13px;
  display:flex;flex-direction:column;gap:5px;align-items:flex-end;
- color:#f2f1e9;font:650 8px/1.2 ui-monospace,monospace;
+ color:#f3eee3;font:650 8px/1.2 ui-monospace,monospace;
  letter-spacing:.18em;text-shadow:0 2px 12px #000;
 }
-.experience-page>.chapter-atmosphere figcaption small{color:#d1d0c5;font-size:7px;letter-spacing:.08em;opacity:.88}
+.experience-page>.chapter-atmosphere figcaption small{color:#f3eee3;font-size:7px;letter-spacing:.08em;opacity:.88}
 .experience-page>.chapter-atmosphere.is-animated img{animation:chapter-image-drift 22s ease-in-out infinite alternate}
 .experience-page>.chapter-atmosphere.is-animated svg path{animation:chapter-filament-draw 8s ease-in-out infinite alternate}
 .experience-page>.chapter-atmosphere.is-unavailable{display:none}
@@ -78,7 +78,7 @@
 #app.balabs-ui > main .universe-index-card .universe-visual{z-index:0!important}
 #app.balabs-ui > main .universe-index-card .universe-visual:after{pointer-events:none}
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption{left:16px;right:12px;bottom:12px;align-items:flex-start;gap:4px}
-#app.balabs-ui > main .universe-index-card .universe-visual figcaption small{display:block;color:#f2f1e9;font-size:6px;letter-spacing:.06em;text-shadow:0 1px 8px #000}
+#app.balabs-ui > main .universe-index-card .universe-visual figcaption small{display:block;color:#f3eee3;font-size:6px;letter-spacing:.06em;text-shadow:0 1px 8px #000}
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption a{display:block;color:#f0b18f;font-size:7px;letter-spacing:.12em;text-decoration:underline;text-underline-offset:2px;pointer-events:auto}
 #app.balabs-ui > main .universe-index-card .universe-visual{pointer-events:none!important}
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption a{pointer-events:auto!important}
@@ -113,12 +113,12 @@
   position:absolute!important;z-index:2!important;inset:auto 12px 10px!important;
   display:flex!important;flex-direction:column!important;align-items:flex-start!important;
   gap:4px!important;margin:0!important;padding:0!important;
-  color:#f2f1e9!important;font:700 8px/1.35 ui-monospace,monospace!important;
+  color:#f3eee3!important;font:700 8px/1.35 ui-monospace,monospace!important;
   letter-spacing:.1em!important;text-shadow:0 1px 8px #000!important;
   pointer-events:none!important;
 }
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption small{
-  display:block!important;color:#d1d0c5!important;font-size:6px!important;
+  display:block!important;color:#f3eee3!important;font-size:6px!important;
   letter-spacing:.06em!important;opacity:.88!important;
 }
 #app.balabs-ui > main .universe-index-card .universe-visual figcaption a{
@@ -147,10 +147,10 @@
   radial-gradient(ellipse at 72% 28%,rgba(185,107,77,.22),transparent 34%),
   radial-gradient(ellipse at 22% 76%,rgba(126,170,163,.18),transparent 38%),
   repeating-linear-gradient(132deg,rgba(209,208,197,.035) 0 1px,transparent 1px 13px),
-  linear-gradient(135deg,#263b38,#111b1d 72%);
+  linear-gradient(135deg,#102b49,#071b36 72%);
 }
 .experience-page>.chapter-atmosphere.is-unavailable img{opacity:0}
-.experience-page>.chapter-atmosphere figcaption a{pointer-events:auto;position:relative;z-index:4;color:#f2f1e9;text-decoration:underline;text-underline-offset:2px}
+.experience-page>.chapter-atmosphere figcaption a{pointer-events:auto;position:relative;z-index:4;color:#f3eee3;text-decoration:underline;text-underline-offset:2px}
 
 
 /* PASS74 — the BA Labs chapter cover is a data plot, not a specimen photo.

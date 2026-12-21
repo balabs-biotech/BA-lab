@@ -47,7 +47,7 @@
   padding-block:clamp(42px,6vw,78px)!important;
   background:
     radial-gradient(ellipse at 88% 12%,rgba(145,169,154,.13),transparent 34%),
-    linear-gradient(145deg,#263b38 0%,#1c302d 58%,#172522 100%)!important;
+    linear-gradient(145deg,#102b49 0%,#1c302d 58%,#172522 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"] .method-top,
 #app.balabs-ui .experience-page[data-chapter="about"] .method-steps{
@@ -67,14 +67,14 @@
   display:grid!important;grid-template-columns:34px minmax(0,1fr) 18px!important;
   align-items:start!important;gap:12px!important;width:100%!important;
   min-height:130px!important;padding:0!important;text-align:start!important;
-  background:transparent!important;border:0!important;color:#f2f1e9!important;
+  background:transparent!important;border:0!important;color:#f3eee3!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"] .method-trigger-copy{min-width:0!important}
 #app.balabs-ui .experience-page[data-chapter="about"] .method-steps b{
   margin:3px 0 12px!important;font-size:clamp(21px,2vw,28px)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"] .method-steps p{
-  max-width:34ch!important;color:#d1d0c5!important;font-size:12px!important;line-height:1.75!important;
+  max-width:34ch!important;color:#f3eee3!important;font-size:12px!important;line-height:1.75!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"] .method-trigger[aria-expanded="true"] .method-arrow{
   color:#d99a7f!important;transform:rotate(45deg)!important;
@@ -132,7 +132,7 @@
     radial-gradient(ellipse at 72% 42%,rgba(185,107,77,.24),transparent 30%),
     radial-gradient(ellipse at 34% 66%,rgba(126,170,163,.25),transparent 36%),
     repeating-linear-gradient(128deg,transparent 0 28px,rgba(209,208,197,.12) 29px,transparent 30px 58px),
-    linear-gradient(135deg,#263b38,#111b1d 72%)!important;
+    linear-gradient(135deg,#102b49,#071b36 72%)!important;
   -webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 12%,#000 48%,#000 82%,transparent 100%)!important;
   mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 12%,#000 48%,#000 82%,transparent 100%)!important;
 }
@@ -174,7 +174,7 @@
   background:
     linear-gradient(90deg,rgba(17,27,29,.96) 0%,rgba(17,27,29,.88) 54%,rgba(17,27,29,.34) 100%),
     url("./assets/chapter-about-method.jpg") right 28%/46% 100% no-repeat,
-    linear-gradient(145deg,#263b38 0%,#1c302d 58%,#172522 100%)!important;
+    linear-gradient(145deg,#102b49 0%,#1c302d 58%,#172522 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-method:before{
   background:
@@ -194,7 +194,7 @@
    background:
      linear-gradient(90deg,rgba(17,27,29,.91),rgba(17,27,29,.76)),
      url("./assets/chapter-about-method.jpg") center/cover no-repeat,
-     linear-gradient(145deg,#263b38,#172522)!important;
+     linear-gradient(145deg,#102b49,#172522)!important;
  }
  #app.balabs-ui .experience-page[data-chapter="about"] .method-top{max-width:100%!important}
  #app.balabs-ui .experience-page[data-chapter="about"] .method-top h2{
@@ -399,10 +399,10 @@
 #app.balabs-ui .chapter-rail-nodes,
 #app.balabs-ui .chapter-rail-node{pointer-events:auto!important}
 #app.balabs-ui .chapter-rail .filament-base{stroke:#71877b99!important;stroke-width:1.6!important;stroke-dasharray:2 5!important}
-#app.balabs-ui .chapter-rail .filament-progress{stroke:#b96b4d!important;stroke-width:2.6!important}
-#app.balabs-ui .chapter-rail .chapter-rail-dot{border-color:#d1d0c5!important;box-shadow:0 0 0 4px #172522e8,0 0 0 5px #78958a55!important}
-#app.balabs-ui .chapter-rail .chapter-rail-node.is-active .chapter-rail-dot{width:14px!important;height:14px!important;background:#b96b4d!important;border-color:#f0e7dc!important;box-shadow:0 0 0 5px #b96b4d35,0 0 18px #b96b4dcc!important}
-#app.balabs-ui .chapter-rail .chapter-rail-name{background:#172522f5!important;border-color:#b96b4d88!important;color:#f1eee5!important}
+#app.balabs-ui .chapter-rail .filament-progress{stroke:#c58a3e!important;stroke-width:2.6!important}
+#app.balabs-ui .chapter-rail .chapter-rail-dot{border-color:#f3eee3!important;box-shadow:0 0 0 4px #172522e8,0 0 0 5px #78958a55!important}
+#app.balabs-ui .chapter-rail .chapter-rail-node.is-active .chapter-rail-dot{width:14px!important;height:14px!important;background:#c58a3e!important;border-color:#f0e7dc!important;box-shadow:0 0 0 5px #c58a3e35,0 0 18px #c58a3ecc!important}
+#app.balabs-ui .chapter-rail .chapter-rail-name{background:#172522f5!important;border-color:#c58a3e88!important;color:#f1eee5!important}
 #app.balabs-ui .experience-page .rb-image-armed,
 #app.balabs-ui .experience-page .rb-image-armed.rb-image-revealed{
  clip-path:none!important;transform:none!important;will-change:auto!important;
@@ -445,10 +445,10 @@
 .chapter-rail-nodes,.chapter-rail-node{pointer-events:auto!important}
 .chapter-rail-node{min-width:40px!important;min-height:40px!important;touch-action:manipulation!important}
 .chapter-filament .filament-base{stroke:#71877b99!important;stroke-width:1.6!important;stroke-dasharray:2 5!important}
-.chapter-filament .filament-progress{stroke:#b96b4d!important;stroke-width:2.6!important}
-.chapter-rail .chapter-rail-dot{border-color:#d1d0c5!important;box-shadow:0 0 0 4px #172522e8,0 0 0 5px #78958a55!important}
-.chapter-rail .chapter-rail-node.is-active .chapter-rail-dot{width:14px!important;height:14px!important;background:#b96b4d!important;border-color:#f0e7dc!important;box-shadow:0 0 0 5px #b96b4d35,0 0 18px #b96b4dcc!important}
-.chapter-rail .chapter-rail-name{background:#172522f5!important;border-color:#b96b4d88!important;color:#f1eee5!important}
+.chapter-filament .filament-progress{stroke:#c58a3e!important;stroke-width:2.6!important}
+.chapter-rail .chapter-rail-dot{border-color:#f3eee3!important;box-shadow:0 0 0 4px #172522e8,0 0 0 5px #78958a55!important}
+.chapter-rail .chapter-rail-node.is-active .chapter-rail-dot{width:14px!important;height:14px!important;background:#c58a3e!important;border-color:#f0e7dc!important;box-shadow:0 0 0 5px #c58a3e35,0 0 18px #c58a3ecc!important}
+.chapter-rail .chapter-rail-name{background:#172522f5!important;border-color:#c58a3e88!important;color:#f1eee5!important}
 @media(max-width:760px){
  .chapter-rail{inset-inline-start:0!important;width:38px!important;height:min(58vh,420px)!important}
  .chapter-rail-node{min-width:40px!important;min-height:40px!important}
@@ -590,7 +590,7 @@
  }
 }
 #app.balabs-ui .experience-page[data-chapter="home"]>.hero{
- background:linear-gradient(105deg,#111b1d 0%,#172725 58%,#263b38 100%)!important;
+ background:linear-gradient(105deg,#071b36 0%,#172725 58%,#102b49 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="home"]>.hero:after{
  content:""!important;position:absolute!important;inset:0!important;z-index:-1!important;
@@ -614,7 +614,7 @@
 /* PASS 52 — remove legacy polygon/crop treatment from the home documentary image. */
 #app.balabs-ui > main .experience-page[data-chapter="home"] > .hero{
   isolation:isolate!important;overflow:hidden!important;
-  background:#111b1d!important;
+  background:#071b36!important;
 }
 #app.balabs-ui > main .experience-page[data-chapter="home"] > .hero::before{
   content:none!important;display:none!important;
@@ -690,22 +690,22 @@
 }
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .art-caption{
   position:absolute!important;z-index:2!important;inset-inline-start:14px!important;bottom:12px!important;
-  color:#f2f1e9!important;text-shadow:0 1px 6px #000!important;font:700 8px/1.5 ui-monospace,monospace!important;letter-spacing:.12em!important;
+  color:#f3eee3!important;text-shadow:0 1px 6px #000!important;font:700 8px/1.5 ui-monospace,monospace!important;letter-spacing:.12em!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .about-copy .eyebrow{color:#d28c6e!important}
-#app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .about-copy h2{color:#f2f1e9!important}
+#app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .about-copy h2{color:#f3eee3!important}
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .about-copy h2 em{color:#d28c6e!important}
-#app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .about-copy p{color:#d1d0c5!important}
+#app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .about-copy p{color:#f3eee3!important}
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .about-copy .editorial-link{color:#e6c09b!important}
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-method,
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work,
-#app.balabs-ui .experience-page[data-chapter="network"]>.scene{color:#d1d0c5!important}
+#app.balabs-ui .experience-page[data-chapter="network"]>.scene{color:#f3eee3!important}
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-method :is(p,li,small),
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work :is(p,li,small),
 #app.balabs-ui .experience-page[data-chapter="network"]>.scene :is(p,small){color:#c5d0c7!important}
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-method :is(h2,h3,b,strong),
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work :is(h2,h3,b,strong),
-#app.balabs-ui .experience-page[data-chapter="network"]>.scene :is(h2,h3,strong){color:#f2f1e9!important}
+#app.balabs-ui .experience-page[data-chapter="network"]>.scene :is(h2,h3,strong){color:#f3eee3!important}
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-method :is(.eyebrow,.method-no,.method-detail-index),
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work :is(.eyebrow,.work-tag,.work-topics){color:#d28c6e!important}
 @media(max-width:760px){
@@ -861,7 +861,7 @@
   border-radius:10px!important;
   background:linear-gradient(145deg,rgba(38,59,56,.48),rgba(17,27,29,.76))!important;
   box-shadow:inset 0 1px 0 rgba(209,208,197,.035),0 12px 28px rgba(0,0,0,.12)!important;
-  color:#d1d0c5!important;
+  color:#f3eee3!important;
 }
 #app.balabs-ui .experience-page[data-chapter="network"] > .universe-index .universe-index-card > .universe-card-image{
   box-sizing:border-box!important;
@@ -1043,7 +1043,7 @@
 
 /* PASS 60 — give each scientific universe its own restrained specimen accent.
    Shared BA Labs palette; original imagery, order and Notion routes stay untouched. */
-#app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card[data-domain-page="myco"]{--universe-accent:#b96b4d;--universe-wash:rgba(185,107,77,.12)}
+#app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card[data-domain-page="myco"]{--universe-accent:#c58a3e;--universe-wash:rgba(185,107,77,.12)}
 #app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card[data-domain-page="bio"]{--universe-accent:#91aa91;--universe-wash:rgba(145,170,145,.12)}
 #app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card[data-domain-page="iot"]{--universe-accent:#83aaa7;--universe-wash:rgba(131,170,167,.13)}
 #app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card[data-domain-page="soil"]{--universe-accent:#b79a70;--universe-wash:rgba(183,154,112,.12)}

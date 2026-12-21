@@ -2,12 +2,12 @@
    Native CSS/JS adaptation of interaction patterns; no React runtime added.
    Palette remapped to BALabs graphite, mineral green and oxidized copper. */
 :root{
-  --vng-background:#111B1D;
-  --vng-foreground:#D1D0C5;
-  --vng-primary:#B96B4D;
+  --vng-background:#071B36;
+  --vng-foreground:#F3EEE3;
+  --vng-primary:#C58A3E;
   --vng-primary-hover:#CB8062;
-  --vng-primary-foreground:#111B1D;
-  --vng-secondary:#263B38;
+  --vng-primary-foreground:#071B36;
+  --vng-secondary:#102B49;
   --vng-muted:#8F9F96;
   --vng-border:rgba(209,208,197,.20);
   --vng-border-strong:rgba(185,107,77,.62);
@@ -430,12 +430,12 @@ html.vng-ready{scroll-behavior:smooth}
    Native CSS/JS adaptation of interaction patterns; no React runtime added.
    Palette remapped to BALabs graphite, mineral green and oxidized copper. */
 :root{
-  --vng-background:#111B1D;
-  --vng-foreground:#D1D0C5;
-  --vng-primary:#B96B4D;
+  --vng-background:#071B36;
+  --vng-foreground:#F3EEE3;
+  --vng-primary:#C58A3E;
   --vng-primary-hover:#CB8062;
-  --vng-primary-foreground:#111B1D;
-  --vng-secondary:#263B38;
+  --vng-primary-foreground:#071B36;
+  --vng-secondary:#102B49;
   --vng-muted:#8F9F96;
   --vng-border:rgba(209,208,197,.20);
   --vng-border-strong:rgba(185,107,77,.62);

@@ -21,6 +21,18 @@ for (const language of languages) {
   const nodes = [];
   const visit = list => (list || []).forEach(node => { nodes.push(node); visit(node.children); });
   visit(manifest.domains);
+  const catalogue = nodes.filter(node => node.notionId === 'd0fbe1d779344eb58bc240fe7876ae0e' && node.kind !== 'reference');
+  const catalogueTitles = {
+    en: 'PUBLIC CATALOGUE — Publishable resources',
+    ar: 'الفهرس العام — الموارد القابلة للنشر',
+    pt: 'Catálogo público — recursos publicáveis (página em francês)',
+  };
+  if (language === 'fr') {
+    assert.equal(catalogue.length, 0, 'fr: catalogue page is not part of the French public tree');
+  } else {
+    assert.equal(catalogue.length, 1, language + ': public catalogue page must appear exactly once in the canonical tree');
+    assert.equal(catalogue[0].title, catalogueTitles[language], language + ': public catalogue title is not localized or its source language is not disclosed');
+  }
   assert.ok(nodes.length >= 100, language + ': mapped hierarchy is unexpectedly shallow');
 
   const ids = new Set();
@@ -29,6 +41,22 @@ for (const language of languages) {
     assert.ok(node.id && !ids.has(node.id), language + ': missing or duplicate node id ' + node.id);
     ids.add(node.id);
     assert.ok(typeof node.title === 'string' && node.title.trim(), language + ': missing localized title');
+    if (language === 'pt') {
+      assert.doesNotMatch(node.title, /CATALOGUE PUBLIC|Microorganismes d’intérêt agricole|Microorganismes d'int[eé]r[eê]t agricole/,
+        language + ': French source title must be translated and explicitly flagged at ' + node.id);
+    }
+    if (language === 'en' || language === 'pt') {
+      const frenchLeakage = [
+        /Fiche publique d’organisme/i,
+        /Page de groupe Bacillus/i,
+        /Fiche d’espèce bactérienne/i,
+        /Sous-page publique de ressources/i,
+        /Fiche d’organisme listée/i,
+        /Sous-page directement référencée/i,
+      ];
+      assert.ok(!frenchLeakage.some(pattern => pattern.test(node.description || '')),
+        language + ': French description leaked into localized node ' + node.id);
+    }
     if (node.kind === 'label') {
       assert.ok(!node.url && !node.notionId && !(node.children || []).length, language + ': labels must not invent Notion destinations');
       continue;
