@@ -93,8 +93,11 @@ Cette arborescence est une cible logique, pas une instruction de déplacer immé
 Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory/`, `/greentech/` sont des valeurs initiales de développement. Leur disponibilité et les noms de domaine définitifs devront être confirmés avant publication.
 
 ### Phase B — Cibles applicatives minimales
-- [ ] Arrêter et documenter le choix des toolchains clients Web et Android à partir des contraintes de livraison et du runtime Rust.
-- [ ] Créer trois shells clients compilables indépendamment.
+- [x] Créer trois premiers points d'entrée Web autonomes (`apps/web/mycology`, `apps/web/laboratory`, `apps/web/greentech`), chacun avec son titre, son identité de domaine, son icône et son parcours d'accueil spécialisé.
+- [x] Mutualiser uniquement la fondation visuelle Web, avec une signature chromatique distincte par produit et sans dépendance à un framework tiers.
+- [x] Ajouter un contrôle automatisé des trois identités Web dans la CI.
+- [ ] Arrêter et documenter le choix des toolchains clients Web avancées et Android à partir des contraintes de livraison et du runtime Rust.
+- [ ] Rendre les trois shells compilables et publiables indépendamment sur Android et Web.
 - [ ] Ajouter une icône, un nom et un écran de lancement distincts à chaque cible.
 - [ ] Ajouter les tests empêchant une dépendance obligatoire entre les trois clients.
 - [ ] Vérifier qu'un client ne référence que les capacités de son domaine et les services partagés nécessaires.
@@ -122,7 +125,7 @@ Les identifiants `com.balabs.cultureops.*` et chemins `/mycology/`, `/laboratory
 ## 5. Ordre de priorité
 
 1. Terminer l'inventaire technique et fixer les contrats de livraison. **Inventaire terminé : aucun framework client Next préexistant à réutiliser.**
-2. Fixer les toolchains clients sans introduire de framework arbitraire, puis construire les trois cibles minimales et prouver leur indépendance.
+2. Les trois premiers shells Web sont maintenant présents et soumis à un contrôle CI dédié ; fixer ensuite les toolchains de publication Web/Android et prouver leur indépendance de build.
 3. Terminer les runtimes Android/Web, stockage local et synchronisation.
 4. Sécuriser et connecter Supabase.
 5. Développer les interfaces spécialisées, en commençant par un shell réellement installable plutôt qu'une maquette isolée.
