@@ -31,7 +31,13 @@ impl GibsRegionalLayer {
 
     /// Builds a Web Mercator WMTS tile URL. Date is the requested GIBS time
     /// dimension, not a claim about the actual acquisition or composite period.
-    pub fn tile_url(self, date: &str, z: u8, x: u32, y: u32) -> Result<String, GibsLayerError> {
+    pub fn tile_url(
+        self,
+        date: &str,
+        z: u8,
+        x: u32,
+        y: u32,
+    ) -> Result<String, GibsLayerError> {
         if !valid_date(date) {
             return Err(GibsLayerError::InvalidDate);
         }
@@ -51,8 +57,14 @@ impl GibsRegionalLayer {
 
 fn valid_date(date: &str) -> bool {
     let bytes = date.as_bytes();
-    if bytes.len() != 10 || bytes[4] != b'-' || bytes[7] != b'-'
-        || !bytes.iter().enumerate().all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit()) {
+    if bytes.len() != 10
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || !bytes
+            .iter()
+            .enumerate()
+            .all(|(i, b)| i == 4 || i == 7 || b.is_ascii_digit())
+    {
         return false;
     }
     let year: u32 = date[0..4].parse().unwrap_or(0);
