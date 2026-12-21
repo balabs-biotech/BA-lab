@@ -1525,15 +1525,14 @@ where
     read.commit().map_err(ModisNdviRuntimeError::Storage)?;
     let evidence = evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
     let quality_evidence = quality_evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
-    let result = cultureops_application_adapters::calculate_mcd43a4_ndvi_with_quality(
-        &evidence,
-        asset,
+    let quality = cultureops_application_adapters::Mcd43a2QualityInput::new(
         &quality_evidence,
         quality_asset,
-        decoder,
         quality_reader,
-        limits,
         policy,
+    );
+    let result = cultureops_application_adapters::calculate_mcd43a4_ndvi_with_quality(
+        &evidence, asset, decoder, limits, quality,
     )
     .map_err(ModisNdviRuntimeError::Pipeline)?;
     let mut write = store
