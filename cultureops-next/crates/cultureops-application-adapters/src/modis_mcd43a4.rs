@@ -205,6 +205,8 @@ mod tests {
 pub enum Mcd43a4NdviAccumulationError {
     MismatchedWindowLengths,
     MismatchedQualityWindowLengths,
+    MismatchedQualityWindowDimensions,
+    MismatchedQualityGrid,
     CounterOverflow,
     NoValidPixels,
 }
@@ -814,8 +816,15 @@ impl Mcd43a2QualityRasterWindow {
         accumulator: &mut Mcd43a4NdviAccumulator,
         policy: Mcd43a2QualityPolicy,
     ) -> Result<(), Mcd43a4NdviAccumulationError> {
-        self.validate_alignment(reflectance)
-            .map_err(|_| Mcd43a4NdviAccumulationError::MismatchedQualityWindowLengths)?;
+        self.validate_alignment(reflectance).map_err(|error| match error {
+            Mcd43a4AssetPipelineError::MismatchedQualityWindowDimensions => {
+                Mcd43a4NdviAccumulationError::MismatchedQualityWindowDimensions
+            }
+            Mcd43a4AssetPipelineError::MismatchedQualityGrid => {
+                Mcd43a4NdviAccumulationError::MismatchedQualityGrid
+            }
+            _ => Mcd43a4NdviAccumulationError::MismatchedQualityWindowLengths,
+        })?;
         accumulator.push_window_with_quality(
             &reflectance.red_samples,
             &reflectance.nir_samples,
