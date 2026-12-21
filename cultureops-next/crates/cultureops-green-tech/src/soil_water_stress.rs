@@ -31,9 +31,15 @@ impl SoilWaterStressAssessment {
         effective_root_depth_mm: f64,
         depletion_fraction_threshold: f64,
     ) -> Result<Self, SoilWaterStressError> {
-        if [field_capacity_m3_m3, wilting_point_m3_m3, current_water_content_m3_m3,
-            effective_root_depth_mm, depletion_fraction_threshold]
-            .iter().any(|value| !value.is_finite())
+        if [
+            field_capacity_m3_m3,
+            wilting_point_m3_m3,
+            current_water_content_m3_m3,
+            effective_root_depth_mm,
+            depletion_fraction_threshold,
+        ]
+        .iter()
+        .any(|value| !value.is_finite())
             || wilting_point_m3_m3 < 0.0
             || field_capacity_m3_m3 <= wilting_point_m3_m3
             || current_water_content_m3_m3 < wilting_point_m3_m3
@@ -46,8 +52,7 @@ impl SoilWaterStressAssessment {
 
         let total_available_water_mm =
             (field_capacity_m3_m3 - wilting_point_m3_m3) * effective_root_depth_mm;
-        let readily_available_water_mm =
-            depletion_fraction_threshold * total_available_water_mm;
+        let readily_available_water_mm = depletion_fraction_threshold * total_available_water_mm;
         let current_depletion_mm =
             (field_capacity_m3_m3 - current_water_content_m3_m3) * effective_root_depth_mm;
         let depletion_fraction = current_depletion_mm / total_available_water_mm;
@@ -79,13 +84,27 @@ impl SoilWaterStressAssessment {
         })
     }
 
-    pub fn total_available_water_mm(&self) -> f64 { self.total_available_water_mm }
-    pub fn readily_available_water_mm(&self) -> f64 { self.readily_available_water_mm }
-    pub fn current_depletion_mm(&self) -> f64 { self.current_depletion_mm }
-    pub fn depletion_fraction(&self) -> f64 { self.depletion_fraction }
-    pub fn stress_coefficient(&self) -> f64 { self.stress_coefficient }
-    pub fn net_irrigation_to_threshold_mm(&self) -> f64 { self.net_irrigation_to_threshold_mm }
-    pub fn level(&self) -> SoilWaterStressLevel { self.level }
+    pub fn total_available_water_mm(&self) -> f64 {
+        self.total_available_water_mm
+    }
+    pub fn readily_available_water_mm(&self) -> f64 {
+        self.readily_available_water_mm
+    }
+    pub fn current_depletion_mm(&self) -> f64 {
+        self.current_depletion_mm
+    }
+    pub fn depletion_fraction(&self) -> f64 {
+        self.depletion_fraction
+    }
+    pub fn stress_coefficient(&self) -> f64 {
+        self.stress_coefficient
+    }
+    pub fn net_irrigation_to_threshold_mm(&self) -> f64 {
+        self.net_irrigation_to_threshold_mm
+    }
+    pub fn level(&self) -> SoilWaterStressLevel {
+        self.level
+    }
 }
 
 #[cfg(test)]
@@ -130,8 +149,10 @@ mod tests {
             (0.3, 0.1, 0.2, 600.0, 1.0),
             (0.3, 0.1, f64::NAN, 600.0, 0.5),
         ] {
-            assert_eq!(SoilWaterStressAssessment::assess(inputs.0, inputs.1, inputs.2, inputs.3, inputs.4),
-                Err(SoilWaterStressError::InvalidInput));
+            assert_eq!(
+                SoilWaterStressAssessment::assess(inputs.0, inputs.1, inputs.2, inputs.3, inputs.4),
+                Err(SoilWaterStressError::InvalidInput)
+            );
         }
     }
 }
