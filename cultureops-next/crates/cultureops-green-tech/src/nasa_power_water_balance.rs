@@ -97,7 +97,10 @@ impl NasaPowerWaterBalanceSeries {
                 input.deep_drainage_mm,
                 input.potential_evapotranspiration_mm,
             ];
-            if values.iter().any(|value| !value.is_finite() || *value < 0.0) {
+            if values
+                .iter()
+                .any(|value| !value.is_finite() || *value < 0.0)
+            {
                 return Err(NasaPowerWaterBalanceError::InvalidValue);
             }
             if inputs_by_date.insert(input.date.clone(), input).is_some() {
@@ -140,12 +143,8 @@ impl NasaPowerWaterBalanceSeries {
         initial_storage_mm: f64,
         storage_capacity_mm: f64,
     ) -> Result<Vec<SoilWaterBalanceResult>, super::WaterBalanceError> {
-        MultiDayWaterBalance::new(
-            initial_storage_mm,
-            storage_capacity_mm,
-            self.days.clone(),
-        )?
-        .calculate()
+        MultiDayWaterBalance::new(initial_storage_mm, storage_capacity_mm, self.days.clone())?
+            .calculate()
     }
 }
 
@@ -194,11 +193,7 @@ mod tests {
         NasaPowerDailyResponse::new(vec![NasaPowerDailyParameterSeries::new(
             "PRECTOTCORR",
             "mm/day",
-            [
-                ("20260101", 4.0),
-                ("20260102", 0.0),
-                ("20260103", 8.5),
-            ],
+            [("20260101", 4.0), ("20260102", 0.0), ("20260103", 8.5)],
         )])
         .normalize(&request)
         .unwrap()
@@ -214,13 +209,19 @@ mod tests {
 
     #[test]
     fn nasa_power_precipitation_is_joined_by_date_to_explicit_field_forcing() {
-        let series =
-            NasaPowerWaterBalanceSeries::from_daily_values(&normalized_precipitation(), &supplements())
-                .unwrap();
+        let series = NasaPowerWaterBalanceSeries::from_daily_values(
+            &normalized_precipitation(),
+            &supplements(),
+        )
+        .unwrap();
 
         assert_eq!(series.day_count(), 3);
         assert_eq!(
-            series.dates().iter().map(String::as_str).collect::<Vec<_>>(),
+            series
+                .dates()
+                .iter()
+                .map(String::as_str)
+                .collect::<Vec<_>>(),
             vec!["20260101", "20260102", "20260103"]
         );
         let results = series.calculate(10.0, 100.0).unwrap();
