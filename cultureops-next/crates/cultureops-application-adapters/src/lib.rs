@@ -19,6 +19,7 @@ mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
 mod sentinel2_ndvi;
+mod sentinel2_ndmi;
 pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
 mod sentinel2_asset_pipeline;
 mod sentinel2_tile_topology;
@@ -30,6 +31,11 @@ pub use sentinel2_asset_pipeline::{
     Sentinel2AssetPipelineError, Sentinel2RasterDecodeLimits, Sentinel2RasterDecoder,
     Sentinel2RasterWindowDecodeLimits, Sentinel2RasterWindowDecoder,
     Sentinel2RasterWindowStreamError,
+};
+
+pub use sentinel2_ndmi::{
+    build_sentinel2_ndmi_product_from_statistics, calculate_sentinel2_ndmi_from_bands,
+    Sentinel2NdmiError, Sentinel2NdmiStatistics,
 };
 
 pub use sentinel2_ndvi::{
