@@ -80,6 +80,38 @@ where
     Ok(series)
 }
 
+/// Loads one authenticated provider/parameter series intersecting an inclusive time window.
+pub fn load_authenticated_environmental_series_in_window<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    location_id: &cultureops_green_tech::EnvironmentalLocationId,
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+    window_from: i64,
+    window_until: i64,
+) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series = register.series_overlapping_window(
+        location_id, provider, parameter_code, window_from, window_until,
+    ).into_iter().cloned().collect();
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    Ok(series)
+}
+
 /// Loads the authenticated user's observations and revalidates their site references.
 pub fn load_authenticated_environmental_observations<S>(
     sessions: &S,
@@ -199,6 +231,14 @@ mod tests {
             restored.observations()[0].source_url(),
             "https://power.larc.nasa.gov/api/"
         );
+        let windowed = load_authenticated_environmental_series_in_window(
+            &sessions, &credential, &store, &sites,
+            &EnvironmentalLocationId::parse("plot-1").unwrap(),
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR",
+            1_700_086_400, 1_700_086_400,
+        ).unwrap();
+        assert_eq!(windowed.len(), 1);
+        assert_eq!(windowed[0].unit_code(), "mm");
 
         let other_context = ApplicationContext::new(
             UserId::parse("env-user-2").unwrap(),
