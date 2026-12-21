@@ -31,13 +31,7 @@ impl GibsRegionalLayer {
 
     /// Builds a Web Mercator WMTS tile URL. Date is the requested GIBS time
     /// dimension, not a claim about the actual acquisition or composite period.
-    pub fn tile_url(
-        self,
-        date: &str,
-        z: u8,
-        x: u32,
-        y: u32,
-    ) -> Result<String, GibsLayerError> {
+    pub fn tile_url(self, date: &str, z: u8, x: u32, y: u32) -> Result<String, GibsLayerError> {
         if !valid_date(date) {
             return Err(GibsLayerError::InvalidDate);
         }
@@ -109,11 +103,23 @@ mod tests {
             "2024-01-01/../",
             "é024-01-01",
         ] {
-            assert_eq!(layer.tile_url(date, 0, 0, 0), Err(GibsLayerError::InvalidDate));
+            assert_eq!(
+                layer.tile_url(date, 0, 0, 0),
+                Err(GibsLayerError::InvalidDate)
+            );
         }
         assert!(layer.tile_url("2024-02-29", 9, 511, 511).is_ok());
-        assert_eq!(layer.tile_url("2024-02-29", 10, 0, 0), Err(GibsLayerError::InvalidTile));
-        assert_eq!(layer.tile_url("2024-02-29", 1, 2, 0), Err(GibsLayerError::InvalidTile));
-        assert_eq!(layer.tile_url("2024-02-29", 1, 0, 2), Err(GibsLayerError::InvalidTile));
+        assert_eq!(
+            layer.tile_url("2024-02-29", 10, 0, 0),
+            Err(GibsLayerError::InvalidTile)
+        );
+        assert_eq!(
+            layer.tile_url("2024-02-29", 1, 2, 0),
+            Err(GibsLayerError::InvalidTile)
+        );
+        assert_eq!(
+            layer.tile_url("2024-02-29", 1, 0, 2),
+            Err(GibsLayerError::InvalidTile)
+        );
     }
 }
