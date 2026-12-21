@@ -156,7 +156,6 @@ impl SatelliteNdmiProduct {
     }
 }
 
-
 /// Comparable change between two compatible NDMI acquisitions.
 /// Positive deltas mean the later scene has a higher NDMI summary.
 #[derive(Clone, Debug, PartialEq)]
@@ -295,7 +294,6 @@ mod tests {
         assert_eq!(product.mean(), 0.25);
         assert_eq!(product.algorithm_version(), "ndmi-v1");
     }
-
 
     #[test]
     fn ndmi_temporal_comparison_reports_signed_change_for_compatible_scenes() {
