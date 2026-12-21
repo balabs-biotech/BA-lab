@@ -32,6 +32,22 @@ impl DailyWaterBalanceInputs {
     pub fn date(&self) -> &str {
         &self.date
     }
+
+    pub fn irrigation_mm(&self) -> f64 {
+        self.irrigation_mm
+    }
+
+    pub fn runoff_mm(&self) -> f64 {
+        self.runoff_mm
+    }
+
+    pub fn deep_drainage_mm(&self) -> f64 {
+        self.deep_drainage_mm
+    }
+
+    pub fn potential_evapotranspiration_mm(&self) -> f64 {
+        self.potential_evapotranspiration_mm
+    }
 }
 
 /// Date alignment between NASA POWER precipitation and explicit daily field/model
