@@ -1257,6 +1257,25 @@ mod tests {
         )
         .unwrap();
 
+        let duplicate_management = [
+            DailyWaterManagementInput::new("20260629", 2.0, 0.0, 0.0),
+            DailyWaterManagementInput::new("20260629", 1.0, 0.0, 0.0),
+        ];
+        assert!(matches!(
+            load_authenticated_nasa_power_crop_water_balance(
+                &sessions,
+                &credential,
+                &store,
+                &sites,
+                &site,
+                1.15,
+                &duplicate_management,
+            ),
+            Err(EnvironmentalObservationRuntimeError::WaterBalance(
+                NasaPowerWaterBalanceError::DuplicateDate
+            ))
+        ));
+
         let water = load_authenticated_nasa_power_crop_water_balance(
             &sessions,
             &credential,
