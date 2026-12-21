@@ -44,11 +44,6 @@ impl SoilSensorEvidence {
 #[cfg(test)]
 mod sensor_series_contract_tests {
     use super::*;
-    use crate::{
-        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdmiProduct, SatelliteScene,
-        SatelliteSceneEvidence,
-    };
-
     #[test]
     fn sensor_series_selects_latest_observation_not_after_reference_time() {
         let series = SoilSensorEvidenceSeries::new(vec![
@@ -360,6 +355,10 @@ fn freshness(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdmiProduct, SatelliteScene,
+        SatelliteSceneEvidence,
+    };
 
     fn satellite_evidence(scene_id: &str, acquired_at: i64) -> SatelliteSceneEvidence {
         let scene = SatelliteScene::new(
