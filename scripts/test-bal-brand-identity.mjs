@@ -62,12 +62,12 @@ const navOrder=['navHome','navExplore','navFeatured','navAbout','navWork','navMe
 let previous=-1;
 for(const key of navOrder){const next=nav.indexOf('data-i18n="'+key+'"');assert.ok(next>previous);previous=next;}
 assert.ok(!nav.includes('Crédits images'));
-const ids=[...html.matchAll(/\\bid=["']([^"']+)["']/g)].map(match=>match[1]);
+const ids=[...html.matchAll(/\bid=["']([^"']+)["']/g)].map(match=>match[1]);
 assert.equal(new Set(ids).size,ids.length,'Duplicate HTML IDs are not allowed');
 const idSet=new Set(ids);
-const internalAnchors=[...html.matchAll(/\\bhref=["']#([^"']+)["']/g)].map(match=>match[1]);
+const internalAnchors=[...html.matchAll(/\bhref=["']#([^"']+)["']/g)].map(match=>match[1]);
 assert.ok(internalAnchors.every(id=>idSet.has(id)),'Every in-page link must resolve to an existing ID');
-const images=[...html.matchAll(/<img\\b[^>]*>/gi)].map(match=>match[0]);
+const images=[...html.matchAll(/<img\b[^>]*>/gi)].map(match=>match[0]);
 assert.ok(images.every(tag=>/\\balt=/.test(tag)),'Every image must declare alt text');
 assert.ok(images.every(tag=>!(/\\balt=["']\\s*["']/.test(tag))||/\\baria-hidden=["']true["']/.test(tag)),'Decorative empty-alt images must be hidden from assistive technology');
 for(const token of ['--bal-navy:#071b36','--bal-blue-deep:#102b49','--bal-blue:#087eaa','--bal-cyan:#16a6c6','--bal-gold:#c58a3e','--bal-gold-light:#e1b86d','--bal-ivory:#f3eee3','--bal-charcoal:#17212b'])assert.ok(css.includes(token),'Missing BAL palette token: '+token);
