@@ -52,8 +52,11 @@ impl CanopyMoistureEvidence {
         mean_ndmi: f64,
         mean_delta: Option<f64>,
     ) -> Result<Self, WaterEvidenceError> {
-        if !mean_ndmi.is_finite() || !(-1.0..=1.0).contains(&mean_ndmi)
-            || mean_delta.is_some_and(|value| !value.is_finite() || !(-2.0..=2.0).contains(&value))
+        if !mean_ndmi.is_finite()
+            || !(-1.0..=1.0).contains(&mean_ndmi)
+            || mean_delta.is_some_and(|value| {
+                !value.is_finite() || !(-2.0..=2.0).contains(&value)
+            })
         {
             return Err(WaterEvidenceError::InvalidSatelliteValue);
         }
@@ -110,9 +113,8 @@ impl WaterStressEvidenceAssessment {
         {
             return Err(WaterEvidenceError::InvalidFreshnessWindow);
         }
-        let sensor_freshness = sensor.map(|value| {
-            freshness(reference_time, value.observed_at, maximum_age_seconds)
-        });
+        let sensor_freshness = sensor
+            .map(|value| freshness(reference_time, value.observed_at, maximum_age_seconds));
         let sensor_agreement = sensor.zip(sensor_freshness).map(|(value, fresh)| {
             if fresh == WaterEvidenceFreshness::Stale {
                 return WaterEvidenceAgreement::Insufficient;
@@ -124,17 +126,22 @@ impl WaterStressEvidenceAssessment {
                 WaterEvidenceAgreement::Divergent
             }
         });
-        let satellite_freshness = satellite.map(|value| {
-            freshness(reference_time, value.acquired_at, maximum_age_seconds)
-        });
+        let satellite_freshness = satellite
+            .map(|value| freshness(reference_time, value.acquired_at, maximum_age_seconds));
         let satellite_trend = satellite.zip(satellite_freshness).map(|(value, fresh)| {
             if fresh == WaterEvidenceFreshness::Stale || value.mean_delta.is_none() {
                 WaterEvidenceAgreement::Insufficient
-            } else if value.mean_delta.unwrap() < 0.0 && root_zone.level() != SoilWaterStressLevel::NoStress {
+            } else if value.mean_delta.unwrap() < 0.0
+                && root_zone.level() != SoilWaterStressLevel::NoStress
+            {
                 WaterEvidenceAgreement::Consistent
-            } else if value.mean_delta.unwrap() > 0.0 && root_zone.level() == SoilWaterStressLevel::NoStress {
+            } else if value.mean_delta.unwrap() > 0.0
+                && root_zone.level() == SoilWaterStressLevel::NoStress
+            {
                 WaterEvidenceAgreement::Consistent
-            } else { WaterEvidenceAgreement::Divergent }
+            } else {
+                WaterEvidenceAgreement::Divergent
+            }
         });
         Ok(Self {
             root_zone_level: root_zone.level(),
@@ -196,10 +203,22 @@ mod tests {
             0.05,
         )
         .unwrap();
-        assert_eq!(result.sensor_freshness(), Some(WaterEvidenceFreshness::Current));
-        assert_eq!(result.satellite_freshness(), Some(WaterEvidenceFreshness::Current));
-        assert_eq!(result.satellite_trend(), Some(WaterEvidenceAgreement::Consistent));
-        assert_eq!(result.root_zone_level(), SoilWaterStressLevel::DevelopingStress);
+        assert_eq!(
+            result.sensor_freshness(),
+            Some(WaterEvidenceFreshness::Current)
+        );
+        assert_eq!(
+            result.satellite_freshness(),
+            Some(WaterEvidenceFreshness::Current)
+        );
+        assert_eq!(
+            result.satellite_trend(),
+            Some(WaterEvidenceAgreement::Consistent)
+        );
+        assert_eq!(
+            result.root_zone_level(),
+            SoilWaterStressLevel::DevelopingStress
+        );
     }
 
     #[test]
