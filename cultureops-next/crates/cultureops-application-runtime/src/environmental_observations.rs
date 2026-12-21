@@ -78,7 +78,6 @@ where
     Ok(register)
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
