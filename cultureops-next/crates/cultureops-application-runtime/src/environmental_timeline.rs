@@ -1,0 +1,260 @@
+//! One authenticated chronological feed for field observations and satellite-derived evidence.
+
+use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
+use cultureops_green_tech::{ExternalEnvironmentalObservation, EnvironmentalSiteRegister, SatelliteNdviProduct};
+use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
+
+/// A typed timeline item. Satellite summaries remain distinct from field observations.
+#[derive(Clone, Debug, PartialEq)]
+pub enum EnvironmentalEvidenceTimelineEntry {
+    Observation(ExternalEnvironmentalObservation),
+    SatelliteNdvi(SatelliteNdviProduct),
+}
+
+impl EnvironmentalEvidenceTimelineEntry {
+    /// Timestamp used for chronological ordering: observation start or scene acquisition.
+    pub fn timestamp(&self) -> i64 {
+        match self {
+            Self::Observation(observation) => observation.observed_from(),
+            Self::SatelliteNdvi(product) => product.acquired_at(),
+        }
+    }
+
+    fn source_order(&self) -> u8 {
+        match self {
+            Self::Observation(_) => 0,
+            Self::SatelliteNdvi(_) => 1,
+        }
+    }
+}
+
+/// Failure stages for loading the authenticated environmental evidence timeline.
+#[derive(Debug)]
+pub enum EnvironmentalTimelineRuntimeError<E> {
+    MissingCredential,
+    Authentication(E),
+    Storage(SqliteStorageError),
+}
+
+/// Loads environmental observations and persisted satellite-index products in one
+/// authenticated SQLite transaction, then merges them into a deterministic timeline.
+/// Source types and provenance are preserved; NDVI summaries are never relabelled
+/// as direct weather or field measurements.
+pub fn load_authenticated_environmental_evidence_timeline<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+) -> Result<Vec<EnvironmentalEvidenceTimelineEntry>, EnvironmentalTimelineRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalTimelineRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(EnvironmentalTimelineRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(EnvironmentalTimelineRuntimeError::Storage)?;
+
+    let observations = transaction
+        .load_environmental_observations(sites)
+        .map_err(EnvironmentalTimelineRuntimeError::Storage)?;
+    let satellite_products = transaction
+        .list_satellite_ndvi_products_chronological()
+        .map_err(EnvironmentalTimelineRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(EnvironmentalTimelineRuntimeError::Storage)?;
+
+    let mut timeline = observations
+        .observations()
+        .iter()
+        .cloned()
+        .map(EnvironmentalEvidenceTimelineEntry::Observation)
+        .collect::<Vec<_>>();
+    timeline.extend(
+        satellite_products
+            .into_iter()
+            .map(EnvironmentalEvidenceTimelineEntry::SatelliteNdvi),
+    );
+    timeline.sort_by_key(|entry| (entry.timestamp(), entry.source_order()));
+    Ok(timeline)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cultureops_core::{
+        ApplicationContext, ApplicationTransaction, OrganizationId, RequestId,
+        SessionAuthenticationPort, UserId,
+    };
+    use cultureops_green_tech::{
+        EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
+        EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite, EnvironmentalObservationRegister,
+        ExternalEnvironmentalObservation, SatelliteAssetDescriptor, SatelliteScene, SatelliteSceneEvidence,
+    };
+    use cultureops_storage_sqlite::SqliteLocalStore;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+
+    fn database_path() -> std::path::PathBuf {
+        std::env::temp_dir().join(format!(
+            "cultureops-environmental-timeline-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ))
+    }
+
+    fn context(user: &str) -> ApplicationContext {
+        ApplicationContext::new(
+            UserId::parse(user).unwrap(),
+            OrganizationId::parse("environmental-timeline-org").unwrap(),
+            RequestId::parse("environmental-timeline-request").unwrap(),
+        )
+    }
+
+    struct Sessions(ApplicationContext);
+
+    impl SessionAuthenticationPort for Sessions {
+        type Error = &'static str;
+
+        fn authenticate(
+            &self,
+            credential: &SessionCredential,
+        ) -> Result<ApplicationContext, Self::Error> {
+            if credential.expose_to_authenticator() == "verified" {
+                Ok(self.0.clone())
+            } else {
+                Err("invalid session")
+            }
+        }
+    }
+
+    fn sites() -> EnvironmentalSiteRegister {
+        EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("timeline-plot").unwrap(),
+            "Timeline plot",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()])
+        .unwrap()
+    }
+
+    fn observation(id: &str, start: i64) -> ExternalEnvironmentalObservation {
+        ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse(id).unwrap(),
+            EnvironmentalLocationId::parse("timeline-plot").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "T2M",
+            24.0,
+            "C",
+            start,
+            start + 86_400,
+            start + 90_000,
+            Some(25_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/",
+        )
+        .unwrap()
+    }
+
+    fn satellite_evidence() -> SatelliteSceneEvidence {
+        let scene = SatelliteScene::new(
+            "timeline-sentinel-scene",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_800_000_000,
+            Some(3.0),
+            [2.9, 36.6, 3.2, 36.9],
+            "https://catalogue.example/items/timeline-sentinel-scene",
+        )
+        .unwrap();
+        SatelliteSceneEvidence::new(
+            scene,
+            vec![
+                SatelliteAssetDescriptor::new(
+                    "B04",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+            ],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn authenticated_timeline_merges_weather_and_satellite_products_chronologically() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let owner = Sessions(context("timeline-owner"));
+        let credential = SessionCredential::new("verified");
+        let scope = LocalStorageScope::from_context(&context("timeline-owner"));
+        let sites = sites();
+
+        let early = observation("timeline-weather-early", 1_700_000_000);
+        let late = observation("timeline-weather-late", 1_900_000_000);
+        let observations =
+            EnvironmentalObservationRegister::new(vec![early, late], &sites).unwrap();
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&satellite_evidence()).unwrap();
+        let product = SatelliteNdviProduct::new(
+            &satellite_evidence(),
+            "B04",
+            "B08",
+            80,
+            10,
+            2,
+            -0.2,
+            0.8,
+            0.35,
+        )
+        .unwrap();
+        seed.put_satellite_ndvi_product(&product).unwrap();
+        seed.upsert_environmental_observations(&observations).unwrap();
+        seed.commit().unwrap();
+
+        let timeline = load_authenticated_environmental_evidence_timeline(
+            &owner,
+            &credential,
+            &store,
+            &sites,
+        )
+        .unwrap();
+        assert_eq!(timeline.len(), 3);
+        assert_eq!(timeline[0].timestamp(), 1_700_000_000);
+        assert!(matches!(timeline[0], EnvironmentalEvidenceTimelineEntry::Observation(_)));
+        assert_eq!(timeline[1].timestamp(), 1_800_000_000);
+        assert!(matches!(timeline[1], EnvironmentalEvidenceTimelineEntry::SatelliteNdvi(_)));
+        assert_eq!(timeline[2].timestamp(), 1_900_000_000);
+        assert!(matches!(timeline[2], EnvironmentalEvidenceTimelineEntry::Observation(_)));
+
+        let other = Sessions(context("timeline-other-user"));
+        assert!(load_authenticated_environmental_evidence_timeline(
+            &other,
+            &credential,
+            &store,
+            &sites,
+        )
+        .unwrap()
+        .is_empty());
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+}
