@@ -1,0 +1,159 @@
+//! Time-aware correlation of root-zone, in-situ and canopy-moisture evidence.
+
+use crate::{SoilWaterStressAssessment, SoilWaterStressLevel};
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WaterEvidenceFreshness {
+    Current,
+    Stale,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WaterEvidenceAgreement {
+    Consistent,
+    Divergent,
+    Insufficient,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SoilSensorEvidence {
+    observed_at: i64,
+    water_content_m3_m3: f64,
+}
+
+impl SoilSensorEvidence {
+    pub fn new(observed_at: i64, water_content_m3_m3: f64) -> Result<Self, WaterEvidenceError> {
+        if !water_content_m3_m3.is_finite() || !(0.0..=1.0).contains(&water_content_m3_m3) {
+            return Err(WaterEvidenceError::InvalidSensorValue);
+        }
+        Ok(Self { observed_at, water_content_m3_m3 })
+    }
+    pub fn observed_at(&self) -> i64 { self.observed_at }
+    pub fn water_content_m3_m3(&self) -> f64 { self.water_content_m3_m3 }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct CanopyMoistureEvidence {
+    acquired_at: i64,
+    mean_ndmi: f64,
+    mean_delta: Option<f64>,
+}
+
+impl CanopyMoistureEvidence {
+    pub fn new(acquired_at: i64, mean_ndmi: f64, mean_delta: Option<f64>) -> Result<Self, WaterEvidenceError> {
+        if !mean_ndmi.is_finite() || !(-1.0..=1.0).contains(&mean_ndmi)
+            || mean_delta.is_some_and(|value| !value.is_finite() || !(-2.0..=2.0).contains(&value))
+        {
+            return Err(WaterEvidenceError::InvalidSatelliteValue);
+        }
+        Ok(Self { acquired_at, mean_ndmi, mean_delta })
+    }
+    pub fn acquired_at(&self) -> i64 { self.acquired_at }
+    pub fn mean_ndmi(&self) -> f64 { self.mean_ndmi }
+    pub fn mean_delta(&self) -> Option<f64> { self.mean_delta }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WaterEvidenceError {
+    InvalidSensorValue,
+    InvalidSatelliteValue,
+    InvalidReferenceTime,
+    InvalidFreshnessWindow,
+}
+
+/// Correlates independent evidence without treating NDMI as a soil sensor.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaterStressEvidenceAssessment {
+    root_zone_level: SoilWaterStressLevel,
+    sensor_freshness: Option<WaterEvidenceFreshness>,
+    satellite_freshness: Option<WaterEvidenceFreshness>,
+    sensor_agreement: Option<WaterEvidenceAgreement>,
+    satellite_trend: Option<WaterEvidenceAgreement>,
+}
+
+impl WaterStressEvidenceAssessment {
+    pub fn correlate(
+        root_zone: &SoilWaterStressAssessment,
+        sensor: Option<&SoilSensorEvidence>,
+        satellite: Option<&CanopyMoistureEvidence>,
+        reference_time: i64,
+        maximum_age_seconds: i64,
+        sensor_tolerance_m3_m3: f64,
+    ) -> Result<Self, WaterEvidenceError> {
+        if reference_time < 0 { return Err(WaterEvidenceError::InvalidReferenceTime); }
+        if maximum_age_seconds < 0 || !sensor_tolerance_m3_m3.is_finite() || sensor_tolerance_m3_m3 < 0.0 {
+            return Err(WaterEvidenceError::InvalidFreshnessWindow);
+        }
+        let sensor_freshness = sensor.map(|value| freshness(reference_time, value.observed_at, maximum_age_seconds));
+        let sensor_agreement = sensor.zip(sensor_freshness).map(|(value, fresh)| {
+            if fresh == WaterEvidenceFreshness::Stale { return WaterEvidenceAgreement::Insufficient; }
+            let modelled = root_zone.current_depletion_mm();
+            let sensor_depletion = (root_zone.total_available_water_mm()
+                * (1.0 - ((value.water_content_m3_m3() - 0.0).max(0.0))));
+            if (modelled - sensor_depletion).abs() <= sensor_tolerance_m3_m3 {
+                WaterEvidenceAgreement::Consistent
+            } else { WaterEvidenceAgreement::Divergent }
+        });
+        let satellite_freshness = satellite.map(|value| freshness(reference_time, value.acquired_at, maximum_age_seconds));
+        let satellite_trend = satellite.zip(satellite_freshness).map(|(value, fresh)| {
+            if fresh == WaterEvidenceFreshness::Stale || value.mean_delta.is_none() {
+                WaterEvidenceAgreement::Insufficient
+            } else if value.mean_delta.unwrap() < 0.0 && root_zone.level() != SoilWaterStressLevel::NoStress {
+                WaterEvidenceAgreement::Consistent
+            } else if value.mean_delta.unwrap() > 0.0 && root_zone.level() == SoilWaterStressLevel::NoStress {
+                WaterEvidenceAgreement::Consistent
+            } else { WaterEvidenceAgreement::Divergent }
+        });
+        Ok(Self { root_zone_level: root_zone.level(), sensor_freshness, satellite_freshness, sensor_agreement, satellite_trend })
+    }
+    pub fn root_zone_level(&self) -> SoilWaterStressLevel { self.root_zone_level }
+    pub fn sensor_freshness(&self) -> Option<WaterEvidenceFreshness> { self.sensor_freshness }
+    pub fn satellite_freshness(&self) -> Option<WaterEvidenceFreshness> { self.satellite_freshness }
+    pub fn sensor_agreement(&self) -> Option<WaterEvidenceAgreement> { self.sensor_agreement }
+    pub fn satellite_trend(&self) -> Option<WaterEvidenceAgreement> { self.satellite_trend }
+}
+
+fn freshness(reference_time: i64, observed_at: i64, maximum_age_seconds: i64) -> WaterEvidenceFreshness {
+    if observed_at <= reference_time && reference_time.saturating_sub(observed_at) <= maximum_age_seconds {
+        WaterEvidenceFreshness::Current
+    } else { WaterEvidenceFreshness::Stale }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn root_zone() -> SoilWaterStressAssessment {
+        SoilWaterStressAssessment::assess(0.30, 0.10, 0.16, 600.0, 0.5).unwrap()
+    }
+
+    #[test]
+    fn keeps_sensor_and_satellite_evidence_separate_and_marks_freshness() {
+        let sensor = SoilSensorEvidence::new(990, 0.16).unwrap();
+        let satellite = CanopyMoistureEvidence::new(980, 0.2, Some(-0.1)).unwrap();
+        let result = WaterStressEvidenceAssessment::correlate(&root_zone(), Some(&sensor), Some(&satellite), 1_000, 100, 0.05).unwrap();
+        assert_eq!(result.sensor_freshness(), Some(WaterEvidenceFreshness::Current));
+        assert_eq!(result.satellite_freshness(), Some(WaterEvidenceFreshness::Current));
+        assert_eq!(result.satellite_trend(), Some(WaterEvidenceAgreement::Consistent));
+        assert_eq!(result.root_zone_level(), SoilWaterStressLevel::DevelopingStress);
+    }
+
+    #[test]
+    fn stale_or_missing_sources_do_not_become_zero_values() {
+        let sensor = SoilSensorEvidence::new(100, 0.16).unwrap();
+        let result = WaterStressEvidenceAssessment::correlate(&root_zone(), Some(&sensor), None, 1_000, 60, 0.05).unwrap();
+        assert_eq!(result.sensor_freshness(), Some(WaterEvidenceFreshness::Stale));
+        assert_eq!(result.sensor_agreement(), Some(WaterEvidenceAgreement::Insufficient));
+        assert_eq!(result.satellite_freshness(), None);
+    }
+
+    #[test]
+    fn rejects_invalid_values_and_future_evidence_is_stale() {
+        assert_eq!(SoilSensorEvidence::new(10, 1.1), Err(WaterEvidenceError::InvalidSensorValue));
+        assert!(CanopyMoistureEvidence::new(10, 1.2, None).is_err());
+        let satellite = CanopyMoistureEvidence::new(1_001, 0.2, Some(0.1)).unwrap();
+        let result = WaterStressEvidenceAssessment::correlate(&root_zone(), None, Some(&satellite), 1_000, 60, 0.05).unwrap();
+        assert_eq!(result.satellite_freshness(), Some(WaterEvidenceFreshness::Stale));
+        assert_eq!(result.satellite_trend(), Some(WaterEvidenceAgreement::Insufficient));
+    }
+}
