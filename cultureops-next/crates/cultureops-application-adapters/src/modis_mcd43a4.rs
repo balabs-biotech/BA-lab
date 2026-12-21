@@ -907,6 +907,8 @@ pub enum Mcd43a4AssetPipelineError {
     InvalidWindow,
     WindowPixelLimitExceeded,
     WindowCountLimitExceeded,
+    MismatchedQualityWindowDimensions,
+    MismatchedQualityGrid,
     MismatchedSpatialGrid,
     OverlappingWindows,
     IncompleteWindowCoverage,
