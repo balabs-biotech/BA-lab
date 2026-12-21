@@ -17,7 +17,8 @@ pub fn calculate_vapor_pressure_deficit_kpa(
     if !temperature_celsius.is_finite() || !(-80.0..=80.0).contains(&temperature_celsius) {
         return Err(VaporPressureDeficitError::InvalidTemperature);
     }
-    if !relative_humidity_percent.is_finite() || !(0.0..=100.0).contains(&relative_humidity_percent)
+    if !relative_humidity_percent.is_finite()
+        || !(0.0..=100.0).contains(&relative_humidity_percent)
     {
         return Err(VaporPressureDeficitError::InvalidRelativeHumidity);
     }
@@ -43,7 +44,6 @@ mod tests {
     fn saturated_air_has_zero_vapor_pressure_deficit() {
         assert_eq!(calculate_vapor_pressure_deficit_kpa(25.0, 100.0), Ok(0.0));
     }
-
 
     #[test]
     fn vapor_pressure_deficit_increases_with_temperature_at_fixed_humidity() {
@@ -76,7 +76,7 @@ mod tests {
             Err(VaporPressureDeficitError::InvalidRelativeHumidity)
         );
         assert_eq!(
-            calculate_vapor_pressure_deficit_kpa(-80.0, 50.0),
+            calculate_vapor_pressure_deficit_kpa(-80.1, 50.0),
             Err(VaporPressureDeficitError::InvalidTemperature)
         );
     }
