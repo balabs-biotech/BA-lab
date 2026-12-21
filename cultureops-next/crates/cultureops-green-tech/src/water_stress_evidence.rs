@@ -54,9 +54,7 @@ impl CanopyMoistureEvidence {
     ) -> Result<Self, WaterEvidenceError> {
         if !mean_ndmi.is_finite()
             || !(-1.0..=1.0).contains(&mean_ndmi)
-            || mean_delta.is_some_and(|value| {
-                !value.is_finite() || !(-2.0..=2.0).contains(&value)
-            })
+            || mean_delta.is_some_and(|value| !value.is_finite() || !(-2.0..=2.0).contains(&value))
         {
             return Err(WaterEvidenceError::InvalidSatelliteValue);
         }
@@ -113,8 +111,8 @@ impl WaterStressEvidenceAssessment {
         {
             return Err(WaterEvidenceError::InvalidFreshnessWindow);
         }
-        let sensor_freshness = sensor
-            .map(|value| freshness(reference_time, value.observed_at, maximum_age_seconds));
+        let sensor_freshness =
+            sensor.map(|value| freshness(reference_time, value.observed_at, maximum_age_seconds));
         let sensor_agreement = sensor.zip(sensor_freshness).map(|(value, fresh)| {
             if fresh == WaterEvidenceFreshness::Stale {
                 return WaterEvidenceAgreement::Insufficient;
