@@ -30,22 +30,23 @@ where
         .authenticate(credential)
         .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
     // Rebuild the register against the caller-supplied canonical site catalogue.
-    let validated = EnvironmentalObservationRegister::new(
-        observations.observations().to_vec(),
-        sites,
-    )
-    .map_err(|_| {
-        EnvironmentalObservationRuntimeError::Storage(
-            SqliteStorageError::InvalidStoredEnvironmentalObservation,
-        )
-    })?;
+    let validated =
+        EnvironmentalObservationRegister::new(observations.observations().to_vec(), sites)
+            .map_err(|_| {
+                EnvironmentalObservationRuntimeError::Storage(
+                    SqliteStorageError::InvalidStoredEnvironmentalObservation,
+                )
+            })?;
     let scope = LocalStorageScope::from_context(&context);
     let mut transaction = store
         .begin_local(&scope)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    transaction.upsert_environmental_observations(&validated)
+    transaction
+        .upsert_environmental_observations(&validated)
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
-    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)
 }
 
 /// Loads the authenticated user's observations and revalidates their site references.
@@ -105,9 +106,12 @@ mod tests {
 
     #[test]
     fn authenticated_observation_batch_round_trips_and_stays_user_scoped() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
         let path = std::env::temp_dir().join(format!(
-            "green-tech-observations-{}.sqlite",
-            std::process::id()
+            "green-tech-observations-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
         ));
         let store = SqliteLocalStore::open(&path).unwrap();
         let context = ApplicationContext::new(
@@ -117,16 +121,14 @@ mod tests {
         );
         let sessions = Sessions(context);
         let credential = SessionCredential::new("ok");
-        let sites = EnvironmentalSiteRegister::new(vec![
-            EnvironmentalSite::new(
-                EnvironmentalLocationId::parse("plot-1").unwrap(),
-                "Plot 1",
-                36.75,
-                3.05,
-                None,
-            )
-            .unwrap(),
-        ])
+        let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("plot-1").unwrap(),
+            "Plot 1",
+            36.75,
+            3.05,
+            None,
+        )
+        .unwrap()])
         .unwrap();
         let observation = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("nasa-power-1").unwrap(),
@@ -145,8 +147,7 @@ mod tests {
             "https://power.larc.nasa.gov/api/",
         )
         .unwrap();
-        let register =
-            EnvironmentalObservationRegister::new(vec![observation], &sites).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![observation], &sites).unwrap();
 
         upsert_authenticated_environmental_observations(
             &sessions,
@@ -168,6 +169,21 @@ mod tests {
             restored.observations()[0].source_url(),
             "https://power.larc.nasa.gov/api/"
         );
+
+        let other_context = ApplicationContext::new(
+            UserId::parse("env-user-2").unwrap(),
+            OrganizationId::parse("env-org").unwrap(),
+            RequestId::parse("env-request-2").unwrap(),
+        );
+        let other_sessions = Sessions(other_context);
+        let other_user_records = load_authenticated_environmental_observations(
+            &other_sessions,
+            &credential,
+            &store,
+            &sites,
+        )
+        .unwrap();
+        assert!(other_user_records.observations().is_empty());
 
         drop(store);
         let _ = std::fs::remove_file(path);
