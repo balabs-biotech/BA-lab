@@ -387,6 +387,10 @@ pub enum NasaPowerParameter {
     PrecipitationCorrected,
     RelativeHumidityAt2M,
     WindSpeedAt10M,
+    TopLayerSoilWetness,
+    RootZoneSoilWetness,
+    ProfileSoilWetness,
+    AllSkySurfaceShortwaveRadiation,
 }
 
 impl NasaPowerParameter {
@@ -398,6 +402,10 @@ impl NasaPowerParameter {
             Self::PrecipitationCorrected => "PRECTOTCORR",
             Self::RelativeHumidityAt2M => "RH2M",
             Self::WindSpeedAt10M => "WS10M",
+            Self::TopLayerSoilWetness => "GWETTOP",
+            Self::RootZoneSoilWetness => "GWETROOT",
+            Self::ProfileSoilWetness => "GWETPROF",
+            Self::AllSkySurfaceShortwaveRadiation => "ALLSKY_SFC_SW_DWN",
         }
     }
 }
