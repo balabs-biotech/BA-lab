@@ -179,8 +179,8 @@ mod tests {
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
         EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
-        EnvironmentalSite, ExternalEnvironmentalObservation, SatelliteAssetDescriptor, SatelliteNdmiProduct,
-        SatelliteScene, SatelliteSceneEvidence,
+        EnvironmentalSite, ExternalEnvironmentalObservation, SatelliteAssetDescriptor,
+        SatelliteNdmiProduct, SatelliteScene, SatelliteSceneEvidence,
     };
     use cultureops_storage_sqlite::SqliteLocalStore;
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -318,9 +318,9 @@ mod tests {
         )
         .unwrap();
         seed.put_satellite_ndvi_product(&product).unwrap();
-        let moisture_product = SatelliteNdmiProduct::new(
-            &satellite_evidence(), "B08", "B11", 75, 15, -0.5, 0.6, 0.2,
-        ).unwrap();
+        let moisture_product =
+            SatelliteNdmiProduct::new(&satellite_evidence(), "B08", "B11", 75, 15, -0.5, 0.6, 0.2)
+                .unwrap();
         seed.put_satellite_ndmi_product(&moisture_product).unwrap();
         seed.upsert_environmental_observations(&observations)
             .unwrap();
