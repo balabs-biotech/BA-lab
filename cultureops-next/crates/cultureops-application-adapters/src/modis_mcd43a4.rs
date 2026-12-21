@@ -1082,7 +1082,12 @@ impl<'a, Q: Mcd43a2QualityWindowReader> Mcd43a2QualityInput<'a, Q> {
         reader: &'a Q,
         policy: Mcd43a2QualityPolicy,
     ) -> Self {
-        Self { evidence, asset, reader, policy }
+        Self {
+            evidence,
+            asset,
+            reader,
+            policy,
+        }
     }
 }
 
