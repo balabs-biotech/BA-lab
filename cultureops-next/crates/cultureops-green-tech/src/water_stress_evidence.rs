@@ -642,6 +642,23 @@ mod tests {
     }
 
     #[test]
+    fn canopy_series_rejects_simultaneous_scene_acquisitions() {
+        let first_evidence = satellite_evidence("scene-a", 990);
+        let second_evidence = satellite_evidence("scene-b", 990);
+        let products = vec![
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25)
+                .unwrap(),
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15)
+                .unwrap(),
+        ];
+
+        assert_eq!(
+            CanopyMoistureEvidenceSeries::from_products(&products),
+            Err(WaterEvidenceError::InvalidSatelliteSeries)
+        );
+    }
+
+    #[test]
     fn rejects_invalid_values_and_future_evidence_is_stale() {
         assert_eq!(
             SoilSensorEvidence::new(10, 1.1),
