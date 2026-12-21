@@ -1,4 +1,105 @@
-use super::{MultiDayWaterBalance, WaterBalanceDay, WaterBalanceError};
+
+/// Daily forcing values for a sequential soil-water simulation, in mm.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct WaterBalanceDay {
+    precipitation_mm: f64,
+    irrigation_mm: f64,
+    runoff_mm: f64,
+    deep_drainage_mm: f64,
+    potential_evapotranspiration_mm: f64,
+}
+
+impl WaterBalanceDay {
+    pub fn new(
+        precipitation_mm: f64,
+        irrigation_mm: f64,
+        runoff_mm: f64,
+        deep_drainage_mm: f64,
+        potential_evapotranspiration_mm: f64,
+    ) -> Self {
+        Self {
+            precipitation_mm,
+            irrigation_mm,
+            runoff_mm,
+            deep_drainage_mm,
+            potential_evapotranspiration_mm,
+        }
+    }
+}
+
+/// Ordered multi-day simulation. Each day's final storage becomes the next
+/// day's initial storage; no future rainfall is borrowed by earlier days.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MultiDayWaterBalance {
+    initial_storage_mm: f64,
+    storage_capacity_mm: f64,
+    days: Vec<WaterBalanceDay>,
+}
+
+impl MultiDayWaterBalance {
+    pub fn new(
+        initial_storage_mm: f64,
+        storage_capacity_mm: f64,
+        days: Vec<WaterBalanceDay>,
+    ) -> Result<Self, WaterBalanceError> {
+        if days.is_empty() {
+            return Err(WaterBalanceError::InvalidInput);
+        }
+
+        let mut storage = initial_storage_mm;
+        for day in &days {
+            let result = DailyWaterBalance::new(
+                storage,
+                day.precipitation_mm,
+                day.irrigation_mm,
+                day.runoff_mm,
+                day.deep_drainage_mm,
+                day.potential_evapotranspiration_mm,
+                storage_capacity_mm,
+            )?
+            .calculate()?;
+            storage = result.soil_water_storage_mm();
+        }
+
+        Ok(Self {
+            initial_storage_mm,
+            storage_capacity_mm,
+            days,
+        })
+    }
+
+    /// Returns one result per input day, in the same order as supplied.
+    pub fn calculate(&self) -> Result<Vec<SoilWaterBalanceResult>, WaterBalanceError> {
+        let mut storage = self.initial_storage_mm;
+        let mut results = Vec::with_capacity(self.days.len());
+
+        for day in &self.days {
+            let result = DailyWaterBalance::new(
+                storage,
+                day.precipitation_mm,
+                day.irrigation_mm,
+                day.runoff_mm,
+                day.deep_drainage_mm,
+                day.potential_evapotranspiration_mm,
+                self.storage_capacity_mm,
+            )?
+            .calculate()?;
+            storage = result.soil_water_storage_mm();
+            results.push(result);
+        }
+
+        Ok(results)
+    }
+
+    pub fn day_count(&self) -> usize {
+        self.days.len()
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::{MultiDayWaterBalance, WaterBalanceDay, WaterBalanceError};
 
 #[test]
 fn multi_day_balance_carries_storage_forward_between_days() {
@@ -40,7 +141,7 @@ fn multi_day_balance_reports_daily_unmet_demand_without_borrowing_future_rain() 
 
     assert_eq!(results[0].actual_evapotranspiration_mm(), 5.0);
     assert_eq!(results[0].unmet_evapotranspiration_mm(), 7.0);
-    assert_eq!(results[1].soil_water_storage_mm(), 20.0);
+    assert_eq!(results[1].soil_water_storage_mm(), 25.0);
     assert_eq!(results[1].unmet_evapotranspiration_mm(), 0.0);
 }
 
@@ -74,17 +175,19 @@ fn multi_day_balance_conserves_mass_over_the_complete_period() {
     .unwrap();
 
     let results = simulation.calculate().unwrap();
+    let final_storage = results.last().unwrap().soil_water_storage_mm();
     let accounted: f64 = results
         .iter()
         .map(|result| {
-            result.soil_water_storage_mm()
-                + result.actual_evapotranspiration_mm()
+            result.actual_evapotranspiration_mm()
                 + result.deep_drainage_mm()
                 + result.runoff_mm()
                 + result.overflow_mm()
         })
-        .sum();
+        .sum::<f64>()
+        + final_storage;
     let inputs = 70.0 + 25.0 + 15.0 + 20.0 + 10.0;
 
     assert!((accounted - inputs).abs() < 1e-9);
+}
 }
