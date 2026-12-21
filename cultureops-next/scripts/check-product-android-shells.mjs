@@ -19,6 +19,8 @@ assert.ok(sharedGradle.includes('jvmTarget = "17"'), "shared shell Kotlin target
 const bridgeText = readFileSync(shared, "utf8");
 assert.ok(bridgeText.includes('System.loadLibrary("cultureops_product_bridge")'), "Kotlin must load the Rust native library");
 assert.ok(bridgeText.includes("external fun nativeProfileJson(productCode: Int): String?"), "Kotlin must expose the Rust product profile method");
+assert.ok(bridgeText.includes("external fun nativeCanAccess(productCode: Int, capabilityCode: Int): Boolean"), "Kotlin must expose the Rust capability policy method");
+
 
 for (const product of products) {
   const app = new URL(`app/${product.module}/`, root);
