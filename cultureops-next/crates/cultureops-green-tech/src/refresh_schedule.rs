@@ -23,7 +23,11 @@ impl EnvironmentalRefreshSchedule {
 
     /// A missing successful refresh is due immediately. Failed attempts must
     /// not be supplied as successful refreshes by the caller.
-    pub fn is_due(self, now: i64, last_success: Option<i64>) -> Result<bool, RefreshScheduleError> {
+    pub fn is_due(
+        self,
+        now: i64,
+        last_success: Option<i64>,
+    ) -> Result<bool, RefreshScheduleError> {
         if now < 0 || last_success.is_some_and(|last| last < 0) {
             return Err(RefreshScheduleError::InvalidTimestamp);
         }
@@ -50,8 +54,14 @@ mod tests {
 
     #[test]
     fn rejects_invalid_intervals_and_clock_values() {
-        assert_eq!(EnvironmentalRefreshSchedule::new(0), Err(RefreshScheduleError::InvalidInterval));
-        assert_eq!(EnvironmentalRefreshSchedule::new(u64::MAX), Err(RefreshScheduleError::InvalidInterval));
+        assert_eq!(
+            EnvironmentalRefreshSchedule::new(0),
+            Err(RefreshScheduleError::InvalidInterval)
+        );
+        assert_eq!(
+            EnvironmentalRefreshSchedule::new(u64::MAX),
+            Err(RefreshScheduleError::InvalidInterval)
+        );
         let schedule = EnvironmentalRefreshSchedule::new(1).unwrap();
         assert_eq!(schedule.is_due(-1, None), Err(RefreshScheduleError::InvalidTimestamp));
         assert_eq!(schedule.is_due(0, Some(-1)), Err(RefreshScheduleError::InvalidTimestamp));
