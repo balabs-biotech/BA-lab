@@ -18,7 +18,7 @@ body{overscroll-behavior:none}
 .experience-controls{position:absolute;z-index:80;inset-inline-end:clamp(12px,2vw,28px);bottom:clamp(12px,2vw,24px);display:flex;align-items:center;gap:8px;padding:7px;border:1px solid #48627e66;border-radius:16px;background:#142321e8;backdrop-filter:blur(14px);box-shadow:0 8px 28px #0005}
 .experience-controls button{display:grid;place-items:center;width:42px;height:42px;border:1px solid #48627e66;border-radius:11px;background:#102b49;color:#f2f2e9;font:600 20px/1 system-ui;cursor:pointer}
 .experience-controls button:disabled{opacity:.3;cursor:default}
-.experience-controls button:focus-visible,.experience-controls button:hover:not(:disabled){outline:2px solid #f3eee3;outline-offset:2px;background:#385044}
+.experience-controls button:focus-visible,.experience-controls button:hover:not(:disabled){outline:2px solid #f3eee3;outline-offset:2px;background:#102b49}
 .experience-count{min-width:42px;text-align:center;color:#f3eee3;font:700 10px/1.2 system-ui;font-variant-numeric:tabular-nums;letter-spacing:.08em}
 .experience-progress{position:absolute;z-index:70;inset-inline:0;top:0;height:2px;background:#48627e22;pointer-events:none}
 .experience-progress span{display:block;height:100%;width:0%;background:#c58a3e;transition:width .25s ease}
@@ -446,7 +446,7 @@ body>.chapter-rail.liquid-gauge .chapter-rail-nodes{display:none!important}
 .liquid-fill{
  position:absolute;left:2px;right:2px;bottom:2px;height:var(--fill,0%);
  display:block;overflow:hidden;border-radius:0 0 999px 999px;
- background:linear-gradient(90deg,#6d8978 0%,#9eb39a 42%,#c87952 100%);
+ background:linear-gradient(90deg,#6d8978 0%,#48627e 42%,#c87952 100%);
  box-shadow:0 0 12px #8ea88a66;
  transition:height .45s cubic-bezier(.2,.7,.2,1);
 }
@@ -455,7 +455,7 @@ body>.chapter-rail.liquid-gauge .chapter-rail-nodes{display:none!important}
  background:rgba(221,226,204,.72);filter:blur(3px);
 }
 .air-bubble{
- position:absolute;bottom:12%;left:35%;width:4px;height:4px;border:1px solid #e6eee0;
+ position:absolute;bottom:12%;left:35%;width:4px;height:4px;border:1px solid #a8b8c6;
  border-radius:50%;background:rgba(226,238,221,.3);
  box-shadow:0 0 5px #e6eee088;
  animation:balabs-air-rise 3.2s ease-in infinite;
@@ -512,7 +512,7 @@ html[dir="rtl"] body>.chapter-rail.neural-rail{left:auto!important;right:max(3px
  box-shadow:none!important;pointer-events:auto!important;cursor:pointer!important;
  touch-action:manipulation!important;-webkit-tap-highlight-color:transparent;
 }
-.neural-node-core{display:block;width:9px;height:9px;border-radius:50%;background:#526d61;border:1px solid #c0cbb9;box-shadow:0 0 0 3px #071b36cc;transition:all .3s ease}
+.neural-node-core{display:block;width:9px;height:9px;border-radius:50%;background:#102b49;border:1px solid #a8b8c6;box-shadow:0 0 0 3px #071b36cc;transition:all .3s ease}
 .neural-node.is-past .neural-node-core{background:#c58a3e;border-color:#e2b99f;box-shadow:0 0 0 3px #071b36cc,0 0 8px #c58a3e88}
 .neural-node.is-active .neural-node-core{width:13px;height:13px;background:#e7d8c4;border:2px solid #c87952;box-shadow:0 0 0 4px #c8795233,0 0 16px #c87952}
 .neural-node.is-active .neural-node-core:after{content:"";position:absolute;width:23px;height:23px;border:1px solid #d9a17d;border-radius:50%;animation:neural-fire 1.7s ease-out infinite}
