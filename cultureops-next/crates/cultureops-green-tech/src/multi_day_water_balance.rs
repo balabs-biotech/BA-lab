@@ -1,4 +1,6 @@
 
+use super::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
+
 /// Daily forcing values for a sequential soil-water simulation, in mm.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WaterBalanceDay {
