@@ -4,9 +4,9 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    summarize_satellite_environmental_correlation, EnvironmentalObservationRegister,
-    EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSiteRegister, NasaPowerDailyValue,
-    DailyWaterBalanceInputs, NasaPowerFao56Error, NasaPowerFao56Series,
+    summarize_satellite_environmental_correlation, DailyWaterBalanceInputs,
+    EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalQuality,
+    EnvironmentalSiteRegister, NasaPowerDailyValue, NasaPowerFao56Error, NasaPowerFao56Series,
     NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries, SatelliteEnvironmentalCorrelation,
     SatelliteEnvironmentalCorrelationError,
 };
@@ -190,12 +190,9 @@ where
         }
     }
 
-    let weather = NasaPowerFao56Series::from_daily_values(
-        &weather_values,
-        elevation,
-        site.latitude(),
-    )
-    .map_err(EnvironmentalObservationRuntimeError::Fao56)?;
+    let weather =
+        NasaPowerFao56Series::from_daily_values(&weather_values, elevation, site.latitude())
+            .map_err(EnvironmentalObservationRuntimeError::Fao56)?;
     let crop_inputs = weather
         .days()
         .iter()
@@ -215,11 +212,9 @@ where
             .map_err(EnvironmentalObservationRuntimeError::Fao56)
         })
         .collect::<Result<Vec<_>, _>>()?;
-    let result = NasaPowerWaterBalanceSeries::from_daily_values(
-        &precipitation_values,
-        &crop_inputs,
-    )
-    .map_err(EnvironmentalObservationRuntimeError::WaterBalance);
+    let result =
+        NasaPowerWaterBalanceSeries::from_daily_values(&precipitation_values, &crop_inputs)
+            .map_err(EnvironmentalObservationRuntimeError::WaterBalance);
     transaction
         .commit()
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
