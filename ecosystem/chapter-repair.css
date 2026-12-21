@@ -47,7 +47,7 @@
   padding-block:clamp(42px,6vw,78px)!important;
   background:
     radial-gradient(ellipse at 88% 12%,rgba(145,169,154,.13),transparent 34%),
-    linear-gradient(145deg,#102b49 0%,#1c302d 58%,#172522 100%)!important;
+    linear-gradient(145deg,#102b49 0%,#102b49 58%,#071b36 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"] .method-top,
 #app.balabs-ui .experience-page[data-chapter="about"] .method-steps{
@@ -174,7 +174,7 @@
   background:
     linear-gradient(90deg,rgba(17,27,29,.96) 0%,rgba(17,27,29,.88) 54%,rgba(17,27,29,.34) 100%),
     url("./assets/chapter-about-method.jpg") right 28%/46% 100% no-repeat,
-    linear-gradient(145deg,#102b49 0%,#1c302d 58%,#172522 100%)!important;
+    linear-gradient(145deg,#102b49 0%,#102b49 58%,#071b36 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-method:before{
   background:
@@ -194,7 +194,7 @@
    background:
      linear-gradient(90deg,rgba(17,27,29,.91),rgba(17,27,29,.76)),
      url("./assets/chapter-about-method.jpg") center/cover no-repeat,
-     linear-gradient(145deg,#102b49,#172522)!important;
+     linear-gradient(145deg,#102b49,#071b36)!important;
  }
  #app.balabs-ui .experience-page[data-chapter="about"] .method-top{max-width:100%!important}
  #app.balabs-ui .experience-page[data-chapter="about"] .method-top h2{
@@ -398,11 +398,11 @@
 }
 #app.balabs-ui .chapter-rail-nodes,
 #app.balabs-ui .chapter-rail-node{pointer-events:auto!important}
-#app.balabs-ui .chapter-rail .filament-base{stroke:#71877b99!important;stroke-width:1.6!important;stroke-dasharray:2 5!important}
+#app.balabs-ui .chapter-rail .filament-base{stroke:#48627e99!important;stroke-width:1.6!important;stroke-dasharray:2 5!important}
 #app.balabs-ui .chapter-rail .filament-progress{stroke:#c58a3e!important;stroke-width:2.6!important}
-#app.balabs-ui .chapter-rail .chapter-rail-dot{border-color:#f3eee3!important;box-shadow:0 0 0 4px #172522e8,0 0 0 5px #78958a55!important}
+#app.balabs-ui .chapter-rail .chapter-rail-dot{border-color:#f3eee3!important;box-shadow:0 0 0 4px #071b36e8,0 0 0 5px #48627e55!important}
 #app.balabs-ui .chapter-rail .chapter-rail-node.is-active .chapter-rail-dot{width:14px!important;height:14px!important;background:#c58a3e!important;border-color:#f0e7dc!important;box-shadow:0 0 0 5px #c58a3e35,0 0 18px #c58a3ecc!important}
-#app.balabs-ui .chapter-rail .chapter-rail-name{background:#172522f5!important;border-color:#c58a3e88!important;color:#f1eee5!important}
+#app.balabs-ui .chapter-rail .chapter-rail-name{background:#071b36f5!important;border-color:#c58a3e88!important;color:#f1eee5!important}
 #app.balabs-ui .experience-page .rb-image-armed,
 #app.balabs-ui .experience-page .rb-image-armed.rb-image-revealed{
  clip-path:none!important;transform:none!important;will-change:auto!important;
@@ -444,11 +444,11 @@
 }
 .chapter-rail-nodes,.chapter-rail-node{pointer-events:auto!important}
 .chapter-rail-node{min-width:40px!important;min-height:40px!important;touch-action:manipulation!important}
-.chapter-filament .filament-base{stroke:#71877b99!important;stroke-width:1.6!important;stroke-dasharray:2 5!important}
+.chapter-filament .filament-base{stroke:#48627e99!important;stroke-width:1.6!important;stroke-dasharray:2 5!important}
 .chapter-filament .filament-progress{stroke:#c58a3e!important;stroke-width:2.6!important}
-.chapter-rail .chapter-rail-dot{border-color:#f3eee3!important;box-shadow:0 0 0 4px #172522e8,0 0 0 5px #78958a55!important}
+.chapter-rail .chapter-rail-dot{border-color:#f3eee3!important;box-shadow:0 0 0 4px #071b36e8,0 0 0 5px #48627e55!important}
 .chapter-rail .chapter-rail-node.is-active .chapter-rail-dot{width:14px!important;height:14px!important;background:#c58a3e!important;border-color:#f0e7dc!important;box-shadow:0 0 0 5px #c58a3e35,0 0 18px #c58a3ecc!important}
-.chapter-rail .chapter-rail-name{background:#172522f5!important;border-color:#c58a3e88!important;color:#f1eee5!important}
+.chapter-rail .chapter-rail-name{background:#071b36f5!important;border-color:#c58a3e88!important;color:#f1eee5!important}
 @media(max-width:760px){
  .chapter-rail{inset-inline-start:0!important;width:38px!important;height:min(58vh,420px)!important}
  .chapter-rail-node{min-width:40px!important;min-height:40px!important}
@@ -590,7 +590,7 @@
  }
 }
 #app.balabs-ui .experience-page[data-chapter="home"]>.hero{
- background:linear-gradient(105deg,#071b36 0%,#172725 58%,#102b49 100%)!important;
+ background:linear-gradient(105deg,#071b36 0%,#071b36 58%,#102b49 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="home"]>.hero:after{
  content:""!important;position:absolute!important;inset:0!important;z-index:-1!important;
@@ -678,7 +678,7 @@
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .editorial-art{
   position:relative!important;isolation:isolate!important;overflow:hidden!important;
   min-height:clamp(280px,34vw,460px)!important;border:1px solid rgba(209,208,197,.22)!important;
-  background:#172522!important;
+  background:#071b36!important;
 }
 #app.balabs-ui .experience-page[data-chapter="about"]>.editorial-about .editorial-art img{
   display:block!important;width:100%!important;height:100%!important;
@@ -874,7 +874,7 @@
   border-radius:6px!important;
   object-fit:cover!important;
   object-position:center!important;
-  background:#172522!important;
+  background:#071b36!important;
 }
 #app.balabs-ui .experience-page[data-chapter="network"] > .universe-index .universe-index-card > .universe-card-image[src$=".svg"]{
   object-fit:contain!important;
@@ -989,7 +989,7 @@
   margin:0 0 14px!important;
   overflow:hidden!important;
   border-radius:7px!important;
-  background:#172522!important;
+  background:#071b36!important;
 }
 #app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card > figure.universe-visual > img{
   display:block!important;
@@ -1058,7 +1058,7 @@
   color:var(--universe-accent)!important;
 }
 #app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card[data-domain-page] > figure.universe-visual{
-  background:linear-gradient(145deg,var(--universe-wash),rgba(17,27,29,.48)),#172522!important;
+  background:linear-gradient(145deg,var(--universe-wash),rgba(17,27,29,.48)),#071b36!important;
   box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--universe-accent) 22%,transparent)!important;
 }
 #app.balabs-ui > main #experienceTrack .experience-page[data-chapter="network"] > .universe-index .universe-index-card[data-domain-page] > em{
