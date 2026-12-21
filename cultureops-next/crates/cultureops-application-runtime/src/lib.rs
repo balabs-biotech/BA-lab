@@ -803,7 +803,13 @@ const NASA_POWER_REFRESH_CHECKPOINT_TYPE: &str = "green-tech.nasa-power-refresh-
 
 fn nasa_power_refresh_checkpoint_id(query: &EnvironmentalContextQuery) -> String {
     let location = query.location_id().as_str();
-    format!("{}:{}:{}:{}", location.len(), location, query.observed_from(), query.observed_until())
+    format!(
+        "{}:{}:{}:{}",
+        location.len(),
+        location,
+        query.observed_from(),
+        query.observed_until()
+    )
 }
 
 /// Reads a previously committed success timestamp from the caller's authenticated scope.
@@ -818,10 +824,14 @@ fn load_nasa_power_refresh_checkpoint(
         &nasa_power_refresh_checkpoint_id(query),
     )?;
     transaction.commit()?;
-    let Some(payload) = payload else { return Ok(None); };
-    let value: serde_json::Value = serde_json::from_str(&payload)
-        .map_err(|_| SqliteStorageError::InvalidRecordId)?;
-    value.get("completed_at").and_then(serde_json::Value::as_i64)
+    let Some(payload) = payload else {
+        return Ok(None);
+    };
+    let value: serde_json::Value =
+        serde_json::from_str(&payload).map_err(|_| SqliteStorageError::InvalidRecordId)?;
+    value
+        .get("completed_at")
+        .and_then(serde_json::Value::as_i64)
         .filter(|timestamp| *timestamp >= 0)
         .map(Some)
         .ok_or(SqliteStorageError::InvalidRecordId)
@@ -840,7 +850,8 @@ fn save_nasa_power_refresh_checkpoint(
         "location_id": query.location_id().as_str(),
         "observed_from": query.observed_from(),
         "observed_until": query.observed_until(),
-    }).to_string();
+    })
+    .to_string();
     let mut transaction = store.begin_local(scope)?;
     transaction.upsert_record(
         NASA_POWER_REFRESH_CHECKPOINT_TYPE,
@@ -1218,7 +1229,8 @@ mod tests {
             schedule,
             160,
             Some(100),
-        ).unwrap();
+        )
+        .unwrap();
         assert!(matches!(
             result,
             ScheduledEnvironmentalRefresh::Refreshed {
@@ -1308,9 +1320,8 @@ mod tests {
         let sites = sites();
         let query = query();
         let schedule = cultureops_green_tech::EnvironmentalRefreshSchedule::new(60).unwrap();
-        let (refresher, reader, post, get) = clients(
-            Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)),
-        );
+        let (refresher, reader, post, get) =
+            clients(Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let result = refresh_nasa_power_when_due(
             &sessions,
             &credential,
