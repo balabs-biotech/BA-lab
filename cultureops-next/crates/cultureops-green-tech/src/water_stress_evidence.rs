@@ -178,6 +178,28 @@ pub struct WaterStressEvidenceAssessment {
 }
 
 impl WaterStressEvidenceAssessment {
+    /// Correlates the latest sensor observation available at the reference time.
+    /// Future sensor observations are never selected.
+    pub fn correlate_series(
+        root_zone: &SoilWaterStressAssessment,
+        sensor_series: Option<&SoilSensorEvidenceSeries>,
+        satellite: Option<&CanopyMoistureEvidence>,
+        reference_time: i64,
+        maximum_age_seconds: i64,
+        sensor_tolerance_m3_m3: f64,
+    ) -> Result<Self, WaterEvidenceError> {
+        let sensor = sensor_series
+            .and_then(|series| series.latest_at_or_before(reference_time));
+        Self::correlate(
+            root_zone,
+            sensor,
+            satellite,
+            reference_time,
+            maximum_age_seconds,
+            sensor_tolerance_m3_m3,
+        )
+    }
+
     pub fn correlate(
         root_zone: &SoilWaterStressAssessment,
         sensor: Option<&SoilSensorEvidence>,
