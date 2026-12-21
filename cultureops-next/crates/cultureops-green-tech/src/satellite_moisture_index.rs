@@ -18,8 +18,8 @@ pub enum SatelliteNdmiError {
 
 /// Normalized Difference Moisture Index: (NIR - SWIR) / (NIR + SWIR).
 ///
-/// Reflectance may be supplied as unit reflectance or consistently scaled
-/// integer reflectance; the normalized ratio is scale invariant.
+/// This is a canopy/vegetation water-content proxy, not a direct soil-moisture
+/// measurement. Reflectance may use any consistent positive scale.
 pub fn calculate_normalized_difference_moisture_index(
     nir_reflectance: f64,
     swir_reflectance: f64,
@@ -31,11 +31,13 @@ pub fn calculate_normalized_difference_moisture_index(
     {
         return Err(SatelliteNdmiError::InvalidReflectance);
     }
-    let denominator = nir_reflectance + swir_reflectance;
-    if denominator == 0.0 {
+    let scale = nir_reflectance.max(swir_reflectance);
+    if scale == 0.0 {
         return Err(SatelliteNdmiError::ZeroReflectanceSum);
     }
-    Ok((nir_reflectance - swir_reflectance) / denominator)
+    let nir_scaled = nir_reflectance / scale;
+    let swir_scaled = swir_reflectance / scale;
+    Ok((nir_scaled - swir_scaled) / (nir_scaled + swir_scaled))
 }
 
 /// NDMI summary tied to the exact scene and NIR/SWIR assets used by the
@@ -195,6 +197,8 @@ mod tests {
         let scaled = calculate_normalized_difference_moisture_index(6000.0, 2000.0).unwrap();
         assert!((value - 0.5).abs() < 1e-12);
         assert!((value - scaled).abs() < 1e-12);
+        let large = calculate_normalized_difference_moisture_index(9.0e307, 1.0e307).unwrap();
+        assert!((large - 0.8).abs() < 1e-12);
     }
 
     #[test]
