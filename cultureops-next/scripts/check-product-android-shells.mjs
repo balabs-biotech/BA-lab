@@ -20,6 +20,10 @@ const bridgeText = readFileSync(shared, "utf8");
 assert.ok(bridgeText.includes('System.loadLibrary("cultureops_product_bridge")'), "Kotlin must load the Rust native library");
 assert.ok(bridgeText.includes("external fun nativeProfileJson(productCode: Int): String?"), "Kotlin must expose the Rust product profile method");
 assert.ok(bridgeText.includes("external fun nativeCanAccess(productCode: Int, capabilityCode: Int): Boolean"), "Kotlin must expose the Rust capability policy method");
+assert.ok(bridgeText.includes("external fun nativeOpenLocalStore(path: String): Boolean"), "Kotlin must expose Rust-owned SQLite initialization");
+const shellActivity = readFileSync(new URL("shared-shell/src/main/kotlin/com/balabs/cultureops/shared/ProductShellActivity.kt", root), "utf8");
+assert.ok(shellActivity.includes("filesDir.resolve(\"cultureops-next.sqlite\")"), "SQLite must be stored in the private Android files directory");
+assert.ok(shellActivity.includes("STOCKAGE LOCAL SQLITE"), "the shell must expose local storage readiness");
 
 
 for (const product of products) {
