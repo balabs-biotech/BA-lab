@@ -4,7 +4,9 @@ use cultureops_application_adapters::{
     search_and_persist_satellite_evidence, SatelliteEvidenceIngestionError, StacHttpTransport,
     StacItemSearchClient,
 };
-use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
 use cultureops_green_tech::{SatelliteSceneEvidence, SatelliteSceneQuery};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
