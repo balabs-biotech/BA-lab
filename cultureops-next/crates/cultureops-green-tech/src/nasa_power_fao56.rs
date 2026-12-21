@@ -23,6 +23,29 @@ impl NasaPowerFao56Day {
     pub fn reference_et0_mm_day(&self) -> Result<f64, ReferenceEvapotranspirationError> {
         calculate_fao56_reference_evapotranspiration_mm(&self.weather)
     }
+
+    /// Builds crop evapotranspiration demand (ETc = ET0 × Kc) for the
+    /// existing water-balance adapter. Kc remains an explicit crop input.
+    pub fn to_crop_water_balance_input(
+        &self,
+        crop_coefficient: f64,
+        irrigation_mm: f64,
+        runoff_mm: f64,
+    ) -> Result<super::DailyWaterBalanceInputs, NasaPowerFao56Error> {
+        if !crop_coefficient.is_finite() || crop_coefficient < 0.0 {
+            return Err(NasaPowerFao56Error::InvalidCropCoefficient);
+        }
+        let reference_et0 = self
+            .reference_et0_mm_day()
+            .map_err(NasaPowerFao56Error::InvalidWeather)?;
+        Ok(super::DailyWaterBalanceInputs::new(
+            self.date.clone(),
+            irrigation_mm,
+            runoff_mm,
+            0.0,
+            reference_et0 * crop_coefficient,
+        ))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +56,7 @@ pub struct NasaPowerFao56Series {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum NasaPowerFao56Error {
     MissingParameter,
+    InvalidCropCoefficient,
     InvalidUnit,
     MissingValue,
     DuplicateDate,
@@ -287,9 +311,9 @@ mod tests {
         let crop_input = day.to_crop_water_balance_input(1.2, 2.0, 0.5).unwrap();
 
         assert_eq!(crop_input.date(), day.date());
-        assert!((crop_input.potential_evapotranspiration_mm - reference_et0 * 1.2).abs() < 1e-9);
-        assert_eq!(crop_input.irrigation_mm, 2.0);
-        assert_eq!(crop_input.runoff_mm, 0.5);
+        assert!((crop_input.potential_evapotranspiration_mm() - reference_et0 * 1.2).abs() < 1e-9);
+        assert_eq!(crop_input.irrigation_mm(), 2.0);
+        assert_eq!(crop_input.runoff_mm(), 0.5);
     }
 
     #[test]
