@@ -1,0 +1,129 @@
+# Architecture de livraison — famille de produits CultureOps
+
+**Décision associée :** ADR-012 dans `docs/architecture-decisions.md`  
+**Statut :** plan de migration accepté, 21 décembre 2026.  
+**Principe :** trois applications installables et commercialisables séparément ; un socle technique commun.
+
+## 1. Produits livrés
+
+| Produit | Marché cible | Périmètre principal | Livraison |
+|---|---|---|---|
+| CultureOps Mycology | Producteurs et opérateurs mycicoles | Souches, cultures, lignées, substrats, cycles, récoltes, stocks et rendements | Android autonome + Web autonome |
+| CultureOps Laboratory | Laboratoires, chercheurs, techniciens et R&D | Échantillons, protocoles, expériences, mesures, équipements, lots et formulation | Android autonome + Web autonome |
+| CultureOps GreenTech | Agriculteurs, agronomes et bureaux d'études | Sites, capteurs, données environnementales, télédétection, NDVI et OSINT | Android autonome + Web autonome |
+
+Chaque application possède son propre nom d'installation, icône, identifiant de package Android, identité de lancement, navigation, configuration de capacités, version et pipeline de publication. Les utilisateurs peuvent n'en installer qu'une.
+
+## 2. Architecture technique cible
+
+```
+cultureops-next/
+  crates/
+    cultureops-kernel/                 # identités, contexte, contrats neutres
+    cultureops-mycology/               # domaine Mycology
+    cultureops-laboratory/             # domaine Laboratory
+    cultureops-green-tech/             # domaine GreenTech
+    cultureops-application/             # orchestration partagée
+    cultureops-application-runtime/    # runtime applicatif
+    cultureops-storage-sqlite/         # stockage local Android
+    cultureops-sync-runtime/           # synchronisation hors ligne
+    cultureops-supabase-adapter/       # backend partagé
+  apps/
+    mycology/
+      android/
+      web/
+    laboratory/
+      android/
+      web/
+    greentech/
+      android/
+      web/
+  shared/
+    ui/                                # composants communs, sans shell imposé
+    app-contracts/                     # configuration/capacités par produit
+```
+
+Cette arborescence est une cible logique, pas une instruction de déplacer immédiatement les crates existants. Les répertoires clients seront introduits progressivement après inspection des outils de build déjà présents.
+
+## 3. Frontières et mutualisation
+
+### Propre à chaque produit
+- Icône, nom, identifiant d'application et métadonnées de distribution.
+- Shell visuel, navigation, onboarding et tableau de bord.
+- Fonctionnalités activées, permissions demandées et parcours métier.
+- Configuration, version de client et pipeline de publication.
+- Documentation utilisateur et présentation commerciale.
+
+### Partagé
+- Kernel Rust et contrats neutres.
+- Services métier et orchestration sans dépendance circulaire entre domaines.
+- Authentification/identité, transport réseau et primitives de synchronisation.
+- SQLite et IndexedDB comme adaptateurs de persistance locale.
+- Projet Supabase commun, avec politiques d'accès et ownership explicites.
+- Composants visuels réutilisables uniquement lorsqu'ils ne couplent pas les interfaces.
+
+### Isolation obligatoire
+- Les données restent sous le contrôle du domaine propriétaire.
+- Les politiques RLS vérifient l'utilisateur, l'organisation, le domaine et les droits applicables.
+- Le partage d'identité ne vaut pas partage de privilèges.
+- Les clients ne contiennent pas de secrets serveur.
+- Un produit peut compiler, être testé et être livré sans installer les deux autres.
+
+## 4. Plan d'exécution
+
+### Phase A — Architecture de livraison (en cours)
+- [x] Décider trois produits autonomes, pas trois onglets.
+- [x] Définir le socle commun et les frontières d'isolation.
+- [x] Définir les livraisons Android et Web indépendantes.
+- [ ] Inventorier les frameworks, outils de build, manifests et pipelines déjà présents dans le dépôt.
+- [ ] Définir les identifiants Android définitifs et les domaines/URLs Web.
+- [ ] Ajouter les contrats de configuration et de capacités par produit.
+
+### Phase B — Cibles applicatives minimales
+- [ ] Créer trois shells clients compilables indépendamment.
+- [ ] Ajouter une icône, un nom et un écran de lancement distincts à chaque cible.
+- [ ] Ajouter les tests empêchant une dépendance obligatoire entre les trois clients.
+- [ ] Vérifier qu'un client ne référence que les capacités de son domaine et les services partagés nécessaires.
+
+### Phase C — Runtimes et persistance
+- [ ] Raccorder les trois clients au runtime Rust commun via des frontières explicites.
+- [ ] Finaliser les adaptateurs SQLite Android et IndexedDB Web.
+- [ ] Garantir les opérations métier hors ligne et la reprise de synchronisation.
+- [ ] Tester la compatibilité des contrats entre versions clientes.
+
+### Phase D — Backend commun, sécurité isolée
+- [ ] Finaliser l'authentification et les sessions partagées.
+- [ ] Définir l'ownership des tables, buckets et fonctions par domaine.
+- [ ] Valider les politiques RLS par produit et par organisation.
+- [ ] Tester les refus d'accès croisés entre domaines et organisations.
+- [ ] Connecter les trois produits au même projet Supabase sans couplage des interfaces.
+
+### Phase E — Interfaces métier et publication
+- [ ] Construire l'interface Mycology.
+- [ ] Construire l'interface Laboratory.
+- [ ] Construire l'interface GreenTech.
+- [ ] Tester chaque parcours métier séparément sur Android et Web.
+- [ ] Préparer trois fiches de distribution et trois pipelines de release.
+
+## 5. Ordre de priorité
+
+1. Terminer l'inventaire technique et fixer les contrats de livraison.
+2. Construire les trois cibles minimales et prouver leur indépendance.
+3. Terminer les runtimes Android/Web, stockage local et synchronisation.
+4. Sécuriser et connecter Supabase.
+5. Développer les interfaces spécialisées, en commençant par un shell réellement installable plutôt qu'une maquette isolée.
+6. Valider chaque produit de bout en bout avant sa publication.
+
+Le travail métier déjà réalisé dans les crates Mycology, Laboratory et GreenTech est conservé. La progression des domaines ne doit pas être artificiellement diminuée ou augmentée par la création des cibles de livraison : le référentiel de progression sera complété avec des jalons dédiés aux trois produits après l'inventaire et la définition des critères d'acceptation.
+
+## 6. Conditions de sortie
+
+La phase d'architecture n'est terminée que lorsque :
+- les trois applications ont des identifiants et configurations distincts ;
+- chaque client dispose d'une cible de build isolée ;
+- les dépendances partagées sont explicites ;
+- les tests démontrent qu'aucune application n'exige les deux autres ;
+- les frontières de données et de permissions sont documentées ;
+- la CI exécute les contrôles pertinents pour chaque cible.
+
+Une décision d'architecture ou un document seul ne vaut pas une application terminée. Les jalons de livraison seront cochés uniquement après preuve de build, tests et vérification des parcours concernés.
