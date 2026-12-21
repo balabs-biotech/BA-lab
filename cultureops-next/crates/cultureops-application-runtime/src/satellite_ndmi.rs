@@ -3,7 +3,9 @@
 use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
-use cultureops_green_tech::SatelliteNdmiProduct;
+use cultureops_green_tech::{
+    compare_ndmi_products, SatelliteNdmiError, SatelliteNdmiProduct, SatelliteNdmiTemporalChange,
+};
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
 /// Authentication and scoped-storage failures for NDMI access.
@@ -11,6 +13,7 @@ use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 pub enum SatelliteNdmiRuntimeError<AuthenticationError> {
     MissingCredential,
     Authentication(AuthenticationError),
+    Domain(SatelliteNdmiError),
     Storage(SqliteStorageError),
 }
 
@@ -98,6 +101,46 @@ where
         .commit()
         .map_err(SatelliteNdmiRuntimeError::Storage)?;
     Ok(products)
+}
+
+
+/// Compares two persisted NDMI acquisitions inside one authenticated local scope.
+/// Returns None if either scene has no calculated NDMI product.
+pub fn compare_authenticated_satellite_ndmi_products<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    earlier_scene_id: &str,
+    later_scene_id: &str,
+) -> Result<Option<SatelliteNdmiTemporalChange>, SatelliteNdmiRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdmiRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdmiRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdmiRuntimeError::Storage)?;
+    let earlier = transaction
+        .load_satellite_ndmi_product(earlier_scene_id)
+        .map_err(SatelliteNdmiRuntimeError::Storage)?;
+    let later = transaction
+        .load_satellite_ndmi_product(later_scene_id)
+        .map_err(SatelliteNdmiRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdmiRuntimeError::Storage)?;
+    match (earlier, later) {
+        (Some(earlier), Some(later)) => compare_ndmi_products(&earlier, &later)
+            .map(Some)
+            .map_err(SatelliteNdmiRuntimeError::Domain),
+        _ => Ok(None),
+    }
 }
 
 #[cfg(test)]
@@ -225,6 +268,47 @@ mod tests {
             vec![earlier_product, later_product]
         );
 
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+
+    #[test]
+    fn authenticated_runtime_compares_persisted_ndmi_acquisitions() {
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("ndmi-runtime-comparison-user"),
+        };
+        let credential = SessionCredential::new("verified-token");
+        let scope = LocalStorageScope::from_context(&context("ndmi-runtime-comparison-user"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence("runtime-ndmi-compare-early", 1_700_000_000)).unwrap();
+        seed.put_satellite_scene_evidence(&evidence("runtime-ndmi-compare-late", 1_800_000_000)).unwrap();
+        seed.commit().unwrap();
+        save_satellite_ndmi_product(
+            &sessions, &credential, &store,
+            &product("runtime-ndmi-compare-early", 1_700_000_000),
+        ).unwrap();
+        save_satellite_ndmi_product(
+            &sessions, &credential, &store,
+            &SatelliteNdmiProduct::new(
+                &evidence("runtime-ndmi-compare-late", 1_800_000_000),
+                "B08", "B11", 80, 10, -0.2, 0.8, 0.40,
+            ).unwrap(),
+        ).unwrap();
+
+        let change = compare_authenticated_satellite_ndmi_products(
+            &sessions, &credential, &store,
+            "runtime-ndmi-compare-early", "runtime-ndmi-compare-late",
+        ).unwrap().unwrap();
+        assert!((change.mean_delta() - 0.15).abs() < 1e-12);
+        assert_eq!(
+            compare_authenticated_satellite_ndmi_products(
+                &sessions, &credential, &store, "missing", "runtime-ndmi-compare-late",
+            ).unwrap(),
+            None,
+        );
         drop(store);
         let _ = std::fs::remove_file(path);
     }
