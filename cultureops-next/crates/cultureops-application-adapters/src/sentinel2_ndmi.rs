@@ -48,6 +48,12 @@ impl Sentinel2NdmiStatistics {
 }
 
 /// Calculates NDMI from aligned Sentinel-2 B08 (NIR) and B11 (SWIR) samples.
+///
+/// Sentinel-2 B08 has a native 10 m resolution while B11 has a native 20 m
+/// resolution. The caller must explicitly resample one band onto the other's
+/// grid before calling this function. This adapter validates matching
+/// dimensions and georeferencing; it never silently resamples pixels.
+///
 /// Missing pixels and zero-sum reflectance remain excluded from the statistics.
 pub fn calculate_sentinel2_ndmi_from_bands(
     nir: &Sentinel2RasterBand,
