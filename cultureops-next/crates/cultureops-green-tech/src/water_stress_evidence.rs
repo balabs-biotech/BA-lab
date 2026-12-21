@@ -1,6 +1,8 @@
 //! Time-aware correlation of root-zone, in-situ and canopy-moisture evidence.
 
-use crate::{SoilWaterStressAssessment, SoilWaterStressLevel};
+use crate::{
+    compare_ndmi_products, SatelliteNdmiProduct, SoilWaterStressAssessment, SoilWaterStressLevel,
+};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WaterEvidenceFreshness {
@@ -158,6 +160,53 @@ impl CanopyMoistureEvidence {
     }
 }
 
+/// Ordered Sentinel-2 canopy-moisture evidence. Each observation after the
+/// first carries its NDMI change from the immediately preceding compatible scene.
+#[derive(Clone, Debug, PartialEq)]
+pub struct CanopyMoistureEvidenceSeries {
+    observations: Vec<CanopyMoistureEvidence>,
+}
+
+impl CanopyMoistureEvidenceSeries {
+    pub fn from_products(
+        products: &[SatelliteNdmiProduct],
+    ) -> Result<Self, WaterEvidenceError> {
+        if products.is_empty() {
+            return Err(WaterEvidenceError::InvalidSatelliteSeries);
+        }
+        let mut observations = Vec::with_capacity(products.len());
+        for (index, product) in products.iter().enumerate() {
+            let mean_delta = if index == 0 {
+                None
+            } else {
+                Some(
+                    compare_ndmi_products(&products[index - 1], product)
+                        .map_err(|_| WaterEvidenceError::InvalidSatelliteSeries)?
+                        .mean_delta(),
+                )
+            };
+            observations.push(CanopyMoistureEvidence::new(
+                product.acquired_at(),
+                product.mean(),
+                mean_delta,
+            )?);
+        }
+        Ok(Self { observations })
+    }
+
+    pub fn observations(&self) -> &[CanopyMoistureEvidence] {
+        &self.observations
+    }
+
+    /// Returns the newest Sentinel-2 observation not later than the reference time.
+    pub fn latest_at_or_before(&self, reference_time: i64) -> Option<&CanopyMoistureEvidence> {
+        self.observations
+            .iter()
+            .rev()
+            .find(|observation| observation.acquired_at() <= reference_time)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum WaterEvidenceError {
     InvalidSensorValue,
@@ -166,6 +215,7 @@ pub enum WaterEvidenceError {
     InvalidFreshnessWindow,
     EmptySensorSeries,
     NonChronologicalSensorSeries,
+    InvalidSatelliteSeries,
 }
 
 /// Correlates independent evidence without treating NDMI as a soil sensor.
