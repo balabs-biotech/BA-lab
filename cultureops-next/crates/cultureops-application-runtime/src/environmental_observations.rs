@@ -1185,6 +1185,96 @@ mod tests {
     }
 
     #[test]
+    fn authenticated_nasa_power_weather_and_rainfall_feed_root_zone_water_balance() {
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
+        let path = std::env::temp_dir().join(format!(
+            "green-tech-crop-water-balance-{}-{}.sqlite",
+            std::process::id(),
+            NEXT_DATABASE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("crop-water-user").unwrap(),
+            OrganizationId::parse("crop-water-org").unwrap(),
+            RequestId::parse("crop-water-request").unwrap(),
+        );
+        let sessions = Sessions(context);
+        let credential = SessionCredential::new("ok");
+        let site = EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("crop-water-field").unwrap(),
+            "Crop water field",
+            36.75,
+            3.05,
+            Some(100.0),
+        )
+        .unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let observed_from = 1_782_691_200_i64;
+        let records = [
+            ("T2M", "C", 24.0),
+            ("T2M_MIN", "C", 17.0),
+            ("T2M_MAX", "C", 30.0),
+            ("RH2M", "%", 55.0),
+            ("WS10M", "m/s", 2.0),
+            ("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", 6.0),
+            ("PRECTOTCORR", "mm/day", 4.0),
+        ]
+        .into_iter()
+        .enumerate()
+        .map(|(index, (parameter, unit, value))| {
+            ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse(format!("crop-water-{index}")).unwrap(),
+                EnvironmentalLocationId::parse("crop-water-field").unwrap(),
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                parameter,
+                value,
+                unit,
+                observed_from,
+                observed_from + 86_400,
+                observed_from + 90_000,
+                Some(25_000.0),
+                EnvironmentalObservationKind::GriddedEstimate,
+                EnvironmentalQuality::Accepted,
+                "https://power.larc.nasa.gov/api/",
+            )
+            .unwrap()
+        })
+        .collect::<Vec<_>>();
+        let register = EnvironmentalObservationRegister::new(records, &sites).unwrap();
+        upsert_authenticated_environmental_observations(
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &register,
+        )
+        .unwrap();
+
+        let water = load_authenticated_nasa_power_crop_water_balance(
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &site,
+            1.15,
+            &[DailyWaterManagementInput::new("20260629", 2.0, 0.0, 0.0)],
+        )
+        .unwrap();
+        assert_eq!(water.day_count(), 1);
+        assert_eq!(water.dates(), &["20260629"]);
+        let stress = water
+            .assess_root_zone_stress(50.0, 0.30, 0.10, 600.0, 0.5)
+            .unwrap();
+        assert_eq!(stress.day_count(), 1);
+        assert_eq!(stress.dates(), vec!["20260629"]);
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn fao56_pipeline_does_not_use_suspect_weather_observations() {
         use std::sync::atomic::{AtomicU64, Ordering};
         static NEXT_DATABASE: AtomicU64 = AtomicU64::new(0);
