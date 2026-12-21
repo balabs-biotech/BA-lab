@@ -1,0 +1,13 @@
+package com.balabs.cultureops.shared
+
+/**
+ * Narrow JNI boundary to the shared Rust product runtime.
+ * Product codes are stable ABI values: 1 Mycology, 2 Laboratory, 3 GreenTech.
+ */
+internal object NativeProductBridge {
+    init {
+        System.loadLibrary("cultureops_product_bridge")
+    }
+
+    external fun nativeProfileJson(productCode: Int): String?
+}
