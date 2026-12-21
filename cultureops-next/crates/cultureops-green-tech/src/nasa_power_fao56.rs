@@ -309,7 +309,9 @@ mod tests {
         let series = NasaPowerFao56Series::from_daily_values(&normalized(), 100.0, 36.75).unwrap();
         let day = &series.days()[0];
         let reference_et0 = day.reference_et0_mm_day().unwrap();
-        let crop_input = day.to_crop_water_balance_input(1.2, 2.0, 0.5, 0.25).unwrap();
+        let crop_input = day
+            .to_crop_water_balance_input(1.2, 2.0, 0.5, 0.25)
+            .unwrap();
 
         assert_eq!(crop_input.date(), day.date());
         assert!((crop_input.potential_evapotranspiration_mm() - reference_et0 * 1.2).abs() < 1e-9);
