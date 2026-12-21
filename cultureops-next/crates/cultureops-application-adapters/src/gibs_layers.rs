@@ -89,16 +89,26 @@ mod tests {
     fn regional_layers_use_distinct_gibs_products_and_tile_formats() {
         let ndvi = GibsRegionalLayer::ModisTerraNdvi16Day;
         let color = GibsRegionalLayer::ModisTerraTrueColor;
-        assert_eq!(ndvi.tile_url("2026-12-01", 3, 4, 2).unwrap(),
-            "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_L3_NDVI_16Day/default/2026-12-01/GoogleMapsCompatible_Level9/3/2/4.png");
-        assert!(color.tile_url("2026-12-01", 0, 0, 0).unwrap()
+        assert_eq!(
+            ndvi.tile_url("2026-12-01", 3, 4, 2).unwrap(),
+            "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_L3_NDVI_16Day/default/2026-12-01/GoogleMapsCompatible_Level9/3/2/4.png"
+        );
+        assert!(color
+            .tile_url("2026-12-01", 0, 0, 0)
+            .unwrap()
             .ends_with("MODIS_Terra_CorrectedReflectance_TrueColor/default/2026-12-01/GoogleMapsCompatible_Level9/0/0/0.jpg"));
     }
 
     #[test]
     fn rejects_invalid_dates_and_tile_coordinates() {
         let layer = GibsRegionalLayer::ModisTerraNdvi16Day;
-        for date in ["2025-02-29", "2024-13-01", "2024-01-00", "2024-01-01/../", "é024-01-01"] {
+        for date in [
+            "2025-02-29",
+            "2024-13-01",
+            "2024-01-00",
+            "2024-01-01/../",
+            "é024-01-01",
+        ] {
             assert_eq!(layer.tile_url(date, 0, 0, 0), Err(GibsLayerError::InvalidDate));
         }
         assert!(layer.tile_url("2024-02-29", 9, 511, 511).is_ok());
