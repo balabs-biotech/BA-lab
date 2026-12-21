@@ -110,7 +110,7 @@ pub unsafe extern "C" fn cultureops_string_free(value: *mut c_char) {
 #[cfg(target_os = "android")]
 #[no_mangle]
 pub extern "system" fn Java_com_balabs_cultureops_shared_NativeProductBridge_nativeProfileJson(
-    mut env: jni::JNIEnv<'_>,
+    env: jni::JNIEnv<'_>,
     _this: jni::objects::JObject<'_>,
     product_code: jni::sys::jint,
 ) -> jni::sys::jstring {
