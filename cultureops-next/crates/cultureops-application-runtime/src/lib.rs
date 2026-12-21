@@ -798,6 +798,58 @@ pub enum ScheduledEnvironmentalRefresh {
     },
 }
 
+/// Durable success checkpoint for one authenticated site and exact query window.
+const NASA_POWER_REFRESH_CHECKPOINT_TYPE: &str = "green-tech.nasa-power-refresh-checkpoint.v1";
+
+fn nasa_power_refresh_checkpoint_id(query: &EnvironmentalContextQuery) -> String {
+    let location = query.location_id().as_str();
+    format!("{}:{}:{}:{}", location.len(), location, query.observed_from(), query.observed_until())
+}
+
+/// Reads a previously committed success timestamp from the caller's authenticated scope.
+fn load_nasa_power_refresh_checkpoint(
+    store: &SqliteLocalStore,
+    scope: &LocalStorageScope,
+    query: &EnvironmentalContextQuery,
+) -> Result<Option<i64>, SqliteStorageError> {
+    let transaction = store.begin_local(scope)?;
+    let payload = transaction.get_record(
+        NASA_POWER_REFRESH_CHECKPOINT_TYPE,
+        &nasa_power_refresh_checkpoint_id(query),
+    )?;
+    transaction.commit()?;
+    let Some(payload) = payload else { return Ok(None); };
+    let value: serde_json::Value = serde_json::from_str(&payload)
+        .map_err(|_| SqliteStorageError::InvalidRecordId)?;
+    value.get("completed_at").and_then(serde_json::Value::as_i64)
+        .filter(|timestamp| *timestamp >= 0)
+        .map(Some)
+        .ok_or(SqliteStorageError::InvalidRecordId)
+}
+
+/// Persists a success checkpoint only after the provider refresh and observation cache commit.
+fn save_nasa_power_refresh_checkpoint(
+    store: &SqliteLocalStore,
+    scope: &LocalStorageScope,
+    query: &EnvironmentalContextQuery,
+    completed_at: i64,
+) -> Result<(), SqliteStorageError> {
+    let payload = serde_json::json!({
+        "schema_version": 1,
+        "completed_at": completed_at,
+        "location_id": query.location_id().as_str(),
+        "observed_from": query.observed_from(),
+        "observed_until": query.observed_until(),
+    }).to_string();
+    let mut transaction = store.begin_local(scope)?;
+    transaction.upsert_record(
+        NASA_POWER_REFRESH_CHECKPOINT_TYPE,
+        &nasa_power_refresh_checkpoint_id(query),
+        &payload,
+    )?;
+    transaction.commit()
+}
+
 /// Errors from the refresh schedule or the underlying authenticated refresh.
 #[derive(Debug)]
 pub enum ScheduledEnvironmentalRefreshError<AuthenticationError> {
@@ -805,6 +857,48 @@ pub enum ScheduledEnvironmentalRefreshError<AuthenticationError> {
     Authentication(AuthenticationError),
     Schedule(cultureops_green_tech::RefreshScheduleError),
     Refresh(EnvironmentalRuntimeError<AuthenticationError>),
+}
+
+/// Uses a durable, tenant-scoped SQLite checkpoint instead of caller-managed state.
+/// The checkpoint key includes the location and exact half-open query window; only a
+/// completed provider refresh advances it. Failed and not-due runs leave it unchanged.
+#[allow(clippy::too_many_arguments)]
+pub fn refresh_nasa_power_with_persisted_schedule<S, P, R>(
+    sessions: &S,
+    credential: &SessionCredential,
+    refresher: NasaPowerEdgeFunctionClient<P>,
+    reader: SupabaseEnvironmentalObservationReader<R>,
+    store: &SqliteLocalStore,
+    request: EnvironmentalContextRefreshRequest<'_>,
+    schedule: cultureops_green_tech::EnvironmentalRefreshSchedule,
+    now: i64,
+) -> Result<ScheduledEnvironmentalRefresh, ScheduledEnvironmentalRefreshError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    P: SupabaseEdgeFunctionTransport,
+    R: SupabaseRestTransport,
+{
+    if credential.is_empty() {
+        return Err(ScheduledEnvironmentalRefreshError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(ScheduledEnvironmentalRefreshError::Authentication)?;
+    request.sites.site(request.query.location_id()).map_err(|error| {
+        ScheduledEnvironmentalRefreshError::Refresh(
+            EnvironmentalRuntimeError::SiteNotRegistered(error)
+        )
+    })?;
+    let scope = LocalStorageScope::from_context(&context);
+    let last_success = load_nasa_power_refresh_checkpoint(store, &scope, request.query)
+        .map_err(ScheduledEnvironmentalRefreshError::CheckpointStorage)?;
+    let result = refresh_nasa_power_when_due(
+        sessions, credential, refresher, reader, store, request, schedule, now, last_success,
+    )?;
+    if matches!(result, ScheduledEnvironmentalRefresh::Refreshed { .. }) {
+        save_nasa_power_refresh_checkpoint(store, &scope, request.query, now)
+            .map_err(ScheduledEnvironmentalRefreshError::CheckpointStorage)?;
+    }
+    Ok(result)
 }
 
 /// Runs the existing refresh only when due. The caller supplies the last
