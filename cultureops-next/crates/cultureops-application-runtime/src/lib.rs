@@ -905,7 +905,8 @@ where
             )
         })?;
     let scope = LocalStorageScope::from_context(&context);
-    let last_success = load_nasa_power_refresh_checkpoint(store, &scope, request.query)
+    let query = request.query;
+    let last_success = load_nasa_power_refresh_checkpoint(store, &scope, query)
         .map_err(ScheduledEnvironmentalRefreshError::CheckpointStorage)?;
     let result = refresh_nasa_power_when_due(
         sessions,
@@ -919,7 +920,7 @@ where
         last_success,
     )?;
     if matches!(result, ScheduledEnvironmentalRefresh::Refreshed { .. }) {
-        save_nasa_power_refresh_checkpoint(store, &scope, request.query, now)
+        save_nasa_power_refresh_checkpoint(store, &scope, query, now)
             .map_err(ScheduledEnvironmentalRefreshError::CheckpointStorage)?;
     }
     Ok(result)
