@@ -705,6 +705,37 @@ impl EnvironmentalObservationRegister {
         series
     }
 
+    /// Returns provider/parameter observations intersecting an inclusive time window.
+    /// A record is retained when any part of its observation interval overlaps the window.
+    /// Reversed windows return no records; source units and provenance remain untouched.
+    pub fn series_overlapping_window(
+        &self,
+        location_id: &EnvironmentalLocationId,
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+        window_from: i64,
+        window_until: i64,
+    ) -> Vec<&ExternalEnvironmentalObservation> {
+        if window_from > window_until {
+            return Vec::new();
+        }
+        let mut series = self.observations.iter()
+            .filter(|observation| {
+                observation.location_id() == location_id
+                    && observation.provider() == provider
+                    && observation.parameter_code() == parameter_code
+                    && observation.observed_from() <= window_until
+                    && observation.observed_until() >= window_from
+            })
+            .collect::<Vec<_>>();
+        series.sort_by_key(|observation| (
+            observation.observed_until(),
+            observation.observed_from(),
+            observation.id().as_str(),
+        ));
+        series
+    }
+
     pub fn observation(
         &self,
         id: &EnvironmentalObservationId,
@@ -846,6 +877,51 @@ mod tests {
         assert_eq!(series[1].id().as_str(), "env-observation-2");
         assert_eq!(series[0].unit_code(), "%");
         assert_eq!(series[1].unit_code(), "%");
+    }
+
+    #[test]
+    fn environmental_series_window_keeps_intersecting_intervals_and_excludes_others() {
+        let earlier = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("window-before").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower, "POWER", "relative_humidity", 60.0, "%",
+            1_700_000_000, 1_700_086_400, 1_700_100_000, Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate, EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+        let overlapping = observation();
+        let later = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("window-after").unwrap(),
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower, "POWER", "relative_humidity", 55.0, "%",
+            1_800_086_400, 1_800_172_800, 1_800_200_000, Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate, EnvironmentalQuality::Accepted,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap();
+        let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            "Field", 36.75, 3.05, None,
+        ).unwrap()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(
+            vec![later, overlapping, earlier], &sites,
+        ).unwrap();
+
+        let series = register.series_overlapping_window(
+            &EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "relative_humidity",
+            1_800_086_400,
+            1_800_086_400,
+        );
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].id().as_str(), "env-observation-1");
+        assert_eq!(series[1].id().as_str(), "window-after");
+        assert!(series.iter().all(|record| record.unit_code() == "%"));
+        assert!(register.series_overlapping_window(
+            &EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            EnvironmentalProvider::NasaPower, "relative_humidity",
+            1_800_086_401, 1_800_086_400,
+        ).is_empty());
     }
 
     #[test]
