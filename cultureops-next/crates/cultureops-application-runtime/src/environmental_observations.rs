@@ -193,6 +193,16 @@ where
     let weather =
         NasaPowerFao56Series::from_daily_values(&weather_values, elevation, site.latitude())
             .map_err(EnvironmentalObservationRuntimeError::Fao56)?;
+    if management.len() < weather.day_count() {
+        return Err(EnvironmentalObservationRuntimeError::WaterBalance(
+            NasaPowerWaterBalanceError::MissingDailyForcing,
+        ));
+    }
+    if management.len() > weather.day_count() {
+        return Err(EnvironmentalObservationRuntimeError::WaterBalance(
+            NasaPowerWaterBalanceError::UnexpectedDailyForcing,
+        ));
+    }
     let crop_inputs = weather
         .days()
         .iter()
@@ -1258,7 +1268,7 @@ mod tests {
         )
         .unwrap();
         assert_eq!(water.day_count(), 1);
-        assert_eq!(water.dates(), &["20260629"]);
+        assert_eq!(water.dates()[0], "20260629");
         let stress = water
             .assess_root_zone_stress(50.0, 0.30, 0.10, 600.0, 0.5)
             .unwrap();
