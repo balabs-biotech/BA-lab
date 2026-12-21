@@ -997,14 +997,10 @@ pub fn calculate_mcd43a4_ndvi_with_quality<D: Mcd43a4RasterWindowDecoder, Q: Mcd
         let quality = quality_reader.read_quality_window(quality_asset, window, limits)
             .map_err(Mcd43a4AssetPipelineError::Decode)?;
         quality.validate_alignment(window)?;
-        let mut counts = Mcd43a4NdviAccumulator::new();
-        quality.accumulate_aligned_window(window, &mut counts, policy)
-            .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)?;
-        // Accumulate directly into the scene accumulator; quality rejections are
-        // included in its no-data count, and also reported separately.
+        let before = accumulator.quality_rejected_pixels;
         quality.accumulate_aligned_window(window, accumulator, policy)
             .map_err(|_| Mcd43a4AssetPipelineError::InvalidWindow)?;
-        rejected = rejected.checked_add(counts.quality_rejected_pixels)
+        rejected = rejected.checked_add(accumulator.quality_rejected_pixels - before)
             .ok_or(Mcd43a4AssetPipelineError::InvalidWindow)?;
         Ok(())
     })?;
@@ -1176,7 +1172,8 @@ where
         "Nadir_Reflectance[1]",
         "Nadir_Reflectance[2]",
         statistics.valid_pixels(),
-        statistics.no_data_pixels(),
+        statistics.no_data_pixels().checked_add(statistics.quality_rejected_pixels())
+            .ok_or(Mcd43a4AssetPipelineError::InvalidWindow)?,
         statistics.zero_reflectance_pixels(),
         statistics.minimum(),
         statistics.maximum(),
