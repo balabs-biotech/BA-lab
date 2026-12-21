@@ -215,8 +215,7 @@ mod tests {
     #[test]
     fn ndmi_product_retains_scene_and_band_provenance() {
         let product =
-            SatelliteNdmiProduct::new(&evidence(), "B08", "B11", 80, 10, -0.4, 0.7, 0.25)
-                .unwrap();
+            SatelliteNdmiProduct::new(&evidence(), "B08", "B11", 80, 10, -0.4, 0.7, 0.25).unwrap();
         assert_eq!(product.scene_id(), "scene-ndmi-1");
         assert_eq!(product.nir_asset_key(), "B08");
         assert_eq!(product.swir_asset_key(), "B11");
