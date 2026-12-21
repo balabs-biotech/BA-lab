@@ -678,6 +678,22 @@ pub struct NasaPowerDailyValue {
 }
 
 impl NasaPowerDailyValue {
+    /// Builds one validated daily value from persisted provider evidence.
+    /// Date and unit validation remain enforced by the FAO-56 consumer.
+    pub fn from_observation(
+        date: impl Into<String>,
+        parameter_code: impl Into<String>,
+        unit_code: impl Into<String>,
+        value: Option<f64>,
+    ) -> Self {
+        Self {
+            date: date.into(),
+            parameter_code: parameter_code.into(),
+            unit_code: unit_code.into(),
+            value,
+        }
+    }
+
     pub fn date(&self) -> &str {
         &self.date
     }
