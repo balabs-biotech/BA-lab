@@ -536,6 +536,101 @@ mod tests {
         SatelliteNdviProduct::new(&evidence(), "B04", "B08", 80, 10, 2, -0.2, 0.8, 0.35).unwrap()
     }
 
+    struct ModisDecoder;
+
+    impl cultureops_application_adapters::Mcd43a4RasterWindowDecoder for ModisDecoder {
+        fn scene_layout(
+            &self,
+            _: &cultureops_application_adapters::StacDownloadedAsset,
+            _: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+        ) -> Result<cultureops_application_adapters::Mcd43a4RasterSceneLayout, String> {
+            cultureops_application_adapters::Mcd43a4RasterSceneLayout::new(
+                1, 1, cultureops_application_adapters::Sentinel2RasterGrid::new(
+                    "SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
+                ),
+            ).map_err(|error| format!("{error:?}"))
+        }
+
+        fn decode_aligned_windows<F>(
+            &self,
+            _: &cultureops_application_adapters::StacDownloadedAsset,
+            _: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+            mut consume: F,
+        ) -> Result<(), cultureops_application_adapters::Mcd43a4RasterWindowStreamError>
+        where
+            F: FnMut(cultureops_application_adapters::Mcd43a4RasterWindow)
+                -> Result<(), cultureops_application_adapters::Mcd43a4RasterWindowStreamError>,
+        {
+            let window = cultureops_application_adapters::Mcd43a4RasterWindow::new(
+                1, 1, vec![2000], vec![6000],
+                cultureops_application_adapters::Sentinel2RasterGrid::new(
+                    "SR-ORG:6974", [500.0, 0.0, 1000.0, 0.0, -500.0, 2000.0],
+                ),
+            ).map_err(cultureops_application_adapters::Mcd43a4RasterWindowStreamError::Consumer)?;
+            consume(window)
+        }
+    }
+
+    #[test]
+    fn modis_processing_requires_scoped_evidence_and_persists_product() {
+        use cultureops_application_adapters::{Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset};
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions { context: context("modis-owner") };
+        let credential = SessionCredential::new("verified-token");
+        let asset = StacDownloadedAsset {
+            scene_id: "modis-scene".to_owned(),
+            key: "data".to_owned(),
+            media_type: None,
+            content_type: None,
+            bytes: vec![1],
+        };
+        let limits = Mcd43a4RasterWindowDecodeLimits::default();
+        assert!(matches!(
+            calculate_and_save_authenticated_modis_ndvi(
+                &sessions, &SessionCredential::new(""), &store, &asset, &ModisDecoder, limits,
+            ),
+            Err(ModisNdviRuntimeError::MissingCredential)
+        ));
+        assert!(matches!(
+            calculate_and_save_authenticated_modis_ndvi(
+                &sessions, &credential, &store, &asset, &ModisDecoder, limits,
+            ),
+            Err(ModisNdviRuntimeError::SceneNotInLocalScope)
+        ));
+        let scene = SatelliteScene::new(
+            "modis-scene", EnvironmentalProvider::NasaModis, "MCD43A4.v061",
+            1_800_000_000, None, [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/modis-scene",
+        ).unwrap();
+        let evidence = SatelliteSceneEvidence::new(scene, vec![
+            SatelliteAssetDescriptor::new("data", None, vec!["data".to_owned()]).unwrap(),
+        ]).unwrap();
+        let scope = LocalStorageScope::from_context(&context("modis-owner"));
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.put_satellite_scene_evidence(&evidence).unwrap();
+        seed.commit().unwrap();
+        let product = calculate_and_save_authenticated_modis_ndvi(
+            &sessions, &credential, &store, &asset, &ModisDecoder, limits,
+        ).unwrap();
+        assert_eq!(product.valid_pixels(), 1);
+        assert!((product.mean() - 0.5).abs() < 1e-12);
+        assert_eq!(
+            load_satellite_ndvi_product(&sessions, &credential, &store, "modis-scene").unwrap(),
+            Some(product)
+        );
+        let other = FakeSessions { context: context("modis-other") };
+        assert!(matches!(
+            calculate_and_save_authenticated_modis_ndvi(
+                &other, &credential, &store, &asset, &ModisDecoder, limits,
+            ),
+            Err(ModisNdviRuntimeError::SceneNotInLocalScope)
+        ));
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
     #[test]
     fn authenticated_runtime_saves_and_loads_ndvi_product_in_local_scope() {
         let path = database_path();
