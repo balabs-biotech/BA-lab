@@ -22,6 +22,18 @@ pub enum ReferenceEvapotranspirationError {
 }
 
 impl Fao56DailyWeather {
+    pub fn wind_speed_2m_m_s(&self) -> f64 {
+        self.wind_speed_2m_m_s
+    }
+
+    pub fn solar_radiation_mj_m2_day(&self) -> f64 {
+        self.solar_radiation_mj_m2_day
+    }
+
+    pub fn day_of_year(&self) -> u16 {
+        self.day_of_year
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         mean_temperature_c: f64,
