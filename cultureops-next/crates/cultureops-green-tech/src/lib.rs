@@ -679,6 +679,30 @@ impl SatelliteEnvironmentalCoveragePoint {
     pub fn cloud_contaminated_count(&self) -> usize { self.cloud_contaminated_count }
 }
 
+/// A quality-screened pair between one satellite index acquisition and one
+/// uniquely matching accepted environmental observation. Values retain their
+/// original unit; pairs from different units must never be combined analytically.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteEnvironmentalPair {
+    scene_id: String,
+    acquired_at: i64,
+    index_code: &'static str,
+    index_mean: f64,
+    observation_id: String,
+    environmental_value: f64,
+    environmental_unit: String,
+}
+
+impl SatelliteEnvironmentalPair {
+    pub fn scene_id(&self) -> &str { &self.scene_id }
+    pub fn acquired_at(&self) -> i64 { self.acquired_at }
+    pub fn index_code(&self) -> &'static str { self.index_code }
+    pub fn index_mean(&self) -> f64 { self.index_mean }
+    pub fn observation_id(&self) -> &str { &self.observation_id }
+    pub fn environmental_value(&self) -> f64 { self.environmental_value }
+    pub fn environmental_unit(&self) -> &str { &self.environmental_unit }
+}
+
 /// Validated catalogue of provider-sourced environmental observations.
 ///
 /// Every observation must reference a registered site and have a unique
@@ -775,6 +799,76 @@ impl EnvironmentalObservationRegister {
             }
         }
         point
+    }
+
+    /// Produces analysis-ready NDVI/environment pairs only when exactly one
+    /// Accepted observation matches the scene footprint, acquisition instant,
+    /// site, provider and parameter. Missing or ambiguous matches are omitted;
+    /// suspect and invalid-quality records are never promoted.
+    pub fn ndvi_environmental_pairs(
+        &self,
+        site: &EnvironmentalSite,
+        products: &[crate::SatelliteNdviProduct],
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+    ) -> Vec<SatelliteEnvironmentalPair> {
+        let mut pairs = Vec::new();
+        for product in products {
+            let accepted = self.observations_aligned_with_ndvi(
+                site, product, provider, parameter_code,
+            ).into_iter().filter(|observation| {
+                observation.quality() == EnvironmentalQuality::Accepted
+            }).collect::<Vec<_>>();
+            if accepted.len() == 1 {
+                let observation = accepted[0];
+                pairs.push(SatelliteEnvironmentalPair {
+                    scene_id: product.scene_id().to_owned(),
+                    acquired_at: product.acquired_at(),
+                    index_code: "NDVI",
+                    index_mean: product.mean(),
+                    observation_id: observation.id().as_str().to_owned(),
+                    environmental_value: observation.value(),
+                    environmental_unit: observation.unit_code().to_owned(),
+                });
+            }
+        }
+        pairs.sort_by(|left, right| left.acquired_at.cmp(&right.acquired_at)
+            .then_with(|| left.scene_id.cmp(&right.scene_id)));
+        pairs
+    }
+
+    /// NDMI counterpart to NDVI pairing. NDMI is a canopy-water proxy, not a
+    /// direct soil-moisture measurement. Original environmental units are retained.
+    pub fn ndmi_environmental_pairs(
+        &self,
+        site: &EnvironmentalSite,
+        products: &[crate::SatelliteNdmiProduct],
+        provider: EnvironmentalProvider,
+        parameter_code: &str,
+    ) -> Vec<SatelliteEnvironmentalPair> {
+        let mut pairs = Vec::new();
+        for product in products {
+            let accepted = self.observations_aligned_with_ndmi(
+                site, product, provider, parameter_code,
+            ).into_iter().filter(|observation| {
+                observation.quality() == EnvironmentalQuality::Accepted
+            }).collect::<Vec<_>>();
+            if accepted.len() == 1 {
+                let observation = accepted[0];
+                pairs.push(SatelliteEnvironmentalPair {
+                    scene_id: product.scene_id().to_owned(),
+                    acquired_at: product.acquired_at(),
+                    index_code: "NDMI",
+                    index_mean: product.mean(),
+                    observation_id: observation.id().as_str().to_owned(),
+                    environmental_value: observation.value(),
+                    environmental_unit: observation.unit_code().to_owned(),
+                });
+            }
+        }
+        pairs.sort_by(|left, right| left.acquired_at.cmp(&right.acquired_at)
+            .then_with(|| left.scene_id.cmp(&right.scene_id)));
+        pairs
     }
 
     /// Returns one provider/parameter series for a site, ordered by observation
@@ -2138,6 +2232,46 @@ mod satellite_environmental_coverage_series_tests {
             SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
         ]).unwrap();
         SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 0, -0.2, 0.8, 0.42).unwrap()
+    }
+
+    #[test]
+    fn ndvi_pairs_require_one_accepted_spatially_and_temporally_aligned_record() {
+        let site = site();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![
+            observation(EnvironmentalQuality::Accepted, "accepted-rain"),
+            observation(EnvironmentalQuality::Suspect, "suspect-rain"),
+        ], &sites).unwrap();
+
+        let pairs = register.ndvi_environmental_pairs(
+            &site,
+            &[ndvi("matched-scene", 1_700_086_400), ndvi("gap-scene", 1_700_000_000)],
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+        );
+
+        assert_eq!(pairs.len(), 1);
+        assert_eq!(pairs[0].scene_id(), "matched-scene");
+        assert_eq!(pairs[0].index_code(), "NDVI");
+        assert_eq!(pairs[0].observation_id(), "accepted-rain");
+        assert_eq!(pairs[0].environmental_value(), 4.2);
+        assert_eq!(pairs[0].environmental_unit(), "mm");
+    }
+
+    #[test]
+    fn ndvi_pairs_reject_ambiguous_accepted_matches() {
+        let site = site();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![
+            observation(EnvironmentalQuality::Accepted, "accepted-rain-a"),
+            observation(EnvironmentalQuality::Accepted, "accepted-rain-b"),
+        ], &sites).unwrap();
+
+        let pairs = register.ndvi_environmental_pairs(
+            &site, &[ndvi("ambiguous-scene", 1_700_086_400)],
+            EnvironmentalProvider::NasaPower, "PRECTOTCORR",
+        );
+        assert!(pairs.is_empty());
     }
 
     #[test]
