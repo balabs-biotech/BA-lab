@@ -85,6 +85,12 @@ impl NasaPowerWaterBalanceSeries {
         if precipitation_by_date.is_empty() {
             return Err(NasaPowerWaterBalanceError::MissingPrecipitation);
         }
+        let precipitation_dates = precipitation_by_date.keys().collect::<Vec<_>>();
+        for pair in precipitation_dates.windows(2) {
+            if next_power_date(pair[0]).as_deref() != Some(pair[1].as_str()) {
+                return Err(NasaPowerWaterBalanceError::MissingPrecipitation);
+            }
+        }
 
         let mut inputs_by_date = BTreeMap::new();
         for input in daily_inputs {
@@ -154,6 +160,31 @@ impl NasaPowerWaterBalanceSeries {
         MultiDayWaterBalance::new(initial_storage_mm, storage_capacity_mm, self.days.clone())?
             .calculate()
     }
+}
+
+fn next_power_date(value: &str) -> Option<String> {
+    if !valid_power_date(value) {
+        return None;
+    }
+    let year = value[0..4].parse::<u32>().ok()?;
+    let month = value[4..6].parse::<u32>().ok()?;
+    let day = value[6..8].parse::<u32>().ok()?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    let (next_year, next_month, next_day) = if day < days_in_month {
+        (year, month, day + 1)
+    } else if month < 12 {
+        (year, month + 1, 1)
+    } else {
+        (year.checked_add(1)?, 1, 1)
+    };
+    Some(format!("{next_year:04}{next_month:02}{next_day:02}"))
 }
 
 fn valid_power_date(value: &str) -> bool {
