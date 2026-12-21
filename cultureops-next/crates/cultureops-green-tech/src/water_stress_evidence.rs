@@ -44,7 +44,10 @@ impl SoilSensorEvidence {
 #[cfg(test)]
 mod sensor_series_contract_tests {
     use super::*;
-    use crate::{EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdmiProduct, SatelliteScene, SatelliteSceneEvidence};
+    use crate::{
+        EnvironmentalProvider, SatelliteAssetDescriptor, SatelliteNdmiProduct, SatelliteScene,
+        SatelliteSceneEvidence,
+    };
 
     #[test]
     fn sensor_series_selects_latest_observation_not_after_reference_time() {
@@ -168,9 +171,7 @@ pub struct CanopyMoistureEvidenceSeries {
 }
 
 impl CanopyMoistureEvidenceSeries {
-    pub fn from_products(
-        products: &[SatelliteNdmiProduct],
-    ) -> Result<Self, WaterEvidenceError> {
+    pub fn from_products(products: &[SatelliteNdmiProduct]) -> Result<Self, WaterEvidenceError> {
         if products.is_empty() {
             return Err(WaterEvidenceError::InvalidSatelliteSeries);
         }
@@ -374,8 +375,18 @@ mod tests {
         SatelliteSceneEvidence::new(
             scene,
             vec![
-                SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-                SatelliteAssetDescriptor::new("B11", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
             ],
         )
         .unwrap()
@@ -471,20 +482,38 @@ mod tests {
         let second_evidence = satellite_evidence("scene-second", 990);
         let third_evidence = satellite_evidence("scene-third", 1_010);
         let products = vec![
-            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25).unwrap(),
-            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15).unwrap(),
-            SatelliteNdmiProduct::new(&third_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.30).unwrap(),
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25)
+                .unwrap(),
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15)
+                .unwrap(),
+            SatelliteNdmiProduct::new(&third_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.30)
+                .unwrap(),
         ];
 
         let series = CanopyMoistureEvidenceSeries::from_products(&products).unwrap();
         assert_eq!(series.observations().len(), 3);
-        assert_eq!(series.latest_at_or_before(1_000).unwrap().acquired_at(), 990);
+        assert_eq!(
+            series.latest_at_or_before(1_000).unwrap().acquired_at(),
+            990
+        );
         assert!(
-            (series.latest_at_or_before(1_000).unwrap().mean_delta().unwrap() + 0.10).abs()
+            (series
+                .latest_at_or_before(1_000)
+                .unwrap()
+                .mean_delta()
+                .unwrap()
+                + 0.10)
+                .abs()
                 < 1e-12
         );
         assert!(
-            (series.latest_at_or_before(1_020).unwrap().mean_delta().unwrap() - 0.15).abs()
+            (series
+                .latest_at_or_before(1_020)
+                .unwrap()
+                .mean_delta()
+                .unwrap()
+                - 0.15)
+                .abs()
                 < 1e-12
         );
     }
@@ -494,8 +523,10 @@ mod tests {
         let first_evidence = satellite_evidence("scene-first", 900);
         let second_evidence = satellite_evidence("scene-second", 990);
         let products = vec![
-            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25).unwrap(),
-            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15).unwrap(),
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25)
+                .unwrap(),
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15)
+                .unwrap(),
         ];
         let satellite_series = CanopyMoistureEvidenceSeries::from_products(&products).unwrap();
         let sensor_series = SoilSensorEvidenceSeries::new(vec![
