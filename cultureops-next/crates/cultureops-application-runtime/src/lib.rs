@@ -882,18 +882,30 @@ where
     if credential.is_empty() {
         return Err(ScheduledEnvironmentalRefreshError::MissingCredential);
     }
-    let context = sessions.authenticate(credential)
+    let context = sessions
+        .authenticate(credential)
         .map_err(ScheduledEnvironmentalRefreshError::Authentication)?;
-    request.sites.site(request.query.location_id()).map_err(|error| {
-        ScheduledEnvironmentalRefreshError::Refresh(
-            EnvironmentalRuntimeError::SiteNotRegistered(error)
-        )
-    })?;
+    request
+        .sites
+        .site(request.query.location_id())
+        .map_err(|error| {
+            ScheduledEnvironmentalRefreshError::Refresh(
+                EnvironmentalRuntimeError::SiteNotRegistered(error),
+            )
+        })?;
     let scope = LocalStorageScope::from_context(&context);
     let last_success = load_nasa_power_refresh_checkpoint(store, &scope, request.query)
         .map_err(ScheduledEnvironmentalRefreshError::CheckpointStorage)?;
     let result = refresh_nasa_power_when_due(
-        sessions, credential, refresher, reader, store, request, schedule, now, last_success,
+        sessions,
+        credential,
+        refresher,
+        reader,
+        store,
+        request,
+        schedule,
+        now,
+        last_success,
     )?;
     if matches!(result, ScheduledEnvironmentalRefresh::Refreshed { .. }) {
         save_nasa_power_refresh_checkpoint(store, &scope, request.query, now)
@@ -934,9 +946,9 @@ where
         .sites
         .site(request.query.location_id())
         .map_err(|error| {
-            ScheduledEnvironmentalRefreshError::Refresh(EnvironmentalRuntimeError::SiteNotRegistered(
-                error,
-            ))
+            ScheduledEnvironmentalRefreshError::Refresh(
+                EnvironmentalRuntimeError::SiteNotRegistered(error),
+            )
         })?;
     let due = schedule
         .is_due(now, last_success)
@@ -944,10 +956,9 @@ where
     if !due && !request.force_refresh {
         return Ok(ScheduledEnvironmentalRefresh::NotDue);
     }
-    let result = refresh_and_cache_nasa_power(
-        sessions, credential, refresher, reader, store, request,
-    )
-    .map_err(ScheduledEnvironmentalRefreshError::Refresh)?;
+    let result =
+        refresh_and_cache_nasa_power(sessions, credential, refresher, reader, store, request)
+            .map_err(ScheduledEnvironmentalRefreshError::Refresh)?;
     Ok(ScheduledEnvironmentalRefresh::Refreshed {
         completed_at: now,
         result,
@@ -1130,10 +1141,8 @@ mod tests {
         let sites = sites();
         let query = query();
         let schedule = cultureops_green_tech::EnvironmentalRefreshSchedule::new(60).unwrap();
-        let (refresher, reader, post, get) = clients(
-            Arc::new(AtomicUsize::new(0)),
-            Arc::new(AtomicUsize::new(0)),
-        );
+        let (refresher, reader, post, get) =
+            clients(Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let result = refresh_nasa_power_when_due(
             &sessions,
             &SessionCredential::new("invalid-token"),
@@ -1188,7 +1197,8 @@ mod tests {
             schedule,
             159,
             Some(100),
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(result, ScheduledEnvironmentalRefresh::NotDue);
         assert_eq!(post.load(Ordering::SeqCst), 0);
         assert_eq!(get.load(Ordering::SeqCst), 0);
@@ -1225,7 +1235,10 @@ mod tests {
     #[test]
     fn persisted_schedule_survives_reopen_and_skips_until_interval_expires() {
         let path = database_path();
-        let sessions = FakeSessions { context: context(), reject: false };
+        let sessions = FakeSessions {
+            context: context(),
+            reject: false,
+        };
         let credential = SessionCredential::new("verified-token");
         let sites = sites();
         let query = query();
@@ -1236,26 +1249,46 @@ mod tests {
             let store = SqliteLocalStore::open(&path).unwrap();
             let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
             let result = refresh_nasa_power_with_persisted_schedule(
-                &sessions, &credential, refresher, reader, &store,
+                &sessions,
+                &credential,
+                refresher,
+                reader,
+                &store,
                 EnvironmentalContextRefreshRequest {
-                    query: &query, sites: &sites, force_refresh: false,
+                    query: &query,
+                    sites: &sites,
+                    force_refresh: false,
                 },
-                schedule, 160,
-            ).unwrap();
-            assert!(matches!(result, ScheduledEnvironmentalRefresh::Refreshed {
-                completed_at: 160, ..
-            }));
+                schedule,
+                160,
+            )
+            .unwrap();
+            assert!(matches!(
+                result,
+                ScheduledEnvironmentalRefresh::Refreshed {
+                    completed_at: 160,
+                    ..
+                }
+            ));
         }
         {
             let store = SqliteLocalStore::open(&path).unwrap();
             let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
             let result = refresh_nasa_power_with_persisted_schedule(
-                &sessions, &credential, refresher, reader, &store,
+                &sessions,
+                &credential,
+                refresher,
+                reader,
+                &store,
                 EnvironmentalContextRefreshRequest {
-                    query: &query, sites: &sites, force_refresh: false,
+                    query: &query,
+                    sites: &sites,
+                    force_refresh: false,
                 },
-                schedule, 200,
-            ).unwrap();
+                schedule,
+                200,
+            )
+            .unwrap();
             assert_eq!(result, ScheduledEnvironmentalRefresh::NotDue);
         }
         assert_eq!(post.load(Ordering::SeqCst), 1);
