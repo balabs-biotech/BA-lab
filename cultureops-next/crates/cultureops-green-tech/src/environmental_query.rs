@@ -1022,6 +1022,11 @@ mod tests {
                 NasaPowerParameter::TopLayerSoilWetness,
                 NasaPowerParameter::RootZoneSoilWetness,
                 NasaPowerParameter::ProfileSoilWetness,
+                NasaPowerParameter::SurfaceSoilMoistureContent,
+                NasaPowerParameter::RootZoneSoilMoistureContent,
+                NasaPowerParameter::ProfileSoilMoistureContent,
+                NasaPowerParameter::Transpiration,
+                NasaPowerParameter::LandEvaporation,
                 NasaPowerParameter::AllSkySurfaceShortwaveRadiation,
             ],
         )
@@ -1029,7 +1034,7 @@ mod tests {
 
         assert_eq!(
             request.url(),
-            "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=GWETTOP,GWETROOT,GWETPROF,ALLSKY_SFC_SW_DWN&community=AG&longitude=3.05&latitude=36.75&start=20260101&end=20260131&format=JSON"
+            "https://power.larc.nasa.gov/api/temporal/daily/point?parameters=GWETTOP,GWETROOT,GWETPROF,SFMC,RZMC,PRMC,EVPTRNS,EVLAND,ALLSKY_SFC_SW_DWN&community=AG&longitude=3.05&latitude=36.75&start=20260101&end=20260131&format=JSON"
         );
     }
 
