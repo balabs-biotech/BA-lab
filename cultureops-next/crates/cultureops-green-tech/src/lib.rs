@@ -4,18 +4,14 @@ use std::fmt;
 
 mod multi_day_water_balance;
 mod nasa_power_fao56;
-mod satellite_moisture_index;
 mod nasa_power_water_balance;
 mod reference_evapotranspiration;
 mod refresh_schedule;
+mod satellite_moisture_index;
 mod vapor_pressure_deficit;
 mod water_balance;
 pub use multi_day_water_balance::{MultiDayWaterBalance, WaterBalanceDay};
 pub use nasa_power_fao56::{NasaPowerFao56Day, NasaPowerFao56Error, NasaPowerFao56Series};
-pub use satellite_moisture_index::{
-    calculate_normalized_difference_moisture_index, SatelliteNdmiError, SatelliteNdmiProduct,
-    SATELLITE_NDMI_ALGORITHM_VERSION,
-};
 pub use nasa_power_water_balance::{
     DailyWaterBalanceInputs, NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries,
 };
@@ -24,6 +20,10 @@ pub use reference_evapotranspiration::{
     Fao56DailyWeather, ReferenceEvapotranspirationError,
 };
 pub use refresh_schedule::*;
+pub use satellite_moisture_index::{
+    calculate_normalized_difference_moisture_index, SatelliteNdmiError, SatelliteNdmiProduct,
+    SATELLITE_NDMI_ALGORITHM_VERSION,
+};
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
 
