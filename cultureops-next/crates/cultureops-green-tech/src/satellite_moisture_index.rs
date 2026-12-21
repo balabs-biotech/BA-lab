@@ -14,6 +14,7 @@ pub enum SatelliteNdmiError {
     InvalidStatistics,
     InvalidReflectance,
     ZeroReflectanceSum,
+    InvalidTemporalComparison,
 }
 
 /// Normalized Difference Moisture Index: (NIR - SWIR) / (NIR + SWIR).
@@ -155,6 +156,58 @@ impl SatelliteNdmiProduct {
     }
 }
 
+
+/// Comparable change between two compatible NDMI acquisitions.
+/// Positive deltas mean the later scene has a higher NDMI summary.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteNdmiTemporalChange {
+    earlier_scene_id: String,
+    later_scene_id: String,
+    elapsed_seconds: i64,
+    minimum_delta: f64,
+    maximum_delta: f64,
+    mean_delta: f64,
+}
+
+impl SatelliteNdmiTemporalChange {
+    pub fn earlier_scene_id(&self) -> &str { &self.earlier_scene_id }
+    pub fn later_scene_id(&self) -> &str { &self.later_scene_id }
+    pub fn elapsed_seconds(&self) -> i64 { self.elapsed_seconds }
+    pub fn minimum_delta(&self) -> f64 { self.minimum_delta }
+    pub fn maximum_delta(&self) -> f64 { self.maximum_delta }
+    pub fn mean_delta(&self) -> f64 { self.mean_delta }
+}
+
+/// Compares NDMI summaries only when source bands, scene coverage, provider,
+/// collection and algorithm version match. This is a canopy-water proxy trend,
+/// not a direct soil-moisture or irrigation recommendation.
+pub fn compare_ndmi_products(
+    earlier: &SatelliteNdmiProduct,
+    later: &SatelliteNdmiProduct,
+) -> Result<SatelliteNdmiTemporalChange, SatelliteNdmiError> {
+    if earlier.nir_asset_key != later.nir_asset_key
+        || earlier.swir_asset_key != later.swir_asset_key
+        || earlier.provider != later.provider
+        || earlier.collection != later.collection
+        || earlier.bbox_wgs84 != later.bbox_wgs84
+        || earlier.algorithm_version != later.algorithm_version
+    {
+        return Err(SatelliteNdmiError::InvalidTemporalComparison);
+    }
+    let elapsed_seconds = later.acquired_at
+        .checked_sub(earlier.acquired_at)
+        .filter(|elapsed| *elapsed > 0)
+        .ok_or(SatelliteNdmiError::InvalidTemporalComparison)?;
+    Ok(SatelliteNdmiTemporalChange {
+        earlier_scene_id: earlier.scene_id.clone(),
+        later_scene_id: later.scene_id.clone(),
+        elapsed_seconds,
+        minimum_delta: later.minimum - earlier.minimum,
+        maximum_delta: later.maximum - earlier.maximum,
+        mean_delta: later.mean - earlier.mean,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,6 +281,68 @@ mod tests {
         assert_eq!(product.no_data_pixels(), 10);
         assert_eq!(product.mean(), 0.25);
         assert_eq!(product.algorithm_version(), "ndmi-v1");
+    }
+
+
+    #[test]
+    fn ndmi_temporal_comparison_reports_signed_change_for_compatible_scenes() {
+        let earlier_evidence = evidence();
+        let earlier = SatelliteNdmiProduct::new(
+            &earlier_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25
+        ).unwrap();
+        let later_scene = SatelliteScene::new(
+            "scene-ndmi-later",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_900_000_000,
+            Some(4.0),
+            [-1.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-ndmi-later",
+        ).unwrap();
+        let later_evidence = SatelliteSceneEvidence::new(
+            later_scene,
+            earlier_evidence.assets().to_vec(),
+        ).unwrap();
+        let later = SatelliteNdmiProduct::new(
+            &later_evidence, "B08", "B11", 75, 15, -0.2, 0.8, 0.40
+        ).unwrap();
+        let change = compare_ndmi_products(&earlier, &later).unwrap();
+        assert_eq!(change.earlier_scene_id(), "scene-ndmi-1");
+        assert_eq!(change.later_scene_id(), "scene-ndmi-later");
+        assert_eq!(change.elapsed_seconds(), 100_000_000);
+        assert!((change.mean_delta() - 0.15).abs() < 1e-12);
+    }
+
+    #[test]
+    fn ndmi_temporal_comparison_rejects_incompatible_or_non_chronological_scenes() {
+        let earlier_evidence = evidence();
+        let earlier = SatelliteNdmiProduct::new(
+            &earlier_evidence, "B08", "B11", 80, 10, -0.4, 0.7, 0.25
+        ).unwrap();
+        assert_eq!(
+            compare_ndmi_products(&earlier, &earlier),
+            Err(SatelliteNdmiError::InvalidTemporalComparison)
+        );
+        let later_scene = SatelliteScene::new(
+            "scene-ndmi-other-coverage",
+            EnvironmentalProvider::CopernicusSentinel2,
+            "sentinel-2-l2a",
+            1_900_000_000,
+            Some(4.0),
+            [-2.0, 35.0, 2.0, 37.0],
+            "https://catalogue.example/items/scene-ndmi-other-coverage",
+        ).unwrap();
+        let later_evidence = SatelliteSceneEvidence::new(
+            later_scene,
+            earlier_evidence.assets().to_vec(),
+        ).unwrap();
+        let later = SatelliteNdmiProduct::new(
+            &later_evidence, "B08", "B11", 80, 10, -0.3, 0.8, 0.3
+        ).unwrap();
+        assert_eq!(
+            compare_ndmi_products(&earlier, &later),
+            Err(SatelliteNdmiError::InvalidTemporalComparison)
+        );
     }
 
     #[test]
