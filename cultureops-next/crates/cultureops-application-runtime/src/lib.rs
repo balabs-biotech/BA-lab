@@ -857,6 +857,7 @@ pub enum ScheduledEnvironmentalRefreshError<AuthenticationError> {
     Authentication(AuthenticationError),
     Schedule(cultureops_green_tech::RefreshScheduleError),
     Refresh(EnvironmentalRuntimeError<AuthenticationError>),
+    CheckpointStorage(SqliteStorageError),
 }
 
 /// Uses a durable, tenant-scoped SQLite checkpoint instead of caller-managed state.
@@ -1218,6 +1219,47 @@ mod tests {
         assert_eq!(post.load(Ordering::SeqCst), 1);
         assert_eq!(get.load(Ordering::SeqCst), 1);
         drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn persisted_schedule_survives_reopen_and_skips_until_interval_expires() {
+        let path = database_path();
+        let sessions = FakeSessions { context: context(), reject: false };
+        let credential = SessionCredential::new("verified-token");
+        let sites = sites();
+        let query = query();
+        let schedule = cultureops_green_tech::EnvironmentalRefreshSchedule::new(60).unwrap();
+        let post = Arc::new(AtomicUsize::new(0));
+        let get = Arc::new(AtomicUsize::new(0));
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
+            let result = refresh_nasa_power_with_persisted_schedule(
+                &sessions, &credential, refresher, reader, &store,
+                EnvironmentalContextRefreshRequest {
+                    query: &query, sites: &sites, force_refresh: false,
+                },
+                schedule, 160,
+            ).unwrap();
+            assert!(matches!(result, ScheduledEnvironmentalRefresh::Refreshed {
+                completed_at: 160, ..
+            }));
+        }
+        {
+            let store = SqliteLocalStore::open(&path).unwrap();
+            let (refresher, reader, _, _) = clients(Arc::clone(&post), Arc::clone(&get));
+            let result = refresh_nasa_power_with_persisted_schedule(
+                &sessions, &credential, refresher, reader, &store,
+                EnvironmentalContextRefreshRequest {
+                    query: &query, sites: &sites, force_refresh: false,
+                },
+                schedule, 200,
+            ).unwrap();
+            assert_eq!(result, ScheduledEnvironmentalRefresh::NotDue);
+        }
+        assert_eq!(post.load(Ordering::SeqCst), 1);
+        assert_eq!(get.load(Ordering::SeqCst), 1);
         let _ = std::fs::remove_file(path);
     }
 
