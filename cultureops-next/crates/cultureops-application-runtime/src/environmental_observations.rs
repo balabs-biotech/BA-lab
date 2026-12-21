@@ -51,6 +51,35 @@ where
         .map_err(EnvironmentalObservationRuntimeError::Storage)
 }
 
+/// Loads one authenticated provider/parameter series for a registered site.
+pub fn load_authenticated_environmental_series<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    location_id: &cultureops_green_tech::EnvironmentalLocationId,
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+) -> Result<Vec<cultureops_green_tech::ExternalEnvironmentalObservation>, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series = register.series_for(location_id, provider, parameter_code)
+        .into_iter().cloned().collect();
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    Ok(series)
+}
+
 /// Loads the authenticated user's observations and revalidates their site references.
 pub fn load_authenticated_environmental_observations<S>(
     sessions: &S,
