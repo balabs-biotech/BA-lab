@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
 
-use super::{MultiDayWaterBalance, NasaPowerDailyValue, SoilWaterBalanceResult, WaterBalanceDay};
+use super::{
+    MultiDayWaterBalance, NasaPowerDailyValue, SoilWaterBalanceResult, SoilWaterStressAssessment,
+    SoilWaterStressError, WaterBalanceDay, WaterBalanceError,
+};
 
 /// Field/model inputs that NASA POWER does not provide as precipitation.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,6 +51,53 @@ impl DailyWaterBalanceInputs {
     pub fn potential_evapotranspiration_mm(&self) -> f64 {
         self.potential_evapotranspiration_mm
     }
+}
+
+/// One dated root-zone stress assessment derived from simulated bucket storage.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DatedRootZoneStressAssessment {
+    date: String,
+    assessment: SoilWaterStressAssessment,
+}
+
+impl DatedRootZoneStressAssessment {
+    pub fn date(&self) -> &str {
+        &self.date
+    }
+
+    pub fn assessment(&self) -> &SoilWaterStressAssessment {
+        &self.assessment
+    }
+}
+
+/// Chronological root-zone stress series derived from a NASA POWER-driven water
+/// balance. Storage is interpreted as plant-available water above wilting point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NasaPowerRootZoneStressSeries {
+    assessments: Vec<DatedRootZoneStressAssessment>,
+}
+
+impl NasaPowerRootZoneStressSeries {
+    pub fn assessments(&self) -> &[DatedRootZoneStressAssessment] {
+        &self.assessments
+    }
+
+    pub fn dates(&self) -> Vec<&str> {
+        self.assessments
+            .iter()
+            .map(DatedRootZoneStressAssessment::date)
+            .collect()
+    }
+
+    pub fn day_count(&self) -> usize {
+        self.assessments.len()
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum NasaPowerRootZoneStressError {
+    InvalidSoilParameters(SoilWaterStressError),
+    WaterBalance(WaterBalanceError),
 }
 
 /// Date alignment between NASA POWER precipitation and explicit daily field/model
@@ -175,6 +225,55 @@ impl NasaPowerWaterBalanceSeries {
     ) -> Result<Vec<SoilWaterBalanceResult>, super::WaterBalanceError> {
         MultiDayWaterBalance::new(initial_storage_mm, storage_capacity_mm, self.days.clone())?
             .calculate()
+    }
+
+    /// Converts simulated plant-available storage (mm) into root-zone volumetric
+    /// water content using the supplied wilting point and effective root depth.
+    /// The bucket capacity is fixed to total available water derived from FC/WP.
+    pub fn assess_root_zone_stress(
+        &self,
+        initial_storage_mm: f64,
+        field_capacity_m3_m3: f64,
+        wilting_point_m3_m3: f64,
+        effective_root_depth_mm: f64,
+        depletion_fraction_threshold: f64,
+    ) -> Result<NasaPowerRootZoneStressSeries, NasaPowerRootZoneStressError> {
+        let reference = SoilWaterStressAssessment::assess(
+            field_capacity_m3_m3,
+            wilting_point_m3_m3,
+            field_capacity_m3_m3,
+            effective_root_depth_mm,
+            depletion_fraction_threshold,
+        )
+        .map_err(NasaPowerRootZoneStressError::InvalidSoilParameters)?;
+        let capacity = reference.total_available_water_mm();
+        let water_results = self
+            .calculate(initial_storage_mm, capacity)
+            .map_err(NasaPowerRootZoneStressError::WaterBalance)?;
+
+        let assessments = self
+            .dates
+            .iter()
+            .zip(water_results)
+            .map(|(date, result)| {
+                let water_content = wilting_point_m3_m3
+                    + result.soil_water_storage_mm() / effective_root_depth_mm;
+                let assessment = SoilWaterStressAssessment::assess(
+                    field_capacity_m3_m3,
+                    wilting_point_m3_m3,
+                    water_content,
+                    effective_root_depth_mm,
+                    depletion_fraction_threshold,
+                )
+                .map_err(NasaPowerRootZoneStressError::InvalidSoilParameters)?;
+                Ok(DatedRootZoneStressAssessment {
+                    date: date.clone(),
+                    assessment,
+                })
+            })
+            .collect::<Result<Vec<_>, NasaPowerRootZoneStressError>>()?;
+
+        Ok(NasaPowerRootZoneStressSeries { assessments })
     }
 }
 
