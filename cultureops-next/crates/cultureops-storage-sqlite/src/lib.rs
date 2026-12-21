@@ -18,6 +18,7 @@ mod environmental_device_store;
 mod environmental_observation_store;
 mod satellite_ndmi_store;
 mod satellite_ndvi_store;
+pub use satellite_ndvi_store::ModisNdviQualityProvenance;
 
 use cultureops_laboratory::{
     MaterialLot, MaterialLotRegister, MaterialLotRegisterError, MaterialRegister,
