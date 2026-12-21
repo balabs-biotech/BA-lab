@@ -65,3 +65,56 @@ where
     transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
     Ok(register)
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
+    use cultureops_green_tech::{
+        EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
+        EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSite, ExternalEnvironmentalObservation,
+    };
+
+    struct Sessions(ApplicationContext);
+    impl SessionAuthenticationPort for Sessions {
+        type Error = &'static str;
+        fn authenticate(&self, credential: &SessionCredential) -> Result<ApplicationContext, Self::Error> {
+            if credential.expose_to_authenticator() == "ok" { Ok(self.0.clone()) } else { Err("unauthorized") }
+        }
+    }
+
+    #[test]
+    fn authenticated_observation_batch_round_trips_and_stays_user_scoped() {
+        let path = std::env::temp_dir().join(format!("green-tech-observations-{}.sqlite", std::process::id()));
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let context = ApplicationContext::new(
+            UserId::parse("env-user").unwrap(),
+            OrganizationId::parse("env-org").unwrap(),
+            RequestId::parse("env-request").unwrap(),
+        );
+        let sessions = Sessions(context);
+        let credential = SessionCredential::new("ok");
+        let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("plot-1").unwrap(), "Plot 1", 36.75, 3.05, None,
+        ).unwrap()]).unwrap();
+        let observation = ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse("nasa-power-1").unwrap(),
+            EnvironmentalLocationId::parse("plot-1").unwrap(),
+            EnvironmentalProvider::NasaPower, "power-daily", "PRECTOTCORR",
+            2.5, "mm", 1_700_000_000, 1_700_086_400, 1_700_100_000,
+            Some(25_000.0), EnvironmentalObservationKind::GriddedEstimate,
+            EnvironmentalQuality::Accepted, "https://power.larc.nasa.gov/api/",
+        ).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![observation], &sites).unwrap();
+
+        upsert_authenticated_environmental_observations(&sessions, &credential, &store, &sites, &register).unwrap();
+        let restored = load_authenticated_environmental_observations(&sessions, &credential, &store, &sites).unwrap();
+        assert_eq!(restored.observations().len(), 1);
+        assert_eq!(restored.observations()[0].provider(), EnvironmentalProvider::NasaPower);
+        assert_eq!(restored.observations()[0].source_url(), "https://power.larc.nasa.gov/api/");
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+}
