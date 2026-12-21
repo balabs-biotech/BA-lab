@@ -1,4 +1,144 @@
-use super::{calculate_fao56_reference_evapotranspiration_mm, Fao56DailyWeather, ReferenceEvapotranspirationError};
+/// Daily meteorological inputs for FAO-56 reference evapotranspiration (ET₀).
+///
+/// Solar radiation is expressed in MJ m⁻² day⁻¹, wind speed at 2 m in m s⁻¹,
+/// temperatures in °C, elevation in metres and latitude in decimal degrees.
+/// The caller is responsible for converting NASA POWER's 10 m wind to 2 m.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Fao56DailyWeather {
+    mean_temperature_c: f64,
+    minimum_temperature_c: f64,
+    maximum_temperature_c: f64,
+    mean_relative_humidity_percent: f64,
+    wind_speed_2m_m_s: f64,
+    solar_radiation_mj_m2_day: f64,
+    elevation_m: f64,
+    latitude_degrees: f64,
+    day_of_year: u16,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum ReferenceEvapotranspirationError {
+    InvalidInput,
+}
+
+impl Fao56DailyWeather {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        mean_temperature_c: f64,
+        minimum_temperature_c: f64,
+        maximum_temperature_c: f64,
+        mean_relative_humidity_percent: f64,
+        wind_speed_2m_m_s: f64,
+        solar_radiation_mj_m2_day: f64,
+        elevation_m: f64,
+        latitude_degrees: f64,
+        day_of_year: u16,
+    ) -> Result<Self, ReferenceEvapotranspirationError> {
+        let values = [
+            mean_temperature_c,
+            minimum_temperature_c,
+            maximum_temperature_c,
+            mean_relative_humidity_percent,
+            wind_speed_2m_m_s,
+            solar_radiation_mj_m2_day,
+            elevation_m,
+            latitude_degrees,
+        ];
+        if values.iter().any(|value| !value.is_finite())
+            || !(-80.0..=60.0).contains(&minimum_temperature_c)
+            || !(-80.0..=60.0).contains(&mean_temperature_c)
+            || !(-80.0..=60.0).contains(&maximum_temperature_c)
+            || minimum_temperature_c > mean_temperature_c
+            || mean_temperature_c > maximum_temperature_c
+            || !(0.0..=100.0).contains(&mean_relative_humidity_percent)
+            || !(0.0..=75.0).contains(&wind_speed_2m_m_s)
+            || !(0.0..=50.0).contains(&solar_radiation_mj_m2_day)
+            || !(-500.0..=9000.0).contains(&elevation_m)
+            || !(-90.0..=90.0).contains(&latitude_degrees)
+            || !(1..=366).contains(&day_of_year)
+        {
+            return Err(ReferenceEvapotranspirationError::InvalidInput);
+        }
+
+        Ok(Self {
+            mean_temperature_c,
+            minimum_temperature_c,
+            maximum_temperature_c,
+            mean_relative_humidity_percent,
+            wind_speed_2m_m_s,
+            solar_radiation_mj_m2_day,
+            elevation_m,
+            latitude_degrees,
+            day_of_year,
+        })
+    }
+}
+
+/// Calculates daily FAO-56 Penman-Monteith reference ET₀ in mm/day.
+///
+/// This implementation uses mean relative humidity to estimate actual vapour
+/// pressure and assumes daily soil heat flux G = 0. It computes extraterrestrial
+/// radiation and clear-sky radiation from latitude, day of year and elevation.
+/// It is a reference-grass estimate, not crop ET; crop coefficients are separate.
+pub fn calculate_fao56_reference_evapotranspiration_mm(
+    weather: &Fao56DailyWeather,
+) -> Result<f64, ReferenceEvapotranspirationError> {
+    let t_mean = weather.mean_temperature_c;
+    let t_min = weather.minimum_temperature_c;
+    let t_max = weather.maximum_temperature_c;
+    let rh = weather.mean_relative_humidity_percent / 100.0;
+    let u2 = weather.wind_speed_2m_m_s;
+    let rs = weather.solar_radiation_mj_m2_day;
+
+    let saturation_vapour_pressure = |temperature_c: f64| {
+        0.6108 * (17.27 * temperature_c / (temperature_c + 237.3)).exp()
+    };
+    let es = (saturation_vapour_pressure(t_min) + saturation_vapour_pressure(t_max)) / 2.0;
+    let ea = es * rh;
+    let delta = 4098.0 * saturation_vapour_pressure(t_mean)
+        / (t_mean + 237.3).powi(2);
+    let pressure = 101.3 * ((293.0 - 0.0065 * weather.elevation_m) / 293.0).powf(5.26);
+    let gamma = 0.000665 * pressure;
+
+    let latitude = weather.latitude_degrees.to_radians();
+    let inverse_distance = 1.0
+        + 0.033 * (2.0 * std::f64::consts::PI * weather.day_of_year as f64 / 365.0).cos();
+    let solar_declination = 0.409
+        * (2.0 * std::f64::consts::PI * weather.day_of_year as f64 / 365.0 - 1.39).sin();
+    let sunset_argument = (-latitude.tan() * solar_declination.tan()).clamp(-1.0, 1.0);
+    let sunset_angle = sunset_argument.acos();
+    let extraterrestrial_radiation = (24.0 * 60.0 / std::f64::consts::PI)
+        * 0.0820
+        * inverse_distance
+        * (sunset_angle * latitude.sin() * solar_declination.sin()
+            + latitude.cos() * solar_declination.cos() * sunset_angle.sin());
+    let ra = extraterrestrial_radiation.max(0.0);
+    let rso = (0.75 + 2.0e-5 * weather.elevation_m) * ra;
+    let net_shortwave = 0.77 * rs;
+
+    let cloudiness = if rso > 1.0e-9 {
+        (1.35 * (rs / rso).clamp(0.0, 1.0) - 0.35).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let t_min_k = t_min + 273.16;
+    let t_max_k = t_max + 273.16;
+    let net_longwave = 4.903e-9
+        * ((t_max_k.powi(4) + t_min_k.powi(4)) / 2.0)
+        * (0.34 - 0.14 * ea.max(0.0).sqrt())
+        * cloudiness;
+    let net_radiation = net_shortwave - net_longwave;
+
+    let aerodynamic = gamma * (900.0 / (t_mean + 273.0)) * u2 * (es - ea).max(0.0);
+    let radiative = 0.408 * delta * net_radiation;
+    let denominator = delta + gamma * (1.0 + 0.34 * u2);
+    let et0 = (radiative + aerodynamic) / denominator;
+
+    if !et0.is_finite() {
+        return Err(ReferenceEvapotranspirationError::InvalidInput);
+    }
+    Ok(et0.max(0.0))
+}
 
 #[cfg(test)]
 mod tests {
