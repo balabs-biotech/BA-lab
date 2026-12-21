@@ -703,6 +703,69 @@ impl SatelliteEnvironmentalPair {
     pub fn environmental_unit(&self) -> &str { &self.environmental_unit }
 }
 
+/// Result of a Pearson comparison between a satellite index and one
+/// environmental parameter. The coefficient describes association, not causation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SatelliteEnvironmentalCorrelation {
+    sample_count: usize,
+    environmental_unit: String,
+    pearson_r: f64,
+}
+
+impl SatelliteEnvironmentalCorrelation {
+    pub fn sample_count(&self) -> usize { self.sample_count }
+    pub fn environmental_unit(&self) -> &str { &self.environmental_unit }
+    pub fn pearson_r(&self) -> f64 { self.pearson_r }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum SatelliteEnvironmentalCorrelationError {
+    InsufficientSamples,
+    InconsistentUnits,
+    ConstantSeries,
+}
+
+/// Computes Pearson's r only for at least three pairs with one consistent
+/// environmental unit and non-constant values on both axes. This is descriptive
+/// association only; temporal/spatial alignment must be established when pairing.
+pub fn summarize_satellite_environmental_correlation(
+    pairs: &[SatelliteEnvironmentalPair],
+    minimum_samples: usize,
+) -> Result<SatelliteEnvironmentalCorrelation, SatelliteEnvironmentalCorrelationError> {
+    let required = minimum_samples.max(3);
+    if pairs.len() < required {
+        return Err(SatelliteEnvironmentalCorrelationError::InsufficientSamples);
+    }
+    let unit = pairs[0].environmental_unit();
+    if pairs.iter().any(|pair| pair.environmental_unit() != unit) {
+        return Err(SatelliteEnvironmentalCorrelationError::InconsistentUnits);
+    }
+
+    let n = pairs.len() as f64;
+    let mean_x = pairs.iter().map(|pair| pair.index_mean).sum::<f64>() / n;
+    let mean_y = pairs.iter().map(|pair| pair.environmental_value).sum::<f64>() / n;
+    let mut covariance = 0.0;
+    let mut variance_x = 0.0;
+    let mut variance_y = 0.0;
+    for pair in pairs {
+        let dx = pair.index_mean - mean_x;
+        let dy = pair.environmental_value - mean_y;
+        covariance += dx * dy;
+        variance_x += dx * dx;
+        variance_y += dy * dy;
+    }
+    if variance_x <= f64::EPSILON || variance_y <= f64::EPSILON {
+        return Err(SatelliteEnvironmentalCorrelationError::ConstantSeries);
+    }
+
+    let pearson_r = (covariance / (variance_x.sqrt() * variance_y.sqrt())).clamp(-1.0, 1.0);
+    Ok(SatelliteEnvironmentalCorrelation {
+        sample_count: pairs.len(),
+        environmental_unit: unit.to_owned(),
+        pearson_r,
+    })
+}
+
 /// Validated catalogue of provider-sourced environmental observations.
 ///
 /// Every observation must reference a registered site and have a unique
@@ -2272,6 +2335,54 @@ mod satellite_environmental_coverage_series_tests {
             EnvironmentalProvider::NasaPower, "PRECTOTCORR",
         );
         assert!(pairs.is_empty());
+    }
+
+    fn pair(index_mean: f64, environmental_value: f64, unit: &str) -> SatelliteEnvironmentalPair {
+        SatelliteEnvironmentalPair {
+            scene_id: format!("scene-{index_mean}"),
+            acquired_at: index_mean as i64,
+            index_code: "NDVI",
+            index_mean,
+            observation_id: format!("obs-{index_mean}"),
+            environmental_value,
+            environmental_unit: unit.to_owned(),
+        }
+    }
+
+    #[test]
+    fn correlation_reports_strong_positive_association_with_sample_metadata() {
+        let pairs = vec![
+            pair(0.1, 1.0, "mm"), pair(0.2, 2.0, "mm"),
+            pair(0.3, 3.0, "mm"), pair(0.4, 4.0, "mm"),
+        ];
+        let result = summarize_satellite_environmental_correlation(&pairs, 3).unwrap();
+        assert_eq!(result.sample_count(), 4);
+        assert_eq!(result.environmental_unit(), "mm");
+        assert!((result.pearson_r() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn correlation_rejects_mixed_units_insufficient_samples_and_constant_axes() {
+        assert_eq!(
+            summarize_satellite_environmental_correlation(&[pair(0.1, 1.0, "mm"), pair(0.2, 2.0, "%")], 2),
+            Err(SatelliteEnvironmentalCorrelationError::InsufficientSamples)
+        );
+        let mixed = vec![
+            pair(0.1, 1.0, "mm"), pair(0.2, 2.0, "mm"),
+            pair(0.3, 3.0, "%"),
+        ];
+        assert_eq!(
+            summarize_satellite_environmental_correlation(&mixed, 3),
+            Err(SatelliteEnvironmentalCorrelationError::InconsistentUnits)
+        );
+        let constant = vec![
+            pair(0.2, 1.0, "mm"), pair(0.2, 2.0, "mm"),
+            pair(0.2, 3.0, "mm"),
+        ];
+        assert_eq!(
+            summarize_satellite_environmental_correlation(&constant, 3),
+            Err(SatelliteEnvironmentalCorrelationError::ConstantSeries)
+        );
     }
 
     #[test]
