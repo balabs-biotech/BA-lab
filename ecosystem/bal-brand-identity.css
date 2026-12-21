@@ -823,3 +823,15 @@ body{
   #app.balabs-ui .foot-brand-logo{width:min(68vw,220px)!important}
   #app.balabs-ui .foot-nav{gap:13px 17px!important}
 }
+
+
+/* Temporary official square mark lockup — horizontal master file to be added later. */
+#app.balabs-ui>.top .brand-lockup{width:clamp(54px,7vw,76px)!important;min-width:54px!important;padding:3px!important;border-radius:8px!important;flex:0 0 auto!important}
+#app.balabs-ui .brand-logo{width:100%!important;height:auto!important;aspect-ratio:1/1!important;object-fit:contain!important}
+#app.balabs-ui>.top .brand{gap:12px!important;align-items:center!important}
+#app.balabs-ui>.top .brand-copy{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0}
+#app.balabs-ui>.top .brand-copy strong{color:var(--bal-ivory)!important;font:800 20px/1 Inter,system-ui,sans-serif!important;letter-spacing:.12em!important}
+#app.balabs-ui>.top #brandSubtitle{white-space:normal!important;letter-spacing:.08em!important;font-size:9px!important}
+#app.balabs-ui>.foot .foot-home{width:64px!important;padding:3px!important;flex:0 0 auto!important}
+#app.balabs-ui .foot-brand-logo{aspect-ratio:1/1!important;object-fit:contain!important}
+@media(max-width:760px){#app.balabs-ui>.top .brand-lockup{width:58px!important;min-width:58px!important}#app.balabs-ui>.top .brand-copy strong{font-size:18px!important}}
