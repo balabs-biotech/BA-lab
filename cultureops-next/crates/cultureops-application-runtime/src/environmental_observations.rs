@@ -112,6 +112,64 @@ where
     Ok(series)
 }
 
+/// Loads an authenticated NDVI-to-environmental coverage timeline for one site.
+pub fn load_authenticated_ndvi_environmental_coverage<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    products: &[cultureops_green_tech::SatelliteNdviProduct],
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+) -> Result<Vec<cultureops_green_tech::SatelliteEnvironmentalCoveragePoint>, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series = register.ndvi_environmental_coverage_series(site, products, provider, parameter_code);
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    Ok(series)
+}
+
+/// Loads an authenticated NDMI-to-environmental coverage timeline for one site.
+pub fn load_authenticated_ndmi_environmental_coverage<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    products: &[cultureops_green_tech::SatelliteNdmiProduct],
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    parameter_code: &str,
+) -> Result<Vec<cultureops_green_tech::SatelliteEnvironmentalCoveragePoint>, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let context = sessions.authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store.begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction.load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let series = register.ndmi_environmental_coverage_series(site, products, provider, parameter_code);
+    transaction.commit().map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    Ok(series)
+}
+
 /// Loads authenticated environmental evidence aligned to a satellite scene's
 /// acquisition instant and WGS84 footprint. The registered site must fall inside
 /// the footprint; observation quality and units are returned without alteration.
