@@ -233,18 +233,16 @@ impl WaterStressEvidenceAssessment {
         let satellite_freshness = satellite
             .map(|value| freshness(reference_time, value.acquired_at, maximum_age_seconds));
         let satellite_trend = satellite.zip(satellite_freshness).map(|(value, fresh)| {
-            if fresh == WaterEvidenceFreshness::Stale || value.mean_delta.is_none() {
-                WaterEvidenceAgreement::Insufficient
-            } else if value.mean_delta.unwrap() < 0.0
-                && root_zone.level() != SoilWaterStressLevel::NoStress
-            {
-                WaterEvidenceAgreement::Consistent
-            } else if value.mean_delta.unwrap() > 0.0
-                && root_zone.level() == SoilWaterStressLevel::NoStress
-            {
-                WaterEvidenceAgreement::Consistent
-            } else {
-                WaterEvidenceAgreement::Divergent
+            match (fresh, value.mean_delta) {
+                (WaterEvidenceFreshness::Current, Some(delta))
+                    if (delta < 0.0 && root_zone.level() != SoilWaterStressLevel::NoStress)
+                        || (delta > 0.0
+                            && root_zone.level() == SoilWaterStressLevel::NoStress) =>
+                {
+                    WaterEvidenceAgreement::Consistent
+                }
+                (WaterEvidenceFreshness::Current, Some(_)) => WaterEvidenceAgreement::Divergent,
+                _ => WaterEvidenceAgreement::Insufficient,
             }
         });
         Ok(Self {
