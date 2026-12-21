@@ -1334,3 +1334,75 @@ mod shared_asset_persistence_tests {
         let _ = std::fs::remove_file(database);
     }
 }
+
+
+/// Durable provenance for a MODIS NDVI product filtered with MCD43A2.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModisNdviQualityProvenance {
+    pub scene_id: String,
+    pub quality_scene_id: String,
+    pub quality_asset_key: String,
+    pub policy: String,
+    pub rejected_pixels: usize,
+}
+
+impl SqliteTransaction {
+    /// Stores quality provenance alongside the product in the same transaction.
+    pub fn put_modis_ndvi_quality_provenance(
+        &mut self,
+        record: &ModisNdviQualityProvenance,
+    ) -> Result<(), SqliteStorageError> {
+        let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
+        let product = self.load_satellite_ndvi_product(&record.scene_id)?.ok_or_else(invalid)?;
+        let source = self.load_satellite_scene_evidence(&record.scene_id)?.ok_or_else(invalid)?;
+        let quality = self.load_satellite_scene_evidence(&record.quality_scene_id)?.ok_or_else(invalid)?;
+        if source.scene().provider() != cultureops_green_tech::EnvironmentalProvider::NasaModis
+            || quality.scene().provider() != cultureops_green_tech::EnvironmentalProvider::NasaModis
+            || !matches!(source.scene().collection(), "MCD43A4.v061" | "MCD43A4_061")
+            || !matches!(quality.scene().collection(), "MCD43A2.v061" | "MCD43A2_061")
+            || source.scene().acquired_at() != quality.scene().acquired_at()
+            || source.scene().bbox_wgs84() != quality.scene().bbox_wgs84()
+            || record.quality_asset_key != "data"
+            || !quality.assets().iter().any(|a| a.key() == record.quality_asset_key)
+            || record.policy != "full-inversions-only"
+            || record.rejected_pixels > product.no_data_pixels()
+        {
+            return Err(invalid());
+        }
+        let payload = json!({
+            "schema_version": 1,
+            "scene_id": record.scene_id,
+            "quality_scene_id": record.quality_scene_id,
+            "quality_asset_key": record.quality_asset_key,
+            "policy": record.policy,
+            "rejected_pixels": record.rejected_pixels,
+        }).to_string();
+        self.put_record("green-tech.modis-ndvi-quality.v1", &record.scene_id, &payload)
+    }
+
+    /// Restores and revalidates quality provenance in the current scope.
+    pub fn load_modis_ndvi_quality_provenance(
+        &mut self,
+        scene_id: &str,
+    ) -> Result<Option<ModisNdviQualityProvenance>, SqliteStorageError> {
+        let Some(payload) = self.get_record("green-tech.modis-ndvi-quality.v1", scene_id)? else {
+            return Ok(None);
+        };
+        let invalid = || SqliteStorageError::InvalidStoredSatelliteNdvi;
+        let value: Value = serde_json::from_str(&payload).map_err(|_| invalid())?;
+        if value["schema_version"].as_u64() != Some(1) || value["scene_id"].as_str() != Some(scene_id) {
+            return Err(invalid());
+        }
+        let string = |key: &str| value[key].as_str().map(str::to_owned).ok_or_else(invalid);
+        let record = ModisNdviQualityProvenance {
+            scene_id: scene_id.to_owned(),
+            quality_scene_id: string("quality_scene_id")?,
+            quality_asset_key: string("quality_asset_key")?,
+            policy: string("policy")?,
+            rejected_pixels: usize::try_from(value["rejected_pixels"].as_u64().ok_or_else(invalid)?)
+                .map_err(|_| invalid())?,
+        };
+        self.put_modis_ndvi_quality_provenance(&record)?;
+        Ok(Some(record))
+    }
+}
