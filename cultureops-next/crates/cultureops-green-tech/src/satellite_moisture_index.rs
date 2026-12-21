@@ -177,14 +177,12 @@ mod tests {
                     vec!["data".to_owned()],
                 )
                 .unwrap(),
-
                 SatelliteAssetDescriptor::new(
                     "B11",
                     Some("image/tiff".to_owned()),
                     vec!["data".to_owned()],
                 )
                 .unwrap(),
-
             ],
         )
         .unwrap()
