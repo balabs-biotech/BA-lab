@@ -880,6 +880,29 @@ mod tests {
     }
 
     #[test]
+    fn environmental_observation_at_satellite_acquisition_uses_inclusive_interval_bounds() {
+        let mut record = observation();
+        let sites = EnvironmentalSiteRegister::new(vec![EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("location-field-1").unwrap(),
+            "Field", 36.75, 3.05, None,
+        ).unwrap()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![record.clone()], &sites).unwrap();
+        let location = EnvironmentalLocationId::parse("location-field-1").unwrap();
+
+        assert_eq!(register.observations_covering_timestamp(
+            &location, EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_000_000,
+        ).len(), 1);
+        assert_eq!(register.observations_covering_timestamp(
+            &location, EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_400,
+        ).len(), 1);
+        assert!(register.observations_covering_timestamp(
+            &location, EnvironmentalProvider::NasaPower, "relative_humidity", 1_800_086_401,
+        ).is_empty());
+        record = record.with_source_metadata_json("{\"fixture\":true}").unwrap();
+        assert_eq!(record.unit_code(), "%");
+    }
+
+    #[test]
     fn environmental_series_window_keeps_intersecting_intervals_and_excludes_others() {
         let earlier = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("window-before").unwrap(),
