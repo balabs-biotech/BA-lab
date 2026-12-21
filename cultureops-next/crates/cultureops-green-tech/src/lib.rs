@@ -721,7 +721,10 @@ impl EnvironmentalObservationRegister {
         parameter_code: &str,
     ) -> Vec<SatelliteEnvironmentalCoveragePoint> {
         let mut products = products.iter().collect::<Vec<_>>();
-        products.sort_by_key(|product| (product.acquired_at(), product.scene_id()));
+        products.sort_by(|left, right| {
+            left.acquired_at().cmp(&right.acquired_at())
+                .then_with(|| left.scene_id().cmp(right.scene_id()))
+        });
         products.into_iter().map(|product| {
             let matches = self.observations_aligned_with_ndvi(site, product, provider, parameter_code);
             Self::coverage_point(product.scene_id(), product.acquired_at(), "NDVI", product.mean(), matches)
@@ -2091,6 +2094,79 @@ mod sensor_lifecycle_revision_tests {
             Err(EnvironmentalContextError::InvalidTelemetryTime)
         );
         assert_eq!(history.readings().len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod satellite_environmental_coverage_series_tests {
+    use super::*;
+
+    fn site() -> EnvironmentalSite {
+        EnvironmentalSite::new(
+            EnvironmentalLocationId::parse("coverage-site").unwrap(),
+            "Coverage site", 36.75, 3.05, None,
+        ).unwrap()
+    }
+
+    fn observation(quality: EnvironmentalQuality, id: &str) -> ExternalEnvironmentalObservation {
+        ExternalEnvironmentalObservation::new(
+            EnvironmentalObservationId::parse(id).unwrap(),
+            EnvironmentalLocationId::parse("coverage-site").unwrap(),
+            EnvironmentalProvider::NasaPower,
+            "POWER",
+            "PRECTOTCORR",
+            4.2,
+            "mm",
+            1_700_086_400,
+            1_700_086_400,
+            1_700_100_000,
+            Some(55_000.0),
+            EnvironmentalObservationKind::GriddedEstimate,
+            quality,
+            "https://power.larc.nasa.gov/api/temporal/daily",
+        ).unwrap()
+    }
+
+    fn ndvi(id: &str, acquired_at: i64) -> SatelliteNdviProduct {
+        let scene = SatelliteScene::new(
+            id, EnvironmentalProvider::CopernicusSentinel2, "sentinel-2-l2a",
+            acquired_at, Some(2.0), [3.0, 36.7, 3.1, 36.8],
+            format!("https://catalogue.example/items/{id}"),
+        ).unwrap();
+        let evidence = SatelliteSceneEvidence::new(scene, vec![
+            SatelliteAssetDescriptor::new("B04", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+            SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+        ]).unwrap();
+        SatelliteNdviProduct::new(&evidence, "B04", "B08", 80, 10, 0, -0.2, 0.8, 0.42).unwrap()
+    }
+
+    #[test]
+    fn coverage_series_preserves_gaps_and_separates_quality_counts() {
+        let site = site();
+        let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
+        let register = EnvironmentalObservationRegister::new(vec![
+            observation(EnvironmentalQuality::Accepted, "accepted-rain"),
+            observation(EnvironmentalQuality::Suspect, "suspect-rain"),
+        ], &sites).unwrap();
+
+        let series = register.ndvi_environmental_coverage_series(
+            &site,
+            &[ndvi("later-scene", 1_700_086_400), ndvi("earlier-scene", 1_700_000_000)],
+            EnvironmentalProvider::NasaPower,
+            "PRECTOTCORR",
+        );
+
+        assert_eq!(series.len(), 2);
+        assert_eq!(series[0].scene_id(), "earlier-scene");
+        assert_eq!(series[0].observation_count(), 0);
+        assert_eq!(series[1].scene_id(), "later-scene");
+        assert_eq!(series[1].index_code(), "NDVI");
+        assert_eq!(series[1].index_mean(), 0.42);
+        assert_eq!(series[1].observation_count(), 2);
+        assert_eq!(series[1].accepted_count(), 1);
+        assert_eq!(series[1].suspect_count(), 1);
+        assert_eq!(series[1].no_data_count(), 0);
+        assert_eq!(series[1].cloud_contaminated_count(), 0);
     }
 }
 
