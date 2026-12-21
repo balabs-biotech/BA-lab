@@ -25,6 +25,9 @@ if [[ ! -x "${LINKER}" ]]; then
 fi
 
 export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${LINKER}"
+export CC_aarch64_linux_android="${LINKER}"
+export AR_aarch64_linux_android="${TOOLCHAIN_BIN}/llvm-ar"
+export CFLAGS_aarch64_linux_android="--target=aarch64-linux-android24"
 cargo build \
   --manifest-path "${ROOT_DIR}/Cargo.toml" \
   --package cultureops-product-bridge \
