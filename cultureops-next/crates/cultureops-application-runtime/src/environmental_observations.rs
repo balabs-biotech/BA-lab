@@ -6,7 +6,8 @@ use cultureops_core::{
 use cultureops_green_tech::{
     summarize_satellite_environmental_correlation, EnvironmentalObservationRegister,
     EnvironmentalProvider, EnvironmentalQuality, EnvironmentalSiteRegister, NasaPowerDailyValue,
-    NasaPowerFao56Error, NasaPowerFao56Series, SatelliteEnvironmentalCorrelation,
+    DailyWaterBalanceInputs, NasaPowerFao56Error, NasaPowerFao56Series,
+    NasaPowerWaterBalanceError, NasaPowerWaterBalanceSeries, SatelliteEnvironmentalCorrelation,
     SatelliteEnvironmentalCorrelationError,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
@@ -18,6 +19,8 @@ pub enum EnvironmentalObservationRuntimeError<E> {
     Storage(SqliteStorageError),
     Analysis(SatelliteEnvironmentalCorrelationError),
     Fao56(NasaPowerFao56Error),
+    WaterBalance(NasaPowerWaterBalanceError),
+    MissingSiteElevation,
 }
 
 /// Rebuilds a FAO-56 weather series exclusively from accepted NASA POWER
@@ -82,6 +85,141 @@ where
         site.latitude(),
     )
     .map_err(EnvironmentalObservationRuntimeError::Fao56);
+    transaction
+        .commit()
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    result
+}
+
+/// Daily field-management inputs not supplied by NASA POWER.
+#[derive(Clone, Debug, PartialEq)]
+pub struct DailyWaterManagementInput {
+    date: String,
+    irrigation_mm: f64,
+    runoff_mm: f64,
+    deep_drainage_mm: f64,
+}
+
+impl DailyWaterManagementInput {
+    pub fn new(
+        date: impl Into<String>,
+        irrigation_mm: f64,
+        runoff_mm: f64,
+        deep_drainage_mm: f64,
+    ) -> Self {
+        Self {
+            date: date.into(),
+            irrigation_mm,
+            runoff_mm,
+            deep_drainage_mm,
+        }
+    }
+}
+
+/// Joins authenticated, accepted NASA POWER weather and rainfall into a daily
+/// crop-water balance. ETc is derived from FAO-56 ET0 and the explicit crop Kc;
+/// irrigation, runoff and deep drainage remain caller-supplied field inputs.
+pub fn load_authenticated_nasa_power_crop_water_balance<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    sites: &EnvironmentalSiteRegister,
+    site: &cultureops_green_tech::EnvironmentalSite,
+    crop_coefficient: f64,
+    management: &[DailyWaterManagementInput],
+) -> Result<NasaPowerWaterBalanceSeries, EnvironmentalObservationRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(EnvironmentalObservationRuntimeError::MissingCredential);
+    }
+    let elevation = site
+        .elevation_m()
+        .ok_or(EnvironmentalObservationRuntimeError::MissingSiteElevation)?;
+    let context = sessions
+        .authenticate(credential)
+        .map_err(EnvironmentalObservationRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+    let register = transaction
+        .load_environmental_observations(sites)
+        .map_err(EnvironmentalObservationRuntimeError::Storage)?;
+
+    const WEATHER: [&str; 6] = [
+        "T2M",
+        "T2M_MIN",
+        "T2M_MAX",
+        "RH2M",
+        "WS10M",
+        "ALLSKY_SFC_SW_DWN",
+    ];
+    let mut weather_values = Vec::new();
+    let mut precipitation_values = Vec::new();
+    for observation in register.observations() {
+        let elapsed = observation
+            .observed_until()
+            .checked_sub(observation.observed_from());
+        if observation.location_id() != site.id()
+            || observation.provider() != EnvironmentalProvider::NasaPower
+            || observation.quality() != EnvironmentalQuality::Accepted
+            || observation.observed_from() % 86_400 != 0
+            || elapsed != Some(86_400)
+        {
+            continue;
+        }
+        let parameter = observation.parameter_code();
+        if !WEATHER.contains(&parameter) && parameter != "PRECTOTCORR" {
+            continue;
+        }
+        let date = unix_day_to_power_date(observation.observed_from()).ok_or(
+            EnvironmentalObservationRuntimeError::Fao56(NasaPowerFao56Error::InvalidDate),
+        )?;
+        let value = NasaPowerDailyValue::from_observation(
+            date,
+            parameter,
+            observation.unit_code(),
+            Some(observation.value()),
+        );
+        if parameter == "PRECTOTCORR" {
+            precipitation_values.push(value);
+        } else {
+            weather_values.push(value);
+        }
+    }
+
+    let weather = NasaPowerFao56Series::from_daily_values(
+        &weather_values,
+        elevation,
+        site.latitude(),
+    )
+    .map_err(EnvironmentalObservationRuntimeError::Fao56)?;
+    let crop_inputs = weather
+        .days()
+        .iter()
+        .map(|day| {
+            let field = management
+                .iter()
+                .find(|input| input.date == day.date())
+                .ok_or(EnvironmentalObservationRuntimeError::WaterBalance(
+                    NasaPowerWaterBalanceError::MissingDailyForcing,
+                ))?;
+            day.to_crop_water_balance_input(
+                crop_coefficient,
+                field.irrigation_mm,
+                field.runoff_mm,
+                field.deep_drainage_mm,
+            )
+            .map_err(EnvironmentalObservationRuntimeError::Fao56)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let result = NasaPowerWaterBalanceSeries::from_daily_values(
+        &precipitation_values,
+        &crop_inputs,
+    )
+    .map_err(EnvironmentalObservationRuntimeError::WaterBalance);
     transaction
         .commit()
         .map_err(EnvironmentalObservationRuntimeError::Storage)?;
