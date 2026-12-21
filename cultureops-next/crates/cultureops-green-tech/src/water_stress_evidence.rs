@@ -39,6 +39,48 @@ impl SoilSensorEvidence {
     }
 }
 
+#[cfg(test)]
+mod sensor_series_contract_tests {
+    use super::*;
+
+    #[test]
+    fn sensor_series_selects_latest_observation_not_after_reference_time() {
+        let series = SoilSensorEvidenceSeries::new(vec![
+            SoilSensorEvidence::new(100, 0.21).unwrap(),
+            SoilSensorEvidence::new(200, 0.19).unwrap(),
+            SoilSensorEvidence::new(300, 0.17).unwrap(),
+        ])
+        .unwrap();
+
+        assert_eq!(series.latest_at_or_before(250).unwrap().observed_at(), 200);
+        assert_eq!(series.change_since_first_m3_m3(), Some(-0.04));
+    }
+
+    #[test]
+    fn sensor_series_rejects_empty_duplicate_and_out_of_order_observations() {
+        assert_eq!(
+            SoilSensorEvidenceSeries::new(vec![]),
+            Err(WaterEvidenceError::EmptySensorSeries)
+        );
+        let duplicate = vec![
+            SoilSensorEvidence::new(100, 0.2).unwrap(),
+            SoilSensorEvidence::new(100, 0.19).unwrap(),
+        ];
+        assert_eq!(
+            SoilSensorEvidenceSeries::new(duplicate),
+            Err(WaterEvidenceError::NonChronologicalSensorSeries)
+        );
+        let out_of_order = vec![
+            SoilSensorEvidence::new(200, 0.2).unwrap(),
+            SoilSensorEvidence::new(100, 0.19).unwrap(),
+        ];
+        assert_eq!(
+            SoilSensorEvidenceSeries::new(out_of_order),
+            Err(WaterEvidenceError::NonChronologicalSensorSeries)
+        );
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CanopyMoistureEvidence {
     acquired_at: i64,
