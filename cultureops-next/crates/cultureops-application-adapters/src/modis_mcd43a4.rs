@@ -812,8 +812,12 @@ impl Mcd43a2QualityRasterWindow {
         Ok(())
     }
 
-    pub fn red_quality(&self) -> &[u8] { &self.red_quality }
-    pub fn nir_quality(&self) -> &[u8] { &self.nir_quality }
+    pub fn red_quality(&self) -> &[u8] {
+        &self.red_quality
+    }
+    pub fn nir_quality(&self) -> &[u8] {
+        &self.nir_quality
+    }
 
     /// Applies this aligned MCD43A2 window before adding reflectance pixels to NDVI statistics.
     pub fn accumulate_aligned_window(
@@ -822,15 +826,16 @@ impl Mcd43a2QualityRasterWindow {
         accumulator: &mut Mcd43a4NdviAccumulator,
         policy: Mcd43a2QualityPolicy,
     ) -> Result<(), Mcd43a4NdviAccumulationError> {
-        self.validate_alignment(reflectance).map_err(|error| match error {
-            Mcd43a4AssetPipelineError::MismatchedQualityWindowDimensions => {
-                Mcd43a4NdviAccumulationError::MismatchedQualityWindowDimensions
-            }
-            Mcd43a4AssetPipelineError::MismatchedQualityGrid => {
-                Mcd43a4NdviAccumulationError::MismatchedQualityGrid
-            }
-            _ => Mcd43a4NdviAccumulationError::MismatchedQualityWindowLengths,
-        })?;
+        self.validate_alignment(reflectance)
+            .map_err(|error| match error {
+                Mcd43a4AssetPipelineError::MismatchedQualityWindowDimensions => {
+                    Mcd43a4NdviAccumulationError::MismatchedQualityWindowDimensions
+                }
+                Mcd43a4AssetPipelineError::MismatchedQualityGrid => {
+                    Mcd43a4NdviAccumulationError::MismatchedQualityGrid
+                }
+                _ => Mcd43a4NdviAccumulationError::MismatchedQualityWindowLengths,
+            })?;
         accumulator.push_window_with_quality(
             &reflectance.red_samples,
             &reflectance.nir_samples,
