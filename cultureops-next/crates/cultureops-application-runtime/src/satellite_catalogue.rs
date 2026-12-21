@@ -84,6 +84,25 @@ where
     Ok(matches)
 }
 
+/// Selects cached evidence from one provider and, optionally, one collection.
+/// Other query constraints and ordering are identical to the shared cache query.
+pub fn query_cached_satellite_provider<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    query: &SatelliteSceneQuery,
+    provider: cultureops_green_tech::EnvironmentalProvider,
+    collection: Option<&str>,
+) -> Result<Vec<SatelliteSceneEvidence>, SatelliteCatalogueRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    let mut evidence = query_cached_satellite_scenes(sessions, credential, store, query)?;
+    evidence.retain(|item| item.scene().provider() == provider
+        && collection.map_or(true, |name| item.scene().collection() == name));
+    Ok(evidence)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -202,6 +221,18 @@ mod tests {
             &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query
         ).unwrap();
         assert_eq!(cached, scenes);
+        assert_eq!(query_cached_satellite_provider(
+            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query,
+            EnvironmentalProvider::CopernicusSentinel2, Some("sentinel-2-l2a")
+        ).unwrap(), scenes);
+        assert!(query_cached_satellite_provider(
+            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query,
+            EnvironmentalProvider::NasaModis, None
+        ).unwrap().is_empty());
+        assert!(query_cached_satellite_provider(
+            &TrustedSessions, &SessionCredential::new("valid-session"), &store, &query,
+            EnvironmentalProvider::CopernicusSentinel2, Some("other")
+        ).unwrap().is_empty());
         let excluded = SatelliteSceneQuery::new(None, None, None, Some(5.0)).unwrap();
         assert!(query_cached_satellite_scenes(
             &TrustedSessions, &SessionCredential::new("valid-session"), &store, &excluded
