@@ -74,6 +74,35 @@ impl Fao56DailyWeather {
     }
 }
 
+/// Converts wind speed measured at a known height to the FAO-56 2 m height.
+ ///
+ /// Uses the logarithmic wind profile in FAO-56 equation 47. The measurement
+ /// height must be above the surface roughness domain represented by the
+ /// standard equation; supported input heights are 0.1 to 100 metres.
+pub fn convert_wind_speed_to_two_metres(
+    wind_speed_m_s: f64,
+    measurement_height_m: f64,
+) -> Result<f64, ReferenceEvapotranspirationError> {
+    if !wind_speed_m_s.is_finite()
+        || !measurement_height_m.is_finite()
+        || !(0.0..=75.0).contains(&wind_speed_m_s)
+        || !(0.1..=100.0).contains(&measurement_height_m)
+    {
+        return Err(ReferenceEvapotranspirationError::InvalidInput);
+    }
+
+    let logarithm_argument = 67.8 * measurement_height_m - 5.42;
+    if logarithm_argument <= 1.0 {
+        return Err(ReferenceEvapotranspirationError::InvalidInput);
+    }
+    let converted = wind_speed_m_s * 4.87 / logarithm_argument.ln();
+    if converted.is_finite() {
+        Ok(converted)
+    } else {
+        Err(ReferenceEvapotranspirationError::InvalidInput)
+    }
+}
+
 /// Calculates daily FAO-56 Penman-Monteith reference ET₀ in mm/day.
 ///
 /// This implementation uses mean relative humidity to estimate actual vapour
