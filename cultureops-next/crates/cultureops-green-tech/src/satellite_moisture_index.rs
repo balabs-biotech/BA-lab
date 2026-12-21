@@ -111,19 +111,45 @@ impl SatelliteNdmiProduct {
         })
     }
 
-    pub fn scene_id(&self) -> &str { &self.scene_id }
-    pub fn acquired_at(&self) -> i64 { self.acquired_at }
-    pub fn provider(&self) -> crate::EnvironmentalProvider { self.provider }
-    pub fn collection(&self) -> &str { &self.collection }
-    pub fn bbox_wgs84(&self) -> [f64; 4] { self.bbox_wgs84 }
-    pub fn nir_asset_key(&self) -> &str { &self.nir_asset_key }
-    pub fn swir_asset_key(&self) -> &str { &self.swir_asset_key }
-    pub fn valid_pixels(&self) -> usize { self.valid_pixels }
-    pub fn no_data_pixels(&self) -> usize { self.no_data_pixels }
-    pub fn minimum(&self) -> f64 { self.minimum }
-    pub fn maximum(&self) -> f64 { self.maximum }
-    pub fn mean(&self) -> f64 { self.mean }
-    pub fn algorithm_version(&self) -> &'static str { self.algorithm_version }
+    pub fn scene_id(&self) -> &str {
+        &self.scene_id
+    }
+    pub fn acquired_at(&self) -> i64 {
+        self.acquired_at
+    }
+    pub fn provider(&self) -> crate::EnvironmentalProvider {
+        self.provider
+    }
+    pub fn collection(&self) -> &str {
+        &self.collection
+    }
+    pub fn bbox_wgs84(&self) -> [f64; 4] {
+        self.bbox_wgs84
+    }
+    pub fn nir_asset_key(&self) -> &str {
+        &self.nir_asset_key
+    }
+    pub fn swir_asset_key(&self) -> &str {
+        &self.swir_asset_key
+    }
+    pub fn valid_pixels(&self) -> usize {
+        self.valid_pixels
+    }
+    pub fn no_data_pixels(&self) -> usize {
+        self.no_data_pixels
+    }
+    pub fn minimum(&self) -> f64 {
+        self.minimum
+    }
+    pub fn maximum(&self) -> f64 {
+        self.maximum
+    }
+    pub fn mean(&self) -> f64 {
+        self.mean
+    }
+    pub fn algorithm_version(&self) -> &'static str {
+        self.algorithm_version
+    }
 }
 
 #[cfg(test)]
@@ -140,14 +166,28 @@ mod tests {
             Some(4.0),
             [-1.0, 35.0, 2.0, 37.0],
             "https://catalogue.example/items/scene-ndmi-1",
-        ).unwrap();
+        )
+        .unwrap();
         SatelliteSceneEvidence::new(
             scene,
             vec![
-                SatelliteAssetDescriptor::new("B08", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
-                SatelliteAssetDescriptor::new("B11", Some("image/tiff".to_owned()), vec!["data".to_owned()]).unwrap(),
+                SatelliteAssetDescriptor::new(
+                    "B08",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+
+                SatelliteAssetDescriptor::new(
+                    "B11",
+                    Some("image/tiff".to_owned()),
+                    vec!["data".to_owned()],
+                )
+                .unwrap(),
+
             ],
-        ).unwrap()
+        )
+        .unwrap()
     }
 
     #[test]
@@ -176,9 +216,9 @@ mod tests {
 
     #[test]
     fn ndmi_product_retains_scene_and_band_provenance() {
-        let product = SatelliteNdmiProduct::new(
-            &evidence(), "B08", "B11", 80, 10, -0.4, 0.7, 0.25,
-        ).unwrap();
+        let product =
+            SatelliteNdmiProduct::new(&evidence(), "B08", "B11", 80, 10, -0.4, 0.7, 0.25)
+                .unwrap();
         assert_eq!(product.scene_id(), "scene-ndmi-1");
         assert_eq!(product.nir_asset_key(), "B08");
         assert_eq!(product.swir_asset_key(), "B11");
