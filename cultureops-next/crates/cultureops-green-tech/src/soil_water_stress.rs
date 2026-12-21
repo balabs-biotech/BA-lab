@@ -12,6 +12,7 @@ pub struct SoilWaterStressAssessment {
     total_available_water_mm: f64,
     readily_available_water_mm: f64,
     current_depletion_mm: f64,
+    current_water_content_m3_m3: f64,
     depletion_fraction: f64,
     stress_coefficient: f64,
     net_irrigation_to_threshold_mm: f64,
@@ -77,6 +78,7 @@ impl SoilWaterStressAssessment {
             total_available_water_mm,
             readily_available_water_mm,
             current_depletion_mm,
+            current_water_content_m3_m3,
             depletion_fraction,
             stress_coefficient,
             net_irrigation_to_threshold_mm,
@@ -90,6 +92,10 @@ impl SoilWaterStressAssessment {
     pub fn readily_available_water_mm(&self) -> f64 {
         self.readily_available_water_mm
     }
+    pub fn current_water_content_m3_m3(&self) -> f64 {
+        self.current_water_content_m3_m3
+    }
+
     pub fn current_depletion_mm(&self) -> f64 {
         self.current_depletion_mm
     }
