@@ -43,6 +43,27 @@ mod tests {
         assert_eq!(calculate_vapor_pressure_deficit_kpa(25.0, 100.0), Ok(0.0));
     }
 
+
+    #[test]
+    fn vapor_pressure_deficit_increases_with_temperature_at_fixed_humidity() {
+        let cool = calculate_vapor_pressure_deficit_kpa(15.0, 60.0).unwrap();
+        let warm = calculate_vapor_pressure_deficit_kpa(25.0, 60.0).unwrap();
+        assert!(warm > cool);
+    }
+
+    #[test]
+    fn vapor_pressure_deficit_decreases_with_humidity_at_fixed_temperature() {
+        let dry = calculate_vapor_pressure_deficit_kpa(25.0, 40.0).unwrap();
+        let humid = calculate_vapor_pressure_deficit_kpa(25.0, 80.0).unwrap();
+        assert!(dry > humid);
+    }
+
+    #[test]
+    fn zero_humidity_returns_saturation_vapour_pressure() {
+        let deficit = calculate_vapor_pressure_deficit_kpa(25.0, 0.0).unwrap();
+        assert!((deficit - 3.167).abs() < 0.01);
+    }
+
     #[test]
     fn vapor_pressure_deficit_rejects_non_physical_inputs() {
         assert_eq!(
