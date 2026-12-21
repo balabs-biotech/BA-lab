@@ -1,0 +1,10 @@
+[package]
+name = "cultureops-product-config"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Platform-neutral product identity and capability contracts for CultureOps applications"
+
+[lib]
+path = "src/lib.rs"
