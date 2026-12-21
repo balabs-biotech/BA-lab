@@ -1293,6 +1293,18 @@ where
     ).map_err(ModisNdviRuntimeError::Pipeline)?;
     let mut write = store.begin_local(&scope).map_err(ModisNdviRuntimeError::Storage)?;
     write.put_satellite_ndvi_product(&result.product).map_err(ModisNdviRuntimeError::Storage)?;
+    let provenance = cultureops_storage_sqlite::ModisNdviQualityProvenance {
+        scene_id: asset.scene_id.clone(),
+        quality_scene_id: quality_asset.scene_id.clone(),
+        quality_asset_key: quality_asset.key.clone(),
+        policy: match policy {
+            cultureops_application_adapters::Mcd43a2QualityPolicy::FullInversionsOnly =>
+                "full-inversions-only".to_owned(),
+        },
+        rejected_pixels: result.quality_rejected_pixels,
+    };
+    write.put_modis_ndvi_quality_provenance(&provenance)
+        .map_err(ModisNdviRuntimeError::Storage)?;
     write.commit().map_err(ModisNdviRuntimeError::Storage)?;
     Ok(result)
 }
