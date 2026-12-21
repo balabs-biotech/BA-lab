@@ -490,6 +490,46 @@ mod tests {
     }
 
     #[test]
+    fn root_zone_assessment_correlates_latest_sensor_and_sentinel_series() {
+        let first_evidence = satellite_evidence("scene-first", 900);
+        let second_evidence = satellite_evidence("scene-second", 990);
+        let products = vec![
+            SatelliteNdmiProduct::new(&first_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.25).unwrap(),
+            SatelliteNdmiProduct::new(&second_evidence, "B08", "B11", 90, 10, -0.2, 0.6, 0.15).unwrap(),
+        ];
+        let satellite_series = CanopyMoistureEvidenceSeries::from_products(&products).unwrap();
+        let sensor_series = SoilSensorEvidenceSeries::new(vec![
+            SoilSensorEvidence::new(900, 0.25).unwrap(),
+            SoilSensorEvidence::new(990, 0.16).unwrap(),
+            SoilSensorEvidence::new(1_010, 0.30).unwrap(),
+        ])
+        .unwrap();
+
+        let assessment = WaterStressEvidenceAssessment::correlate_evidence_series(
+            &root_zone(),
+            Some(&sensor_series),
+            Some(&satellite_series),
+            1_000,
+            100,
+            0.01,
+        )
+        .unwrap();
+
+        assert_eq!(
+            assessment.sensor_agreement(),
+            Some(WaterEvidenceAgreement::Consistent)
+        );
+        assert_eq!(
+            assessment.satellite_trend(),
+            Some(WaterEvidenceAgreement::Consistent)
+        );
+        assert_eq!(
+            assessment.satellite_freshness(),
+            Some(WaterEvidenceFreshness::Current)
+        );
+    }
+
+    #[test]
     fn sentinel_series_rejects_incompatible_scene_coverage() {
         let first_evidence = satellite_evidence("scene-first", 900);
         let second_scene = SatelliteScene::new(
