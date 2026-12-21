@@ -229,12 +229,36 @@ mod tests {
         )
         .unwrap();
         NasaPowerDailyResponse::new(vec![
-            NasaPowerDailyParameterSeries::new("T2M", "C", [("20260629", 24.0), ("20260630", 25.0), ("20260701", 26.0)]),
-            NasaPowerDailyParameterSeries::new("T2M_MIN", "C", [("20260629", 17.0), ("20260630", 18.0), ("20260701", 19.0)]),
-            NasaPowerDailyParameterSeries::new("T2M_MAX", "C", [("20260629", 30.0), ("20260630", 31.0), ("20260701", 32.0)]),
-            NasaPowerDailyParameterSeries::new("RH2M", "%", [("20260629", 55.0), ("20260630", 58.0), ("20260701", 60.0)]),
-            NasaPowerDailyParameterSeries::new("WS10M", "m/s", [("20260629", 2.0), ("20260630", 2.5), ("20260701", 3.0)]),
-            NasaPowerDailyParameterSeries::new("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", [("20260629", 6.0), ("20260630", 6.5), ("20260701", 7.0)]),
+            NasaPowerDailyParameterSeries::new(
+                "T2M",
+                "C",
+                [("20260629", 24.0), ("20260630", 25.0), ("20260701", 26.0)],
+            ),
+            NasaPowerDailyParameterSeries::new(
+                "T2M_MIN",
+                "C",
+                [("20260629", 17.0), ("20260630", 18.0), ("20260701", 19.0)],
+            ),
+            NasaPowerDailyParameterSeries::new(
+                "T2M_MAX",
+                "C",
+                [("20260629", 30.0), ("20260630", 31.0), ("20260701", 32.0)],
+            ),
+            NasaPowerDailyParameterSeries::new(
+                "RH2M",
+                "%",
+                [("20260629", 55.0), ("20260630", 58.0), ("20260701", 60.0)],
+            ),
+            NasaPowerDailyParameterSeries::new(
+                "WS10M",
+                "m/s",
+                [("20260629", 2.0), ("20260630", 2.5), ("20260701", 3.0)],
+            ),
+            NasaPowerDailyParameterSeries::new(
+                "ALLSKY_SFC_SW_DWN",
+                "kW-hr/m^2/day",
+                [("20260629", 6.0), ("20260630", 6.5), ("20260701", 7.0)],
+            ),
         ])
         .normalize(&request)
         .unwrap()
@@ -265,7 +289,11 @@ mod tests {
         );
 
         let request = NasaPowerDailyPointRequest::new(
-            36.75, 3.05, "20260629", "20260701", NasaPowerCommunity::Ag,
+            36.75,
+            3.05,
+            "20260629",
+            "20260701",
+            NasaPowerCommunity::Ag,
             vec![
                 NasaPowerParameter::TemperatureAt2M,
                 NasaPowerParameter::TemperatureMinimumAt2M,
@@ -274,15 +302,22 @@ mod tests {
                 NasaPowerParameter::WindSpeedAt10M,
                 NasaPowerParameter::AllSkySurfaceShortwaveRadiation,
             ],
-        ).unwrap();
+        )
+        .unwrap();
         let wrong_unit = NasaPowerDailyResponse::new(vec![
             NasaPowerDailyParameterSeries::new("T2M", "C", [("20260629", 24.0)]),
             NasaPowerDailyParameterSeries::new("T2M_MIN", "C", [("20260629", 17.0)]),
             NasaPowerDailyParameterSeries::new("T2M_MAX", "C", [("20260629", 30.0)]),
             NasaPowerDailyParameterSeries::new("RH2M", "%", [("20260629", 55.0)]),
             NasaPowerDailyParameterSeries::new("WS10M", "km/h", [("20260629", 2.0)]),
-            NasaPowerDailyParameterSeries::new("ALLSKY_SFC_SW_DWN", "kW-hr/m^2/day", [("20260629", 6.0)]),
-        ]).normalize(&request).unwrap();
+            NasaPowerDailyParameterSeries::new(
+                "ALLSKY_SFC_SW_DWN",
+                "kW-hr/m^2/day",
+                [("20260629", 6.0)],
+            ),
+        ])
+        .normalize(&request)
+        .unwrap();
         assert_eq!(
             NasaPowerFao56Series::from_daily_values(&wrong_unit, 100.0, 36.75),
             Err(NasaPowerFao56Error::InvalidUnit)
