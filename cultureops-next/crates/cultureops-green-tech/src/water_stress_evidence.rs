@@ -88,9 +88,7 @@ pub struct SoilSensorEvidenceSeries {
 }
 
 impl SoilSensorEvidenceSeries {
-    pub fn new(
-        observations: Vec<SoilSensorEvidence>,
-    ) -> Result<Self, WaterEvidenceError> {
+    pub fn new(observations: Vec<SoilSensorEvidence>) -> Result<Self, WaterEvidenceError> {
         if observations.is_empty() {
             return Err(WaterEvidenceError::EmptySensorSeries);
         }
