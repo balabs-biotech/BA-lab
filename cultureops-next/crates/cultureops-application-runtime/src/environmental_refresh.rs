@@ -412,7 +412,7 @@ mod tests {
             second,
             EnvironmentalRefreshOutcome::CacheHit {
                 observation_count: 1,
-                last_success_at: 1_799_971_300,
+                last_success_at: 1_800_057_700,
             }
         );
         assert_eq!(provider.calls.get(), 1);
@@ -434,7 +434,7 @@ mod tests {
             &query,
             &[parameter],
             EnvironmentalRefreshSchedule::new(3_600).unwrap(),
-            1_799_971_500,
+            1_800_057_900,
         );
         assert!(matches!(
             result,
