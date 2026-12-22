@@ -126,6 +126,7 @@ const chapterNavigation = readFileSync('ecosystem/chapter-navigation.js', 'utf8'
 const chapterOrder = [...chapterNavigation.matchAll(/\{id:'([^']+)'/g)].map(match => match[1]);
 assert.deepEqual(chapterOrder, ['home','featured','research','network','catalogue','method','about'], 'The horizontal chapters must follow the same editorial order as the primary navigation');
 assert.ok(chapterNavigation.includes('86*i/Math.max(1,groups.length-1)'), 'The neural rail must distribute chapter markers dynamically for all seven chapters');
+assert.ok(chapterNavigation.includes('missingSections.length||missingExtras.length') && chapterNavigation.includes('unassigned.length'), 'Chapter assembly must fail visibly when required sections or extra editorial blocks are missing or unassigned');
 assert.ok(chapterNavigation.includes('{x:40,y:42},{x:46,y:128},{x:34,y:213},{x:44,y:300},{x:38,y:387},{x:46,y:472},{x:38,y:558}'), 'The neural motif must provide one visible anchor for each of the seven chapters');
 const primaryNav = [...html.matchAll(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/g)][0]?.[1] || '';
 const primaryNavOrder = [...primaryNav.matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
