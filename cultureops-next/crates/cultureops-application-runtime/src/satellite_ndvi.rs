@@ -1543,7 +1543,7 @@ where
         .load_satellite_scene_evidence(&request.asset.scene_id)
         .map_err(ModisNdviRuntimeError::Storage)?;
     let quality_evidence = read
-        .load_satellite_scene_evidence(&request.quality_request.asset.scene_id)
+        .load_satellite_scene_evidence(&request.quality_asset.scene_id)
         .map_err(ModisNdviRuntimeError::Storage)?;
     read.commit().map_err(ModisNdviRuntimeError::Storage)?;
     let evidence = evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
@@ -1566,9 +1566,9 @@ where
         .map_err(ModisNdviRuntimeError::Storage)?;
     let provenance = cultureops_storage_sqlite::ModisNdviQualityProvenance {
         scene_id: request.asset.scene_id.clone(),
-        quality_scene_id: request.quality_request.asset.scene_id.clone(),
-        quality_asset_key: quality_asset.key.clone(),
-        policy: match policy {
+        quality_scene_id: request.quality_asset.scene_id.clone(),
+        quality_asset_key: request.quality_asset.key.clone(),
+        policy: match request.policy {
             cultureops_application_adapters::Mcd43a2QualityPolicy::FullInversionsOnly => {
                 "full-inversions-only".to_owned()
             }
