@@ -1,3 +1,168 @@
+//! Native OAuth2 + Process API transport for Copernicus Data Space Sentinel Hub.
+
+use crate::{build_sentinelhub_ndvi_process_body, SentinelHubNdviRequest};
+use serde_json::Value;
+use std::io::Read;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+const TOKEN_URL: &str = "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token";
+const PROCESS_URL: &str = "https://sh.dataspace.copernicus.eu/process/v1";
+const MAX_TOKEN_RESPONSE_BYTES: u64 = 1024 * 1024;
+const MAX_GEOTIFF_RESPONSE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// OAuth client credentials. Values are intentionally neither Debug nor Clone.
+pub struct SentinelHubCredentials {
+    client_id: String,
+    client_secret: String,
+}
+
+impl SentinelHubCredentials {
+    pub fn new(client_id: impl Into<String>, client_secret: impl Into<String>) -> Result<Self, SentinelHubOAuthError> {
+        let client_id = client_id.into();
+        let client_secret = client_secret.into();
+        if client_id.trim().is_empty() || client_secret.trim().is_empty() {
+            return Err(SentinelHubOAuthError::MissingCredentials);
+        }
+        Ok(Self { client_id, client_secret })
+    }
+}
+
+/// Authentication or provider transport failures. Never contains credentials or tokens.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum SentinelHubOAuthError {
+    MissingCredentials,
+    InvalidTokenResponse,
+    TokenRequestFailed(u16),
+    ProcessRequestFailed(u16),
+    ResponseTooLarge,
+    Transport,
+    InvalidRequest(crate::SentinelHubRequestError),
+    TokenCachePoisoned,
+}
+
+impl From<crate::SentinelHubRequestError> for SentinelHubOAuthError {
+    fn from(error: crate::SentinelHubRequestError) -> Self { Self::InvalidRequest(error) }
+}
+
+/// Process result containing the provider-produced GeoTIFF bytes.
+pub struct SentinelHubGeoTiffResponse {
+    pub bytes: Vec<u8>,
+}
+
+/// Cached bearer token with a safety margin before expiry.
+struct CachedToken {
+    value: String,
+    refresh_at: Instant,
+}
+
+/// Blocking native client. Run it away from UI threads.
+pub struct SentinelHubNativeClient {
+    agent: ureq::Agent,
+    credentials: SentinelHubCredentials,
+    token: Mutex<Option<CachedToken>>,
+}
+
+impl SentinelHubNativeClient {
+    pub fn new(credentials: SentinelHubCredentials) -> Self {
+        Self {
+            agent: ureq::AgentBuilder::new()
+                .timeout(Duration::from_secs(60))
+                .build(),
+            credentials,
+            token: Mutex::new(None),
+        }
+    }
+
+    /// Fetches an AOI NDVI GeoTIFF, reusing the OAuth token until shortly before expiry.
+    pub fn fetch_ndvi_geotiff(
+        &self,
+        request: &SentinelHubNdviRequest,
+    ) -> Result<SentinelHubGeoTiffResponse, SentinelHubOAuthError> {
+        let body = build_sentinelhub_ndvi_process_body(request)?;
+        let token = self.access_token()?;
+        let response = self.agent.post(PROCESS_URL)
+            .set("Authorization", &format!("Bearer {token}"))
+            .set("Content-Type", "application/json")
+            .set("Accept", "image/tiff")
+            .send_string(&body)
+            .map_err(|error| match error {
+                ureq::Error::Status(code, _) => SentinelHubOAuthError::ProcessRequestFailed(code),
+                ureq::Error::Transport(_) => SentinelHubOAuthError::Transport,
+            })?;
+
+        let mut bytes = Vec::new();
+        response.into_reader()
+            .take(MAX_GEOTIFF_RESPONSE_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| SentinelHubOAuthError::Transport)?;
+        if bytes.len() as u64 > MAX_GEOTIFF_RESPONSE_BYTES {
+            return Err(SentinelHubOAuthError::ResponseTooLarge);
+        }
+        if bytes.is_empty() {
+            return Err(SentinelHubOAuthError::InvalidTokenResponse);
+        }
+        Ok(SentinelHubGeoTiffResponse { bytes })
+    }
+
+    fn access_token(&self) -> Result<String, SentinelHubOAuthError> {
+        let mut cached = self.token.lock().map_err(|_| SentinelHubOAuthError::TokenCachePoisoned)?;
+        if let Some(token) = cached.as_ref() {
+            if Instant::now() < token.refresh_at {
+                return Ok(token.value.clone());
+            }
+        }
+
+        let form = build_sentinelhub_oauth_form(
+            &self.credentials.client_id,
+            &self.credentials.client_secret,
+        )?;
+        let response = self.agent.post(TOKEN_URL)
+            .set("Content-Type", "application/x-www-form-urlencoded")
+            .send_string(&form)
+            .map_err(|error| match error {
+                ureq::Error::Status(code, _) => SentinelHubOAuthError::TokenRequestFailed(code),
+                ureq::Error::Transport(_) => SentinelHubOAuthError::Transport,
+            })?;
+
+        let mut raw = Vec::new();
+        response.into_reader().take(MAX_TOKEN_RESPONSE_BYTES + 1)
+            .read_to_end(&mut raw).map_err(|_| SentinelHubOAuthError::Transport)?;
+        if raw.len() as u64 > MAX_TOKEN_RESPONSE_BYTES {
+            return Err(SentinelHubOAuthError::ResponseTooLarge);
+        }
+        let value: Value = serde_json::from_slice(&raw)
+            .map_err(|_| SentinelHubOAuthError::InvalidTokenResponse)?;
+        let access_token = value.get("access_token").and_then(Value::as_str)
+            .filter(|token| !token.trim().is_empty())
+            .ok_or(SentinelHubOAuthError::InvalidTokenResponse)?;
+        let expires_in = value.get("expires_in").and_then(Value::as_u64)
+            .ok_or(SentinelHubOAuthError::InvalidTokenResponse)?;
+        if expires_in <= 30 {
+            return Err(SentinelHubOAuthError::InvalidTokenResponse);
+        }
+        let refresh_at = Instant::now() + Duration::from_secs(expires_in - 30);
+        let access_token = access_token.to_owned();
+        *cached = Some(CachedToken { value: access_token.clone(), refresh_at });
+        Ok(access_token)
+    }
+}
+
+/// Creates an RFC 3986 form body without exposing the credentials in errors.
+fn build_sentinelhub_oauth_form(
+    client_id: &str,
+    client_secret: &str,
+) -> Result<String, SentinelHubOAuthError> {
+    if client_id.trim().is_empty() || client_secret.trim().is_empty() {
+        return Err(SentinelHubOAuthError::MissingCredentials);
+    }
+    Ok(url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("grant_type", "client_credentials")
+        .append_pair("client_id", client_id)
+        .append_pair("client_secret", client_secret)
+        .finish())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -14,13 +179,13 @@ mod tests {
 
     #[test]
     fn rejects_empty_oauth_credentials_without_echoing_them() {
-        assert_eq!(
-            build_sentinelhub_oauth_form("", "secret"),
-            Err(SentinelHubOAuthError::MissingCredentials)
-        );
-        assert_eq!(
-            build_sentinelhub_oauth_form("client", ""),
-            Err(SentinelHubOAuthError::MissingCredentials)
-        );
+        assert_eq!(build_sentinelhub_oauth_form("", "secret"), Err(SentinelHubOAuthError::MissingCredentials));
+        assert_eq!(build_sentinelhub_oauth_form("client", ""), Err(SentinelHubOAuthError::MissingCredentials));
+    }
+
+    #[test]
+    fn credentials_constructor_rejects_whitespace_only_values() {
+        assert!(matches!(SentinelHubCredentials::new(" ", "secret"), Err(SentinelHubOAuthError::MissingCredentials)));
+        assert!(matches!(SentinelHubCredentials::new("client", " "), Err(SentinelHubOAuthError::MissingCredentials)));
     }
 }
