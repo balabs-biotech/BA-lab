@@ -112,10 +112,10 @@ assert.ok(publicExplorerJs.includes('hovered=null') && publicExplorerJs.includes
 assert.ok(sharedPixiJs.includes('hovered=null') && sharedPixiJs.includes('hovered?.id===n.id'), 'The PixiJS renderer must visibly highlight the hovered biological node');
 assert.ok(publicExplorerJs.includes('IntersectionObserver') && publicExplorerJs.includes('document.hidden') && publicExplorerJs.includes('function startAnimation()'), 'The animated explorer must pause rendering when off-screen or when the browser tab is hidden');
 
-assert.ok(publicExplorerJs.includes('const labelSafeEnvelope=mobile?88:280;'), 'The overview camera must reserve enough horizontal space for labels on narrow portrait screens');
+assert.ok(publicExplorerJs.includes('const labelSafeEnvelope=mobile?160:280;'), 'The overview camera must reserve enough horizontal space for labels on narrow portrait screens');
 assert.ok(publicExplorerJs.includes('nodes.filter(n=>n.level<=3&&Number.isFinite(n.x)&&Number.isFinite(n.y))'), 'The initial overview camera must include the deepest Notion hierarchy generation so its links are visible from the start');
 
-assert.ok(publicExplorerJs.includes('const overviewScaleBoost=mobile?1.18:1.26;') && publicExplorerJs.includes('Math.min(scaleX,scaleY)*overviewScaleBoost'), 'The public overview must use a measured viewport-specific scale boost to make the full network occupy more of the available field');
+assert.ok(publicExplorerJs.includes('const overviewScaleBoost=mobile?1.08:1.26;') && publicExplorerJs.includes('Math.min(scaleX,scaleY)*overviewScaleBoost'), 'The public overview must use a measured viewport-specific scale boost to make the full network occupy more of the available field');
 assert.ok(publicExplorerJs.includes('const tabletTopSafeOffset=w>=600&&w<1000?46:0;') && publicExplorerJs.includes('y:-origin.y*targetScale+tabletTopSafeOffset'), 'Portrait tablet overview must reserve a top-safe band for the full-width title');
 
 assert.ok(publicExplorerJs.includes('targetScale=next;startAnimation();'), 'Every zoom action must explicitly resume the camera animation after the observer pauses it');
