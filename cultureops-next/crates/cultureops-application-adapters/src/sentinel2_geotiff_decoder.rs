@@ -244,7 +244,6 @@ mod tests {
             .epsg(epsg)
             .pixel_scale(10.0, 10.0)
             .origin(500_000.0, 4_500_000.0)
-            .tile_size(4, 4)
             .write_2d(path, data.view())
             .unwrap();
         fs::read(path).unwrap()
