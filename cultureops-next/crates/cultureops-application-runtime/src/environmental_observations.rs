@@ -23,6 +23,14 @@ pub enum EnvironmentalObservationRuntimeError<E> {
     MissingSiteElevation,
 }
 
+/// Shared dependencies for authenticated environmental queries.
+pub struct AuthenticatedEnvironmentalContext<'a, S> {
+    pub sessions: &'a S,
+    pub credential: &'a SessionCredential,
+    pub store: &'a SqliteLocalStore,
+    pub sites: &'a EnvironmentalSiteRegister,
+}
+
 /// Rebuilds a FAO-56 weather series exclusively from accepted NASA POWER
 /// observations in the authenticated user's local storage scope.
 pub fn load_authenticated_nasa_power_fao56_series<S>(
@@ -342,10 +350,7 @@ where
 
 /// Loads one authenticated provider/parameter series intersecting an inclusive time window.
 pub fn load_authenticated_environmental_series_in_window<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     location_id: &cultureops_green_tech::EnvironmentalLocationId,
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
@@ -358,6 +363,7 @@ pub fn load_authenticated_environmental_series_in_window<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -390,10 +396,7 @@ where
 
 /// Loads an authenticated NDVI-to-environmental coverage timeline for one site.
 pub fn load_authenticated_ndvi_environmental_coverage<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     products: &[cultureops_green_tech::SatelliteNdviProduct],
     provider: cultureops_green_tech::EnvironmentalProvider,
@@ -405,6 +408,7 @@ pub fn load_authenticated_ndvi_environmental_coverage<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -428,10 +432,7 @@ where
 
 /// Loads an authenticated NDMI-to-environmental coverage timeline for one site.
 pub fn load_authenticated_ndmi_environmental_coverage<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     products: &[cultureops_green_tech::SatelliteNdmiProduct],
     provider: cultureops_green_tech::EnvironmentalProvider,
@@ -443,6 +444,7 @@ pub fn load_authenticated_ndmi_environmental_coverage<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -467,10 +469,7 @@ where
 /// Computes an authenticated NDVI/environment correlation from uniquely matched,
 /// accepted observations in the caller's local scope.
 pub fn summarize_authenticated_ndvi_environmental_correlation<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     products: &[cultureops_green_tech::SatelliteNdviProduct],
     provider: cultureops_green_tech::EnvironmentalProvider,
@@ -480,6 +479,7 @@ pub fn summarize_authenticated_ndvi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -505,10 +505,7 @@ where
 /// Computes an authenticated NDMI/environment correlation. NDMI remains a
 /// canopy-water proxy; this result must not be interpreted as direct soil moisture.
 pub fn summarize_authenticated_ndmi_environmental_correlation<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     products: &[cultureops_green_tech::SatelliteNdmiProduct],
     provider: cultureops_green_tech::EnvironmentalProvider,
@@ -518,6 +515,7 @@ pub fn summarize_authenticated_ndmi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -545,10 +543,7 @@ where
 /// Both datasets are read in the same transaction; callers cannot mix another
 /// user's cached scenes into the calculation.
 pub fn summarize_authenticated_stored_ndvi_environmental_correlation<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
@@ -557,6 +552,7 @@ pub fn summarize_authenticated_stored_ndvi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -585,10 +581,7 @@ where
 /// Computes NDMI/environment correlation from the authenticated user's persisted
 /// NDMI scenes and observations. NDMI is a canopy-water proxy, not direct soil moisture.
 pub fn summarize_authenticated_stored_ndmi_environmental_correlation<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
@@ -597,6 +590,7 @@ pub fn summarize_authenticated_stored_ndmi_environmental_correlation<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -626,10 +620,7 @@ where
 /// acquisition instant and WGS84 footprint. The registered site must fall inside
 /// the footprint; observation quality and units are returned without alteration.
 pub fn load_authenticated_environmental_evidence_for_satellite<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     footprint_wgs84: [f64; 4],
     provider: cultureops_green_tech::EnvironmentalProvider,
@@ -642,6 +633,7 @@ pub fn load_authenticated_environmental_evidence_for_satellite<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -674,10 +666,7 @@ where
 
 /// Loads authenticated observations aligned directly to an NDVI product.
 pub fn load_authenticated_environmental_evidence_for_ndvi<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     product: &cultureops_green_tech::SatelliteNdviProduct,
     provider: cultureops_green_tech::EnvironmentalProvider,
@@ -689,11 +678,14 @@ pub fn load_authenticated_environmental_evidence_for_ndvi<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     load_authenticated_environmental_evidence_for_satellite(
-        sessions,
-        credential,
-        store,
-        sites,
+        &AuthenticatedEnvironmentalContext {
+            sessions: sessions,
+            credential: credential,
+            store: store,
+            sites: sites,
+        },
         site,
         product.bbox_wgs84(),
         provider,
@@ -705,10 +697,7 @@ where
 /// Loads authenticated observations aligned directly to an NDMI product.
 /// NDMI is retained as a canopy-water proxy, not a direct soil-moisture measure.
 pub fn load_authenticated_environmental_evidence_for_ndmi<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     site: &cultureops_green_tech::EnvironmentalSite,
     product: &cultureops_green_tech::SatelliteNdmiProduct,
     provider: cultureops_green_tech::EnvironmentalProvider,
@@ -720,11 +709,14 @@ pub fn load_authenticated_environmental_evidence_for_ndmi<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     load_authenticated_environmental_evidence_for_satellite(
-        sessions,
-        credential,
-        store,
-        sites,
+        &AuthenticatedEnvironmentalContext {
+            sessions: sessions,
+            credential: credential,
+            store: store,
+            sites: sites,
+        },
         site,
         product.bbox_wgs84(),
         provider,
@@ -735,10 +727,7 @@ where
 
 /// Loads authenticated provider observations covering one acquisition instant.
 pub fn load_authenticated_environmental_evidence_at<S>(
-    sessions: &S,
-    credential: &SessionCredential,
-    store: &SqliteLocalStore,
-    sites: &EnvironmentalSiteRegister,
+    query: &AuthenticatedEnvironmentalContext<'_, S>,
     location_id: &cultureops_green_tech::EnvironmentalLocationId,
     provider: cultureops_green_tech::EnvironmentalProvider,
     parameter_code: &str,
@@ -750,6 +739,7 @@ pub fn load_authenticated_environmental_evidence_at<S>(
 where
     S: SessionAuthenticationPort,
 {
+    let AuthenticatedEnvironmentalContext { sessions, credential, store, sites } = *query;
     if credential.is_empty() {
         return Err(EnvironmentalObservationRuntimeError::MissingCredential);
     }
@@ -856,10 +846,12 @@ mod tests {
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
 
         let result = summarize_authenticated_ndvi_environmental_correlation(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             &site,
             &[],
             EnvironmentalProvider::NasaPower,
@@ -875,10 +867,12 @@ mod tests {
 
         let missing_credential = SessionCredential::new("");
         let unauthorized = summarize_authenticated_ndmi_environmental_correlation(
-            &sessions,
-            &missing_credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &missing_credential,
+                store: &store,
+                sites: &sites,
+            },
             &site,
             &[],
             EnvironmentalProvider::NasaPower,
@@ -922,10 +916,12 @@ mod tests {
         let sites = EnvironmentalSiteRegister::new(vec![site.clone()]).unwrap();
 
         let ndvi = summarize_authenticated_stored_ndvi_environmental_correlation(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             &site,
             EnvironmentalProvider::NasaPower,
             "PRECTOTCORR",
@@ -939,10 +935,12 @@ mod tests {
         ));
 
         let ndmi = summarize_authenticated_stored_ndmi_environmental_correlation(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             &site,
             EnvironmentalProvider::NasaPower,
             "PRECTOTCORR",
@@ -1025,10 +1023,12 @@ mod tests {
             "https://power.larc.nasa.gov/api/"
         );
         let windowed = load_authenticated_environmental_series_in_window(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             &EnvironmentalLocationId::parse("plot-1").unwrap(),
             EnvironmentalProvider::NasaPower,
             "PRECTOTCORR",
@@ -1040,10 +1040,12 @@ mod tests {
         assert_eq!(windowed[0].unit_code(), "mm");
 
         let at_acquisition = load_authenticated_environmental_evidence_at(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             &EnvironmentalLocationId::parse("plot-1").unwrap(),
             EnvironmentalProvider::NasaPower,
             "PRECTOTCORR",
@@ -1054,10 +1056,12 @@ mod tests {
         assert_eq!(at_acquisition[0].id().as_str(), "nasa-power-1");
         assert_eq!(at_acquisition[0].unit_code(), "mm");
         let outside_interval = load_authenticated_environmental_evidence_at(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             &EnvironmentalLocationId::parse("plot-1").unwrap(),
             EnvironmentalProvider::NasaPower,
             "PRECTOTCORR",
@@ -1067,10 +1071,12 @@ mod tests {
         assert!(outside_interval.is_empty());
 
         let aligned = load_authenticated_environmental_evidence_for_satellite(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             sites
                 .site(&EnvironmentalLocationId::parse("plot-1").unwrap())
                 .unwrap(),
@@ -1083,10 +1089,12 @@ mod tests {
         assert_eq!(aligned.len(), 1);
         assert_eq!(aligned[0].id().as_str(), "nasa-power-1");
         let outside_footprint = load_authenticated_environmental_evidence_for_satellite(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
+            &AuthenticatedEnvironmentalContext {
+                sessions: &sessions,
+                credential: &credential,
+                store: &store,
+                sites: &sites,
+            },
             sites
                 .site(&EnvironmentalLocationId::parse("plot-1").unwrap())
                 .unwrap(),
