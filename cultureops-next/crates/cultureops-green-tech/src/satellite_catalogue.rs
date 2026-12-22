@@ -378,7 +378,7 @@ impl SatelliteSceneCatalogue {
                 if query.max_cloud_cover_pct.is_some_and(|maximum| {
                     scene
                         .cloud_cover_pct()
-                        .map_or(true, |cloud_cover| cloud_cover > maximum)
+                        .is_none_or(|cloud_cover| cloud_cover > maximum)
                 }) {
                     return false;
                 }
