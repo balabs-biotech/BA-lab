@@ -422,3 +422,13 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Complément de test : le fixture JP2 place maintenant un échantillon NoData à zéro et vérifie qu'il reste absent après décodage, puis vérifie la calibration d'un échantillon valide. Commit : `2b42df077d2590569885a00b18a1f8212585b605`. Aucun workflow ni statut CI n'est encore remonté pour cette tête.
 
 - Matrice CI élargie à `1.80.0`, `1.88.0` et `stable` : commit `f2bd35ec04b023f2dbd76225fa6bfa041017a797`. Les exécutions correspondantes restent à confirmer.
+
+
+## Correction JP2 — calibration obligatoire (22 décembre 2026)
+
+- Un contrôle complémentaire a identifié un risque scientifique : si les métadonnées STAC `raster:bands` étaient absentes, le décodeur JP2 renvoyait auparavant les DN bruts comme s'il s'agissait de réflectance physique.
+- Test de régression ajouté en premier : `rejects_jp2_without_raster_band_calibration_metadata`.
+- Correctif : le décodeur refuse désormais un asset JP2 sans métadonnées de calibration de bande. La calibration NoData/scale/offset n'a plus de chemin de contournement silencieux.
+- Commits : test `c8af386f59e361a8aefa39bc7c7b04b651862bea`, correctif `aaec23df56c617c67f429314299611b66572f69f`.
+- Validation : code et test présents sur la branche. Aucun run GitHub Actions n'est disponible pour ces commits à ce stade ; résultat d'exécution non revendiqué.
+- Les ratios officiels restent inchangés : Green Tech **4/7 = 57,14 %** ; données satellitaires historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
