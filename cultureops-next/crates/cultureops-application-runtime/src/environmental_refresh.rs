@@ -13,6 +13,8 @@ use cultureops_green_tech::{
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
 const SECONDS_PER_DAY: i64 = 86_400;
+const MAX_REFRESH_DAYS: usize = 366;
+const MAX_REFRESH_PARAMETERS: usize = 32;
 
 /// Result of a cache-aware provider refresh.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -34,6 +36,8 @@ pub enum EnvironmentalRefreshOutcome {
 pub enum EnvironmentalRefreshValidationError {
     EmptyParameters,
     DuplicateParameter,
+    TooManyParameters,
+    WindowTooLarge,
     NoCompleteUtcDays,
     EmptyProviderBatch,
     WrongProvider,
@@ -87,6 +91,11 @@ where
         ));
     }
     let mut expected_parameters = BTreeSet::new();
+    if parameter_codes.len() > MAX_REFRESH_PARAMETERS {
+        return Err(EnvironmentalRefreshError::InvalidBatch(
+            EnvironmentalRefreshValidationError::TooManyParameters,
+        ));
+    }
     for parameter in parameter_codes {
         if !expected_parameters.insert(parameter.as_str()) {
             return Err(EnvironmentalRefreshError::InvalidBatch(
@@ -99,6 +108,11 @@ where
     if days.is_empty() {
         return Err(EnvironmentalRefreshError::InvalidBatch(
             EnvironmentalRefreshValidationError::NoCompleteUtcDays,
+        ));
+    }
+    if days.len() > MAX_REFRESH_DAYS {
+        return Err(EnvironmentalRefreshError::InvalidBatch(
+            EnvironmentalRefreshValidationError::WindowTooLarge,
         ));
     }
 
@@ -417,6 +431,38 @@ mod tests {
         );
         assert_eq!(provider.calls.get(), 1);
 
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn refresh_rejects_windows_larger_than_provider_limit_before_network_access() {
+        let (sessions, credential, store, sites, query, provider, parameter, path) = fixture();
+        let oversized = EnvironmentalContextQuery::new(
+            query.location_id().clone(),
+            query.observed_from(),
+            query.observed_from() + 367 * SECONDS_PER_DAY,
+        )
+        .unwrap();
+        let result = refresh_authenticated_daily_environmental_observations(
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &provider,
+            EnvironmentalProvider::NasaPower,
+            &oversized,
+            &[parameter],
+            EnvironmentalRefreshSchedule::new(3_600).unwrap(),
+            1_800_057_900,
+        );
+        assert!(matches!(
+            result,
+            Err(EnvironmentalRefreshError::InvalidBatch(
+                EnvironmentalRefreshValidationError::WindowTooLarge
+            ))
+        ));
+        assert_eq!(provider.calls.get(), 0);
         drop(store);
         let _ = std::fs::remove_file(path);
     }
