@@ -60,6 +60,9 @@ assert.ok(css.includes('@media(max-width:560px)'));
 assert.equal((html.match(/class="product-catalogue-card"/g)||[]).length,12,'Public catalogue should expose 12 documented references');
 assert.ok(html.includes('Sétif, Algérie'));
 assert.ok(html.includes('Photographies documentaires des méthodes de culture'));
+assert.ok(html.includes('id="inlineExplorer"'),'The Vernpixi 2D explorer remains the active public domain map');
+assert.ok(html.includes('<div class="view universe-closed" id="mainView" hidden aria-hidden="true">'),
+  'The retired 3D orbit prototype must remain hidden from the public journey');
 
 
 const nav=html.match(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/)?.[1] ?? '';
