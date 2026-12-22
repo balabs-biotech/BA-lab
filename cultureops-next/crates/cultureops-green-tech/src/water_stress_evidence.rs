@@ -1,8 +1,8 @@
 //! Time-aware correlation of root-zone, in-situ and canopy-moisture evidence.
 
 use crate::{
-    compare_ndmi_products, NasaPowerRootZoneStressSeries,
-    SatelliteNdmiProduct, SoilWaterStressAssessment, SoilWaterStressLevel,
+    compare_ndmi_products, NasaPowerRootZoneStressSeries, SatelliteNdmiProduct,
+    SoilWaterStressAssessment, SoilWaterStressLevel,
 };
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
