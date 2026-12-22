@@ -2,10 +2,9 @@
 
 use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
 use cultureops_green_tech::{
-    CanopyMoistureEvidenceSeries, EnvironmentalSite,
-    EnvironmentalSiteRegister, NasaPowerRootZoneStressSeries,
-    SoilSensorEvidence, SoilSensorEvidenceSeries, WaterEvidenceError,
-    WaterStressEvidenceTimeline,
+    CanopyMoistureEvidenceSeries, EnvironmentalSite, EnvironmentalSiteRegister,
+    NasaPowerRootZoneStressSeries, SoilSensorEvidence, SoilSensorEvidenceSeries,
+    WaterEvidenceError, WaterStressEvidenceTimeline,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -115,8 +114,7 @@ where
         .into_iter()
         .filter(|product| {
             let [west, south, east, north] = product.bbox_wgs84();
-            (west..=east).contains(&site.longitude())
-                && (south..=north).contains(&site.latitude())
+            (west..=east).contains(&site.longitude()) && (south..=north).contains(&site.latitude())
         })
         .collect::<Vec<_>>();
     let canopy_series = if site_ndmi.is_empty() {
@@ -145,9 +143,9 @@ mod tests {
         ApplicationContext, ApplicationTransaction, OrganizationId, RequestId, UserId,
     };
     use cultureops_green_tech::{
-        DailyWaterBalanceInputs, EnvironmentalLocationId, EnvironmentalSensor, EnvironmentalTelemetry,
-        EnvironmentalTelemetryRegister, EnvironmentalSensorRegister, NasaPowerDailyValue,
-        NasaPowerWaterBalanceSeries,
+        DailyWaterBalanceInputs, EnvironmentalLocationId, EnvironmentalSensor,
+        EnvironmentalSensorRegister, EnvironmentalTelemetry, EnvironmentalTelemetryRegister,
+        NasaPowerDailyValue, NasaPowerWaterBalanceSeries,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -192,9 +190,7 @@ mod tests {
         )];
         NasaPowerWaterBalanceSeries::from_daily_values(
             &precipitation,
-            &[DailyWaterBalanceInputs::new(
-                "20260101", 0.0, 0.0, 0.0, 3.0,
-            )],
+            &[DailyWaterBalanceInputs::new("20260101", 0.0, 0.0, 0.0, 3.0)],
         )
         .unwrap()
         .assess_root_zone_stress(50.0, 0.30, 0.10, 600.0, 0.5)
@@ -227,11 +223,8 @@ mod tests {
             None,
         )
         .unwrap();
-        let sensors = cultureops_green_tech::EnvironmentalSensorRegister::new(
-            vec![sensor],
-            &sites,
-        )
-        .unwrap();
+        let sensors =
+            cultureops_green_tech::EnvironmentalSensorRegister::new(vec![sensor], &sites).unwrap();
         let reading = EnvironmentalTelemetry::new(
             "root-zone-reading",
             "root-zone-probe",
@@ -241,8 +234,7 @@ mod tests {
             1_767_268_800,
         )
         .unwrap();
-        let telemetry =
-            EnvironmentalTelemetryRegister::new(vec![reading], &sensors).unwrap();
+        let telemetry = EnvironmentalTelemetryRegister::new(vec![reading], &sensors).unwrap();
         let mut seed = store.begin_local(&scope).unwrap();
         seed.save_environmental_sensors(&sensors).unwrap();
         seed.save_environmental_telemetry(&telemetry).unwrap();
@@ -272,9 +264,7 @@ mod tests {
             Some(1_767_268_800)
         );
         assert_eq!(
-            timeline.days()[0]
-                .evidence()
-                .sensor_water_content_m3_m3(),
+            timeline.days()[0].evidence().sensor_water_content_m3_m3(),
             Some(0.16)
         );
 
