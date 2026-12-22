@@ -6,6 +6,9 @@ pub use environmental_observations::*;
 mod environmental_timeline;
 pub use environmental_timeline::*;
 
+mod water_stress_runtime;
+pub use water_stress_runtime::*;
+
 mod satellite_catalogue;
 pub use satellite_catalogue::*;
 
