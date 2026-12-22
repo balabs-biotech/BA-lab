@@ -255,8 +255,8 @@ mod tests {
             .unwrap();
 
         assert_eq!((decoded.width(), decoded.height()), (8, 8));
-        assert_eq!(decoded.samples()[0], Some(0.1));
-        assert_eq!(decoded.samples()[1], Some(0.1001));
+        assert!((decoded.samples()[0].unwrap() - 0.1).abs() < 1e-12);
+        assert!((decoded.samples()[1].unwrap() - 0.1001).abs() < 1e-12);
         assert_eq!(decoded.grid().unwrap().crs(), "EPSG:32631");
         assert_eq!(decoded.grid().unwrap().transform()[2], 500_000.0);
     }
