@@ -50,15 +50,6 @@ pub use sentinel2_ndvi::{
     Sentinel2TemporalChangeError,
 };
 
-pub use stac_catalogue::{
-    build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
-    decode_stac_item_records, search_and_persist_satellite_evidence, select_mcd43a4_data_asset,
-    SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
-    StacAssetHttpTransport, StacAssetMetadata, StacAssetProjectionMetadata, StacClientError,
-    StacDecodeError, StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacHttpTransport,
-    StacItemSearchClient, StacProviderConfig, StacProviderConfigError, StacRasterBandMetadata,
-    StacResolvedAsset, StacSceneRecord, StacSearchError,
-};
 pub use biological_reference::MycologyBiologicalReferenceResolver;
 pub use composed_relationships::{
     CompositeCrossDomainReferenceResolver, ResolvedCrossDomainLinkValidator,
@@ -98,6 +89,15 @@ pub use nasa_power::{
     NasaPowerClock, NasaPowerDailyClient, NasaPowerDecodeError,
     NasaPowerEnvironmentalContextProvider, NasaPowerHttpTransport, NasaPowerProviderError,
     NasaPowerQueryError, NasaPowerSiteResolver,
+};
+pub use stac_catalogue::{
+    build_stac_item_search_body, decode_stac_item_collection, decode_stac_item_record,
+    decode_stac_item_records, search_and_persist_satellite_evidence, select_mcd43a4_data_asset,
+    SatelliteEvidenceIngestionError, StacAssetDownloadError, StacAssetHttpResponse,
+    StacAssetHttpTransport, StacAssetMetadata, StacAssetProjectionMetadata, StacClientError,
+    StacDecodeError, StacDownloadedAsset, StacDownloadedAssetWithMetadata, StacHttpTransport,
+    StacItemSearchClient, StacProviderConfig, StacProviderConfigError, StacRasterBandMetadata,
+    StacResolvedAsset, StacSceneRecord, StacSearchError,
 };
 
 #[cfg(not(target_arch = "wasm32"))]
