@@ -948,14 +948,7 @@
             }
           ],
           "description": "Présenter les équipements, matériaux, substrats et procédés développés pour les essais agrotechniques et les prototypes.",
-          "relations": [
-            {
-              "target": "lab",
-              "label": "Technosoil · expérimentation végétale",
-              "basis": "page-content",
-              "evidence": "AGROTECHNOLOGIE — Milieux de culture et valorisation de biomasses"
-            }
-          ]
+          "relations": []
         },
         {
           "id": "ref-3e273152f17181c88bbbe98171594535",
