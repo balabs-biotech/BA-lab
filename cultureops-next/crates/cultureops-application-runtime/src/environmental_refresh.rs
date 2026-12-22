@@ -6,9 +6,9 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    EnvironmentalContextProviderPort, EnvironmentalContextQuery,
-    EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalRefreshSchedule,
-    EnvironmentalSiteRegister, ExternalEnvironmentalObservation, RefreshScheduleError,
+    EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalObservationRegister,
+    EnvironmentalProvider, EnvironmentalRefreshSchedule, EnvironmentalSiteRegister,
+    ExternalEnvironmentalObservation, RefreshScheduleError,
 };
 use cultureops_storage_sqlite::{SqliteLocalStore, SqliteStorageError};
 
@@ -489,9 +489,13 @@ mod tests {
             ))
         ));
 
-        let records =
-            crate::load_authenticated_environmental_observations(&sessions, &credential, &store, &sites)
-                .unwrap();
+        let records = crate::load_authenticated_environmental_observations(
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+        )
+        .unwrap();
         assert!(records.observations().is_empty());
         drop(store);
         let _ = std::fs::remove_file(path);
