@@ -154,8 +154,8 @@ pub enum Sentinel2NdviProcessingRuntimeError<AuthenticationError> {
 }
 
 /// Resolves fresh B04/B08 links, downloads both assets under a caller-supplied
-/// byte cap, calculates NDVI with the injected platform decoder, and persists
-/// only a validated result in the authenticated user's SQLite scope.
+/// byte cap, calculates NDVI through a bounded streaming window decoder, and
+/// persists only a validated result in the authenticated user's SQLite scope.
 ///
 /// Authentication and local scene lookup happen before any provider request.
 /// Provider URLs remain transient and are never written to local storage.
@@ -168,12 +168,13 @@ pub fn calculate_and_save_authenticated_sentinel2_ndvi<S, T, A, D>(
     decoder: &D,
     scene_id: &str,
     max_asset_bytes: usize,
+    limits: cultureops_application_adapters::Sentinel2RasterWindowDecodeLimits,
 ) -> Result<SatelliteNdviProduct, Sentinel2NdviProcessingRuntimeError<S::Error>>
 where
     S: SessionAuthenticationPort,
     T: cultureops_application_adapters::StacHttpTransport,
     A: cultureops_application_adapters::StacAssetHttpTransport,
-    D: cultureops_application_adapters::Sentinel2RasterDecoder,
+    D: cultureops_application_adapters::Sentinel2RasterWindowDecoder,
 {
     if credential.is_empty() {
         return Err(Sentinel2NdviProcessingRuntimeError::MissingCredential);
@@ -224,8 +225,14 @@ where
                 source,
             },
         )?;
-    let product = cultureops_application_adapters::calculate_sentinel2_ndvi_from_downloaded_assets(
-        &evidence, &red, &nir, decoder,
+    let product = cultureops_application_adapters::calculate_sentinel2_ndvi_from_windowed_assets(
+        &evidence,
+        &red.downloaded,
+        Some(&red.metadata),
+        &nir.downloaded,
+        Some(&nir.metadata),
+        decoder,
+        limits,
     )
     .map_err(Sentinel2NdviProcessingRuntimeError::Pipeline)?;
 
@@ -765,13 +772,25 @@ mod tests {
 
     struct NeverRasterDecoder;
 
-    impl cultureops_application_adapters::Sentinel2RasterDecoder for NeverRasterDecoder {
-        fn decode_reflectance_band(
+    impl cultureops_application_adapters::Sentinel2RasterWindowDecoder for NeverRasterDecoder {
+        fn decode_aligned_windows<F>(
             &self,
             _: &cultureops_application_adapters::StacDownloadedAsset,
-            _: cultureops_application_adapters::Sentinel2RasterDecodeLimits,
-        ) -> Result<cultureops_application_adapters::Sentinel2RasterBand, String> {
-            Err("decoder must not be called".to_owned())
+            _: Option<&cultureops_application_adapters::StacAssetMetadata>,
+            _: &cultureops_application_adapters::StacDownloadedAsset,
+            _: Option<&cultureops_application_adapters::StacAssetMetadata>,
+            _: cultureops_application_adapters::Sentinel2RasterWindowDecodeLimits,
+            _: F,
+        ) -> Result<(), cultureops_application_adapters::Sentinel2RasterWindowStreamError>
+        where
+            F: FnMut(
+                cultureops_application_adapters::Sentinel2RasterBand,
+                cultureops_application_adapters::Sentinel2RasterBand,
+            ) -> Result<(), cultureops_application_adapters::Sentinel2AssetPipelineError>,
+        {
+            Err(cultureops_application_adapters::Sentinel2RasterWindowStreamError::Decode(
+                "decoder must not be called".to_owned(),
+            ))
         }
     }
 
@@ -802,6 +821,7 @@ mod tests {
                 &NeverRasterDecoder,
                 "not-requested",
                 1024,
+                cultureops_application_adapters::Sentinel2RasterWindowDecodeLimits::default(),
             ),
             Err(Sentinel2NdviProcessingRuntimeError::MissingCredential)
         ));
