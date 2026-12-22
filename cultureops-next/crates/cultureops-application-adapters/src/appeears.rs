@@ -712,7 +712,7 @@ mod client_contract_tests {
                 .push(format!("submit:{token}:{body}"));
             Ok(AppeearsHttpResponse::new(
                 202,
-                br#"{"task_id":"task-123"}"#.to_vec(),
+                br#"["task-123"]"#.to_vec(),
             ))
         }
 
