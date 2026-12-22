@@ -497,7 +497,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            EnvironmentalRefreshOutcome::Refreshed { observation_count: 2, .. }
+            EnvironmentalRefreshOutcome::Refreshed {
+                observation_count: 2,
+                ..
+            }
         ));
         assert_eq!(provider.calls.get(), 1);
 
