@@ -346,7 +346,7 @@ mod tests {
             "mm/day",
             day,
             day + SECONDS_PER_DAY,
-            day + 100,
+            day + SECONDS_PER_DAY + 100,
             Some(25_000.0),
             EnvironmentalObservationKind::GriddedEstimate,
             EnvironmentalQuality::Accepted,
@@ -383,14 +383,14 @@ mod tests {
             &query,
             &[parameter.clone()],
             schedule,
-            1_799_971_500,
+            1_800_057_900,
         )
         .unwrap();
         assert_eq!(
             first,
             EnvironmentalRefreshOutcome::Refreshed {
                 observation_count: 1,
-                last_success_at: 1_799_971_300,
+                last_success_at: 1_800_057_700,
             }
         );
         assert_eq!(provider.calls.get(), 1);
@@ -405,7 +405,7 @@ mod tests {
             &query,
             &[parameter],
             schedule,
-            1_799_972_000,
+            1_800_058_400,
         )
         .unwrap();
         assert_eq!(
