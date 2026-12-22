@@ -18,14 +18,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 static NEXT_DATABASE_ID: AtomicU64 = AtomicU64::new(1);
 
 fn block_on<F: std::future::Future>(future: F) -> F::Output {
-    use std::sync::Arc;
-    use std::task::{Context, Poll, Wake, Waker};
-    struct TestWake;
-    impl Wake for TestWake {
-        fn wake(self: Arc<Self>) {}
-    }
-
-    let waker = Waker::from(Arc::new(TestWake));
+    use std::task::{Context, Poll, Waker};
+    let waker = Waker::noop().clone();
     let mut context = Context::from_waker(&waker);
     let mut future = Box::pin(future);
     loop {
@@ -1443,11 +1437,6 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
         }
     }
 
-    struct TestWake;
-    impl Wake for TestWake {
-        fn wake(self: Arc<Self>) {}
-    }
-
     let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
     let path: PathBuf = std::env::temp_dir().join(format!(
         "cultureops-sync-cancelled-transport-{}-{id}.sqlite",
@@ -1539,7 +1528,7 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
         || 110,
     ));
 
-    let waker = Waker::from(Arc::new(TestWake));
+    let waker = Waker::noop().clone();
     let mut context = Context::from_waker(&waker);
     assert!(
         matches!(worker.as_mut().poll(&mut context), Poll::Pending),
