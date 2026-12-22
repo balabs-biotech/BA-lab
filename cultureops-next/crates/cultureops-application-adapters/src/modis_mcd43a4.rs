@@ -842,11 +842,14 @@ impl Mcd43a4RasterWindow {
         nir_samples: Vec<i16>,
         grid: crate::Sentinel2RasterGrid,
     ) -> Result<Self, Mcd43a4AssetPipelineError> {
+        let pixel_count = width.checked_mul(height);
         if width == 0
             || height == 0
-            || width.checked_mul(height).is_none()
+            || pixel_count.is_none()
             || i64::try_from(width).is_err()
             || i64::try_from(height).is_err()
+            || red_samples.len() != pixel_count.unwrap_or(0)
+            || nir_samples.len() != pixel_count.unwrap_or(0)
             || grid.crs().trim().is_empty()
             || grid.transform().iter().any(|value| !value.is_finite())
         {
