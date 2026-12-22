@@ -1,6 +1,8 @@
 //! Authenticated runtime composition for daily root-zone evidence.
 
-use cultureops_core::{LocalStorageScope, SessionAuthenticationPort, SessionCredential};
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
 use cultureops_green_tech::{
     CanopyMoistureEvidenceSeries, EnvironmentalSite, EnvironmentalSiteRegister,
     NasaPowerRootZoneStressSeries, SoilSensorEvidence, SoilSensorEvidenceSeries,
