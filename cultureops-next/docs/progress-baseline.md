@@ -469,3 +469,15 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Limite : les valeurs pixel FLOAT32 ne sont pas encore lues ni contrôlées (plage NDVI, NaN/NoData, infinis) ; la persistance et la provenance d'acquisition restent à raccorder.
 - Commits : test de validation `864562817da7e68c34d84058daeeaf2f6232019f`, intégration client `258e6de182c60bda04d5d7590af486b4519545f0`, export `529cb8edb3c0fb533149b41b2a5ada55505595c9`.
 - Progression officielle inchangée tant que la lecture des pixels et la persistance ne sont pas démontrées : Green Tech **4/7 = 57,14 %** ; historique satellitaire/environnemental **1/5 = 20,00 %** ; global pondéré **55,29 %**.
+
+
+## Sentinel Hub — lecture bornée des pixels NDVI — 22 décembre 2026
+
+- Ajout de `read_sentinelhub_ndvi_window` : lecture d'une fenêtre FLOAT32 à la demande, sans matérialiser le raster entier en mémoire.
+- Les NaN et la valeur NoData déclarée sont convertis en pixels absents ; les infinis et valeurs finies hors intervalle physique [-1, 1] sont rejetés. Les coordonnées et dimensions de fenêtre sont contrôlées avant lecture.
+- Tests ajoutés : lecture d'une fenêtre 2×2 dans un raster géoréférencé 4×4, conversion NaN, rejet de fenêtre hors limites et rejet d'une valeur NDVI hors plage.
+- Le code utilise la même bibliothèque GeoTIFF déjà employée pour Sentinel-2. Les tests ne sont pas encore exécutés : aucun outil Cargo local et aucun résultat de workflow CI associé aux commits n'est disponible.
+- Le client de téléchargement expose toujours les octets et les métadonnées validées ; la lecture fenêtrée est exportée séparément afin de permettre un futur calcul/stockage incrémental sans décoder toute l'image.
+- Limites : pas encore d'agrégation/statistiques NDVI, de persistance raster/tuile ni d'enregistrement de provenance du traitement. La validation d'une fenêtre n'est pas une preuve d'intégration complète du pipeline.
+- Commits : test de lecture `8c7830d419386a4bf20864df45b85d522bfaa0a6`, export `8fd62c893afddac0259f76f3fbb32b528fc83a80`, suppression du fichier temporaire `6fb8418d25d14ff39266f57b47eebfa0c7a245c1`.
+- Pourcentages officiels inchangés : Green Tech **4/7 = 57,14 %** ; données historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
