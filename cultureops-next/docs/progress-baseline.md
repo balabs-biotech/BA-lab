@@ -131,6 +131,12 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 
 État : **0/5** pour l'adaptateur Next. Le projet Supabase historique continue d'exister, mais le design PostgreSQL documenté n'est pas une implémentation. Aucune migration de schéma ou modification de données n'est autorisée par ce référentiel.
 
+### Note technique Sentinel-2 JP2 — limite du décodage fenêtré
+
+Le décodeur JP2 natif préserve les échantillons 16 bits, applique les métadonnées STAC de calibration et refuse les scènes dépassant le budget mémoire. Il ne constitue toutefois pas un décodeur fenêtré : l'API publique de `dicom-toolkit-jpeg2000 0.5.0` expose `Image::decode`, `decode_native` et `decode_into`, qui reconstruisent l'image entière. `DecodeSettings::target_resolution` est une indication de résolution de sortie, pas une fenêtre spatiale/ROI ; elle ne peut donc pas être utilisée pour prétendre calculer un NDVI pleine résolution sur une AOI.
+
+Conséquence : le chemin fenêtré Sentinel-2 reste limité au GeoTIFF via `Sentinel2GeoTiffWindowDecoder`. Le chemin JP2 reste protégé par `Sentinel2RasterDecodeLimits` et doit refuser les grandes scènes plutôt que contourner la limite ou produire silencieusement un NDVI sous-échantillonné. La suite correcte est soit un vrai décodeur JPEG 2000 avec API ROI/tuiles vérifiée, soit un fournisseur de traitement qui retourne un raster découpé/COG géoréférencé avec provenance vérifiable. Aucun jalon ni pourcentage n'est crédité par cette note.
+
 ### Données satellitaires et environnementales historiques — 5 jalons
 
 1. Lecture historique des observations NASA POWER.
