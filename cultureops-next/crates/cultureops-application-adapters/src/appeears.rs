@@ -139,6 +139,277 @@ fn parse_iso_date(value: &str) -> Option<(u32, String)> {
     ))
 }
 
+
+/// Bounded HTTP response returned by an AppEEARS transport.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppeearsHttpResponse {
+    pub status: u16,
+    pub body: Vec<u8>,
+}
+
+impl AppeearsHttpResponse {
+    pub fn new(status: u16, body: Vec<u8>) -> Self {
+        Self { status, body }
+    }
+}
+
+/// Earthdata Login credentials. Deliberately not Debug or Clone.
+pub struct AppeearsCredentials {
+    username: String,
+    password: String,
+}
+
+impl AppeearsCredentials {
+    pub fn new(
+        username: impl Into<String>,
+        password: impl Into<String>,
+    ) -> Result<Self, AppeearsTaskClientError> {
+        let username = username.into();
+        let password = password.into();
+        if username.trim().is_empty() || password.trim().is_empty() {
+            return Err(AppeearsTaskClientError::MissingCredentials);
+        }
+        Ok(Self { username, password })
+    }
+}
+
+/// Minimal injectable HTTP boundary for AppEEARS authentication and task operations.
+pub trait AppeearsHttpTransport: Send + Sync {
+    fn login(&self, username: &str, password: &str) -> Result<AppeearsHttpResponse, String>;
+    fn post_task(&self, token: &str, body: &str) -> Result<AppeearsHttpResponse, String>;
+    fn get_task(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String>;
+}
+
+/// Stable task identifier returned by the AppEEARS task service.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppeearsTaskId(String);
+
+impl AppeearsTaskId {
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    fn parse(value: &str) -> Result<Self, AppeearsTaskClientError> {
+        if value.is_empty()
+            || value.len() > 128
+            || !value
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+        {
+            return Err(AppeearsTaskClientError::InvalidTaskResponse);
+        }
+        Ok(Self(value.to_owned()))
+    }
+}
+
+/// Normalized AppEEARS task lifecycle state.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AppeearsTaskStatus {
+    Queued,
+    Processing,
+    Done,
+    Failed,
+    Other(String),
+}
+
+/// Errors from AppEEARS authentication and task lifecycle operations.
+/// Error values never contain usernames, passwords, bearer tokens, or response bodies.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AppeearsTaskClientError {
+    MissingCredentials,
+    AuthenticationRejected(u16),
+    InvalidTokenResponse,
+    TaskSubmissionRejected(u16),
+    TaskStatusRejected(u16),
+    InvalidTaskResponse,
+    InvalidTaskStatusResponse,
+    Transport,
+    TokenCachePoisoned,
+}
+
+struct CachedAppeearsToken {
+    value: String,
+    refresh_at: std::time::Instant,
+}
+
+/// Authenticated AppEEARS task client. A token is refreshed with a 1-hour safety
+/// margin against the documented ~48-hour session lifetime.
+pub struct AppeearsAuthenticatedClient<T> {
+    transport: T,
+    credentials: AppeearsCredentials,
+    token: std::sync::Mutex<Option<CachedAppeearsToken>>,
+}
+
+impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
+    pub fn new(transport: T, credentials: AppeearsCredentials) -> Self {
+        Self {
+            transport,
+            credentials,
+            token: std::sync::Mutex::new(None),
+        }
+    }
+
+    pub fn submit_area_task(&self, task_body: &str) -> Result<AppeearsTaskId, AppeearsTaskClientError> {
+        let _: Value = serde_json::from_str(task_body)
+            .map_err(|_| AppeearsTaskClientError::InvalidTaskResponse)?;
+        let token = self.access_token()?;
+        let response = self
+            .transport
+            .post_task(&token, task_body)
+            .map_err(|_| AppeearsTaskClientError::Transport)?;
+        if !(200..300).contains(&response.status) {
+            return Err(AppeearsTaskClientError::TaskSubmissionRejected(response.status));
+        }
+        let document: Value = serde_json::from_slice(&response.body)
+            .map_err(|_| AppeearsTaskClientError::InvalidTaskResponse)?;
+        let task_id = document
+            .get("task_id")
+            .and_then(Value::as_str)
+            .ok_or(AppeearsTaskClientError::InvalidTaskResponse)?;
+        AppeearsTaskId::parse(task_id)
+    }
+
+    pub fn task_status(
+        &self,
+        task_id: &AppeearsTaskId,
+    ) -> Result<AppeearsTaskStatus, AppeearsTaskClientError> {
+        let token = self.access_token()?;
+        let response = self
+            .transport
+            .get_task(&token, task_id.as_str())
+            .map_err(|_| AppeearsTaskClientError::Transport)?;
+        if !(200..300).contains(&response.status) {
+            return Err(AppeearsTaskClientError::TaskStatusRejected(response.status));
+        }
+        let document: Value = serde_json::from_slice(&response.body)
+            .map_err(|_| AppeearsTaskClientError::InvalidTaskStatusResponse)?;
+        let status = document
+            .get("status")
+            .and_then(Value::as_str)
+            .ok_or(AppeearsTaskClientError::InvalidTaskStatusResponse)?;
+        Ok(match status.to_ascii_lowercase().as_str() {
+            "queued" | "pending" => AppeearsTaskStatus::Queued,
+            "processing" | "running" => AppeearsTaskStatus::Processing,
+            "done" => AppeearsTaskStatus::Done,
+            "error" | "failed" => AppeearsTaskStatus::Failed,
+            _ => AppeearsTaskStatus::Other(status.to_owned()),
+        })
+    }
+
+    fn access_token(&self) -> Result<String, AppeearsTaskClientError> {
+        let mut cached = self
+            .token
+            .lock()
+            .map_err(|_| AppeearsTaskClientError::TokenCachePoisoned)?;
+        if let Some(token) = cached.as_ref() {
+            if std::time::Instant::now() < token.refresh_at {
+                return Ok(token.value.clone());
+            }
+        }
+
+        let response = self
+            .transport
+            .login(&self.credentials.username, &self.credentials.password)
+            .map_err(|_| AppeearsTaskClientError::Transport)?;
+        if !(200..300).contains(&response.status) {
+            return Err(AppeearsTaskClientError::AuthenticationRejected(response.status));
+        }
+        let document: Value = serde_json::from_slice(&response.body)
+            .map_err(|_| AppeearsTaskClientError::InvalidTokenResponse)?;
+        let value = document
+            .get("token")
+            .and_then(Value::as_str)
+            .filter(|token| !token.trim().is_empty())
+            .ok_or(AppeearsTaskClientError::InvalidTokenResponse)?
+            .to_owned();
+        *cached = Some(CachedAppeearsToken {
+            value: value.clone(),
+            refresh_at: std::time::Instant::now()
+                + std::time::Duration::from_secs(47 * 60 * 60),
+        });
+        Ok(value)
+    }
+}
+
+/// Native blocking AppEEARS transport. Invoke it off the UI thread.
+#[cfg(not(target_arch = "wasm32"))]
+pub struct UreqAppeearsHttpTransport {
+    agent: ureq::Agent,
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl Default for UreqAppeearsHttpTransport {
+    fn default() -> Self {
+        Self {
+            agent: ureq::AgentBuilder::new()
+                .timeout(std::time::Duration::from_secs(60))
+                .build(),
+        }
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl UreqAppeearsHttpTransport {
+    fn capture(
+        result: Result<ureq::Response, ureq::Error>,
+    ) -> Result<AppeearsHttpResponse, String> {
+        use std::io::Read;
+        const MAX_RESPONSE_BYTES: u64 = 8 * 1024 * 1024;
+        let response = match result {
+            Ok(response) => response,
+            Err(ureq::Error::Status(_, response)) => response,
+            Err(ureq::Error::Transport(_)) => return Err("transport failure".to_owned()),
+        };
+        let status = response.status();
+        let mut body = Vec::new();
+        response
+            .into_reader()
+            .take(MAX_RESPONSE_BYTES + 1)
+            .read_to_end(&mut body)
+            .map_err(|_| "response read failure".to_owned())?;
+        if body.len() as u64 > MAX_RESPONSE_BYTES {
+            return Err("response exceeds configured limit".to_owned());
+        }
+        Ok(AppeearsHttpResponse::new(status, body))
+    }
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+impl AppeearsHttpTransport for UreqAppeearsHttpTransport {
+    fn login(&self, username: &str, password: &str) -> Result<AppeearsHttpResponse, String> {
+        Self::capture(
+            self.agent
+                .post("https://appeears.earthdatacloud.nasa.gov/api/login")
+                .auth(username, password)
+                .set("Content-Type", "application/x-www-form-urlencoded;charset=UTF-8")
+                .send_string("grant_type=client_credentials"),
+        )
+    }
+
+    fn post_task(&self, token: &str, body: &str) -> Result<AppeearsHttpResponse, String> {
+        Self::capture(
+            self.agent
+                .post("https://appeears.earthdatacloud.nasa.gov/api/task")
+                .set("Authorization", &format!("Bearer {token}"))
+                .set("Content-Type", "application/json")
+                .send_string(body),
+        )
+    }
+
+    fn get_task(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String> {
+        let url = format!(
+            "https://appeears.earthdatacloud.nasa.gov/api/task/{}",
+            url::form_urlencoded::byte_serialize(task_id.as_bytes()).collect::<String>()
+        );
+        Self::capture(
+            self.agent
+                .get(&url)
+                .set("Authorization", &format!("Bearer {token}"))
+                .call(),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{build_mcd43a4_area_task, AppeearsTaskRequestError};
