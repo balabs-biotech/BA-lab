@@ -16,7 +16,9 @@ pub use appeears::{
     AppeearsTaskRequestError, AppeearsTaskStatus,
 };
 #[cfg(not(target_arch = "wasm32"))]
-pub use appeears_modis_geotiff::AppeearsModisGeoTiffWindowDecoder;
+pub use appeears_modis_geotiff::{
+    calculate_mcd43a4_ndvi_from_appeears_assets, AppeearsModisGeoTiffWindowDecoder,
+};
 mod biological_reference;
 mod composed_relationships;
 mod culture_composition;
