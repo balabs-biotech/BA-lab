@@ -898,3 +898,52 @@ mod modis_bundle_selection_tests {
         );
     }
 }
+
+
+/// Four distinct AppEEARS GeoTIFF outputs required for quality-filtered MCD43A4 NDVI.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppeearsModisBundleLayers {
+    pub red: AppeearsBundleFile,
+    pub nir: AppeearsBundleFile,
+    pub red_quality: AppeearsBundleFile,
+    pub nir_quality: AppeearsBundleFile,
+}
+
+/// A bundle is unusable when a required layer is absent or appears more than once.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AppeearsModisBundleError {
+    MissingLayer(&'static str),
+    AmbiguousLayer(&'static str),
+}
+
+/// Resolves each science layer by its AppEEARS layer identifier, not bundle order.
+/// Matching is case-insensitive because file extensions and service naming may vary.
+pub fn resolve_mcd43a4_bundle_layers(
+    files: &[AppeearsBundleFile],
+) -> Result<AppeearsModisBundleLayers, AppeearsModisBundleError> {
+    fn select(
+        files: &[AppeearsBundleFile],
+        layer_token: &'static str,
+        role: &'static str,
+    ) -> Result<AppeearsBundleFile, AppeearsModisBundleError> {
+        let mut matches = files.iter().filter(|file| {
+            file.file_name
+                .to_ascii_lowercase()
+                .contains(&layer_token.to_ascii_lowercase())
+        });
+        let selected = matches
+            .next()
+            .ok_or(AppeearsModisBundleError::MissingLayer(role))?;
+        if matches.next().is_some() {
+            return Err(AppeearsModisBundleError::AmbiguousLayer(role));
+        }
+        Ok(selected.clone())
+    }
+
+    Ok(AppeearsModisBundleLayers {
+        red: select(files, "Nadir_Reflectance_Band1", "red")?,
+        nir: select(files, "Nadir_Reflectance_Band2", "nir")?,
+        red_quality: select(files, "BRDF_Albedo_Band_Quality_Band1", "red_quality")?,
+        nir_quality: select(files, "BRDF_Albedo_Band_Quality_Band2", "nir_quality")?,
+    })
+}
