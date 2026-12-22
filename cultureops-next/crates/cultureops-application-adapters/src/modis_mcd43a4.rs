@@ -1339,9 +1339,7 @@ where
 /// coordinate space. A finite but singular transform otherwise survives window
 /// construction and fails much later during pixel-offset calculations.
 fn is_valid_modis_grid(grid: &crate::Sentinel2RasterGrid) -> bool {
-    if grid.crs().trim().is_empty()
-        || grid.transform().iter().any(|value| !value.is_finite())
-    {
+    if grid.crs().trim().is_empty() || grid.transform().iter().any(|value| !value.is_finite()) {
         return false;
     }
     let transform = grid.transform();
