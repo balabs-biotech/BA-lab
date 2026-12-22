@@ -18,6 +18,7 @@ pub struct AuthenticatedEnvironmentalRuntime<'a, S> {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SoilMoistureTelemetrySelection<'a> {
+    pub sensor_id: &'a str,
     pub parameter_code: &'a str,
     pub unit_code: &'a str,
 }
@@ -100,6 +101,7 @@ where
         .sensors()
         .iter()
         .filter(|sensor| sensor.site_id() == site.id())
+        .filter(|sensor| sensor.id().as_str() == telemetry_selection.sensor_id)
         .filter(|sensor| {
             sensor
                 .parameter_codes()
@@ -271,6 +273,7 @@ mod tests {
                 site: &site,
                 root_zone: &root_zone_series(),
                 telemetry_selection: SoilMoistureTelemetrySelection {
+                    sensor_id: "root-zone-probe",
                     parameter_code: "soil_moisture_vwc",
                     unit_code: "m3/m3",
                 },
