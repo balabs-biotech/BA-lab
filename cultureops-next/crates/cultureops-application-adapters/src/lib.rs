@@ -12,9 +12,10 @@ pub use appeears::UreqAppeearsHttpTransport;
 pub use appeears::{
     build_mcd43a4_area_task, resolve_mcd43a4_bundle_layers, resolve_mcd43a4_bundle_series,
     AppeearsAuthenticatedClient, AppeearsBundleFile, AppeearsCredentials, AppeearsHttpResponse,
-    AppeearsHttpTransport, AppeearsModisBundleError, AppeearsModisBundleLayers,
-    AppeearsModisDatedLayers, AppeearsModisSeriesError, AppeearsTaskClientError, AppeearsTaskId,
-    AppeearsTaskRequestError, AppeearsTaskStatus,
+    AppeearsHttpTransport, AppeearsModisBundleDownloadError, AppeearsModisBundleError,
+    AppeearsModisBundleLayers, AppeearsModisDatedLayers, AppeearsModisDownloadedAcquisition,
+    AppeearsModisSceneEvidenceIds, AppeearsModisSeriesError, AppeearsTaskClientError,
+    AppeearsTaskId, AppeearsTaskRequestError, AppeearsTaskStatus,
 };
 #[cfg(not(target_arch = "wasm32"))]
 pub use appeears_modis_geotiff::{
