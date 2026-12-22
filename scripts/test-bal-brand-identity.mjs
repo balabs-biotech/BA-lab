@@ -11,8 +11,8 @@ const adapter=read('../ecosystem/explorer-2d-pixi.js');
 const shared=read('../ecosystem-core/explorer-2d-pixi.js');
 const legacyStyles=['site-base.css','brand-system.css','site-overrides.css','chapter-navigation.css','reactbits-adaptations.css','vengeance-adaptation.css','editorial-refinement.css','chapter-atmosphere.css','visual-continuity.css','chapter-repair.css','desktop-home-refinement.css'].map(name=>read('../ecosystem/'+name));
 assert.ok(html.includes('<title>BAL — Biotechnologie Appliquée · Sétif, Algérie</title>'));
-assert.equal((html.match(/src="\.\/assets\/bal-biotechnologie-appliquee\.svg\?v=2"/g)||[]).length,2,'Header and footer must use the official horizontal BAL lockup');
-assert.equal((html.match(/alt="BAL — Biotechnologie Appliquée"/g)||[]).length,2,'Both horizontal lockups need descriptive alternative text');
+assert.equal((html.match(/src="\.\/assets\/bal-mark\.svg\?v=2"/g)||[]).length,2,'Header and footer must use the validated BAL master mark');
+assert.equal((html.match(/alt="BAL — Biotechnologie Appliquée"/g)||[]).length,1,'The header mark needs descriptive alternative text');
 assert.ok(html.includes('<strong>BAL</strong>'));
 assert.ok(html.includes('class="foot-brand-logo"'));
 assert.ok(html.includes('bal-brand-identity.css?v=6'));
@@ -154,7 +154,7 @@ for (const language of ['fr','en','ar','pt']) {
 }
 
 // Logo asset regression: use the valid square master mark; the former horizontal SVG had a malformed embedded WebP payload.
-assert.match(indexHtml, /class="brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
-assert.match(indexHtml, /class="foot-brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
-assert.doesNotMatch(indexHtml, /bal-biotechnologie-appliquee\.svg/);
-assert.match(indexHtml, /class="foot-home-copy"/);
+assert.match(html, /class="brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
+assert.match(html, /class="foot-brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
+assert.doesNotMatch(html, /bal-biotechnologie-appliquee\.svg/);
+assert.match(html, /class="foot-home-copy"/);
