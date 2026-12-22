@@ -100,6 +100,8 @@ const standaloneExplorer=read('../ecosystem/explorer-2d.html');
 assert.ok(mineralIdentity.includes('Final mineral-palette normalization'));
 assert.ok(mineralIdentity.includes('#app.balabs-ui .experience-controls'));
 assert.ok(mineralIdentity.includes('.universe-rail button[aria-current="location"]'));
+assert.ok(mineralIdentity.includes('body>.chapter-rail.neural-rail .neural-node-core'));
+assert.ok(mineralIdentity.includes('body>.chapter-rail.neural-rail .neural-network .axon-progress'));
 assert.ok(mineralIdentity.includes('.relation-legend span'));
 assert.ok(mineralIdentity.includes('prefers-reduced-motion'));
 for(const legacy of ['#1b2a28','#526a604d','#172522','#aebbb1','#a4b5a8']){
