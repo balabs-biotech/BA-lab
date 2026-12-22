@@ -87,11 +87,7 @@ pub fn build_sentinelhub_ndvi_process_body(
         return Err(SentinelHubRequestError::InvalidTimeRange);
     }
     // Copernicus Data Space Process API documents a 2500 x 2500 output cap.
-    if request.width == 0
-        || request.height == 0
-        || request.width > 2500
-        || request.height > 2500
-    {
+    if request.width == 0 || request.height == 0 || request.width > 2500 || request.height > 2500 {
         return Err(SentinelHubRequestError::InvalidDimensions);
     }
     if request.max_cloud_coverage > 100 {
@@ -146,9 +142,8 @@ fn is_utc_timestamp(value: &str) -> bool {
     {
         return false;
     }
-    let number = |range: std::ops::Range<usize>| {
-        value.get(range).and_then(|part| part.parse::<u32>().ok())
-    };
+    let number =
+        |range: std::ops::Range<usize>| value.get(range).and_then(|part| part.parse::<u32>().ok());
     let (Some(year), Some(month), Some(day), Some(hour), Some(minute), Some(second)) = (
         number(0..4),
         number(5..7),
@@ -248,7 +243,6 @@ mod tests {
             Err(SentinelHubRequestError::InvalidTimeRange)
         );
     }
-
 
     #[test]
     fn rejects_invalid_calendar_dates_and_clock_values() {
