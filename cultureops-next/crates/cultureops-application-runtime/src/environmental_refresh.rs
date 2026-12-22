@@ -509,6 +509,82 @@ mod tests {
     }
 
     #[test]
+    fn refresh_uses_latest_revision_for_a_cached_day_and_parameter() {
+        let (sessions, credential, store, sites, query, provider, parameter, path) = fixture();
+        let day = query.observed_from();
+        let latest_retrieval = day + SECONDS_PER_DAY + 9_000;
+        let now = day + SECONDS_PER_DAY + 10_000;
+        let location = query.location_id().clone();
+        let observations = vec![
+            ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse("refresh-power-revision-old").unwrap(),
+                location.clone(),
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                "PRECTOTCORR",
+                2.0,
+                "mm/day",
+                day,
+                day + SECONDS_PER_DAY,
+                day + SECONDS_PER_DAY + 1_000,
+                Some(25_000.0),
+                EnvironmentalObservationKind::GriddedEstimate,
+                EnvironmentalQuality::Accepted,
+                "https://power.larc.nasa.gov/api/temporal/daily/point",
+            )
+            .unwrap(),
+            ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse("refresh-power-revision-new").unwrap(),
+                location,
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                "PRECTOTCORR",
+                2.5,
+                "mm/day",
+                day,
+                day + SECONDS_PER_DAY,
+                latest_retrieval,
+                Some(25_000.0),
+                EnvironmentalObservationKind::GriddedEstimate,
+                EnvironmentalQuality::Accepted,
+                "https://power.larc.nasa.gov/api/temporal/daily/point",
+            )
+            .unwrap(),
+        ];
+        let register = EnvironmentalObservationRegister::new(observations, &sites).unwrap();
+        let scope = LocalStorageScope::from_context(&sessions.0);
+        let mut write = store.begin_local(&scope).unwrap();
+        write.upsert_environmental_observations(&register).unwrap();
+        write.commit().unwrap();
+
+        let result = refresh_authenticated_daily_environmental_observations(
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &provider,
+            EnvironmentalProvider::NasaPower,
+            &query,
+            &[parameter],
+            EnvironmentalRefreshSchedule::new(3_600).unwrap(),
+            now,
+        )
+        .unwrap();
+
+        assert_eq!(
+            result,
+            EnvironmentalRefreshOutcome::CacheHit {
+                observation_count: 1,
+                last_success_at: latest_retrieval,
+            }
+        );
+        assert_eq!(provider.calls.get(), 0);
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
     fn refresh_rejects_windows_larger_than_provider_limit_before_network_access() {
         let (sessions, credential, store, sites, query, provider, parameter, path) = fixture();
         let oversized = EnvironmentalContextQuery::new(
