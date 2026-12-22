@@ -33,6 +33,7 @@ impl SentinelHubCredentials {
 pub enum SentinelHubOAuthError {
     MissingCredentials,
     InvalidTokenResponse,
+    InvalidGeoTiffResponse,
     TokenRequestFailed(u16),
     ProcessRequestFailed(u16),
     ResponseTooLarge,
@@ -99,8 +100,8 @@ impl SentinelHubNativeClient {
         if bytes.len() as u64 > MAX_GEOTIFF_RESPONSE_BYTES {
             return Err(SentinelHubOAuthError::ResponseTooLarge);
         }
-        if bytes.is_empty() {
-            return Err(SentinelHubOAuthError::InvalidTokenResponse);
+        if !has_tiff_signature(&bytes) {
+            return Err(SentinelHubOAuthError::InvalidGeoTiffResponse);
         }
         Ok(SentinelHubGeoTiffResponse { bytes })
     }
@@ -148,6 +149,13 @@ impl SentinelHubNativeClient {
     }
 }
 
+fn has_tiff_signature(bytes: &[u8]) -> bool {
+    matches!(bytes, [b'I', b'I', 42, 0, ..]
+        | [b'M', b'M', 0, 42, ..]
+        | [b'I', b'I', 43, 0, 8, 0, 0, 0, ..]
+        | [b'M', b'M', 0, 43, 0, 8, 0, 0, 0, ..])
+}
+
 /// Creates an RFC 3986 form body without exposing the credentials in errors.
 fn build_sentinelhub_oauth_form(
     client_id: &str,
@@ -181,6 +189,16 @@ mod tests {
     fn rejects_empty_oauth_credentials_without_echoing_them() {
         assert_eq!(build_sentinelhub_oauth_form("", "secret"), Err(SentinelHubOAuthError::MissingCredentials));
         assert_eq!(build_sentinelhub_oauth_form("client", ""), Err(SentinelHubOAuthError::MissingCredentials));
+    }
+
+    #[test]
+    fn accepts_classic_and_bigtiff_signatures_only() {
+        assert!(has_tiff_signature(b"II*\\0payload"));
+        assert!(has_tiff_signature(b"MM\\0*payload"));
+        assert!(has_tiff_signature(b"II+\\0\\x08\\0\\0\\0payload"));
+        assert!(has_tiff_signature(b"MM\\0+\\0\\x08\\0\\0payload"));
+        assert!(!has_tiff_signature(b"{\\"error\\":\\"not a tiff\\"}"));
+        assert!(!has_tiff_signature(b""));
     }
 
     #[test]
