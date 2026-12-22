@@ -44,7 +44,20 @@ pub fn read_sentinelhub_ndvi_window(
     rows: usize,
     columns: usize,
 ) -> Result<Vec<Option<f32>>, SentinelHubGeoTiffError> {
-    let metadata = inspect_sentinelhub_ndvi_geotiff(bytes)?;
+    let file = GeoTiffFile::from_bytes(bytes.to_vec())
+        .map_err(|e| SentinelHubGeoTiffError::InvalidTiff(e.to_string()))?;
+    let metadata = inspect_open_sentinelhub_ndvi_geotiff(&file)?;
+    read_open_sentinelhub_ndvi_window(&file, &metadata, row, column, rows, columns)
+}
+
+fn read_open_sentinelhub_ndvi_window(
+    file: &GeoTiffFile,
+    metadata: &SentinelHubNdviGeoTiffMetadata,
+    row: usize,
+    column: usize,
+    rows: usize,
+    columns: usize,
+) -> Result<Vec<Option<f32>>, SentinelHubGeoTiffError> {
     let row_end = row
         .checked_add(rows)
         .ok_or(SentinelHubGeoTiffError::InvalidWindow)?;
@@ -54,8 +67,6 @@ pub fn read_sentinelhub_ndvi_window(
     if rows == 0 || columns == 0 || row_end > metadata.height || column_end > metadata.width {
         return Err(SentinelHubGeoTiffError::InvalidWindow);
     }
-    let file = GeoTiffFile::from_bytes(bytes.to_vec())
-        .map_err(|e| SentinelHubGeoTiffError::InvalidTiff(e.to_string()))?;
     let samples = file
         .read_band_window::<f32>(0, row, column, rows, columns)
         .map_err(|e| SentinelHubGeoTiffError::InvalidTiff(e.to_string()))?;
@@ -86,7 +97,9 @@ pub fn summarize_sentinelhub_ndvi_geotiff(
     if max_window_pixels == 0 {
         return Err(SentinelHubGeoTiffError::InvalidWindow);
     }
-    let metadata = inspect_sentinelhub_ndvi_geotiff(bytes)?;
+    let file = GeoTiffFile::from_bytes(bytes.to_vec())
+        .map_err(|error| SentinelHubGeoTiffError::InvalidTiff(error.to_string()))?;
+    let metadata = inspect_open_sentinelhub_ndvi_geotiff(&file)?;
     let window_width = (max_window_pixels as f64).sqrt().floor() as usize;
     let window_width = window_width.max(1).min(metadata.width);
     let window_height = (max_window_pixels / window_width)
@@ -102,7 +115,9 @@ pub fn summarize_sentinelhub_ndvi_geotiff(
         let rows = window_height.min(metadata.height - row);
         for column in (0..metadata.width).step_by(window_width) {
             let columns = window_width.min(metadata.width - column);
-            for sample in read_sentinelhub_ndvi_window(bytes, row, column, rows, columns)? {
+            for sample in read_open_sentinelhub_ndvi_window(
+                &file, &metadata, row, column, rows, columns,
+            )? {
                 match sample {
                     Some(value) => {
                         valid_pixels = valid_pixels
@@ -139,6 +154,12 @@ pub fn inspect_sentinelhub_ndvi_geotiff(
 ) -> Result<SentinelHubNdviGeoTiffMetadata, SentinelHubGeoTiffError> {
     let file = GeoTiffFile::from_bytes(bytes.to_vec())
         .map_err(|error| SentinelHubGeoTiffError::InvalidTiff(error.to_string()))?;
+    inspect_open_sentinelhub_ndvi_geotiff(&file)
+}
+
+fn inspect_open_sentinelhub_ndvi_geotiff(
+    file: &GeoTiffFile,
+) -> Result<SentinelHubNdviGeoTiffMetadata, SentinelHubGeoTiffError> {
     let width = file.width() as usize;
     let height = file.height() as usize;
     if width == 0 || height == 0 {
