@@ -40,9 +40,6 @@ pub fn build_mcd43a4_area_task(
 
     let start = parse_iso_date(start_date).ok_or(AppeearsTaskRequestError::InvalidDate)?;
     let end = parse_iso_date(end_date).ok_or(AppeearsTaskRequestError::InvalidDate)?;
-    if end.0 > start.0 && end.1 > start.1 {
-        // The tuple is (YYYYMMDD, formatted date); lexical order is calendar order.
-    }
     if start.0 > end.0 {
         return Err(AppeearsTaskRequestError::ReversedDateRange);
     }
