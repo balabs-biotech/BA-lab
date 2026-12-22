@@ -930,7 +930,10 @@ mod client_contract_tests {
         }
         let calls = transport.calls.lock().unwrap();
         assert_eq!(
-            calls.iter().filter(|call| call.starts_with("download:")).count(),
+            calls
+                .iter()
+                .filter(|call| call.starts_with("download:"))
+                .count(),
             8
         );
     }
