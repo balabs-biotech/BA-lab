@@ -248,6 +248,39 @@ where
     Ok(product)
 }
 
+/// Native convenience entry point using the concrete GeoTIFF/COG window decoder.
+///
+/// This composes the authenticated scene lookup, transient B04/B08 download,
+/// bounded raster-window decode, NDVI calculation and scoped persistence.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn calculate_and_save_authenticated_sentinel2_ndvi_geotiff<S, T, A>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    client: &cultureops_application_adapters::StacItemSearchClient<T>,
+    asset_transport: &A,
+    scene_id: &str,
+    max_asset_bytes: usize,
+    limits: cultureops_application_adapters::Sentinel2RasterWindowDecodeLimits,
+) -> Result<SatelliteNdviProduct, Sentinel2NdviProcessingRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+    T: cultureops_application_adapters::StacHttpTransport,
+    A: cultureops_application_adapters::StacAssetHttpTransport,
+{
+    calculate_and_save_authenticated_sentinel2_ndvi(
+        sessions,
+        credential,
+        store,
+        client,
+        asset_transport,
+        &cultureops_application_adapters::Sentinel2GeoTiffWindowDecoder,
+        scene_id,
+        max_asset_bytes,
+        limits,
+    )
+}
+
 /// Failures while comparing and persisting two authenticated NDVI rasters.
 #[derive(Debug)]
 pub enum SatelliteNdviPersistRuntimeError<AuthenticationError> {
