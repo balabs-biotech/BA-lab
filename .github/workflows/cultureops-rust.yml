@@ -1,16 +1,9 @@
 name: CultureOps Rust Core
 
 on:
+  # La validation est déclenchée explicitement après l'autoformatage.
+  # Cela évite la course où cargo fmt --check inspecte le commit non formaté.
   workflow_dispatch:
-  pull_request:
-    paths:
-      - "cultureops-next/**"
-      - ".github/workflows/cultureops-rust.yml"
-  push:
-    branches: [main, "cultureops-next/**"]
-    paths:
-      - "cultureops-next/**"
-      - ".github/workflows/cultureops-rust.yml"
 
 permissions:
   contents: read
