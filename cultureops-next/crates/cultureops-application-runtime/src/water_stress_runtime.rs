@@ -327,6 +327,7 @@ mod tests {
                 site: &site,
                 root_zone: &root_zone_series(),
                 telemetry_selection: SoilMoistureTelemetrySelection {
+                    sensor_id: "root-zone-probe",
                     parameter_code: "soil_moisture_vwc",
                     unit_code: "m3/m3",
                 },
