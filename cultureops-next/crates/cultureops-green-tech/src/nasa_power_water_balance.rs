@@ -534,4 +534,49 @@ mod tests {
             Err(NasaPowerWaterBalanceError::InvalidPrecipitationUnit)
         );
     }
+    #[test]
+    fn daily_water_evidence_joins_sensor_stream_without_using_future_or_stale_values_as_current() {
+        let root_zone = NasaPowerWaterBalanceSeries::from_daily_values(
+            &normalized_precipitation(),
+            &supplements(),
+        )
+        .unwrap()
+        .assess_root_zone_stress(50.0, 0.30, 0.10, 600.0, 0.5)
+        .unwrap();
+        let sensors = crate::SoilSensorEvidenceSeries::new(vec![
+            crate::SoilSensorEvidence::new(1_767_268_800, 0.185).unwrap(),
+            crate::SoilSensorEvidence::new(1_767_441_600, 0.18).unwrap(),
+        ])
+        .unwrap();
+
+        let timeline = crate::WaterStressEvidenceTimeline::from_root_zone_series(
+            &root_zone,
+            Some(&sensors),
+            None,
+            86_400,
+            0.01,
+        )
+        .unwrap();
+
+        assert_eq!(timeline.day_count(), 3);
+        assert_eq!(timeline.days()[0].date(), "20260101");
+        assert_eq!(timeline.days()[0].reference_time(), 1_767_311_999);
+        assert_eq!(
+            timeline.days()[0].evidence().sensor_freshness(),
+            Some(crate::WaterEvidenceFreshness::Current)
+        );
+        assert_eq!(
+            timeline.days()[1].evidence().sensor_freshness(),
+            Some(crate::WaterEvidenceFreshness::Stale)
+        );
+        assert_eq!(
+            timeline.days()[2].evidence().sensor_freshness(),
+            Some(crate::WaterEvidenceFreshness::Current)
+        );
+        assert_eq!(
+            timeline.days()[2].evidence().sensor_agreement(),
+            Some(crate::WaterEvidenceAgreement::Consistent)
+        );
+    }
+
 }
