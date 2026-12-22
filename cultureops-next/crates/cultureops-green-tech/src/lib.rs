@@ -34,10 +34,9 @@ pub use soil_water_stress::{
 pub use vapor_pressure_deficit::{calculate_vapor_pressure_deficit_kpa, VaporPressureDeficitError};
 pub use water_balance::{DailyWaterBalance, SoilWaterBalanceResult, WaterBalanceError};
 pub use water_stress_evidence::{
-    CanopyMoistureEvidence, CanopyMoistureEvidenceSeries, SoilSensorEvidence,
-    DailyWaterStressEvidence, SoilSensorEvidenceSeries, WaterEvidenceAgreement,
-    WaterEvidenceError, WaterEvidenceFreshness, WaterStressEvidenceAssessment,
-    WaterStressEvidenceTimeline,
+    CanopyMoistureEvidence, CanopyMoistureEvidenceSeries, DailyWaterStressEvidence,
+    SoilSensorEvidence, SoilSensorEvidenceSeries, WaterEvidenceAgreement, WaterEvidenceError,
+    WaterEvidenceFreshness, WaterStressEvidenceAssessment, WaterStressEvidenceTimeline,
 };
 
 mod cultivation;
