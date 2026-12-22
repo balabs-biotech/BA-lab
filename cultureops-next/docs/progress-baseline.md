@@ -139,7 +139,7 @@ Attention : ce ratio mesure l'extraction documentée, pas la complétude de tout
 4. Aperçu NDVI et comparaison temporelle avec provenance et limites de résolution.
 5. Couches MODIS/NASA GIBS et distinction explicite des résolutions.
 
-État : **0/5** dans Next. L'inventaire historique est documenté dans `architecture/green-tech-legacy-inventory.md`, mais les flux ne sont pas encore migrés dans le nouveau produit. La documentation ne compte pas comme intégration.
+État : **1/5** dans Next. Le jalon 1 (lecture historique NASA POWER) est validé : l'adaptateur Daily Point effectue la requête HTTP, décode les séries quotidiennes et unités, traite les valeurs fournisseur `-999` en `NoData`, résout les sites, exclut les jours UTC partiels et alimente l'ingestion applicative. Le test `nasa_power_provider_ingests_and_persists_real_decoded_daily_series` vérifie le parcours provider → ingestion → transaction SQLite → relecture. Le jalon 2 (import planifié) reste ouvert : `EnvironmentalRefreshSchedule` fournit une politique déterministe d'échéance, mais aucun worker/scheduler relié à l'adaptateur et à la persistance des succès n'est démontré. Les jalons 3 à 5 (recherche effective de scènes, aperçu NDVI/comparaison temporelle depuis des assets raster, couches MODIS/GIBS intégrées) restent ouverts : les contrats de catalogue, métadonnées d'assets et calculs NDVI/NDMI sont présents, mais ils ne prouvent pas une chaîne opérationnelle de recherche, téléchargement, décodage raster et restitution. L'inventaire historique reste documenté dans `architecture/green-tech-legacy-inventory.md`.
 
 ### OSINT historique — 4 jalons
 
@@ -203,14 +203,14 @@ Les valeurs non arrondies sont utilisées pour le calcul ; l'affichage est arron
 | SQLite Android | 6 | 5/6 | 83,3 % | 5,00 |
 | Synchronisation hors ligne | 10 | 3/6 | 50,0 % | 5,00 |
 | Supabase | 8 | 0/5 | 0,0 % | 0,00 |
-| Données satellitaires et environnementales historiques | 6 | 0/5 | 0,0 % | 0,00 |
+| Données satellitaires et environnementales historiques | 6 | 1/5 | 20,0 % | 1,20 |
 | OSINT historique | 3 | 0/4 | 0,0 % | 0,00 |
 | IndexedDB Web | 4 | 0/4 | 0,0 % | 0,00 |
 | Runtime Android et Web | 5 | 0/5 | 0,0 % | 0,00 |
 | Interfaces Next | 5 | 0/5 | 0,0 % | 0,00 |
-| **Global pondéré** | **100** | — | — | **54,09 %** |
+| **Global pondéré** | **100** | — | — | **55,29 %** |
 
-Le global affiché est donc **54,1 %** au dernier recalcul (calcul non arrondi : 54,092857 %). Green Tech passe de 3/7 à 4/7, soit +1,29 point global ; Laboratory reste à 9/10. Les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
+Le global affiché est donc **55,3 %** au dernier recalcul (calcul non arrondi : 55,292857 %). Green Tech passe de 3/7 à 4/7, soit +1,29 point global ; Laboratory reste à 9/10. Les poids et dénominateurs restent inchangés. Il s'agit d'un indicateur de couverture des jalons architecturaux définis ici, pas d'une mesure du temps restant ou d'une prédiction de date de livraison.
 
 ## 6. Règles de mise à jour
 
