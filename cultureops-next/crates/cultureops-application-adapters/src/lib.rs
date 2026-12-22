@@ -30,14 +30,14 @@ mod sentinel2_tile_topology;
 mod sentinelhub_process;
 #[cfg(not(target_arch = "wasm32"))]
 mod sentinelhub_transport;
+pub use sentinelhub_process::{
+    build_sentinelhub_ndvi_process_body, SentinelHubBbox, SentinelHubNdviRequest,
+    SentinelHubRequestError,
+};
 #[cfg(not(target_arch = "wasm32"))]
 pub use sentinelhub_transport::{
     SentinelHubCredentials, SentinelHubGeoTiffResponse, SentinelHubNativeClient,
     SentinelHubOAuthError,
-};
-pub use sentinelhub_process::{
-    build_sentinelhub_ndvi_process_body, SentinelHubBbox, SentinelHubNdviRequest,
-    SentinelHubRequestError,
 };
 mod stac_catalogue;
 #[cfg(not(target_arch = "wasm32"))]
