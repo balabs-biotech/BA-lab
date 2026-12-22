@@ -451,7 +451,7 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
 
             acquisitions.push(AppeearsModisDownloadedAcquisition {
                 date: dated.date,
-                scene_id,
+                scene_id: scene_id.clone(),
                 red: download(&dated.layers.red, "red")?,
                 nir: download(&dated.layers.nir, "nir")?,
                 red_quality: download(&dated.layers.red_quality, "red_quality")?,
