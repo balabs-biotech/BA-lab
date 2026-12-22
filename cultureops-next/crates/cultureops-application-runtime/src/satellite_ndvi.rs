@@ -2007,7 +2007,9 @@ fn appeears_utc_day_bounds(date: &str) -> Option<(i64, i64)> {
     if parts.next().is_some() || !(1..=12).contains(&month) || year < 1 {
         return None;
     }
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    let leap_year = year as u64;
+    let leap = leap_year.is_multiple_of(4)
+        && (!leap_year.is_multiple_of(100) || leap_year.is_multiple_of(400));
     let month_days = match month {
         2 if leap => 29,
         2 => 28,
