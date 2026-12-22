@@ -144,7 +144,7 @@ mod tests {
     };
     use cultureops_green_tech::{
         DailyWaterBalanceInputs, EnvironmentalLocationId, EnvironmentalSensor,
-        EnvironmentalSensorRegister, EnvironmentalTelemetry, EnvironmentalTelemetryRegister,
+        EnvironmentalTelemetry, EnvironmentalTelemetryRegister,
         NasaPowerDailyValue, NasaPowerWaterBalanceSeries,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
