@@ -2,7 +2,7 @@
 <title id="title">BA Labs — carnet d'observation mycologique</title>
 <desc id="desc">Illustration vectorielle originale d'une fiche de transmission scientifique avec réseau d'hyphes schématique, repères d'observation et notes de laboratoire.</desc>
 <defs>
- <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#263b38"/><stop offset="1" stop-color="#111b1d"/></linearGradient>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#102b49"/><stop offset="1" stop-color="#071b36"/></linearGradient>
  <linearGradient id="paper" x2="1" y2="1"><stop stop-color="#e2dfd1"/><stop offset="1" stop-color="#bfc5b7"/></linearGradient>
  <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#d1d0c5" stroke-opacity=".1"/></pattern>
 </defs>
@@ -11,15 +11,15 @@
 <text x="84" y="62" fill="#d1d0c5" font-family="monospace" font-size="19" letter-spacing="5">BA LABS / FIELD NOTES</text>
 <g transform="translate(90 125)">
  <rect width="630" height="470" rx="8" fill="url(#paper)" opacity=".97"/>
- <text x="36" y="54" fill="#263b38" font-family="monospace" font-size="17" letter-spacing="3">OBSERVATION / 014</text>
+ <text x="36" y="54" fill="#102b49" font-family="monospace" font-size="17" letter-spacing="3">OBSERVATION / 014</text>
  <path d="M36 75H594" stroke="#b96b4d" stroke-width="3"/>
- <g transform="translate(58 112)" fill="none" stroke="#344a43" stroke-linecap="round">
+ <g transform="translate(58 112)" fill="none" stroke="#48627e" stroke-linecap="round">
   <path d="M20 290C88 250 85 190 155 165S230 108 270 42M155 165C195 200 222 236 285 250S385 230 440 270M270 42C300 88 350 90 390 70S445 34 490 45M285 250C320 310 365 330 420 320" stroke-width="7"/>
   <path d="M155 165C130 125 118 88 126 48M270 42C248 20 240 0 246 -24M390 70C405 110 432 126 472 130M420 320C455 350 482 370 500 400M85 250C54 222 28 214 0 220" stroke-width="4"/>
   <path d="M88 220C108 198 122 178 135 150M225 120C250 140 274 150 300 154M345 244C355 210 372 190 402 172" stroke-width="3" opacity=".7"/>
   <g fill="#b96b4d" stroke="none"><circle cx="155" cy="165" r="8"/><circle cx="270" cy="42" r="7"/><circle cx="285" cy="250" r="8"/><circle cx="390" cy="70" r="6"/></g>
  </g>
- <g fill="#263b38" font-family="monospace" font-size="13"><text x="38" y="430">BRANCHEMENT</text><text x="410" y="430">OBSERVATION</text></g>
+ <g fill="#102b49" font-family="monospace" font-size="13"><text x="38" y="430">BRANCHEMENT</text><text x="410" y="430">OBSERVATION</text></g>
 </g>
 <g transform="translate(770 155)" fill="none" stroke="#d1d0c5">
  <rect width="330" height="390" rx="5" stroke-opacity=".55"/>

@@ -568,7 +568,7 @@
   letter-spacing: -.065em !important;
 }
 #app.balabs-ui > main > .hero h1 span {
-  color: #B9C9B8 !important;
+  color: #48627e !important;
   font-style: italic !important;
 }
 #app.balabs-ui > main > .hero p {
@@ -619,7 +619,7 @@
 #app.balabs-ui > main > .hero .aside span {
   display: block !important;
   margin-top: 10px !important;
-  color: #B9C9B8 !important;
+  color: #48627e !important;
   font-size: 12px !important;
   line-height: 1.7 !important;
 }
@@ -658,7 +658,7 @@
   font-size: clamp(44px, 5.4vw, 76px) !important;
 }
 #app.balabs-ui > main > .editorial-feature .editorial-copy p {
-  color: #34443D !important;
+  color: #102b49 !important;
   font-size: 16px !important;
 }
 #app.balabs-ui > main > .editorial-feature .feature-status {
@@ -881,7 +881,7 @@
 }
 #app.balabs-ui > main > .editorial-work .work-card .work-topics {
   margin-top: 16px !important;
-  color: #526B5F !important;
+  color: #102b49 !important;
   font: 700 9px/1.7 ui-monospace, monospace !important;
   letter-spacing: .06em !important;
 }
@@ -890,7 +890,7 @@
   margin-top: 18px !important;
   padding: 6px 8px !important;
   border: 1px solid #9BA399 !important;
-  color: #526B5F !important;
+  color: #102b49 !important;
   font: 700 8px/1.2 ui-monospace, monospace !important;
   letter-spacing: .12em !important;
 }
@@ -927,7 +927,7 @@
   font: 400 clamp(42px, 5.6vw, 74px)/.98 Georgia, serif !important;
   letter-spacing: -.05em !important;
 }
-#app.balabs-ui > main > .editorial-about .about-copy h2 em { color: #B9C9B8 !important; }
+#app.balabs-ui > main > .editorial-about .about-copy h2 em { color: #48627e !important; }
 #app.balabs-ui > main > .editorial-about .about-copy p {
   max-width: 48ch !important;
   color: #F3EEE3 !important;
@@ -938,7 +938,7 @@
   min-height: 360px !important;
   padding: 30px !important;
   border: 1px solid #102B49 !important;
-  color: #B9C9B8 !important;
+  color: #48627e !important;
   background: radial-gradient(ellipse at 50% 55%, #102B49 0%, #071B36 70%) !important;
 }
 #app.balabs-ui > main > .editorial-about .editorial-art svg { width: 100% !important; max-height: 390px !important; }
@@ -961,7 +961,7 @@
   font: 400 clamp(42px, 5.5vw, 74px)/.98 Georgia, serif !important;
   letter-spacing: -.05em !important;
 }
-#app.balabs-ui > main > .editorial-method .method-top h2 em { color: #B9C9B8 !important; }
+#app.balabs-ui > main > .editorial-method .method-top h2 em { color: #48627e !important; }
 #app.balabs-ui > main > .editorial-method .method-top > p {
   color: #F3EEE3 !important;
   font-size: 13px !important;
@@ -979,7 +979,7 @@
 #app.balabs-ui > main > .editorial-method .method-steps li {
   min-width: 0 !important;
   padding: 24px 22px 0 0 !important;
-  border-right: 1px solid #536A60 !important;
+  border-right: 1px solid #102b49 !important;
 }
 #app.balabs-ui > main > .editorial-method .method-no {
   color: #D28C6E !important;
@@ -1014,7 +1014,7 @@
   font: 400 clamp(42px, 5.4vw, 70px)/.98 Georgia, serif !important;
   letter-spacing: -.05em !important;
 }
-#app.balabs-ui > main > .universe-bridge .bridge-copy h2 em { color: #526B5F !important; }
+#app.balabs-ui > main > .universe-bridge .bridge-copy h2 em { color: #102b49 !important; }
 #app.balabs-ui > main > .universe-bridge .bridge-copy p {
   max-width: 42ch !important;
   color: #3E4B44 !important;
@@ -1034,7 +1034,7 @@
 #app.balabs-ui > main > .universe-bridge .bridge-network {
   width: 100% !important;
   min-height: 210px !important;
-  color: #526B5F !important;
+  color: #102b49 !important;
   border: 1px solid #A6AAA0 !important;
   background: radial-gradient(ellipse at 50% 50%, #E5E4DA, #F3EEE3) !important;
 }
@@ -1420,7 +1420,7 @@
   font: 400 clamp(48px,6.4vw,88px)/.94 Georgia,serif !important;
   letter-spacing: -.065em !important;
 }
-#app.balabs-ui > main > .editorial-work .work-heading h2 em { color: #526B5F !important; }
+#app.balabs-ui > main > .editorial-work .work-heading h2 em { color: #102b49 !important; }
 #app.balabs-ui > main > .editorial-work .work-heading p {
   max-width: 38ch !important;
   color: #3E4B44 !important;
@@ -1493,7 +1493,7 @@
   font-size: 14px !important;
   line-height: 1.8 !important;
 }
-#app.balabs-ui > main > .editorial-work .work-topics { grid-area: topics !important; color: #526B5F !important; font: 600 10px/1.5 ui-monospace,monospace !important; letter-spacing: .06em !important; text-transform: uppercase !important; }
+#app.balabs-ui > main > .editorial-work .work-topics { grid-area: topics !important; color: #102b49 !important; font: 600 10px/1.5 ui-monospace,monospace !important; letter-spacing: .06em !important; text-transform: uppercase !important; }
 #app.balabs-ui > main > .editorial-work .work-tag { display: none !important; }
 #app.balabs-ui > main > .editorial-work .work-card-link {
   grid-area: link !important;
@@ -1839,7 +1839,7 @@
 #app.balabs-ui > main > .universe-index .universe-index-card p {
   grid-column: 2 !important; grid-row: 3 !important;
   max-width: 420px !important; margin: 5px 0 0 !important;
-  color: #394A43 !important; font-size: 12px !important; line-height: 1.65 !important;
+  color: #102b49 !important; font-size: 12px !important; line-height: 1.65 !important;
 }
 #app.balabs-ui > main > .universe-index .universe-index-card em {
   grid-column: 2 !important; grid-row: 4 !important;
@@ -2287,7 +2287,7 @@
   letter-spacing:.28em !important;
 }
 #app.balabs-ui > .foot .foot-home span {
-  color:#B9C9B8 !important;
+  color:#48627e !important;
   font:9px/1.4 ui-monospace,monospace !important;
   letter-spacing:.12em !important;
   text-transform:uppercase !important;
@@ -2322,7 +2322,7 @@
   font:8px/1.7 ui-monospace,monospace !important;
   letter-spacing:.04em !important;
 }
-#app.balabs-ui > .foot .asset-credit a { color:#B9C9B8 !important; text-decoration:underline !important; text-underline-offset:3px !important; }
+#app.balabs-ui > .foot .asset-credit a { color:#48627e !important; text-decoration:underline !important; text-underline-offset:3px !important; }
 @media(max-width:760px) {
   #app.balabs-ui > .site-nav { gap:0 16px !important; }
   #app.balabs-ui > .site-nav a { min-height:42px !important; font-size:8px !important; }
@@ -3033,7 +3033,7 @@
   letter-spacing: -.065em !important;
 }
 #app.balabs-ui > main .experience-page >.hero h1 span {
-  color: #B9C9B8 !important;
+  color: #48627e !important;
   font-style: italic !important;
 }
 #app.balabs-ui > main .experience-page >.hero p {
@@ -3084,7 +3084,7 @@
 #app.balabs-ui > main .experience-page >.hero .aside span {
   display: block !important;
   margin-top: 10px !important;
-  color: #B9C9B8 !important;
+  color: #48627e !important;
   font-size: 12px !important;
   line-height: 1.7 !important;
 }
@@ -3123,7 +3123,7 @@
   font-size: clamp(44px, 5.4vw, 76px) !important;
 }
 #app.balabs-ui > main .experience-page >.editorial-feature .editorial-copy p {
-  color: #34443D !important;
+  color: #102b49 !important;
   font-size: 16px !important;
 }
 #app.balabs-ui > main .experience-page >.editorial-feature .feature-status {
@@ -3346,7 +3346,7 @@
 }
 #app.balabs-ui > main .experience-page >.editorial-work .work-card .work-topics {
   margin-top: 16px !important;
-  color: #526B5F !important;
+  color: #102b49 !important;
   font: 700 9px/1.7 ui-monospace, monospace !important;
   letter-spacing: .06em !important;
 }
@@ -3355,7 +3355,7 @@
   margin-top: 18px !important;
   padding: 6px 8px !important;
   border: 1px solid #9BA399 !important;
-  color: #526B5F !important;
+  color: #102b49 !important;
   font: 700 8px/1.2 ui-monospace, monospace !important;
   letter-spacing: .12em !important;
 }
@@ -3392,7 +3392,7 @@
   font: 400 clamp(42px, 5.6vw, 74px)/.98 Georgia, serif !important;
   letter-spacing: -.05em !important;
 }
-#app.balabs-ui > main .experience-page >.editorial-about .about-copy h2 em { color: #B9C9B8 !important; }
+#app.balabs-ui > main .experience-page >.editorial-about .about-copy h2 em { color: #48627e !important; }
 #app.balabs-ui > main .experience-page >.editorial-about .about-copy p {
   max-width: 48ch !important;
   color: #F3EEE3 !important;
@@ -3403,7 +3403,7 @@
   min-height: 360px !important;
   padding: 30px !important;
   border: 1px solid #102B49 !important;
-  color: #B9C9B8 !important;
+  color: #48627e !important;
   background: radial-gradient(ellipse at 50% 55%, #102B49 0%, #071B36 70%) !important;
 }
 #app.balabs-ui > main .experience-page >.editorial-about .editorial-art svg { width: 100% !important; max-height: 390px !important; }
@@ -3426,7 +3426,7 @@
   font: 400 clamp(42px, 5.5vw, 74px)/.98 Georgia, serif !important;
   letter-spacing: -.05em !important;
 }
-#app.balabs-ui > main .experience-page >.editorial-method .method-top h2 em { color: #B9C9B8 !important; }
+#app.balabs-ui > main .experience-page >.editorial-method .method-top h2 em { color: #48627e !important; }
 #app.balabs-ui > main .experience-page >.editorial-method .method-top > p {
   color: #F3EEE3 !important;
   font-size: 13px !important;
@@ -3444,7 +3444,7 @@
 #app.balabs-ui > main .experience-page >.editorial-method .method-steps li {
   min-width: 0 !important;
   padding: 24px 22px 0 0 !important;
-  border-right: 1px solid #536A60 !important;
+  border-right: 1px solid #102b49 !important;
 }
 #app.balabs-ui > main .experience-page >.editorial-method .method-no {
   color: #D28C6E !important;
@@ -3479,7 +3479,7 @@
   font: 400 clamp(42px, 5.4vw, 70px)/.98 Georgia, serif !important;
   letter-spacing: -.05em !important;
 }
-#app.balabs-ui > main .experience-page >.universe-bridge .bridge-copy h2 em { color: #526B5F !important; }
+#app.balabs-ui > main .experience-page >.universe-bridge .bridge-copy h2 em { color: #102b49 !important; }
 #app.balabs-ui > main .experience-page >.universe-bridge .bridge-copy p {
   max-width: 42ch !important;
   color: #3E4B44 !important;
@@ -3499,7 +3499,7 @@
 #app.balabs-ui > main .experience-page >.universe-bridge .bridge-network {
   width: 100% !important;
   min-height: 210px !important;
-  color: #526B5F !important;
+  color: #102b49 !important;
   border: 1px solid #A6AAA0 !important;
   background: radial-gradient(ellipse at 50% 50%, #E5E4DA, #F3EEE3) !important;
 }
@@ -3885,7 +3885,7 @@
   font: 400 clamp(48px,6.4vw,88px)/.94 Georgia,serif !important;
   letter-spacing: -.065em !important;
 }
-#app.balabs-ui > main .experience-page >.editorial-work .work-heading h2 em { color: #526B5F !important; }
+#app.balabs-ui > main .experience-page >.editorial-work .work-heading h2 em { color: #102b49 !important; }
 #app.balabs-ui > main .experience-page >.editorial-work .work-heading p {
   max-width: 38ch !important;
   color: #3E4B44 !important;
@@ -3958,7 +3958,7 @@
   font-size: 14px !important;
   line-height: 1.8 !important;
 }
-#app.balabs-ui > main .experience-page >.editorial-work .work-topics { grid-area: topics !important; color: #526B5F !important; font: 600 10px/1.5 ui-monospace,monospace !important; letter-spacing: .06em !important; text-transform: uppercase !important; }
+#app.balabs-ui > main .experience-page >.editorial-work .work-topics { grid-area: topics !important; color: #102b49 !important; font: 600 10px/1.5 ui-monospace,monospace !important; letter-spacing: .06em !important; text-transform: uppercase !important; }
 #app.balabs-ui > main .experience-page >.editorial-work .work-tag { display: none !important; }
 #app.balabs-ui > main .experience-page >.editorial-work .work-card-link {
   grid-area: link !important;
@@ -4304,7 +4304,7 @@
 #app.balabs-ui > main .experience-page >.universe-index .universe-index-card p {
   grid-column: 2 !important; grid-row: 3 !important;
   max-width: 420px !important; margin: 5px 0 0 !important;
-  color: #394A43 !important; font-size: 12px !important; line-height: 1.65 !important;
+  color: #102b49 !important; font-size: 12px !important; line-height: 1.65 !important;
 }
 #app.balabs-ui > main .experience-page >.universe-index .universe-index-card em {
   grid-column: 2 !important; grid-row: 4 !important;
@@ -4752,7 +4752,7 @@
   letter-spacing:.28em !important;
 }
 #app.balabs-ui > .foot .foot-home span {
-  color:#B9C9B8 !important;
+  color:#48627e !important;
   font:9px/1.4 ui-monospace,monospace !important;
   letter-spacing:.12em !important;
   text-transform:uppercase !important;
@@ -4787,7 +4787,7 @@
   font:8px/1.7 ui-monospace,monospace !important;
   letter-spacing:.04em !important;
 }
-#app.balabs-ui > .foot .asset-credit a { color:#B9C9B8 !important; text-decoration:underline !important; text-underline-offset:3px !important; }
+#app.balabs-ui > .foot .asset-credit a { color:#48627e !important; text-decoration:underline !important; text-underline-offset:3px !important; }
 @media(max-width:760px) {
   #app.balabs-ui > .site-nav { gap:0 16px !important; }
   #app.balabs-ui > .site-nav a { min-height:42px !important; font-size:8px !important; }
@@ -4955,7 +4955,7 @@
 }
 #app.balabs-ui>.site-nav a:after{
   content:"";position:absolute;left:16px;right:0;bottom:5px;height:1px;
-  background:linear-gradient(90deg,#789A8B,#C58A3E);
+  background:linear-gradient(90deg,#48627e,#C58A3E);
   transform:scaleX(0);transform-origin:left;
   transition:transform .28s cubic-bezier(.2,.7,.2,1);
 }

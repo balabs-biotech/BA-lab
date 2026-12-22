@@ -30,7 +30,7 @@
  letter-spacing:.105em;text-transform:uppercase;text-decoration:none;
  transition:color var(--bal-motion-fast),background var(--bal-motion-fast),border-color var(--bal-motion-fast),transform var(--bal-motion-fast)
 }
-#app.balabs-ui .site-nav a:hover{color:#f3eee3;background:#102b49;border-color:#52675d;transform:translateY(-1px)}
+#app.balabs-ui .site-nav a:hover{color:#f3eee3;background:#102b49;border-color:#48627e;transform:translateY(-1px)}
 #app.balabs-ui .site-nav a[aria-current=page],
 #app.balabs-ui .site-nav a.chapter-active{color:#f3eee3;background:rgba(185,107,77,.1);border-color:rgba(185,107,77,.52)}
 #app.balabs-ui .site-nav a[aria-current=page]:after{content:"";position:absolute;inset:auto 10px -3px;height:2px;background:#c58a3e}
@@ -42,8 +42,8 @@
   linear-gradient(160deg,#121e1d 0%,#071b36 55%,#101819 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter=home]{--chapter-accent:#c58a3e}
-#app.balabs-ui .experience-page[data-chapter=research]{--chapter-accent:#91a99a}
-#app.balabs-ui .experience-page[data-chapter=network]{--chapter-accent:#a6b99c}
+#app.balabs-ui .experience-page[data-chapter=research]{--chapter-accent:#16a6c6}
+#app.balabs-ui .experience-page[data-chapter=network]{--chapter-accent:#e1b86d}
 #app.balabs-ui .experience-page[data-chapter=catalogue]{--chapter-accent:#c18a72}
 #app.balabs-ui .experience-page[data-chapter=about]{--chapter-accent:#b4a98c}
 #app.balabs-ui .experience-page-label{
@@ -91,7 +91,7 @@
 #app.balabs-ui .experience-page .work-media,
 #app.balabs-ui .experience-page .editorial-art,
 #app.balabs-ui .experience-page .product-catalogue-card figure{
- position:relative;isolation:isolate;overflow:hidden;background:#172522;
+ position:relative;isolation:isolate;overflow:hidden;background:#071b36;
 }
 #app.balabs-ui .experience-page .field-frame:after,
 #app.balabs-ui .experience-page .work-media:after,
@@ -169,7 +169,7 @@
 #app.balabs-ui .experience-page .eyebrow{transition:color .5s ease,letter-spacing .7s var(--bal-ease)}
 #app.balabs-ui .experience-controls{border:1px solid rgba(209,208,197,.22);background:rgba(17,27,29,.92);border-radius:3px;box-shadow:0 12px 36px rgba(0,0,0,.28)}
 #app.balabs-ui .experience-controls button{border-radius:2px;background:#102b49}
-#app.balabs-ui .experience-progress span{background:linear-gradient(90deg,#91a99a,#c58a3e)}
+#app.balabs-ui .experience-progress span{background:linear-gradient(90deg,#16a6c6,#c58a3e)}
 @media(max-width:760px){
  #app.balabs-ui .site-nav{gap:3px;padding-block:5px 8px}
  #app.balabs-ui .site-nav a{min-height:32px;padding:6px 8px;font-size:8px}
@@ -307,7 +307,7 @@
   color:#c1cbc2;line-height:1.72;
 }
 #app.balabs-ui .experience-page :is(.field-frame,.work-media,.editorial-art,.product-catalogue-card figure){
-  background:#172522;
+  background:#071b36;
   border:1px solid rgba(209,208,197,.12);
 }
 #app.balabs-ui .experience-page :is(.field-frame,.work-media,.editorial-art,.product-catalogue-card figure) img{

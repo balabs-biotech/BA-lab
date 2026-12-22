@@ -225,7 +225,7 @@ html.vng-ready{scroll-behavior:smooth}
   margin-top:auto!important;padding-top:5px!important;
   color:#c9d4ca!important;font-size:10px!important;
 }
-.product-state i{width:6px;height:6px;border-radius:50%;background:#91aa86;box-shadow:0 0 8px #91aa8666}
+.product-state i{width:6px;height:6px;border-radius:50%;background:#16a6c6;box-shadow:0 0 8px #16a6c666}
 .product-open{
   position:absolute;right:3px;top:19px;color:#c58a72!important;
   font-size:15px!important;transition:transform 200ms var(--vng-ease);
@@ -653,7 +653,7 @@ html.vng-ready{scroll-behavior:smooth}
   margin-top:auto!important;padding-top:5px!important;
   color:#c9d4ca!important;font-size:10px!important;
 }
-.product-state i{width:6px;height:6px;border-radius:50%;background:#91aa86;box-shadow:0 0 8px #91aa8666}
+.product-state i{width:6px;height:6px;border-radius:50%;background:#16a6c6;box-shadow:0 0 8px #16a6c666}
 .product-open{
   position:absolute;right:3px;top:19px;color:#c58a72!important;
   font-size:15px!important;transition:transform 200ms var(--vng-ease);

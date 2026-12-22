@@ -138,7 +138,7 @@
   background:
     radial-gradient(ellipse at 82% 18%,rgba(121,154,139,.16),transparent 34%),
     radial-gradient(ellipse at 8% 88%,rgba(185,107,77,.09),transparent 30%),
-    linear-gradient(132deg,#1d302c 0%,#071b36 62%,#172522 100%)!important;
+    linear-gradient(132deg,#1d302c 0%,#071b36 62%,#071b36 100%)!important;
 }
 #app.balabs-ui .hero:after{
   content:"";position:absolute;z-index:-1;inset:12% 3% 12% 48%;
@@ -157,7 +157,7 @@
 }
 #app.balabs-ui .hero .eyebrow{
   display:inline-flex!important;align-items:center;gap:10px;
-  color:#a7b8a4!important;letter-spacing:.19em!important;
+  color:#a8b8c6!important;letter-spacing:.19em!important;
 }
 #app.balabs-ui .hero .eyebrow:before{
   content:"";width:26px;height:1px;background:#c58a3e;display:inline-block;
@@ -217,7 +217,7 @@
 #app.balabs-ui .work-card:hover:before{opacity:1}
 #app.balabs-ui .work-media{
   overflow:hidden!important;border:1px solid rgba(167,184,164,.12)!important;
-  background:#172522!important;
+  background:#071b36!important;
 }
 #app.balabs-ui .work-media img{
   transition:transform .7s cubic-bezier(.16,1,.3,1),filter .5s ease!important;

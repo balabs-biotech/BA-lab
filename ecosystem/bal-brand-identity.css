@@ -865,3 +865,30 @@ body{
     margin-top:2px!important;
   }
 }
+
+
+/* The official Y becomes a quiet navigation motif, never a competing logo. */
+#app.balabs-ui .work-index,
+#app.balabs-ui .universe-index-heading .eyebrow,
+#app.balabs-ui .bridge-kicker,
+#app.balabs-ui .product-catalogue-head .eyebrow,
+#app.balabs-ui .method-detail-index{
+  display:inline-flex!important;align-items:center!important;gap:9px!important;
+}
+#app.balabs-ui .work-index:before,
+#app.balabs-ui .universe-index-heading .eyebrow:before,
+#app.balabs-ui .bridge-kicker:before,
+#app.balabs-ui .product-catalogue-head .eyebrow:before,
+#app.balabs-ui .method-detail-index:before{
+  content:""!important;display:inline-block!important;flex:0 0 13px!important;
+  width:13px!important;height:13px!important;
+  background:url("./assets/bal-mark.svg?v=1") center/contain no-repeat!important;
+  opacity:.78!important;filter:drop-shadow(0 0 5px rgba(197,138,62,.22))!important;
+}
+@media(max-width:680px){
+ #app.balabs-ui .work-index:before,
+ #app.balabs-ui .universe-index-heading .eyebrow:before,
+ #app.balabs-ui .bridge-kicker:before,
+ #app.balabs-ui .product-catalogue-head .eyebrow:before,
+ #app.balabs-ui .method-detail-index:before{width:11px!important;height:11px!important;flex-basis:11px!important}
+}
