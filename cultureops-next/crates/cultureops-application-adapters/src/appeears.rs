@@ -1036,3 +1036,182 @@ mod modis_bundle_series_tests {
         );
     }
 }
+
+
+/// One complete four-layer MODIS acquisition in an AppEEARS time series.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppeearsModisDatedLayers {
+    /// ISO calendar date (YYYY-MM-DD) represented by the AppEEARS filename.
+    pub date: String,
+    pub layers: AppeearsModisBundleLayers,
+}
+
+/// Errors while grouping a multi-date AppEEARS bundle into complete acquisitions.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AppeearsModisSeriesError {
+    EmptySeries,
+    MissingAcquisitionDate,
+    InvalidAcquisitionDate,
+    MissingLayerForDate(String, &'static str),
+    AmbiguousLayerForDate(String, &'static str),
+}
+
+/// Groups AppEEARS outputs by their acquisition date, then resolves all four
+/// required MCD43A4/MCD43A2 layers independently for each date.
+///
+/// Supported filename date markers:
+/// - default AppEEARS form: `doyYYYYDDD` (optional time suffix ignored);
+/// - calendar form: `YYYYMMDD` or `YYYYMMDDTHHMMSS`.
+///
+/// Results are returned in ascending ISO date order. Non-target bundle files
+/// (metadata, CSV summaries, etc.) are ignored.
+pub fn resolve_mcd43a4_bundle_series(
+    files: &[AppeearsBundleFile],
+) -> Result<Vec<AppeearsModisDatedLayers>, AppeearsModisSeriesError> {
+    use std::collections::BTreeMap;
+
+    const LAYERS: [(&str, &str); 4] = [
+        ("Nadir_Reflectance_Band1", "red"),
+        ("Nadir_Reflectance_Band2", "nir"),
+        ("BRDF_Albedo_Band_Quality_Band1", "red_quality"),
+        ("BRDF_Albedo_Band_Quality_Band2", "nir_quality"),
+    ];
+
+    let mut by_date: BTreeMap<String, Vec<AppeearsBundleFile>> = BTreeMap::new();
+    for file in files {
+        let lower = file.file_name.to_ascii_lowercase();
+        if !LAYERS
+            .iter()
+            .any(|(token, _)| lower.contains(&token.to_ascii_lowercase()))
+        {
+            continue;
+        }
+        let date = parse_appeears_filename_date(&file.file_name)?;
+        by_date.entry(date).or_default().push(file.clone());
+    }
+
+    if by_date.is_empty() {
+        return Err(AppeearsModisSeriesError::EmptySeries);
+    }
+
+    let mut series = Vec::with_capacity(by_date.len());
+    for (date, date_files) in by_date {
+        fn select(
+            files: &[AppeearsBundleFile],
+            token: &str,
+            date: &str,
+            role: &'static str,
+        ) -> Result<AppeearsBundleFile, AppeearsModisSeriesError> {
+            let mut matches = files.iter().filter(|file| {
+                file.file_name
+                    .to_ascii_lowercase()
+                    .contains(&token.to_ascii_lowercase())
+            });
+            let selected = matches.next().ok_or_else(|| {
+                AppeearsModisSeriesError::MissingLayerForDate(date.to_owned(), role)
+            })?;
+            if matches.next().is_some() {
+                return Err(AppeearsModisSeriesError::AmbiguousLayerForDate(
+                    date.to_owned(),
+                    role,
+                ));
+            }
+            Ok(selected.clone())
+        }
+
+        series.push(AppeearsModisDatedLayers {
+            date: date.clone(),
+            layers: AppeearsModisBundleLayers {
+                red: select(&date_files, LAYERS[0].0, &date, "red")?,
+                nir: select(&date_files, LAYERS[1].0, &date, "nir")?,
+                red_quality: select(&date_files, LAYERS[2].0, &date, "red_quality")?,
+                nir_quality: select(&date_files, LAYERS[3].0, &date, "nir_quality")?,
+            },
+        });
+    }
+    Ok(series)
+}
+
+fn parse_appeears_filename_date(
+    file_name: &str,
+) -> Result<String, AppeearsModisSeriesError> {
+    let lower = file_name.to_ascii_lowercase();
+    if let Some(index) = lower.find("doy") {
+        let digits: String = lower[index + 3..]
+            .chars()
+            .take_while(|character| character.is_ascii_digit())
+            .collect();
+        if digits.len() < 7 {
+            return Err(AppeearsModisSeriesError::InvalidAcquisitionDate);
+        }
+        let year = digits[..4]
+            .parse::<u32>()
+            .map_err(|_| AppeearsModisSeriesError::InvalidAcquisitionDate)?;
+        let day = digits[4..7]
+            .parse::<u32>()
+            .map_err(|_| AppeearsModisSeriesError::InvalidAcquisitionDate)?;
+        return ordinal_date_to_iso(year, day)
+            .ok_or(AppeearsModisSeriesError::InvalidAcquisitionDate);
+    }
+
+    for token in file_name.split(|character: char| !character.is_ascii_alphanumeric()) {
+        let date_part = token.split('T').next().unwrap_or(token);
+        if date_part.len() == 8 && date_part.bytes().all(|byte| byte.is_ascii_digit()) {
+            let year = date_part[..4]
+                .parse::<u32>()
+                .map_err(|_| AppeearsModisSeriesError::InvalidAcquisitionDate)?;
+            let month = date_part[4..6]
+                .parse::<u32>()
+                .map_err(|_| AppeearsModisSeriesError::InvalidAcquisitionDate)?;
+            let day = date_part[6..8]
+                .parse::<u32>()
+                .map_err(|_| AppeearsModisSeriesError::InvalidAcquisitionDate)?;
+            if valid_calendar_date(year, month, day) {
+                return Ok(format!("{year:04}-{month:02}-{day:02}"));
+            }
+            return Err(AppeearsModisSeriesError::InvalidAcquisitionDate);
+        }
+    }
+    Err(AppeearsModisSeriesError::MissingAcquisitionDate)
+}
+
+fn ordinal_date_to_iso(year: u32, ordinal: u32) -> Option<String> {
+    if !(1..=9999).contains(&year) {
+        return None;
+    }
+    let leap = is_leap_year(year);
+    let max_day = if leap { 366 } else { 365 };
+    if ordinal == 0 || ordinal > max_day {
+        return None;
+    }
+    let mut remaining = ordinal;
+    let mut month = 1_u32;
+    while month <= 12 {
+        let days = days_in_month(year, month)?;
+        if remaining <= days {
+            return Some(format!("{year:04}-{month:02}-{remaining:02}"));
+        }
+        remaining -= days;
+        month += 1;
+    }
+    None
+}
+
+fn valid_calendar_date(year: u32, month: u32, day: u32) -> bool {
+    (1..=9999).contains(&year)
+        && days_in_month(year, month).is_some_and(|days| (1..=days).contains(&day))
+}
+
+fn days_in_month(year: u32, month: u32) -> Option<u32> {
+    Some(match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if is_leap_year(year) => 29,
+        2 => 28,
+        _ => return None,
+    })
+}
+
+fn is_leap_year(year: u32) -> bool {
+    year % 4 == 0 && (year % 100 != 0 || year % 400 == 0)
+}
