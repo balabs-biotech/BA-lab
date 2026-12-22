@@ -1,6 +1,6 @@
 //! Native OAuth2 + Process API transport for Copernicus Data Space Sentinel Hub.
 
-use crate::{build_sentinelhub_ndvi_process_body, SentinelHubNdviRequest};
+use crate::{build_sentinelhub_ndvi_process_body, inspect_sentinelhub_ndvi_geotiff, SentinelHubNdviGeoTiffMetadata, SentinelHubNdviRequest};
 use serde_json::Value;
 use std::io::Read;
 use std::sync::Mutex;
@@ -41,6 +41,7 @@ pub enum SentinelHubOAuthError {
     MissingCredentials,
     InvalidTokenResponse,
     InvalidGeoTiffResponse,
+    InvalidGeoTiff(crate::SentinelHubGeoTiffError),
     TokenRequestFailed(u16),
     ProcessRequestFailed(u16),
     ResponseTooLarge,
@@ -58,6 +59,7 @@ impl From<crate::SentinelHubRequestError> for SentinelHubOAuthError {
 /// Process result containing the provider-produced GeoTIFF bytes.
 pub struct SentinelHubGeoTiffResponse {
     pub bytes: Vec<u8>,
+    pub metadata: SentinelHubNdviGeoTiffMetadata,
 }
 
 /// Cached bearer token with a safety margin before expiry.
@@ -115,7 +117,9 @@ impl SentinelHubNativeClient {
         if !has_tiff_signature(&bytes) {
             return Err(SentinelHubOAuthError::InvalidGeoTiffResponse);
         }
-        Ok(SentinelHubGeoTiffResponse { bytes })
+        let metadata = inspect_sentinelhub_ndvi_geotiff(&bytes)
+            .map_err(SentinelHubOAuthError::InvalidGeoTiff)?;
+        Ok(SentinelHubGeoTiffResponse { bytes, metadata })
     }
 
     fn access_token(&self) -> Result<String, SentinelHubOAuthError> {
