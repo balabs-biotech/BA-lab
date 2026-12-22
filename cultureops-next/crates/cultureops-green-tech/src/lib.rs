@@ -761,6 +761,7 @@ pub enum SatelliteEnvironmentalCorrelationError {
     InsufficientSamples,
     InconsistentUnits,
     InconsistentIndices,
+    DuplicateScene,
     ConstantSeries,
 }
 
@@ -783,6 +784,13 @@ pub fn summarize_satellite_environmental_correlation(
     let index = pairs[0].index_code();
     if pairs.iter().any(|pair| pair.index_code() != index) {
         return Err(SatelliteEnvironmentalCorrelationError::InconsistentIndices);
+    }
+
+    // Repeated acquisitions would overweight a scene and inflate sample count.
+    for (i, pair) in pairs.iter().enumerate() {
+        if pairs[..i].iter().any(|other| other.scene_id() == pair.scene_id()) {
+            return Err(SatelliteEnvironmentalCorrelationError::DuplicateScene);
+        }
     }
 
     let n = pairs.len() as f64;
@@ -2653,6 +2661,20 @@ mod satellite_environmental_coverage_series_tests {
         assert_eq!(
             summarize_satellite_environmental_correlation(&mixed, 3),
             Err(SatelliteEnvironmentalCorrelationError::InconsistentIndices)
+        );
+    }
+
+    #[test]
+    fn correlation_rejects_duplicate_scene_acquisitions() {
+        let mut repeated = vec![
+            pair(0.1, 1.0, "mm"),
+            pair(0.2, 2.0, "mm"),
+            pair(0.3, 3.0, "mm"),
+        ];
+        repeated[2].scene_id = repeated[0].scene_id.clone();
+        assert_eq!(
+            summarize_satellite_environmental_correlation(&repeated, 3),
+            Err(SatelliteEnvironmentalCorrelationError::DuplicateScene)
         );
     }
 
