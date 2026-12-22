@@ -5,7 +5,13 @@
 //! and Application remains independent from every domain crate.
 
 mod appeears;
-pub use appeears::{build_mcd43a4_area_task, AppeearsTaskRequestError};
+pub use appeears::{
+    build_mcd43a4_area_task, AppeearsAuthenticatedClient, AppeearsCredentials,
+    AppeearsHttpResponse, AppeearsHttpTransport, AppeearsTaskClientError, AppeearsTaskId,
+    AppeearsTaskRequestError, AppeearsTaskStatus,
+};
+#[cfg(not(target_arch = "wasm32"))]
+pub use appeears::UreqAppeearsHttpTransport;
 mod biological_reference;
 mod composed_relationships;
 mod culture_composition;
