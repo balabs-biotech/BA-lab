@@ -18,6 +18,7 @@ mod modis_mcd43a4;
 mod mycology_composition;
 mod mycology_relationships;
 mod nasa_power;
+#[cfg(not(target_arch = "wasm32"))]
 mod sentinel2_geotiff_decoder;
 mod sentinel2_ndmi;
 mod sentinel2_ndvi;
@@ -25,6 +26,7 @@ pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
 mod sentinel2_asset_pipeline;
 mod sentinel2_tile_topology;
 mod stac_catalogue;
+#[cfg(not(target_arch = "wasm32"))]
 pub use sentinel2_geotiff_decoder::Sentinel2GeoTiffWindowDecoder;
 
 pub use sentinel2_asset_pipeline::{
