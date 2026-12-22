@@ -845,3 +845,56 @@ mod client_contract_tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod modis_bundle_selection_tests {
+    use super::{resolve_mcd43a4_bundle_layers, AppeearsBundleFile, AppeearsModisBundleError};
+
+    fn file(id: &str, name: &str) -> AppeearsBundleFile {
+        AppeearsBundleFile { file_id: id.into(), file_name: name.into() }
+    }
+
+    #[test]
+    fn selects_the_four_required_layers_independently_of_filename_case_and_order() {
+        let files = vec![
+            file("q2", "MCD43A2.061_BRDF_Albedo_Band_Quality_Band2_20240101.tif"),
+            file("r1", "MCD43A4.061_Nadir_Reflectance_Band1_20240101.tif"),
+            file("q1", "MCD43A2.061_BRDF_Albedo_Band_Quality_Band1_20240101.TIF"),
+            file("r2", "MCD43A4.061_Nadir_Reflectance_Band2_20240101.tif"),
+        ];
+        let layers = resolve_mcd43a4_bundle_layers(&files).unwrap();
+        assert_eq!(layers.red.file_id, "r1");
+        assert_eq!(layers.nir.file_id, "r2");
+        assert_eq!(layers.red_quality.file_id, "q1");
+        assert_eq!(layers.nir_quality.file_id, "q2");
+    }
+
+    #[test]
+    fn rejects_a_bundle_missing_any_required_layer() {
+        let files = vec![
+            file("r1", "MCD43A4_Nadir_Reflectance_Band1.tif"),
+            file("r2", "MCD43A4_Nadir_Reflectance_Band2.tif"),
+            file("q1", "MCD43A2_BRDF_Albedo_Band_Quality_Band1.tif"),
+        ];
+        assert_eq!(
+            resolve_mcd43a4_bundle_layers(&files),
+            Err(AppeearsModisBundleError::MissingLayer("nir_quality"))
+        );
+    }
+
+    #[test]
+    fn rejects_ambiguous_duplicate_layer_files_instead_of_picking_arbitrarily() {
+        let files = vec![
+            file("r1", "MCD43A4_Nadir_Reflectance_Band1_a.tif"),
+            file("r1b", "MCD43A4_Nadir_Reflectance_Band1_b.tif"),
+            file("r2", "MCD43A4_Nadir_Reflectance_Band2.tif"),
+            file("q1", "MCD43A2_BRDF_Albedo_Band_Quality_Band1.tif"),
+            file("q2", "MCD43A2_BRDF_Albedo_Band_Quality_Band2.tif"),
+        ];
+        assert_eq!(
+            resolve_mcd43a4_bundle_layers(&files),
+            Err(AppeearsModisBundleError::AmbiguousLayer("red"))
+        );
+    }
+}
