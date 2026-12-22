@@ -147,7 +147,7 @@
 }
 @media(hover:hover){
  #app.balabs-ui .experience-page[data-chapter="network"]>.universe-index .universe-index-card:hover{
-  transform:translateY(-4px)!important;background:linear-gradient(155deg,#102b49,#1a2926)!important;
+  transform:translateY(-4px)!important;background:linear-gradient(155deg,#102b49,#071b36)!important;
   box-shadow:0 18px 36px rgba(0,0,0,.2)!important;
  }
 }
@@ -430,7 +430,7 @@
   position:relative;isolation:isolate;
   background:
     radial-gradient(ellipse at 88% 12%,rgba(38,59,56,.24),transparent 35%),
-    linear-gradient(180deg,#071b36 0%,#14201e 100%)!important;
+    linear-gradient(180deg,#071b36 0%,#071b36 100%)!important;
 }
 #app.balabs-ui .experience-page[data-chapter="research"]>.editorial-work .work-heading{
   align-items:end;gap:clamp(24px,5vw,80px);
@@ -1169,7 +1169,7 @@
 #app.balabs-ui > main .universe-index .universe-index-card:before{
   content:"";display:block;position:relative;flex:0 0 126px;width:calc(100% + 44px);
   margin:-22px -22px 17px;overflow:hidden;
-  background-color:#20332f;background-size:cover;background-position:center;
+  background-color:#102b49;background-size:cover;background-position:center;
   filter:saturate(.7) contrast(1.08);
   opacity:.9;transition:filter .55s ease,transform .8s cubic-bezier(.2,.7,.2,1),opacity .4s ease;
 }
