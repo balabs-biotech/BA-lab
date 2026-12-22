@@ -850,8 +850,7 @@ impl Mcd43a4RasterWindow {
             || i64::try_from(height).is_err()
             || red_samples.len() != pixel_count.unwrap_or(0)
             || nir_samples.len() != pixel_count.unwrap_or(0)
-            || grid.crs().trim().is_empty()
-            || grid.transform().iter().any(|value| !value.is_finite())
+            || !is_valid_modis_grid(&grid)
         {
             return Err(Mcd43a4AssetPipelineError::InvalidWindow);
         }
@@ -891,8 +890,7 @@ impl Mcd43a2QualityRasterWindow {
             || i64::try_from(height).is_err()
             || red_quality.len() != pixel_count.unwrap_or(0)
             || nir_quality.len() != pixel_count.unwrap_or(0)
-            || grid.crs().trim().is_empty()
-            || grid.transform().iter().any(|value| !value.is_finite())
+            || !is_valid_modis_grid(&grid)
         {
             return Err(Mcd43a4AssetPipelineError::InvalidWindow);
         }
@@ -972,8 +970,7 @@ impl Mcd43a4RasterSceneLayout {
             || width.checked_mul(height).is_none()
             || i64::try_from(width).is_err()
             || i64::try_from(height).is_err()
-            || grid.crs().trim().is_empty()
-            || grid.transform().iter().any(|value| !value.is_finite())
+            || !is_valid_modis_grid(&grid)
         {
             return Err(Mcd43a4AssetPipelineError::InvalidWindow);
         }
@@ -1336,6 +1333,20 @@ where
         statistics.mean(),
     )
     .map_err(Mcd43a4AssetPipelineError::Product)
+}
+
+/// Rejects grids whose affine transform cannot map pixels to a two-dimensional
+/// coordinate space. A finite but singular transform otherwise survives window
+/// construction and fails much later during pixel-offset calculations.
+fn is_valid_modis_grid(grid: &crate::Sentinel2RasterGrid) -> bool {
+    if grid.crs().trim().is_empty()
+        || grid.transform().iter().any(|value| !value.is_finite())
+    {
+        return false;
+    }
+    let transform = grid.transform();
+    let determinant = transform[0] * transform[4] - transform[1] * transform[3];
+    determinant.is_finite() && determinant.abs() > f64::EPSILON
 }
 
 fn same_modis_window_grid(
