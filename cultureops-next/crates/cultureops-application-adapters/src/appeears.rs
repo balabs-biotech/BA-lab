@@ -105,6 +105,16 @@ pub fn build_mcd43a4_area_task(
 
 /// Returns (YYYYMMDD, MM-DD-YYYY) after strict Gregorian calendar validation.
 fn parse_iso_date(value: &str) -> Option<(u32, String)> {
+    if value.len() != 10
+        || value.as_bytes().get(4) != Some(&b'-')
+        || value.as_bytes().get(7) != Some(&b'-')
+        || !value
+            .bytes()
+            .enumerate()
+            .all(|(index, byte)| matches!(index, 4 | 7) && byte == b'-' || !matches!(index, 4 | 7) && byte.is_ascii_digit())
+    {
+        return None;
+    }
     let mut parts = value.split('-');
     let year = parts.next()?.parse::<u32>().ok()?;
     let month = parts.next()?.parse::<u32>().ok()?;
