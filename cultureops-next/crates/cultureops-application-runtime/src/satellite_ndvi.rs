@@ -597,6 +597,36 @@ pub fn compare_satellite_ndvi_products(
     })
 }
 
+/// Lists the authenticated user's validated NDVI products in acquisition order.
+/// Products are reloaded against their own durable scene evidence; this is the
+/// chronological data source for historical satellite charts and comparisons.
+pub fn list_authenticated_satellite_ndvi_products_chronological<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+) -> Result<Vec<SatelliteNdviProduct>, SatelliteNdviRuntimeError<S::Error>>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(SatelliteNdviRuntimeError::MissingCredential);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(SatelliteNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+    let transaction = store
+        .begin_local(&scope)
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    let products = transaction
+        .list_satellite_ndvi_products_chronological()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    transaction
+        .commit()
+        .map_err(SatelliteNdviRuntimeError::Storage)?;
+    Ok(products)
+}
+
 /// Summarizes the authenticated local NDVI time series.
 /// The storage layer revalidates every product and requires at least two
 /// compatible acquisitions; no provider call or raster download is performed.
