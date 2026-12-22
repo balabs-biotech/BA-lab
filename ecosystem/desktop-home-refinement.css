@@ -138,7 +138,7 @@
   background:
     radial-gradient(ellipse at 82% 18%,rgba(121,154,139,.16),transparent 34%),
     radial-gradient(ellipse at 8% 88%,rgba(185,107,77,.09),transparent 30%),
-    linear-gradient(132deg,#1d302c 0%,#071b36 62%,#071b36 100%)!important;
+    linear-gradient(132deg,#071b36 0%,#071b36 62%,#071b36 100%)!important;
 }
 #app.balabs-ui .hero:after{
   content:"";position:absolute;z-index:-1;inset:12% 3% 12% 48%;
