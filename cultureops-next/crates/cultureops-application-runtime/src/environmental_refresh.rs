@@ -2,7 +2,9 @@
 
 use std::collections::BTreeSet;
 
-use cultureops_core::{ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential};
+use cultureops_core::{
+    ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
+};
 use cultureops_green_tech::{
     EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
     EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalRefreshSchedule,
@@ -71,10 +73,7 @@ pub fn refresh_authenticated_daily_environmental_observations<S, P>(
     parameter_codes: &[String],
     schedule: EnvironmentalRefreshSchedule,
     now: i64,
-) -> Result<
-    EnvironmentalRefreshOutcome,
-    EnvironmentalRefreshError<S::Error, P::Error>,
->
+) -> Result<EnvironmentalRefreshOutcome, EnvironmentalRefreshError<S::Error, P::Error>>
 where
     S: SessionAuthenticationPort,
     P: EnvironmentalContextProviderPort,
@@ -135,10 +134,11 @@ where
         let pair = (day, observation.parameter_code());
         if cached_pairs.insert(pair) {
             cached_count += 1;
-            last_success_at = Some(last_success_at.map_or(
-                observation.retrieved_at(),
-                |last: i64| last.max(observation.retrieved_at()),
-            ));
+            last_success_at = Some(
+                last_success_at.map_or(observation.retrieved_at(), |last: i64| {
+                    last.max(observation.retrieved_at())
+                }),
+            );
         }
     }
     read.commit().map_err(EnvironmentalRefreshError::Storage)?;
@@ -182,12 +182,11 @@ where
         .ok_or(EnvironmentalRefreshError::InvalidBatch(
             EnvironmentalRefreshValidationError::EmptyProviderBatch,
         ))?;
-    let register = EnvironmentalObservationRegister::new(observations, sites)
-        .map_err(|_| {
-            EnvironmentalRefreshError::InvalidBatch(
-                EnvironmentalRefreshValidationError::InvalidQueryResults,
-            )
-        })?;
+    let register = EnvironmentalObservationRegister::new(observations, sites).map_err(|_| {
+        EnvironmentalRefreshError::InvalidBatch(
+            EnvironmentalRefreshValidationError::InvalidQueryResults,
+        )
+    })?;
 
     let mut write = store
         .begin_local(&scope)
@@ -259,9 +258,7 @@ mod tests {
     use super::*;
     use std::cell::Cell;
 
-    use cultureops_core::{
-        ApplicationContext, OrganizationId, RequestId, UserId,
-    };
+    use cultureops_core::{ApplicationContext, OrganizationId, RequestId, UserId};
     use cultureops_green_tech::{
         EnvironmentalLocationId, EnvironmentalObservationId, EnvironmentalObservationKind,
         EnvironmentalQuality, EnvironmentalSite,
@@ -337,12 +334,8 @@ mod tests {
         let location = site.id().clone();
         let sites = EnvironmentalSiteRegister::new(vec![site]).unwrap();
         let day = 1_799_971_200_i64;
-        let query = EnvironmentalContextQuery::new(
-            location.clone(),
-            day,
-            day + SECONDS_PER_DAY,
-        )
-        .unwrap();
+        let query =
+            EnvironmentalContextQuery::new(location.clone(), day, day + SECONDS_PER_DAY).unwrap();
         let observation = ExternalEnvironmentalObservation::new(
             EnvironmentalObservationId::parse("refresh-power-precip-1").unwrap(),
             location,
@@ -450,13 +443,9 @@ mod tests {
             ))
         ));
 
-        let records = load_authenticated_environmental_observations(
-            &sessions,
-            &credential,
-            &store,
-            &sites,
-        )
-        .unwrap();
+        let records =
+            load_authenticated_environmental_observations(&sessions, &credential, &store, &sites)
+                .unwrap();
         assert!(records.observations().is_empty());
         drop(store);
         let _ = std::fs::remove_file(path);
