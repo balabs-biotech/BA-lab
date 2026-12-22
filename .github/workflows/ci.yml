@@ -13,13 +13,17 @@ permissions:
 jobs:
   cultureops-rust:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.80.0", "stable"]
     defaults:
       run:
         working-directory: cultureops-next
     steps:
       - uses: actions/checkout@v4
-      - name: Install the workspace minimum Rust toolchain
-        uses: dtolnay/rust-toolchain@1.77.0
+      - name: Install the workspace Rust toolchain (${{ matrix.rust }})
+        uses: dtolnay/rust-toolchain@${{ matrix.rust }}
         with:
           components: rustfmt, clippy
       - name: Cache Cargo dependencies and build artifacts
