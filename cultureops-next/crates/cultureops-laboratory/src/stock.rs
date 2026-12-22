@@ -60,7 +60,7 @@ impl StockMovement {
         if kind == StockMovementKind::Adjustment
             && reason
                 .as_ref()
-                .map_or(true, |value| value.trim().is_empty())
+                .is_none_or(|value| value.trim().is_empty())
         {
             return Err(StockMovementError::InvalidAdjustmentReason);
         }
