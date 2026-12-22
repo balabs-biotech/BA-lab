@@ -764,7 +764,7 @@ mod asset_pipeline_tests {
                 1,
                 vec![2000, 2000],
                 vec![6000, 6000],
-                Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, -1.0, 0.0, -0.0001, 37.0]),
+                Sentinel2RasterGrid::new("EPSG:4326", [0.0001, 0.0, -0.99995, 0.0, -0.0001, 37.0]),
             )
             .unwrap()],
             layout: layout(2),
