@@ -155,7 +155,7 @@ mod tests {
     };
     use cultureops_green_tech::{
         DailyWaterBalanceInputs, EnvironmentalLocationId, EnvironmentalSensor,
-        EnvironmentalTelemetry, EnvironmentalTelemetryRegister,
+        EnvironmentalSensorRegister, EnvironmentalTelemetry, EnvironmentalTelemetryRegister,
         NasaPowerDailyValue, NasaPowerWaterBalanceSeries,
     };
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -234,8 +234,7 @@ mod tests {
             None,
         )
         .unwrap();
-        let sensors =
-            cultureops_green_tech::EnvironmentalSensorRegister::new(vec![sensor], &sites).unwrap();
+        let sensors = EnvironmentalSensorRegister::new(vec![sensor], &sites).unwrap();
         let reading = EnvironmentalTelemetry::new(
             "root-zone-reading",
             "root-zone-probe",
