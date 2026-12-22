@@ -1485,6 +1485,19 @@ mod reflectance_window_constructor_tests {
     }
 
     #[test]
+    fn reflectance_window_rejects_singular_affine_transform() {
+        let singular = Sentinel2RasterGrid::new(
+            "SR-ORG:6974",
+            [500.0, 0.0, 1000.0, 0.0, 0.0, 2000.0],
+        );
+
+        assert_eq!(
+            Mcd43a4RasterWindow::new(2, 1, vec![2000, 2100], vec![6000, 6100], singular),
+            Err(Mcd43a4AssetPipelineError::InvalidWindow)
+        );
+    }
+
+    #[test]
     fn reflectance_window_accepts_exactly_one_sample_per_pixel_per_band() {
         assert!(
             Mcd43a4RasterWindow::new(2, 1, vec![2000, 2100], vec![6000, 6100], grid(),).is_ok()
