@@ -159,6 +159,7 @@ pub enum Sentinel2NdviProcessingRuntimeError<AuthenticationError> {
 ///
 /// Authentication and local scene lookup happen before any provider request.
 /// Provider URLs remain transient and are never written to local storage.
+#[allow(clippy::too_many_arguments)]
 pub fn calculate_and_save_authenticated_sentinel2_ndvi<S, T, A, D>(
     sessions: &S,
     credential: &SessionCredential,
@@ -253,6 +254,7 @@ where
 /// This composes the authenticated scene lookup, transient B04/B08 download,
 /// bounded raster-window decode, NDVI calculation and scoped persistence.
 #[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::too_many_arguments)]
 pub fn calculate_and_save_authenticated_sentinel2_ndvi_geotiff<S, T, A>(
     sessions: &S,
     credential: &SessionCredential,
