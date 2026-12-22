@@ -727,10 +727,10 @@ where
     } = *query;
     load_authenticated_environmental_evidence_for_satellite(
         &AuthenticatedEnvironmentalContext {
-            sessions: sessions,
-            credential: credential,
-            store: store,
-            sites: sites,
+            sessions,
+            credential,
+            store,
+            sites,
         },
         site,
         product.bbox_wgs84(),
@@ -763,10 +763,10 @@ where
     } = *query;
     load_authenticated_environmental_evidence_for_satellite(
         &AuthenticatedEnvironmentalContext {
-            sessions: sessions,
-            credential: credential,
-            store: store,
-            sites: sites,
+            sessions,
+            credential,
+            store,
+            sites,
         },
         site,
         product.bbox_wgs84(),
