@@ -400,6 +400,15 @@ fn validate_bundle_file_id(value: &str) -> Result<(), AppeearsTaskClientError> {
     Ok(())
 }
 
+fn earthdata_basic_authorization(username: &str, password: &str) -> String {
+    use base64::Engine;
+    let credentials = format!("{username}:{password}");
+    format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(credentials.as_bytes())
+    )
+}
+
 /// Native blocking AppEEARS transport. Invoke it off the UI thread.
 #[cfg(not(target_arch = "wasm32"))]
 pub struct UreqAppeearsHttpTransport {
@@ -455,7 +464,7 @@ impl AppeearsHttpTransport for UreqAppeearsHttpTransport {
         Self::capture(
             self.agent
                 .post("https://appeears.earthdatacloud.nasa.gov/api/login")
-                .auth(username, password)
+                .set("Authorization", &earthdata_basic_authorization(username, password))
                 .set(
                     "Content-Type",
                     "application/x-www-form-urlencoded;charset=UTF-8",
@@ -501,7 +510,15 @@ impl AppeearsHttpTransport for UreqAppeearsHttpTransport {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_mcd43a4_area_task, AppeearsTaskRequestError};
+    use super::{build_mcd43a4_area_task, earthdata_basic_authorization, AppeearsTaskRequestError};
+
+    #[test]
+    fn earthdata_basic_auth_encodes_username_and_password_as_rfc7617_credentials() {
+        assert_eq!(
+            earthdata_basic_authorization("earthdata-user", "p@ss:word"),
+            "Basic ZWFydGhkYXRhLXVzZXI6cEBzczp3b3Jk"
+        );
+    }
     use serde_json::Value;
 
     #[test]
