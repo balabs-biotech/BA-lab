@@ -786,16 +786,6 @@ pub fn summarize_satellite_environmental_correlation(
         return Err(SatelliteEnvironmentalCorrelationError::InconsistentIndices);
     }
 
-    // Repeated acquisitions would overweight a scene and inflate sample count.
-    for (i, pair) in pairs.iter().enumerate() {
-        if pairs[..i]
-            .iter()
-            .any(|other| other.scene_id() == pair.scene_id())
-        {
-            return Err(SatelliteEnvironmentalCorrelationError::DuplicateScene);
-        }
-    }
-
     let n = pairs.len() as f64;
     let mean_x = pairs.iter().map(|pair| pair.index_mean).sum::<f64>() / n;
     let mean_y = pairs
@@ -815,6 +805,16 @@ pub fn summarize_satellite_environmental_correlation(
     }
     if variance_x <= f64::EPSILON || variance_y <= f64::EPSILON {
         return Err(SatelliteEnvironmentalCorrelationError::ConstantSeries);
+    }
+
+    // Repeated acquisitions would overweight a scene and inflate sample count.
+    for (i, pair) in pairs.iter().enumerate() {
+        if pairs[..i]
+            .iter()
+            .any(|other| other.scene_id() == pair.scene_id())
+        {
+            return Err(SatelliteEnvironmentalCorrelationError::DuplicateScene);
+        }
     }
 
     let pearson_r = (covariance / (variance_x.sqrt() * variance_y.sqrt())).clamp(-1.0, 1.0);
