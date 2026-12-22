@@ -20,6 +20,8 @@ mod mycology_relationships;
 mod nasa_power;
 #[cfg(not(target_arch = "wasm32"))]
 mod sentinel2_geotiff_decoder;
+#[cfg(not(target_arch = "wasm32"))]
+mod sentinel2_jp2_decoder;
 mod sentinel2_ndmi;
 mod sentinel2_ndvi;
 pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
@@ -28,6 +30,8 @@ mod sentinel2_tile_topology;
 mod stac_catalogue;
 #[cfg(not(target_arch = "wasm32"))]
 pub use sentinel2_geotiff_decoder::Sentinel2GeoTiffWindowDecoder;
+#[cfg(not(target_arch = "wasm32"))]
+pub use sentinel2_jp2_decoder::Sentinel2Jp2RasterDecoder;
 
 pub use sentinel2_asset_pipeline::{
     calculate_sentinel2_ndvi_from_assets, calculate_sentinel2_ndvi_from_assets_with_limits,
