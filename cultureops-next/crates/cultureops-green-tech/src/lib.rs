@@ -760,6 +760,7 @@ impl SatelliteEnvironmentalCorrelation {
 pub enum SatelliteEnvironmentalCorrelationError {
     InsufficientSamples,
     InconsistentUnits,
+    InconsistentIndices,
     ConstantSeries,
 }
 
@@ -777,6 +778,11 @@ pub fn summarize_satellite_environmental_correlation(
     let unit = pairs[0].environmental_unit();
     if pairs.iter().any(|pair| pair.environmental_unit() != unit) {
         return Err(SatelliteEnvironmentalCorrelationError::InconsistentUnits);
+    }
+
+    let index = pairs[0].index_code();
+    if pairs.iter().any(|pair| pair.index_code() != index) {
+        return Err(SatelliteEnvironmentalCorrelationError::InconsistentIndices);
     }
 
     let n = pairs.len() as f64;
@@ -2633,6 +2639,20 @@ mod satellite_environmental_coverage_series_tests {
         assert_eq!(
             summarize_satellite_environmental_correlation(&constant, 3),
             Err(SatelliteEnvironmentalCorrelationError::ConstantSeries)
+        );
+    }
+
+    #[test]
+    fn correlation_rejects_mixed_satellite_indices() {
+        let mut mixed = vec![
+            pair(0.1, 1.0, "mm"),
+            pair(0.2, 2.0, "mm"),
+            pair(0.3, 3.0, "mm"),
+        ];
+        mixed[2].index_code = "NDMI";
+        assert_eq!(
+            summarize_satellite_environmental_correlation(&mixed, 3),
+            Err(SatelliteEnvironmentalCorrelationError::InconsistentIndices)
         );
     }
 
