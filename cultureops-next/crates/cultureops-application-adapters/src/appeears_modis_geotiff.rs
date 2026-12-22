@@ -209,3 +209,58 @@ mod tests {
         ));
     }
 }
+
+
+/// Runs the decoded AppEEARS four-layer scene through the existing MCD43A4
+/// accumulator and returns the durable quality-filtered NDVI product.
+pub fn calculate_mcd43a4_ndvi_from_appeears_assets(
+    evidence: &cultureops_green_tech::SatelliteSceneEvidence,
+    red: &StacDownloadedAsset,
+    nir: &StacDownloadedAsset,
+    red_quality: &StacDownloadedAsset,
+    nir_quality: &StacDownloadedAsset,
+    limits: Mcd43a4RasterWindowDecodeLimits,
+    policy: crate::Mcd43a2QualityPolicy,
+) -> Result<crate::Mcd43a4QualityFilteredProduct, crate::Mcd43a4AssetPipelineError> {
+    use cultureops_green_tech::{EnvironmentalProvider, SatelliteNdviProduct};
+    use crate::{Mcd43a4AssetPipelineError, Mcd43a4NdviAccumulator};
+
+    let scene = evidence.scene();
+    if scene.provider() != EnvironmentalProvider::NasaModis
+        || !matches!(scene.collection(), "MCD43A4.v061" | "MCD43A4_061") {
+        return Err(Mcd43a4AssetPipelineError::UnsupportedProvider);
+    }
+    if [red, nir, red_quality, nir_quality].iter().any(|asset| {
+        asset.scene_id != scene.id().as_str()
+    }) {
+        return Err(Mcd43a4AssetPipelineError::SceneMismatch);
+    }
+    if [red, nir, red_quality, nir_quality].iter().zip(
+        ["red", "nir", "red_quality", "nir_quality"]
+    ).any(|(asset, key)| asset.key != key) {
+        return Err(Mcd43a4AssetPipelineError::AssetIdentityMismatch);
+    }
+
+    let mut accumulator = Mcd43a4NdviAccumulator::new();
+    AppeearsModisGeoTiffWindowDecoder.decode_aligned_windows(
+        red, nir, red_quality, nir_quality, limits,
+        |reflectance, quality| {
+            quality.accumulate_aligned_window(&reflectance, &mut accumulator, policy)
+                .map_err(|error| format!("MCD43A2 quality accumulation failed: {error:?}"))?;
+            Ok(())
+        },
+    ).map_err(Mcd43a4AssetPipelineError::Decode)?;
+
+    // The accumulator tracks quality rejections independently. Finish once to
+    // obtain the complete statistics without retaining decoded pixel windows.
+    let statistics = accumulator.finish().map_err(|_| Mcd43A4AssetPipelineError::NoValidPixels)?;
+    let product = SatelliteNdviProduct::new_from_shared_asset(
+        evidence, "data", "Nadir_Reflectance[1]", "Nadir_Reflectance[2]",
+        statistics.valid_pixels(),
+        statistics.no_data_pixels().checked_add(statistics.quality_rejected_pixels())
+            .ok_or(Mcd43a4AssetPipelineError::InvalidWindow)?,
+        statistics.zero_reflectance_pixels(), statistics.minimum(), statistics.maximum(),
+        statistics.mean(),
+    ).map_err(Mcd43a4AssetPipelineError::Product)?;
+    Ok(crate::Mcd43a4QualityFilteredProduct { product, quality_rejected_pixels })
+}
