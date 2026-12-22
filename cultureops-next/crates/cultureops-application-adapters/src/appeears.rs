@@ -177,6 +177,8 @@ pub trait AppeearsHttpTransport: Send + Sync {
     fn login(&self, username: &str, password: &str) -> Result<AppeearsHttpResponse, String>;
     fn post_task(&self, token: &str, body: &str) -> Result<AppeearsHttpResponse, String>;
     fn get_task(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String>;
+    fn get_bundle(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String>;
+    fn download_bundle_file(&self, token: &str, task_id: &str, file_id: &str) -> Result<AppeearsHttpResponse, String>;
 }
 
 /// Stable task identifier returned by the AppEEARS task service.
@@ -211,6 +213,13 @@ pub enum AppeearsTaskStatus {
     Other(String),
 }
 
+/// One downloadable output listed by an AppEEARS completed task bundle.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppeearsBundleFile {
+    pub file_id: String,
+    pub file_name: String,
+}
+
 /// Errors from AppEEARS authentication and task lifecycle operations.
 /// Error values never contain usernames, passwords, bearer tokens, or response bodies.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -222,6 +231,11 @@ pub enum AppeearsTaskClientError {
     TaskStatusRejected(u16),
     InvalidTaskResponse,
     InvalidTaskStatusResponse,
+    InvalidBundleResponse,
+    InvalidBundleFile,
+    BundleRejected(u16),
+    BundleDownloadRejected(u16),
+    ResponseTooLarge,
     Transport,
     TokenCachePoisoned,
 }
@@ -300,6 +314,48 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
         })
     }
 
+    pub fn bundle_files(&self, task_id: &AppeearsTaskId) -> Result<Vec<AppeearsBundleFile>, AppeearsTaskClientError> {
+        let token = self.access_token()?;
+        let response = self.transport.get_bundle(&token, task_id.as_str())
+            .map_err(|_| AppeearsTaskClientError::Transport)?;
+        if !(200..300).contains(&response.status) {
+            return Err(AppeearsTaskClientError::BundleRejected(response.status));
+        }
+        let document: Value = serde_json::from_slice(&response.body)
+            .map_err(|_| AppeearsTaskClientError::InvalidBundleResponse)?;
+        let entries = document.get("files").and_then(Value::as_array)
+            .ok_or(AppeearsTaskClientError::InvalidBundleResponse)?;
+        let mut files = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let file_id = entry.get("file_id").and_then(Value::as_str)
+                .ok_or(AppeearsTaskClientError::InvalidBundleResponse)?;
+            let file_name = entry.get("file_name").and_then(Value::as_str)
+                .ok_or(AppeearsTaskClientError::InvalidBundleResponse)?;
+            validate_bundle_file_id(file_id)?;
+            if file_name.is_empty() || file_name.len() > 512
+                || file_name.bytes().any(|byte| byte == 0 || byte == 92) {
+                return Err(AppeearsTaskClientError::InvalidBundleResponse);
+            }
+            files.push(AppeearsBundleFile { file_id: file_id.to_owned(), file_name: file_name.to_owned() });
+        }
+        Ok(files)
+    }
+
+    pub fn download_bundle_file(&self, task_id: &AppeearsTaskId, file: &AppeearsBundleFile) -> Result<Vec<u8>, AppeearsTaskClientError> {
+        validate_bundle_file_id(&file.file_id)?;
+        let token = self.access_token()?;
+        let response = self.transport.download_bundle_file(&token, task_id.as_str(), &file.file_id)
+            .map_err(|_| AppeearsTaskClientError::Transport)?;
+        if !(200..300).contains(&response.status) {
+            return Err(AppeearsTaskClientError::BundleDownloadRejected(response.status));
+        }
+        const MAX_BUNDLE_FILE_BYTES: usize = 64 * 1024 * 1024;
+        if response.body.len() > MAX_BUNDLE_FILE_BYTES {
+            return Err(AppeearsTaskClientError::ResponseTooLarge);
+        }
+        Ok(response.body)
+    }
+
     fn access_token(&self) -> Result<String, AppeearsTaskClientError> {
         let mut cached = self
             .token
@@ -334,6 +390,14 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
         });
         Ok(value)
     }
+}
+
+fn validate_bundle_file_id(value: &str) -> Result<(), AppeearsTaskClientError> {
+    if value.is_empty() || value.len() > 128
+        || !value.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-') {
+        return Err(AppeearsTaskClientError::InvalidBundleFile);
+    }
+    Ok(())
 }
 
 /// Native blocking AppEEARS transport. Invoke it off the UI thread.
@@ -409,12 +473,20 @@ impl AppeearsHttpTransport for UreqAppeearsHttpTransport {
             "https://appeears.earthdatacloud.nasa.gov/api/task/{}",
             url::form_urlencoded::byte_serialize(task_id.as_bytes()).collect::<String>()
         );
-        Self::capture(
-            self.agent
-                .get(&url)
-                .set("Authorization", &format!("Bearer {token}"))
-                .call(),
-        )
+        Self::capture(self.agent.get(&url).set("Authorization", &format!("Bearer {token}")).call())
+    }
+
+    fn get_bundle(&self, token: &str, task_id: &str) -> Result<AppeearsHttpResponse, String> {
+        let url = format!("https://appeears.earthdatacloud.nasa.gov/api/bundle/{}",
+            url::form_urlencoded::byte_serialize(task_id.as_bytes()).collect::<String>());
+        Self::capture(self.agent.get(&url).set("Authorization", &format!("Bearer {token}")).call())
+    }
+
+    fn download_bundle_file(&self, token: &str, task_id: &str, file_id: &str) -> Result<AppeearsHttpResponse, String> {
+        validate_bundle_file_id(file_id).map_err(|_| "invalid bundle file id".to_owned())?;
+        let url = format!("https://appeears.earthdatacloud.nasa.gov/api/bundle/{}/{}",
+            url::form_urlencoded::byte_serialize(task_id.as_bytes()).collect::<String>(), file_id);
+        Self::capture(self.agent.get(&url).set("Authorization", &format!("Bearer {token}")).call())
     }
 }
 
