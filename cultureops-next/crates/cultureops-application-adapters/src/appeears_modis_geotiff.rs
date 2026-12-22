@@ -198,7 +198,7 @@ impl AppeearsModisGeoTiffWindowDecoder {
     }
 }
 
-fn into_window_samples<T>(samples: ndarray::ArrayD<T>) -> Vec<T> {
+fn into_window_samples<T>(samples: impl IntoIterator<Item = T>) -> Vec<T> {
     samples.into_iter().collect()
 }
 
