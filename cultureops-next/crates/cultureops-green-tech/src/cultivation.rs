@@ -151,7 +151,7 @@ impl CultivationOperation {
             Some(_)
                 if unit
                     .as_deref()
-                    .map_or(true, |value| value.trim().is_empty()) =>
+                    .is_none_or(|value| value.trim().is_empty()) =>
             {
                 return Err(CultivationError::InvalidUnit);
             }
