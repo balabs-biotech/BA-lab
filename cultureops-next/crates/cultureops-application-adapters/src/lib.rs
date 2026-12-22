@@ -27,6 +27,11 @@ mod sentinel2_ndvi;
 pub(crate) use sentinel2_ndvi::build_sentinel2_ndvi_product_from_statistics;
 mod sentinel2_asset_pipeline;
 mod sentinel2_tile_topology;
+mod sentinelhub_process;
+pub use sentinelhub_process::{
+    build_sentinelhub_ndvi_process_body, SentinelHubBbox, SentinelHubNdviRequest,
+    SentinelHubRequestError,
+};
 mod stac_catalogue;
 #[cfg(not(target_arch = "wasm32"))]
 pub use sentinel2_geotiff_decoder::Sentinel2GeoTiffWindowDecoder;
