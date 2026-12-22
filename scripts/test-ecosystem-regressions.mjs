@@ -121,3 +121,18 @@ assert.ok(publicExplorerJs.includes('const tabletTopSafeOffset=w>=600&&w<1000?46
 assert.ok(publicExplorerJs.includes('targetScale=next;startAnimation();'), 'Every zoom action must explicitly resume the camera animation after the observer pauses it');
 assert.ok(publicPixiJs.includes('minOverviewEdgeAlpha: 0.10') && publicPixiJs.includes('overviewLineAlphaScale: 1.35'), 'Public overview must not artificially amplify every branch');
 assert.ok(publicPixiJs.includes('verifiedEdgeAlpha: 0.88'), 'Documented Notion and content links must remain clearly visible in the overview');
+
+const chapterNavigation = readFileSync('ecosystem/chapter-navigation.js', 'utf8');
+const chapterOrder = [...chapterNavigation.matchAll(/\{id:'([^']+)'/g)].map(match => match[1]);
+assert.deepEqual(chapterOrder, ['home','featured','research','network','catalogue','method','about'], 'The horizontal chapters must follow the same editorial order as the primary navigation');
+assert.ok(chapterNavigation.includes('86*i/Math.max(1,groups.length-1)'), 'The neural rail must distribute chapter markers dynamically for all seven chapters');
+assert.ok(chapterNavigation.includes('{x:40,y:42},{x:46,y:128},{x:34,y:213},{x:44,y:300},{x:38,y:387},{x:46,y:472},{x:38,y:558}'), 'The neural motif must provide one visible anchor for each of the seven chapters');
+const primaryNav = [...html.matchAll(/<nav class="site-nav"[^>]*>([\s\S]*?)<\/nav>/g)][0]?.[1] || '';
+const primaryNavOrder = [...primaryNav.matchAll(/href="#([^"]+)"/g)].map(match => match[1]);
+assert.deepEqual(primaryNavOrder, ['accueil','a-la-une','chantiers','universe','product-catalogue','demarche','a-propos'], 'The primary navigation must follow the seven editorial chapters in order');
+for (const [key, expected] of [['workKicker','03 /'],['sceneKicker','04 /'],['universeIndexKicker','04 /'],['methodKicker','06 /'],['bridgeKicker','04 /']]) {
+  const values = [...html.matchAll(new RegExp(key + ':\\s*[\'"]([^\'"]+)', 'g'))].map(match => match[1]);
+  assert.equal(values.length, 4, key + ' must be translated in all four site languages');
+  assert.ok(values.every(value => value.startsWith(expected)), key + ' must use the correct chapter number in all four site languages');
+}
+assert.ok(html.includes('data-cat-lang="en">05 / PRODUCTS & RESOURCES') && html.includes('data-cat-lang="ar">05 / المنتجات والموارد') && html.includes('data-cat-lang="pt">05 / PRODUTOS E RECURSOS'), 'The catalogue chapter kicker must be localized in all four languages');
