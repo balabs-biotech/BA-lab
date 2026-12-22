@@ -422,8 +422,14 @@ impl UreqAppeearsHttpTransport {
     fn capture(
         result: Result<ureq::Response, ureq::Error>,
     ) -> Result<AppeearsHttpResponse, String> {
+        Self::capture_with_limit(result, 8 * 1024 * 1024)
+    }
+
+    fn capture_with_limit(
+        result: Result<ureq::Response, ureq::Error>,
+        max_response_bytes: u64,
+    ) -> Result<AppeearsHttpResponse, String> {
         use std::io::Read;
-        const MAX_RESPONSE_BYTES: u64 = 8 * 1024 * 1024;
         let response = match result {
             Ok(response) => response,
             Err(ureq::Error::Status(_, response)) => response,
@@ -433,10 +439,10 @@ impl UreqAppeearsHttpTransport {
         let mut body = Vec::new();
         response
             .into_reader()
-            .take(MAX_RESPONSE_BYTES + 1)
+            .take(max_response_bytes + 1)
             .read_to_end(&mut body)
             .map_err(|_| "response read failure".to_owned())?;
-        if body.len() as u64 > MAX_RESPONSE_BYTES {
+        if body.len() as u64 > max_response_bytes {
             return Err("response exceeds configured limit".to_owned());
         }
         Ok(AppeearsHttpResponse::new(status, body))
@@ -486,7 +492,10 @@ impl AppeearsHttpTransport for UreqAppeearsHttpTransport {
         validate_bundle_file_id(file_id).map_err(|_| "invalid bundle file id".to_owned())?;
         let url = format!("https://appeears.earthdatacloud.nasa.gov/api/bundle/{}/{}",
             url::form_urlencoded::byte_serialize(task_id.as_bytes()).collect::<String>(), file_id);
-        Self::capture(self.agent.get(&url).set("Authorization", &format!("Bearer {token}")).call())
+        Self::capture_with_limit(
+            self.agent.get(&url).set("Authorization", &format!("Bearer {token}")).call(),
+            64 * 1024 * 1024,
+        )
     }
 }
 
