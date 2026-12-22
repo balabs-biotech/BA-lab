@@ -82,7 +82,7 @@ pub fn build_mcd43a4_area_task(
             "layers": layers,
             "output": {
                 "format": {"type": "geotiff"},
-                "projection": "native"
+                "projection": "geographic"
             },
             "geo": {
                 "type": "FeatureCollection",
@@ -150,7 +150,7 @@ mod tests {
         assert_eq!(json["params"]["dates"][0]["startDate"], "01-01-2024");
         assert_eq!(json["params"]["dates"][0]["endDate"], "12-31-2024");
         assert_eq!(json["params"]["output"]["format"]["type"], "geotiff");
-        assert_eq!(json["params"]["output"]["projection"], "native");
+        assert_eq!(json["params"]["output"]["projection"], "geographic");
         let layers = json["params"]["layers"].as_array().unwrap();
         assert_eq!(layers.len(), 4);
         assert!(layers.iter().any(|layer| {
