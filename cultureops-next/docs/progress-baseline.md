@@ -458,3 +458,14 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Limites restantes : pas de test d'intégration avec un compte Copernicus réel ; le GeoTIFF est seulement téléchargé et son en-tête vérifié, pas encore décodé ni contrôlé pour CRS, transformation affine, NoData ou dimensions effectives ; aucune persistance ni provenance de scène ajoutée. Le cache est en mémoire du client, pas partagé entre processus.
 - Commits : test initial `7eafb4ec4d813a8314cfae18132788323a6d0ba2`, transport `23e5346492b4931088571b569526c05a522e5c6f`, contrôle TIFF `9de60548b21c831cb236a8da740abdb043858670`, export `867d9c69281d28f3a6754084d15a2c56df901d8c`, correction des fixtures `934a170a70f6b716904bbad7eeba79fb9a0de0ba`.
 - Aucun jalon Green Tech n'est encore coché sur cette seule base : le transport est présent, mais le chemin complet de traitement et de persistance n'est pas validé. Pourcentages inchangés : Green Tech **4/7 = 57,14 %** ; données satellitaires et environnementales historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
+
+
+## Sentinel Hub — validation du GeoTIFF NDVI — 22 décembre 2026
+
+- Nouveau module natif `sentinelhub_geotiff.rs` : ouverture du GeoTIFF reçu avec le lecteur GeoTIFF déjà présent dans le workspace.
+- Validation stricte : raster non vide, une seule bande, 32 bits IEEE float (SampleFormat=3), code EPSG présent, transformation affine finie et non singulière, NoData numérique si le tag existe.
+- Le client OAuth/Process API appelle désormais cette validation avant de retourner le résultat. La réponse expose les octets et les métadonnées spatiales validées (largeur, hauteur, CRS, affine, NoData).
+- Tests ajoutés : fixture GeoTIFF FLOAT32 géoréférencée et rejet d'une réponse JSON non-TIFF. Tests non exécutés localement et aucun statut CI constaté pour ces commits.
+- Limite : les valeurs pixel FLOAT32 ne sont pas encore lues ni contrôlées (plage NDVI, NaN/NoData, infinis) ; la persistance et la provenance d'acquisition restent à raccorder.
+- Commits : test de validation `864562817da7e68c34d84058daeeaf2f6232019f`, intégration client `258e6de182c60bda04d5d7590af486b4519545f0`, export `529cb8edb3c0fb533149b41b2a5ada55505595c9`.
+- Progression officielle inchangée tant que la lecture des pixels et la persistance ne sont pas démontrées : Green Tech **4/7 = 57,14 %** ; historique satellitaire/environnemental **1/5 = 20,00 %** ; global pondéré **55,29 %**.
