@@ -66,6 +66,7 @@ pub enum EnvironmentalRefreshError<AuthenticationError, ProviderError> {
 /// observations count as present evidence; they are not silently re-requested
 /// as if they were missing. Provider calls occur outside SQLite transactions.
 /// The entire validated batch is then committed atomically in the caller's scope.
+#[allow(clippy::too_many_arguments)]
 pub fn refresh_authenticated_daily_environmental_observations<S, P>(
     sessions: &S,
     credential: &SessionCredential,
@@ -395,7 +396,7 @@ mod tests {
             &provider,
             EnvironmentalProvider::NasaPower,
             &query,
-            &[parameter.clone()],
+            std::slice::from_ref(&parameter),
             schedule,
             1_800_057_900,
         )
