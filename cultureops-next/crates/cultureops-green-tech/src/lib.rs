@@ -788,7 +788,10 @@ pub fn summarize_satellite_environmental_correlation(
 
     // Repeated acquisitions would overweight a scene and inflate sample count.
     for (i, pair) in pairs.iter().enumerate() {
-        if pairs[..i].iter().any(|other| other.scene_id() == pair.scene_id()) {
+        if pairs[..i]
+            .iter()
+            .any(|other| other.scene_id() == pair.scene_id())
+        {
             return Err(SatelliteEnvironmentalCorrelationError::DuplicateScene);
         }
     }
