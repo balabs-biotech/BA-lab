@@ -93,3 +93,14 @@ assert.ok(adapter.includes('minOverviewEdgeAlpha: 0.10'));
 assert.ok(shared.includes('options.overviewRevealScale'));
 assert.ok(shared.includes('scale<overviewRevealScale'));
 console.log('BAL identity and progressive explorer contract: OK');
+
+
+const mineralIdentity=read('../ecosystem/bal-brand-identity.css');
+const standaloneExplorer=read('../ecosystem/explorer-2d.html');
+assert.ok(mineralIdentity.includes('Final mineral-palette normalization'));
+assert.ok(mineralIdentity.includes('#app.balabs-ui .experience-controls'));
+assert.ok(mineralIdentity.includes('prefers-reduced-motion'));
+for(const legacy of ['#1b2a28','#526a604d','#172522','#aebbb1','#a4b5a8']){
+  assert.ok(!standaloneExplorer.includes(legacy),'Standalone explorer must not retain legacy green token '+legacy);
+}
+assert.ok(standaloneExplorer.includes('background:#102b49'),'Standalone explorer controls must use the BAL deep-blue surface');
