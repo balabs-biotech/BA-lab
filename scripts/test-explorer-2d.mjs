@@ -120,7 +120,7 @@ try {
     assert.ok(JSON.parse(overviewEdgeDepths).every(depth => depth <= 1), 'The initial overview must limit itself to primary hierarchy conduits');
     assert.ok(JSON.parse(overviewEdgeDepths).includes(1), 'The initial overview must retain the first real Notion hierarchy links');
     await page.screenshot({ path: `artifacts/explorer-2d-${viewport.name}-overview.png`, fullPage: false });
-    for (let zoomStep = 0; zoomStep < 5; zoomStep++) {
+    for (let zoomStep = 0; zoomStep < 6; zoomStep++) {
       await page.locator('#zoomIn').click();
       await page.waitForTimeout(180);
     }
