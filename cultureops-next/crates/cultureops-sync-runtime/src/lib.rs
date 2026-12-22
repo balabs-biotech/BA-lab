@@ -1792,14 +1792,9 @@ where
 
 #[cfg(test)]
 fn test_block_on<F: std::future::Future>(future: F) -> F::Output {
-    use std::sync::Arc;
-    use std::task::{Context, Poll, Wake, Waker};
-    struct TestWake;
-    impl Wake for TestWake {
-        fn wake(self: Arc<Self>) {}
-    }
+    use std::task::{Context, Poll, Waker};
 
-    let waker = Waker::from(Arc::new(TestWake));
+    let waker = Waker::noop().clone();
     let mut context = Context::from_waker(&waker);
     let mut future = Box::pin(future);
     loop {
