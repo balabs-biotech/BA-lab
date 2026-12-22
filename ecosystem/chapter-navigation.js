@@ -3,15 +3,20 @@
  const main=document.getElementById('main-content'),app=document.getElementById('app');
  if(!main||!app||main.dataset.chaptersReady)return;
  const groups=[
-  {id:'home',label:{fr:'À la une',en:'Featured',ar:'في الواجهة',pt:'Em destaque'},sections:['a-la-une','accueil']},
-  {id:'research',label:{fr:'Explorations',en:'Explorations',ar:'الاستكشاف',pt:'Exploração'},sections:['chantiers'],extras:['.field-atlas']},
-  {id:'network',label:{fr:'Univers',en:'Universe',ar:'العوالم',pt:'Universo'},sections:['universe','universes'],extras:['.universe-bridge']},
+  {id:'home',label:{fr:'Accueil',en:'Home',ar:'الرئيسية',pt:'Início'},sections:['accueil']},
+  {id:'featured',label:{fr:'À la une',en:'Featured',ar:'في الواجهة',pt:'Em destaque'},sections:['a-la-une']},
+  {id:'research',label:{fr:'Explorations',en:'Research',ar:'الاستكشافات',pt:'Explorações'},sections:['chantiers'],extras:['.field-atlas']},
+  {id:'network',label:{fr:'Les huit univers',en:'The eight domains',ar:'العوالم الثمانية',pt:'Os oito universos'},sections:['universe','universes'],extras:['.universe-bridge']},
   {id:'catalogue',label:{fr:'Catalogue',en:'Catalogue',ar:'الكتالوج',pt:'Catálogo'},sections:['product-catalogue']},
-  {id:'about',label:{fr:'BA Labs',en:'About BA Labs',ar:'حول BA Labs',pt:'Sobre BA Labs'},sections:['a-propos','demarche','value-principles']}
+  {id:'method',label:{fr:'Méthode',en:'Method',ar:'المنهجية',pt:'Método'},sections:['demarche','value-principles']},
+  {id:'about',label:{fr:'À propos',en:'About BA Labs',ar:'حول BA Labs',pt:'Sobre BA Labs'},sections:['a-propos']}
  ];
  const directSections=[...main.querySelectorAll(':scope > section')];
  const sections=new Map(directSections.filter(s=>s.id).map(s=>[s.id,s]));
- const unassigned=directSections.filter(s=>!groups.some(g=>g.sections.includes(s.id)));
+ const assigned=new Set(groups.flatMap(g=>g.sections));
+ const extras=groups.flatMap(g=>g.extras||[]).map(selector=>main.querySelector(selector)).filter(Boolean);
+ const unassigned=directSections.filter(s=>!assigned.has(s.id)&&!extras.includes(s));
+ if(unassigned.length){console.error('[BAL] Unassigned editorial sections; chapter assembly stopped:',unassigned.map(s=>s.id||s.className));return;}
  const track=document.createElement('div');track.className='experience-track';track.id='experienceTrack';track.tabIndex=0;track.setAttribute('aria-label','BALabs — navigation horizontale');
  const pages=[];
  groups.forEach((group,index)=>{
