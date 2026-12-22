@@ -233,6 +233,11 @@ pub enum WaterEvidenceError {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct WaterStressEvidenceAssessment {
     root_zone_level: SoilWaterStressLevel,
+    sensor_observed_at: Option<i64>,
+    sensor_water_content_m3_m3: Option<f64>,
+    satellite_acquired_at: Option<i64>,
+    satellite_mean_ndmi: Option<f64>,
+    satellite_mean_delta: Option<f64>,
     sensor_freshness: Option<WaterEvidenceFreshness>,
     satellite_freshness: Option<WaterEvidenceFreshness>,
     sensor_agreement: Option<WaterEvidenceAgreement>,
@@ -330,6 +335,11 @@ impl WaterStressEvidenceAssessment {
         });
         Ok(Self {
             root_zone_level: root_zone.level(),
+            sensor_observed_at: sensor.map(SoilSensorEvidence::observed_at),
+            sensor_water_content_m3_m3: sensor.map(SoilSensorEvidence::water_content_m3_m3),
+            satellite_acquired_at: satellite.map(CanopyMoistureEvidence::acquired_at),
+            satellite_mean_ndmi: satellite.map(CanopyMoistureEvidence::mean_ndmi),
+            satellite_mean_delta: satellite.and_then(CanopyMoistureEvidence::mean_delta),
             sensor_freshness,
             satellite_freshness,
             sensor_agreement,
@@ -338,6 +348,21 @@ impl WaterStressEvidenceAssessment {
     }
     pub fn root_zone_level(&self) -> SoilWaterStressLevel {
         self.root_zone_level
+    }
+    pub fn sensor_observed_at(&self) -> Option<i64> {
+        self.sensor_observed_at
+    }
+    pub fn sensor_water_content_m3_m3(&self) -> Option<f64> {
+        self.sensor_water_content_m3_m3
+    }
+    pub fn satellite_acquired_at(&self) -> Option<i64> {
+        self.satellite_acquired_at
+    }
+    pub fn satellite_mean_ndmi(&self) -> Option<f64> {
+        self.satellite_mean_ndmi
+    }
+    pub fn satellite_mean_delta(&self) -> Option<f64> {
+        self.satellite_mean_delta
     }
     pub fn sensor_freshness(&self) -> Option<WaterEvidenceFreshness> {
         self.sensor_freshness
