@@ -152,3 +152,9 @@ for (const language of ['fr','en','ar','pt']) {
   assert.ok(relations.every(relation=>typeof relation.evidence==='string'&&relation.evidence.trim()),
     language+' relations must retain their documentary evidence');
 }
+
+// Logo asset regression: use the valid square master mark; the former horizontal SVG had a malformed embedded WebP payload.
+assert.match(indexHtml, /class="brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
+assert.match(indexHtml, /class="foot-brand-logo" src="\.\/assets\/bal-mark\.svg\?v=2"/);
+assert.doesNotMatch(indexHtml, /bal-biotechnologie-appliquee\.svg/);
+assert.match(indexHtml, /class="foot-home-copy"/);
