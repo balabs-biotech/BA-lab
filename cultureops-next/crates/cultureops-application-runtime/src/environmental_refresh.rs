@@ -6,7 +6,7 @@ use cultureops_core::{
     ApplicationTransaction, LocalStorageScope, SessionAuthenticationPort, SessionCredential,
 };
 use cultureops_green_tech::{
-    EnvironmentalContextProviderPort, EnvironmentalContextQuery, EnvironmentalLocationId,
+    EnvironmentalContextProviderPort, EnvironmentalContextQuery,
     EnvironmentalObservationRegister, EnvironmentalProvider, EnvironmentalRefreshSchedule,
     EnvironmentalSiteRegister, ExternalEnvironmentalObservation, RefreshScheduleError,
 };
@@ -490,7 +490,7 @@ mod tests {
         ));
 
         let records =
-            load_authenticated_environmental_observations(&sessions, &credential, &store, &sites)
+            crate::load_authenticated_environmental_observations(&sessions, &credential, &store, &sites)
                 .unwrap();
         assert!(records.observations().is_empty());
         drop(store);
