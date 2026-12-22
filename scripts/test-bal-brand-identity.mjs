@@ -110,7 +110,7 @@ assert.ok(mineralIdentity.includes('body>.chapter-rail.neural-rail .neural-node-
 assert.ok(mineralIdentity.includes('body>.chapter-rail.neural-rail .neural-network .axon-progress'));
 assert.ok(mineralIdentity.includes('.relation-legend span'));
 assert.ok(mineralIdentity.includes('prefers-reduced-motion'));
-for(const legacy of ['#1b2a28','#526a604d','#172522','#aebbb1','#a4b5a8']){
+for(const legacy of ['#1b2a28','#526a604d','#172522','#aebbb1','#a4b5a8','#8ba39424']){
   assert.ok(!standaloneExplorer.includes(legacy),'Standalone explorer must not retain legacy green token '+legacy);
 }
 assert.ok(standaloneExplorer.includes('background:#102b49'),'Standalone explorer controls must use the BAL deep-blue surface');
