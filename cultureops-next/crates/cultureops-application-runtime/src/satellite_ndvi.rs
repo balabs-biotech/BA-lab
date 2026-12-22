@@ -1887,7 +1887,7 @@ where
         .map_err(ModisNdviRuntimeError::Authentication)?;
     let scope = LocalStorageScope::from_context(&context);
 
-    let mut read = store
+    let read = store
         .begin_local(&scope)
         .map_err(ModisNdviRuntimeError::Storage)?;
     let mut evidence_pairs = Vec::with_capacity(acquisitions.len());
