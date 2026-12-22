@@ -712,12 +712,21 @@ mod tests {
                 &sessions,
                 &credential,
                 &store,
-                &asset,
-                &quality_asset,
-                &ModisDecoder,
-                &ModisQualityReader,
-                limits,
-                policy,
+                AuthenticatedModisQualityRequest {
+
+                    asset: &asset,
+
+                    quality_asset: &quality_asset,
+
+                    decoder: &ModisDecoder,
+
+                    quality_reader: &ModisQualityReader,
+
+                    limits,
+
+                    policy,
+
+                },
             ),
             Err(ModisNdviRuntimeError::SceneNotInLocalScope)
         ));
@@ -732,12 +741,21 @@ mod tests {
             &sessions,
             &credential,
             &store,
-            &asset,
-            &quality_asset,
-            &ModisDecoder,
-            &ModisQualityReader,
-            limits,
-            policy,
+            AuthenticatedModisQualityRequest {
+
+                asset: &asset,
+
+                quality_asset: &quality_asset,
+
+                decoder: &ModisDecoder,
+
+                quality_reader: &ModisQualityReader,
+
+                limits,
+
+                policy,
+
+            },
         )
         .unwrap();
         assert_eq!(result.product.valid_pixels(), 1);
@@ -1485,18 +1503,23 @@ where
     Ok(product)
 }
 
+/// Inputs for authenticated MODIS NDVI processing with paired quality evidence.
+pub struct AuthenticatedModisQualityRequest<'a, D, Q> {
+    pub asset: &'a cultureops_application_adapters::StacDownloadedAsset,
+    pub quality_asset: &'a cultureops_application_adapters::StacDownloadedAsset,
+    pub decoder: &'a D,
+    pub quality_reader: &'a Q,
+    pub limits: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+    pub policy: cultureops_application_adapters::Mcd43a2QualityPolicy,
+}
+
 /// Processes paired MODIS reflectance and quality evidence in the caller's scope.
 /// The returned rejection count is not stored separately by the current product schema.
 pub fn calculate_and_save_authenticated_modis_ndvi_with_quality<S, D, Q>(
     sessions: &S,
     credential: &SessionCredential,
     store: &SqliteLocalStore,
-    asset: &cultureops_application_adapters::StacDownloadedAsset,
-    quality_asset: &cultureops_application_adapters::StacDownloadedAsset,
-    decoder: &D,
-    quality_reader: &Q,
-    limits: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
-    policy: cultureops_application_adapters::Mcd43a2QualityPolicy,
+    request: AuthenticatedModisQualityRequest<'_, D, Q>,
 ) -> Result<
     cultureops_application_adapters::Mcd43a4QualityFilteredProduct,
     ModisNdviRuntimeError<S::Error>,
@@ -1517,22 +1540,22 @@ where
         .begin_local(&scope)
         .map_err(ModisNdviRuntimeError::Storage)?;
     let evidence = read
-        .load_satellite_scene_evidence(&asset.scene_id)
+        .load_satellite_scene_evidence(&request.asset.scene_id)
         .map_err(ModisNdviRuntimeError::Storage)?;
     let quality_evidence = read
-        .load_satellite_scene_evidence(&quality_asset.scene_id)
+        .load_satellite_scene_evidence(&request.quality_request.asset.scene_id)
         .map_err(ModisNdviRuntimeError::Storage)?;
     read.commit().map_err(ModisNdviRuntimeError::Storage)?;
     let evidence = evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
     let quality_evidence = quality_evidence.ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
     let quality = cultureops_application_adapters::Mcd43a2QualityInput::new(
         &quality_evidence,
-        quality_asset,
-        quality_reader,
-        policy,
+        request.quality_asset,
+        request.quality_reader,
+        request.policy,
     );
     let result = cultureops_application_adapters::calculate_mcd43a4_ndvi_with_quality(
-        &evidence, asset, decoder, limits, quality,
+        &evidence, request.asset, request.decoder, request.limits, quality,
     )
     .map_err(ModisNdviRuntimeError::Pipeline)?;
     let mut write = store
@@ -1542,8 +1565,8 @@ where
         .put_satellite_ndvi_product(&result.product)
         .map_err(ModisNdviRuntimeError::Storage)?;
     let provenance = cultureops_storage_sqlite::ModisNdviQualityProvenance {
-        scene_id: asset.scene_id.clone(),
-        quality_scene_id: quality_asset.scene_id.clone(),
+        scene_id: request.asset.scene_id.clone(),
+        quality_scene_id: request.quality_request.asset.scene_id.clone(),
         quality_asset_key: quality_asset.key.clone(),
         policy: match policy {
             cultureops_application_adapters::Mcd43a2QualityPolicy::FullInversionsOnly => {
