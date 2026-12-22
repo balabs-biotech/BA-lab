@@ -1818,7 +1818,6 @@ mod tests {
         drop(store);
         let _ = std::fs::remove_file(path);
     }
-
 }
 
 /// One downloaded four-layer AppEEARS acquisition with its independent MCD43A2 evidence.
