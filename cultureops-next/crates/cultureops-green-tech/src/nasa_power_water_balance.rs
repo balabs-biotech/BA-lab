@@ -577,5 +577,18 @@ mod tests {
             timeline.days()[2].evidence().sensor_agreement(),
             Some(crate::WaterEvidenceAgreement::Consistent)
         );
+        assert_eq!(
+            timeline.days()[0].evidence().sensor_observed_at(),
+            Some(1_767_268_800)
+        );
+        assert_eq!(
+            timeline.days()[1].evidence().sensor_observed_at(),
+            Some(1_767_268_800)
+        );
+        assert_eq!(
+            timeline.days()[2].evidence().sensor_observed_at(),
+            Some(1_767_441_600)
+        );
+        assert_eq!(timeline.days()[0].evidence().satellite_acquired_at(), None);
     }
 }
