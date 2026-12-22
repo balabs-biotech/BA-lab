@@ -287,3 +287,16 @@ pub fn calculate_mcd43a4_ndvi_from_appeears_assets(
         quality_rejected_pixels,
     })
 }
+
+
+#[cfg(test)]
+mod window_sample_conversion_tests {
+    use super::into_window_samples;
+    use ndarray::{ArrayD, IxDyn};
+
+    #[test]
+    fn converts_decoded_dynamic_windows_to_row_major_sample_vectors() {
+        let decoded = ArrayD::from_shape_vec(IxDyn(&[2, 3]), vec![4_i16, 5, 6, 7, 8, 9]).unwrap();
+        assert_eq!(into_window_samples(decoded), vec![4, 5, 6, 7, 8, 9]);
+    }
+}
