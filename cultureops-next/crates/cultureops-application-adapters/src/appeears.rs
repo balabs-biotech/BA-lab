@@ -225,6 +225,26 @@ pub struct AppeearsBundleFile {
     pub file_name: String,
 }
 
+/// One AppEEARS acquisition with all four downloaded GeoTIFF payloads.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct AppeearsModisDownloadedAcquisition {
+    pub date: String,
+    pub scene_id: String,
+    pub red: crate::StacDownloadedAsset,
+    pub nir: crate::StacDownloadedAsset,
+    pub red_quality: crate::StacDownloadedAsset,
+    pub nir_quality: crate::StacDownloadedAsset,
+}
+
+/// Failure while resolving and downloading a complete AppEEARS MODIS series.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum AppeearsModisBundleDownloadError {
+    InvalidBundle(AppeearsModisSeriesError),
+    MissingSceneId(String),
+    DuplicateSceneId,
+    Download(AppeearsTaskClientError),
+}
+
 /// Errors from AppEEARS authentication and task lifecycle operations.
 /// Error values never contain usernames, passwords, bearer tokens, or response bodies.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -387,6 +407,58 @@ impl<T: AppeearsHttpTransport> AppeearsAuthenticatedClient<T> {
             return Err(AppeearsTaskClientError::ResponseTooLarge);
         }
         Ok(response.body)
+    }
+
+    /// Resolves the completed bundle into chronological acquisitions and downloads
+    /// every GeoTIFF with a bounded response. Scene ids must be supplied from the
+    /// caller's independently persisted acquisition evidence, one per date.
+    pub fn download_mcd43a4_bundle_series(
+        &self,
+        task_id: &AppeearsTaskId,
+        files: &[AppeearsBundleFile],
+        scene_ids_by_date: &std::collections::BTreeMap<String, String>,
+    ) -> Result<Vec<AppeearsModisDownloadedAcquisition>, AppeearsModisBundleDownloadError> {
+        use std::collections::BTreeSet;
+
+        let dated_layers = resolve_mcd43a4_bundle_series(files)
+            .map_err(AppeearsModisBundleDownloadError::InvalidBundle)?;
+        let mut seen_scene_ids = BTreeSet::new();
+        let mut acquisitions = Vec::with_capacity(dated_layers.len());
+
+        for dated in dated_layers {
+            let scene_id = scene_ids_by_date
+                .get(&dated.date)
+                .filter(|value| !value.trim().is_empty())
+                .ok_or_else(|| {
+                    AppeearsModisBundleDownloadError::MissingSceneId(dated.date.clone())
+                })?
+                .clone();
+            if !seen_scene_ids.insert(scene_id.clone()) {
+                return Err(AppeearsModisBundleDownloadError::DuplicateSceneId);
+            }
+
+            let download = |file: &AppeearsBundleFile, key: &str| {
+                self.download_bundle_file(task_id, file)
+                    .map(|bytes| crate::StacDownloadedAsset {
+                        scene_id: scene_id.clone(),
+                        key: key.to_owned(),
+                        media_type: Some("image/tiff; application=geotiff".to_owned()),
+                        content_type: None,
+                        bytes,
+                    })
+                    .map_err(AppeearsModisBundleDownloadError::Download)
+            };
+
+            acquisitions.push(AppeearsModisDownloadedAcquisition {
+                date: dated.date,
+                scene_id,
+                red: download(&dated.layers.red, "red")?,
+                nir: download(&dated.layers.nir, "nir")?,
+                red_quality: download(&dated.layers.red_quality, "red_quality")?,
+                nir_quality: download(&dated.layers.nir_quality, "nir_quality")?,
+            });
+        }
+        Ok(acquisitions)
     }
 
     fn access_token(&self) -> Result<String, AppeearsTaskClientError> {
