@@ -113,7 +113,7 @@ try {
 
     // Audit real image decoding on every editorial chapter after navigation.
     const chapterImageAudits = [];
-    for (const [index, chapter] of ['home','research','network','catalogue','about'].entries()) {
+    for (const [index, chapter] of ['home','featured','research','network','catalogue','method','about'].entries()) {
       if (index > 0) {
         const nextButton = page.locator('.experience-controls button').nth(1);
         if (viewport.name === 'mobile') await nextButton.tap(); else await nextButton.click();
