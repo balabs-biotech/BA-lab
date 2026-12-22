@@ -1419,7 +1419,7 @@ fn sqlite_worker_cancellation_during_transport_keeps_operation_pending_until_lea
     use std::future::Future;
     use std::sync::atomic::{AtomicBool, Ordering as AtomicOrdering};
     use std::sync::Arc;
-    use std::task::{Context, Poll, Wake, Waker};
+    use std::task::{Context, Poll, Waker};
 
     struct PendingTransport {
         started: Arc<AtomicBool>,
@@ -1622,7 +1622,7 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
     use std::future::Future;
     use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
     use std::sync::{Arc, Mutex};
-    use std::task::{Context, Poll, Wake, Waker};
+    use std::task::{Context, Poll, Waker};
 
     struct AcceptThenLoseResponse {
         accepted: Mutex<Option<(SyncOperationId, SyncPayloadDigest)>>,
@@ -1655,11 +1655,6 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
                 )))
             }
         }
-    }
-
-    struct TestWake;
-    impl Wake for TestWake {
-        fn wake(self: Arc<Self>) {}
     }
 
     let id = NEXT_DATABASE_ID.fetch_add(1, Ordering::Relaxed);
@@ -1754,7 +1749,7 @@ fn sqlite_worker_retries_accepted_operation_after_response_is_lost() {
         || 110,
     ));
 
-    let waker = Waker::from(Arc::new(TestWake));
+    let waker = Waker::noop().clone();
     let mut task_context = Context::from_waker(&waker);
     assert!(matches!(
         first_worker.as_mut().poll(&mut task_context),
