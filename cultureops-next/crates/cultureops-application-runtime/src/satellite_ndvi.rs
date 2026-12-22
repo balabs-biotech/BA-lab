@@ -1769,7 +1769,8 @@ mod tests {
 
         drop(store);
         let _ = std::fs::remove_file(path);
-    }\n
+    }
+
     #[test]
     fn appeears_series_processing_requires_each_acquisition_evidence_before_decode() {
         use cultureops_application_adapters::{
