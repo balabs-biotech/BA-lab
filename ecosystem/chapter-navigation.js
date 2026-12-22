@@ -13,8 +13,12 @@
  ];
  const directSections=[...main.querySelectorAll(':scope > section')];
  const sections=new Map(directSections.filter(s=>s.id).map(s=>[s.id,s]));
+ const missingSections=groups.flatMap(g=>g.sections).filter(id=>!sections.has(id));
+ const expectedExtras=groups.flatMap(g=>g.extras||[]);
+ const missingExtras=expectedExtras.filter(selector=>!main.querySelector(selector));
+ if(missingSections.length||missingExtras.length){console.error('[BAL] Chapter structure is incomplete:',{missingSections,missingExtras});return;}
  const assigned=new Set(groups.flatMap(g=>g.sections));
- const extras=groups.flatMap(g=>g.extras||[]).map(selector=>main.querySelector(selector)).filter(Boolean);
+ const extras=expectedExtras.map(selector=>main.querySelector(selector));
  const unassigned=directSections.filter(s=>!assigned.has(s.id)&&!extras.includes(s));
  if(unassigned.length){console.error('[BAL] Unassigned editorial sections; chapter assembly stopped:',unassigned.map(s=>s.id||s.className));return;}
  const track=document.createElement('div');track.className='experience-track';track.id='experienceTrack';track.tabIndex=0;track.setAttribute('aria-label','BALabs — navigation horizontale');
