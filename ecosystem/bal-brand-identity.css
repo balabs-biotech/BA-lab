@@ -825,16 +825,32 @@ body{
 }
 
 
-/* Official horizontal BAL lockup — exact supplied artwork embedded in the SVG asset. */
-#app.balabs-ui>.top .brand-lockup{width:clamp(190px,24vw,290px)!important;min-width:0!important;padding:5px 9px!important;border-radius:8px!important;flex:0 1 auto!important}
-#app.balabs-ui .brand-logo{width:100%!important;height:auto!important;aspect-ratio:960/346!important;object-fit:contain!important}
+/* Reliable BAL lockup: use the validated square master mark with live, selectable brand typography.
+   The previous horizontal SVG contains an invalid embedded WebP payload and cannot render. */
+#app.balabs-ui>.top .brand-lockup{
+  display:grid!important;place-items:center!important;width:58px!important;height:58px!important;
+  min-width:58px!important;padding:3px!important;border-radius:8px!important;flex:0 0 58px!important;
+}
+#app.balabs-ui .brand-logo{display:block!important;width:100%!important;height:100%!important;aspect-ratio:1!important;object-fit:contain!important}
 #app.balabs-ui>.top .brand{gap:12px!important;align-items:center!important}
-#app.balabs-ui>.top .brand-copy{display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0}
-#app.balabs-ui>.top .brand-copy strong{display:none!important}
-#app.balabs-ui>.top #brandSubtitle{white-space:normal!important;letter-spacing:.08em!important;font-size:9px!important}
-#app.balabs-ui>.foot .foot-home{width:clamp(170px,19vw,235px)!important;padding:5px 8px!important;flex:0 1 auto!important}
-#app.balabs-ui .foot-brand-logo{width:100%!important;height:auto!important;aspect-ratio:960/346!important;object-fit:contain!important}
-@media(max-width:760px){#app.balabs-ui>.top .brand-lockup{width:min(62vw,220px)!important;min-width:0!important}#app.balabs-ui>.foot .foot-home{width:min(68vw,220px)!important}}
+#app.balabs-ui>.top .brand-copy{display:flex!important;flex-direction:column!important;gap:4px!important;min-width:0}
+#app.balabs-ui>.top .brand-copy strong{display:block!important;color:var(--bal-ivory)!important;font:800 19px/1 Inter,system-ui,sans-serif!important;letter-spacing:.16em!important}
+#app.balabs-ui>.top #brandSubtitle{display:block!important;white-space:normal!important;letter-spacing:.08em!important;font-size:9px!important}
+#app.balabs-ui>.foot .foot-home{
+  display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:10px!important;
+  width:auto!important;max-width:100%!important;padding:5px 8px!important;flex:0 1 auto!important;
+}
+#app.balabs-ui .foot-brand-logo{width:54px!important;height:54px!important;aspect-ratio:1!important;object-fit:contain!important;flex:0 0 54px!important}
+#app.balabs-ui .foot-home-copy{display:flex;flex-direction:column;gap:4px;color:var(--bal-navy);text-align:left}
+#app.balabs-ui .foot-home-copy strong{font:800 17px/1 Inter,system-ui,sans-serif;letter-spacing:.16em}
+#app.balabs-ui .foot-home-copy small{font:700 8px/1.35 Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+@media(max-width:760px){
+  #app.balabs-ui>.top .brand-lockup{width:50px!important;height:50px!important;min-width:50px!important;flex-basis:50px!important}
+  #app.balabs-ui>.top .brand-copy strong{font-size:16px!important}
+  #app.balabs-ui>.top #brandSubtitle{font-size:8px!important}
+  #app.balabs-ui>.foot .foot-home{width:auto!important}
+  #app.balabs-ui .foot-brand-logo{width:46px!important;height:46px!important;flex-basis:46px!important}
+}
 
 
 /* Visual QA correction — featured title must keep its first phrase together
