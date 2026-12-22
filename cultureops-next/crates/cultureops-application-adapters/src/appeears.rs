@@ -243,3 +243,118 @@ mod tests {
         );
     }
 }
+
+
+#[cfg(test)]
+mod client_contract_tests {
+    use super::{
+        AppeearsAuthenticatedClient, AppeearsCredentials, AppeearsHttpResponse,
+        AppeearsHttpTransport, AppeearsTaskClientError, AppeearsTaskStatus,
+    };
+    use std::sync::{Arc, Mutex};
+
+    #[derive(Clone, Default)]
+    struct FakeTransport {
+        calls: Arc<Mutex<Vec<String>>>,
+    }
+
+    impl AppeearsHttpTransport for FakeTransport {
+        fn login(
+            &self,
+            username: &str,
+            password: &str,
+        ) -> Result<AppeearsHttpResponse, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("login:{username}:{password}"));
+            Ok(AppeearsHttpResponse::new(
+                200,
+                br#"{"token":"earthdata-session-token"}"#.to_vec(),
+            ))
+        }
+
+        fn post_task(
+            &self,
+            token: &str,
+            body: &str,
+        ) -> Result<AppeearsHttpResponse, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("submit:{token}:{body}"));
+            Ok(AppeearsHttpResponse::new(
+                202,
+                br#"{"task_id":"task-123"}"#.to_vec(),
+            ))
+        }
+
+        fn get_task(
+            &self,
+            token: &str,
+            task_id: &str,
+        ) -> Result<AppeearsHttpResponse, String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("status:{token}:{task_id}"));
+            Ok(AppeearsHttpResponse::new(
+                200,
+                br#"{"task_id":"task-123","status":"done"}"#.to_vec(),
+            ))
+        }
+    }
+
+    #[test]
+    fn authenticated_client_logs_in_submits_area_task_and_reads_status() {
+        let transport = FakeTransport::default();
+        let client = AppeearsAuthenticatedClient::new(
+            transport.clone(),
+            AppeearsCredentials::new("earthdata-user", "earthdata-password").unwrap(),
+        );
+        let task_body = super::build_mcd43a4_area_task(
+            "plot-1",
+            "2024-01-01",
+            "2024-01-02",
+            [-1.9, 35.0, -1.7, 35.2],
+        )
+        .unwrap();
+
+        let task_id = client.submit_area_task(&task_body).unwrap();
+        assert_eq!(task_id.as_str(), "task-123");
+        let status = client.task_status(&task_id).unwrap();
+        assert_eq!(status, AppeearsTaskStatus::Done);
+
+        let calls = transport.calls.lock().unwrap();
+        assert_eq!(calls.len(), 3);
+        assert!(calls[0].starts_with("login:earthdata-user:earthdata-password"));
+        assert!(calls[1].starts_with("submit:earthdata-session-token:"));
+        assert!(calls[2].contains("status:earthdata-session-token:task-123"));
+    }
+
+    #[test]
+    fn authentication_errors_do_not_echo_credentials_or_token() {
+        #[derive(Clone)]
+        struct RejectedLogin;
+        impl AppeearsHttpTransport for RejectedLogin {
+            fn login(&self, _: &str, _: &str) -> Result<AppeearsHttpResponse, String> {
+                Ok(AppeearsHttpResponse::new(401, b"unauthorized".to_vec()))
+            }
+            fn post_task(&self, _: &str, _: &str) -> Result<AppeearsHttpResponse, String> {
+                unreachable!()
+            }
+            fn get_task(&self, _: &str, _: &str) -> Result<AppeearsHttpResponse, String> {
+                unreachable!()
+            }
+        }
+
+        let client = AppeearsAuthenticatedClient::new(
+            RejectedLogin,
+            AppeearsCredentials::new("private-user", "private-password").unwrap(),
+        );
+        assert_eq!(
+            client.submit_area_task("{}"),
+            Err(AppeearsTaskClientError::AuthenticationRejected(401))
+        );
+    }
+}
