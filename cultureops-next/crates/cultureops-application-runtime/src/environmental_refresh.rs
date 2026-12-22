@@ -150,8 +150,8 @@ where
         if cached_pairs.insert(pair) {
             cached_count += 1;
             last_success_at = Some(
-                last_success_at.map_or(observation.retrieved_at(), |last: i64| {
-                    last.max(observation.retrieved_at())
+                last_success_at.map_or(observation.retrieved_at(), |oldest: i64| {
+                    oldest.min(observation.retrieved_at())
                 }),
             );
         }
@@ -430,6 +430,75 @@ mod tests {
                 last_success_at: 1_800_057_700,
             }
         );
+        assert_eq!(provider.calls.get(), 1);
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
+    #[test]
+    fn refresh_uses_oldest_cached_observation_to_detect_partially_stale_cache() {
+        let (sessions, credential, store, sites, query, mut provider, parameter, path) = fixture();
+        let now = 1_800_057_900_i64;
+        let day = query.observed_from();
+        let location = query.location_id().clone();
+        provider.observations = vec![
+            ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse("refresh-power-precip-stale").unwrap(),
+                location.clone(),
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                "PRECTOTCORR",
+                2.5,
+                "mm/day",
+                day,
+                day + SECONDS_PER_DAY,
+                now - 7_200,
+                Some(25_000.0),
+                EnvironmentalObservationKind::GriddedEstimate,
+                EnvironmentalQuality::Accepted,
+                "https://power.larc.nasa.gov/api/temporal/daily/point",
+            )
+            .unwrap(),
+            ExternalEnvironmentalObservation::new(
+                EnvironmentalObservationId::parse("refresh-power-temperature-fresh").unwrap(),
+                location,
+                EnvironmentalProvider::NasaPower,
+                "POWER",
+                "T2M",
+                21.0,
+                "C",
+                day,
+                day + SECONDS_PER_DAY,
+                now - 100,
+                Some(25_000.0),
+                EnvironmentalObservationKind::GriddedEstimate,
+                EnvironmentalQuality::Accepted,
+                "https://power.larc.nasa.gov/api/temporal/daily/point",
+            )
+            .unwrap(),
+        ];
+        let parameters = vec![parameter, "T2M".to_owned()];
+        let schedule = EnvironmentalRefreshSchedule::new(3_600).unwrap();
+
+        let result = refresh_authenticated_daily_environmental_observations(
+            &sessions,
+            &credential,
+            &store,
+            &sites,
+            &provider,
+            EnvironmentalProvider::NasaPower,
+            &query,
+            &parameters,
+            schedule,
+            now,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            result,
+            EnvironmentalRefreshOutcome::Refreshed { observation_count: 2, .. }
+        ));
         assert_eq!(provider.calls.get(), 1);
 
         drop(store);
