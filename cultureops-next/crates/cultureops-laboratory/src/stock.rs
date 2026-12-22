@@ -58,9 +58,7 @@ impl StockMovement {
             return Err(StockMovementError::InvalidDelta);
         }
         if kind == StockMovementKind::Adjustment
-            && reason
-                .as_ref()
-                .is_none_or(|value| value.trim().is_empty())
+            && reason.as_ref().is_none_or(|value| value.trim().is_empty())
         {
             return Err(StockMovementError::InvalidAdjustmentReason);
         }
