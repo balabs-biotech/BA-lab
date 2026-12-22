@@ -317,6 +317,31 @@ mod tests {
         let sessions = Sessions(context);
         let credential = SessionCredential::new("verified");
         let (site, sites) = site_register();
+        let sensor = EnvironmentalSensor::new(
+            "root-zone-probe",
+            site.id().clone(),
+            "combined-field-probe",
+            vec!["air_temperature".to_owned()],
+            0,
+            None,
+        )
+        .unwrap();
+        let sensors = EnvironmentalSensorRegister::new(vec![sensor], &sites).unwrap();
+        let reading = EnvironmentalTelemetry::new(
+            "air-temperature-reading",
+            "root-zone-probe",
+            "air_temperature",
+            24.0,
+            "Cel",
+            1_767_268_800,
+        )
+        .unwrap();
+        let telemetry = EnvironmentalTelemetryRegister::new(vec![reading], &sensors).unwrap();
+        let scope = LocalStorageScope::from_context(&sessions.0);
+        let mut seed = store.begin_local(&scope).unwrap();
+        seed.save_environmental_sensors(&sensors).unwrap();
+        seed.save_environmental_telemetry(&telemetry).unwrap();
+        seed.commit().unwrap();
 
         let timeline = load_authenticated_water_stress_evidence_timeline(
             AuthenticatedEnvironmentalRuntime {
