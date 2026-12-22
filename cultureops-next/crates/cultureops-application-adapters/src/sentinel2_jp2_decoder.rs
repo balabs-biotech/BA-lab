@@ -277,6 +277,22 @@ mod tests {
     }
 
     #[test]
+    fn rejects_jp2_without_raster_band_calibration_metadata() {
+        let asset = jp2_asset("B04", &[1_000; 64]);
+        let mut stac = metadata("B04");
+        stac.raster_bands = None;
+
+        assert!(Sentinel2Jp2RasterDecoder
+            .decode_reflectance_band_with_metadata(
+                &asset,
+                Some(&stac),
+                Sentinel2RasterDecodeLimits::new(64).unwrap(),
+            )
+            .unwrap_err()
+            .contains("calibration metadata"));
+    }
+
+    #[test]
     fn rejects_jp2_without_stac_georeferencing() {
         let asset = jp2_asset("B04", &[1_000; 64]);
         let mut stac = metadata("B04");
