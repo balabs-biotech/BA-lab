@@ -1987,6 +1987,44 @@ where
     Ok(results)
 }
 
+/// Sends the adapter's downloaded AppEEARS series directly through authenticated
+/// evidence validation, NDVI calculation and atomic SQLite persistence.
+pub fn calculate_and_save_authenticated_appeears_downloaded_modis_series<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    downloaded: &[cultureops_application_adapters::AppeearsModisDownloadedAcquisition],
+    limits: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+    policy: cultureops_application_adapters::Mcd43a2QualityPolicy,
+) -> Result<
+    Vec<cultureops_application_adapters::Mcd43a4QualityFilteredProduct>,
+    ModisNdviRuntimeError<S::Error>,
+>
+where
+    S: SessionAuthenticationPort,
+{
+    let acquisitions: Vec<_> = downloaded
+        .iter()
+        .map(|item| AuthenticatedAppeearsModisAcquisition {
+            date: &item.date,
+            quality_scene_id: &item.quality_scene_id,
+            red: &item.red,
+            nir: &item.nir,
+            red_quality: &item.red_quality,
+            nir_quality: &item.nir_quality,
+        })
+        .collect();
+
+    calculate_and_save_authenticated_appeears_modis_series(
+        sessions,
+        credential,
+        store,
+        &acquisitions,
+        limits,
+        policy,
+    )
+}
+
 /// Returns inclusive UTC-day start and exclusive next-day start for an ISO date.
 fn appeears_utc_day_bounds(date: &str) -> Option<(i64, i64)> {
     let bytes = date.as_bytes();
