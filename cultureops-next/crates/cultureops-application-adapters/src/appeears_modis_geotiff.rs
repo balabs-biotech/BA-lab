@@ -280,7 +280,7 @@ pub fn calculate_mcd43a4_ndvi_from_appeears_assets(
     // obtain the complete statistics without retaining decoded pixel windows.
     let statistics = accumulator
         .finish()
-        .map_err(|_| Mcd43A4AssetPipelineError::NoValidPixels)?;
+        .map_err(|_| Mcd43a4AssetPipelineError::NoValidPixels)?;
     let quality_rejected_pixels = statistics.quality_rejected_pixels();
     let product = SatelliteNdviProduct::new_from_shared_asset(
         evidence,
