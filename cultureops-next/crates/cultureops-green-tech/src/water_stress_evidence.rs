@@ -700,6 +700,11 @@ mod tests {
             assessment.satellite_freshness(),
             Some(WaterEvidenceFreshness::Current)
         );
+        assert_eq!(assessment.sensor_observed_at(), Some(990));
+        assert_eq!(assessment.sensor_water_content_m3_m3(), Some(0.16));
+        assert_eq!(assessment.satellite_acquired_at(), Some(990));
+        assert_eq!(assessment.satellite_mean_ndmi(), Some(0.15));
+        assert!((assessment.satellite_mean_delta().unwrap() + 0.10).abs() < 1e-12);
     }
 
     #[test]
