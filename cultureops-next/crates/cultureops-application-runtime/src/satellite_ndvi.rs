@@ -736,6 +736,77 @@ mod tests {
         }
     }
 
+    struct NeverStacTransport;
+
+    impl cultureops_application_adapters::StacHttpTransport for NeverStacTransport {
+        fn post_json(&self, _: &str, _: &str) -> Result<String, String> {
+            Err("provider request must not occur".to_owned())
+        }
+
+        fn get_json(&self, _: &str) -> Result<String, String> {
+            Err("provider request must not occur".to_owned())
+        }
+    }
+
+    struct NeverAssetTransport;
+
+    impl cultureops_application_adapters::StacAssetHttpTransport for NeverAssetTransport {
+        fn get_asset(
+            &self,
+            _: &str,
+            _: usize,
+        ) -> Result<cultureops_application_adapters::StacAssetHttpResponse, String> {
+            Err("asset request must not occur".to_owned())
+        }
+    }
+
+    struct NeverRasterDecoder;
+
+    impl cultureops_application_adapters::Sentinel2RasterDecoder for NeverRasterDecoder {
+        fn decode_reflectance_band(
+            &self,
+            _: &cultureops_application_adapters::StacDownloadedAsset,
+            _: cultureops_application_adapters::Sentinel2RasterDecodeLimits,
+        ) -> Result<cultureops_application_adapters::Sentinel2RasterBand, String> {
+            Err("decoder must not be called".to_owned())
+        }
+    }
+
+    #[test]
+    fn authenticated_sentinel2_processing_rejects_empty_credentials_before_provider_access() {
+        use cultureops_application_adapters::StacItemSearchClient;
+
+        let path = database_path();
+        let store = SqliteLocalStore::open(&path).unwrap();
+        let sessions = FakeSessions {
+            context: context("sentinel2-auth-owner"),
+        };
+        let client = StacItemSearchClient::new(
+            "https://catalogue.example/search",
+            EnvironmentalProvider::CopernicusSentinel2,
+            vec!["sentinel-2-l2a".to_owned()],
+            NeverStacTransport,
+        )
+        .unwrap();
+
+        assert!(matches!(
+            calculate_and_save_authenticated_sentinel2_ndvi(
+                &sessions,
+                &SessionCredential::new(""),
+                &store,
+                &client,
+                &NeverAssetTransport,
+                &NeverRasterDecoder,
+                "not-requested",
+                1024,
+            ),
+            Err(Sentinel2NdviProcessingRuntimeError::MissingCredential)
+        ));
+
+        drop(store);
+        let _ = std::fs::remove_file(path);
+    }
+
     #[test]
     fn authenticated_ndvi_trend_is_absent_until_two_acquisitions_exist() {
         let path = database_path();
