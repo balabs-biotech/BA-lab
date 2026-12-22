@@ -110,8 +110,14 @@ assert.ok(shared.includes('scale<overviewRevealScale'));
 console.log('BAL identity and progressive explorer contract: OK');
 
 
+const chapterRepair=read('../ecosystem/chapter-repair.css');
 const mineralIdentity=read('../ecosystem/bal-brand-identity.css');
 const standaloneExplorer=read('../ecosystem/explorer-2d.html');
+const retiredChapterPalette=['rgba(17,27,29,','rgba(145,169,154,','rgba(185,107,77,','rgba(126,170,163,','rgba(141,164,148,','rgba(38,59,56,','#d28c6e','#c47b5c','#91a79a'];
+assert.ok(retiredChapterPalette.every(token=>!chapterRepair.toLowerCase().includes(token.toLowerCase())),
+  'Chapter repair styles must use the current BAL navy/cyan/gold palette at source');
+assert.ok(!html.includes('#91a79a')&&!html.includes('#a9b8aa88')&&!html.includes('#9aafa266'),
+  'Inline explorer surfaces must not retain retired green-gray tokens');
 assert.ok(mineralIdentity.includes('Final mineral-palette normalization'));
 assert.ok(mineralIdentity.includes('#app.balabs-ui .experience-controls'));
 assert.ok(mineralIdentity.includes('.universe-rail button[aria-current="location"]'));
