@@ -8,8 +8,8 @@ mod appeears;
 #[cfg(not(target_arch = "wasm32"))]
 pub use appeears::UreqAppeearsHttpTransport;
 pub use appeears::{
-    build_mcd43a4_area_task, AppeearsAuthenticatedClient, AppeearsCredentials,
-    AppeearsBundleFile, AppeearsHttpResponse, AppeearsHttpTransport, AppeearsTaskClientError, AppeearsTaskId,
+    build_mcd43a4_area_task, AppeearsAuthenticatedClient, AppeearsBundleFile, AppeearsCredentials,
+    AppeearsHttpResponse, AppeearsHttpTransport, AppeearsTaskClientError, AppeearsTaskId,
     AppeearsTaskRequestError, AppeearsTaskStatus,
 };
 mod biological_reference;
