@@ -173,9 +173,9 @@ impl AppeearsModisGeoTiffWindowDecoder {
                     .map_err(|error| format!("NIR quality decode failed: {error}"))?;
                 let grid = red.window_grid(row, column);
                 let reflectance =
-                    Mcd43a4RasterWindow::new(columns, rows, red_samples, nir_samples, grid.clone())
+                    Mcd43a4RasterWindow::new(columns, rows, into_window_samples(red_samples), into_window_samples(nir_samples), grid.clone())
                         .map_err(|error| format!("invalid reflectance window: {error:?}"))?;
-                let quality = Mcd43a2QualityRasterWindow::new(columns, rows, red_qa, nir_qa, grid)
+                let quality = Mcd43a2QualityRasterWindow::new(columns, rows, into_window_samples(red_qa), into_window_samples(nir_qa), grid)
                     .map_err(|error| format!("invalid quality window: {error:?}"))?;
                 quality
                     .validate_alignment(&reflectance)
@@ -185,6 +185,10 @@ impl AppeearsModisGeoTiffWindowDecoder {
         }
         Ok(())
     }
+}
+
+fn into_window_samples<T>(samples: ndarray::ArrayD<T>) -> Vec<T> {
+    samples.into_iter().collect()
 }
 
 fn same_transform(left: [f64; 6], right: [f64; 6]) -> bool {
