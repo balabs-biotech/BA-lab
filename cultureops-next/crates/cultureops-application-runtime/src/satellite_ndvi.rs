@@ -1772,7 +1772,9 @@ mod tests {
     }\n
     #[test]
     fn appeears_series_processing_requires_each_acquisition_evidence_before_decode() {
-        use cultureops_application_adapters::StacDownloadedAsset;
+        use cultureops_application_adapters::{
+            Mcd43a2QualityPolicy, Mcd43a4RasterWindowDecodeLimits, StacDownloadedAsset,
+        };
 
         let path = database_path();
         let store = SqliteLocalStore::open(&path).unwrap();
@@ -1793,6 +1795,7 @@ mod tests {
         let nir_quality = asset("nir_quality");
         let acquisitions = [AuthenticatedAppeearsModisAcquisition {
             date: "2024-01-01",
+            quality_scene_id: "appeears-qa-2024-01-01",
             red: &red,
             nir: &nir,
             red_quality: &red_quality,
@@ -1817,14 +1820,194 @@ mod tests {
 
 }
 
+/// One downloaded four-layer AppEEARS acquisition with its independent MCD43A2 evidence.
+pub struct AuthenticatedAppeearsModisAcquisition<'a> {
+    /// ISO date from the AppEEARS bundle filename (YYYY-MM-DD).
+    pub date: &'a str,
+    /// Scene evidence id for the MCD43A2 quality product for the same date.
+    pub quality_scene_id: &'a str,
+    pub red: &'a cultureops_application_adapters::StacDownloadedAsset,
+    pub nir: &'a cultureops_application_adapters::StacDownloadedAsset,
+    pub red_quality: &'a cultureops_application_adapters::StacDownloadedAsset,
+    pub nir_quality: &'a cultureops_application_adapters::StacDownloadedAsset,
+}
+
 /// Failures in the authenticated MODIS download-to-local-product use case.
 #[derive(Debug)]
 pub enum ModisNdviRuntimeError<AuthenticationError> {
     MissingCredential,
     Authentication(AuthenticationError),
     SceneNotInLocalScope,
+    EmptySeries,
+    InvalidAcquisitionDate,
+    AssetSceneMismatch,
+    SceneDateMismatch,
     Storage(SqliteStorageError),
     Pipeline(cultureops_application_adapters::Mcd43a4AssetPipelineError),
+}
+
+/// Processes a complete AppEEARS multi-date bundle in one authenticated scope.
+///
+/// Each date requires four downloaded GeoTIFFs sharing one MCD43A4 scene id and
+/// a separate MCD43A2 scene-evidence record for quality provenance. All products
+/// and their quality provenance are committed atomically after every date passes.
+pub fn calculate_and_save_authenticated_appeears_modis_series<S>(
+    sessions: &S,
+    credential: &SessionCredential,
+    store: &SqliteLocalStore,
+    acquisitions: &[AuthenticatedAppeearsModisAcquisition<'_>],
+    limits: cultureops_application_adapters::Mcd43a4RasterWindowDecodeLimits,
+    policy: cultureops_application_adapters::Mcd43a2QualityPolicy,
+) -> Result<
+    Vec<cultureops_application_adapters::Mcd43a4QualityFilteredProduct>,
+    ModisNdviRuntimeError<S::Error>,
+>
+where
+    S: SessionAuthenticationPort,
+{
+    if credential.is_empty() {
+        return Err(ModisNdviRuntimeError::MissingCredential);
+    }
+    if acquisitions.is_empty() {
+        return Err(ModisNdviRuntimeError::EmptySeries);
+    }
+    let context = sessions
+        .authenticate(credential)
+        .map_err(ModisNdviRuntimeError::Authentication)?;
+    let scope = LocalStorageScope::from_context(&context);
+
+    let mut read = store
+        .begin_local(&scope)
+        .map_err(ModisNdviRuntimeError::Storage)?;
+    let mut evidence_pairs = Vec::with_capacity(acquisitions.len());
+    let mut seen_scenes = std::collections::BTreeSet::new();
+    let mut previous_date: Option<&str> = None;
+    for acquisition in acquisitions {
+        if previous_date.is_some_and(|previous| previous >= acquisition.date) {
+            return Err(ModisNdviRuntimeError::InvalidAcquisitionDate);
+        }
+        previous_date = Some(acquisition.date);
+        let (day_start, day_end) = appeears_utc_day_bounds(acquisition.date)
+            .ok_or(ModisNdviRuntimeError::InvalidAcquisitionDate)?;
+        let scene_id = &acquisition.red.scene_id;
+        if !seen_scenes.insert(scene_id.as_str()) {
+            return Err(ModisNdviRuntimeError::AssetSceneMismatch);
+        }
+        if [
+            acquisition.nir,
+            acquisition.red_quality,
+            acquisition.nir_quality,
+        ]
+        .iter()
+        .any(|asset| asset.scene_id != *scene_id)
+            || acquisition.red.key != "red"
+            || acquisition.nir.key != "nir"
+            || acquisition.red_quality.key != "red_quality"
+            || acquisition.nir_quality.key != "nir_quality"
+        {
+            return Err(ModisNdviRuntimeError::AssetSceneMismatch);
+        }
+        let evidence = read
+            .load_satellite_scene_evidence(scene_id)
+            .map_err(ModisNdviRuntimeError::Storage)?
+            .ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
+        let quality_evidence = read
+            .load_satellite_scene_evidence(acquisition.quality_scene_id)
+            .map_err(ModisNdviRuntimeError::Storage)?
+            .ok_or(ModisNdviRuntimeError::SceneNotInLocalScope)?;
+        let scene = evidence.scene();
+        let quality_scene = quality_evidence.scene();
+        if scene.provider() != cultureops_green_tech::EnvironmentalProvider::NasaModis
+            || !matches!(scene.collection(), "MCD43A4.v061" | "MCD43A4_061")
+            || scene.acquired_at() < day_start
+            || scene.acquired_at() >= day_end
+            || quality_scene.provider() != cultureops_green_tech::EnvironmentalProvider::NasaModis
+            || !matches!(quality_scene.collection(), "MCD43A2.v061" | "MCD43A2_061")
+            || quality_scene.acquired_at() != scene.acquired_at()
+            || quality_scene.bbox_wgs84() != scene.bbox_wgs84()
+        {
+            return Err(ModisNdviRuntimeError::SceneDateMismatch);
+        }
+        evidence_pairs.push((evidence, quality_evidence));
+    }
+    read.commit().map_err(ModisNdviRuntimeError::Storage)?;
+
+    let mut results = Vec::with_capacity(acquisitions.len());
+    for (acquisition, (evidence, _quality_evidence)) in
+        acquisitions.iter().zip(evidence_pairs.iter())
+    {
+        let result = cultureops_application_adapters::calculate_mcd43a4_ndvi_from_appeears_assets(
+            evidence,
+            acquisition.red,
+            acquisition.nir,
+            acquisition.red_quality,
+            acquisition.nir_quality,
+            limits,
+            policy,
+        )
+        .map_err(ModisNdviRuntimeError::Pipeline)?;
+        results.push(result);
+    }
+
+    let mut write = store
+        .begin_local(&scope)
+        .map_err(ModisNdviRuntimeError::Storage)?;
+    for (acquisition, result) in acquisitions.iter().zip(results.iter()) {
+        write
+            .put_satellite_ndvi_product(&result.product)
+            .map_err(ModisNdviRuntimeError::Storage)?;
+        write
+            .put_modis_ndvi_quality_provenance(
+                &cultureops_storage_sqlite::ModisNdviQualityProvenance {
+                    scene_id: acquisition.red.scene_id.clone(),
+                    quality_scene_id: acquisition.quality_scene_id.to_owned(),
+                    quality_asset_key: "red_quality+nir_quality".to_owned(),
+                    policy: match policy {
+                        cultureops_application_adapters::Mcd43a2QualityPolicy::FullInversionsOnly => {
+                            "full-inversions-only".to_owned()
+                        }
+                    },
+                    rejected_pixels: result.quality_rejected_pixels,
+                },
+            )
+            .map_err(ModisNdviRuntimeError::Storage)?;
+    }
+    write.commit().map_err(ModisNdviRuntimeError::Storage)?;
+    Ok(results)
+}
+
+/// Returns inclusive UTC-day start and exclusive next-day start for an ISO date.
+fn appeears_utc_day_bounds(date: &str) -> Option<(i64, i64)> {
+    let mut parts = date.split('-');
+    let year: i64 = parts.next()?.parse().ok()?;
+    let month: i64 = parts.next()?.parse().ok()?;
+    let day: i64 = parts.next()?.parse().ok()?;
+    if parts.next().is_some() || !(1..=12).contains(&month) || year < 1 {
+        return None;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let month_days = match month {
+        2 if leap => 29,
+        2 => 28,
+        4 | 6 | 9 | 11 => 30,
+        _ => 31,
+    };
+    if !(1..=month_days).contains(&day) {
+        return None;
+    }
+    let adjusted_year = year - i64::from(month <= 2);
+    let era = if adjusted_year >= 0 {
+        adjusted_year
+    } else {
+        adjusted_year - 399
+    } / 400;
+    let year_of_era = adjusted_year - era * 400;
+    let adjusted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * adjusted_month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100 + day_of_year;
+    let unix_days = era * 146_097 + day_of_era - 719_468;
+    let start = unix_days.checked_mul(86_400)?;
+    Some((start, start.checked_add(86_400)?))
 }
 
 /// Calculates a MODIS NDVI product using the scene evidence already stored in
