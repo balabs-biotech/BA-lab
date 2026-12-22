@@ -4,6 +4,7 @@
 //! bounded-context implementations. Domain crates remain independent from it,
 //! and Application remains independent from every domain crate.
 
+mod appeears;
 mod biological_reference;
 mod composed_relationships;
 mod culture_composition;
