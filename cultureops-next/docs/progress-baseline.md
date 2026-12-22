@@ -447,3 +447,14 @@ Aucun jalon architectural supplémentaire n'est coché par cette passe de correc
 - Commits : test `c8af386f59e361a8aefa39bc7c7b04b651862bea`, correctif `aaec23df56c617c67f429314299611b66572f69f`.
 - Validation : code et test présents sur la branche. Aucun run GitHub Actions n'est disponible pour ces commits à ce stade ; résultat d'exécution non revendiqué.
 - Les ratios officiels restent inchangés : Green Tech **4/7 = 57,14 %** ; données satellitaires historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
+
+
+## Sentinel Hub — transport OAuth2 et téléchargement GeoTIFF — 22 décembre 2026
+
+- Ajout de `SentinelHubCredentials` et `SentinelHubNativeClient` dans `crates/cultureops-application-adapters/src/sentinelhub_transport.rs` (cible native uniquement).
+- Le client utilise le flux OAuth2 `client_credentials` CDSE, encode correctement les identifiants en formulaire URL-encoded et garde le jeton en cache en mémoire jusqu'à 30 secondes avant son expiration. Les secrets et jetons ne sont pas exposés par les types Debug ni dans les erreurs typées.
+- Le client poste la requête NDVI au Process API et télécharge la réponse avec une limite de 64 Mio. Il rejette les réponses vides ou ne présentant pas une signature TIFF classique/BigTIFF.
+- Tests ajoutés pour l'encodage des identifiants spéciaux, le rejet des identifiants vides et les signatures TIFF. Ils sont présents dans le dépôt mais ne sont pas déclarés exécutés : aucun résultat de CI n'a encore été constaté au moment de cette mise à jour.
+- Limites restantes : pas de test d'intégration avec un compte Copernicus réel ; le GeoTIFF est seulement téléchargé et son en-tête vérifié, pas encore décodé ni contrôlé pour CRS, transformation affine, NoData ou dimensions effectives ; aucune persistance ni provenance de scène ajoutée. Le cache est en mémoire du client, pas partagé entre processus.
+- Commits : test initial `7eafb4ec4d813a8314cfae18132788323a6d0ba2`, transport `23e5346492b4931088571b569526c05a522e5c6f`, contrôle TIFF `9de60548b21c831cb236a8da740abdb043858670`, export `867d9c69281d28f3a6754084d15a2c56df901d8c`, correction des fixtures `934a170a70f6b716904bbad7eeba79fb9a0de0ba`.
+- Aucun jalon Green Tech n'est encore coché sur cette seule base : le transport est présent, mais le chemin complet de traitement et de persistance n'est pas validé. Pourcentages inchangés : Green Tech **4/7 = 57,14 %** ; données satellitaires et environnementales historiques **1/5 = 20,00 %** ; global pondéré **55,29 %**.
